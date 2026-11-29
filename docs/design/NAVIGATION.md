@@ -38,7 +38,7 @@ Rules:
 | Inventory | Expiry Management | /inventory/expiry | B | INV-04, INV-05, RPT-05 |  | `G X` |  |
 | Inventory | Reorder Management | /inventory/reorder | B | CAT-08, PUR-11, MKT-01 |  |  |  |
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  |  |
-| Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` |  |
+| Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
 | Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  |  |
 | Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  |  |
 | Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  |  |

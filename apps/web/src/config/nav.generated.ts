@@ -29,7 +29,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Inventory","label":"Expiry Management","route":"/inventory/expiry","edition":"B","features":["INV-04","INV-05","RPT-05"],"shortcut":"G X","also":["/inventory/expired"],"live":false},
   {"group":"Inventory","label":"Reorder Management","route":"/inventory/reorder","edition":"B","features":["CAT-08","PUR-11","MKT-01"],"live":false},
   {"group":"Inventory","label":"Stock Audit","route":"/inventory/audit","edition":"B","features":["INV-09","INV-12"],"also":["/inventory/reconciliation"],"live":false},
-  {"group":"Masters","label":"Medicine Master","route":"/masters/items","edition":"B","features":["CAT-01","CAT-03","CAT-04","CAT-05","CAT-09"],"section":"Inventory masters","shortcut":"G M","also":["/masters/barcodes","/masters/units/conversions"],"live":false},
+  {"group":"Masters","label":"Medicine Master","route":"/masters/items","edition":"B","features":["CAT-01","CAT-03","CAT-04","CAT-05","CAT-09"],"section":"Inventory masters","shortcut":"G M","permission":"catalog.item.view","also":["/masters/barcodes","/masters/units/conversions"],"live":true},
   {"group":"Masters","label":"Generic / Salt","route":"/masters/salts","edition":"B","features":["CAT-15"],"section":"Inventory masters","live":false},
   {"group":"Masters","label":"Brands","route":"/masters/brands","edition":"B","features":["CAT-16"],"section":"Inventory masters","live":false},
   {"group":"Masters","label":"Manufacturers","route":"/masters/manufacturers","edition":"B","features":["CAT-16"],"section":"Inventory masters","live":false},

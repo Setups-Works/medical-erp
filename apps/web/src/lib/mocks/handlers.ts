@@ -339,6 +339,84 @@ const auditHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- medicine list (catalog ItemController, CAT-01)
+// Local dev only: synthetic medicines (generic salt names, made-up manufacturers); never a copy of DrugDB.
+const MOCK_SCHEDULES = [
+  ["OTC", "OTC (no prescription)"],
+  ["G", "Schedule G"],
+  ["H", "Schedule H"],
+  ["H1", "Schedule H1"],
+  ["X", "Schedule X"],
+  ["NDPS", "NDPS"],
+] as const;
+const MOCK_MAKERS = [
+  { id: "00000000-0000-7000-8000-00000000a001", name: "Demo Remedies Ltd" },
+  { id: "00000000-0000-7000-8000-00000000a002", name: "Sample Labs Pvt Ltd" },
+];
+const MOCK_ITEMS = [
+  ["Paracetamol 650 Tablet", "Paracetamol (650mg)", 0, "Tablet", "Strip", "15", "H", true, "PCM650"],
+  ["Paracetamol Kids Suspension", "Paracetamol (120mg/5ml)", 1, "Suspension", "Bottle", "60", "OTC", false, null],
+  ["Amoxycillin 500 Capsule", "Amoxycillin (500mg)", 0, "Capsule", "Strip", "10", "H", true, "AMX500"],
+  ["Cetirizine 10 Tablet", "Cetirizine (10mg)", 1, "Tablet", "Strip", "10", "OTC", false, null],
+  ["Pantoprazole 40 Tablet", "Pantoprazole (40mg)", 0, "Tablet", "Strip", "15", null, null, null],
+  ["ORS Powder", "Oral rehydration salts", 1, "Powder", "Sachet", "21", "OTC", false, null],
+  ["Metformin 500 Tablet", "Metformin (500mg)", 0, "Tablet", "Strip", "20", "H", true, null],
+  ["Cough Syrup DX", "Dextromethorphan (10mg/5ml)", 1, "Syrup", "Bottle", "100", "H", true, null],
+] as const;
+const mockItems = () =>
+  MOCK_ITEMS.map(([name, composition, maker, dosageForm, packType, packQuantity, schedule, rxRequired, code], i) => ({
+    id: `00000000-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
+    code: code ?? undefined,
+    name,
+    composition,
+    manufacturerId: MOCK_MAKERS[maker]!.id,
+    manufacturerName: MOCK_MAKERS[maker]!.name,
+    dosageForm,
+    packType,
+    packQuantity,
+    packLabel: `${packType.toLowerCase()} of ${packQuantity}`,
+    schedule: schedule ?? undefined,
+    scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === schedule)?.[1],
+    rxRequired: rxRequired ?? undefined,
+    source: "MANUAL",
+    active: name !== "Cough Syrup DX",
+    updatedAt: new Date().toISOString(),
+  }));
+const itemHandlers = [
+  http.get(
+    `${API}/items/options`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("catalog.item.view")
+        ? HttpResponse.json({ manufacturers: MOCK_MAKERS, dosageForms: [...new Set(MOCK_ITEMS.map((i) => i[3]))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status") ?? "ACTIVE";
+      const schedule = p.get("schedule");
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 50);
+      const all = mockItems()
+        .filter(
+          (i) =>
+            (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+            (!p.get("manufacturerId") || i.manufacturerId === p.get("manufacturerId")) &&
+            (!p.get("dosageForm") || i.dosageForm.toLowerCase() === p.get("dosageForm")!.toLowerCase()) &&
+            (!schedule || (schedule === "NONE" ? !i.schedule : i.schedule === schedule)) &&
+            (status === "ALL" || i.active === (status === "ACTIVE")),
+        )
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -804,6 +882,7 @@ export const builtHandlers = [
   ...userHandlers,
   ...roleHandlers,
   ...auditHandlers,
+  ...itemHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

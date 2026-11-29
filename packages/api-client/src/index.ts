@@ -50,6 +50,10 @@ export type RoleColumn = S["RoleColumn"];
 export type AuditEntry = S["AuditEntry"];
 export type AuditEntryPage = S["AuditEntryPage"];
 export type AuditOptions = S["AuditOptions"];
+// medicine master (CAT-01)
+export type ItemSummary = S["ItemSummary"];
+export type ItemPage = S["ItemPage"];
+export type ItemListOptions = S["ItemListOptions"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
