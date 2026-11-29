@@ -11,6 +11,10 @@ import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.crypto.OneTimeTokens;
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.domain.Invitation;
 import com.setupsworks.meno.modules.identity.domain.RoleDefinition;
@@ -61,12 +65,14 @@ public class InvitationService {
     private final SmsSender smsSender;
     private final PermissionChecker permissions;
     private final InvitationProperties properties;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     InvitationService(InvitationRepository invitations, RoleDefinitionRepository roles, AppUserRepository users,
             BranchDirectory branchDirectory, TenantFacade tenants, OnboardingSteps onboardingSteps,
             EmailSender emailSender, SmsSender smsSender, PermissionChecker permissions,
-            InvitationProperties properties, Clock clock) {
+            InvitationProperties properties, AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.invitations = invitations;
         this.roles = roles;
         this.users = users;
@@ -178,6 +184,9 @@ public class InvitationService {
         Invitation invitation = invitations.save(new Invitation(tenantId, cmd.fullName().trim(), email, mobile,
                 role.getCode(), cmd.branchIds(), OneTimeTokens.sha256Hex(token), properties.ttl(), by, now));
         onboardingSteps.markDone(tenantId, TEAM_STEP);
+        audit.record(AuditEvent.of(AuditAction.INVITE, AuditEntity.INVITATION, invitation.getId(),
+                "Invited " + invitation.getFullName() + " as " + role.getLabel())
+                .after(invitationSnapshot(invitation, role.getLabel(), lookups)));
         deliver(invitation, token, role.getLabel(), inviterName(by));
         log.info("Invitation {} created for tenant {} with role {}", invitation.getId(), tenantId, role.getCode());
         return view(invitation, lookups, now);
@@ -197,6 +206,8 @@ public class InvitationService {
         String token = OneTimeTokens.newToken();
         invitation.resend(OneTimeTokens.sha256Hex(token), properties.ttl(), by, now);
         Lookups lookups = lookups(tenantId);
+        audit.record(AuditEvent.of(AuditAction.RESEND, AuditEntity.INVITATION, invitation.getId(),
+                "Resent the invitation to " + invitation.getFullName()));
         deliver(invitation, token, lookups.roleLabel(invitation.getRoleCode()), inviterName(by));
         return view(invitation, lookups, now);
     }
@@ -208,6 +219,8 @@ public class InvitationService {
         Invitation invitation = pending(id, tenantId);
         Instant now = clock.instant();
         invitation.revoke(TenantContext.userId().orElse(null), now);
+        audit.record(AuditEvent.of(AuditAction.REVOKE, AuditEntity.INVITATION, invitation.getId(),
+                "Revoked the invitation to " + invitation.getFullName()));
         return view(invitation, lookups(tenantId), now);
     }
 
@@ -221,6 +234,17 @@ public class InvitationService {
                     "This invitation was already accepted or revoked.");
         }
         return invitation;
+    }
+
+    private static Map<String, Object> invitationSnapshot(Invitation i, String roleLabel, Lookups lookups) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", i.getFullName());
+        m.put("email", i.getEmail());
+        m.put("mobile", i.getMobile());
+        m.put("role", roleLabel);
+        m.put("branches", i.getBranchIds().stream().map(lookups.branches()::get).filter(java.util.Objects::nonNull)
+                .map(BranchOption::name).toList());
+        return m;
     }
 
     private record Lookups(Map<UUID, BranchOption> branches, Map<String, String> roleLabels) {

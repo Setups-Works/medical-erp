@@ -26,6 +26,8 @@ tags:
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "Who changed what and when: the append-only audit trail."
+  name: Audit
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
@@ -568,6 +570,135 @@ paths:
       summary: Reactivate a deactivated account (also clears a password lockout)
       tags:
       - Users
+  /api/v1/audit-events:
+    get:
+      description: "Filter by person, kind of record, one record (entityType + entityId),\
+        \ action and period (from inclusive, to exclusive, ISO-8601 instants). Before\
+        \ / after values come masked."
+      operationId: listAuditEvents
+      parameters:
+      - in: query
+        name: userId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: action
+        required: false
+        schema:
+          type: string
+          enum:
+          - SIGN_IN
+          - SIGN_OUT_ALL
+          - PASSWORD_RESET
+          - CREATE
+          - UPDATE
+          - ARCHIVE
+          - DEACTIVATE
+          - REACTIVATE
+          - INVITE
+          - RESEND
+          - REVOKE
+          - ACCEPT
+          - GRANT
+          - RESET
+          - SKIP
+          - GO_LIVE
+      - in: query
+        name: entityType
+        required: false
+        schema:
+          type: string
+          enum:
+          - USER
+          - ROLE
+          - PERMISSION
+          - INVITATION
+          - BUSINESS
+          - COMPANY
+          - LICENCE
+          - BRANCH
+          - BOOKS
+          - SETTINGS
+          - ONBOARDING
+      - in: query
+        name: entityId
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEntryPage"
+          description: One page of entries
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEntryPage"
+          description: "AUDIT_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEntryPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Audit entries, newest first (page envelope)"
+      tags:
+      - Audit
+  /api/v1/audit-events/options:
+    get:
+      operationId: auditOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditOptions"
+          description: "People (deactivated too), kinds of record and actions"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Filter lists: the tenant's people, kinds of record and actions"
+      tags:
+      - Audit
   /api/v1/auth/login:
     post:
       description: "identifier is the email or the Indian mobile (10 digits, +91 optional).\
@@ -1817,6 +1948,89 @@ components:
         line2:
           type: string
         pin:
+          type: string
+    AuditChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    AuditEntry:
+      type: object
+      properties:
+        action:
+          type: string
+        actionLabel:
+          type: string
+        after:
+          type: object
+          additionalProperties: {}
+        at:
+          type: string
+          format: date-time
+        before:
+          type: object
+          additionalProperties: {}
+        entityId:
+          type: string
+        entityLabel:
+          type: string
+        entityType:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ip:
+          type: string
+        summary:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+    AuditEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AuditOptions:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditChoice"
+        entityTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditChoice"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditPerson"
+    AuditPerson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
     Books:
       type: object

@@ -15,6 +15,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.common.gst.Gstin;
 import com.setupsworks.meno.modules.tenancy.api.GoLiveCheck;
 import com.setupsworks.meno.modules.tenancy.api.OnboardingSteps;
@@ -73,6 +77,7 @@ public class OnboardingService implements OnboardingSteps {
     private final List<GoLiveCheck> goLiveChecks;
     private final ApplicationEventPublisher events;
     private final OnboardingProperties properties;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
@@ -81,7 +86,8 @@ public class OnboardingService implements OnboardingSteps {
             BusinessTypeLicenceRepository businessTypeLicences, RegistrationTypeRuleRepository registrationTypes,
             SettingDefinitionRepository settingDefinitions, OnboardingStepRepository steps,
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
-            OnboardingProperties properties, Clock clock) {
+            OnboardingProperties properties, AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.tenants = tenants;
         this.companies = companies;
         this.licences = licences;
@@ -163,6 +169,7 @@ public class OnboardingService implements OnboardingSteps {
             throw new MenoException(HttpStatus.CONFLICT, "TENANCY_STEP_REQUIRED", "This step can't be skipped.");
         }
         mark(tenantId, step, SKIPPED);
+        audit.record(AuditEvent.of(AuditAction.SKIP, AuditEntity.ONBOARDING, step, "Skipped the set-up step " + step));
         return checklist();
     }
 
@@ -193,7 +200,10 @@ public class OnboardingService implements OnboardingSteps {
         requireOption("catalogue_size", profile.catalogueSize(), "catalogueSize");
         requireOption("current_software", profile.currentSoftware(), "currentSoftware");
         requireOption("language", profile.language(), "language");
+        Tenant.BusinessProfile before = tenant.businessProfile();
         tenant.updateBusinessProfile(profile, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BUSINESS, tenant.getId(),
+                "Saved the business profile").before(before).after(tenant.businessProfile()));
         mark(tenant.getId(), "BUSINESS", DONE);
         return tenant.businessProfile();
     }
@@ -234,11 +244,14 @@ public class OnboardingService implements OnboardingSteps {
         }
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
-        Company company = companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId())
-                .orElseGet(() -> Company.primary(tenant.getId(), by, now));
+        Optional<Company> found = companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId());
+        Company.Details before = found.map(Company::details).orElse(null);
+        Company company = found.orElseGet(() -> Company.primary(tenant.getId(), by, now));
         company.update(d);
         company.touched(by, now);
         companies.save(company);
+        audit.record(AuditEvent.of(before == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.COMPANY,
+                company.getId(), "Saved company details for " + d.legalName()).before(before).after(d));
         mark(tenant.getId(), "COMPANY", DONE);
         return company.details();
     }
@@ -293,6 +306,7 @@ public class OnboardingService implements OnboardingSteps {
         }
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
+        Licences before = licences();
         Map<Licence.Kind, Licence> existing = licences
                 .findByTenantIdAndCompanyIdAndBranchIdIsNull(tenant.getId(), company.getId()).stream()
                 .collect(Collectors.toMap(Licence::getKind, Function.identity()));
@@ -315,7 +329,10 @@ public class OnboardingService implements OnboardingSteps {
         company.setPharmacist(input.pharmacistName(), input.pharmacistRegNo(), input.pharmacistCouncilState());
         company.touched(by, now);
         mark(tenant.getId(), "LICENCES", DONE);
-        return licences();
+        Licences after = licences();
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.LICENCE, company.getId(),
+                "Saved licences and pharmacist details").before(before).after(after));
+        return after;
     }
 
     // ---------------------------------------------------------------- branches (PLT-03, step 6)
@@ -357,6 +374,8 @@ public class OnboardingService implements OnboardingSteps {
         Branch b = Branch.of(tenant.getId(), company.getId(), first, TenantContext.userId().orElse(null), now);
         b.update(d);
         branches.save(b);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BRANCH, b.getId(), "Added branch " + d.name())
+                .after(d));
         mark(tenant.getId(), "BRANCHES", DONE);
         return new BranchView(b.getId(), b.isHeadOffice(), b.details());
     }
@@ -366,6 +385,8 @@ public class OnboardingService implements OnboardingSteps {
         Tenant tenant = editableTenant();
         Branch b = branches.findByIdAndTenantId(id, tenant.getId()).orElseThrow(OnboardingService::branchNotFound);
         checkBranch(tenant.getId(), companyOrStepOrder(tenant.getId()), d, b);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BRANCH, b.getId(), "Changed branch " + d.name())
+                .before(b.details()).after(d));
         b.update(d);
         b.touched(TenantContext.userId().orElse(null), clock.instant());
         return new BranchView(b.getId(), b.isHeadOffice(), b.details());
@@ -413,11 +434,17 @@ public class OnboardingService implements OnboardingSteps {
         UUID by = TenantContext.userId().orElse(null);
         FinancialYear fy = financialYears.findFirstByTenantIdAndCompanyIdOrderByStartDateDesc(tenant.getId(),
                 company.getId()).orElseGet(() -> FinancialYear.open(tenant.getId(), company.getId(), by, now));
+        Books before = fy.getStartDate() == null ? null
+                : toBooks(fy.getStartDate(), fy.getEndDate(), fy.getBooksStartDate());
         fy.update(start, end, booksStart);
         fy.touched(by, now);
         financialYears.save(fy);
         mark(tenant.getId(), "BOOKS", DONE);
-        return toBooks(start, end, booksStart);
+        Books after = toBooks(start, end, booksStart);
+        audit.record(AuditEvent.of(before == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.BOOKS,
+                company.getId(), "Set the books to start on " + booksStart + " (" + after.label() + ")")
+                .before(before).after(after));
+        return after;
     }
 
     private static Books toBooks(LocalDate start, LocalDate end, LocalDate booksStart) {
@@ -453,6 +480,7 @@ public class OnboardingService implements OnboardingSteps {
         }
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
+        Map<String, String> before = configuration();
         Map<String, TenantRows.TenantSetting> existing = settings.findByTenantId(tenant.getId()).stream()
                 .collect(Collectors.toMap(TenantRows.TenantSetting::getKey, Function.identity()));
         // Every definition gets a row: unsent keys keep their current value or the default.
@@ -464,7 +492,21 @@ public class OnboardingService implements OnboardingSteps {
             settings.save(row);
         }
         mark(tenant.getId(), "CONFIGURATION", DONE);
-        return configuration();
+        Map<String, String> after = configuration();
+        Map<String, String> changedBefore = new LinkedHashMap<>();
+        Map<String, String> changedAfter = new LinkedHashMap<>();
+        after.forEach((k, v) -> {
+            if (!java.util.Objects.equals(before.get(k), v)) {
+                changedBefore.put(k, before.get(k));
+                changedAfter.put(k, v);
+            }
+        });
+        if (!changedAfter.isEmpty()) {
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SETTINGS, null,
+                    "Changed " + changedAfter.size() + (changedAfter.size() == 1 ? " setting" : " settings"))
+                    .before(changedBefore).after(changedAfter));
+        }
+        return after;
     }
 
     private boolean validSetting(ReferenceData.SettingDefinition def, String value) {
@@ -540,6 +582,8 @@ public class OnboardingService implements OnboardingSteps {
                     + " and " + readiness.latestDate() + ".");
         }
         tenant.goLive(date, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.GO_LIVE, AuditEntity.BUSINESS, tenant.getId(),
+                "Went live on " + date).after(Map.of("goLiveDate", date.toString())));
         events.publishEvent(new TenantWentLive(tenant.getId(), date));
         return readiness();
     }
