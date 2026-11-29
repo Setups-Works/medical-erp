@@ -134,13 +134,14 @@ jobs:
           URL: ${{ steps.deploy.outputs.webapp-url }}
         run: |
           for i in $(seq 1 60); do
-            code=$(curl -s -o login.html -w '%{http_code}' --max-time 15 "$URL/login")
+            # A timeout while the app starts must not end the step (bash -e): keep polling.
+            code=$(curl -s -o login.html -w '%{http_code}' --max-time 15 "$URL/login" || true)
             [ "$code" = 200 ] && { echo "Login page up after ~$((i * 5)) s"; break; }
             [ "$i" = 60 ] && { echo "::error::$URL/login answered $code for 5 minutes. Check the App Service log stream."; exit 1; }
             sleep 5
           done
           asset=$(grep -o '/_next/static/[^"]*\.js' login.html | head -1)
           [ -n "$asset" ] || { echo "::error::No /_next/static script in the login page."; exit 1; }
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$URL$asset")
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL$asset" || true)
           [ "$code" = 200 ] || { echo "::error::$asset answered $code: static files are missing from the package."; exit 1; }
           echo "Smoke test passed: $URL"
