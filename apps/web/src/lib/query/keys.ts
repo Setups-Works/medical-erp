@@ -35,6 +35,11 @@ export const keys = {
     catalogue: ["roles", "catalogue"] as const,
   },
 
+  // reference lookups (PLT-22, ADR-0021) — Nitheesh
+  reference: {
+    pincode: (pin: string) => ["reference", "pincode", pin] as const,
+  },
+
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,
