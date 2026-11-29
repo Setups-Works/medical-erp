@@ -10,7 +10,7 @@ hand). **Owner:** Nitheesh. Keep Vercel running until step 7 says it's safe to s
 |---|---|
 | Linux App Service, **Node 22**, one instance | Live updates use an in-process event bus (`src/lib/events.ts`); a second instance would split them |
 | **Always On** (B1 or higher) | Live updates are a long-lived stream (`/api/events`); F1 sleeps and has a 60 CPU-minute daily cap |
-| Its **own plan** (recommended) | The shared B1 plan (`untitled-ws-free-f1`) already runs the API at 96–100 % CPU (AZURE_APP_SERVICE.md) |
+| The **shared B1 plan** `untitled-ws-free-f1` | No extra cost: the Hub runs next to `meno-api-staging` (and `meno-api-production`, stopped until the first release). That plan already runs at 96–100 % CPU at times (AZURE_APP_SERVICE.md), so API restarts and Hub pages can slow each other down. If that hurts, move the Hub to its own plan (`az webapp update -g $RG -n $APP --set serverFarmId=<new plan id>` after creating one) |
 | MongoDB Atlas allows the app's outbound IPs | Atlas allows only listed IPs |
 
 ## One-time setup (Azure CLI, about 15 minutes)
@@ -19,11 +19,10 @@ Run these yourself (agents don't change Azure). Names below are suggestions.
 
 ```bash
 RG=nitheesh_group
-PLAN=meno-pms-plan          # or the shared plan untitled-ws-free-f1, if you accept the CPU risk above
+PLAN=untitled-ws-free-f1    # the existing B1 plan (Linux) shared with meno-api
 APP=meno-pms                # becomes https://meno-pms.azurewebsites.net (must be globally unique)
 
-# 1. Plan + app (Linux, Node 22)
-az appservice plan create -g $RG -n $PLAN --is-linux --sku B1
+# 1. App on the existing plan (Linux, Node 22). No new plan, no extra cost.
 az webapp create -g $RG -p $PLAN -n $APP --runtime "NODE:22-lts"
 
 # 2. Runtime: start the packaged server, no rebuild on deploy, always on, HTTPS only, one instance
@@ -73,4 +72,5 @@ instead.
 - **Logs:** App Service → Monitoring → Log stream, or `az webapp log tail -g $RG -n $APP`.
 - **Rollback:** Actions → Deploy PMS → open the last good run → *Re-run all jobs*.
 - **Stop auto-deploys:** disable the workflow in the Actions tab.
-- **Cost:** a B1 plan is billed while it exists, even when the app is stopped. `az appservice plan delete` removes it.
+- **Cost:** nothing extra: the Hub shares the B1 plan the API already pays for. Watch the plan's CPU (App Service plan → Metrics → CPU Percentage); above ~90 % for long, give the Hub its own plan.
+- **Removing it:** `az webapp delete -g $RG -n $APP` (never delete the plan: the API runs on it).
