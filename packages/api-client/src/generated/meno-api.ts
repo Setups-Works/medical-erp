@@ -4,6 +4,275 @@
  */
 
 export interface paths {
+    "/api/v1/admin/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every permission by module, with the roles that hold it for your business */
+        get: operations["permissionCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/permissions/{permission}/roles/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a role this permission
+         * @description Idempotent. For a default role this makes your own copy of its list (reset it on the role page).
+         */
+        put: operations["grantPermission"];
+        post?: never;
+        /**
+         * Take this permission from a role
+         * @description Idempotent.
+         */
+        delete: operations["revokePermission"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles: defaults first, then your own, with how many people hold each */
+        get: operations["listRoles"];
+        put?: never;
+        /**
+         * Create your own role
+         * @description Empty, or starting with another role's permissions.
+         */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/roles/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One role with its permissions */
+        get: operations["getRole"];
+        /**
+         * Rename your own role
+         * @description If-Match: the role's version.
+         */
+        put: operations["renameRole"];
+        post?: never;
+        /**
+         * Remove your own role
+         * @description Archived, so old records keep its name. Refused while active people hold it or open invitations carry it.
+         */
+        delete: operations["archiveRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/roles/{code}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the role's permissions (whole list)
+         * @description If-Match: permissionsVersion (0 while a default role still has MENO's list). For a default role this makes your own copy of its list; reset brings MENO's back.
+         */
+        put: operations["setRolePermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/roles/{code}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give a default role MENO's permissions back */
+        post: operations["resetRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff accounts you can see, by name (page envelope)
+         * @description Branch-limited managers see people who share one of their branches, and the owner.
+         */
+        get: operations["listUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles (with whether they can be changed here) and the branches you can give access to */
+        get: operations["userOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One staff account */
+        get: operations["getUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change roles and branches
+         * @description Whole sets. Branches are needed unless a role covers every branch. Roles that aren't assignable can't be added or removed. Send the version you loaded as If-Match ("3").
+         */
+        put: operations["changeUserAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate: the person can't sign in; their history stays */
+        post: operations["deactivateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate a deactivated account (also clears a password lockout) */
+        post: operations["reactivateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit entries, newest first (page envelope)
+         * @description Filter by person, kind of record, one record (entityType + entityId), action and period (from inclusive, to exclusive, ISO-8601 instants). Before / after values come masked.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-events/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filter lists: the tenant's people, kinds of record and actions */
+        get: operations["auditOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -73,7 +342,7 @@ export interface paths {
         };
         /**
          * Who am I
-         * @description User, tenant and roles from the access token.
+         * @description User, tenant and roles from the access token, and the permissions those roles carry (the UI shows only what the person may do; the API still checks).
          */
         get: operations["me"];
         put?: never;
@@ -301,6 +570,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invitations/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who invited you, to which business, with which role */
+        get: operations["getInvitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join: create your account from the invitation and sign in
+         * @description Sets meno_refresh like login. The role and branches come from the invitation.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines by name (page envelope)
+         * @description q searches name, brand, generic name, composition and code (2+ letters; names starting with it come first). schedule is a code from the options or NONE for "not set yet".
+         */
+        get: operations["listItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/form-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists for the medicine form: every active manufacturer, dosage forms in use, schedules */
+        get: operations["itemFormOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filter lists: manufacturers and dosage forms in use, and the drug schedules */
+        get: operations["itemListOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One medicine
+         * @description ETag = the medicine's version; send it back in If-Match.
+         */
+        get: operations["getItem"];
+        /**
+         * Change a medicine (whole set of details)
+         * @description If-Match: the medicine's version. Blank text clears a field. manufacturerName picks your manufacturer with that name (ignoring case) or adds it. Saving without changes keeps the version. Audited with the changed values.
+         */
+        put: operations["updateItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding": {
         parameters: {
             query?: never;
@@ -511,15 +895,248 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MENO staff sign-in
+         * @description Returns a platform access token (no refresh token: sign in again when it expires). Accepted only by /api/v1/platform/*.
+         */
+        post: operations["platformLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in staff member and their permissions */
+        get: operations["platformMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reference-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reference lists with their refresh status */
+        get: operations["referenceDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reference-data/{code}/loads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Last 20 load attempts of a list (loaded and refused) */
+        get: operations["referenceLoads"];
+        put?: never;
+        /**
+         * Load a new file for a list (replaces the whole list)
+         * @description CSV as the source publishes it (India Post PIN directory, RBI IFSC list). sourceDate is the publication date of the file. A file much smaller than today's list is refused unless replaceAnyway=true.
+         */
+        post: operations["loadReferenceFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference/ifsc/{ifsc}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bank and branch for an IFSC */
+        get: operations["lookupIfsc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference/pincodes/{pincode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State, district and localities for a PIN code */
+        get: operations["lookupPincode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invitations, newest first (page envelope) */
+        get: operations["listInvitations"];
+        put?: never;
+        /**
+         * Invite a person
+         * @description Email or mobile (or both), an invitable role and at least one branch. The link is sent after the invitation is saved; it works for the configured number of days.
+         */
+        post: operations["inviteStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the invitation again with a new link (the old link stops working) */
+        post: operations["resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/invitations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an open invitation (its link stops working; the record stays for audit) */
+        post: operations["revokeInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles that can be invited, the tenant's branches, and whether SMS delivery is set up */
+        get: operations["teamOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInvitationRequest: {
+            fullName: string;
+            mobile: string;
+            password: string;
+        };
         Address: {
             city?: string;
             line1?: string;
             line2?: string;
             pin?: string;
+        };
+        AuditChoice: {
+            code?: string;
+            label?: string;
+        };
+        AuditEntry: {
+            action?: string;
+            actionLabel?: string;
+            after?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            at?: string;
+            before?: {
+                [key: string]: unknown;
+            };
+            entityId?: string;
+            entityLabel?: string;
+            entityType?: string;
+            /** Format: uuid */
+            id?: string;
+            ip?: string;
+            summary?: string;
+            /** Format: uuid */
+            userId?: string;
+            userName?: string;
+        };
+        AuditEntryPage: {
+            items?: components["schemas"]["AuditEntry"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        AuditOptions: {
+            actions?: components["schemas"]["AuditChoice"][];
+            entityTypes?: components["schemas"]["AuditChoice"][];
+            people?: components["schemas"]["AuditPerson"][];
+        };
+        AuditPerson: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         Books: {
             /** Format: date */
@@ -535,6 +1152,13 @@ export interface components {
             booksStartDate: string;
             /** Format: date */
             financialYearStart: string;
+        };
+        BranchOption: {
+            code?: string;
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         BranchRequest: {
             addressLine1: string;
@@ -646,6 +1270,117 @@ export interface components {
             status?: string;
             tradeName?: string;
         };
+        IfscInfo: {
+            address?: string;
+            bank?: string;
+            branch?: string;
+            city?: string;
+            district?: string;
+            ifsc?: string;
+            state?: string;
+        };
+        InvitationPreview: {
+            branchNames?: string[];
+            businessName: string;
+            contactMasked: string;
+            /** Format: date-time */
+            expiresAt: string;
+            invitedByName: string;
+            /** Format: int32 */
+            minPasswordLength: number;
+            roleName: string;
+        };
+        ItemDetail: {
+            active?: boolean;
+            brand?: string;
+            code?: string;
+            composition?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            dosageForm?: string;
+            genericName?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            printName?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            scheduleLabel?: string;
+            source?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ItemFormOptions: {
+            dosageForms?: string[];
+            manufacturers?: components["schemas"]["ManufacturerOption"][];
+            schedules?: components["schemas"]["ScheduleOption"][];
+        };
+        ItemListOptions: {
+            dosageForms?: string[];
+            manufacturers?: components["schemas"]["ManufacturerOption"][];
+            schedules?: components["schemas"]["ScheduleOption"][];
+        };
+        ItemPage: {
+            items?: components["schemas"]["ItemSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ItemSummary: {
+            active?: boolean;
+            brand?: string;
+            code?: string;
+            composition?: string;
+            dosageForm?: string;
+            genericName?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            scheduleLabel?: string;
+            source?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ItemUpdateRequest: {
+            active: boolean;
+            brand?: string;
+            code?: string;
+            composition?: string;
+            dosageForm?: string;
+            genericName?: string;
+            hsnCode?: string;
+            manufacturerName?: string;
+            name: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            printName?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+        };
         LicenceEntry: {
             number?: string;
             /** Format: date */
@@ -679,13 +1414,24 @@ export interface components {
             identifier: string;
             password: string;
         };
+        ManufacturerOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         MeResponse: {
             email?: string;
+            permissions?: string[];
             roles?: string[];
             /** Format: uuid */
             tenantId?: string;
             /** Format: uuid */
             userId?: string;
+        };
+        NewRoleRequest: {
+            copyFrom?: string;
+            description?: string;
+            label: string;
         };
         Option: {
             code?: string;
@@ -699,6 +1445,47 @@ export interface components {
             };
             settings?: components["schemas"]["SettingInfo"][];
             states?: components["schemas"]["StateInfo"][];
+        };
+        PermissionCatalogue: {
+            modules?: components["schemas"]["PermissionModule"][];
+            roles?: components["schemas"]["RoleColumn"][];
+        };
+        PermissionEntry: {
+            code?: string;
+            description?: string;
+            roleCodes?: string[];
+        };
+        PermissionModule: {
+            code?: string;
+            label?: string;
+            permissions?: components["schemas"]["PermissionEntry"][];
+        };
+        PincodeInfo: {
+            district?: string;
+            localities?: string[];
+            pincode?: string;
+            stateCode?: string;
+        };
+        PlatformLoginRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+        };
+        PlatformSession: {
+            accessToken?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: int64 */
+            expiresIn?: number;
+            staff?: components["schemas"]["PlatformStaff"];
+            tokenType?: string;
+        };
+        PlatformStaff: {
+            email?: string;
+            fullName?: string;
+            /** Format: uuid */
+            id?: string;
+            permissions?: string[];
         };
         ProblemDetail: {
             detail?: string;
@@ -724,9 +1511,132 @@ export interface components {
             live?: boolean;
             ready?: boolean;
         };
+        ReferenceDataset: {
+            attribution?: string;
+            code?: string;
+            description?: string;
+            /** Format: date */
+            dueOn?: string;
+            licence?: string;
+            loadable?: boolean;
+            /** Format: date-time */
+            loadedAt?: string;
+            loadedByName?: string;
+            name?: string;
+            onlineLookup?: string;
+            ownerModule?: string;
+            phase?: string;
+            /** Format: int32 */
+            refreshMonths?: number;
+            /** Format: int32 */
+            rowCount?: number;
+            /** Format: date */
+            sourceDate?: string;
+            sourceName?: string;
+            sourceUrl?: string;
+            status?: string;
+        };
+        ReferenceDatasetList: {
+            items?: components["schemas"]["ReferenceDataset"][];
+        };
+        ReferenceLoad: {
+            datasetCode?: string;
+            /** Format: int64 */
+            fileBytes?: number;
+            fileName?: string;
+            fileSha256?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            loadedByName?: string;
+            problems?: components["schemas"]["ReferenceProblem"][];
+            reasonCode?: string;
+            replacedAnyway?: boolean;
+            /** Format: int32 */
+            rowsLoaded?: number;
+            /** Format: int32 */
+            rowsRead?: number;
+            /** Format: int32 */
+            rowsSkipped?: number;
+            skippedByReason?: {
+                [key: string]: number;
+            };
+            /** Format: date */
+            sourceDate?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            status?: string;
+        };
+        ReferenceLoadList: {
+            items?: components["schemas"]["ReferenceLoad"][];
+        };
+        ReferenceProblem: {
+            /** Format: int32 */
+            line?: number;
+            reason?: string;
+        };
+        RenameRoleRequest: {
+            description?: string;
+            label: string;
+        };
         ResetPasswordRequest: {
             password: string;
             token: string;
+        };
+        RoleColumn: {
+            code?: string;
+            custom?: boolean;
+            label?: string;
+            locked?: boolean;
+        };
+        RoleDetail: {
+            /** Format: int64 */
+            activeUsers?: number;
+            allBranches?: boolean;
+            code?: string;
+            custom?: boolean;
+            customised?: boolean;
+            description?: string;
+            label?: string;
+            locked?: boolean;
+            permissionCodes?: string[];
+            /** Format: int64 */
+            permissionsVersion?: number;
+            /** Format: int64 */
+            totalUsers?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        RoleOption: {
+            code?: string;
+            label?: string;
+        };
+        RolePermissionsRequest: {
+            permissionCodes: string[];
+        };
+        RoleSummary: {
+            /** Format: int64 */
+            activeUsers?: number;
+            allBranches?: boolean;
+            code?: string;
+            custom?: boolean;
+            customised?: boolean;
+            description?: string;
+            label?: string;
+            locked?: boolean;
+            /** Format: int32 */
+            permissionCount?: number;
+            /** Format: int64 */
+            totalUsers?: number;
+        };
+        RoleView: {
+            code?: string;
+            label?: string;
+        };
+        ScheduleOption: {
+            code?: string;
+            label?: string;
         };
         SettingInfo: {
             defaultValue?: string;
@@ -752,6 +1662,36 @@ export interface components {
             /** @description Leave empty (bot trap) */
             website?: string;
         };
+        StaffUser: {
+            allBranches?: boolean;
+            branches?: components["schemas"]["BranchOption"][];
+            /** Format: date-time */
+            createdAt?: string;
+            email?: string;
+            fullName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            lastLoginAt?: string;
+            mobile?: string;
+            roles?: components["schemas"]["RoleView"][];
+            /** @enum {string} */
+            status?: "ACTIVE" | "DISABLED";
+            /** Format: int64 */
+            version?: number;
+            you?: boolean;
+        };
+        StaffUserPage: {
+            items?: components["schemas"]["StaffUser"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         StateInfo: {
             code?: string;
             name?: string;
@@ -768,12 +1708,70 @@ export interface components {
             route?: string;
             status?: string;
         };
+        TeamInvitation: {
+            branches?: components["schemas"]["BranchOption"][];
+            email?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            fullName?: string;
+            /** Format: uuid */
+            id?: string;
+            mobile?: string;
+            roleCode?: string;
+            roleLabel?: string;
+            /** Format: int32 */
+            sendCount?: number;
+            /** Format: date-time */
+            sentAt?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "EXPIRED" | "ACCEPTED" | "REVOKED";
+        };
+        TeamInvitationPage: {
+            items?: components["schemas"]["TeamInvitation"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        TeamInvitationRequest: {
+            branchIds: string[];
+            /** Format: email */
+            email?: string;
+            fullName: string;
+            mobile?: string;
+            roleCode: string;
+        };
+        TeamOptions: {
+            branches?: components["schemas"]["BranchOption"][];
+            /** Format: int64 */
+            invitationValidDays?: number;
+            roles?: components["schemas"]["RoleOption"][];
+            smsAvailable?: boolean;
+        };
         TokenResponse: {
             accessToken?: string;
             /** Format: int64 */
             expiresIn?: number;
             tokenType?: string;
             user?: components["schemas"]["UserView"];
+        };
+        UserAccessRequest: {
+            branchIds: string[];
+            roleCodes: string[];
+        };
+        UserAdminOptions: {
+            branches?: components["schemas"]["BranchOption"][];
+            roles?: components["schemas"]["UserRoleOption"][];
+        };
+        UserRoleOption: {
+            allBranches?: boolean;
+            assignable?: boolean;
+            code?: string;
+            label?: string;
         };
         UserView: {
             email?: string;
@@ -799,6 +1797,690 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    permissionCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionCatalogue"];
+                };
+            };
+        };
+    };
+    grantPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                permission: string;
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The permission with the roles that hold it now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionEntry"];
+                };
+            };
+            /** @description IDENTITY_PERMISSION_NOT_FOUND, IDENTITY_ROLE_NOT_FOUND (also another tenant's role) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionEntry"];
+                };
+            };
+            /** @description IDENTITY_ROLE_LOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionEntry"];
+                };
+            };
+        };
+    };
+    revokePermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                permission: string;
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The permission with the roles that hold it now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionEntry"];
+                };
+            };
+            /** @description IDENTITY_PERMISSION_NOT_FOUND, IDENTITY_ROLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionEntry"];
+                };
+            };
+            /** @description IDENTITY_ROLE_LOCKED, IDENTITY_LAST_ADMIN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionEntry"];
+                };
+            };
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleSummary"][];
+                };
+            };
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND (copyFrom) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+        };
+    };
+    getRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The role; ETag = the role's version (name). The permission list has its own version, permissionsVersion, for PUT {code}/permissions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND (also another tenant's role) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+        };
+    };
+    renameRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_EDITABLE (default role), IDENTITY_ROLE_NAME_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+        };
+    };
+    archiveRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDENTITY_ROLE_NOT_EDITABLE (default role), IDENTITY_ROLE_IN_USE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setRolePermissions: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolePermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; applies within 30 seconds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_PERMISSION_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_LOCKED, IDENTITY_LAST_ADMIN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+        };
+    };
+    resetRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            /** @description IDENTITY_ROLE_LOCKED, IDENTITY_ROLE_NOT_EDITABLE (own role), IDENTITY_LAST_ADMIN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "ACTIVE" | "DISABLED" | "ALL";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUserPage"];
+                };
+            };
+        };
+    };
+    userOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminOptions"];
+                };
+            };
+        };
+    };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account; ETag = its version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_USER_NOT_FOUND (also another tenant's id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+        };
+    };
+    changeUserAccess: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; takes effect when the person's session refreshes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_ROLE_INVALID, IDENTITY_ROLE_REQUIRED, IDENTITY_USER_BRANCH_INVALID, COMMON_IF_MATCH_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_USER_NOT_FOUND (also another tenant's id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, IDENTITY_LAST_ADMIN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+        };
+    };
+    deactivateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deactivated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_USER_NOT_FOUND (also another tenant's id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_CANNOT_DEACTIVATE_SELF, IDENTITY_LAST_ADMIN, IDENTITY_USER_ALREADY_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+        };
+    };
+    reactivateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_USER_NOT_FOUND (also another tenant's id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+            /** @description IDENTITY_USER_ALREADY_ACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffUser"];
+                };
+            };
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                userId?: string;
+                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER";
+                entityId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryPage"];
+                };
+            };
+            /** @description AUDIT_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryPage"];
+                };
+            };
+        };
+    };
+    auditOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People (deactivated too), kinds of record and actions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditOptions"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -1375,6 +3057,307 @@ export interface operations {
             };
         };
     };
+    getInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_INVALID (unknown, expired, used or revoked: one answer, so tokens can't be probed) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Joined and signed in (same body as login) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Field errors, IDENTITY_PASSWORD_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description IDENTITY_EMAIL_TAKEN, IDENTITY_MOBILE_TAKEN, IDENTITY_INVITATION_EMAIL_REQUIRED, IDENTITY_INVITATION_BRANCH_GONE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_INVALID */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listItems: {
+        parameters: {
+            query?: {
+                q?: string;
+                manufacturerId?: string;
+                dosageForm?: string;
+                schedule?: string;
+                status?: "ACTIVE" | "INACTIVE" | "ALL";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPage"];
+                };
+            };
+            /** @description CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPage"];
+                };
+            };
+        };
+    };
+    itemFormOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+        };
+    };
+    itemListOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filter lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemListOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemListOptions"];
+                };
+            };
+        };
+    };
+    getItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The medicine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
+    updateItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
     checklist: {
         parameters: {
             query?: never;
@@ -1829,6 +3812,432 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
+    platformLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSession"];
+                };
+            };
+            /** @description PLATFORM_INVALID_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description PLATFORM_ACCOUNT_DISABLED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description PLATFORM_LOCKED */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    platformMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStaff"];
+                };
+            };
+        };
+    };
+    referenceDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceDatasetList"];
+                };
+            };
+        };
+    };
+    referenceLoads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceLoadList"];
+                };
+            };
+            /** @description REFERENCE_DATASET_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    loadReferenceFile: {
+        parameters: {
+            query: {
+                sourceDate: string;
+                replaceAnyway?: boolean;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Loaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceLoad"];
+                };
+            };
+            /** @description REFERENCE_FILE_COLUMNS_MISSING, REFERENCE_FILE_NO_ROWS, REFERENCE_FILE_EMPTY, REFERENCE_FILE_UNREADABLE, REFERENCE_SOURCE_DATE_FUTURE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED (needs platform.reference.manage) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description REFERENCE_LOAD_SHRINKS, REFERENCE_DATASET_NOT_LOADABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    lookupIfsc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ifsc: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IfscInfo"];
+                };
+            };
+            /** @description REFERENCE_IFSC_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    lookupPincode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pincode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PincodeInfo"];
+                };
+            };
+            /** @description REFERENCE_PINCODE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitationPage"];
+                };
+            };
+        };
+    };
+    inviteStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created and sent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_CONTACT_REQUIRED, IDENTITY_ROLE_INVALID, IDENTITY_INVITATION_BRANCH_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_EMAIL_TAKEN, IDENTITY_MOBILE_TAKEN, IDENTITY_INVITATION_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description NOTIFICATION_CHANNEL_DISABLED (mobile only, no SMS provider) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+        };
+    };
+    resendInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_NOT_FOUND (also another tenant's id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_NOT_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_TOO_SOON */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_NOT_FOUND (also another tenant's id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+            /** @description IDENTITY_INVITATION_NOT_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamInvitation"];
+                };
+            };
+        };
+    };
+    teamOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamOptions"];
                 };
             };
         };

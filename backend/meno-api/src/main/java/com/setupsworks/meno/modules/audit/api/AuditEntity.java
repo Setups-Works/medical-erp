@@ -1,0 +1,31 @@
+package com.setupsworks.meno.modules.audit.api;
+
+/**
+ * The kind of record an audit entry is about. Stored by name in {@code audit_log.entity_type}; the label is what the
+ * Audit report shows. Add a value when a module audits a new kind of record; never rename one.
+ */
+public enum AuditEntity {
+    USER("Person"),
+    ROLE("Role"),
+    PERMISSION("Permission"),
+    INVITATION("Invitation"),
+    BUSINESS("Business"),
+    COMPANY("Company"),
+    LICENCE("Licences"),
+    BRANCH("Branch"),
+    BOOKS("Books"),
+    SETTINGS("Settings"),
+    ONBOARDING("Set-up"),
+    ITEM("Medicine"),
+    MANUFACTURER("Manufacturer");
+
+    private final String label;
+
+    AuditEntity(String label) {
+        this.label = label;
+    }
+
+    public String label() {
+        return label;
+    }
+}

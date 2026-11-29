@@ -1,27 +1,34 @@
 /**
- * MSW handlers. `builtHandlers` imitate meno-api as built on feature/7-tenancy-onboarding (same paths, codes and
- * rules, so screens behave the same against the real API). `proposedHandlers` serve the endpoints that only exist
- * in contracts/openapi/proposed/auth.yaml. Mode "missing" uses only the proposed ones.
+ * MSW handlers. `builtHandlers` imitate meno-api (same paths, codes and rules, so screens behave the same against the
+ * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
+ * now). Mode "missing" uses only the proposed ones.
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { checkGstin, financialYearEnd } from "@meno/validation";
-import { db, newId, type MockTenant, type MockUser } from "./db";
+import { db, newId, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import {
+  ALL_ROLES,
   BUSINESS_TYPE_LICENCES,
   FY_START_MONTH,
   GO_LIVE_MAX_DAYS_AHEAD,
   GSTIN_REQUIRED,
+  INVITABLE_ROLES,
+  INVITATION_VALID_DAYS,
   LISTS,
   MIN_PASSWORD_LENGTH,
   MOCK_INVITE_TOKEN,
   MOCK_OTP,
   MOCK_RESET_TOKEN,
+  PERMISSION_MODULES,
+  ROLE_DESCRIPTIONS,
+  ROLE_PERMISSIONS,
   SETTINGS,
   START_OPTIONS,
   STATES,
   STEPS,
   TERMS_VERSION,
 } from "./seed";
+import { platformHandlers } from "./platform";
 
 const API = "*/api/v1";
 
@@ -106,14 +113,534 @@ type Json = Record<string, unknown>;
 const body = async (request: Request) => (await request.json()) as Json;
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
+// ---------------------------------------------------------------- team (identity TeamController, AUT-09)
+const roleLabel = (code: string) => INVITABLE_ROLES.find((r) => r.code === code)?.label ?? code;
+const teamBranches = (t: MockTenant) =>
+  [...t.branches].sort((a, b) => Number(b.headOffice) - Number(a.headOffice)).map((b) => ({ id: b.id, name: b.details.name ?? "", code: b.details.code ?? "", headOffice: b.headOffice }));
+function invitationView(t: MockTenant, i: MockInvitation) {
+  const status = i.status === "PENDING" && Date.parse(i.expiresAt) <= Date.now() ? "EXPIRED" : i.status;
+  const branches = teamBranches(t).filter((b) => i.branchIds.includes(b.id));
+  return { id: i.id, fullName: i.fullName, email: i.email, mobile: i.mobile, roleCode: i.roleCode, roleLabel: roleLabel(i.roleCode), branches, status, sentAt: i.sentAt, expiresAt: i.expiresAt, sendCount: i.sendCount };
+}
+const expiry = () => new Date(Date.now() + INVITATION_VALID_DAYS * 86_400_000).toISOString();
+function pendingInvitation(t: MockTenant, id: string) {
+  const i = (t.invitations ?? []).find((x) => x.id === id);
+  if (!i) return problem(404, "IDENTITY_INVITATION_NOT_FOUND", "Invitation not found.");
+  if (i.status !== "PENDING") return problem(409, "IDENTITY_INVITATION_NOT_PENDING", "This invitation was already accepted or revoked.");
+  return i;
+}
+
+const teamHandlers = [
+  http.get(`${API}/team/options`, withAuth(({ tenant }) => HttpResponse.json({ roles: INVITABLE_ROLES, branches: teamBranches(tenant), smsAvailable: false, invitationValidDays: INVITATION_VALID_DAYS }))),
+  http.get(
+    `${API}/team/invitations`,
+    withAuth(({ tenant }) => {
+      const items = [...(tenant.invitations ?? [])].reverse().map((i) => invitationView(tenant, i));
+      return HttpResponse.json({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+    }),
+  ),
+  http.post(
+    `${API}/team/invitations`,
+    withAuth(async ({ tenant, user, request }) => {
+      const b = await body(request);
+      const email = str(b.email)?.toLowerCase();
+      const mobile = str(b.mobile) ? `+91${str(b.mobile)}` : undefined;
+      const branchIds = Array.isArray(b.branchIds) ? (b.branchIds as string[]) : [];
+      if (!email && !mobile) return invalid("IDENTITY_INVITATION_CONTACT_REQUIRED", "Enter an email address or a mobile number.");
+      if (!email) return problem(503, "NOTIFICATION_CHANNEL_DISABLED", "SMS isn't set up yet. Add an email address to send the invitation.");
+      if (!INVITABLE_ROLES.some((r) => r.code === b.roleCode)) return invalid("IDENTITY_ROLE_INVALID", "Choose a role from the list.");
+      if (!branchIds.length || !branchIds.every((id) => tenant.branches.some((x) => x.id === id))) return invalid("IDENTITY_INVITATION_BRANCH_INVALID", "Choose at least one of your branches.");
+      if (db.get().users.some((u) => u.tenantId === user.tenantId && u.email === email)) return problem(409, "IDENTITY_EMAIL_TAKEN", "Someone on your team already uses this email.");
+      const list = (tenant.invitations ??= []);
+      if (list.some((i) => i.status === "PENDING" && ((email && i.email === email) || (mobile && i.mobile === mobile))))
+        return problem(409, "IDENTITY_INVITATION_PENDING", "This person already has an open invitation. Resend it instead.");
+      const row: MockInvitation = { id: newId(), fullName: String(b.fullName).trim(), email, mobile, roleCode: String(b.roleCode), branchIds, status: "PENDING", sentAt: new Date().toISOString(), expiresAt: expiry(), sendCount: 1 };
+      list.push(row);
+      if (!tenant.live) mark(tenant, "TEAM");
+      db.save();
+      return HttpResponse.json(invitationView(tenant, row), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/team/invitations/:id/resend`,
+    withAuth<{ id: string }>(({ tenant, params }) => {
+      const i = pendingInvitation(tenant, params.id);
+      if (i instanceof Response) return i;
+      Object.assign(i, { sentAt: new Date().toISOString(), expiresAt: expiry(), sendCount: i.sendCount + 1 });
+      db.save();
+      return HttpResponse.json(invitationView(tenant, i));
+    }),
+  ),
+  http.post(
+    `${API}/team/invitations/:id/revoke`,
+    withAuth<{ id: string }>(({ tenant, params }) => {
+      const i = pendingInvitation(tenant, params.id);
+      if (i instanceof Response) return i;
+      i.status = "REVOKED";
+      db.save();
+      return HttpResponse.json(invitationView(tenant, i));
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- users (identity UserAdminController, PLT-06)
+/** Defaults plus the tenant's own live roles (role table, V202611271600). */
+const tenantRoles = (t: MockTenant) => [
+  ...ALL_ROLES.map((r) => ({ ...r, custom: false, locked: r.code === "OWNER", description: ROLE_DESCRIPTIONS[r.code], version: 0 })),
+  ...(t.customRoles ?? []).filter((r) => !r.archived).map((r) => ({ ...r, assignable: true, allBranches: false, custom: true, locked: false })),
+];
+const effectivePerms = (t: MockTenant, role: string) => t.rolePermissions?.[role]?.codes ?? ROLE_PERMISSIONS[role] ?? [];
+const permissionsOf = (u: MockUser) => {
+  const t = db.get().tenants[u.tenantId];
+  return [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
+};
+const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
+const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
+function staffView(t: MockTenant, u: MockUser, me: MockUser) {
+  const all = coversAll(u.roles);
+  return {
+    id: u.id, fullName: u.fullName, email: u.email, mobile: u.mobile ? `+91${u.mobile}` : undefined, status: u.disabled ? "DISABLED" : "ACTIVE",
+    roles: tenantRoles(t).filter((r) => u.roles.includes(r.code)).map((r) => ({ code: r.code, label: r.label })),
+    branches: all ? [] : teamBranches(t).filter((b) => (u.branchIds ?? []).includes(b.id)), allBranches: all,
+    lastLoginAt: undefined, createdAt: u.createdAt ?? new Date().toISOString(), you: u.id === me.id, version: u.version ?? 0,
+  };
+}
+function staffOf(t: MockTenant, id: string) {
+  return db.get().users.find((u) => u.tenantId === t.id && u.id === id) ?? problem(404, "IDENTITY_USER_NOT_FOUND", "User not found.");
+}
+
+const userHandlers = [
+  http.get(`${API}/admin/users/options`, withAuth(({ tenant }) => HttpResponse.json({ roles: tenantRoles(tenant).map(({ code, label, assignable, allBranches }) => ({ code, label, assignable, allBranches })), branches: teamBranches(tenant) }))),
+  http.get(
+    `${API}/admin/users`,
+    withAuth(({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("identity.user.view")) return denied();
+      const url = new URL(request.url);
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const status = url.searchParams.get("status") ?? "ACTIVE";
+      const items = db.get().users
+        .filter((u) => u.tenantId === tenant.id)
+        .filter((u) => status === "ALL" || (status === "DISABLED") === Boolean(u.disabled))
+        .filter((u) => !q || u.fullName.toLowerCase().includes(q) || u.email.includes(q) || u.mobile.includes(q))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName))
+        .map((u) => staffView(tenant, u, user));
+      return HttpResponse.json({ items, page: 0, size: 200, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+    }),
+  ),
+  http.put(
+    `${API}/admin/users/:id/access`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("identity.user.manage")) return denied();
+      const u = staffOf(tenant, params.id);
+      if (u instanceof Response) return u;
+      const b = await body(request);
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== (u.version ?? 0)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const roles = Array.isArray(b.roleCodes) ? (b.roleCodes as string[]) : [];
+      const touched = [...roles.filter((r) => !u.roles.includes(r)), ...u.roles.filter((r) => !roles.includes(r))];
+      if (touched.some((c) => !tenantRoles(tenant).find((r) => r.code === c)?.assignable)) return invalid("IDENTITY_ROLE_INVALID", "Choose a role from the list.");
+      if (!roles.length) return invalid("IDENTITY_ROLE_REQUIRED", "Choose at least one role.");
+      const branchIds = coversAll(roles) ? [] : Array.isArray(b.branchIds) ? (b.branchIds as string[]) : [];
+      if (!coversAll(roles) && (!branchIds.length || !branchIds.every((id) => tenant.branches.some((x) => x.id === id)))) return invalid("IDENTITY_USER_BRANCH_INVALID", "Choose at least one of your branches.");
+      Object.assign(u, { roles, branchIds, version: (u.version ?? 0) + 1 });
+      db.save();
+      return HttpResponse.json(staffView(tenant, u, user));
+    }),
+  ),
+  http.post(
+    `${API}/admin/users/:id/:action`,
+    withAuth<{ id: string; action: string }>(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("identity.user.manage")) return denied();
+      const u = staffOf(tenant, params.id);
+      if (u instanceof Response) return u;
+      const deactivate = params.action === "deactivate";
+      if (deactivate && u.id === user.id) return problem(409, "IDENTITY_CANNOT_DEACTIVATE_SELF", "You can't deactivate your own account.");
+      if (deactivate === Boolean(u.disabled)) return problem(409, deactivate ? "IDENTITY_USER_ALREADY_INACTIVE" : "IDENTITY_USER_ALREADY_ACTIVE", deactivate ? "This account is already deactivated." : "This account is active.");
+      Object.assign(u, { disabled: deactivate, version: (u.version ?? 0) + 1 });
+      db.save();
+      return HttpResponse.json(staffView(tenant, u, user));
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- roles (identity RoleAdminController, PLT-07)
+/** The version in If-Match ("3" or W/"3"); NaN when missing, which never matches. */
+// ---------------------------------------------------------------- audit report (audit AuditController, PLT-12)
+// Local dev only: a few synthetic entries built from the mock tenant's people (no real data).
+const AUDIT_ACTIONS = [
+  ["SIGN_IN", "Signed in"],
+  ["UPDATE", "Changed"],
+  ["CREATE", "Created"],
+  ["DEACTIVATE", "Deactivated"],
+] as const;
+const AUDIT_ENTITIES = [
+  ["USER", "Person"],
+  ["COMPANY", "Company"],
+  ["BRANCH", "Branch"],
+  ["SETTINGS", "Settings"],
+] as const;
+function auditEntries(t: MockTenant) {
+  const people = db.get().users.filter((u) => u.tenantId === t.id);
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const first = people[0];
+  const base = first
+    ? [
+        { action: "UPDATE", entityType: "SETTINGS", entityId: null, summary: "Changed 1 setting", before: { "stock.near_expiry_days": "90" }, after: { "stock.near_expiry_days": "60" }, userId: first.id, at: at(240) },
+        { action: "CREATE", entityType: "BRANCH", entityId: "branch-1", summary: "Added branch Main shop", before: null, after: { name: "Main shop", code: "HO", city: "Chennai", pin: "600001" }, userId: first.id, at: at(300) },
+        { action: "CREATE", entityType: "COMPANY", entityId: "company-1", summary: "Saved company details for Demo Medicals", before: null, after: { legalName: "Demo Medicals", pan: "••••234F", phone: "••••3210", email: "a•••@example.test" }, userId: first.id, at: at(360) },
+      ]
+    : [];
+  const signIns = people.map((u, i) => ({ action: "SIGN_IN", entityType: "USER", entityId: u.id, summary: `${u.fullName} signed in`, before: null, after: null, userId: u.id, at: at(5 + i * 30) }));
+  return [...signIns, ...base]
+    .map((e, i) => ({
+      ...e,
+      id: `00000000-0000-7000-8000-${String(i).padStart(12, "0")}`,
+      actionLabel: AUDIT_ACTIONS.find(([c]) => c === e.action)?.[1] ?? e.action,
+      entityLabel: AUDIT_ENTITIES.find(([c]) => c === e.entityType)?.[1] ?? e.entityType,
+      userName: people.find((u) => u.id === e.userId)?.fullName,
+      ip: "127.0.0.1",
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+const auditHandlers = [
+  http.get(
+    `${API}/audit-events/options`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.log.view")) return denied();
+      return HttpResponse.json({
+        people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
+        entityTypes: AUDIT_ENTITIES.map(([code, label]) => ({ code, label })),
+        actions: AUDIT_ACTIONS.map(([code, label]) => ({ code, label })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/audit-events`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("audit.log.view")) return denied();
+      const q = new URL(request.url).searchParams;
+      const from = q.get("from");
+      const to = q.get("to");
+      if (from && to && from >= to) return invalid("AUDIT_RANGE_INVALID", "The start of the period must be before its end.");
+      const page = Number(q.get("page") ?? 0);
+      const size = Number(q.get("size") ?? 50);
+      const all = auditEntries(tenant).filter(
+        (e) =>
+          (!q.get("userId") || e.userId === q.get("userId")) &&
+          (!q.get("action") || e.action === q.get("action")) &&
+          (!q.get("entityType") || e.entityType === q.get("entityType")) &&
+          (!q.get("entityId") || e.entityId === q.get("entityId")) &&
+          (!from || e.at >= from) &&
+          (!to || e.at < to),
+      );
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- medicine list (catalog ItemController, CAT-01)
+// Local dev only: synthetic medicines (generic salt names, made-up manufacturers); never a copy of DrugDB.
+const MOCK_SCHEDULES = [
+  ["OTC", "OTC (no prescription)"],
+  ["G", "Schedule G"],
+  ["H", "Schedule H"],
+  ["H1", "Schedule H1"],
+  ["X", "Schedule X"],
+  ["NDPS", "NDPS"],
+] as const;
+const MOCK_MAKERS = [
+  { id: "00000000-0000-7000-8000-00000000a001", name: "Demo Remedies Ltd" },
+  { id: "00000000-0000-7000-8000-00000000a002", name: "Sample Labs Pvt Ltd" },
+];
+const MOCK_ITEMS = [
+  ["Paracetamol 650 Tablet", "Paracetamol (650mg)", 0, "Tablet", "Strip", "15", "H", true, "PCM650"],
+  ["Paracetamol Kids Suspension", "Paracetamol (120mg/5ml)", 1, "Suspension", "Bottle", "60", "OTC", false, null],
+  ["Amoxycillin 500 Capsule", "Amoxycillin (500mg)", 0, "Capsule", "Strip", "10", "H", true, "AMX500"],
+  ["Cetirizine 10 Tablet", "Cetirizine (10mg)", 1, "Tablet", "Strip", "10", "OTC", false, null],
+  ["Pantoprazole 40 Tablet", "Pantoprazole (40mg)", 0, "Tablet", "Strip", "15", null, null, null],
+  ["ORS Powder", "Oral rehydration salts", 1, "Powder", "Sachet", "21", "OTC", false, null],
+  ["Metformin 500 Tablet", "Metformin (500mg)", 0, "Tablet", "Strip", "20", "H", true, null],
+  ["Cough Syrup DX", "Dextromethorphan (10mg/5ml)", 1, "Syrup", "Bottle", "100", "H", true, null],
+] as const;
+const buildItems = () =>
+  MOCK_ITEMS.map(([name, composition, maker, dosageForm, packType, packQuantity, schedule, rxRequired, code], i) => ({
+    id: `00000000-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
+    code: code ?? undefined,
+    name,
+    composition,
+    manufacturerId: MOCK_MAKERS[maker]!.id,
+    manufacturerName: MOCK_MAKERS[maker]!.name,
+    dosageForm,
+    packType,
+    packQuantity,
+    packLabel: `${packType.toLowerCase()} of ${packQuantity}`,
+    schedule: schedule ?? undefined,
+    scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === schedule)?.[1],
+    rxRequired: rxRequired ?? undefined,
+    source: "MANUAL",
+    active: name !== "Cough Syrup DX",
+    updatedAt: new Date().toISOString(),
+    printName: undefined as string | undefined,
+    brand: undefined as string | undefined,
+    genericName: undefined as string | undefined,
+    hsnCode: undefined as string | undefined,
+    version: 0,
+  }));
+type MockItem = ReturnType<typeof buildItems>[number];
+// Edits live in memory for the dev session (a reload starts from the synthetic list again).
+let itemState: MockItem[] | null = null;
+const mockItems = () => (itemState ??= buildItems());
+const extraMakers: { id: string; name: string }[] = [];
+const allMakers = () => [...MOCK_MAKERS, ...extraMakers];
+const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
+const itemHandlers = [
+  http.get(
+    `${API}/items/options`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("catalog.item.view")
+        ? HttpResponse.json({ manufacturers: MOCK_MAKERS, dosageForms: [...new Set(MOCK_ITEMS.map((i) => i[3]))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status") ?? "ACTIVE";
+      const schedule = p.get("schedule");
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 50);
+      const all = mockItems()
+        .filter(
+          (i) =>
+            (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+            (!p.get("manufacturerId") || i.manufacturerId === p.get("manufacturerId")) &&
+            (!p.get("dosageForm") || i.dosageForm.toLowerCase() === p.get("dosageForm")!.toLowerCase()) &&
+            (!schedule || (schedule === "NONE" ? !i.schedule : i.schedule === schedule)) &&
+            (status === "ALL" || i.active === (status === "ACTIVE")),
+        )
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  http.get(
+    `${API}/items/form-options`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("catalog.item.manage")
+        ? HttpResponse.json({ manufacturers: allMakers(), dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/items/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      return item ? HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } }) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+    }),
+  ),
+  http.put(
+    `${API}/items/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.manage")) return denied();
+      const items = mockItems();
+      const item = items.find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== item.version) return conflict();
+      const b = await body(request);
+      const name = str(b.name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the medicine name.");
+      const code = str(b.code);
+      if (code && !itemCodePattern.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use letters, digits, / _ or - only.");
+      if (code && items.some((i) => i.id !== item.id && i.code?.toLowerCase() === code.toLowerCase())) return problem(409, "CATALOG_ITEM_CODE_TAKEN", "Another medicine already has this code.");
+      const schedule = str(b.schedule)?.toUpperCase();
+      if (schedule && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "Choose a schedule from the list.");
+      const makerName = str(b.manufacturerName);
+      let maker = makerName ? allMakers().find((m) => m.name.toLowerCase() === makerName.toLowerCase()) : undefined;
+      if (makerName && !maker) {
+        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + extraMakers.length).padStart(12, "0")}`, name: makerName };
+        extraMakers.push(maker);
+      }
+      Object.assign(item, {
+        code,
+        name,
+        printName: str(b.printName),
+        brand: str(b.brand),
+        genericName: str(b.genericName),
+        composition: str(b.composition),
+        manufacturerId: maker?.id,
+        manufacturerName: maker?.name,
+        dosageForm: str(b.dosageForm),
+        packType: str(b.packType),
+        packQuantity: str(b.packQuantity),
+        packLabel: str(b.packLabel),
+        schedule,
+        scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === schedule)?.[1],
+        rxRequired: typeof b.rxRequired === "boolean" ? b.rxRequired : undefined,
+        hsnCode: str(b.hsnCode),
+        active: b.active !== false,
+        updatedAt: new Date().toISOString(),
+        version: item.version + 1,
+      });
+      return HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } });
+    }),
+  ),
+];
+
+const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
+const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+function holders(t: MockTenant, code: string) {
+  const people = db.get().users.filter((u) => u.tenantId === t.id && u.roles.includes(code));
+  return { activeUsers: people.filter((u) => !u.disabled).length, totalUsers: people.length };
+}
+function roleDetail(t: MockTenant, code: string) {
+  const r = tenantRoles(t).find((x) => x.code === code);
+  if (!r) return problem(404, "IDENTITY_ROLE_NOT_FOUND", "Role not found.");
+  const own = t.rolePermissions?.[code];
+  return {
+    code: r.code, label: r.label, description: r.description, custom: r.custom, customised: !r.custom && Boolean(own), locked: r.locked, allBranches: r.allBranches,
+    permissionCodes: [...effectivePerms(t, code)].sort(), ...holders(t, code), version: r.version, permissionsVersion: own?.version ?? 0,
+  };
+}
+const canRoles = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "identity.role.manage" : "identity.role.view");
+const labelTaken = (t: MockTenant, label: string, except = "") => tenantRoles(t).some((r) => r.code !== except && r.label.toLowerCase() === label.trim().toLowerCase());
+
+const roleHandlers = [
+  http.get(
+    `${API}/admin/roles`,
+    withAuth(({ tenant, user }) => {
+      if (!canRoles(user)) return denied();
+      return HttpResponse.json(
+        tenantRoles(tenant).map((r) => ({ code: r.code, label: r.label, description: r.description, custom: r.custom, customised: !r.custom && Boolean(tenant.rolePermissions?.[r.code]), locked: r.locked, allBranches: r.allBranches, permissionCount: effectivePerms(tenant, r.code).length, ...holders(tenant, r.code) })),
+      );
+    }),
+  ),
+  http.get(
+    `${API}/admin/permissions`,
+    withAuth(({ tenant, user }) => {
+      if (!canRoles(user)) return denied();
+      const roles = tenantRoles(tenant);
+      return HttpResponse.json({
+        modules: PERMISSION_MODULES.map((m) => ({ code: m.code, label: m.label, permissions: m.permissions.map(([code, description]) => ({ code, description, roleCodes: roles.filter((r) => effectivePerms(tenant, r.code).includes(code)).map((r) => r.code) })) })),
+        roles: roles.map((r) => ({ code: r.code, label: r.label, custom: r.custom, locked: r.locked })),
+      });
+    }),
+  ),
+  ...(["put", "delete"] as const).map((method) =>
+    http[method](
+      `${API}/admin/permissions/:permission/roles/:role`,
+      withAuth<{ permission: string; role: string }>(({ tenant, user, params }) => {
+        if (!canRoles(user, true)) return denied();
+        const all: readonly (readonly [string, string])[] = PERMISSION_MODULES.flatMap((m): readonly (readonly [string, string])[] => m.permissions);
+        const entry = all.find(([code]) => code === params.permission);
+        if (!entry) return problem(404, "IDENTITY_PERMISSION_NOT_FOUND", "Permission not found.");
+        const d = roleDetail(tenant, params.role);
+        if (d instanceof Response) return d;
+        if (d.locked) return problem(409, "IDENTITY_ROLE_LOCKED", `${d.label} always has every permission, so it can't be changed.`);
+        const codes = new Set(effectivePerms(tenant, params.role));
+        const changed = method === "put" ? !codes.has(params.permission) : codes.has(params.permission);
+        if (changed) {
+          if (method === "put") codes.add(params.permission);
+          else codes.delete(params.permission);
+          (tenant.rolePermissions ??= {})[params.role] = { codes: [...codes].sort(), version: d.permissionsVersion + 1 };
+          db.save();
+        }
+        return HttpResponse.json({ code: entry[0], description: entry[1], roleCodes: tenantRoles(tenant).filter((r) => effectivePerms(tenant, r.code).includes(params.permission)).map((r) => r.code) });
+      }),
+    ),
+  ),
+  http.get(
+    `${API}/admin/roles/:code`,
+    withAuth<{ code: string }>(({ tenant, user, params }) => {
+      if (!canRoles(user)) return denied();
+      const d = roleDetail(tenant, params.code);
+      return d instanceof Response ? d : HttpResponse.json(d);
+    }),
+  ),
+  http.post(
+    `${API}/admin/roles`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canRoles(user, true)) return denied();
+      const b = await body(request);
+      const label = str(b.label);
+      if (!label) return invalid("HTTP_400", "Enter a name for the role.");
+      if (labelTaken(tenant, label)) return problem(409, "IDENTITY_ROLE_NAME_TAKEN", "A role with this name already exists.");
+      if (str(b.copyFrom) && !tenantRoles(tenant).some((r) => r.code === b.copyFrom)) return problem(404, "IDENTITY_ROLE_NOT_FOUND", "Role not found.");
+      const code = `CUSTOM_${newId().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
+      (tenant.customRoles ??= []).push({ code, label, description: str(b.description), version: 0 });
+      (tenant.rolePermissions ??= {})[code] = { codes: str(b.copyFrom) ? [...effectivePerms(tenant, String(b.copyFrom))] : [], version: 1 };
+      db.save();
+      return HttpResponse.json(roleDetail(tenant, code), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/admin/roles/:code`,
+    withAuth<{ code: string }>(async ({ tenant, user, params, request }) => {
+      if (!canRoles(user, true)) return denied();
+      const role = (tenant.customRoles ?? []).find((r) => r.code === params.code && !r.archived);
+      if (!role) return tenantRoles(tenant).some((r) => r.code === params.code) ? problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "MENO's default roles keep their names. Create your own role to use another name.") : problem(404, "IDENTITY_ROLE_NOT_FOUND", "Role not found.");
+      const b = await body(request);
+      if (ifMatchOf(request) !== role.version) return conflict();
+      if (labelTaken(tenant, String(b.label ?? ""), role.code)) return problem(409, "IDENTITY_ROLE_NAME_TAKEN", "A role with this name already exists.");
+      Object.assign(role, { label: String(b.label).trim(), description: str(b.description), version: role.version + 1 });
+      db.save();
+      return HttpResponse.json(roleDetail(tenant, role.code));
+    }),
+  ),
+  http.put(
+    `${API}/admin/roles/:code/permissions`,
+    withAuth<{ code: string }>(async ({ tenant, user, params, request }) => {
+      if (!canRoles(user, true)) return denied();
+      const d = roleDetail(tenant, params.code);
+      if (d instanceof Response) return d;
+      if (d.locked) return problem(409, "IDENTITY_ROLE_LOCKED", `${d.label} always has every permission, so it can't be changed.`);
+      const b = await body(request);
+      if (ifMatchOf(request) !== d.permissionsVersion) return conflict();
+      (tenant.rolePermissions ??= {})[params.code] = { codes: Array.isArray(b.permissionCodes) ? (b.permissionCodes as string[]) : [], version: d.permissionsVersion + 1 };
+      db.save();
+      return HttpResponse.json(roleDetail(tenant, params.code));
+    }),
+  ),
+  http.post(
+    `${API}/admin/roles/:code/reset`,
+    withAuth<{ code: string }>(({ tenant, user, params }) => {
+      if (!canRoles(user, true)) return denied();
+      const d = roleDetail(tenant, params.code);
+      if (d instanceof Response) return d;
+      if (d.custom) return problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "Only MENO's default roles can be reset.");
+      delete tenant.rolePermissions?.[params.code];
+      db.save();
+      return HttpResponse.json(roleDetail(tenant, params.code));
+    }),
+  ),
+  http.delete(
+    `${API}/admin/roles/:code`,
+    withAuth<{ code: string }>(({ tenant, user, params }) => {
+      if (!canRoles(user, true)) return denied();
+      const role = (tenant.customRoles ?? []).find((r) => r.code === params.code && !r.archived);
+      if (!role) return problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "MENO's default roles can't be removed.");
+      if (holders(tenant, role.code).activeUsers > 0) return problem(409, "IDENTITY_ROLE_IN_USE", "People still have this role or are invited with it. Give them another role first.");
+      role.archived = true;
+      db.save();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
 export const builtHandlers = [
+  ...platformHandlers,
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {
     const b = await body(request);
     // Same matching as meno-api: email (lower-cased) or the 10 mobile digits in any common form.
     const id = String(b.identifier ?? "").trim().toLowerCase();
     const digits = id.replace(/[\s-]/g, "").replace(/^(\+?91|0)(?=\d{10}$)/, "");
-    const user = db.get().users.find((u) => (id.includes("@") ? u.email === id : u.mobile === digits) && u.password === b.password);
+    const user = db.get().users.find((u) => (id.includes("@") ? u.email === id : u.mobile === digits) && u.password === b.password && !u.disabled);
     return user ? signIn(user) : problem(401, "AUTH_INVALID_CREDENTIALS", "Email, mobile or password is wrong.");
   }),
   http.post(`${API}/auth/refresh`, () => {
@@ -136,7 +663,7 @@ export const builtHandlers = [
   ),
   http.get(
     `${API}/auth/me`,
-    withAuth(({ user }) => HttpResponse.json({ userId: user.id, tenantId: user.tenantId, email: user.email, roles: user.roles })),
+    withAuth(({ user }) => HttpResponse.json({ userId: user.id, tenantId: user.tenantId, email: user.email, roles: user.roles, permissions: permissionsOf(user) })),
   ),
   http.get(`${API}/auth/signup/options`, () =>
     HttpResponse.json({ open: true, states: STATES, startOptions: START_OPTIONS, termsVersion: TERMS_VERSION, minPasswordLength: MIN_PASSWORD_LENGTH }),
@@ -186,6 +713,19 @@ export const builtHandlers = [
     if (String(b.password ?? "").length < MIN_PASSWORD_LENGTH) return invalid("IDENTITY_PASSWORD_TOO_SHORT", `Use at least ${MIN_PASSWORD_LENGTH} characters.`);
     return new HttpResponse(null, { status: 204 });
   }),
+
+  // ---------------------------------------------------------------- PIN lookup (PLT-22, ADR-0021)
+  http.get(
+    `${API}/reference/pincodes/:pincode`,
+    withAuth<{ pincode: string }>(({ params }) => {
+      const known: Record<string, { stateCode: string; district: string; localities: string[] }> = {
+        "600001": { stateCode: "33", district: "Chennai", localities: ["Parrys", "George Town"] },
+        "110001": { stateCode: "07", district: "Central Delhi", localities: ["Baroda House", "Connaught Place"] },
+      };
+      const hit = known[params.pincode];
+      return hit ? HttpResponse.json({ pincode: params.pincode, ...hit }) : problem(404, "REFERENCE_PINCODE_NOT_FOUND", "We don't know this PIN code. Type the district and city.");
+    }),
+  ),
 
   // ---------------------------------------------------------------- GSTIN (PTY-15)
   http.get(
@@ -413,9 +953,12 @@ export const builtHandlers = [
     }
     return new HttpResponse(null, { status: 204 });
   }),
-];
-
-export const proposedHandlers = [
+  ...teamHandlers,
+  ...userHandlers,
+  ...roleHandlers,
+  ...auditHandlers,
+  ...itemHandlers,
+  // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))
       ? HttpResponse.json({
@@ -445,3 +988,5 @@ export const proposedHandlers = [
     return signIn(user);
   }),
 ];
+
+export const proposedHandlers: typeof builtHandlers = [];

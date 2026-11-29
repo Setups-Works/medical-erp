@@ -14,4 +14,51 @@ export const keys = {
     step: (step: string) => ["onboarding", "step", step] as const,
     readiness: ["onboarding", "go-live"] as const,
   },
+
+  // team (identity invitations) — Nitheesh
+  team: {
+    options: ["team", "options"] as const,
+    invitations: ["team", "invitations"] as const,
+  },
+
+  // users, roles, permissions (identity /admin) — Nitheesh
+  me: ["auth", "me"] as const,
+  users: {
+    all: ["users"] as const,
+    options: ["users", "options"] as const,
+    list: (q: string, status: string) => ["users", "list", q, status] as const,
+  },
+  roles: {
+    all: ["roles"] as const,
+    list: ["roles", "list"] as const,
+    detail: (code: string) => ["roles", "detail", code] as const,
+    catalogue: ["roles", "catalogue"] as const,
+  },
+
+  // reference lookups (PLT-22, ADR-0021) — Nitheesh
+  reference: {
+    pincode: (pin: string) => ["reference", "pincode", pin] as const,
+  },
+
+  // medicine master (catalog /api/v1/items, CAT-01)
+  catalog: {
+    all: ["catalog"] as const,
+    options: ["catalog", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
+    detail: (id: string) => ["catalog", "detail", id] as const,
+    formOptions: ["catalog", "form-options"] as const,
+  },
+
+  // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
+  audit: {
+    all: ["audit"] as const,
+    options: ["audit", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
+  },
+
+  // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
+  platform: {
+    datasets: ["platform", "reference-data"] as const,
+    loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
+  },
 };

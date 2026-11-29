@@ -1,7 +1,6 @@
 export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
-import type { components as Proposed } from "./generated/proposed";
 
 /** Schema aliases so features never hand-write request or response types (AGENTS.md rule 9). */
 type S = Built["schemas"];
@@ -27,8 +26,46 @@ export type Readiness = S["Readiness"];
 export type ReadinessCheck = S["Check"];
 export type GstinView = S["GstinView"];
 export type ResetPasswordRequest = S["ResetPasswordRequest"];
+export type TeamOptions = S["TeamOptions"];
+export type TeamRoleOption = S["RoleOption"];
+export type TeamBranchOption = S["BranchOption"];
+export type TeamInvitation = S["TeamInvitation"];
+export type TeamInvitationPage = S["TeamInvitationPage"];
+export type TeamInvitationRequest = S["TeamInvitationRequest"];
+export type StaffUser = S["StaffUser"];
+export type StaffUserPage = S["StaffUserPage"];
+export type UserAdminOptions = S["UserAdminOptions"];
+export type UserRoleOption = S["UserRoleOption"];
+export type UserAccessRequest = S["UserAccessRequest"];
+export type RoleSummary = S["RoleSummary"];
+export type RoleDetail = S["RoleDetail"];
+export type NewRoleRequest = S["NewRoleRequest"];
+export type RenameRoleRequest = S["RenameRoleRequest"];
+export type RolePermissionsRequest = S["RolePermissionsRequest"];
+export type PermissionCatalogue = S["PermissionCatalogue"];
+export type PermissionModule = S["PermissionModule"];
+export type PermissionEntry = S["PermissionEntry"];
+export type RoleColumn = S["RoleColumn"];
+// audit report (PLT-12)
+export type AuditEntry = S["AuditEntry"];
+export type AuditEntryPage = S["AuditEntryPage"];
+export type AuditOptions = S["AuditOptions"];
+// medicine master (CAT-01)
+export type ItemSummary = S["ItemSummary"];
+export type ItemPage = S["ItemPage"];
+export type ItemListOptions = S["ItemListOptions"];
+export type ItemDetail = S["ItemDetail"];
+export type ItemFormOptions = S["ItemFormOptions"];
+export type ItemUpdateRequest = S["ItemUpdateRequest"];
 
-// Proposed (contracts/openapi/proposed/auth.yaml), served by MSW until built.
-type P = Proposed["schemas"];
-export type InvitationView = P["InvitationView"];
-export type AcceptInvitationRequest = P["AcceptInvitationRequest"];
+export type InvitationView = S["InvitationPreview"];
+export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
+// platform (MENO staff realm, ADR-0020) and reference data (PLT-22)
+export type PlatformSession = S["PlatformSession"];
+export type PlatformStaff = S["PlatformStaff"];
+export type PlatformLoginRequest = S["PlatformLoginRequest"];
+export type ReferenceDataset = S["ReferenceDataset"];
+export type ReferenceLoad = S["ReferenceLoad"];
+export type ReferenceProblem = S["ReferenceProblem"];
+export type PincodeInfo = S["PincodeInfo"];
+export type IfscInfo = S["IfscInfo"];

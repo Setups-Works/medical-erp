@@ -10,19 +10,699 @@ servers:
 security:
 - bearerAuth: []
 tags:
-- description: Set-up steps from sign-up to go-live; resume anywhere.
-  name: Onboarding
+- description: "MENO's default roles and your own: names, permissions, reset, archive."
+  name: Roles
+- description: Open a staff invitation link and join the business.
+  name: Invitations
+- description: "The medicine master: list, search, filters, read and change one."
+  name: Medicines
+- description: "What each role may do, permission by permission."
+  name: Permissions
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
-- description: Forgot and reset password with a single-use emailed link.
-  name: Password
+- description: "Staff accounts: roles, branch access, deactivate and reactivate."
+  name: Users
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "Who changed what and when: the append-only audit trail."
+  name: Audit
+- description: Set-up steps from sign-up to go-live; resume anywhere.
+  name: Onboarding
+- description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
+  name: Platform
+- description: Invite staff with a role and branches; resend or revoke open invitations.
+  name: Team
+- description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
+  name: Reference data
+- description: Forgot and reset password with a single-use emailed link.
+  name: Password
 paths:
+  /api/v1/admin/permissions:
+    get:
+      operationId: permissionCatalogue
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionCatalogue"
+          description: OK
+      summary: "Every permission by module, with the roles that hold it for your business"
+      tags:
+      - Permissions
+  /api/v1/admin/permissions/{permission}/roles/{role}:
+    delete:
+      description: Idempotent.
+      operationId: revokePermission
+      parameters:
+      - in: path
+        name: permission
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: role
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionEntry"
+          description: The permission with the roles that hold it now
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionEntry"
+          description: "IDENTITY_PERMISSION_NOT_FOUND, IDENTITY_ROLE_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionEntry"
+          description: "IDENTITY_ROLE_LOCKED, IDENTITY_LAST_ADMIN"
+      summary: Take this permission from a role
+      tags:
+      - Permissions
+    put:
+      description: Idempotent. For a default role this makes your own copy of its
+        list (reset it on the role page).
+      operationId: grantPermission
+      parameters:
+      - in: path
+        name: permission
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: role
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionEntry"
+          description: The permission with the roles that hold it now
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionEntry"
+          description: "IDENTITY_PERMISSION_NOT_FOUND, IDENTITY_ROLE_NOT_FOUND (also\
+            \ another tenant's role)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionEntry"
+          description: IDENTITY_ROLE_LOCKED
+      summary: Give a role this permission
+      tags:
+      - Permissions
+  /api/v1/admin/roles:
+    get:
+      operationId: listRoles
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleSummary"
+          description: OK
+      summary: "Roles: defaults first, then your own, with how many people hold each"
+      tags:
+      - Roles
+    post:
+      description: "Empty, or starting with another role's permissions."
+      operationId: createRole
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewRoleRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: Created
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: IDENTITY_ROLE_NOT_FOUND (copyFrom)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: IDENTITY_ROLE_NAME_TAKEN
+      summary: Create your own role
+      tags:
+      - Roles
+  /api/v1/admin/roles/{code}:
+    delete:
+      description: "Archived, so old records keep its name. Refused while active people\
+        \ hold it or open invitations carry it."
+      operationId: archiveRole
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Archived
+        "404":
+          description: IDENTITY_ROLE_NOT_FOUND
+        "409":
+          description: "IDENTITY_ROLE_NOT_EDITABLE (default role), IDENTITY_ROLE_IN_USE"
+      summary: Remove your own role
+      tags:
+      - Roles
+    get:
+      operationId: getRole
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: "The role; ETag = the role's version (name). The permission\
+            \ list has its own version, permissionsVersion, for PUT {code}/permissions."
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: IDENTITY_ROLE_NOT_FOUND (also another tenant's role)
+      summary: One role with its permissions
+      tags:
+      - Roles
+    put:
+      description: "If-Match: the role's version."
+      operationId: renameRole
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRoleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: IDENTITY_ROLE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: "IDENTITY_ROLE_NOT_EDITABLE (default role), IDENTITY_ROLE_NAME_TAKEN,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename your own role
+      tags:
+      - Roles
+  /api/v1/admin/roles/{code}/permissions:
+    put:
+      description: "If-Match: permissionsVersion (0 while a default role still has\
+        \ MENO's list). For a default role this makes your own copy of its list; reset\
+        \ brings MENO's back."
+      operationId: setRolePermissions
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RolePermissionsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: Saved; applies within 30 seconds
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: "IDENTITY_PERMISSION_INVALID, field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: IDENTITY_ROLE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: "IDENTITY_ROLE_LOCKED, IDENTITY_LAST_ADMIN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set the role's permissions (whole list)
+      tags:
+      - Roles
+  /api/v1/admin/roles/{code}/reset:
+    post:
+      operationId: resetRole
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: Reset
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: IDENTITY_ROLE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+          description: "IDENTITY_ROLE_LOCKED, IDENTITY_ROLE_NOT_EDITABLE (own role),\
+            \ IDENTITY_LAST_ADMIN"
+      summary: Give a default role MENO's permissions back
+      tags:
+      - Roles
+  /api/v1/admin/users:
+    get:
+      description: "Branch-limited managers see people who share one of their branches,\
+        \ and the owner."
+      operationId: listUsers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - DISABLED
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUserPage"
+          description: OK
+      summary: "Staff accounts you can see, by name (page envelope)"
+      tags:
+      - Users
+  /api/v1/admin/users/options:
+    get:
+      operationId: userOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAdminOptions"
+          description: OK
+      summary: Roles (with whether they can be changed here) and the branches you
+        can give access to
+      tags:
+      - Users
+  /api/v1/admin/users/{id}:
+    get:
+      operationId: getUser
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: The account; ETag = its version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: IDENTITY_USER_NOT_FOUND (also another tenant's id)
+      summary: One staff account
+      tags:
+      - Users
+  /api/v1/admin/users/{id}/access:
+    put:
+      description: Whole sets. Branches are needed unless a role covers every branch.
+        Roles that aren't assignable can't be added or removed. Send the version you
+        loaded as If-Match ("3").
+      operationId: changeUserAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserAccessRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: Saved; takes effect when the person's session refreshes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: "IDENTITY_ROLE_INVALID, IDENTITY_ROLE_REQUIRED, IDENTITY_USER_BRANCH_INVALID,\
+            \ COMMON_IF_MATCH_INVALID, field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: IDENTITY_USER_NOT_FOUND (also another tenant's id)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: "COMMON_VERSION_CONFLICT, IDENTITY_LAST_ADMIN"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change roles and branches
+      tags:
+      - Users
+  /api/v1/admin/users/{id}/deactivate:
+    post:
+      operationId: deactivateUser
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: Deactivated
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: IDENTITY_USER_NOT_FOUND (also another tenant's id)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: "IDENTITY_CANNOT_DEACTIVATE_SELF, IDENTITY_LAST_ADMIN, IDENTITY_USER_ALREADY_INACTIVE"
+      summary: "Deactivate: the person can't sign in; their history stays"
+      tags:
+      - Users
+  /api/v1/admin/users/{id}/reactivate:
+    post:
+      operationId: reactivateUser
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: Active again
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: IDENTITY_USER_NOT_FOUND (also another tenant's id)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffUser"
+          description: IDENTITY_USER_ALREADY_ACTIVE
+      summary: Reactivate a deactivated account (also clears a password lockout)
+      tags:
+      - Users
+  /api/v1/audit-events:
+    get:
+      description: "Filter by person, kind of record, one record (entityType + entityId),\
+        \ action and period (from inclusive, to exclusive, ISO-8601 instants). Before\
+        \ / after values come masked."
+      operationId: listAuditEvents
+      parameters:
+      - in: query
+        name: userId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: action
+        required: false
+        schema:
+          type: string
+          enum:
+          - SIGN_IN
+          - SIGN_OUT_ALL
+          - PASSWORD_RESET
+          - CREATE
+          - UPDATE
+          - ARCHIVE
+          - DEACTIVATE
+          - REACTIVATE
+          - INVITE
+          - RESEND
+          - REVOKE
+          - ACCEPT
+          - GRANT
+          - RESET
+          - SKIP
+          - GO_LIVE
+      - in: query
+        name: entityType
+        required: false
+        schema:
+          type: string
+          enum:
+          - USER
+          - ROLE
+          - PERMISSION
+          - INVITATION
+          - BUSINESS
+          - COMPANY
+          - LICENCE
+          - BRANCH
+          - BOOKS
+          - SETTINGS
+          - ONBOARDING
+          - ITEM
+          - MANUFACTURER
+      - in: query
+        name: entityId
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEntryPage"
+          description: One page of entries
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEntryPage"
+          description: "AUDIT_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditEntryPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Audit entries, newest first (page envelope)"
+      tags:
+      - Audit
+  /api/v1/audit-events/options:
+    get:
+      operationId: auditOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditOptions"
+          description: "People (deactivated too), kinds of record and actions"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Filter lists: the tenant's people, kinds of record and actions"
+      tags:
+      - Audit
   /api/v1/auth/login:
     post:
       description: "identifier is the email or the Indian mobile (10 digits, +91 optional).\
@@ -103,7 +783,9 @@ paths:
       - Auth
   /api/v1/auth/me:
     get:
-      description: "User, tenant and roles from the access token."
+      description: "User, tenant and roles from the access token, and the permissions\
+        \ those roles carry (the UI shows only what the person may do; the API still\
+        \ checks)."
       operationId: me
       responses:
         "200":
@@ -457,6 +1139,301 @@ paths:
       summary: Verify a GSTIN and fetch its details
       tags:
       - GSTIN
+  /api/v1/invitations/{token}:
+    get:
+      operationId: getInvitation
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationPreview"
+          description: Invitation
+        "410":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "IDENTITY_INVITATION_INVALID (unknown, expired, used or revoked:\
+            \ one answer, so tokens can't be probed)"
+      security: []
+      summary: "Who invited you, to which business, with which role"
+      tags:
+      - Invitations
+  /api/v1/invitations/{token}/accept:
+    post:
+      description: Sets meno_refresh like login. The role and branches come from the
+        invitation.
+      operationId: acceptInvitation
+      parameters:
+      - in: path
+        name: token
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInvitationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+          description: Joined and signed in (same body as login)
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Field errors, IDENTITY_PASSWORD_TOO_SHORT"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "IDENTITY_EMAIL_TAKEN, IDENTITY_MOBILE_TAKEN, IDENTITY_INVITATION_EMAIL_REQUIRED,\
+            \ IDENTITY_INVITATION_BRANCH_GONE"
+        "410":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: IDENTITY_INVITATION_INVALID
+      security: []
+      summary: "Join: create your account from the invitation and sign in"
+      tags:
+      - Invitations
+  /api/v1/items:
+    get:
+      description: "q searches name, brand, generic name, composition and code (2+\
+        \ letters; names starting with it come first). schedule is a code from the\
+        \ options or NONE for \"not set yet\"."
+      operationId: listItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: manufacturerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: dosageForm
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+          description: One page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines by name (page envelope)
+      tags:
+      - Medicines
+  /api/v1/items/form-options:
+    get:
+      operationId: itemFormOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemFormOptions"
+          description: The form lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemFormOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Lists for the medicine form: every active manufacturer, dosage forms\
+        \ in use, schedules"
+      tags:
+      - Medicines
+  /api/v1/items/options:
+    get:
+      operationId: itemListOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemListOptions"
+          description: The filter lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemListOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Filter lists: manufacturers and dosage forms in use, and the drug\
+        \ schedules"
+      tags:
+      - Medicines
+  /api/v1/items/{id}:
+    get:
+      description: ETag = the medicine's version; send it back in If-Match.
+      operationId: getItem
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: The medicine
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: One medicine
+      tags:
+      - Medicines
+    put:
+      description: "If-Match: the medicine's version. Blank text clears a field. manufacturerName\
+        \ picks your manufacturer with that name (ignoring case) or adds it. Saving\
+        \ without changes keeps the version. Audited with the changed values."
+      operationId: updateItem
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: CATALOG_ITEM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a medicine (whole set of details)
+      tags:
+      - Medicines
   /api/v1/onboarding:
     get:
       operationId: checklist
@@ -800,8 +1777,392 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/platform/auth/login:
+    post:
+      description: "Returns a platform access token (no refresh token: sign in again\
+        \ when it expires). Accepted only by /api/v1/platform/*."
+      operationId: platformLogin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformLoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSession"
+          description: Signed in
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: PLATFORM_INVALID_CREDENTIALS
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: PLATFORM_ACCOUNT_DISABLED
+        "423":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: PLATFORM_LOCKED
+      security: []
+      summary: MENO staff sign-in
+      tags:
+      - Platform
+  /api/v1/platform/auth/me:
+    get:
+      operationId: platformMe
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformStaff"
+          description: OK
+      summary: The signed-in staff member and their permissions
+      tags:
+      - Platform
+  /api/v1/platform/reference-data:
+    get:
+      operationId: referenceDatasets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceDatasetList"
+          description: OK
+      summary: Reference lists with their refresh status
+      tags:
+      - Platform
+  /api/v1/platform/reference-data/{code}/loads:
+    get:
+      operationId: referenceLoads
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Z_]{2,40}$"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceLoadList"
+          description: Found
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: REFERENCE_DATASET_NOT_FOUND
+      summary: Last 20 load attempts of a list (loaded and refused)
+      tags:
+      - Platform
+    post:
+      description: "CSV as the source publishes it (India Post PIN directory, RBI\
+        \ IFSC list). sourceDate is the publication date of the file. A file much\
+        \ smaller than today's list is refused unless replaceAnyway=true."
+      operationId: loadReferenceFile
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Z_]{2,40}$"
+      - in: query
+        name: sourceDate
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: replaceAnyway
+        required: false
+        schema:
+          type: boolean
+          default: false
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceLoad"
+          description: Loaded
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "REFERENCE_FILE_COLUMNS_MISSING, REFERENCE_FILE_NO_ROWS, REFERENCE_FILE_EMPTY,\
+            \ REFERENCE_FILE_UNREADABLE, REFERENCE_SOURCE_DATE_FUTURE"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: COMMON_PERMISSION_DENIED (needs platform.reference.manage)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "REFERENCE_LOAD_SHRINKS, REFERENCE_DATASET_NOT_LOADABLE"
+      summary: Load a new file for a list (replaces the whole list)
+      tags:
+      - Platform
+  /api/v1/reference/ifsc/{ifsc}:
+    get:
+      operationId: lookupIfsc
+      parameters:
+      - in: path
+        name: ifsc
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z]{4}0[A-Za-z0-9]{6}$"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IfscInfo"
+          description: Found
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: REFERENCE_IFSC_NOT_FOUND
+      summary: Bank and branch for an IFSC
+      tags:
+      - Reference data
+  /api/v1/reference/pincodes/{pincode}:
+    get:
+      operationId: lookupPincode
+      parameters:
+      - in: path
+        name: pincode
+        required: true
+        schema:
+          type: string
+          pattern: "^[1-9][0-9]{5}$"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PincodeInfo"
+          description: Found
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: REFERENCE_PINCODE_NOT_FOUND
+      summary: "State, district and localities for a PIN code"
+      tags:
+      - Reference data
+  /api/v1/team/invitations:
+    get:
+      operationId: listInvitations
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitationPage"
+          description: OK
+      summary: "Invitations, newest first (page envelope)"
+      tags:
+      - Team
+    post:
+      description: "Email or mobile (or both), an invitable role and at least one\
+        \ branch. The link is sent after the invitation is saved; it works for the\
+        \ configured number of days."
+      operationId: inviteStaff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamInvitationRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: Created and sent
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: "IDENTITY_INVITATION_CONTACT_REQUIRED, IDENTITY_ROLE_INVALID,\
+            \ IDENTITY_INVITATION_BRANCH_INVALID, field errors"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: "IDENTITY_EMAIL_TAKEN, IDENTITY_MOBILE_TAKEN, IDENTITY_INVITATION_PENDING"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: "NOTIFICATION_CHANNEL_DISABLED (mobile only, no SMS provider)"
+      summary: Invite a person
+      tags:
+      - Team
+  /api/v1/team/invitations/{id}/resend:
+    post:
+      operationId: resendInvitation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: Sent again
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: IDENTITY_INVITATION_NOT_FOUND (also another tenant's id)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: IDENTITY_INVITATION_NOT_PENDING
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: IDENTITY_INVITATION_TOO_SOON
+      summary: Send the invitation again with a new link (the old link stops working)
+      tags:
+      - Team
+  /api/v1/team/invitations/{id}/revoke:
+    post:
+      operationId: revokeInvitation
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: Revoked
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: IDENTITY_INVITATION_NOT_FOUND (also another tenant's id)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamInvitation"
+          description: IDENTITY_INVITATION_NOT_PENDING
+      summary: Revoke an open invitation (its link stops working; the record stays
+        for audit)
+      tags:
+      - Team
+  /api/v1/team/options:
+    get:
+      operationId: teamOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamOptions"
+          description: OK
+      summary: "Roles that can be invited, the tenant's branches, and whether SMS\
+        \ delivery is set up"
+      tags:
+      - Team
 components:
   schemas:
+    AcceptInvitationRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        mobile:
+          type: string
+          minLength: 1
+          pattern: "[6-9][0-9]{9}"
+        password:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - fullName
+      - mobile
+      - password
     Address:
       type: object
       properties:
@@ -812,6 +2173,89 @@ components:
         line2:
           type: string
         pin:
+          type: string
+    AuditChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    AuditEntry:
+      type: object
+      properties:
+        action:
+          type: string
+        actionLabel:
+          type: string
+        after:
+          type: object
+          additionalProperties: {}
+        at:
+          type: string
+          format: date-time
+        before:
+          type: object
+          additionalProperties: {}
+        entityId:
+          type: string
+        entityLabel:
+          type: string
+        entityType:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ip:
+          type: string
+        summary:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+    AuditEntryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AuditOptions:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditChoice"
+        entityTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditChoice"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditPerson"
+    AuditPerson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
     Books:
       type: object
@@ -839,6 +2283,18 @@ components:
       required:
       - booksStartDate
       - financialYearStart
+    BranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     BranchRequest:
       type: object
       properties:
@@ -1132,6 +2588,266 @@ components:
           type: string
         tradeName:
           type: string
+    IfscInfo:
+      type: object
+      properties:
+        address:
+          type: string
+        bank:
+          type: string
+        branch:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        ifsc:
+          type: string
+        state:
+          type: string
+    InvitationPreview:
+      type: object
+      properties:
+        branchNames:
+          type: array
+          items:
+            type: string
+        businessName:
+          type: string
+        contactMasked:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        invitedByName:
+          type: string
+        minPasswordLength:
+          type: integer
+          format: int32
+        roleName:
+          type: string
+      required:
+      - businessName
+      - contactMasked
+      - expiresAt
+      - invitedByName
+      - minPasswordLength
+      - roleName
+    ItemDetail:
+      type: object
+      properties:
+        active:
+          type: boolean
+        brand:
+          type: string
+        code:
+          type: string
+        composition:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        dosageForm:
+          type: string
+        genericName:
+          type: string
+        hsnCode:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        packQuantity:
+          type: string
+        packType:
+          type: string
+        printName:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        source:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    ItemFormOptions:
+      type: object
+      properties:
+        dosageForms:
+          type: array
+          items:
+            type: string
+        manufacturers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerOption"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    ItemListOptions:
+      type: object
+      properties:
+        dosageForms:
+          type: array
+          items:
+            type: string
+        manufacturers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerOption"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    ItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ItemSummary:
+      type: object
+      properties:
+        active:
+          type: boolean
+        brand:
+          type: string
+        code:
+          type: string
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        genericName:
+          type: string
+        hsnCode:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        packQuantity:
+          type: string
+        packType:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        source:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ItemUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        brand:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        code:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9/_-]{1,30})?\\s*"
+        composition:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        dosageForm:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        genericName:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        hsnCode:
+          type: string
+          pattern: "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*"
+        manufacturerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packLabel:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packQuantity:
+          type: string
+          pattern: "\\s*(\\d{1,11}(\\.\\d{1,3})?)?\\s*"
+        packType:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        printName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - active
+      - name
     LicenceEntry:
       type: object
       properties:
@@ -1220,11 +2936,23 @@ components:
       required:
       - identifier
       - password
+    ManufacturerOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     MeResponse:
       type: object
       properties:
         email:
           type: string
+        permissions:
+          type: array
+          items:
+            type: string
         roles:
           type: array
           items:
@@ -1235,6 +2963,25 @@ components:
         userId:
           type: string
           format: uuid
+    NewRoleRequest:
+      type: object
+      properties:
+        copyFrom:
+          type: string
+          maxLength: 50
+          minLength: 0
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - label
     Option:
       type: object
       properties:
@@ -1262,6 +3009,96 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StateInfo"
+    PermissionCatalogue:
+      type: object
+      properties:
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionModule"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleColumn"
+    PermissionEntry:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        roleCodes:
+          type: array
+          items:
+            type: string
+    PermissionModule:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PermissionEntry"
+    PincodeInfo:
+      type: object
+      properties:
+        district:
+          type: string
+        localities:
+          type: array
+          items:
+            type: string
+        pincode:
+          type: string
+        stateCode:
+          type: string
+    PlatformLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        password:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - email
+      - password
+    PlatformSession:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        expiresIn:
+          type: integer
+          format: int64
+        staff:
+          $ref: "#/components/schemas/PlatformStaff"
+        tokenType:
+          type: string
+    PlatformStaff:
+      type: object
+      properties:
+        email:
+          type: string
+        fullName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        permissions:
+          type: array
+          items:
+            type: string
     ProblemDetail:
       type: object
       properties:
@@ -1301,6 +3138,137 @@ components:
           type: boolean
         ready:
           type: boolean
+    ReferenceDataset:
+      type: object
+      properties:
+        attribution:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        dueOn:
+          type: string
+          format: date
+        licence:
+          type: string
+        loadable:
+          type: boolean
+        loadedAt:
+          type: string
+          format: date-time
+        loadedByName:
+          type: string
+        name:
+          type: string
+        onlineLookup:
+          type: string
+        ownerModule:
+          type: string
+        phase:
+          type: string
+        refreshMonths:
+          type: integer
+          format: int32
+        rowCount:
+          type: integer
+          format: int32
+        sourceDate:
+          type: string
+          format: date
+        sourceName:
+          type: string
+        sourceUrl:
+          type: string
+        status:
+          type: string
+    ReferenceDatasetList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceDataset"
+    ReferenceLoad:
+      type: object
+      properties:
+        datasetCode:
+          type: string
+        fileBytes:
+          type: integer
+          format: int64
+        fileName:
+          type: string
+        fileSha256:
+          type: string
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        loadedByName:
+          type: string
+        problems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceProblem"
+        reasonCode:
+          type: string
+        replacedAnyway:
+          type: boolean
+        rowsLoaded:
+          type: integer
+          format: int32
+        rowsRead:
+          type: integer
+          format: int32
+        rowsSkipped:
+          type: integer
+          format: int32
+        skippedByReason:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+        sourceDate:
+          type: string
+          format: date
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+    ReferenceLoadList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceLoad"
+    ReferenceProblem:
+      type: object
+      properties:
+        line:
+          type: integer
+          format: int32
+        reason:
+          type: string
+    RenameRoleRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        label:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - label
     ResetPasswordRequest:
       type: object
       properties:
@@ -1315,6 +3283,111 @@ components:
       required:
       - password
       - token
+    RoleColumn:
+      type: object
+      properties:
+        code:
+          type: string
+        custom:
+          type: boolean
+        label:
+          type: string
+        locked:
+          type: boolean
+    RoleDetail:
+      type: object
+      properties:
+        activeUsers:
+          type: integer
+          format: int64
+        allBranches:
+          type: boolean
+        code:
+          type: string
+        custom:
+          type: boolean
+        customised:
+          type: boolean
+        description:
+          type: string
+        label:
+          type: string
+        locked:
+          type: boolean
+        permissionCodes:
+          type: array
+          items:
+            type: string
+        permissionsVersion:
+          type: integer
+          format: int64
+        totalUsers:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+    RoleOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    RolePermissionsRequest:
+      type: object
+      properties:
+        permissionCodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            pattern: "^[a-z]+(\\.[a-z-]+){2}$"
+          maxItems: 500
+          minItems: 0
+          uniqueItems: true
+      required:
+      - permissionCodes
+    RoleSummary:
+      type: object
+      properties:
+        activeUsers:
+          type: integer
+          format: int64
+        allBranches:
+          type: boolean
+        code:
+          type: string
+        custom:
+          type: boolean
+        customised:
+          type: boolean
+        description:
+          type: string
+        label:
+          type: string
+        locked:
+          type: boolean
+        permissionCount:
+          type: integer
+          format: int32
+        totalUsers:
+          type: integer
+          format: int64
+    RoleView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ScheduleOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     SettingInfo:
       type: object
       properties:
@@ -1387,6 +3460,63 @@ components:
       - password
       - startWith
       - stateCode
+    StaffUser:
+      type: object
+      properties:
+        allBranches:
+          type: boolean
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        createdAt:
+          type: string
+          format: date-time
+        email:
+          type: string
+        fullName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lastLoginAt:
+          type: string
+          format: date-time
+        mobile:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleView"
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+        version:
+          type: integer
+          format: int64
+        you:
+          type: boolean
+    StaffUserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StaffUser"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     StateInfo:
       type: object
       properties:
@@ -1416,6 +3546,109 @@ components:
           type: string
         status:
           type: string
+    TeamInvitation:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        email:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        fullName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mobile:
+          type: string
+        roleCode:
+          type: string
+        roleLabel:
+          type: string
+        sendCount:
+          type: integer
+          format: int32
+        sentAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - EXPIRED
+          - ACCEPTED
+          - REVOKED
+    TeamInvitationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamInvitation"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TeamInvitationRequest:
+      type: object
+      properties:
+        branchIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 0
+          uniqueItems: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        fullName:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        mobile:
+          type: string
+          pattern: "|[6-9][0-9]{9}"
+        roleCode:
+          type: string
+          maxLength: 50
+          minLength: 0
+      required:
+      - branchIds
+      - fullName
+      - roleCode
+    TeamOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        invitationValidDays:
+          type: integer
+          format: int64
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleOption"
+        smsAvailable:
+          type: boolean
     TokenResponse:
       type: object
       properties:
@@ -1428,6 +3661,51 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/UserView"
+    UserAccessRequest:
+      type: object
+      properties:
+        branchIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 0
+          uniqueItems: true
+        roleCodes:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+            minLength: 0
+          maxItems: 20
+          minItems: 0
+          uniqueItems: true
+      required:
+      - branchIds
+      - roleCodes
+    UserAdminOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserRoleOption"
+    UserRoleOption:
+      type: object
+      properties:
+        allBranches:
+          type: boolean
+        assignable:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
     UserView:
       type: object
       properties:

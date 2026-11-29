@@ -14,6 +14,10 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.auth.domain.RefreshToken;
 import com.setupsworks.meno.modules.auth.repository.RefreshTokenRepository;
 import com.setupsworks.meno.modules.identity.api.CredentialCheck;
@@ -42,10 +46,12 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokens;
     private final JwtTokenService jwtTokenService;
     private final AuthProperties properties;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
-            JwtTokenService jwtTokenService, AuthProperties properties, Clock clock) {
+            JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.credentials = credentials;
         this.refreshTokens = refreshTokens;
         this.jwtTokenService = jwtTokenService;
@@ -63,6 +69,8 @@ public class AuthService {
             case CredentialCheck.Result.Disabled ignored -> throw new MenoException(
                     HttpStatus.FORBIDDEN, "AUTH_ACCOUNT_DISABLED", "This account is disabled.");
         };
+        audit.record(AuditEvent.of(AuditAction.SIGN_IN, AuditEntity.USER, account.userId(),
+                account.fullName() + " signed in").by(account.tenantId(), account.userId()));
         return issueTokens(account, Uuids.v7(), client, clock.instant());
     }
 
@@ -107,6 +115,8 @@ public class AuthService {
     /** PLT-08 "logout all devices": every session family of the user ends; other users are untouched. */
     public void logoutAll(UUID userId) {
         int revoked = refreshTokens.revokeAllForUser(userId, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.SIGN_OUT_ALL, AuditEntity.USER, userId,
+                "Signed out of all devices (" + revoked + " sessions)"));
         log.info("User {} signed out of all devices ({} sessions revoked)", userId, revoked);
     }
 

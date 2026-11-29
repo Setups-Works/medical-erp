@@ -40,18 +40,34 @@ tests/e2e/                                      Playwright (Ashok; devs add happ
 | Route | Screen | API |
 |---|---|---|
 | `/login` `/signup` `/verify` `/forgot-password` `/reset-password?token=` | `features/auth` | real meno-api (`/auth/login` with email or mobile, `/auth/logout-all`, `/auth/signup`, `/auth/signup/options`, `/auth/verification`, `/auth/verify-email[/resend]`, `/auth/password/forgot`, `/auth/password/reset`) |
-| `/invite?token=` + mobile OTP on `/verify` | `features/auth` | **proposed** (`contracts/openapi/proposed/auth.yaml`), local MSW until built |
+| `/invite?token=` | `features/auth` `InviteScreen` | real meno-api (`GET /api/v1/invitations/{token}`, `POST …/accept`, public; signs in like login) |
 | `/onboarding` + `business` `pharmacy` `licences` `branches` `books` `configuration` `go-live` | `features/onboarding` | real meno-api (`/api/v1/onboarding/*`, `/gstin-verifications/{gstin}`) |
-| `/onboarding/team` `data` `devices` `plan` `practice` `license` `help` | `LaterStep` ("Coming in Pn", skip if optional) | checklist `available: false` |
+| `/onboarding/team` | `features/onboarding` `TeamStep` | real meno-api (`/api/v1/team/options`, `/team/invitations`, `…/{id}/resend`, `…/{id}/revoke`); Zod `teamInvite` in `@meno/validation` |
+| `/dashboard` | `features/dashboard` `DashboardScreen`: greeting, set-up progress until go-live (`tenancy.onboarding.view`), the screens you can open (from the menu), KPI placeholder until RPT-01 / DSH-08 | real meno-api (`/auth/me`, `/onboarding`) |
+| `/admin/users` | `features/users` `UsersScreen` (+ `UserPanel`, shared `InviteForm` / `InvitationRow` also used by `TeamStep`) | real meno-api (`/api/v1/admin/users`, `…/options`, `…/{id}/access`, `…/{id}/deactivate`, `…/{id}/reactivate`, `/api/v1/team/*`); Zod `userAccess`; actions shown by permission (`hooks/usePermissions` → `/auth/me`) inside `features/admin` `AdminShell` (Users / Roles / Permissions tabs in the app shell) |
+| `/admin/roles` | `features/admin` `RolesScreen` (+ `RoleEditor`, `NewRoleForm`) | real meno-api (`/api/v1/admin/roles`, `…/{code}`, `…/{code}/permissions`, `…/{code}/reset`, `DELETE …/{code}`, `/api/v1/admin/permissions`); Zod `roleForm` |
+| `/admin/permissions` | `features/admin` `PermissionsScreen` (matrix: permissions × roles, sticky first column, search) | real meno-api (`/api/v1/admin/permissions`, `PUT`/`DELETE …/{permission}/roles/{role}`); not optimistic, a box ticks once saved |
+| `/masters/items` | `features/catalog` `MedicinesScreen`: search ("/" focuses, Esc clears, 2+ letters), filters for manufacturer, dosage form, schedule (incl. "Not set yet") and status, server paging 50; two-line rows under 768 px | real meno-api (`/api/v1/items`, `…/options`); needs `catalog.item.view`. With `catalog.item.manage` a name opens Edit medicine. Mocks use synthetic medicines only (never DrugDB data) |
+| `/masters/items/edit?id=` (PAGES.md `/masters/items/[id]/edit`) | `features/catalog` `EditMedicineScreen`: Details, Pharmacy, Tax, Status sections; manufacturer and dosage form are `<SuggestInput>`s (pick or type new); schedule and Rx can stay "Not set yet"; Ctrl+S saves, Esc leaves (asks when changed); version conflict offers Reload | real meno-api (`GET`/`PUT /api/v1/items/{id}` with `ifMatch`, `…/form-options`); needs `catalog.item.manage`; Zod `itemForm` |
+| `/reports/audit` | `features/reports` `AuditScreen` (+ `AuditEntryPanel`): entries newest first, filters (period, person, kind of record, action, one record via "History of this record"), before / after table, paging 50 | real meno-api (`/api/v1/audit-events`, `…/options`); needs `audit.log.view`; read-only. Two-line rows on phones and beside an open entry |
+| `/platform/login`, `/platform/reference-data` | `features/platform` (`PlatformLoginScreen`, `ReferenceDataScreen`, `DatasetCard`, `LoadFileForm`, `LoadHistory`) in `PlatformShell` (the app shell's `ShellFrame` with the NAVIGATION.md "Platform sidebar" menu, `PLATFORM_ITEMS`) | real meno-api (`/api/v1/platform/auth/login`, `/platform/reference-data`, `…/{code}/loads` multipart); MENO staff only (ADR-0020): own in-memory session (`features/platform/session.ts`) and client (`lib/platformApi.ts`, never refreshes), so a reload means signing in again. Zod `platformLogin`, `referenceLoad`. Mock staff: admin@meno.test / platform-pass-12 |
+| `/onboarding/data` `devices` `plan` `practice` `license` `help` | `LaterStep` ("Coming in Pn", skip if optional) | checklist `available: false` |
 
-- `/invite` uses `?token=` (not `/invite/[token]`): a static export can't pre-render unknown tokens.
+- **PIN lookup** (PLT-22, ADR-0021): `features/reference` (`usePincode`, `citySuggestions`, `PinLookup`). Address forms (`CompanyStep`, `BranchesStep`) show the PIN's district and state under the address, fill District / State only when empty (State stays locked to the GSTIN; a branch keeps the company's state), warn when the PIN is in another state, and make City a `<SuggestInput>` of the PIN's post offices. Every new address form (customers, suppliers, doctors, company settings) uses the same three pieces.
+- `/invite` uses `?token=` (not `/invite/[token]`) and Edit medicine uses `/masters/items/edit?id=`: a static export can't pre-render unknown tokens or ids (ADR-0003).
 - Session: access token in memory only (`lib/session.ts`); `meno_refresh` HttpOnly cookie restores it on reload via `/auth/refresh` (single-flight in `@meno/api-client`). Dev proxies `/api` to `MENO_API_ORIGIN` so the cookie is same-origin.
+- Updates of versioned resources pass `ifMatch: version` to `@meno/api-client` (sent as `If-Match: "3"`, API_GUIDELINES.md).
 - API types are generated (`pnpm gen:api`); `packages/api-client/src/overrides.ts` corrects 4 springdoc gaps until the backend annotations are fixed (listed in that file).
 - **Mocks are local-dev only**: `NEXT_PUBLIC_API_MOCKING=all|missing|off` works only under `next dev`; `next build` (staging, production) always uses the real API, the MSW code is pruned and `mockServiceWorker.js` is deleted from `out/`.
 
-## Navigation
+## Navigation (NAV-01)
 
-The sidebar menu is defined in `docs/design/NAVIGATION.md` (Dashboard + 9 groups, routes, edition, feature IDs). `src/config/nav.ts` must match it; don't add menu items that aren't in that table.
+The sidebar menu is defined in `docs/design/NAVIGATION.md` (Dashboard + 10 groups: routes, edition, feature IDs, section, `G` shortcut, permission). `pnpm gen:nav` writes `src/config/nav.generated.ts` from it, from PAGES.md (sub-pages) and from the route folders (an item is live once `app/(app)<route>/page.tsx` exists); never edit that file or add menu items in code. `src/config/nav.ts` holds the logic only (`buildMenu`, `canOpen`, `locate`, `goToKeys`).
+
+- Shell: `app/(app)/layout.tsx` → `RequireSession` + `components/layout/AppShell` (`ShellFrame` = `Sidebar` + `TopBar`, with `UserMenu`). MENO staff pages (`app/platform/(staff)`) use the same `ShellFrame` with `PLATFORM_ITEMS` and a staff account menu. Every signed-in workspace page goes under `app/(app)/`; onboarding keeps its own frame.
+- Sidebar prefs (rail / open, open groups) live in `stores/sidebar.ts` (localStorage). ≥ 1280 px the panel pushes the page; narrower it covers it; < 768 px it opens from the top bar.
+- Edition filtering is ready (`CompanyEdition`) but shows both editions until `company.edition` ships (PLT-02).
+- `G` go-to keys come from the Shortcut column (`hooks/useGoToShortcuts.ts`); the rest of the registry is NAV-04.
 
 ## Feature ownership
 

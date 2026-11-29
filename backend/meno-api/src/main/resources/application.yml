@@ -9,6 +9,11 @@ server:
   shutdown: graceful
 
 spring:
+  servlet:
+    multipart:
+      # Reference lists (PLT-22) are 20-60 MB CSVs; nothing else uploads yet. Nginx / App Service must allow the same.
+      max-file-size: ${MENO_MAX_UPLOAD_SIZE:100MB}
+      max-request-size: ${MENO_MAX_UPLOAD_SIZE:100MB}
   mail:
     # Any SMTP relay (Mailpit locally on 1025). Empty host = emails are logged, not sent.
     host: ${MENO_MAIL_HOST:}
@@ -79,6 +84,11 @@ meno:
       sms-ttl: ${MENO_SMS_OTP_TTL:PT5M}
       sms-resend-cooldown: ${MENO_SMS_OTP_RESEND_COOLDOWN:PT30S}
       sms-max-attempts: ${MENO_SMS_OTP_MAX_ATTEMPTS:3}
+    # Staff invitations (AUT-09 Team step). ⚠ 7-day link lifetime is a starting value to confirm.
+    invitation:
+      ttl: ${MENO_INVITATION_TTL:P7D}
+      resend-cooldown: ${MENO_INVITATION_RESEND_COOLDOWN:PT60S}
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/invite/?token=
     bootstrap:
       tenant-name: ${MENO_BOOTSTRAP_TENANT:}
       full-name: ${MENO_BOOTSTRAP_NAME:Owner}
@@ -101,6 +111,17 @@ meno:
   onboarding:
     financial-year-start-month: ${MENO_FY_START_MONTH:4}
     go-live-max-days-ahead: ${MENO_GO_LIVE_MAX_DAYS_AHEAD:7}
+  # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
+  platform:
+    access-token-ttl: ${MENO_PLATFORM_ACCESS_TTL:PT1H}
+    max-failed-attempts: ${MENO_PLATFORM_MAX_FAILED_ATTEMPTS:5}
+    lock-duration: ${MENO_PLATFORM_LOCK_DURATION:PT30M}
+    min-password-length: ${MENO_PLATFORM_MIN_PASSWORD_LENGTH:12}
+    min-retained-ratio: ${MENO_REFERENCE_MIN_RETAINED_RATIO:0.5}
+    bootstrap:
+      email: ${MENO_PLATFORM_BOOTSTRAP_EMAIL:}
+      full-name: ${MENO_PLATFORM_BOOTSTRAP_NAME:MENO Admin}
+      password: ${MENO_PLATFORM_BOOTSTRAP_PASSWORD:}
   integrations:
     gstin:
       # GST verification provider: none (default; manual entry) | gstverify (candidate, R-31 not decided ⚠).
@@ -108,6 +129,11 @@ meno:
       base-url: ${MENO_GSTIN_BASE_URL:https://api.gstverify.dubey.app}
       api-key: ${MENO_GSTIN_API_KEY:}
       timeout: ${MENO_GSTIN_TIMEOUT:PT8S}
+    pincode:
+      # Online PIN directory for PINs missing from MENO's own list (ADR-0021): postalpincode (default) | none.
+      provider: ${MENO_PINCODE_PROVIDER:postalpincode}
+      base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
+      timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
   party:
     gstin:
       cache-ttl: ${MENO_GSTIN_CACHE_TTL:PT24H}
@@ -116,6 +142,7 @@ meno:
     enabled: ${MENO_RATE_LIMIT_ENABLED:true}
     rules:
       login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
+      platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
       refresh: { method: POST, path: /api/v1/auth/refresh, capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
       signup: { method: POST, path: /api/v1/auth/signup, capacity: "${MENO_RATE_LIMIT_SIGNUP:5}", window: PT10M }
       verify-email: { method: POST, path: /api/v1/auth/verify-email, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
@@ -124,6 +151,8 @@ meno:
       verify-email-resend: { method: POST, path: /api/v1/auth/verify-email/resend, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
       verify-mobile: { method: POST, path: /api/v1/auth/verify-mobile, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
       verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
+      invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
+      invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
 
 springdoc:
   # Off unless asked for: local and staging set MENO_API_DOCS_ENABLED=true, production leaves it false.

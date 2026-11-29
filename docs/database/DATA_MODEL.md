@@ -80,14 +80,21 @@ erDiagram
 - `app_user(id, tenant_id, email unique lower-case, password_hash, full_name, mobile E.164 null unique (CHECK `+91[6-9]…`, `ux_app_user_mobile` V202611262700), mobile_verified_at, email_verified_at, status[ACTIVE|DISABLED], failed_attempts, locked_until, last_login_at, version)` — one email = one user = one tenant, and one mobile = one user (sign in with either, PLT-08); mobile / verification columns V202611262001
 - `consent(id, tenant_id, user_id, kind[TERMS_AND_PRIVACY], version, accepted_at, created_at, created_by)` — built (V202611262001), append-only (AUT-04)
 - `verification(id, tenant_id, user_id, channel[EMAIL|SMS], token_hash unique (SHA-256; SMS codes salted with the row id), expires_at, consumed_at, attempts (V202611271000), version)` — built (V202611262200): email links and 6-digit SMS OTP (3 tries)
-- `permission(code)`, `role_permission(role, permission_code)` — built (V202611262101), global seed until per-tenant roles (PLT-07)
-- `user_role(user_id, role)` — temporary until role / permission tables (ADR-0014)
+- `permission(code, description)`, `role_permission(tenant_id null, role, permission_code)` — built (V202611262101; `tenant_id` V202611271600): rows with tenant_id null are MENO's defaults, rows with a tenant_id are that tenant's own list for the role (used when `role_override` exists); RLS
+- `role_override(tenant_id, role, audit cols, version)` — built (V202611271600), RLS; the tenant owns this role's permission list (PLT-07)
+- `permission_module(code, label, sort_order)` — built (V202611271600), platform seed; display group of a permission (first part of its code)
+- `user_role(user_id, role)` — role codes a user holds; `role` FK to `role(code)` (V202611271200); edited on /admin/users (PLT-06)
+- `user_branch(user_id, tenant_id, branch_id → branch, created_at, created_by)` — built (V202611271500), RLS; branches a user works at; empty for users whose role has `all_branches`
+- `role(code, tenant_id null, label, description, invitable, sort_order, all_branches, locked, archived_at, audit cols, version)` — built (V202611271200; `all_branches` V202611271500; tenant columns V202611271600): tenant_id null = MENO default role, set = the tenant's own (custom, generated code `CUSTOM_…`, always invitable, never all_branches / locked); `locked` = OWNER (every permission); RLS (defaults readable by all), platform seed (no tenant_id) until per-tenant roles (PLT-07); `invitable` = offered on the Team step (Branch manager, Pharmacist, Billing operator, Inventory manager, Accountant). `role_permission.role` FK to it
+- `invitation(id, tenant_id, full_name, email null lower-case, mobile null E.164, role_code → role, status[PENDING|ACCEPTED|REVOKED], token_hash unique (SHA-256), expires_at, sent_at, send_count, accepted_user_id, accepted_at, revoked_at, audit cols, version)` — built (V202611271200), RLS; CHECK email or mobile; one PENDING per email / mobile per tenant (partial unique indexes); "expired" = PENDING past expires_at (AUT-09, PLT-06)
+- `invitation_branch(invitation_id, tenant_id, branch_id → branch)` — built (V202611271200), RLS; branches the person will work at (becomes `user_branch` on acceptance)
 - `password_reset(id, tenant_id, user_id, token_hash unique (SHA-256), expires_at, used_at, requested_ip, version)` — built (V202611262600), RLS; newest link only, single use (AUT-01)
 - `refresh_token(id, tenant_id, user_id, token_hash unique (SHA-256), family_id, expires_at, revoked_at, replaced_by_id, created_by_ip, user_agent, version)` — reuse of a rotated token revokes the family
 - RLS on these tables is built (#7, V202611262100); login, refresh, logout, sign-up, email-link verification and the bootstrap run with `app.rls_bypass` (TenantContext.callAsSystem), nothing else
 
 ### catalog
 - `item(id, tenant_id, name, brand, generic_name, manufacturer_id, dosage_form, pack_size, pack_unit, loose_unit, conversion, hsn_id, gst_rate, schedule[OTC|H|H1|X|NDPS|G], rx_required, storage, is_active)`
+- **Built (V202611301000, Medicine list):** `manufacturer(id, tenant_id, name unique per tenant lower, is_active, audit cols, version)`; `item(id, tenant_id, code null unique per tenant lower, name, print_name, brand, generic_name, composition text, manufacturer_id null, dosage_form, pack_type, pack_quantity numeric(14,3), pack_label, schedule null → lookup `drug_schedule`, rx_required null, hsn_code null (CHECK 4/6/8 digits), source[MANUAL|DRUGDB|PURCHASE_IMPORT], source_id (required unless MANUAL), source_fetched_at, is_active, search_text generated, audit cols, version)` — columns follow DrugDB's product (INT-12); RLS; pg_trgm GIN on `search_text` where the extension is allowed. Still to come: hsn_id / GST (taxation), loose unit + conversion, storage, structured composition
 - `composition(id, tenant_id, salt, strength)` ; `item_composition(item_id, composition_id)`
 - `barcode(id, tenant_id, item_id, code, unique(tenant_id, code))`
 - `item_branch_setting(item_id, branch_id, min_qty, max_qty, reorder_qty, rack_location, lead_time_days, in_warehouse_id null, out_warehouse_id null)`
@@ -103,7 +110,7 @@ erDiagram
 - `party_bank_account(id, tenant_id, party_id, account_type, bank_name, holder_name, account_no_enc, account_no_last4, ifsc, branch, upi_id, is_primary, approved_by, approved_at)` — account number encrypted at rest
 - `party_reminder(party_id, tenant_id, enabled, days_before int[], on_due boolean, custom_days int[], channels text[])`
 - `party_patient(party_id, tenant_id, dob, gender, allergies, chronic_conditions, doctor_id null, abha_no, consent_at)` — health data, permission-gated
-- Reference (not tenant-owned): `ref_pincode(pincode, state_code, district, city)`, `ref_ifsc(ifsc, bank, branch, city)` (PLT-22)
+- Reference (not tenant-owned): `ref_pincode(pincode, state_code, district, localities text[])`, `ref_ifsc(ifsc, bank, branch, address, city, district, state)` (PLT-22) — built (V202611272000) in module `platform`; everyone reads, only the platform realm writes (RLS). Registry `reference_dataset(code, source, licence, refresh_months, owner_module, loadable, row_count, source_date, loaded_at, loaded_by)` and history `reference_dataset_load(id, dataset_code, status[LOADED|REJECTED], file_name, file_sha256, rows_read/loaded/skipped, reason_code, problems jsonb, loaded_by, started_at, finished_at)`. Platform staff (ADR-0020): `platform_user`, `platform_permission`, `platform_user_permission` (RLS: platform realm only)
 
 ### documents and controls (DOCUMENT_FIELDS.md, FEATURES §25)
 - `period_lock(id, tenant_id, company_id, from_date, to_date, locked_by, locked_at, unlocked_by null, reason)` — posting checks it (PLT-23)
@@ -166,7 +173,7 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 - `voucher(id, tenant_id, company_id, type, date, source_type, source_id, narration)` / `voucher_entry(voucher_id, ledger_account_id, debit, credit)` — Σ debit = Σ credit (CHECK via trigger)
 
 ### platform
-- `audit_log(id, tenant_id, user_id, action, entity_type, entity_id, before jsonb, after jsonb, ip, at)` — partitioned by month
+- `audit_log(id, tenant_id, user_id null, action, entity_type, entity_id null, summary, before jsonb null, after jsonb null, ip null, at)` — built (V202611291200, audit module): PK `(id, at)`, partitioned by month on `at` (+ default partition), RLS, insert-only trigger, CHECK upper-snake `action` / `entity_type` and JSON objects; indexes `(tenant_id, at desc, id desc)`, `(tenant_id, user_id, at desc)`, `(tenant_id, entity_type, entity_id, at desc)`; before / after masked by the app (audit rule 2). Permission `audit.log.view` (module `audit`)
 - `idempotency_record(tenant_id, key, request_hash, response jsonb, created_at)` — TTL 7 days (online), permanent link for offline docs
 - `device(id, tenant_id, branch_id, name, status, registered_by, last_sync_at)`, `sync_conflict(...)`
 - `event_publication` (Spring Modulith registry)

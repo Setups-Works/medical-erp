@@ -55,7 +55,7 @@ export const STEPS = [
   { code: "BRANCHES", required: true, available: true, phase: "P2", route: "/onboarding/branches" },
   { code: "BOOKS", required: true, available: true, phase: "P2", route: "/onboarding/books" },
   { code: "CONFIGURATION", required: true, available: true, phase: "P2", route: "/onboarding/configuration" },
-  { code: "TEAM", required: false, available: false, phase: "P2", route: "/onboarding/team" },
+  { code: "TEAM", required: false, available: true, phase: "P2", route: "/onboarding/team" },
   { code: "DATA", required: false, available: false, phase: "P3", route: "/onboarding/data" },
   { code: "DEVICES", required: false, available: false, phase: "P4", route: "/onboarding/devices" },
   { code: "PLAN", required: false, available: false, phase: "P5", route: "/onboarding/plan" },
@@ -72,3 +72,77 @@ export const START_OPTIONS = ["TRIAL", "DEMO", "LICENSE_KEY"];
 export const MOCK_OTP = "123456";
 export const MOCK_INVITE_TOKEN = "demo-invite";
 export const MOCK_RESET_TOKEN = "demo-reset";
+
+/** Invitable roles (meno-api `role` table, V202611271200). */
+export const INVITABLE_ROLES = [
+  { code: "BRANCH_MANAGER", label: "Branch manager" },
+  { code: "PHARMACIST", label: "Pharmacist" },
+  { code: "BILLING_OPERATOR", label: "Billing operator" },
+  { code: "INVENTORY_MANAGER", label: "Inventory manager" },
+  { code: "ACCOUNTANT", label: "Accountant" },
+];
+export const INVITATION_VALID_DAYS = 7;
+
+/** Every role (meno-api `role` table): assignable = invitable; allBranches from role.all_branches (V202611271500). */
+export const ALL_ROLES = [
+  { code: "OWNER", label: "Business owner", assignable: false, allBranches: true },
+  { code: "ADMIN", label: "Administrator", assignable: false, allBranches: false },
+  ...INVITABLE_ROLES.map((r) => ({ ...r, assignable: true, allBranches: false })),
+  { code: "CASHIER", label: "Cashier", assignable: false, allBranches: false },
+];
+
+/** role_permission seed as far as the built pages need it (identity + tenancy migrations). */
+export const ROLE_PERMISSIONS: Record<string, string[]> = {
+  OWNER: [
+    "audit.log.view",
+    "catalog.item.manage",
+    "catalog.item.view",
+    "identity.invitation.manage",
+    "identity.invitation.view",
+    "identity.role.manage",
+    "identity.role.view",
+    "identity.user.manage",
+    "identity.user.view",
+    "party.customer.create",
+    "party.supplier.create",
+    "tenancy.onboarding.manage",
+    "tenancy.onboarding.view",
+  ],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view"],
+};
+
+/** permission + permission_module seeds (V202611262101 … V202611301200). */
+export const PERMISSION_MODULES = [
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
+  {
+    code: "identity",
+    label: "Users and roles",
+    permissions: [
+      ["identity.invitation.manage", "Invite staff, resend and revoke invitations"],
+      ["identity.invitation.view", "See staff invitations and the roles and branches they can carry"],
+      ["identity.role.manage", "Create, rename and archive roles and change their permissions"],
+      ["identity.role.view", "See roles and the permissions each one carries"],
+      ["identity.user.manage", "Change a person's roles and branches, deactivate and reactivate accounts"],
+      ["identity.user.view", "See staff accounts, their roles and branches"],
+    ],
+  },
+  { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.supplier.create", "Create suppliers"]] },
+  { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
+  {
+    code: "catalog",
+    label: "Medicines",
+    permissions: [
+      ["catalog.item.manage", "Change medicine details"],
+      ["catalog.item.view", "See the medicine list and medicine details"],
+    ],
+  },
+] as const;
+
+export const ROLE_DESCRIPTIONS: Record<string, string> = {
+  OWNER: "Runs the business. Has every permission and sees every branch.",
+  BRANCH_MANAGER: "Runs their branches: sales, stock, approvals and staff.",
+  PHARMACIST: "Prescriptions, medicine search, billing and registers.",
+  BILLING_OPERATOR: "Counter billing, invoices, customers and returns within limits.",
+  INVENTORY_MANAGER: "Purchases, GRN, batches, expiry, stock audit and transfers.",
+  ACCOUNTANT: "Ledgers, receipts, payments, expenses, GST and financial reports.",
+};

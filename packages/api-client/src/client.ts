@@ -79,6 +79,12 @@ export type ApiClientConfig = {
   onSession: (tokens: TokenResponse | null) => void;
   getBranchId?: () => string | null;
   fetch?: typeof fetch;
+  /**
+   * false for the platform (MENO staff) client: its tokens have no refresh cookie, and a tenant refresh must never
+   * swap a tenant token into it (ADR-0020). A 401 then calls onUnauthorized instead.
+   */
+  refreshOnUnauthorized?: boolean;
+  onUnauthorized?: () => void;
 };
 
 type RequestOptions<O> = {
@@ -87,6 +93,8 @@ type RequestOptions<O> = {
   body?: RequestBody<O>;
   formData?: FormData;
   idempotencyKey?: string;
+  /** Optimistic concurrency: the version you loaded, sent as `If-Match: "3"` (API_GUIDELINES.md, ETag = version). */
+  ifMatch?: number;
   signal?: AbortSignal;
 };
 
@@ -114,6 +122,7 @@ export function createApiClient(config: ApiClientConfig) {
     const branch = config.getBranchId?.();
     if (branch) headers.set("X-Branch-Id", branch);
     if (opts.idempotencyKey) headers.set("Idempotency-Key", opts.idempotencyKey);
+    if (opts.ifMatch !== undefined) headers.set("If-Match", `"${opts.ifMatch}"`);
     let body: BodyInit | undefined;
     if (opts.formData) body = opts.formData;
     else if (opts.body !== undefined) {
@@ -136,7 +145,9 @@ export function createApiClient(config: ApiClientConfig) {
       throw new ApiError(0, { title: "Network error" });
     }
 
-    if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
+    if (res.status === 401 && token && config.refreshOnUnauthorized === false) {
+      config.onUnauthorized?.();
+    } else if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
       const renewed = await refresh();
       if (renewed) return send(method, path, opts, true);
     }
