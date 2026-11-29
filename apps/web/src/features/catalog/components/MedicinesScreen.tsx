@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ItemSummary } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Field, Icon, Input, Kbd, PageHeader, Segmented, Select, Skeleton, cn } from "@meno/ui";
@@ -8,7 +9,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ITEM_PAGE_SIZE, useItemOptions, useItems, type ItemFilter } from "../queries";
-import { ANY, MIN_SEARCH, NO_SCHEDULE, packText, rangeLabel, scheduleBadge, searchTerm } from "../utils";
+import { ANY, MIN_SEARCH, NO_SCHEDULE, editItemHref, packText, rangeLabel, scheduleBadge, searchTerm } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Picked = { manufacturerId: string; dosageForm: string; schedule: string; status: Status };
@@ -25,7 +26,7 @@ const COLUMNS = "grid-cols-[minmax(0,2.4fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_150p
  * /masters/items (CAT-01): the medicine master as a list. Search by name, brand, generic name, composition or code;
  * filters for manufacturer, dosage form, schedule ("not set" included, so unconfirmed medicines are easy to find)
  * and status; server paging. Keyboard: "/" puts the cursor in search, Esc clears it. Needs catalog.item.view (the API
- * checks every call). Adding and editing medicines come with the Add medicine page.
+ * checks every call). With catalog.item.manage a medicine's name opens Edit medicine; adding comes with Add medicine.
  */
 export function MedicinesScreen() {
   const permissions = usePermissions();
@@ -151,7 +152,7 @@ export function MedicinesScreen() {
         </Callout>
       ) : (
         <div className="flex flex-col gap-3">
-          <ItemList items={list} loading={items.isPending} filtered={filtered} />
+          <ItemList items={list} loading={items.isPending} filtered={filtered} canEdit={permissions.has("catalog.item.manage")} />
           {total > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-3">
               <span aria-live="polite">{rangeLabel(page, ITEM_PAGE_SIZE, total)}</span>
@@ -174,7 +175,7 @@ export function MedicinesScreen() {
 }
 
 /** Columns from 768 px; below that two lines per medicine so names are never cut to a few letters. */
-function ItemList({ items, loading, filtered }: { items: ItemSummary[]; loading: boolean; filtered: boolean }) {
+function ItemList({ items, loading, filtered, canEdit }: { items: ItemSummary[]; loading: boolean; filtered: boolean; canEdit: boolean }) {
   const wide = useMediaQuery("(min-width: 768px)");
   if (loading) {
     return (
@@ -206,7 +207,13 @@ function ItemList({ items, loading, filtered }: { items: ItemSummary[]; loading:
             <li key={item.id} className={cn("px-4 py-2.5", wide ? cn("grid min-h-12 items-center gap-3", COLUMNS) : "flex flex-col gap-1")}>
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-[13.5px] font-medium text-ink">{item.name}</span>
+                  {canEdit && item.id ? (
+                    <Link href={editItemHref(item.id)} className="truncate text-[13.5px] font-medium text-ink underline-offset-2 hover:underline" title="Edit medicine">
+                      {item.name}
+                    </Link>
+                  ) : (
+                    <span className="truncate text-[13.5px] font-medium text-ink">{item.name}</span>
+                  )}
                   {!item.active && <Badge tint="slate">Inactive</Badge>}
                   {item.code && <span className="shrink-0 font-mono text-[12px] text-ink-4">{item.code}</span>}
                 </span>

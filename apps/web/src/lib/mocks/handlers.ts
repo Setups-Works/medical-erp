@@ -363,7 +363,7 @@ const MOCK_ITEMS = [
   ["Metformin 500 Tablet", "Metformin (500mg)", 0, "Tablet", "Strip", "20", "H", true, null],
   ["Cough Syrup DX", "Dextromethorphan (10mg/5ml)", 1, "Syrup", "Bottle", "100", "H", true, null],
 ] as const;
-const mockItems = () =>
+const buildItems = () =>
   MOCK_ITEMS.map(([name, composition, maker, dosageForm, packType, packQuantity, schedule, rxRequired, code], i) => ({
     id: `00000000-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
     code: code ?? undefined,
@@ -381,7 +381,19 @@ const mockItems = () =>
     source: "MANUAL",
     active: name !== "Cough Syrup DX",
     updatedAt: new Date().toISOString(),
+    printName: undefined as string | undefined,
+    brand: undefined as string | undefined,
+    genericName: undefined as string | undefined,
+    hsnCode: undefined as string | undefined,
+    version: 0,
   }));
+type MockItem = ReturnType<typeof buildItems>[number];
+// Edits live in memory for the dev session (a reload starts from the synthetic list again).
+let itemState: MockItem[] | null = null;
+const mockItems = () => (itemState ??= buildItems());
+const extraMakers: { id: string; name: string }[] = [];
+const allMakers = () => [...MOCK_MAKERS, ...extraMakers];
+const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
 const itemHandlers = [
   http.get(
     `${API}/items/options`,
@@ -413,6 +425,69 @@ const itemHandlers = [
         )
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
       return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  http.get(
+    `${API}/items/form-options`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("catalog.item.manage")
+        ? HttpResponse.json({ manufacturers: allMakers(), dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/items/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      return item ? HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } }) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+    }),
+  ),
+  http.put(
+    `${API}/items/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.manage")) return denied();
+      const items = mockItems();
+      const item = items.find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== item.version) return conflict();
+      const b = await body(request);
+      const name = str(b.name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the medicine name.");
+      const code = str(b.code);
+      if (code && !itemCodePattern.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use letters, digits, / _ or - only.");
+      if (code && items.some((i) => i.id !== item.id && i.code?.toLowerCase() === code.toLowerCase())) return problem(409, "CATALOG_ITEM_CODE_TAKEN", "Another medicine already has this code.");
+      const schedule = str(b.schedule)?.toUpperCase();
+      if (schedule && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "Choose a schedule from the list.");
+      const makerName = str(b.manufacturerName);
+      let maker = makerName ? allMakers().find((m) => m.name.toLowerCase() === makerName.toLowerCase()) : undefined;
+      if (makerName && !maker) {
+        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + extraMakers.length).padStart(12, "0")}`, name: makerName };
+        extraMakers.push(maker);
+      }
+      Object.assign(item, {
+        code,
+        name,
+        printName: str(b.printName),
+        brand: str(b.brand),
+        genericName: str(b.genericName),
+        composition: str(b.composition),
+        manufacturerId: maker?.id,
+        manufacturerName: maker?.name,
+        dosageForm: str(b.dosageForm),
+        packType: str(b.packType),
+        packQuantity: str(b.packQuantity),
+        packLabel: str(b.packLabel),
+        schedule,
+        scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === schedule)?.[1],
+        rxRequired: typeof b.rxRequired === "boolean" ? b.rxRequired : undefined,
+        hsnCode: str(b.hsnCode),
+        active: b.active !== false,
+        updatedAt: new Date().toISOString(),
+        version: item.version + 1,
+      });
+      return HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } });
     }),
   ),
 ];
