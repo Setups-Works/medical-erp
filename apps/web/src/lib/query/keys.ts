@@ -40,6 +40,13 @@ export const keys = {
     pincode: (pin: string) => ["reference", "pincode", pin] as const,
   },
 
+  // medicine master (catalog /api/v1/items, CAT-01)
+  catalog: {
+    all: ["catalog"] as const,
+    options: ["catalog", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
+  },
+
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,

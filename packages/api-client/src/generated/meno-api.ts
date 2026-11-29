@@ -607,6 +607,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines by name (page envelope)
+         * @description q searches name, brand, generic name, composition and code (2+ letters; names starting with it come first). schedule is a code from the options or NONE for "not set yet".
+         */
+        get: operations["listItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filter lists: manufacturers and dosage forms in use, and the drug schedules */
+        get: operations["itemListOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding": {
         parameters: {
             query?: never;
@@ -1212,6 +1249,46 @@ export interface components {
             minPasswordLength: number;
             roleName: string;
         };
+        ItemListOptions: {
+            dosageForms?: string[];
+            manufacturers?: components["schemas"]["ManufacturerOption"][];
+            schedules?: components["schemas"]["ScheduleOption"][];
+        };
+        ItemPage: {
+            items?: components["schemas"]["ItemSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ItemSummary: {
+            active?: boolean;
+            brand?: string;
+            code?: string;
+            composition?: string;
+            dosageForm?: string;
+            genericName?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            scheduleLabel?: string;
+            source?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         LicenceEntry: {
             number?: string;
             /** Format: date */
@@ -1244,6 +1321,11 @@ export interface components {
             /** @example owner@example.com or 9876543210 */
             identifier: string;
             password: string;
+        };
+        ManufacturerOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         MeResponse: {
             email?: string;
@@ -1457,6 +1539,10 @@ export interface components {
             totalUsers?: number;
         };
         RoleView: {
+            code?: string;
+            label?: string;
+        };
+        ScheduleOption: {
             code?: string;
             label?: string;
         };
@@ -2959,6 +3045,81 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listItems: {
+        parameters: {
+            query?: {
+                q?: string;
+                manufacturerId?: string;
+                dosageForm?: string;
+                schedule?: string;
+                status?: "ACTIVE" | "INACTIVE" | "ALL";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPage"];
+                };
+            };
+            /** @description CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPage"];
+                };
+            };
+        };
+    };
+    itemListOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filter lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemListOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemListOptions"];
                 };
             };
         };

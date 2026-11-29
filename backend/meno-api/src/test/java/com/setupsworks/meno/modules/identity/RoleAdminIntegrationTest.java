@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.identity;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -77,7 +78,8 @@ class RoleAdminIntegrationTest {
                 .andExpect(jsonPath("$[0].code").value("OWNER"))
                 .andExpect(jsonPath("$[0].locked").value(true))
                 .andExpect(jsonPath("$[0].activeUsers").value(1))
-                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(1))
+                // Branch manager defaults: identity.user.view (V202611271500) and catalog.item.view (V202611301000).
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(2))
                 .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].custom").value(false));
 
         call(get("/api/v1/admin/permissions"), bearer, null)
@@ -93,7 +95,7 @@ class RoleAdminIntegrationTest {
                 {"label":"Store auditor","description":"Reads staff lists","copyFrom":"BRANCH_MANAGER"}""")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.custom").value(true))
-                .andExpect(jsonPath("$.permissionCodes[0]").value("identity.user.view"))
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.view", "identity.user.view")))
                 .andExpect(jsonPath("$.permissionsVersion").value(1))
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.read(json, "$.code");
@@ -141,7 +143,7 @@ class RoleAdminIntegrationTest {
         call(post("/api/v1/admin/roles/BRANCH_MANAGER/reset"), bearer, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customised").value(false))
-                .andExpect(jsonPath("$.permissionCodes[0]").value("identity.user.view"));
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.view", "identity.user.view")));
         call(get("/api/v1/admin/users"), bm, null).andExpect(status().isOk());
         call(post("/api/v1/admin/roles/" + code + "/reset"), bearer, null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDENTITY_ROLE_NOT_EDITABLE"));
@@ -190,8 +192,9 @@ class RoleAdminIntegrationTest {
         call(delete("/api/v1/admin/roles/" + code), b.bearer(), null).andExpect(status().isNotFound());
         call(post("/api/v1/admin/roles"), b.bearer(), "{\"label\":\"Copy\",\"copyFrom\":\"%s\"}".formatted(code))
                 .andExpect(status().isNotFound());
+        // Tenant B still has MENO's default list for the role (catalog.item.view only), not tenant A's changes.
         call(get("/api/v1/admin/roles/PHARMACIST"), b.bearer(), null)
-                .andExpect(jsonPath("$.permissionCodes").isEmpty());
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.view")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.roles[?(@.code == '%s')]".formatted(code)).isEmpty())
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.customer.create')]"
