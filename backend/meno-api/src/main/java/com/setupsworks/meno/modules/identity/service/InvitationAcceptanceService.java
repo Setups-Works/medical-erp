@@ -12,6 +12,10 @@ import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.crypto.OneTimeTokens;
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.api.InvitationAcceptance;
 import com.setupsworks.meno.modules.identity.api.LoginAccount;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
@@ -52,11 +56,13 @@ class InvitationAcceptanceService implements InvitationAcceptance {
     private final TenantFacade tenants;
     private final PasswordEncoder passwordEncoder;
     private final IdentityProperties identity;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     InvitationAcceptanceService(InvitationRepository invitations, AppUserRepository users,
             RoleDefinitionRepository roles, BranchDirectory branchDirectory, TenantFacade tenants,
-            PasswordEncoder passwordEncoder, IdentityProperties identity, Clock clock) {
+            PasswordEncoder passwordEncoder, IdentityProperties identity, AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.invitations = invitations;
         this.users = users;
         this.roles = roles;
@@ -128,6 +134,8 @@ class InvitationAcceptanceService implements InvitationAcceptance {
         }
         invitation.accept(user.getId(), now);
         invitations.flush();
+        audit.record(AuditEvent.of(AuditAction.ACCEPT, AuditEntity.INVITATION, invitation.getId(),
+                user.getFullName() + " joined as " + role.getLabel()).by(tenantId, user.getId()));
         log.info("Invitation {} accepted in tenant {} as user {}", invitation.getId(), tenantId, user.getId());
         return CredentialService.toAccount(user);
     }

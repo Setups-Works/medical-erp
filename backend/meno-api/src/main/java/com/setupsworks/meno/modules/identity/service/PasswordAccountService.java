@@ -5,6 +5,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.api.PasswordAccounts;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
@@ -20,10 +24,12 @@ class PasswordAccountService implements PasswordAccounts {
     private final AppUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final IdentityProperties properties;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     PasswordAccountService(AppUserRepository users, PasswordEncoder passwordEncoder, IdentityProperties properties,
-            Clock clock) {
+            AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
@@ -48,5 +54,8 @@ class PasswordAccountService implements PasswordAccounts {
         AppUser user = users.findById(userId).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
                 "IDENTITY_USER_NOT_FOUND", "User not found."));
         user.changePassword(passwordEncoder.encode(rawPassword), clock.instant());
+        // Only the reset link calls this today; it runs before a tenant is in the request.
+        audit.record(AuditEvent.of(AuditAction.PASSWORD_RESET, AuditEntity.USER, user.getId(),
+                user.getFullName() + " reset their password").by(user.getTenantId(), user.getId()));
     }
 }

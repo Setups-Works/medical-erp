@@ -94,6 +94,7 @@ export const ALL_ROLES = [
 /** role_permission seed as far as the built pages need it (identity + tenancy migrations). */
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
+    "audit.log.view",
     "identity.invitation.manage",
     "identity.invitation.view",
     "identity.role.manage",
@@ -108,7 +109,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   BRANCH_MANAGER: ["identity.user.view"],
 };
 
-/** permission + permission_module seeds (V202611262101 … V202611271600). */
+/** permission + permission_module seeds (V202611262101 … V202611291200). */
 export const PERMISSION_MODULES = [
   { code: "tenancy", label: "Business set-up", permissions: [["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
   {
@@ -124,6 +125,7 @@ export const PERMISSION_MODULES = [
     ],
   },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.supplier.create", "Create suppliers"]] },
+  { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
 ] as const;
 
 export const ROLE_DESCRIPTIONS: Record<string, string> = {

@@ -15,7 +15,7 @@ PermissionChecker.require(perm), UserDirectory
 UserInvited, RoleChanged
 
 ## Allowed dependencies
-<!-- built: tenancy::api, notification::api (EmailSender for one-time links: an event would store the raw token in event_publication) -->
+<!-- built: tenancy::api, notification::api (EmailSender for one-time links: an event would store the raw token in event_publication), audit::api (records user, role, permission and invitation changes; implements AuditPeople) -->
 tenancy::api
 
 ## Built so far (P1, 26-11-2026)

@@ -52,6 +52,8 @@ Never commit `.env.local` or real emails/passwords (already in `.gitignore`).
 
 ## Deploy (production)
 
+Azure App Service with automatic deploys from `develop`: **[docs/deployment/AZURE_PMS.md](../docs/deployment/AZURE_PMS.md)** (workflow `.github/workflows/deploy-pms.yml`, standalone build with `HUB_STANDALONE=1`). Vercel builds the same code without that flag. Any other Node 22+ host:
+
 1. MongoDB Atlas M0 (free) cluster; allow only the server IP.
 2. On the server (Azure VM or any Node 22+ host): `npm ci && npm run build && npm start` behind Nginx with TLS. Run it with a process manager (systemd/pm2).
 3. Nginx: disable buffering for `/api/events` (`proxy_buffering off;`) so live updates stream.

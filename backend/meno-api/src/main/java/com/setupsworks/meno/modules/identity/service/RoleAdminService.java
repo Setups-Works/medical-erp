@@ -10,6 +10,10 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.domain.RoleDefinition;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
 import com.setupsworks.meno.modules.identity.repository.RoleDefinitionRepository;
@@ -51,10 +55,12 @@ public class RoleAdminService {
     private final RolePermissionStore store;
     private final AppUserRepository users;
     private final PermissionChecker permissions;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     RoleAdminService(RoleDefinitionRepository roles, RolePermissionStore store, AppUserRepository users,
-            PermissionChecker permissions, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.roles = roles;
         this.store = store;
         this.permissions = permissions;
@@ -161,6 +167,8 @@ public class RoleAdminService {
         RoleDefinition role = roles.saveAndFlush(RoleDefinition.custom(newCode(), tenantId, label,
                 blankToNull(cmd.description()), by, now));
         store.replace(tenantId, role.getCode(), start, by, now);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ROLE, role.getCode(), "Created role " + label)
+                .after(Map.of("label", label, "permissions", List.copyOf(new TreeSet<>(start)))));
         evictAfterCommit(tenantId);
         log.info("Role {} created in tenant {} with {} permissions", role.getCode(), tenantId, start.size());
         return detail(tenantId, role);
@@ -180,6 +188,11 @@ public class RoleAdminService {
         }
         String label = cmd.label().trim();
         requireFreeLabel(tenantId, label, code);
+        String oldLabel = role.getLabel();
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ROLE, code, "Renamed role " + oldLabel
+                + (oldLabel.equals(label) ? "" : " to " + label))
+                .before(nullable("label", oldLabel, "description", role.getDescription()))
+                .after(nullable("label", label, "description", blankToNull(cmd.description()))));
         role.rename(label, blankToNull(cmd.description()), TenantContext.userId().orElse(null), clock.instant());
         roles.flush();
         return detail(tenantId, role);
@@ -201,8 +214,12 @@ public class RoleAdminService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "IDENTITY_PERMISSION_INVALID",
                     "Choose permissions from the list.");
         }
+        Set<String> before = new TreeSet<>(store.effective(tenantId, code));
         store.replace(tenantId, code, wanted, TenantContext.userId().orElse(null), clock.instant());
         requireAdminsRemain(tenantId);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ROLE, code,
+                "Changed the permissions of " + role.getLabel())
+                .before(Map.of("permissions", List.copyOf(before))).after(Map.of("permissions", List.copyOf(wanted))));
         evictAfterCommit(tenantId);
         log.info("Role {} permissions changed in tenant {} ({} permissions)", code, tenantId, wanted.size());
         return detail(tenantId, role);
@@ -220,12 +237,15 @@ public class RoleAdminService {
         RolePermissionStore.CatalogueEntry entry = store.catalogue().stream().filter(e -> e.code().equals(permission))
                 .findFirst().orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
                         "IDENTITY_PERMISSION_NOT_FOUND", "Permission not found."));
-        editable(tenantId, code);
+        RoleDefinition role = editable(tenantId, code);
         Set<String> current = new TreeSet<>(store.effective(tenantId, code));
         boolean changed = granted ? current.add(permission) : current.remove(permission);
         if (changed) {
             store.replace(tenantId, code, current, TenantContext.userId().orElse(null), clock.instant());
             requireAdminsRemain(tenantId);
+            audit.record(AuditEvent.of(granted ? AuditAction.GRANT : AuditAction.REVOKE, AuditEntity.PERMISSION,
+                    permission, (granted ? "Gave " : "Took ") + role.getLabel() + " permission: "
+                            + entry.description()).after(Map.of("role", code, "granted", granted)));
             evictAfterCommit(tenantId);
             log.info("Permission {} {} role {} in tenant {}", permission, granted ? "given to" : "taken from", code,
                     tenantId);
@@ -250,6 +270,8 @@ public class RoleAdminService {
         }
         store.reset(tenantId, code);
         requireAdminsRemain(tenantId);
+        audit.record(AuditEvent.of(AuditAction.RESET, AuditEntity.ROLE, code,
+                "Reset " + role.getLabel() + " to MENO's permissions"));
         evictAfterCommit(tenantId);
         return detail(tenantId, role);
     }
@@ -269,11 +291,20 @@ public class RoleAdminService {
                     "People still have this role or are invited with it. Give them another role first.");
         }
         role.archive(TenantContext.userId().orElse(null), clock.instant());
+        audit.record(AuditEvent.of(AuditAction.ARCHIVE, AuditEntity.ROLE, code, "Removed role " + role.getLabel()));
         evictAfterCommit(tenantId);
         log.info("Role {} archived in tenant {}", code, tenantId);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** Map.of refuses nulls; a role's description is optional. */
+    private static Map<String, Object> nullable(String k1, Object v1, String k2, Object v2) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put(k1, v1);
+        m.put(k2, v2);
+        return m;
+    }
 
     private RoleDefinition visible(UUID tenantId, String code) {
         return roles.findVisible(tenantId, code).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,

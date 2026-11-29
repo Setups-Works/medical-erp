@@ -1,0 +1,98 @@
+package com.setupsworks.meno.modules.audit.repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Plain JDBC on {@code audit_log}: insert-only (a trigger refuses update and delete) and partitioned by month, which
+ * JPA adds nothing to. Reads run under the caller's RLS tenant and also filter on {@code tenant_id} so the tenant
+ * indexes are used. Filters are bound parameters; only fixed clause text is joined.
+ */
+@Repository
+public class AuditLogStore {
+
+    /** One stored entry; {@code before} / {@code after} are JSON text. */
+    public record Row(UUID id, UUID tenantId, UUID userId, String action, String entityType, String entityId,
+            String summary, String before, String after, String ip, Instant at) {
+    }
+
+    public record Filter(UUID tenantId, UUID userId, String action, String entityType, String entityId,
+            Instant from, Instant to) {
+    }
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    AuditLogStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public void insert(Row r) {
+        jdbc.update("""
+                insert into audit_log (id, tenant_id, user_id, action, entity_type, entity_id, summary, before, after,
+                                       ip, at)
+                values (:id, :tenantId, :userId, :action, :entityType, :entityId, :summary, cast(:before as jsonb),
+                        cast(:after as jsonb), :ip, :at)""", new MapSqlParameterSource()
+                .addValue("id", r.id()).addValue("tenantId", r.tenantId()).addValue("userId", r.userId())
+                .addValue("action", r.action()).addValue("entityType", r.entityType())
+                .addValue("entityId", r.entityId()).addValue("summary", r.summary())
+                .addValue("before", r.before()).addValue("after", r.after()).addValue("ip", r.ip())
+                .addValue("at", Timestamp.from(r.at())));
+    }
+
+    public long count(Filter f) {
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        Long n = jdbc.queryForObject("select count(*) from audit_log where " + where(f, params), params, Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** Newest first; ties (same instant) by id, which is time-ordered too. */
+    public List<Row> page(Filter f, int offset, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        String sql = "select id, tenant_id, user_id, action, entity_type, entity_id, summary, before::text as b, "
+                + "after::text as a, ip, at from audit_log where " + where(f, params)
+                + " order by at desc, id desc offset :offset limit :limit";
+        params.addValue("offset", offset).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, i) -> new Row(rs.getObject("id", UUID.class),
+                rs.getObject("tenant_id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("action"),
+                rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("summary"), rs.getString("b"),
+                rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant()));
+    }
+
+    private static String where(Filter f, MapSqlParameterSource params) {
+        List<String> clauses = new ArrayList<>();
+        clauses.add("tenant_id = :tenantId");
+        params.addValue("tenantId", f.tenantId());
+        if (f.userId() != null) {
+            clauses.add("user_id = :userId");
+            params.addValue("userId", f.userId());
+        }
+        if (f.action() != null) {
+            clauses.add("action = :action");
+            params.addValue("action", f.action());
+        }
+        if (f.entityType() != null) {
+            clauses.add("entity_type = :entityType");
+            params.addValue("entityType", f.entityType());
+        }
+        if (f.entityId() != null) {
+            clauses.add("entity_id = :entityId");
+            params.addValue("entityId", f.entityId());
+        }
+        if (f.from() != null) {
+            clauses.add("at >= :from");
+            params.addValue("from", Timestamp.from(f.from()));
+        }
+        if (f.to() != null) {
+            clauses.add("at < :to");
+            params.addValue("to", Timestamp.from(f.to()));
+        }
+        return String.join(" and ", clauses);
+    }
+}
