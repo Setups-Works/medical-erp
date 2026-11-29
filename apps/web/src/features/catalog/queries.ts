@@ -1,7 +1,7 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { Paths } from "@meno/api-client";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ItemUpdateRequest, Paths } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -21,5 +21,27 @@ export function useItems(filter: ItemFilter, page: number) {
     queryKey: keys.catalog.list(filter, page),
     queryFn: () => api.get("/api/v1/items", { query: { ...filter, page, size: ITEM_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- one medicine (Edit medicine, CAT-01)
+
+/** One medicine with its version (sent back as If-Match when saving). */
+export const useItem = (id: string) =>
+  useQuery({ queryKey: keys.catalog.detail(id), queryFn: () => api.get("/api/v1/items/{id}", { params: { id } }), enabled: Boolean(id) });
+
+/** Every active manufacturer, dosage forms in use and the schedule list, for the form. */
+export const useItemFormOptions = () => useQuery({ queryKey: keys.catalog.formOptions, queryFn: () => api.get("/api/v1/items/form-options"), staleTime: 60_000 });
+
+/** Saves the whole medicine under its version; the list, options and this medicine reload afterwards. */
+export function useUpdateItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: ItemUpdateRequest; version: number }) =>
+      api.put("/api/v1/items/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: (item) => {
+      if (item.id) qc.setQueryData(keys.catalog.detail(item.id), item);
+      void qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] !== "detail" });
+    },
   });
 }

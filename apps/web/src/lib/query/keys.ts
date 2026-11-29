@@ -45,6 +45,8 @@ export const keys = {
     all: ["catalog"] as const,
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
+    detail: (id: string) => ["catalog", "detail", id] as const,
+    formOptions: ["catalog", "form-options"] as const,
   },
 
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh

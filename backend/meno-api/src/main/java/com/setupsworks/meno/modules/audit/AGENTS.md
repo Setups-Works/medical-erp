@@ -30,7 +30,7 @@ Append-only audit trail for masters, documents, set-up and sign-ins, and the Aud
 ## Who records today
 auth (sign-in, sign out everywhere), identity (user access / deactivate / reactivate, roles, permission grants,
 invitations, invitation accepted, password reset), tenancy (business profile, company, licences, branches, books,
-settings, skipped steps, go-live). New modules record their own writes (root rule 10).
+settings, skipped steps, go-live), catalog (medicine changes, manufacturers added from the medicine form). New modules record their own writes (root rule 10).
 
 ## Events published
 —

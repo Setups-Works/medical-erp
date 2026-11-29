@@ -1,7 +1,13 @@
 package com.setupsworks.meno.modules.catalog.web;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.catalog.service.ItemEditService;
+import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemChange;
+import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
+import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemFormOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemListService;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemListOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemPage;
@@ -12,31 +18,46 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Medicine list (/masters/items, CAT-01). Needs {@code catalog.item.view} (checked in the service); tenant from the
- * token only. Creating and editing medicines come with the Add / Edit medicine pages.
+ * Medicine master (CAT-01): the list (/masters/items, {@code catalog.item.view}) and one medicine to read or change
+ * (Edit medicine, {@code catalog.item.manage}). Permissions are checked in the services; tenant from the token only.
+ * Creating medicines comes with the Add medicine page.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem (with
 // @Validated the AOP check throws ConstraintViolationException, which no handler maps, so it would be a 500).
 @RestController
 @RequestMapping(path = "/api/v1/items", produces = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Medicines", description = "The medicine master: list, search and filters.")
+@Tag(name = "Medicines", description = "The medicine master: list, search, filters, read and change one.")
 class ItemController {
 
-    private final ItemListService service;
+    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
 
-    ItemController(ItemListService service) {
+    private final ItemListService service;
+    private final ItemEditService edits;
+
+    ItemController(ItemListService service, ItemEditService edits) {
         this.service = service;
+        this.edits = edits;
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")
@@ -62,5 +83,78 @@ class ItemController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
         return service.list(new Query(q, manufacturerId, dosageForm, schedule, status, page, size));
+    }
+
+    @Operation(summary = "Lists for the medicine form: every active manufacturer, dosage forms in use, schedules")
+    @ApiResponse(responseCode = "200", description = "The form lists")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/form-options")
+    ItemFormOptions itemFormOptions() {
+        return edits.formOptions();
+    }
+
+    @Operation(summary = "One medicine", description = "ETag = the medicine's version; send it back in If-Match.")
+    @ApiResponse(responseCode = "200", description = "The medicine")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}")
+    ResponseEntity<ItemDetail> getItem(@PathVariable UUID id) {
+        ItemDetail item = edits.get(id);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
+    }
+
+    @Operation(summary = "Change a medicine (whole set of details)",
+            description = "If-Match: the medicine's version. Blank text clears a field. manufacturerName picks your "
+                    + "manufacturer with that name (ignoring case) or adds it. Saving without changes keeps the "
+                    + "version. Audited with the changed values.")
+    @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, "
+            + "COMMON_IF_MATCH_INVALID, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ItemDetail> updateItem(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody ItemUpdateRequest r) {
+        long version = Versions.fromIfMatch(ifMatch);
+        ItemDetail item = edits.update(id, new ItemChange(text(r.code()), text(r.name()), text(r.printName()),
+                text(r.brand()), text(r.genericName()), text(r.composition()), text(r.manufacturerName()),
+                text(r.dosageForm()), text(r.packType()),
+                text(r.packQuantity()) == null ? null : new BigDecimal(r.packQuantity().trim()), text(r.packLabel()),
+                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
+    }
+
+    /** Trimmed, blank = not set. */
+    private static String text(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /**
+     * Every editable value of a medicine (PUT replaces them all). Limits follow the item table's columns and
+     * constraints (V202611301000); text has no control characters. {@code packQuantity} is a decimal string with up to
+     * 3 decimals (loose units). {@code schedule} is a code from the options, or blank while it isn't confirmed.
+     */
+    record ItemUpdateRequest(
+            @Size(max = 30) @Pattern(regexp = "\\s*([A-Za-z0-9/_-]{1,30})?\\s*",
+                    message = "Use letters, digits, / _ or - only.") String code,
+            @NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String name,
+            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String printName,
+            @Size(max = 120) @Pattern(regexp = NO_CONTROL) String brand,
+            @Size(max = 300) @Pattern(regexp = NO_CONTROL) String genericName,
+            @Size(max = 500) @Pattern(regexp = NO_CONTROL) String composition,
+            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String manufacturerName,
+            @Size(max = 60) @Pattern(regexp = NO_CONTROL) String dosageForm,
+            @Size(max = 40) @Pattern(regexp = NO_CONTROL) String packType,
+            @Pattern(regexp = "\\s*(\\d{1,11}(\\.\\d{1,3})?)?\\s*",
+                    message = "Enter a number like 10 or 2.5.") String packQuantity,
+            @Size(max = 120) @Pattern(regexp = NO_CONTROL) String packLabel,
+            @Size(max = 10) String schedule,
+            Boolean rxRequired,
+            @Pattern(regexp = "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*",
+                    message = "HSN codes have 4, 6 or 8 digits.") String hsnCode,
+            @NotNull Boolean active) {
     }
 }

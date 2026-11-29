@@ -1,4 +1,6 @@
+import type { ItemDetail, ItemUpdateRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
+import type { ItemForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -38,3 +40,49 @@ export function rangeLabel(page: number, size: number, total: number): string {
   const last = Math.min(total, (page + 1) * size);
   return `Showing ${first}–${last} of ${total}`;
 }
+
+/** The edit form's starting values from the API (null / missing = empty; Rx not confirmed = "UNSET"). */
+export function itemToForm(item: ItemDetail): ItemForm {
+  return {
+    name: item.name ?? "",
+    printName: item.printName ?? "",
+    code: item.code ?? "",
+    brand: item.brand ?? "",
+    genericName: item.genericName ?? "",
+    manufacturerName: item.manufacturerName ?? "",
+    composition: item.composition ?? "",
+    dosageForm: item.dosageForm ?? "",
+    packType: item.packType ?? "",
+    packQuantity: item.packQuantity ?? "",
+    packLabel: item.packLabel ?? "",
+    schedule: item.schedule ?? "",
+    rxRequired: item.rxRequired == null ? "UNSET" : item.rxRequired ? "YES" : "NO",
+    hsnCode: item.hsnCode ?? "",
+    active: item.active ?? true,
+  };
+}
+
+/** The PUT body: every value (PUT replaces them all), blank text as null so the API clears it. */
+export function formToItemRequest(v: ItemForm): ItemUpdateRequest {
+  const t = (s: string) => (s.trim() === "" ? undefined : s.trim());
+  return {
+    name: v.name.trim(),
+    printName: t(v.printName),
+    code: t(v.code),
+    brand: t(v.brand),
+    genericName: t(v.genericName),
+    manufacturerName: t(v.manufacturerName),
+    composition: t(v.composition),
+    dosageForm: t(v.dosageForm),
+    packType: t(v.packType),
+    packQuantity: t(v.packQuantity),
+    packLabel: t(v.packLabel),
+    schedule: t(v.schedule),
+    rxRequired: v.rxRequired === "UNSET" ? undefined : v.rxRequired === "YES",
+    hsnCode: t(v.hsnCode),
+    active: v.active,
+  };
+}
+
+/** Where to edit a medicine. A static export can't pre-render ids, so the id is a query parameter (ADR-0003). */
+export const editItemHref = (id: string) => `/masters/items/edit/?id=${encodeURIComponent(id)}`;

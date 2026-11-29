@@ -95,6 +95,7 @@ export const ALL_ROLES = [
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
     "audit.log.view",
+    "catalog.item.manage",
     "catalog.item.view",
     "identity.invitation.manage",
     "identity.invitation.view",
@@ -107,10 +108,10 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.onboarding.manage",
     "tenancy.onboarding.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.view", "identity.user.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view"],
 };
 
-/** permission + permission_module seeds (V202611262101 … V202611301000). */
+/** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
   { code: "tenancy", label: "Business set-up", permissions: [["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
   {
@@ -127,7 +128,14 @@ export const PERMISSION_MODULES = [
   },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.supplier.create", "Create suppliers"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
-  { code: "catalog", label: "Medicines", permissions: [["catalog.item.view", "See the medicine list and medicine details"]] },
+  {
+    code: "catalog",
+    label: "Medicines",
+    permissions: [
+      ["catalog.item.manage", "Change medicine details"],
+      ["catalog.item.view", "See the medicine list and medicine details"],
+    ],
+  },
 ] as const;
 
 export const ROLE_DESCRIPTIONS: Record<string, string> = {
