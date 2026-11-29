@@ -121,6 +121,8 @@ We deliver **one page at a time, end to end: one developer builds its SQL (if ne
 
 A missing business / tax rule → comment on the task, mention `@prakalya`, stop.
 
+**What to build next (board-wise):** `npm run agent-task -- next` (from `project-management/`) lists the developer's open work, pages and other tasks in the current phase; `phase <Pn>` and `feature <ID>` show progress. A non-page task (a shared master, an adapter, a fix, a decision) follows `.claude/skills/build-task` / `.agent/workflows/build-task.md`; pick-and-start is `build-next`. Shared foundations several pages need are their own task, built first.
+
 ### Keep MENO Hub (PMS) updated — automatically
 
 When the developer gives you a **Hub task number** (`#512`, "task 512"), you keep its card up to date yourself, without being asked again. Run these from `project-management/` (full rules: `docs/team/AGENT_TASK_WORKFLOW.md`):

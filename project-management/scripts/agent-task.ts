@@ -13,6 +13,9 @@
  *                                                               page Completed, then its finished features → Done)
  *   npm run agent-task -- sync-features                       (Nitheesh only: every feature whose pages are all
  *                                                               Completed → Done; safe to re-run)
+ *   npm run agent-task -- next [Pn]          (board-wise: my open work, my pages and my other tasks in the phase)
+ *   npm run agent-task -- phase [Pn]         (phase progress: exit criteria, features, pages, what is still open)
+ *   npm run agent-task -- feature <ID>       (where a feature lives and what is left before it ticks)
  *
  * Acts as the hub user named in HUB_AGENT_AS (first name or email) in .env.local.
  * There is deliberately no "done" for a single task: only Nitheesh moves tasks to Done, after review. complete-page and
@@ -26,6 +29,7 @@ import { findMentions, logActivity, notify } from "../src/lib/actions";
 import { Board, Comment, PageCheck, Task, User } from "../src/lib/models";
 import { completeIfBuilt, syncFeatures } from "../src/lib/feature-sync";
 import { ensurePageTasks, findPages, pageKey, pageTasks } from "../src/lib/page-tasks";
+import { printFeature, printNext, printPhase } from "./board-commands";
 
 for (const f of [".env.local", ".env"]) {
   try {
@@ -288,7 +292,7 @@ async function completePage(query: string, me: UserLean) {
 async function main() {
   const [cmd, num, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "help") {
-    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- sync-features');
+    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- sync-features');
     return;
   }
   if (cmd === "done") stop("Agents never move tasks to Done. Use `review`; Nitheesh moves it to Done after checking.");
@@ -298,6 +302,13 @@ async function main() {
     const me = await actor();
     mustReview(me);
     return printMoved(await syncFeatures(String(me._id)));
+  }
+  // Board-wise views (read-only). `next` needs to know who you are; `phase` and `feature` don't.
+  if (cmd === "next") return printNext(await actor(), num);
+  if (cmd === "phase") return printPhase(num);
+  if (cmd === "feature") {
+    if (!/^[A-Za-z]{2,4}-\d+$/.test(num ?? "")) stop('Give a feature ID, e.g. "CAT-02".');
+    return printFeature(num);
   }
   if (cmd === "page" || cmd === "start-page" || cmd === "complete-page") {
     const query = [num, ...rest].filter(Boolean).join(" ");
@@ -361,7 +372,7 @@ async function main() {
     }
 
     default:
-      stop(`Unknown command "${cmd}". Use show, start, check, comment, review, page, start-page, complete-page or sync-features.`);
+      stop(`Unknown command "${cmd}". Use show, start, check, comment, review, page, start-page, complete-page, next, phase, feature or sync-features.`);
   }
 }
 
