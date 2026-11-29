@@ -44,8 +44,8 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
 - Audit: one UPDATE ITEM entry per save with only the changed values before / after (manufacturer by name). Saving
   unchanged values writes nothing and keeps the version. Deactivate = `active: false` (rule 3; no delete endpoint).
 - Code unique per tenant ignoring case (409 CATALOG_ITEM_CODE_TAKEN, checked first and caught from the index on a race).
-- Not yet: request-body field errors come back without `errors[]` (Spring's default for `@Valid` bodies; only
-  parameter violations are mapped in `common/error`), so the web form relies on its Zod mirror for field messages.
+- Body field errors come back as `COMMON_VALIDATION_FAILED` with `errors[]` (`common/error`, Hub #487); the web form
+  puts them next to its fields.
 
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),

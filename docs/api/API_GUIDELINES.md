@@ -49,6 +49,8 @@ Status codes: 200, 201 (+ `Location`), 204, 400 (malformed), 401, 403 (no permis
 
 Error `code`s are `MODULE_REASON` in UPPER_SNAKE and listed per module in its `AGENTS.md`.
 
+Validation failures are all `400` with `code: "COMMON_VALIDATION_FAILED"` and one `errors[]` entry per field: `field` (the JSON property or query parameter, nested paths kept, e.g. `lines[0].qty`), `code` (the constraint in UPPER_SNAKE: `NOT_BLANK`, `SIZE`, `MAX`, `PATTERN`…) and `message`. This covers an invalid request body (`@Valid`) and invalid query / path parameters alike (`common/error/ProblemDetailsHandler`). The web client puts `errors[]` next to the matching form fields; rule violations found by a service keep their own module code.
+
 ## Data formats
 
 - Money and quantities as **strings** in JSON (`"123.4500"`) to avoid float issues; TS parses with decimal.js.
