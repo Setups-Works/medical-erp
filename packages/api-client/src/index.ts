@@ -46,6 +46,10 @@ export type PermissionCatalogue = S["PermissionCatalogue"];
 export type PermissionModule = S["PermissionModule"];
 export type PermissionEntry = S["PermissionEntry"];
 export type RoleColumn = S["RoleColumn"];
+// audit report (PLT-12)
+export type AuditEntry = S["AuditEntry"];
+export type AuditEntryPage = S["AuditEntryPage"];
+export type AuditOptions = S["AuditOptions"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
