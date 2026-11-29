@@ -15,7 +15,7 @@ CatalogFacade.findItem(id), search(q), itemSnapshot(id)
 ItemChanged
 
 ## Allowed dependencies
-taxation::api, tenancy::api (planned; none used yet)
+audit::api (records item / manufacturer changes); taxation::api, tenancy::api (planned)
 
 ## Built so far (P2, Medicine list, Hub BE #1044, 30-11-2026)
 - `V202611301000__catalog_item.sql`: `manufacturer` (tenant master, name unique per tenant ignoring case) and `item`
@@ -33,8 +33,23 @@ taxation::api, tenancy::api (planned; none used yet)
 - Never store DrugDB's catalogue: only the products a pharmacy saves (DrugDB terms, R-46). Tests and mocks use
   synthetic medicines.
 
+## Built so far (P2, Edit medicine, Hub BE #1046, 30-11-2026)
+- `V202611301200__catalog_item_manage.sql`: permission `catalog.item.manage` (OW BM IM). No table changes.
+- `GET /api/v1/items/{id}` (`catalog.item.view`; `ETag` = version), `GET /api/v1/items/form-options`
+  (`catalog.item.manage`: every active manufacturer, dosage forms in use, schedules) and `PUT /api/v1/items/{id}`
+  (`catalog.item.manage`; whole set of values, `If-Match` = version, blank text clears a field). `ItemEditService` +
+  `ItemStore` (JDBC, row locked `for update` while the version is compared).
+- `manufacturerName` picks the tenant's manufacturer by name ignoring case, or adds it (`on conflict` on
+  `ux_manufacturer_tenant_name`; audited CREATE MANUFACTURER).
+- Audit: one UPDATE ITEM entry per save with only the changed values before / after (manufacturer by name). Saving
+  unchanged values writes nothing and keeps the version. Deactivate = `active: false` (rule 3; no delete endpoint).
+- Code unique per tenant ignoring case (409 CATALOG_ITEM_CODE_TAKEN, checked first and caught from the index on a race).
+- Not yet: request-body field errors come back without `errors[]` (Spring's default for `@Valid` bodies; only
+  parameter violations are mapped in `common/error`), so the web form relies on its Zod mirror for field messages.
+
 ## Error codes
-CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400)
+CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
+CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

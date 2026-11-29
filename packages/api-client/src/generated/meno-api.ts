@@ -627,6 +627,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/form-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists for the medicine form: every active manufacturer, dosage forms in use, schedules */
+        get: operations["itemFormOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/options": {
         parameters: {
             query?: never;
@@ -637,6 +654,30 @@ export interface paths {
         /** Filter lists: manufacturers and dosage forms in use, and the drug schedules */
         get: operations["itemListOptions"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One medicine
+         * @description ETag = the medicine's version; send it back in If-Match.
+         */
+        get: operations["getItem"];
+        /**
+         * Change a medicine (whole set of details)
+         * @description If-Match: the medicine's version. Blank text clears a field. manufacturerName picks your manufacturer with that name (ignoring case) or adds it. Saving without changes keeps the version. Audited with the changed values.
+         */
+        put: operations["updateItem"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1249,6 +1290,40 @@ export interface components {
             minPasswordLength: number;
             roleName: string;
         };
+        ItemDetail: {
+            active?: boolean;
+            brand?: string;
+            code?: string;
+            composition?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            dosageForm?: string;
+            genericName?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            printName?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            scheduleLabel?: string;
+            source?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ItemFormOptions: {
+            dosageForms?: string[];
+            manufacturers?: components["schemas"]["ManufacturerOption"][];
+            schedules?: components["schemas"]["ScheduleOption"][];
+        };
         ItemListOptions: {
             dosageForms?: string[];
             manufacturers?: components["schemas"]["ManufacturerOption"][];
@@ -1288,6 +1363,23 @@ export interface components {
             source?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        ItemUpdateRequest: {
+            active: boolean;
+            brand?: string;
+            code?: string;
+            composition?: string;
+            dosageForm?: string;
+            genericName?: string;
+            hsnCode?: string;
+            manufacturerName?: string;
+            name: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            printName?: string;
+            rxRequired?: boolean;
+            schedule?: string;
         };
         LicenceEntry: {
             number?: string;
@@ -2318,7 +2410,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -3095,6 +3187,35 @@ export interface operations {
             };
         };
     };
+    itemFormOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+        };
+    };
     itemListOptions: {
         parameters: {
             query?: never;
@@ -3120,6 +3241,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemListOptions"];
+                };
+            };
+        };
+    };
+    getItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The medicine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
+    updateItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, COMMON_IF_MATCH_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
                 };
             };
         };

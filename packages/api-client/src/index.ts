@@ -54,6 +54,9 @@ export type AuditOptions = S["AuditOptions"];
 export type ItemSummary = S["ItemSummary"];
 export type ItemPage = S["ItemPage"];
 export type ItemListOptions = S["ItemListOptions"];
+export type ItemDetail = S["ItemDetail"];
+export type ItemFormOptions = S["ItemFormOptions"];
+export type ItemUpdateRequest = S["ItemUpdateRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];

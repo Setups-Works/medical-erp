@@ -15,7 +15,9 @@ public enum AuditEntity {
     BRANCH("Branch"),
     BOOKS("Books"),
     SETTINGS("Settings"),
-    ONBOARDING("Set-up");
+    ONBOARDING("Set-up"),
+    ITEM("Medicine"),
+    MANUFACTURER("Manufacturer");
 
     private final String label;
 

@@ -1,6 +1,7 @@
 /**
  * Medicine master (CAT-01…): items, manufacturers and their lookups. The Medicine list (/masters/items) reads it;
- * the Add medicine page (/masters/items/new) writes it.
+ * the Edit medicine page (/masters/items/[id]/edit) and later
+ * the Add medicine page (/masters/items/new) write it.
  */
-@org.springframework.modulith.ApplicationModule(id = "catalog", allowedDependencies = {})
+@org.springframework.modulith.ApplicationModule(id = "catalog", allowedDependencies = { "audit::api" })
 package com.setupsworks.meno.modules.catalog;
