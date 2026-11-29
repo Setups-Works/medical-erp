@@ -10,6 +10,8 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- description: "The medicine master: list, search and filters."
+  name: Medicines
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: Open a staff invitation link and join the business.
@@ -1209,6 +1211,110 @@ paths:
       summary: "Join: create your account from the invitation and sign in"
       tags:
       - Invitations
+  /api/v1/items:
+    get:
+      description: "q searches name, brand, generic name, composition and code (2+\
+        \ letters; names starting with it come first). schedule is a code from the\
+        \ options or NONE for \"not set yet\"."
+      operationId: listItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: manufacturerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: dosageForm
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+          description: One page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines by name (page envelope)
+      tags:
+      - Medicines
+  /api/v1/items/options:
+    get:
+      operationId: itemListOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemListOptions"
+          description: The filter lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemListOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Filter lists: manufacturers and dosage forms in use, and the drug\
+        \ schedules"
+      tags:
+      - Medicines
   /api/v1/onboarding:
     get:
       operationId: checklist
@@ -2408,6 +2514,84 @@ components:
       - invitedByName
       - minPasswordLength
       - roleName
+    ItemListOptions:
+      type: object
+      properties:
+        dosageForms:
+          type: array
+          items:
+            type: string
+        manufacturers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerOption"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    ItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ItemSummary:
+      type: object
+      properties:
+        active:
+          type: boolean
+        brand:
+          type: string
+        code:
+          type: string
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        genericName:
+          type: string
+        hsnCode:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        packQuantity:
+          type: string
+        packType:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        source:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
     LicenceEntry:
       type: object
       properties:
@@ -2496,6 +2680,14 @@ components:
       required:
       - identifier
       - password
+    ManufacturerOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     MeResponse:
       type: object
       properties:
@@ -2927,6 +3119,13 @@ components:
           type: integer
           format: int64
     RoleView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ScheduleOption:
       type: object
       properties:
         code:
