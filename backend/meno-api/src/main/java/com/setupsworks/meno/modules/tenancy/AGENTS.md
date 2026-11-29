@@ -15,7 +15,7 @@ TenantContext, BranchFacade, NumberSeriesFacade.next(docType), SettingsFacade, E
 BranchCreated, FinancialYearClosed
 
 ## Allowed dependencies
-—
+audit::api (records set-up changes: business, company, licences, branches, books, settings, skips, go-live)
 
 ## Built so far (P1, 26-11-2026)
 - `tenant` (V202611261700). `TenantFacade` (api): `isActive`, `createTenant`.

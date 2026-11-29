@@ -40,6 +40,13 @@ export const keys = {
     pincode: (pin: string) => ["reference", "pincode", pin] as const,
   },
 
+  // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
+  audit: {
+    all: ["audit"] as const,
+    options: ["audit", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
+  },
+
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
     datasets: ["platform", "reference-data"] as const,

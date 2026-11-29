@@ -266,6 +266,79 @@ const userHandlers = [
 
 // ---------------------------------------------------------------- roles (identity RoleAdminController, PLT-07)
 /** The version in If-Match ("3" or W/"3"); NaN when missing, which never matches. */
+// ---------------------------------------------------------------- audit report (audit AuditController, PLT-12)
+// Local dev only: a few synthetic entries built from the mock tenant's people (no real data).
+const AUDIT_ACTIONS = [
+  ["SIGN_IN", "Signed in"],
+  ["UPDATE", "Changed"],
+  ["CREATE", "Created"],
+  ["DEACTIVATE", "Deactivated"],
+] as const;
+const AUDIT_ENTITIES = [
+  ["USER", "Person"],
+  ["COMPANY", "Company"],
+  ["BRANCH", "Branch"],
+  ["SETTINGS", "Settings"],
+] as const;
+function auditEntries(t: MockTenant) {
+  const people = db.get().users.filter((u) => u.tenantId === t.id);
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const first = people[0];
+  const base = first
+    ? [
+        { action: "UPDATE", entityType: "SETTINGS", entityId: null, summary: "Changed 1 setting", before: { "stock.near_expiry_days": "90" }, after: { "stock.near_expiry_days": "60" }, userId: first.id, at: at(240) },
+        { action: "CREATE", entityType: "BRANCH", entityId: "branch-1", summary: "Added branch Main shop", before: null, after: { name: "Main shop", code: "HO", city: "Chennai", pin: "600001" }, userId: first.id, at: at(300) },
+        { action: "CREATE", entityType: "COMPANY", entityId: "company-1", summary: "Saved company details for Demo Medicals", before: null, after: { legalName: "Demo Medicals", pan: "••••234F", phone: "••••3210", email: "a•••@example.test" }, userId: first.id, at: at(360) },
+      ]
+    : [];
+  const signIns = people.map((u, i) => ({ action: "SIGN_IN", entityType: "USER", entityId: u.id, summary: `${u.fullName} signed in`, before: null, after: null, userId: u.id, at: at(5 + i * 30) }));
+  return [...signIns, ...base]
+    .map((e, i) => ({
+      ...e,
+      id: `00000000-0000-7000-8000-${String(i).padStart(12, "0")}`,
+      actionLabel: AUDIT_ACTIONS.find(([c]) => c === e.action)?.[1] ?? e.action,
+      entityLabel: AUDIT_ENTITIES.find(([c]) => c === e.entityType)?.[1] ?? e.entityType,
+      userName: people.find((u) => u.id === e.userId)?.fullName,
+      ip: "127.0.0.1",
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+const auditHandlers = [
+  http.get(
+    `${API}/audit-events/options`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.log.view")) return denied();
+      return HttpResponse.json({
+        people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
+        entityTypes: AUDIT_ENTITIES.map(([code, label]) => ({ code, label })),
+        actions: AUDIT_ACTIONS.map(([code, label]) => ({ code, label })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/audit-events`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("audit.log.view")) return denied();
+      const q = new URL(request.url).searchParams;
+      const from = q.get("from");
+      const to = q.get("to");
+      if (from && to && from >= to) return invalid("AUDIT_RANGE_INVALID", "The start of the period must be before its end.");
+      const page = Number(q.get("page") ?? 0);
+      const size = Number(q.get("size") ?? 50);
+      const all = auditEntries(tenant).filter(
+        (e) =>
+          (!q.get("userId") || e.userId === q.get("userId")) &&
+          (!q.get("action") || e.action === q.get("action")) &&
+          (!q.get("entityType") || e.entityType === q.get("entityType")) &&
+          (!q.get("entityId") || e.entityId === q.get("entityId")) &&
+          (!from || e.at >= from) &&
+          (!to || e.at < to),
+      );
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -730,6 +803,7 @@ export const builtHandlers = [
   ...teamHandlers,
   ...userHandlers,
   ...roleHandlers,
+  ...auditHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

@@ -1,0 +1,147 @@
+# Deploy MENO Hub (project-management/, the team PMS) to Azure App Service (Node 22, Linux). Runbook and the one-time
+# Azure setup: docs/deployment/AZURE_PMS.md. Vercel keeps working until the cut-over in that runbook.
+#   push to develop touching the Hub -> GitHub Environment "pms" -> the PMS App Service
+# The "pms" Environment holds (Settings -> Environments):
+#   variable AZURE_WEBAPP_NAME             the App Service name (URL https://<name>.azurewebsites.net)
+#   and EITHER OIDC (preferred): variables AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   OR the fallback:             secret   AZURE_WEBAPP_PUBLISH_PROFILE
+# App settings (MONGODB_URI, HUB_SESSION_SECRET, SMTP, ...) live on the App Service itself, never here.
+# Rollback: re-run the last good run of this workflow (Actions -> Deploy PMS -> Re-run). To stop auto-deploys,
+# disable this workflow in the Actions tab.
+name: Deploy PMS
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - project-management/**
+      # The member guides are baked into the build (scripts/build-guides.mjs).
+      - docs/team/members/**
+  # Not triggered by edits to this file: the first deploy is a manual run once the Azure app exists (AZURE_PMS.md).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Typecheck + build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-pms-build
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: project-management
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: project-management/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      # Self-contained server (next.config.ts): .next/standalone/server.js + only the node_modules it needs.
+      - run: npm run build
+        env:
+          HUB_STANDALONE: "1"
+      - name: Assemble the package
+        run: |
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          cd .next/standalone && zip -qr "$GITHUB_WORKSPACE/pms.zip" .
+          ls -lh "$GITHUB_WORKSPACE/pms.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pms-zip
+          path: pms.zip
+          retention-days: 30
+
+  deploy:
+    name: Deploy to Azure (pms)
+    needs: build
+    if: github.ref_name == 'develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # OIDC token for azure/login; unused with a publish profile
+    environment:
+      name: pms
+      url: ${{ steps.deploy.outputs.webapp-url }}
+    concurrency:
+      group: deploy-pms
+      cancel-in-progress: false
+    steps:
+      - name: Check environment settings
+        env:
+          APP: ${{ vars.AZURE_WEBAPP_NAME }}
+          CLIENT: ${{ vars.AZURE_CLIENT_ID }}
+          PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          missing=0
+          [ -n "$APP" ] || { echo "::error::Variable AZURE_WEBAPP_NAME is not set in the GitHub Environment 'pms'."; missing=1; }
+          if [ -n "$CLIENT" ]; then echo "Signing in with OIDC (managed identity)."
+          elif [ -n "$PROFILE" ]; then echo "::warning::Using the publish profile. OIDC is preferred (infrastructure/azure/setup-oidc.sh)."
+          else echo "::error::Set AZURE_CLIENT_ID/AZURE_TENANT_ID/AZURE_SUBSCRIPTION_ID (OIDC) or the AZURE_WEBAPP_PUBLISH_PROFILE secret."; missing=1
+          fi
+          exit $missing
+      - uses: actions/download-artifact@v8
+        with:
+          name: pms-zip
+      - name: Azure login (OIDC)
+        if: vars.AZURE_CLIENT_ID != ''
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # OneDeploy directly, like deploy-api.yml (the webapps-deploy action's runtime lookup is slow on busy plans).
+      # The package is already built, so the App Service must not build it again (SCM_DO_BUILD_DURING_DEPLOYMENT=false).
+      - id: deploy
+        name: Deploy zip (OneDeploy)
+        env:
+          APP: ${{ vars.AZURE_WEBAPP_NAME }}
+          USE_OIDC: ${{ vars.AZURE_CLIENT_ID != '' }}
+          PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          api="https://$APP.scm.azurewebsites.net/api/publish?type=zip&clean=true&restart=true"
+          if [ "$USE_OIDC" = true ]; then
+            token=$(az account get-access-token --query accessToken -o tsv)
+            echo "::add-mask::$token"
+            auth=(-H "Authorization: Bearer $token")
+          else
+            entry=$(printf '%s' "$PROFILE" | tr -d '\n' | grep -o '<publishProfile [^>]*publishMethod="ZipDeploy"[^>]*>')
+            user=$(printf '%s' "$entry" | sed -n 's/.*userName="\([^"]*\)".*/\1/p')
+            pass=$(printf '%s' "$entry" | sed -n 's/.*userPWD="\([^"]*\)".*/\1/p')
+            [ -n "$user" ] && [ -n "$pass" ] || { echo "::error::No ZipDeploy credentials in AZURE_WEBAPP_PUBLISH_PROFILE."; exit 1; }
+            echo "::add-mask::$pass"
+            auth=(-u "$user:$pass")
+          fi
+          code=$(curl -sS -o deploy.out -w '%{http_code}' --retry 3 --retry-all-errors --max-time 600 \
+            "${auth[@]}" -X POST -H 'Content-Type: application/zip' --data-binary @pms.zip "$api")
+          if [ "${code:0:1}" != 2 ]; then
+            echo "::error::OneDeploy returned HTTP $code"; cat deploy.out; exit 1
+          fi
+          echo "Deployed pms.zip to $APP (HTTP $code)"
+          echo "webapp-url=https://$APP.azurewebsites.net" >> "$GITHUB_OUTPUT"
+      # /login renders without a signed-in user; one of its /_next/static files proves the assets were packaged.
+      - name: Smoke test
+        env:
+          URL: ${{ steps.deploy.outputs.webapp-url }}
+        run: |
+          for i in $(seq 1 60); do
+            # A timeout while the app starts must not end the step (bash -e): keep polling.
+            code=$(curl -s -o login.html -w '%{http_code}' --max-time 15 "$URL/login" || true)
+            [ "$code" = 200 ] && { echo "Login page up after ~$((i * 5)) s"; break; }
+            [ "$i" = 60 ] && { echo "::error::$URL/login answered $code for 5 minutes. Check the App Service log stream."; exit 1; }
+            sleep 5
+          done
+          asset=$(grep -o '/_next/static/[^"]*\.js' login.html | head -1)
+          [ -n "$asset" ] || { echo "::error::No /_next/static script in the login page."; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL$asset" || true)
+          [ "$code" = 200 ] || { echo "::error::$asset answered $code: static files are missing from the package."; exit 1; }
+          echo "Smoke test passed: $URL"

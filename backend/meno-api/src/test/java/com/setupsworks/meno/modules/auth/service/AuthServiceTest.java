@@ -22,6 +22,7 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.auth.domain.RefreshToken;
 import com.setupsworks.meno.modules.auth.repository.RefreshTokenRepository;
 import com.setupsworks.meno.modules.identity.api.CredentialCheck;
@@ -53,7 +54,7 @@ class AuthServiceTest {
         var jwtProps = new JwtProperties("meno", "test", Duration.ofMinutes(15), null, null, null, null, true);
         var jwt = new JwtTokenService(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key))), jwtProps, clock);
         service = new AuthService(credentials, refreshTokens, jwt, new AuthProperties(Duration.ofDays(30), false),
-                clock);
+                mock(AuditRecorder.class), clock);
 
         when(credentials.check("owner@test.local", "right-pass")).thenReturn(new CredentialCheck.Result.Ok(account));
         when(credentials.findSignInAllowed(account.userId())).thenReturn(Optional.of(account));

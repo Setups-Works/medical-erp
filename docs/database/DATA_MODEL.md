@@ -172,7 +172,7 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 - `voucher(id, tenant_id, company_id, type, date, source_type, source_id, narration)` / `voucher_entry(voucher_id, ledger_account_id, debit, credit)` — Σ debit = Σ credit (CHECK via trigger)
 
 ### platform
-- `audit_log(id, tenant_id, user_id, action, entity_type, entity_id, before jsonb, after jsonb, ip, at)` — partitioned by month
+- `audit_log(id, tenant_id, user_id null, action, entity_type, entity_id null, summary, before jsonb null, after jsonb null, ip null, at)` — built (V202611291200, audit module): PK `(id, at)`, partitioned by month on `at` (+ default partition), RLS, insert-only trigger, CHECK upper-snake `action` / `entity_type` and JSON objects; indexes `(tenant_id, at desc, id desc)`, `(tenant_id, user_id, at desc)`, `(tenant_id, entity_type, entity_id, at desc)`; before / after masked by the app (audit rule 2). Permission `audit.log.view` (module `audit`)
 - `idempotency_record(tenant_id, key, request_hash, response jsonb, created_at)` — TTL 7 days (online), permanent link for offline docs
 - `device(id, tenant_id, branch_id, name, status, registered_by, last_sync_at)`, `sync_conflict(...)`
 - `event_publication` (Spring Modulith registry)
