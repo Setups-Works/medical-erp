@@ -99,7 +99,7 @@ Full tree with explanations: `docs/architecture/FOLDER_STRUCTURE.md`.
 3. Read the `AGENTS.md` of every folder you'll touch. For size M/L, write a short plan in the issue first.
 4. Small commits with Conventional Commits (`feat(inventory): …`).
 5. Tests: business rules need unit tests; endpoints need integration tests (Testcontainers) **including a cross-tenant test**; money/stock flows need a scenario from `docs/testing/TEST_STRATEGY.md`.
-6. Run locally: `./mvnw verify` (backend), `pnpm typecheck && pnpm test && pnpm check:design` (frontend).
+6. Run locally: `./mvnw verify` (backend, includes `AgentGuardsTest`: every writing service audits, every tenant endpoint has a cross-tenant test), `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode` (frontend; `check:hardcode` also scans the backend for GST rates, state / schedule lists, role-name checks and float money).
 7. Update docs you made stale: folder `AGENTS.md`, `docs/planning/CURRENT_STATE.md`, `DATA_MODEL.md`, ADR if you made an architectural decision.
 8. Open a PR with the template, link `Closes #n`. CODEOWNERS review + green CI + (for releases) QA sign-off.
 

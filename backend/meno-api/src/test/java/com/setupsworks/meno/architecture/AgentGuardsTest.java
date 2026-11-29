@@ -1,0 +1,166 @@
+package com.setupsworks.meno.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Rules from root AGENTS.md that no compiler checks, enforced for every author (human or any AI agent):
+ * <ul>
+ * <li>Rule 10, every write is audited: a module service with a writing {@code @Transactional} method records through
+ * {@link AuditRecorder}.</li>
+ * <li>Rule 3, every endpoint gets a cross-tenant test: each tenant-scoped controller's base path is called from an
+ * integration test that uses {@code CrossTenantSupport}.</li>
+ * </ul>
+ * Exceptions are listed below with the reason; adding one is a review decision, not a way to get green.
+ */
+class AgentGuardsTest {
+
+    private static final JavaClasses MODULES = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.setupsworks.meno.modules");
+
+    /** Services that write but have nothing a tenant would audit, with why. */
+    private static final Map<String, String> NOT_AUDITED = Map.ofEntries(
+            Map.entry("audit.service.AuditRecorderService", "it is the audit trail"),
+            Map.entry("identity.service.CredentialService", "failed-attempt counters on sign-in; the sign-in itself is audited in auth"),
+            Map.entry("identity.service.SignupService", "creates the tenant; there is no tenant to audit into until it commits (follow-up)"),
+            Map.entry("identity.service.BootstrapOwner", "start-up bootstrap of the first owner, no request"),
+            Map.entry("identity.service.EmailVerificationService", "marks a token used; no tenant data changes besides the verified flag (follow-up)"),
+            Map.entry("identity.service.MobileVerificationService", "OTP send / verify; no tenant data changes besides the verified flag (follow-up)"),
+            Map.entry("auth.service.PasswordResetService", "the reset itself is audited by identity PasswordAccountService"),
+            Map.entry("tenancy.service.TenantService", "creates the tenant row at sign-up (follow-up with SignupService)"),
+            Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),
+            Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
+            Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"));
+
+    /** Controller base paths without a tenant (public or MENO staff), with why. */
+    private static final Map<String, String> NO_TENANT = Map.of(
+            "/api/v1/auth", "public sign-in / refresh / verification: before a tenant is known",
+            "/api/v1/auth/password", "public password reset by link",
+            "/api/v1/auth/signup", "public sign-up creates the tenant",
+            "/api/v1/invitations/{token}", "public invitation link (the token picks the tenant)",
+            "/api/v1/platform/auth", "MENO staff realm (ADR-0020)",
+            "/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)",
+            "/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant");
+
+    @Test
+    void servicesThatWriteRecordAnAuditEntry() {
+        Set<String> missing = new TreeSet<>();
+        for (JavaClass c : MODULES) {
+            if (!c.isAnnotatedWith(Service.class) || !writes(c)) {
+                continue;
+            }
+            boolean records = c.getAllFields().stream().anyMatch(f -> f.getRawType().isAssignableTo(AuditRecorder.class));
+            String name = c.getName().replace("com.setupsworks.meno.modules.", "");
+            if (!records && !NOT_AUDITED.containsKey(name)) {
+                missing.add(name);
+            }
+        }
+        assertThat(missing)
+                .as("Services with writing @Transactional methods but no AuditRecorder (root AGENTS.md rule 10). "
+                        + "Record every write with AuditRecorder, or add the class to NOT_AUDITED with the reason.")
+                .isEmpty();
+    }
+
+    @Test
+    void everyTenantEndpointHasACrossTenantTest() {
+        List<String> testSources = testSourcesUsingCrossTenantSupport();
+        Set<String> missing = new TreeSet<>();
+        for (JavaClass c : MODULES) {
+            if (!c.isAnnotatedWith(RestController.class) || !c.isAnnotatedWith(RequestMapping.class)) {
+                continue;
+            }
+            RequestMapping mapping = c.getAnnotationOfType(RequestMapping.class);
+            String[] paths = mapping.path().length > 0 ? mapping.path() : mapping.value();
+            for (String path : paths) {
+                if (NO_TENANT.containsKey(path)) {
+                    continue;
+                }
+                if (testSources.stream().noneMatch(src -> src.contains("\"" + path))) {
+                    missing.add(path + " (" + c.getSimpleName() + ")");
+                }
+            }
+        }
+        assertThat(missing)
+                .as("Tenant endpoints that no integration test using CrossTenantSupport calls (root AGENTS.md rule 3). "
+                        + "Add a test that signs up two tenants and proves the other tenant's data is invisible.")
+                .isEmpty();
+    }
+
+    @Test
+    void exceptionListsStayHonest() {
+        // An exception for a class or path that no longer exists hides nothing and must be removed.
+        Set<String> services = new TreeSet<>();
+        Set<String> paths = new TreeSet<>();
+        for (JavaClass c : MODULES) {
+            services.add(c.getName().replace("com.setupsworks.meno.modules.", ""));
+            if (c.isAnnotatedWith(RequestMapping.class)) {
+                RequestMapping m = c.getAnnotationOfType(RequestMapping.class);
+                paths.addAll(List.of(m.path().length > 0 ? m.path() : m.value()));
+            }
+        }
+        assertThat(services).as("NOT_AUDITED names a class that doesn't exist").containsAll(NOT_AUDITED.keySet());
+        assertThat(paths).as("NO_TENANT names a path that no controller has").containsAll(NO_TENANT.keySet());
+    }
+
+    /** A writing @Transactional method: class- or method-level, not readOnly. */
+    private static boolean writes(JavaClass c) {
+        boolean classWrites = c.isAnnotatedWith(Transactional.class)
+                && !c.getAnnotationOfType(Transactional.class).readOnly();
+        for (JavaMethod m : c.getMethods()) {
+            if (!m.getModifiers().contains(com.tngtech.archunit.core.domain.JavaModifier.PUBLIC)) {
+                continue;
+            }
+            if (m.isAnnotatedWith(Transactional.class)) {
+                if (!m.getAnnotationOfType(Transactional.class).readOnly()) {
+                    return true;
+                }
+            } else if (classWrites) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<String> testSourcesUsingCrossTenantSupport() {
+        try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+            // Only real integration tests count: not this guard or the support class (both mention every path).
+            return files.filter(p -> p.toString().endsWith(".java"))
+                    .filter(p -> !p.toString().contains("/architecture/") && !p.toString().contains("/support/"))
+                    .map(AgentGuardsTest::read)
+                    .filter(src -> src.contains("CrossTenantSupport.signUp")).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String read(Path p) {
+        try {
+            return Files.readString(p);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}
