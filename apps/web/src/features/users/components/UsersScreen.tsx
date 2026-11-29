@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { StaffUser } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, formatDate, Icon, Input, Kbd, PageHeader, Segmented, Skeleton, cn } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, formatDate, Icon, PageHeader, SearchInput, Segmented, Skeleton, cn } from "@meno/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -97,19 +97,8 @@ export function UsersScreen() {
       {tab === "people" ? (
         <>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative flex items-center sm:w-[320px]">
-              <Icon name="search" className="pointer-events-none absolute left-3 text-ink-3" />
-              <Input
-                ref={searchRef}
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, email or mobile"
-                aria-label="Search people (press /)"
-                className="pr-9 pl-9"
-              />
-              <Kbd className="pointer-events-none absolute right-2 hidden sm:inline-flex">/</Kbd>
-            </div>
+            {/* "/" is handled above: on this page it also switches to the People tab. */}
+            <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, email or mobile" label="Search people (press /)" slashToFocus={false} className="sm:w-[320px]" />
             <Segmented aria-label="Status" value={status} onValueChange={(v) => setStatus(v as UserStatusFilter)} options={STATUS_FILTERS} />
           </div>
 

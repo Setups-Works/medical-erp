@@ -83,11 +83,3 @@ export function actionTint(action: string | undefined): Tint {
       return "slate";
   }
 }
-
-/** "Showing 51–100 of 312" for the page envelope. */
-export function rangeLabel(page: number, size: number, total: number): string {
-  if (total === 0) return "No entries";
-  const first = page * size + 1;
-  const last = Math.min(total, (page + 1) * size);
-  return `Showing ${first}–${last} of ${total}`;
-}

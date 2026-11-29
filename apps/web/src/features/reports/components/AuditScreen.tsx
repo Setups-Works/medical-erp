@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AuditEntry } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, EmptyState, Field, Icon, PageHeader, Select, Skeleton, cn } from "@meno/ui";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Pagination, Select, cn, type DataColumn } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { AUDIT_PAGE_SIZE, useAuditEvents, useAuditOptions, type AuditFilter } from "../queries";
-import { ANY, actionTint, dayRange, formatDateTime, rangeLabel } from "../utils";
+import { ANY, actionTint, dayRange, formatDateTime } from "../utils";
 import { AuditEntryPanel } from "./AuditEntryPanel";
 
 type Picked = { userId: string; entityType: string; action: string; fromDay: string; toDay: string };
@@ -93,7 +92,7 @@ export function AuditScreen() {
         className="mb-0"
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto] xl:items-end" data-testid="audit-filters">
+      <FilterBar onClear={clearAll} canClear={filtered} data-testid="audit-filters">
         <Field label="From">
           <DatePicker value={picked.fromDay} max={picked.toDay || undefined} onChange={(v) => pick({ fromDay: v })} placeholder="Any day" />
         </Field>
@@ -109,11 +108,7 @@ export function AuditScreen() {
         <Field label="Action">
           <Select value={picked.action} onValueChange={(v) => pick({ action: v })} options={actions} />
         </Field>
-        <Button variant="ghost" onClick={clearAll} disabled={!filtered} className="self-end">
-          <Icon name="x" />
-          Clear filters
-        </Button>
-      </div>
+      </FilterBar>
 
       {record && (
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2" data-testid="audit-record-filter">
@@ -139,22 +134,19 @@ export function AuditScreen() {
       ) : (
         <div className={cn("grid items-start gap-4", selected && "lg:grid-cols-[minmax(0,1fr)_420px]")}>
           <div className="flex min-w-0 flex-col gap-3">
-            <EntryList entries={list} loading={events.isPending} selectedId={selectedId} onSelect={setSelectedId} filtered={filtered} compact={selected !== null} />
-            {total > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-3">
-                <span aria-live="polite">{rangeLabel(page, AUDIT_PAGE_SIZE, total)}</span>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" disabled={page === 0 || events.isFetching} onClick={() => setPage((p) => p - 1)}>
-                    <Icon name="arrow-left" />
-                    Newer
-                  </Button>
-                  <Button variant="outline" size="sm" disabled={page + 1 >= totalPages || events.isFetching} onClick={() => setPage((p) => p + 1)}>
-                    Older
-                    <Icon name="arrow-right" />
-                  </Button>
-                </div>
-              </div>
-            )}
+            <DataList
+              items={list}
+              getKey={(e) => e.id ?? ""}
+              columns={COLUMNS}
+              stacked={stacked}
+              compact={selected !== null}
+              onSelect={(e) => setSelectedId(e.id ?? null)}
+              selectedKey={selectedId}
+              loading={events.isPending}
+              emptyTitle={filtered ? "Nothing matches these filters." : "Nothing recorded yet."}
+              data-testid="audit-list"
+            />
+            <Pagination page={page} size={AUDIT_PAGE_SIZE} totalItems={total} totalPages={totalPages} onPageChange={setPage} busy={events.isFetching} previousLabel="Newer" nextLabel="Older" />
           </div>
           {selected && (
             <div className="order-first lg:order-none">
@@ -167,72 +159,34 @@ export function AuditScreen() {
   );
 }
 
-const COLUMNS = "grid-cols-[170px_minmax(0,1fr)_120px_minmax(0,2.4fr)]";
+/** Wide layout columns, and two lines per entry on phones or beside an open entry. */
+const COLUMNS: DataColumn<AuditEntry>[] = [
+  { id: "when", header: "When", track: "170px", cell: (e) => <span className="font-mono text-[12.5px] text-ink-3">{formatDateTime(e.at)}</span> },
+  { id: "who", header: "Who", track: "minmax(0,1fr)", cell: (e) => <span className="block truncate text-[13px] text-ink-2">{e.userName ?? "System"}</span> },
+  { id: "action", header: "Action", track: "120px", cell: (e) => <Badge tint={actionTint(e.action)}>{e.actionLabel}</Badge> },
+  {
+    id: "what",
+    header: "What",
+    track: "minmax(0,2.4fr)",
+    cell: (e) => (
+      <>
+        <span className="block truncate text-[13.5px] text-ink">{e.summary}</span>
+        <span className="block text-[12px] text-ink-4">{e.entityLabel}</span>
+      </>
+    ),
+  },
+];
 
-/**
- * Wide screens show columns; phones, and the list beside an open entry, show two lines per entry (what happened,
- * then when / who / kind) so nothing is cut to a few letters.
- */
-function EntryList({ entries, loading, selectedId, onSelect, filtered, compact }: { entries: AuditEntry[]; loading: boolean; selectedId: string | null; onSelect: (id: string) => void; filtered: boolean; compact: boolean }) {
-  const wide = useMediaQuery("(min-width: 768px)") && !compact;
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-12" />
-        ))}
-      </div>
-    );
-  }
-  if (entries.length === 0) {
-    return <EmptyState className="rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" title={filtered ? "Nothing matches these filters." : "Nothing recorded yet."} />;
-  }
+function stacked(e: AuditEntry) {
   return (
-    <div className="overflow-hidden rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
-      {wide && (
-        <div className={cn("grid gap-3 border-b border-line bg-side px-4 py-2 text-[12.5px] font-medium text-ink-3", COLUMNS)} aria-hidden="true">
-          <span>When</span>
-          <span>Who</span>
-          <span>Action</span>
-          <span>What</span>
-        </div>
-      )}
-      <ul className="flex flex-col divide-y divide-line" data-testid="audit-list">
-        {entries.map((e) => (
-          <li key={e.id}>
-            <button
-              type="button"
-              onClick={() => onSelect(e.id ?? "")}
-              aria-current={selectedId === e.id ? "true" : undefined}
-              className={cn("w-full px-4 py-2.5 text-left hover:bg-hover", wide ? cn("grid min-h-10 items-center gap-3", COLUMNS) : "flex flex-col gap-1", selectedId === e.id && "bg-accent-wash")}
-            >
-              {wide ? (
-                <>
-                  <span className="font-mono text-[12.5px] text-ink-3">{formatDateTime(e.at)}</span>
-                  <span className="truncate text-[13px] text-ink-2">{e.userName ?? "System"}</span>
-                  <span>
-                    <Badge tint={actionTint(e.action)}>{e.actionLabel}</Badge>
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13.5px] text-ink">{e.summary}</span>
-                    <span className="block text-[12px] text-ink-4">{e.entityLabel}</span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{e.summary}</span>
-                    <Badge tint={actionTint(e.action)}>{e.actionLabel}</Badge>
-                  </span>
-                  <span className="truncate text-[12px] text-ink-3">
-                    <span className="font-mono">{formatDateTime(e.at)}</span> · {e.userName ?? "System"} · {e.entityLabel}
-                  </span>
-                </>
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{e.summary}</span>
+        <Badge tint={actionTint(e.action)}>{e.actionLabel}</Badge>
+      </span>
+      <span className="truncate text-[12px] text-ink-3">
+        <span className="font-mono">{formatDateTime(e.at)}</span> · {e.userName ?? "System"} · {e.entityLabel}
+      </span>
+    </>
   );
 }
