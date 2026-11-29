@@ -42,6 +42,9 @@ Run from `project-management/`. `<n>` is the task number shown on the card (`449
 | `npm run agent-task -- comment <n> "text"` | Adds a comment. `@name` mentions notify that person. |
 | `npm run agent-task -- page "<name or route>"` | Prints a page's brief: features, docs to read, existing code, its BE / FE tasks. Read-only. |
 | `npm run agent-task -- start-page "<name or route>"` | Takes a page: creates / links its BE + FE tasks for you, moves both to **In progress**, prints the brief. |
+| `npm run agent-task -- next [Pn]` | **Board-wise:** your open work, your pages and your other tasks in the current phase (or `Pn`), with ⚠ unconfirmed rules and later-phase features flagged. Read-only. |
+| `npm run agent-task -- phase [Pn]` | A phase's exit criteria, features Done, pages Completed, open pages by owner, open features and what each waits on. Read-only. |
+| `npm run agent-task -- feature <ID>` | Where a feature lives: its card, the pages that list it, and which are left before it ticks. Read-only. |
 | `npm run agent-task -- review <n> "summary"` | Moves **In progress → In review** and posts the summary with `@nitheesh`. Refuses while checklist items are open unless you add `--allow-open`. |
 | `npm run agent-task -- complete-page "<page>"` | **Nitheesh only, after merge.** BE + FE ready, both page cards → Done, page Completed, then its features whose pages are all Completed → Done. |
 | `npm run agent-task -- sync-features` | **Nitheesh only.** Every feature whose pages are all Completed → Done (Hub → Features). Safe to re-run. |

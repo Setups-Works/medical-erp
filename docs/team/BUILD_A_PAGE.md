@@ -8,6 +8,15 @@ This playbook is the same for every agent (Claude Code, Antigravity, Codex, Curs
 
 and the agent does the rest below. Before anything else, the agent must also follow the root [`AGENTS.md`](../../AGENTS.md).
 
+## Pick by board, deliver by page
+
+Choose **what** to build from the board (the phase and its features); deliver **each piece** as one page or one task, one PR.
+
+- **What's next for me?** `npm run agent-task -- next` lists, for the current phase: your work in progress (finish it first), your pages not yet Completed, and your other board tasks. Agents: the `build-next` skill (`.claude/skills/build-next`, `.agent/workflows/build-next.md`) runs it and starts the pick. `phase P2` shows a phase's progress; `feature CAT-02` shows what a feature still waits on.
+- **Shared foundations first.** When several pages need the same piece (a master like HSN / GST, a table like barcodes, an adapter like DrugDB), it is its own board task labelled `foundation`, built with the `build-task` skill before those pages. A page never quietly designs a shared table for everyone else.
+- **One phase per page.** If a page lists features from a later phase, build the current phase's slice and don't `complete-page` it until all its features are in (completing it ticks every feature on it). Better: split the late features into their own page row in PAGES.md.
+- **⚠ rules wait.** A feature marked ⚠ in FEATURES.md needs the rule confirmed (@prakalya) before that part is built.
+
 ## One-time setup (each developer)
 
 `project-management/.env.local` (never committed) with `MONGODB_URI` and `HUB_AGENT_AS=<your hub first name>`. See [AGENT_TASK_WORKFLOW.md](AGENT_TASK_WORKFLOW.md). If it is missing, the agent stops and asks; it never invents values.
