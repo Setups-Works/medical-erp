@@ -15,7 +15,7 @@ AuthFacade.currentUser()
 UserLoggedIn, UserLoggedOut
 
 ## Allowed dependencies
-identity::api, tenancy::api
+identity::api, tenancy::api, audit::api (records sign-in and sign out everywhere)
 
 ## Built so far (P1, from Kamesh's login work, 26-11-2026)
 - `POST /api/v1/auth/login` `{identifier, password}`: identifier is the email or the Indian mobile (10 digits; `+91`, `91`, `0`, spaces and dashes allowed), decided 26-11-2026 (PLT-08; there is no username) → access token (ES256 JWT, 15 min) in body + `meno_refresh` HttpOnly, Secure, SameSite=Strict cookie (path `/api/v1/auth`)

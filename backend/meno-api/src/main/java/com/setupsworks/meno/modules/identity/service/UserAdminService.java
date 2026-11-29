@@ -16,6 +16,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.domain.RoleDefinition;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
@@ -53,10 +57,12 @@ public class UserAdminService {
     private final RoleDefinitionRepository roles;
     private final BranchDirectory branchDirectory;
     private final PermissionChecker permissions;
+    private final AuditRecorder audit;
     private final Clock clock;
 
     UserAdminService(AppUserRepository users, RoleDefinitionRepository roles, BranchDirectory branchDirectory,
-            PermissionChecker permissions, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+        this.audit = audit;
         this.users = users;
         this.roles = roles;
         this.branchDirectory = branchDirectory;
@@ -176,10 +182,14 @@ public class UserAdminService {
                         "Choose at least one of your branches.");
             }
         }
+        Map<String, Object> before = accessSnapshot(ctx, user.getRoles(), user.getBranchIds());
         user.changeAccess(wanted, branchIds, ctx.actorId(), clock.instant());
         users.flush();
         requireSomeoneCanManage(ctx.tenantId(), "This is the last person who can manage users. "
                 + "Give another active person that access first.");
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.USER, user.getId(),
+                "Changed the roles and branches of " + user.getFullName())
+                .before(before).after(accessSnapshot(ctx, wanted, branchIds)));
         log.info("User {} access changed in tenant {} to roles {}", user.getId(), ctx.tenantId(), wanted);
         return view(ctx, user);
     }
@@ -201,6 +211,8 @@ public class UserAdminService {
         users.flush();
         requireSomeoneCanManage(ctx.tenantId(), "This is the last person who can manage users, so the account "
                 + "can't be deactivated.");
+        audit.record(AuditEvent.of(AuditAction.DEACTIVATE, AuditEntity.USER, user.getId(),
+                "Deactivated " + user.getFullName()));
         // Refresh refuses a deactivated user (CredentialCheck.findSignInAllowed), so open sessions end when their
         // access token expires.
         log.info("User {} deactivated in tenant {}", user.getId(), ctx.tenantId());
@@ -216,6 +228,8 @@ public class UserAdminService {
             throw new MenoException(HttpStatus.CONFLICT, "IDENTITY_USER_ALREADY_ACTIVE", "This account is active.");
         }
         user.reactivate(ctx.actorId(), clock.instant());
+        audit.record(AuditEvent.of(AuditAction.REACTIVATE, AuditEntity.USER, user.getId(),
+                "Reactivated " + user.getFullName()));
         users.flush(); // so the response carries the new version
         log.info("User {} reactivated in tenant {}", user.getId(), ctx.tenantId());
         return view(ctx, user);
@@ -274,6 +288,15 @@ public class UserAdminService {
                 || users.countActiveWithPermission(tenantId, RoleAdminService.MANAGE) == 0) {
             throw new MenoException(HttpStatus.CONFLICT, "IDENTITY_LAST_ADMIN", message);
         }
+    }
+
+    /** Role and branch names (not ids), so the audit entry still reads well after a branch is renamed. */
+    private static Map<String, Object> accessSnapshot(Context ctx, Set<String> roleCodes, Set<UUID> branchIds) {
+        List<String> roleLabels = ctx.roles().values().stream().filter(r -> roleCodes.contains(r.getCode()))
+                .map(RoleDefinition::getLabel).toList();
+        List<String> branchNames = ctx.branches().values().stream().filter(b -> branchIds.contains(b.id()))
+                .map(BranchOption::name).toList();
+        return Map.of("roles", roleLabels, "branches", branchNames);
     }
 
     private static boolean matches(AppUser u, String needle) {
