@@ -108,6 +108,12 @@ meno:
     # Version of the terms + privacy (DPDP) notice shown on /signup; stored with every acceptance (Hub #868).
     terms-version: ${MENO_SIGNUP_TERMS_VERSION:draft-2026-11}
 
+  audit:
+    # Monthly audit_log partitions are created this many months ahead (0..36), at start-up and daily (cron, UTC).
+    partitions:
+      enabled: ${MENO_AUDIT_PARTITIONS_ENABLED:true}
+      months-ahead: ${MENO_AUDIT_PARTITIONS_MONTHS_AHEAD:12}
+      cron: ${MENO_AUDIT_PARTITIONS_CRON:0 30 2 * * *}
   onboarding:
     financial-year-start-month: ${MENO_FY_START_MONTH:4}
     go-live-max-days-ahead: ${MENO_GO_LIVE_MAX_DAYS_AHEAD:7}
