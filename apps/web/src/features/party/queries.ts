@@ -20,6 +20,10 @@ export function useSuppliers(filter: SupplierFilter, page: number) {
   });
 }
 
+/** One supplier's profile (Supplier details, PTY-01). A 404 means unknown, not a supplier, or not this pharmacy's. */
+export const useSupplier = (id: string) =>
+  useQuery({ queryKey: keys.party.supplier(id), queryFn: () => api.get("/api/v1/suppliers/{id}", { params: { id } }), enabled: Boolean(id) });
+
 // ---------------------------------------------------------------- customer list (party /api/v1/customers, PTY-02 / PTY-03)
 
 export const CUSTOMER_PAGE_SIZE = 25;

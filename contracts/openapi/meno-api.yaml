@@ -3215,6 +3215,40 @@ paths:
       summary: Suppliers by name (page envelope)
       tags:
       - Suppliers
+  /api/v1/suppliers/{id}:
+    get:
+      description: ETag = the supplier's version.
+      operationId: getSupplier
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDetail"
+          description: The supplier
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND (also a customer or doctor, or another\
+            \ tenant's supplier)"
+      summary: One supplier (Supplier details)
+      tags:
+      - Suppliers
   /api/v1/team/invitations:
     get:
       operationId: listInvitations
@@ -5523,6 +5557,40 @@ components:
           type: string
         label:
           type: string
+    SupplierDetail:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     SupplierPage:
       type: object
       properties:

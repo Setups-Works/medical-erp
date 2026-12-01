@@ -1399,6 +1399,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One supplier (Supplier details)
+         * @description ETag = the supplier's version.
+         */
+        get: operations["getSupplier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team/invitations": {
         parameters: {
             query?: never;
@@ -2440,6 +2460,26 @@ export interface components {
         StrengthUnit: {
             code?: string;
             label?: string;
+        };
+        SupplierDetail: {
+            active?: boolean;
+            code?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            phone?: string;
+            printName?: string;
+            stateCode?: string;
+            stateName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
         };
         SupplierPage: {
             items?: components["schemas"]["SupplierSummary"][];
@@ -6088,6 +6128,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierPage"];
+                };
+            };
+        };
+    };
+    getSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The supplier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDetail"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND (also a customer or doctor, or another tenant's supplier) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDetail"];
                 };
             };
         };

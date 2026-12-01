@@ -1004,7 +1004,7 @@ const customerHandlers = [
   ),
 ];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
-type MockSupplier = { id: string; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
 const MOCK_SUPPLIERS: MockSupplier[] = [
   { id: "00000000-0000-4000-8000-000000000a01", code: "SUP-001", name: "Sample Distributors", gstin: "33AAAAA0000A1Z5", stateCode: "33", phone: "+919800000001", creditDays: 30, active: true },
   { id: "00000000-0000-4000-8000-000000000a02", code: "SUP-002", name: "Demo Pharma Traders", gstin: "33BBBBB1111B1Z5", stateCode: "33", phone: "+919800000002", creditDays: 15, active: true },
@@ -1013,6 +1013,8 @@ const MOCK_SUPPLIERS: MockSupplier[] = [
   { id: "00000000-0000-4000-8000-000000000a05", code: "SUP-005", name: "Placeholder Drug House", gstin: "27DDDDD3333D1Z5", stateCode: "27", creditDays: 1, active: true },
   { id: "00000000-0000-4000-8000-000000000a06", code: "SUP-006", name: "Closed Sample Agency", gstin: "36EEEEE4444E1Z5", stateCode: "36", phone: "+919800000006", creditDays: 0, active: false },
 ];
+const MOCK_STATE_NAMES: Record<string, string> = { "27": "Maharashtra", "29": "Karnataka", "32": "Kerala", "33": "Tamil Nadu", "36": "Telangana" };
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const supplierHandlers = [
   http.get(
     `${API}/suppliers`,
@@ -1026,6 +1028,18 @@ const supplierHandlers = [
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
         .map((s) => ({ ...s, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
       return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/suppliers/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.supplier.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const s = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
 ];
