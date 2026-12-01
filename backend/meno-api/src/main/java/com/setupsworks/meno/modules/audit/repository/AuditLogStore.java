@@ -2,6 +2,7 @@ package com.setupsworks.meno.modules.audit.repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -63,6 +64,21 @@ public class AuditLogStore {
                 rs.getObject("tenant_id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("action"),
                 rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("summary"), rs.getString("b"),
                 rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant()));
+    }
+
+    /** A month {@link #ensureMonths} created, or could not create because the default partition holds its rows. */
+    public record MonthPartition(LocalDate month, boolean created, boolean blocked) {
+    }
+
+    /**
+     * Creates the missing monthly partitions from this month to {@code ahead} months on, through the owner-run
+     * {@code audit_log_ensure_months} (the app's role has no DDL rights). Months that already exist are not listed.
+     */
+    public List<MonthPartition> ensureMonths(int ahead) {
+        return jdbc.query("select month, created, blocked from audit_log_ensure_months(:ahead)",
+                new MapSqlParameterSource("ahead", ahead),
+                (rs, i) -> new MonthPartition(rs.getObject("month", LocalDate.class), rs.getBoolean("created"),
+                        rs.getBoolean("blocked")));
     }
 
     private static String where(Filter f, MapSqlParameterSource params) {
