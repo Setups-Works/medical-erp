@@ -1,7 +1,8 @@
 /**
  * Board-wise views for `npm run agent-task` (docs/team/BUILD_A_PAGE.md "Pick by board, deliver by page"):
  *
- *   next            what I should build next in the current phase: my open work, my pages, my other board tasks
+ *   next            what I should build next: my open work, then every open page in phase order (any developer may
+ *                   take any page that nobody holds yet), then my other board tasks
  *   phase [Pn]      a phase's progress: exit criteria, features done, pages completed, what is still open
  *   feature <ID>    where a feature lives: its card, the pages that list it and what is left before it ticks
  *
@@ -10,11 +11,11 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Board, PageCheck, ProductItem, Task } from "../src/lib/models";
+import { Board, PageCheck, ProductItem, Task, User } from "../src/lib/models";
 
 const REPO = join(process.cwd(), "..");
 const readDoc = (rel: string) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), "utf8") : "");
-const PHASE_KEYS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+export const PHASE_KEYS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
 const OPEN = ["backlog", "todo", "in_progress", "review", "qa"];
 
 type Me = { _id: unknown; name: string };
@@ -30,7 +31,7 @@ const normPhase = (p: string) => {
 };
 
 /** FEATURES.md row (cells joined) per feature ID, and whether the row carries a ⚠ (rule not confirmed yet). */
-function featureIndex() {
+export function featureIndex() {
   const rows = new Map<string, { text: string; warn: boolean; phase: string }>();
   for (const line of readDoc("docs/product/FEATURES.md").split("\n")) {
     const m = /^\|\s*([A-Z]{2,4}-\d+)\s*\|/.exec(line);
@@ -61,6 +62,10 @@ async function loadAll() {
 }
 
 /** The first phase that still has an open feature card (the one the team is in now). */
+export async function phaseNow() {
+  return currentPhase((await Task.find({ sourceKey: /^feature:/, archived: false }).select("column phase").lean()) as unknown as TaskLean[]);
+}
+
 async function currentPhase(features: TaskLean[]) {
   for (const p of PHASE_KEYS) if (features.some((f) => f.phase === p && f.column !== "done")) return p;
   return PHASE_KEYS[PHASE_KEYS.length - 1];
@@ -74,8 +79,18 @@ function pageState(c: CheckLean | undefined) {
   return "not started";
 }
 
-/** Features on a page that belong to a later phase than the page, or carry an unconfirmed rule. */
-function pageNotes(p: PageLean, idx: ReturnType<typeof featureIndex>, phase: string) {
+/**
+ * The phase a page is built in now: the current phase, or the phase of its earliest feature if that is later.
+ * Features after it are a later slice (finish-page --partial).
+ */
+export function buildPhase(featureIds: string[], idx: ReturnType<typeof featureIndex>, now: string) {
+  const earliest = Math.min(...featureIds.map((f) => PHASE_KEYS.indexOf(idx.get(f)?.phase ?? "")).filter((i) => i >= 0));
+  return PHASE_KEYS[Math.max(PHASE_KEYS.indexOf(now), Number.isFinite(earliest) ? earliest : 0)];
+}
+
+/** Features on a page that belong to a later phase than the one it is built in now, or carry an unconfirmed rule. */
+function pageNotes(p: PageLean, idx: ReturnType<typeof featureIndex>, now: string) {
+  const phase = buildPhase(p.featureIds, idx, now);
   const later = p.featureIds.filter((f) => {
     const fp = idx.get(f)?.phase ?? "";
     return fp && PHASE_KEYS.indexOf(fp) > PHASE_KEYS.indexOf(phase);
@@ -83,7 +98,21 @@ function pageNotes(p: PageLean, idx: ReturnType<typeof featureIndex>, phase: str
   const warn = p.featureIds.filter((f) => idx.get(f)?.warn);
   const out: string[] = [];
   if (warn.length) out.push(`⚠ unconfirmed rule: ${warn.join(", ")} (ask @prakalya before building these parts)`);
-  if (later.length) out.push(`later-phase features on this page: ${later.join(", ")} (build the ${phase} slice; don't complete-page until they are in)`);
+  if (later.length) out.push(`later-phase features on this page: ${later.join(", ")} (build the ${phase} slice; finish-page --partial until they are in)`);
+  return out;
+}
+
+/** Who holds each started, not-completed page: the assignee of its open BE (else FE) card. */
+async function pageHolders(checks: Map<string, CheckLean>) {
+  const ids = [...checks.values()].filter((c) => !c.done).flatMap((c) => [c.beTask, c.feTask]).filter(Boolean);
+  const tasks = (await Task.find({ _id: { $in: ids }, archived: false, column: { $ne: "done" } }).select("_id assignees").lean()) as unknown as { _id: unknown; assignees: unknown[] }[];
+  const users = new Map(((await User.find({}).select("name").lean()) as unknown as { _id: unknown; name: string }[]).map((u) => [String(u._id), u.name]));
+  const byTask = new Map(tasks.map((t) => [String(t._id), t.assignees.length ? users.get(String(t.assignees[0])) : undefined]));
+  const out = new Map<string, string>();
+  for (const c of checks.values()) {
+    const who = byTask.get(String(c.beTask)) ?? byTask.get(String(c.feTask));
+    if (!c.done && who) out.set(c.key, who);
+  }
   return out;
 }
 
@@ -109,14 +138,26 @@ export async function printNext(me: Me, phaseArg?: string) {
   if (!active.length) out.push("   nothing in progress");
   for (const t of active) out.push(`   #${t.number} ${short(t.title)}  [${t.column === "in_progress" ? "In progress" : t.column === "review" ? "In review: waiting for Nitheesh" : "QA"}]`);
 
-  const myPages = pages.filter((p) => p.meta?.phase === phase && !checks.get(key(p))?.done && ownsPage(p, me));
-  out.push("", `2. YOUR PAGES IN ${phase} (deliver one page per PR: npm run agent-task -- start-page "<route>")`);
-  if (!myPages.length) out.push(`   none open: see "npm run agent-task -- phase ${phase}" for pages without an owner or other phases`);
-  for (const p of myPages.slice(0, 12)) {
-    out.push(`   ${p.name}  ${p.route}  · ${pageState(checks.get(key(p)))} · ${p.featureIds.join(", ") || "no features"} · ${owners(p)}`);
-    for (const n of pageNotes(p, idx, phase)) out.push(`      ${n}`);
+  // Pages: any developer takes any open page, first come first served, in phase order (P1 before P2, then the
+  // order of PAGES.md). A page is held by whoever's name is on its open BE / FE card.
+  const holder = await pageHolders(checks);
+  const open = pages
+    .filter((p) => !checks.get(key(p))?.done && PHASE_KEYS.indexOf(p.meta?.phase ?? "") >= PHASE_KEYS.indexOf(phase))
+    .sort((a, b) => PHASE_KEYS.indexOf(a.meta?.phase ?? "") - PHASE_KEYS.indexOf(b.meta?.phase ?? "") || a.order - b.order);
+  const free = open.filter((p) => !holder.get(key(p)));
+  const mineOpen = open.filter((p) => holder.get(key(p)) && first(holder.get(key(p))!) === first(me.name));
+  out.push("", "2. PAGES (anyone takes any free page, in phase order: npm run agent-task -- start-page \"<route>\")");
+  for (const p of mineOpen) out.push(`   yours  ${p.name}  ${p.route}  · ${p.meta?.phase} · ${pageState(checks.get(key(p)))}: finish this first`);
+  const pick = free.filter((p) => p.meta?.phase === free[0]?.meta?.phase).slice(0, 8);
+  if (!pick.length) out.push("   no free page left from this phase on");
+  else if (pick[0].meta?.phase !== phase) out.push(`   no free ${phase} page left: these are ${pick[0].meta?.phase} pages (check the ${phase} gate and foundation tasks first)`);
+  for (const [i, p] of pick.entries()) {
+    out.push(`   ${i === 0 ? "NEXT →" : "      "} ${p.name}  ${p.route}  · ${p.meta?.phase} · ${p.featureIds.join(", ") || "no features"}${ownsPage(p, me) ? " · listed for you" : ""}`);
+    for (const n of pageNotes(p, idx, phase)) out.push(`         ${n}`);
   }
-  if (myPages.length > 12) out.push(`   … and ${myPages.length - 12} more`);
+  const taken = open.filter((p) => p.meta?.phase === phase && holder.get(key(p)) && !mineOpen.includes(p));
+  if (taken.length) out.push(`   taken in ${phase}: ${taken.slice(0, 8).map((p) => `${p.route} (${holder.get(key(p))})`).join(", ")}${taken.length > 8 ? " …" : ""}`);
+  out.push(`   ${free.length} free page(s) left from ${phase} on.`);
 
   // Board tasks that aren't page cards or feature cards: shared foundations, plans, runbooks, compliance work.
   const other = mine.filter((t) => ["backlog", "todo"].includes(t.column) && t.phase === phase && !/^(page|feature):/.test(t.sourceKey ?? ""));
@@ -127,7 +168,7 @@ export async function printNext(me: Me, phaseArg?: string) {
   for (const t of [...foundation, ...rest].slice(0, 10)) out.push(`   #${t.number} ${short(t.title)}${t.labels?.includes("foundation") ? "  [foundation: do before the pages that need it]" : ""}`);
   if (other.length > 10) out.push(`   … and ${other.length - 10} more (Hub → board ${phase})`);
 
-  out.push("", "Pick by board (this list), deliver by page (one PR per page). A shared piece several pages need (a master, an adapter) is its own task first.");
+  out.push("", "Take the NEXT → page (or a foundation task it needs first). One page per PR; finish with finish-page; the merge ticks the page, its features and the cards.");
   console.log(out.join("\n"));
 }
 

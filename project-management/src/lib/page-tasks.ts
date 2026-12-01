@@ -1,10 +1,11 @@
 import { Types } from "mongoose";
 import { logActivity, notify } from "./actions";
-import { Board, PageCheck, ProductItem, Task, nextTaskNumber } from "./models";
+import { Board, PageCheck, ProductItem, Task, User, nextTaskNumber } from "./models";
 
 /**
  * A page from docs/product/PAGES.md is built by one developer, frontend and backend together (root AGENTS.md §8).
  * It gets two Hub cards, Backend and Frontend, created when someone starts the page, both assigned to them.
+ * Any developer may take any open page (first come, first served, in phase order); PAGES.md owners are a hint.
  * Shared by the Pages list (/api/pages/task) and `npm run agent-task -- start-page`.
  */
 
@@ -14,8 +15,9 @@ const LABEL: Record<Side, string> = { be: "Backend", fe: "Frontend" };
 
 const CHECKLIST: Record<Side, string[]> = {
   be: [
+    "Every feature on the page covered (FEATURES.md rows in the brief)",
     "Flyway migration if the data model changes, plus DATA_MODEL.md (or comment: no schema change)",
-    "Endpoints with Bean Validation and Problem Details",
+    "Endpoints with Bean Validation (every field rule in the validation catalogue) and Problem Details",
     "Integration tests incl. cross-tenant",
     "OpenAPI spec + api-client regenerated",
     "./mvnw verify green",
@@ -24,12 +26,19 @@ const CHECKLIST: Record<Side, string[]> = {
   fe: [
     "Screen built from packages/ui per DESIGN_LANGUAGE.md",
     "Wired to meno-api via api-client and TanStack Query",
-    "Zod form validation",
+    "Zod form validation matching the backend rules (packages/validation)",
     "Keyboard, 1280 px and 375 px checked, Light / Dark",
-    "pnpm typecheck && pnpm test && pnpm check:design green",
+    "pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api green",
     "PR opened to develop",
   ],
 };
+
+/** The page is already being built by someone else (first come, first served: docs/team/BUILD_A_PAGE.md). */
+export class PageTakenError extends Error {
+  constructor(public readonly by: string) {
+    super(`This page is already being built by ${by}. Pick another one (npm run agent-task -- next).`);
+  }
+}
 
 type PageDoc = { _id: unknown; group: string; name: string; route: string; notes: string; featureIds: string[]; meta?: Record<string, unknown> | null };
 
@@ -79,6 +88,15 @@ const findTask = (filter: Record<string, unknown>) => Task.findOne({ ...filter, 
 export async function ensurePageTasks(p: PageDoc, opts: { actor: string; assignee: string; actorName: string }) {
   const key = pageKey(p);
   const found = await pageTasks(p);
+  // Any developer may take any open page, but only one at a time: a card held by someone else means it's taken.
+  // A card that is Done belongs to a merged earlier slice (partial page) and may be taken again.
+  for (const side of SIDES) {
+    const t = found[side];
+    if (t && t.column !== "done" && t.assignees.length && !t.assignees.map(String).includes(opts.assignee)) {
+      const holder = await User.findById(t.assignees[0]).select("name").lean();
+      throw new PageTakenError(holder?.name ?? "someone else");
+    }
+  }
   const phase = String(p.meta?.phase ?? "");
   const board = (await Board.findOne({ kind: "phase", phase, archived: false }).lean()) ?? (await Board.findOne({ kind: "backlog" }).lean());
   if (!board) throw new Error("No board to put the page tasks on.");
@@ -109,7 +127,8 @@ export async function ensurePageTasks(p: PageDoc, opts: { actor: string; assigne
       await logActivity({ boardId: String(board._id), taskId: id, actor: opts.actor, action: "created task", detail: `#${t.number} ${t.title}` });
       if (opts.assignee !== opts.actor)
         await notify({ users: [opts.assignee], actor: opts.actor, type: "assigned", text: `${opts.actorName} assigned you #${t.number} ${t.title}`, boardId: String(board._id), taskId: id });
-    } else if (!t.assignees.length) {
+    } else if (!t.assignees.map(String).includes(opts.assignee)) {
+      // Unassigned, or Done from an earlier slice: the person starting the page now holds it.
       t.assignees = [new Types.ObjectId(opts.assignee)] as never;
       await t.save();
     }
