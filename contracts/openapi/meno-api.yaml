@@ -12,6 +12,10 @@ security:
 tags:
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "The generic / salt master: active ingredients by name."
+  name: Salts
+- description: "Salt + strength + unit sets, each stored once."
+  name: Compositions
 - description: Open a staff invitation link and join the business.
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
@@ -632,6 +636,8 @@ paths:
           - MANUFACTURER
           - ITEM_CATEGORY
           - STORAGE_CONDITION
+          - SALT
+          - COMPOSITION
       - in: query
         name: entityId
         required: false
@@ -1092,6 +1098,160 @@ paths:
       summary: Send the 6-digit SMS code
       tags:
       - Verification
+  /api/v1/compositions:
+    get:
+      description: q finds compositions with a salt whose name contains it; active
+        = true / false filters.
+      operationId: listCompositions
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositionPage"
+          description: One page of compositions
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositionPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Compositions, newest first (page envelope)"
+      tags:
+      - Compositions
+    post:
+      description: "One line per salt (1 to 10, each salt once). The same salts, strengths\
+        \ and units are never stored twice, in any order."
+      operationId: createComposition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewCompositionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: "CATALOG_COMPOSITION_LINES_INVALID, CATALOG_COMPOSITION_DUPLICATE_SALT,\
+            \ CATALOG_COMPOSITION_UNIT_UNKNOWN, CATALOG_COMPOSITION_STRENGTH_INVALID,\
+            \ CATALOG_SALT_INACTIVE, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: CATALOG_SALT_NOT_FOUND (also another tenant's salt)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: CATALOG_COMPOSITION_EXISTS
+      summary: Add a composition
+      tags:
+      - Compositions
+  /api/v1/compositions/{id}:
+    put:
+      description: "If-Match: its version. The lines can't be changed: add a new composition\
+        \ instead. Never deleted."
+      operationId: updateComposition
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompositionStatusRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: Saved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: CATALOG_COMPOSITION_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: "CATALOG_COMPOSITION_SALT_INACTIVE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Composition"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Make a composition active or inactive
+      tags:
+      - Compositions
   /api/v1/gstin-verifications/{gstin}:
     get:
       description: "Format, state, PAN and check character are checked first; only\
@@ -2190,6 +2350,171 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/salts:
+    get:
+      description: q finds names containing it (names starting with it first); active
+        = true / false filters.
+      operationId: listSalts
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaltPage"
+          description: One page of salts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaltPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Salts by name (page envelope)
+      tags:
+      - Salts
+    post:
+      description: Spaces are tidied; the same name in any case is refused.
+      operationId: createSalt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSaltRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: CATALOG_SALT_NAME_TAKEN
+      summary: Add a salt
+      tags:
+      - Salts
+  /api/v1/salts/options:
+    get:
+      operationId: saltOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaltOptions"
+          description: The units
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaltOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: The units a strength can be given in
+      tags:
+      - Salts
+  /api/v1/salts/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted."
+      operationId: updateSalt
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaltUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: Saved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: CATALOG_SALT_NOT_FOUND (also another tenant's salt)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: "CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salt"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename a salt or make it active / inactive
+      tags:
+      - Salts
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -2864,6 +3189,83 @@ components:
       - pin
       - registrationType
       - stateCode
+    Composition:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompositionLine"
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    CompositionLine:
+      type: object
+      properties:
+        saltId:
+          type: string
+          format: uuid
+        saltName:
+          type: string
+        strength:
+          type: string
+        unit:
+          type: string
+        unitLabel:
+          type: string
+    CompositionLineRequest:
+      type: object
+      properties:
+        saltId:
+          type: string
+          format: uuid
+        strength:
+          type: number
+          exclusiveMinimum: 0
+        unit:
+          type: string
+          maxLength: 50
+          minLength: 0
+      required:
+      - saltId
+      - strength
+      - unit
+    CompositionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Composition"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CompositionStatusRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+      required:
+      - active
     ConfigurationRequest:
       type: object
       properties:
@@ -3374,6 +3776,17 @@ components:
       required:
       - kind
       - name
+    NewCompositionRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompositionLineRequest"
+          maxItems: 10
+          minItems: 0
+      required:
+      - lines
     NewRoleRequest:
       type: object
       properties:
@@ -3393,6 +3806,16 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    NewSaltRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - name
     Option:
       type: object
       properties:
@@ -3792,6 +4215,61 @@ components:
           type: string
         label:
           type: string
+    Salt:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SaltOptions:
+      type: object
+      properties:
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/StrengthUnit"
+    SaltPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Salt"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SaltUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        name:
+          type: string
+          maxLength: 150
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - name
     ScheduleOption:
       type: object
       properties:
@@ -4002,6 +4480,13 @@ components:
       required:
       - coldChain
       - name
+    StrengthUnit:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     TeamInvitation:
       type: object
       properties:

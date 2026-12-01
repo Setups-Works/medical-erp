@@ -628,6 +628,133 @@ function checkStorage(b: Json, exceptId: string | undefined) {
   return { name, minTempC, maxTempC, coldChain: b.coldChain === true, active: b.active !== false };
 }
 
+// ---- generic / salt master and compositions (CAT-15), in memory for the dev session
+type MockSalt = { id: string; name: string; active: boolean; updatedAt: string; version: number };
+type MockLine = { saltId: string; strength: number; unit: string };
+type MockComposition = { id: string; lines: MockLine[]; active: boolean; updatedAt: string; version: number };
+const MOCK_UNITS: [string, string][] = [["MG", "mg"], ["MCG", "mcg"], ["G", "g"], ["ML", "ml"], ["IU", "IU"], ["PCT", "%"], ["MG_ML", "mg/ml"]];
+const mockSalts: MockSalt[] = [];
+const mockCompositions: MockComposition[] = [];
+const canViewItems = (u: MockUser) => permissionsOf(u).includes("catalog.item.view");
+const tidyName = (v: string) => v.trim().replace(/\s+/g, " ");
+const saltName = (id: string) => mockSalts.find((x) => x.id === id)?.name ?? "";
+const compositionKey = (lines: MockLine[]) =>
+  [...lines].sort((a, b) => a.saltId.localeCompare(b.saltId)).map((l) => `${l.saltId}:${l.strength}:${l.unit}`).join("|");
+const compositionView = (c: MockComposition) => {
+  const lines = [...c.lines]
+    .sort((a, b) => saltName(a.saltId).toLowerCase().localeCompare(saltName(b.saltId).toLowerCase()))
+    .map((l) => ({ saltId: l.saltId, saltName: saltName(l.saltId), strength: String(l.strength), unit: l.unit, unitLabel: MOCK_UNITS.find(([u]) => u === l.unit)?.[1] ?? l.unit }));
+  return { id: c.id, name: lines.map((l) => `${l.saltName} ${l.strength} ${l.unitLabel}`).join(" + "), lines, active: c.active, updatedAt: c.updatedAt, version: c.version };
+};
+const pageOf = <T,>(all: T[], p: URLSearchParams) => {
+  const page = Number(p.get("page") ?? 0);
+  const size = Number(p.get("size") ?? 50);
+  return { items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) };
+};
+const saltHandlers = [
+  http.get(`${API}/salts/options`, withAuth(({ user }) => (canViewItems(user) ? HttpResponse.json({ units: MOCK_UNITS.map(([code, label]) => ({ code, label })) }) : denied()))),
+  http.get(
+    `${API}/salts`,
+    withAuth(({ user, request }) => {
+      if (!canViewItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = mockSalts
+        .filter((x) => (!q || x.name.toLowerCase().includes(q)) && (active == null || x.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/salts`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const name = str((await body(request)).name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the salt name.");
+      if (mockSalts.some((x) => x.name.toLowerCase() === tidyName(name).toLowerCase())) return problem(409, "CATALOG_SALT_NAME_TAKEN", "This salt is already in the list.");
+      const salt: MockSalt = { id: newId(), name: tidyName(name), active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockSalts.push(salt);
+      return HttpResponse.json(salt, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/salts/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const salt = mockSalts.find((x) => x.id === params.id);
+      if (!salt) return problem(404, "CATALOG_SALT_NOT_FOUND", "This salt doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== salt.version) return conflict();
+      const b = await body(request);
+      const raw = str(b.name);
+      if (!raw) return invalid("COMMON_VALIDATION_FAILED", "Enter the salt name.");
+      const name = tidyName(raw);
+      const active = b.active !== false;
+      if (name === salt.name && active === salt.active) return HttpResponse.json(salt, { headers: { ETag: `"${salt.version}"` } });
+      if (name !== salt.name && mockSalts.some((x) => x.id !== salt.id && x.name.toLowerCase() === name.toLowerCase())) return problem(409, "CATALOG_SALT_NAME_TAKEN", "This salt is already in the list.");
+      if (!active && salt.active && mockCompositions.some((c) => c.active && c.lines.some((l) => l.saltId === salt.id))) return problem(409, "CATALOG_SALT_IN_ACTIVE_COMPOSITION", "An active composition uses this salt. Make that composition inactive first.");
+      Object.assign(salt, { name, active, updatedAt: new Date().toISOString(), version: salt.version + 1 });
+      return HttpResponse.json(salt, { headers: { ETag: `"${salt.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/compositions`,
+    withAuth(({ user, request }) => {
+      if (!canViewItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = [...mockCompositions]
+        .reverse()
+        .filter((c) => (!q || c.lines.some((l) => saltName(l.saltId).toLowerCase().includes(q))) && (active == null || c.active === (active === "true")))
+        .map(compositionView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/compositions`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const raw = Array.isArray(b.lines) ? (b.lines as Json[]) : [];
+      if (raw.length < 1 || raw.length > 10) return invalid("CATALOG_COMPOSITION_LINES_INVALID", "Add between 1 and 10 salts.");
+      const lines: MockLine[] = [];
+      for (const l of raw) {
+        const saltId = String(l.saltId ?? "");
+        const unit = String(l.unit ?? "").toUpperCase();
+        const strength = Number(l.strength);
+        if (lines.some((x) => x.saltId === saltId)) return invalid("CATALOG_COMPOSITION_DUPLICATE_SALT", "Each salt can appear once. Remove the repeated salt.");
+        if (!MOCK_UNITS.some(([u]) => u === unit)) return invalid("CATALOG_COMPOSITION_UNIT_UNKNOWN", "Choose a unit from the list.");
+        if (!(strength > 0)) return invalid("CATALOG_COMPOSITION_STRENGTH_INVALID", "Strength must be more than zero.");
+        const salt = mockSalts.find((x) => x.id === saltId);
+        if (!salt) return problem(404, "CATALOG_SALT_NOT_FOUND", "This salt doesn't exist.");
+        if (!salt.active) return invalid("CATALOG_SALT_INACTIVE", `${salt.name} is inactive. Make it active or remove it.`);
+        lines.push({ saltId, strength, unit });
+      }
+      if (mockCompositions.some((c) => compositionKey(c.lines) === compositionKey(lines))) return problem(409, "CATALOG_COMPOSITION_EXISTS", "This composition is already in the list.");
+      const row: MockComposition = { id: newId(), lines, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockCompositions.push(row);
+      return HttpResponse.json(compositionView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/compositions/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const row = mockCompositions.find((c) => c.id === params.id);
+      if (!row) return problem(404, "CATALOG_COMPOSITION_NOT_FOUND", "This composition doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const active = (await body(request)).active !== false;
+      if (active === row.active) return HttpResponse.json(compositionView(row), { headers: { ETag: `"${row.version}"` } });
+      if (active && row.lines.some((l) => !mockSalts.find((x) => x.id === l.saltId)?.active)) return problem(409, "CATALOG_COMPOSITION_SALT_INACTIVE", "One of its salts is inactive. Make that salt active first.");
+      Object.assign(row, { active, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(compositionView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -1095,6 +1222,7 @@ export const builtHandlers = [
   ...auditHandlers,
   ...itemHandlers,
   ...categoryHandlers,
+  ...saltHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

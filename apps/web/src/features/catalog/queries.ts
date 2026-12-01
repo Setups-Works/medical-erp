@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CategoryUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { CategoryUpdateRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -89,5 +89,64 @@ export function useUpdateStorageCondition() {
     mutationFn: ({ id, body, version }: { id: string; body: StorageConditionRequest; version: number }) =>
       api.put("/api/v1/storage-conditions/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.storage }),
+  });
+}
+
+// ---------------------------------------------------------------- salts and compositions (CAT-15)
+
+export const SALT_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: a search text and whether inactive ones show too (undefined = active only). */
+export type SaltFilter = { q?: string; active?: boolean };
+
+/** The units a strength can be given in (platform list). */
+export const useSaltOptions = () => useQuery({ queryKey: keys.catalog.saltOptions, queryFn: () => api.get("/api/v1/salts/options"), staleTime: 300_000 });
+
+export function useSalts(filter: SaltFilter, page: number, size = SALT_PAGE_SIZE) {
+  return useQuery({
+    queryKey: keys.catalog.salts({ ...filter, size }, page),
+    queryFn: () => api.get("/api/v1/salts", { query: { ...filter, page, size } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCompositions(filter: SaltFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.compositions(filter, page),
+    queryFn: () => api.get("/api/v1/compositions", { query: { ...filter, page, size: SALT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Salts, compositions and every picker list reload after any change here (a salt rename shows in compositions). */
+const SALT_PREFIXES = ["salts", "compositions"] as const;
+function useSaltInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => SALT_PREFIXES.includes(q.queryKey[1] as (typeof SALT_PREFIXES)[number]) });
+}
+
+export function useCreateSalt() {
+  const done = useSaltInvalidation();
+  return useMutation({ mutationFn: (body: NewSaltRequest) => api.post("/api/v1/salts", { body }), onSuccess: done });
+}
+
+export function useUpdateSalt() {
+  const done = useSaltInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: SaltUpdateRequest; version: number }) => api.put("/api/v1/salts/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
+export function useCreateComposition() {
+  const done = useSaltInvalidation();
+  return useMutation({ mutationFn: (body: NewCompositionRequest) => api.post("/api/v1/compositions", { body }), onSuccess: done });
+}
+
+export function useSetCompositionActive() {
+  const done = useSaltInvalidation();
+  return useMutation({
+    mutationFn: ({ id, active, version }: { id: string; active: boolean; version: number }) => api.put("/api/v1/compositions/{id}", { params: { id }, body: { active }, ifMatch: version }),
+    onSuccess: done,
   });
 }

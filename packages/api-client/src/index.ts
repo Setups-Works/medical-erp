@@ -63,6 +63,17 @@ export type NewCategoryRequest = S["NewCategoryRequest"];
 export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
 export type StorageCondition = S["StorageCondition"];
 export type StorageConditionRequest = S["StorageConditionRequest"];
+// generic / salt master and compositions (CAT-15)
+export type Salt = S["Salt"];
+export type SaltPage = S["SaltPage"];
+export type SaltOptions = S["SaltOptions"];
+export type NewSaltRequest = S["NewSaltRequest"];
+export type SaltUpdateRequest = S["SaltUpdateRequest"];
+export type Composition = S["Composition"];
+export type CompositionLine = S["CompositionLine"];
+export type CompositionPage = S["CompositionPage"];
+export type NewCompositionRequest = S["NewCompositionRequest"];
+export type CompositionLineRequest = S["CompositionLineRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
