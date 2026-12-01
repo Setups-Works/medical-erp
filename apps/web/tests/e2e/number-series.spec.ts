@@ -118,7 +118,10 @@ test.describe("number series", () => {
     await signUpThroughForm(page);
     await page.goto("/admin/number-series/");
     const form = page.getByTestId("number-series-form");
-    await page.getByTestId("add-number-series").focus();
+    // The button stays disabled until the form options have loaded; on a slow runner Enter on a disabled button does nothing.
+    const add = page.getByTestId("add-number-series");
+    await expect(add).toBeEnabled();
+    await add.focus();
     await page.keyboard.press("Enter");
     await expect(form).toBeVisible();
     await form.getByRole("combobox", { name: "Branch" }).focus();
