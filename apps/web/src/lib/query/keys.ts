@@ -60,6 +60,12 @@ export const keys = {
     formOptions: ["catalog", "form-options"] as const,
   },
 
+  // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
+  party: {
+    all: ["party"] as const,
+    suppliers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "suppliers", filter, page] as const,
+  },
+
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,

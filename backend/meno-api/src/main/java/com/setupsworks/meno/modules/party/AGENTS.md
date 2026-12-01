@@ -6,6 +6,12 @@
 - GSTIN fetch (PTY-15, `docs/product/GSTIN_FETCH.md`): `GET /api/v1/gstin-verifications/{gstin}`, `GstinVerificationService` (§4 checks first via `common/gst/Gstin`, 24 h cache, per-tenant limit, log line as audit until the audit module) → `integrations.api.GstinVerifier`. Permission `party.supplier.create` or `party.customer.create` or `tenancy.onboarding.manage`. Allowed deps now `integrations::api`, `tenancy::api`.
 - Codes: PARTY_GSTIN_INVALID (422, `failedCheck` FORMAT/STATE/PAN/CHECK_CHARACTER), PARTY_GSTIN_NOT_FOUND (404), PARTY_GSTIN_RATE_LIMITED (429), PARTY_GSTIN_SERVICE_UNAVAILABLE (503).
 
+## Built so far (P2, Supplier list, Hub BE #1062, 01-12-2026)
+- Supplier list (PTY-01): `GET /api/v1/suppliers?q&active&page&size` (`SupplierController`, `SupplierListService`, `SupplierQueries` JDBC). Permission `party.supplier.view` (OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, ACCOUNTANT; BILLING_OPERATOR and PHARMACIST do not have it). Page envelope `items, page, size, totalItems, totalPages` (default size 25, max 200); `q` 2+ characters over name, code, GSTIN, phone (names starting with q first), `active` omitted = all; sorted by name. Only `party_type = 'SUPPLIER'`.
+- Owns tables now: `party` (V202612012200, minimal core; see DATA_MODEL.md). **Nothing creates suppliers yet** (Add supplier page, P6); `party_contact`, `party_address`, `party_licence`, `party_bank_account`, credit terms do not exist, so the drug-licence status column, bank and contacts are not built.
+- New code: PARTY_SEARCH_TOO_SHORT (400).
+- Rules I set myself (Kamesh / Prakalya to confirm): list shows active and inactive suppliers unless `active` is sent; q minimum 2 characters (as the Medicine list); one supplier name per tenant and type (ignoring case and spacing), one GSTIN per tenant and type, one code per tenant across types; a customer may share a supplier's name or GSTIN (a firm can be both).
+
 ## Purpose
 Suppliers, customers, retailers, doctors; GST/DL details; credit terms; opening balances.
 

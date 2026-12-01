@@ -45,7 +45,7 @@ Rules:
 | Masters | Categories | /masters/categories | B | CAT-06 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Drug Schedules | /masters/schedules | B | CAT-03 | Inventory masters |  | `catalog.schedule.manage` |
 | Masters | Units & Taxes | /masters/units | B | CAT-17, CAT-02, GST-01 | Inventory masters |  | `catalog.item.manage` |
-| Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` |  |
+| Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` | `party.supplier.view` |
 | Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` |  |
 | Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  |  |
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` |  |
