@@ -10,6 +10,9 @@ export function creditText(supplier: Pick<Supplier, "creditDays">): string {
 /** Where to open a supplier's details. A static export can't pre-render ids, so the id is a query parameter (ADR-0003). */
 export const supplierHref = (id: string) => `/masters/suppliers/detail/?id=${encodeURIComponent(id)}`;
 
+/** Where to open a customer's details (same static-export reason as suppliers). */
+export const customerHref = (id: string) => `/masters/customers/detail/?id=${encodeURIComponent(id)}`;
+
 /** "Maharashtra (27)" from the state name and GST code; just the code when the name is unknown; nothing when neither. */
 export function stateText(supplier: Pick<SupplierDetail, "stateCode" | "stateName">): string {
   const { stateCode, stateName } = supplier;

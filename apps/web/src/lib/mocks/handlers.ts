@@ -1002,6 +1002,18 @@ const customerHandlers = [
       return HttpResponse.json(pageOf(all, p));
     }),
   ),
+  http.get(
+    `${API}/customers/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.customer.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+      const c = MOCK_CUSTOMERS.find((m) => m.id === id);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
+    }),
+  ),
 ];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
 type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };

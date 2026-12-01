@@ -1,5 +1,10 @@
 package com.setupsworks.meno.modules.party.web;
 
+import java.util.UUID;
+
+import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.party.service.CustomerDetailService;
+import com.setupsworks.meno.modules.party.service.CustomerDetailService.CustomerDetail;
 import com.setupsworks.meno.modules.party.service.CustomerListService;
 import com.setupsworks.meno.modules.party.service.CustomerListService.CustomerPage;
 
@@ -11,8 +16,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,8 +37,11 @@ class CustomerController {
 
     private final CustomerListService service;
 
-    CustomerController(CustomerListService service) {
+    private final CustomerDetailService details;
+
+    CustomerController(CustomerListService service, CustomerDetailService details) {
         this.service = service;
+        this.details = details;
     }
 
     @Operation(summary = "Customers and retailers by name (page envelope)",
@@ -47,5 +58,16 @@ class CustomerController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
         return service.list(q, type, active, page, size);
+    }
+
+    @Operation(summary = "One customer or retailer (Customer details)", description = "ETag = the version.")
+    @ApiResponse(responseCode = "200", description = "The customer or retailer")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or "
+            + "another tenant's customer)")
+    @GetMapping("/{id}")
+    ResponseEntity<CustomerDetail> getCustomer(@PathVariable UUID id) {
+        CustomerDetail customer = details.get(id);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(customer.version())).body(customer);
     }
 }

@@ -66,6 +66,7 @@ export const keys = {
     suppliers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "suppliers", filter, page] as const,
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
+    customer: (id: string) => ["party", "customer", id] as const,
   },
 
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh

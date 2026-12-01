@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -25,6 +26,10 @@ public class CustomerQueries {
 
     public record Row(UUID id, String type, String code, String name, String printName, String gstin,
             String stateCode, String phone, Integer creditDays, boolean active, Instant updatedAt, long version) {
+    }
+
+    /** The list row plus when the customer was created (Customer details). */
+    public record Detail(Row row, Instant createdAt) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -54,6 +59,17 @@ public class CustomerQueries {
                  where\s""" + where(f, p) + " order by " + order + " offset :offset limit :limit";
         p.addValue("offset", offset).addValue("limit", limit);
         return jdbc.query(sql, p, (rs, n) -> row(rs));
+    }
+
+    /** One customer or retailer of this tenant; empty for a supplier, doctor, unknown id or another tenant's id. */
+    public Optional<Detail> findById(UUID tenantId, UUID id) {
+        return jdbc.query("""
+                select p.id, p.party_type, p.code, p.name, p.print_name, p.gstin, p.state_code, p.phone,
+                       p.credit_days, p.is_active, p.updated_at, p.version, p.created_at
+                  from party p
+                 where p.tenant_id = :tenantId and p.party_type in ('CUSTOMER', 'RETAILER') and p.id = :id""",
+                new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("id", id),
+                (rs, n) -> new Detail(row(rs), rs.getTimestamp("created_at").toInstant())).stream().findFirst();
     }
 
     private static String where(Filter f, MapSqlParameterSource p) {
