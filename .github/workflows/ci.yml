@@ -33,6 +33,12 @@ jobs:
       # Rule 13 / ADR-0014: no hard-coded GST rates, state or schedule lists, role-name checks or float money.
       - name: No hard-coded business values
         run: node scripts/guards/check-hardcode.mjs
+      # SEC-04: scan repo history/diff for accidentally committed secrets, keys or tokens.
+      - name: Secret scan (gitleaks)
+        run: |
+          GITLEAKS_VERSION=8.24.2
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --config .gitleaks.toml --verbose --redact --no-banner
       # Root AGENTS.md: the developer who opens the PR is the author; no AI co-author lines or "Generated with" footers.
       - name: No AI attribution in commits
         if: github.event_name == 'pull_request'
