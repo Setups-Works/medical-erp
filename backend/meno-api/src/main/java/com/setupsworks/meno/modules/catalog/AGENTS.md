@@ -44,8 +44,15 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
 - Audit: one UPDATE ITEM entry per save with only the changed values before / after (manufacturer by name). Saving
   unchanged values writes nothing and keeps the version. Deactivate = `active: false` (rule 3; no delete endpoint).
 - Code unique per tenant ignoring case (409 CATALOG_ITEM_CODE_TAKEN, checked first and caught from the index on a race).
-- Not yet: request-body field errors come back without `errors[]` (Spring's default for `@Valid` bodies; only
-  parameter violations are mapped in `common/error`), so the web form relies on its Zod mirror for field messages.
+- Body field errors come back as `COMMON_VALIDATION_FAILED` with `errors[]` (`common/error`, Hub #487); the web form
+  puts them next to its fields.
+
+## Built so far (P2, Medicine details, Hub BE #1048, 01-12-2026) — partial
+- No table changes. `GET /api/v1/items/{id}/history?size` (`catalog.item.view`, default 20, max 100): this medicine's audit
+  entries newest first with person name and the changed values (`ItemHistoryService` over `audit::api` `AuditHistory`).
+  Another tenant's medicine is 404 CATALOG_ITEM_NOT_FOUND.
+- Not built (the tables don't exist yet): stock by branch (inventory), batches (purchase), substitutes (CAT substitute
+  master). The page says so; add their endpoints when those masters land.
 
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),

@@ -56,6 +56,22 @@ Steps:
 6. Summarise what changed and anything you were unsure about.
 ```
 
+## What CI enforces for every tool (Claude Code, Codex, Antigravity, Cursor, Copilot)
+
+The same rules reach every agent through `AGENTS.md`; the ones below are also **checked on every PR**, so a tool that misses a rule fails the build instead of slipping through:
+
+| Rule | Check | Where |
+|---|---|---|
+| Module boundaries (rule 2) | `ModulithTest` | `./mvnw verify` |
+| Every write audited (rule 10) | `AgentGuardsTest.servicesThatWriteRecordAnAuditEntry` | `./mvnw verify` |
+| Cross-tenant test per endpoint (rule 3) | `AgentGuardsTest.everyTenantEndpointHasACrossTenantTest` | `./mvnw verify` |
+| No hard-coded business values, no role-name checks, no float money (rules 5, 13, ADR-0014) | `pnpm check:hardcode` (`scripts/guards/check-hardcode.mjs`) | CI job **Guards** |
+| No AI attribution in commits | commit-message check | CI job **Guards** |
+| Design tokens only | `pnpm check:design` | CI job **Frontend checks** |
+| OpenAPI spec committed | spec diff | CI job **Backend verify** |
+
+Exceptions are explicit and reviewed: `hardcode-ok: <reason>` / `design-ok: <reason>` on the line, or an entry with its reason in `AgentGuardsTest`'s `NOT_AUDITED` / `NO_TENANT` maps. Never add one just to get green.
+
 ## Review checklist for agent output
 
 - [ ] Stayed inside scope; no unrelated formatting changes
@@ -63,7 +79,7 @@ Steps:
 - [ ] Money as BigDecimal/decimal.js; no floats
 - [ ] Tenant from context only; cross-tenant test present
 - [ ] No new dependency without justification
-- [ ] Tokens only in UI; `check:design` passes
+- [ ] Tokens only in UI; `check:design` and `check:hardcode` pass
 - [ ] Tests actually assert behaviour (not just "doesn't throw")
 - [ ] Docs updated
 

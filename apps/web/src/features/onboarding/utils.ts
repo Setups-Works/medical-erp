@@ -1,5 +1,5 @@
 import type { Checklist, CompanyDetails, GstinView, Option, StepStatus } from "@meno/api-client";
-import type { SelectOption } from "@meno/ui";
+import { formatDateLong, type SelectOption } from "@meno/ui";
 import type { CompanyForm } from "@meno/validation";
 import type { IconName } from "@meno/ui";
 
@@ -109,8 +109,7 @@ export function gstStatusTone(status: string | undefined): GstStatusTone {
 
 /** "1 April 2026 to 31 March 2027": a wrong FY is the most common set-up mistake, so the dates are said in words. */
 export function fyInWords(start: string, end: string): string {
-  const fmt = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  return `${fmt(start)} to ${fmt(end)}`;
+  return `${formatDateLong(start)} to ${formatDateLong(end)}`;
 }
 
 /** Today in the browser's time zone as yyyy-MM-dd (dates are rendered client-side only). */

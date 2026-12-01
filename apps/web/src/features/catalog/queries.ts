@@ -30,6 +30,10 @@ export function useItems(filter: ItemFilter, page: number) {
 export const useItem = (id: string) =>
   useQuery({ queryKey: keys.catalog.detail(id), queryFn: () => api.get("/api/v1/items/{id}", { params: { id } }), enabled: Boolean(id) });
 
+/** Who changed this medicine, newest first (Medicine details, CAT-20). Reloads after a save (the list invalidation covers it). */
+export const useItemHistory = (id: string) =>
+  useQuery({ queryKey: keys.catalog.history(id), queryFn: () => api.get("/api/v1/items/{id}/history", { params: { id } }), enabled: Boolean(id) });
+
 /** Every active manufacturer, dosage forms in use and the schedule list, for the form. */
 export const useItemFormOptions = () => useQuery({ queryKey: keys.catalog.formOptions, queryFn: () => api.get("/api/v1/items/form-options"), staleTime: 60_000 });
 

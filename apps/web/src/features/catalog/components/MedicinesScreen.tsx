@@ -9,7 +9,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ITEM_PAGE_SIZE, useItemOptions, useItems, type ItemFilter } from "../queries";
-import { ANY, MIN_SEARCH, NO_SCHEDULE, editItemHref, packText, rangeLabel, scheduleBadge, searchTerm } from "../utils";
+import { ANY, MIN_SEARCH, NO_SCHEDULE, itemHref, packText, rangeLabel, scheduleBadge, searchTerm } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Picked = { manufacturerId: string; dosageForm: string; schedule: string; status: Status };
@@ -152,7 +152,7 @@ export function MedicinesScreen() {
         </Callout>
       ) : (
         <div className="flex flex-col gap-3">
-          <ItemList items={list} loading={items.isPending} filtered={filtered} canEdit={permissions.has("catalog.item.manage")} />
+          <ItemList items={list} loading={items.isPending} filtered={filtered} />
           {total > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-3">
               <span aria-live="polite">{rangeLabel(page, ITEM_PAGE_SIZE, total)}</span>
@@ -175,7 +175,7 @@ export function MedicinesScreen() {
 }
 
 /** Columns from 768 px; below that two lines per medicine so names are never cut to a few letters. */
-function ItemList({ items, loading, filtered, canEdit }: { items: ItemSummary[]; loading: boolean; filtered: boolean; canEdit: boolean }) {
+function ItemList({ items, loading, filtered }: { items: ItemSummary[]; loading: boolean; filtered: boolean }) {
   const wide = useMediaQuery("(min-width: 768px)");
   if (loading) {
     return (
@@ -207,8 +207,8 @@ function ItemList({ items, loading, filtered, canEdit }: { items: ItemSummary[];
             <li key={item.id} className={cn("px-4 py-2.5", wide ? cn("grid min-h-12 items-center gap-3", COLUMNS) : "flex flex-col gap-1")}>
               <span className="min-w-0">
                 <span className="flex items-center gap-2">
-                  {canEdit && item.id ? (
-                    <Link href={editItemHref(item.id)} className="truncate text-[13.5px] font-medium text-ink underline-offset-2 hover:underline" title="Edit medicine">
+                  {item.id ? (
+                    <Link href={itemHref(item.id)} className="truncate text-[13.5px] font-medium text-ink underline-offset-2 hover:underline" title="Medicine details">
                       {item.name}
                     </Link>
                   ) : (

@@ -99,7 +99,7 @@ Full tree with explanations: `docs/architecture/FOLDER_STRUCTURE.md`.
 3. Read the `AGENTS.md` of every folder you'll touch. For size M/L, write a short plan in the issue first.
 4. Small commits with Conventional Commits (`feat(inventory): …`).
 5. Tests: business rules need unit tests; endpoints need integration tests (Testcontainers) **including a cross-tenant test**; money/stock flows need a scenario from `docs/testing/TEST_STRATEGY.md`.
-6. Run locally: `./mvnw verify` (backend), `pnpm typecheck && pnpm test && pnpm check:design` (frontend).
+6. Run locally: `./mvnw verify` (backend, includes `AgentGuardsTest`: every writing service audits, every tenant endpoint has a cross-tenant test), `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode` (frontend; `check:hardcode` also scans the backend for GST rates, state / schedule lists, role-name checks and float money).
 7. Update docs you made stale: folder `AGENTS.md`, `docs/planning/CURRENT_STATE.md`, `DATA_MODEL.md`, ADR if you made an architectural decision.
 8. Open a PR with the template, link `Closes #n`. CODEOWNERS review + green CI + (for releases) QA sign-off.
 
@@ -109,15 +109,15 @@ Full process: `docs/team/WORKFLOW.md`. How to work with AI agents: `docs/team/AI
 
 We deliver **one page at a time, end to end: one developer builds its SQL (if needed), backend and frontend together**, on one branch, in one PR. The page list is `docs/product/PAGES.md`, tracked on MENO Hub → **Pages**, where each started page shows its `BE #n` and `FE #n` tasks.
 
-**When a developer asks you to build, create or make a page** ("build the Team page", "create /onboarding/team"), follow **`docs/team/BUILD_A_PAGE.md`** step by step without asking for more instructions:
+**When a developer asks you to build, create or make a page** ("build the Team page", "create /onboarding/team", or a pasted Hub → Pages row), follow **`docs/team/BUILD_A_PAGE.md`** step by step without asking for more instructions. Any developer may take any free page, in phase order (`next` shows the NEXT → page).
 
-1. `npm run agent-task -- start-page "<page name or route>"` (from `project-management/`): creates/links the page's BE + FE Hub tasks for the developer, moves them to In progress, and prints the brief.
-2. Read **every** doc the brief lists, plus the existing code it points to.
+1. `npm run agent-task -- start-page "<route>"` (from `project-management/`): takes the page (refuses one someone else holds), creates/links its BE + FE Hub cards, moves them to In progress, and prints the brief with a **DONE WHEN** list.
+2. Read **every** doc the brief lists (validation catalogue included), plus the existing code it points to.
 3. Branch `feature/<BE#>-<page-name>` from `develop`.
-4. Build SQL (if needed) → backend (with cross-tenant tests, OpenAPI + api-client regenerated) → frontend (wired to the real API).
-5. `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design`.
-6. One PR into `develop` with both task numbers; then `review` both tasks.
-7. Stop. **Nitheesh reviews and merges** (nobody merges their own PR), then runs `npm run agent-task -- complete-page "<page>"`: BE / FE ready, both cards Done, page Completed and its finished features ticked on Hub → Features. Ashok ticks QA passed.
+4. Build everything on DONE WHEN: every feature on the page, validation in Zod + Bean Validation + service + DB constraint, SQL (if needed) → backend (cross-tenant tests, OpenAPI + api-client regenerated) → frontend (real API) → docs.
+5. `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav`.
+6. One PR into `develop` with the line `Hub tasks: #<BE#> #<FE#>`; then `npm run agent-task -- finish-page "<route>" "…PR link…"` (both cards → In review).
+7. Stop. **Nitheesh reviews and merges** (nobody merges their own PR). The merge runs `.github/workflows/hub-on-merge.yml`: BE / FE ready ticked, page Completed, its finished features and both cards → Done. QA ticks QA passed.
 
 A missing business / tax rule → comment on the task, mention `@prakalya`, stop.
 
@@ -133,10 +133,10 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | You begin work | `npm run agent-task -- start <n>` |
 | A checklist item is really finished (code + tests + docs) | `npm run agent-task -- check <n> <item…>` |
 | Plan agreed, blocker hit, PR opened | `npm run agent-task -- comment <n> "short, factual"` |
-| PR open and checks green | `npm run agent-task -- review <n> "what changed · PR link · how verified · open points"` |
-| PR merged (Nitheesh only) | `npm run agent-task -- complete-page "<page>"` (or `sync-features` to re-check every feature) |
+| PR open and checks green | `npm run agent-task -- review <n> "what changed · PR link · how verified · open points"` (a page: `finish-page`) |
+| PR merged | Automatic: put `Hub tasks: #<n>` in the PR; `hub-on-merge.yml` moves the cards to Done (by hand, Nitheesh only: `merged <n> --pr <url>`) |
 
-- Never move a task to **Done**: only Nitheesh does, after the PR merges.
+- Never move a task to **Done** yourself: the merge of its PR does.
 - Only tasks assigned to the developer (`HUB_AGENT_AS` in `project-management/.env.local`). If `.env.local` is missing, tell the developer to set it up; don't create one with guessed values.
 - No secrets, connection strings or patient/customer data in comments.
 - After `review`, stop and wait for the developer before the next task.

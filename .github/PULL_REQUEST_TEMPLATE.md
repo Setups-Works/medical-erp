@@ -4,6 +4,8 @@ Closes #
 
 Feature ID: <!-- e.g. PUR-02 -->
 
+Hub tasks: <!-- the page's BE + FE card numbers, e.g. 'Hub tasks: #<BE> #<FE>'. On merge, CI ticks BE / FE ready, the page, its features and moves the cards to Done. -->
+
 ## How it was tested
 - [ ] Unit tests
 - [ ] Integration tests (incl. cross-tenant 404 for new endpoints)

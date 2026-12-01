@@ -1434,6 +1434,55 @@ paths:
       summary: Change a medicine (whole set of details)
       tags:
       - Medicines
+  /api/v1/items/{id}/history:
+    get:
+      description: "Only this medicine's entries, with the values that changed. Needs\
+        \ catalog.item.view."
+      operationId: getItemHistory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItemHistoryEntry"
+          description: The newest changes
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItemHistoryEntry"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ItemHistoryEntry"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "Who changed this medicine, newest first (Medicine details)"
+      tags:
+      - Medicines
   /api/v1/onboarding:
     get:
       operationId: checklist
@@ -2700,6 +2749,29 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleOption"
+    ItemHistoryEntry:
+      type: object
+      properties:
+        action:
+          type: string
+        actionLabel:
+          type: string
+        after:
+          type: object
+          additionalProperties: {}
+        at:
+          type: string
+          format: date-time
+        before:
+          type: object
+          additionalProperties: {}
+        id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        userName:
+          type: string
     ItemListOptions:
       type: object
       properties:

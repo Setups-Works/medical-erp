@@ -1,5 +1,5 @@
 import type { ReferenceDataset } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import { formatCount, formatFileSize, isoDateInZone, type Tint } from "@meno/ui";
 
 export type DatasetStatus = NonNullable<ReferenceDataset["status"]>;
 
@@ -21,20 +21,13 @@ export function cadence(months: number | undefined): string {
 }
 
 /** 12_400_000 → "11.8 MB". Display only. */
-export function fileSize(bytes: number | undefined): string {
-  const b = bytes ?? 0;
-  if (b < 1024) return `${b} B`;
-  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
-}
+export const fileSize = (bytes: number | undefined): string => formatFileSize(bytes);
 
 /** Row counts with Indian digit grouping (1,54,823), the way staff read them. */
-export const count = (n: number | undefined) => (n ?? 0).toLocaleString("en-IN");
+export const count = (n: number | undefined) => formatCount(n);
 
 /** Today in India as yyyy-MM-dd: a file's publication date can't be later than this. */
-export function indiaToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
+export const indiaToday = (now: Date = new Date()): string => isoDateInZone("Asia/Kolkata", now);
 
 /** Load lists show the status as words: why a file was refused, from its reason code. */
 export const REASONS: Record<string, string> = {

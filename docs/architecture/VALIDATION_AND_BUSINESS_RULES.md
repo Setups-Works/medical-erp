@@ -55,13 +55,14 @@ Rules:
 - **MUST NOT** write business numbers in code (`if (gstRate == 12)`, `days < 90`, `amount > 50000`). Read them from configuration through a typed facade (`SettingsFacade`, `TaxRateRepository`, `ApprovalPolicy`).
 - **MUST NOT** branch on role names (`if (role == "PHARMACIST")`). Check **permissions** (`permissionChecker.require("sales.discount.override")`).
 - **MUST NOT** hard-code option lists in the UI (states, units, payment modes, schedules). Load them from the API (cached with TanStack Query).
+- Backend: tenant settings through `tenancy.api.SettingsFacade`, platform option lists through `tenancy.api.LookupLists`. How to add a setting or a list: `backend/meno-api/.../modules/tenancy/AGENTS.md` ("Settings and option lists").
 - Enums in code are allowed only for **closed, structural** sets that never change per tenant (document status `DRAFT/POSTED/REVERSED`, movement type). Everything business-variable is data.
 - Effective-dated configuration: rates and statutory values have `valid_from` / `valid_to`. Documents use the value valid **on the document date**, and snapshot it on the document.
 - Seed data (default roles, states, HSN sample rates) lives in Flyway seed migrations, clearly marked, and can be changed per tenant where appropriate.
 
 ## 4. Field validation catalogue (minimum)
 
-Prakalya maintains the full catalogue in the FRS; these are the baseline rules every implementation uses (backend annotations + Zod).
+Prakalya maintains the full catalogue in [FRS-validation-catalogue.md](../business-requirements/frs/FRS-validation-catalogue.md); these are the baseline rules every implementation uses (backend annotations + Zod).
 
 | Field | Rule |
 |---|---|

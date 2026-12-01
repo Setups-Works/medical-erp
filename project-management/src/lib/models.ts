@@ -138,6 +138,9 @@ const pageCheckSchema = new Schema(
     // The page's own Backend / Frontend work cards (created from the Pages list)
     beTask: { type: ObjectId, ref: "Task", default: null },
     feTask: { type: ObjectId, ref: "Task", default: null },
+    // Set by `finish-page` when the PR builds only the current phase's slice: the merge then closes the cards but
+    // leaves the page open for its later-phase features (docs/team/BUILD_A_PAGE.md "One phase per page").
+    partial: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

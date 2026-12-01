@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "marketing",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "marketing", "dev"],
+      "port": 3041
+    },
+    {
       "name": "project-hub",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
@@ -16,7 +22,7 @@
       "name": "web-mock",
       "runtimeExecutable": "env",
       "runtimeArgs": [
-        "NEXT_PUBLIC_API_MOCKING=all",
+        "NEXT_PUBLIC_API_MOCKING=off",
         "pnpm",
         "--filter",
         "web",
@@ -28,7 +34,7 @@
       "name": "web-team",
       "runtimeExecutable": "env",
       "runtimeArgs": [
-        "NEXT_PUBLIC_API_MOCKING=all",
+        "NEXT_PUBLIC_API_MOCKING=off",
         "pnpm",
         "--dir",
         "apps/web",
@@ -39,6 +45,22 @@
         "3028"
       ],
       "port": 3028
+    },
+    {
+      "name": "web-mock-3031",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "NEXT_PUBLIC_API_MOCKING=all",
+        "pnpm",
+        "--dir",
+        "apps/web",
+        "exec",
+        "next",
+        "dev",
+        "-p",
+        "3031"
+      ],
+      "port": 3031
     }
   ]
 }
