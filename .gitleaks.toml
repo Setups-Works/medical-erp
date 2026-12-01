@@ -6,6 +6,9 @@ useDefault = true
 [allowlist]
 description = "Allowlist synthetic test fixtures and documented example placeholders"
 paths = [
-  '''infrastructure/env/\.env\..*\.example$''',
-  '''contracts/test-vectors/''',
+  '''^\.env\.example$''',
+  '''^infrastructure/env/\.env\..*\.example$''',
+  '''^contracts/test-vectors/''',
+  '''^contracts/reference-data/''',
+  '''^backend/meno-api/src/test/''',
 ]
