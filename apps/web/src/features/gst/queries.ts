@@ -1,0 +1,70 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { HsnRateEndDateRequest, NewHsnRateRequest, NewTaxRateRequest, TaxRateEndDateRequest } from "@meno/api-client";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+// GST configuration (GST-09). Every call needs taxation.settings.manage; the API checks each one.
+
+export const RATE_PAGE_SIZE = 50;
+export const HSN_PAGE_SIZE = 50;
+/** The most the API returns in one page: enough for the rate pickers, which need every rate the business has. */
+const CHOICES_SIZE = 200;
+
+export type RateFilter = { active?: boolean };
+export type HsnFilter = { q?: string; taxRateId?: string; active?: boolean };
+
+export const useGstRegistrations = () => useQuery({ queryKey: keys.gst.registrations, queryFn: () => api.get("/api/v1/gst/registrations") });
+
+export function useTaxRates(filter: RateFilter, page: number) {
+  return useQuery({
+    queryKey: keys.gst.taxRateList(filter, page),
+    queryFn: () => api.get("/api/v1/tax-rates", { query: { ...filter, page, size: RATE_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Every tax rate, for the HSN form and filter pickers. */
+export const useTaxRateChoices = () =>
+  useQuery({ queryKey: keys.gst.taxRateChoices, queryFn: () => api.get("/api/v1/tax-rates", { query: { page: 0, size: CHOICES_SIZE } }) });
+
+export function useHsnRates(filter: HsnFilter, page: number) {
+  return useQuery({
+    queryKey: keys.gst.hsnRateList(filter, page),
+    queryFn: () => api.get("/api/v1/hsn-rates", { query: { ...filter, page, size: HSN_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A rate change can move the "in use" counts and the rate shown on HSN rows, so both lists are refetched. */
+function useGstInvalidation() {
+  const qc = useQueryClient();
+  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.gst.taxRates }), qc.invalidateQueries({ queryKey: keys.gst.hsnRates })]);
+}
+
+export function useCreateTaxRate() {
+  const done = useGstInvalidation();
+  return useMutation({ mutationFn: (body: NewTaxRateRequest) => api.post("/api/v1/tax-rates", { body }), onSuccess: done });
+}
+
+export function useEndTaxRate() {
+  const done = useGstInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: TaxRateEndDateRequest; version: number }) => api.put("/api/v1/tax-rates/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
+export function useCreateHsnRate() {
+  const done = useGstInvalidation();
+  return useMutation({ mutationFn: (body: NewHsnRateRequest) => api.post("/api/v1/hsn-rates", { body }), onSuccess: done });
+}
+
+export function useEndHsnRate() {
+  const done = useGstInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: HsnRateEndDateRequest; version: number }) => api.put("/api/v1/hsn-rates/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}

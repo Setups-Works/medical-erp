@@ -1079,6 +1079,170 @@ const numberSeriesHandlers = [
     }),
   ),
 ];
+// ---- GST configuration (GST-09): registrations, tax rates, HSN rates. Percentages are obviously synthetic placeholders,
+// NOT statutory slabs: the real screen ships none (the accountant records them).
+type MockTaxRate = { id: string; rate: string; cess: string; validFrom: string; validTo?: string; updatedAt: string; version: number };
+type MockHsnRate = { id: string; hsn: string; taxRateId: string; validFrom: string; validTo?: string; updatedAt: string; version: number };
+const TAX_RATE_IDS = ["00000000-0000-4000-8000-000000000c01", "00000000-0000-4000-8000-000000000c02", "00000000-0000-4000-8000-000000000c03"] as const;
+/** E2E only: sessionStorage "meno.mock.gst" = "empty" starts the pharmacy with no rates (the screen's empty states). */
+const gstStartsEmpty = (() => {
+  try {
+    return sessionStorage.getItem("meno.mock.gst") === "empty";
+  } catch {
+    return false;
+  }
+})();
+const mockTaxRates: MockTaxRate[] = gstStartsEmpty ? [] : [
+  { id: TAX_RATE_IDS[0], rate: "2.25", cess: "0.00", validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: TAX_RATE_IDS[1], rate: "6.75", cess: "1.10", validFrom: "2025-04-01", validTo: "2025-12-31", updatedAt: "2025-12-31T09:00:00Z", version: 1 },
+  { id: TAX_RATE_IDS[2], rate: "10.50", cess: "0.00", validFrom: "2099-01-01", updatedAt: "2026-02-01T09:00:00Z", version: 0 },
+];
+const mockHsnRates: MockHsnRate[] = gstStartsEmpty ? [] : [
+  { id: "00000000-0000-4000-8000-000000000d01", hsn: "1234", taxRateId: TAX_RATE_IDS[0], validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000d02", hsn: "123456", taxRateId: TAX_RATE_IDS[0], validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000d03", hsn: "98765432", taxRateId: TAX_RATE_IDS[0], validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000d04", hsn: "5555", taxRateId: TAX_RATE_IDS[1], validFrom: "2025-04-01", validTo: "2025-12-31", updatedAt: "2025-12-31T09:00:00Z", version: 1 },
+];
+const MOCK_REGISTRATIONS = [
+  { id: "00000000-0000-4000-8000-000000000e01", legalName: "Sample Pharma Traders", tradeName: "Sample Pharmacy", gstin: "33HHHHH7777H1Z5", registrationType: "REGULAR", registrationTypeLabel: "Regular", stateCode: "33", stateName: "Tamil Nadu", pan: "HHHHH7777H", primary: true },
+  { id: "00000000-0000-4000-8000-000000000e02", legalName: "Demo Dispensary Co", tradeName: "Demo Dispensary", gstin: "29JJJJJ8888J1Z5", registrationType: "COMPOSITION", registrationTypeLabel: "Composition", stateCode: "29", stateName: "Karnataka", pan: "JJJJJ8888J", primary: false },
+];
+const canTax = (u: MockUser) => permissionsOf(u).includes("taxation.settings.manage");
+const PERCENT_RE = /^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$/;
+const PERCENT_MSG = "Enter a percentage from 0 to 100 with up to 2 decimals.";
+const twoDecimals = (v: string) => (v.includes(".") ? `${v.split(".")[0]}.${(v.split(".")[1] ?? "").padEnd(2, "0")}` : `${v}.00`);
+function fieldProblem(status: number, code: string, detail: string, field: string) {
+  return problem(status, code, detail, { field });
+}
+/** The shape checks of TaxRules: a percentage, a date period. Returns the Problem answer or null. */
+function checkPeriod(validFrom: string, validTo: string | undefined) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return invalid("COMMON_VALIDATION_FAILED", "Pick a start date.");
+  if (validTo && validTo < validFrom) return fieldProblem(400, "TAX_PERIOD_INVALID", "The end date can't be before the start date.", "validTo");
+  return null;
+}
+const rangesOverlap = (aFrom: string, aTo: string | undefined, bFrom: string, bTo: string | undefined) => aFrom <= (bTo ?? "9999-12-31") && bFrom <= (aTo ?? "9999-12-31");
+const taxRateView = (r: MockTaxRate) => ({ ...r, inUse: mockHsnRates.filter((h) => h.taxRateId === r.id).length });
+const hsnView = (h: MockHsnRate) => {
+  const r = mockTaxRates.find((x) => x.id === h.taxRateId);
+  return { ...h, rate: r?.rate, cess: r?.cess };
+};
+const isActiveToday = (r: { validFrom: string; validTo?: string }) => r.validFrom <= today() && (!r.validTo || r.validTo >= today());
+const gstHandlers = [
+  http.get(`${API}/gst/registrations`, withAuth(({ user }) => (canTax(user) ? HttpResponse.json({ items: MOCK_REGISTRATIONS }) : denied()))),
+  http.get(
+    `${API}/tax-rates`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const active = p.get("active");
+      const all = mockTaxRates
+        .filter((r) => active == null || isActiveToday(r) === (active === "true"))
+        .sort((a, b) => b.validFrom.localeCompare(a.validFrom) || a.rate.localeCompare(b.rate))
+        .map(taxRateView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/tax-rates`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const b = await body(request);
+      const rate = String(b.rate ?? "").trim();
+      const cess = b.cess == null || String(b.cess).trim() === "" ? "0" : String(b.cess).trim();
+      if (!PERCENT_RE.test(rate)) return fieldProblem(400, "TAX_PERCENT_INVALID", PERCENT_MSG, "rate");
+      if (!PERCENT_RE.test(cess)) return fieldProblem(400, "TAX_PERCENT_INVALID", PERCENT_MSG, "cess");
+      const validFrom = String(b.validFrom ?? "");
+      const validTo = b.validTo ? String(b.validTo) : undefined;
+      const bad = checkPeriod(validFrom, validTo);
+      if (bad) return bad;
+      const same = mockTaxRates.filter((r) => Number(r.rate) === Number(rate) && Number(r.cess) === Number(cess));
+      if (same.some((r) => r.validFrom === validFrom)) return problem(409, "TAX_RATE_DUPLICATE", "This rate and cess already start on that date.");
+      if (same.some((r) => rangesOverlap(r.validFrom, r.validTo, validFrom, validTo))) return problem(409, "TAX_RATE_OVERLAP", "The same rate and cess already apply in part of this period. End the earlier one first.");
+      const row: MockTaxRate = { id: newId(), rate: twoDecimals(rate), cess: twoDecimals(cess), validFrom, validTo, updatedAt: new Date().toISOString(), version: 0 };
+      mockTaxRates.push(row);
+      return HttpResponse.json(taxRateView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/tax-rates/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canTax(user)) return denied();
+      const row = mockTaxRates.find((r) => r.id === params.id);
+      if (!row) return problem(404, "TAX_RATE_NOT_FOUND", "This tax rate doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const b = await body(request);
+      const validTo = b.validTo ? String(b.validTo) : "";
+      if (!validTo) return invalid("COMMON_VALIDATION_FAILED", "Pick an end date. An end date can't be cleared again.");
+      if (validTo === row.validTo) return HttpResponse.json(taxRateView(row), { headers: { ETag: `"${row.version}"` } });
+      const bad = checkPeriod(row.validFrom, validTo);
+      if (bad) return bad;
+      if (mockTaxRates.some((r) => r.id !== row.id && Number(r.rate) === Number(row.rate) && Number(r.cess) === Number(row.cess) && rangesOverlap(r.validFrom, r.validTo, row.validFrom, validTo))) {
+        return problem(409, "TAX_RATE_OVERLAP", "The same rate and cess already apply in part of this period. End the earlier one first.");
+      }
+      const latest = mockHsnRates.filter((h) => h.taxRateId === row.id).map((h) => h.validFrom).sort().pop();
+      if (latest && validTo < latest) return fieldProblem(409, "TAX_RATE_PERIOD_MISMATCH", `An HSN rate using this rate starts on ${latest}. End that one first, or pick a later date.`, "validTo");
+      Object.assign(row, { validTo, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(taxRateView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/hsn-rates`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = p.get("q");
+      if (q && !/^\d{2,8}$/.test(q)) return fieldProblem(400, "TAX_HSN_INVALID", "Search with 2 to 8 digits.", "q");
+      const active = p.get("active");
+      const all = mockHsnRates
+        .filter((h) => (!q || h.hsn.includes(q)) && (!p.get("taxRateId") || h.taxRateId === p.get("taxRateId")) && (active == null || isActiveToday(h) === (active === "true")))
+        .sort((a, b) => Number(q ? b.hsn.startsWith(q) : 0) - Number(q ? a.hsn.startsWith(q) : 0) || a.hsn.localeCompare(b.hsn) || b.validFrom.localeCompare(a.validFrom))
+        .map(hsnView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/hsn-rates`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const b = await body(request);
+      const hsn = String(b.hsn ?? "").trim();
+      if (!/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn)) return fieldProblem(400, "TAX_HSN_INVALID", "Enter a 4, 6 or 8 digit HSN code.", "hsn");
+      const validFrom = String(b.validFrom ?? "");
+      const validTo = b.validTo ? String(b.validTo) : undefined;
+      const bad = checkPeriod(validFrom, validTo);
+      if (bad) return bad;
+      const rate = mockTaxRates.find((r) => r.id === b.taxRateId);
+      if (!rate) return fieldProblem(400, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.", "taxRateId");
+      if (validFrom < rate.validFrom || (rate.validTo && validFrom > rate.validTo)) {
+        return fieldProblem(409, "TAX_RATE_PERIOD_MISMATCH", `This rate applies from ${rate.validFrom}${rate.validTo ? ` to ${rate.validTo}` : ""}. Start the HSN rate inside that period.`, "validFrom");
+      }
+      if (mockHsnRates.some((h) => h.hsn === hsn && rangesOverlap(h.validFrom, h.validTo, validFrom, validTo))) return problem(409, "TAX_HSN_OVERLAP", "This HSN already has a rate in part of this period. End the earlier one first.");
+      const row: MockHsnRate = { id: newId(), hsn, taxRateId: rate.id, validFrom, validTo, updatedAt: new Date().toISOString(), version: 0 };
+      mockHsnRates.push(row);
+      return HttpResponse.json(hsnView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/hsn-rates/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canTax(user)) return denied();
+      const row = mockHsnRates.find((h) => h.id === params.id);
+      if (!row) return problem(404, "TAX_HSN_RATE_NOT_FOUND", "This HSN rate doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const b = await body(request);
+      const validTo = b.validTo ? String(b.validTo) : "";
+      if (!validTo) return invalid("COMMON_VALIDATION_FAILED", "Pick an end date. An end date can't be cleared again.");
+      if (validTo === row.validTo) return HttpResponse.json(hsnView(row), { headers: { ETag: `"${row.version}"` } });
+      const bad = checkPeriod(row.validFrom, validTo);
+      if (bad) return bad;
+      if (mockHsnRates.some((h) => h.id !== row.id && h.hsn === row.hsn && rangesOverlap(h.validFrom, h.validTo, row.validFrom, validTo))) return problem(409, "TAX_HSN_OVERLAP", "This HSN already has a rate in part of this period. End the earlier one first.");
+      Object.assign(row, { validTo, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(hsnView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
 // ---- customer list (PTY-02 / PTY-03): read-only until Add customer (P6); clearly synthetic, not real GSTINs
 type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
 const MOCK_CUSTOMERS: MockCustomer[] = [
@@ -1674,6 +1838,7 @@ export const builtHandlers = [
   ...manufacturerHandlers,
   ...unitHandlers,
   ...numberSeriesHandlers,
+  ...gstHandlers,
   ...supplierHandlers,
   ...customerHandlers,
   ...scheduleHandlers,

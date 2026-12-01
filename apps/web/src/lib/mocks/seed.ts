@@ -108,6 +108,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "party.customer.view",
     "party.supplier.create",
     "party.supplier.view",
+    "taxation.settings.manage",
     "tenancy.numbering.manage",
     "tenancy.onboarding.manage",
     "tenancy.onboarding.view",
@@ -130,6 +131,7 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
+  { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
   {

@@ -15,14 +15,60 @@ GstCalculator.calculate(TaxRequest), EInvoiceService
 —
 
 ## Allowed dependencies
-—
+audit::api (every write is recorded), tenancy::api (`CompanyDirectory`: the GST registrations list)
 
 ## Error codes
-TAX_RATE_NOT_FOUND, TAX_EINVOICE_FAILED
+TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: taxRateId` when an HSN rate names an unknown rate), TAX_HSN_RATE_NOT_FOUND (404), TAX_PERCENT_INVALID / TAX_HSN_INVALID / TAX_PERIOD_INVALID (400, with `field`; normally caught earlier as COMMON_VALIDATION_FAILED), TAX_RATE_DUPLICATE / TAX_RATE_OVERLAP / TAX_HSN_OVERLAP / TAX_RATE_PERIOD_MISMATCH (409), TAX_EINVOICE_FAILED (planned)
 
 ## Module rules
 1. Must pass contracts/test-vectors/gst.
 2. Calculator is pure (no DB) — rates passed in.
 3. GSP adapter in integrations/gst behind an interface; sandbox in staging.
+
+## Built so far (P2, GST configuration, Hub BE #1068, 02-12-2026)
+**Status: the business rules of this page are NOT confirmed by the BA / CA. The developer chose to proceed. Every rule below
+marked "mine" is this task's own choice; Prakalya to confirm (open questions go on Hub task #1068).**
+
+- `V202612021100__taxation_gst_configuration.sql`: `tax_rate` and `hsn_tax` (shape in DATA_MODEL.md), RLS, tenant-leading indexes,
+  audit columns, version, composite FK `hsn_tax -> tax_rate (id, tenant_id)`, CHECKs for percentage range / 2 decimals, HSN digits and
+  `valid_to >= valid_from`, immutability triggers, permission `taxation.settings.manage` ("Set up GST rates and HSN rates") for OWNER
+  and ACCOUNTANT (the page's roles OW AC). Reading needs it too.
+- **No statutory value is shipped or hard-coded** (root AGENTS.md §9, RESEARCHED_ANSWERS R-01 is "CA to confirm"): the rate master and
+  the HSN mapping start EMPTY and the accountant records what applies (same stance as the drug-schedule rules page in catalog).
+  Tests use arbitrary placeholder numbers.
+- Endpoints (`TaxRateController`, `HsnRateController`, `GstRegistrationController`; services `TaxRateService`, `HsnRateService`,
+  `GstRegistrationService`; JDBC stores `TaxRateStore`, `HsnRateStore`; pure shape rules in `domain/TaxRules`):
+  - `GET /api/v1/gst/registrations` -> `{ items: [{ id, legalName, tradeName, gstin, registrationType, registrationTypeLabel, stateCode,
+    stateName, pan, primary }] }`. Read-only list of the tenant's companies through `tenancy.api.CompanyDirectory` (primary first). Editing
+    stays in onboarding / company admin. Composition shows only as the registration type.
+  - `GET /api/v1/tax-rates?active&page&size` (page envelope, newest start first; `active=true` = valid today by the injected Clock,
+    `false` = ended or not started) -> items `{ id, rate, cess, validFrom, validTo, inUse, updatedAt, version }`; `inUse` = number of HSN
+    mappings using the rate (any period). `POST /api/v1/tax-rates` `{ rate, cess?, validFrom, validTo? }` (201 + ETag). `PUT
+    /api/v1/tax-rates/{id}` `{ validTo }` (If-Match = version).
+  - `GET /api/v1/hsn-rates?q&taxRateId&active&page&size` (q = 2 to 8 digits matched anywhere in the HSN, those starting with it first)
+    -> items `{ id, hsn, taxRateId, rate, cess, validFrom, validTo, updatedAt, version }`. `POST /api/v1/hsn-rates` `{ hsn, taxRateId,
+    validFrom, validTo? }` (201 + ETag). `PUT /api/v1/hsn-rates/{id}` `{ validTo }` (If-Match).
+  - `rate` and `cess` are JSON strings with 2 decimals ("7.50"; API_GUIDELINES: no floats). Audit entities TAX_RATE and HSN_TAX with
+    before / after; an unchanged save writes no version and no audit entry.
+- Rules (mine, Prakalya to confirm):
+  1. A percentage is 0 to 100 with at most 2 decimals (VALIDATION_AND_BUSINESS_RULES.md §4); an omitted cess is 0. Stored as numeric(7,4).
+  2. A saved rate or HSN mapping is never edited: only `valid_to` can change (database trigger as well). To change a rate, end the
+     old row and add a new one. No delete. The end date is required on the PUT (it can't be cleared again).
+  3. The end date may equal the start date (a one-day row), never precede it (400 TAX_PERIOD_INVALID).
+  4. Two rows with the same rate + cess must not share a day (409 TAX_RATE_OVERLAP); the same rate + cess + start date is 409
+     TAX_RATE_DUPLICATE. A different cess makes a different rate. Checked by the service (an exclusion constraint needs the
+     `btree_gist` extension, which no migration / Azure config here enables) plus the unique index.
+  5. HSN is 4, 6 or 8 digits, free text digits (there is no HSN master table; no check that the HSN exists in the GST schedule).
+  6. One HSN has at most one mapping on any day (409 TAX_HSN_OVERLAP, also for the same start date). The mapping's rate must be the
+     tenant's own (400 TAX_RATE_NOT_FOUND with `field: taxRateId`, also for another tenant's rate) and the mapping's start date must lie
+     inside the rate's own period (409 TAX_RATE_PERIOD_MISMATCH). The mapping's end date is not tied to the rate's end date.
+  7. A rate's end date can't be set before the start of an HSN mapping that uses it (409 TAX_RATE_PERIOD_MISMATCH).
+  8. Reading and writing both need `taxation.settings.manage`; another tenant's id is 404, never 403.
+- **Not built:** any seeded rate or HSN row (the accountant enters them); the rate-change roll-over for stock bought at the old
+  rate (GST-15); reverse charge (GST-12) and composition settings (GST-07), both P6 and marked VERIFY; an HSN master table / lookup;
+  enforcement of these rates anywhere (billing, purchase and the calculator don't read them yet: `GstCalculator` is still planned and
+  takes rates as input); import of the rates from a notification; a "rate for this HSN on this date" lookup for other modules
+  (add `taxation.api` when the first consumer needs it); an item's HSN is not validated against `hsn_tax` yet (VALIDATION §4 says it
+  should be once rates exist).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
