@@ -15,7 +15,7 @@ CatalogFacade.findItem(id), search(q), itemSnapshot(id)
 ItemChanged
 
 ## Allowed dependencies
-audit::api (records item / manufacturer changes); taxation::api, tenancy::api (planned)
+audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.isActiveState`, for a GSTIN's state code); taxation::api (planned)
 
 ## Built so far (P2, Medicine list, Hub BE #1044, 30-11-2026)
 - `V202611301000__catalog_item.sql`: `manufacturer` (tenant master, name unique per tenant ignoring case) and `item`
@@ -98,8 +98,23 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
 - Rules (mine, from catalog rule 3; Prakalya to confirm): a name is unique per tenant ignoring case and extra spaces; manufacturer and
   marketer are optional, must be the tenant's own, and a company that is inactive can't be newly chosen (a brand keeps one it already
   has); never deleted, only inactive. Audit entity BRAND with companies by name; an unchanged save writes nothing.
-- Not built (the Manufacturer master page, `/masters/manufacturers`, same feature CAT-16): manufacturer kind (manufacturer vs marketer),
-  contact details, GSTIN, deactivating manufacturers. Not built either: linking medicines to a brand (item.brand stays text).
+- Not built: linking medicines to a brand (item.brand stays text). The Manufacturer master page (below) completes CAT-16.
+
+## Built so far (P2, Manufacturer master, Hub BE #1056, 01-12-2026)
+- `V202612011900__catalog_manufacturer_details.sql`: `manufacturer` gains the manufacturer / marketer flags (at least one), GSTIN
+  (unique per tenant), contact person, mobile, email, address (see DATA_MODEL.md). Needs `catalog.item.manage` (OW BM IM).
+- `GET|POST /api/v1/manufacturers`, `PUT /api/v1/manufacturers/{id}` (whole set of values; If-Match). The list is a page envelope: `q`
+  (name, GSTIN or contact person contains it, names starting with it first), `role` MANUFACTURER | MARKETER, `active`. Each company
+  carries `brandCount` (brands it makes or sells) and `itemCount` (medicines naming it as manufacturer). `ManufacturerService`,
+  `ManufacturerStore`; `catalog` now depends on `tenancy::api` (the GSTIN's state code).
+- Rules (mine, from the feature text; Prakalya to confirm): a name is unique per tenant ignoring case; at least one of manufacturer /
+  marketer; the GSTIN gets the shape, PAN (chars 3–12), check-character and state-code checks of GSTIN_FETCH.md §4 and belongs to one
+  company per tenant (fetching details from the GST portal is PTY-15, not here); phone is an Indian mobile number; email is stored
+  lower-case; never deleted, only inactive, and not while an active brand is made or sold by the company. The manufacturer / marketer
+  flags are descriptive for now: the Brand form still offers every active company in both lists. Audit entity MANUFACTURER; an unchanged
+  save writes nothing. Edit medicine still adds a company by name on the fly (a manufacturer with no details).
+- Not built: GSTIN fetch / verification from the GST portal (PTY-15, INT-17), landline numbers, a company's several contacts or
+  addresses, merging duplicate companies (CAT-11).
 
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
@@ -109,7 +124,9 @@ CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEG
 CATALOG_COMPOSITION_LINES_INVALID, CATALOG_COMPOSITION_DUPLICATE_SALT, CATALOG_COMPOSITION_UNIT_UNKNOWN,
 CATALOG_COMPOSITION_STRENGTH_INVALID, CATALOG_SALT_INACTIVE (400), CATALOG_SALT_NOT_FOUND, CATALOG_COMPOSITION_NOT_FOUND (404),
 CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409),
-CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409)
+CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
+CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
+CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

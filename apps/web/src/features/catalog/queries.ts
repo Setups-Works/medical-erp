@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BrandUpdateRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -182,5 +182,39 @@ export function useUpdateBrand() {
   return useMutation({
     mutationFn: ({ id, body, version }: { id: string; body: BrandUpdateRequest; version: number }) => api.put("/api/v1/brands/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] === "brands" }),
+  });
+}
+
+// ---------------------------------------------------------------- manufacturers and marketers (CAT-16)
+
+export const MANUFACTURER_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: a search text, makers or marketers only, active / inactive. */
+export type ManufacturerFilter = { q?: string; role?: "MANUFACTURER" | "MARKETER"; active?: boolean };
+
+export function useManufacturers(filter: ManufacturerFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.manufacturers(filter, page),
+    queryFn: () => api.get("/api/v1/manufacturers", { query: { ...filter, page, size: MANUFACTURER_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A company change also changes the pickers that list companies (brands, medicines), so everything in catalog reloads. */
+function useCompanyInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all });
+}
+
+export function useCreateManufacturer() {
+  const done = useCompanyInvalidation();
+  return useMutation({ mutationFn: (body: ManufacturerRequest) => api.post("/api/v1/manufacturers", { body }), onSuccess: done });
+}
+
+export function useUpdateManufacturer() {
+  const done = useCompanyInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: ManufacturerRequest; version: number }) => api.put("/api/v1/manufacturers/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
   });
 }

@@ -3,5 +3,5 @@
  * the Edit medicine page (/masters/items/[id]/edit) and later
  * the Add medicine page (/masters/items/new) write it.
  */
-@org.springframework.modulith.ApplicationModule(id = "catalog", allowedDependencies = { "audit::api" })
+@org.springframework.modulith.ApplicationModule(id = "catalog", allowedDependencies = { "audit::api", "tenancy::api" })
 package com.setupsworks.meno.modules.catalog;

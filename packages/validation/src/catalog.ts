@@ -5,6 +5,7 @@
  * "not set". Whether a code is free is the API's answer (CATALOG_ITEM_CODE_TAKEN); schedules come from the API.
  */
 import { z } from "zod";
+import { GSTIN_MESSAGES, INDIAN_MOBILE_PATTERN, checkGstin } from "./fields";
 
 // eslint-disable-next-line no-control-regex
 const noControl = /^[^\u0000-\u001f\u007f]*$/;
@@ -126,3 +127,38 @@ export const brandForm = z.object({
   active: z.boolean(),
 });
 export type BrandForm = z.infer<typeof brandForm>;
+
+/**
+ * Manufacturer / marketer master (CAT-16): mirrors ManufacturerController in meno-api and the manufacturer table
+ * (V202612011900): name 1–200, at least one of "makes" / "sells", GSTIN in the GSTIN shape with the PAN and check
+ * character right, phone an Indian mobile number, email up to 254, address up to 300. Optional fields may be blank. Whether
+ * a name or GSTIN is already used, and whether the GSTIN's state code exists, are the API's answers.
+ */
+export const manufacturerForm = z
+  .object({
+    name: z.string().trim().min(1, "Enter the company name.").max(200, "Use up to 200 characters.").regex(noControl, "Remove special characters."),
+    manufacturer: z.boolean(),
+    marketer: z.boolean(),
+    gstin: z
+      .string()
+      .transform((v) => v.trim().toUpperCase())
+      .superRefine((v, ctx) => {
+        const problem = v === "" ? null : checkGstin(v);
+        if (problem) ctx.addIssue({ code: "custom", message: GSTIN_MESSAGES[problem] });
+      }),
+    contactPerson: text(100),
+    phone: z
+      .string()
+      .transform((v) => v.replace(/[\s-]/g, "").replace(/^(\+91|0)/, ""))
+      .refine((v) => v === "" || INDIAN_MOBILE_PATTERN.test(v), "Enter a 10-digit mobile number starting with 6, 7, 8 or 9."),
+    email: z
+      .string()
+      .trim()
+      .max(254, "Use up to 254 characters.")
+      .refine((v) => v === "" || z.string().email().safeParse(v).success, "Enter a valid email address."),
+    address: text(300),
+    active: z.boolean(),
+  })
+  .refine((v) => v.manufacturer || v.marketer, { path: ["manufacturer"], message: "Choose whether it makes medicines, sells them, or both." });
+export type ManufacturerForm = z.input<typeof manufacturerForm>;
+export type ManufacturerValues = z.output<typeof manufacturerForm>;

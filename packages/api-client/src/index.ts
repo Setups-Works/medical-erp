@@ -63,6 +63,10 @@ export type NewCategoryRequest = S["NewCategoryRequest"];
 export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
 export type StorageCondition = S["StorageCondition"];
 export type StorageConditionRequest = S["StorageConditionRequest"];
+// manufacturer / marketer master (CAT-16)
+export type Manufacturer = S["Manufacturer"];
+export type ManufacturerPage = S["ManufacturerPage"];
+export type ManufacturerRequest = S["ManufacturerRequest"];
 // brand master (CAT-16)
 export type Brand = S["Brand"];
 export type BrandPage = S["BrandPage"];
