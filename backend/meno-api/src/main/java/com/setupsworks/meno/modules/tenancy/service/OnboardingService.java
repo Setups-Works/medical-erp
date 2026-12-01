@@ -78,6 +78,7 @@ public class OnboardingService implements OnboardingSteps {
     private final ApplicationEventPublisher events;
     private final OnboardingProperties properties;
     private final AuditRecorder audit;
+    private final TenantSettingsService tenantSettings;
     private final Clock clock;
 
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
@@ -86,8 +87,10 @@ public class OnboardingService implements OnboardingSteps {
             BusinessTypeLicenceRepository businessTypeLicences, RegistrationTypeRuleRepository registrationTypes,
             SettingDefinitionRepository settingDefinitions, OnboardingStepRepository steps,
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
-            OnboardingProperties properties, AuditRecorder audit, Clock clock) {
+            OnboardingProperties properties, AuditRecorder audit, TenantSettingsService tenantSettings,
+            Clock clock) {
         this.audit = audit;
+        this.tenantSettings = tenantSettings;
         this.tenants = tenants;
         this.companies = companies;
         this.licences = licences;
@@ -457,11 +460,7 @@ public class OnboardingService implements OnboardingSteps {
 
     @Transactional(readOnly = true)
     public Map<String, String> configuration() {
-        UUID tenantId = TenantContext.requireTenantId();
-        Map<String, String> values = new LinkedHashMap<>();
-        settingDefinitions.findAllByOrderBySortOrderAsc().forEach(d -> values.put(d.getKey(), d.getDefaultValue()));
-        settings.findByTenantId(tenantId).forEach(s -> values.put(s.getKey(), s.getValue()));
-        return values;
+        return tenantSettings.all();
     }
 
     @Transactional
@@ -474,7 +473,7 @@ public class OnboardingService implements OnboardingSteps {
             if (def == null) {
                 throw invalid("TENANCY_SETTING_UNKNOWN", "Unknown setting " + e.getKey() + ".");
             }
-            if (!validSetting(def, e.getValue())) {
+            if (!tenantSettings.isValid(def, e.getValue())) {
                 throw invalid("TENANCY_SETTING_INVALID", "Invalid value for " + e.getKey() + ".");
             }
         }
@@ -507,26 +506,6 @@ public class OnboardingService implements OnboardingSteps {
                     .before(changedBefore).after(changedAfter));
         }
         return after;
-    }
-
-    private boolean validSetting(ReferenceData.SettingDefinition def, String value) {
-        if (value == null) {
-            return false;
-        }
-        return switch (def.getValueType()) {
-            case "BOOLEAN" -> value.equals("true") || value.equals("false");
-            case "INTEGER" -> {
-                try {
-                    int v = Integer.parseInt(value);
-                    yield (def.getMinValue() == null || v >= def.getMinValue())
-                            && (def.getMaxValue() == null || v <= def.getMaxValue());
-                } catch (NumberFormatException e) {
-                    yield false;
-                }
-            }
-            case "LIST" -> options.existsByListCodeAndCodeAndActiveTrue(def.getListCode(), value);
-            default -> false;
-        };
     }
 
     // ---------------------------------------------------------------- go-live (AUT-13)
