@@ -1,7 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NewRoleRequest, RenameRoleRequest, RolePermissionsRequest } from "@meno/api-client";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { NewNumberSeriesRequest, NewRoleRequest, NumberSeriesUpdateRequest, RenameRoleRequest, RolePermissionsRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -52,3 +52,39 @@ export const useSetGrant = () =>
       ? api.put("/api/v1/admin/permissions/{permission}/roles/{role}", { params: { permission, role } })
       : api.delete("/api/v1/admin/permissions/{permission}/roles/{role}", { params: { permission, role } }),
   );
+
+// ---------------------------------------------------------------- number series (tenancy /number-series, PLT-05)
+
+export const SERIES_PAGE_SIZE = 50;
+
+/** Filters as the screen holds them; undefined means "any". */
+export type SeriesFilter = { branchId?: string; docType?: string; fyId?: string; active?: boolean };
+
+/** Branches, document types and financial years for the filters and the form, and the length limit. */
+export const useSeriesOptions = () => useQuery({ queryKey: keys.numberSeries.options, queryFn: () => api.get("/api/v1/number-series/options"), staleTime: 60_000 });
+
+export function useNumberSeries(filter: SeriesFilter, page: number) {
+  return useQuery({
+    queryKey: keys.numberSeries.list(filter, page),
+    queryFn: () => api.get("/api/v1/number-series", { query: { ...filter, page, size: SERIES_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+function useSeriesInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.numberSeries.all });
+}
+
+export function useCreateSeries() {
+  const done = useSeriesInvalidation();
+  return useMutation({ mutationFn: (body: NewNumberSeriesRequest) => api.post("/api/v1/number-series", { body }), onSuccess: done });
+}
+
+export function useUpdateSeries() {
+  const done = useSeriesInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: NumberSeriesUpdateRequest; version: number }) => api.put("/api/v1/number-series/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}

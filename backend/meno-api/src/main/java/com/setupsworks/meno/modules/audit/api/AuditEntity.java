@@ -24,7 +24,8 @@ public enum AuditEntity {
     COMPOSITION("Composition"),
     BRAND("Brand"),
     SCHEDULE_RULE("Schedule rule"),
-    UNIT("Unit");
+    UNIT("Unit"),
+    NUMBER_SERIES("Number series");
 
     private final String label;
 

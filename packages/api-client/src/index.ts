@@ -93,6 +93,12 @@ export type Unit = S["Unit"];
 export type UnitPage = S["UnitPage"];
 export type NewUnitRequest = S["NewUnitRequest"];
 export type UnitUpdateRequest = S["UnitUpdateRequest"];
+// number series (PLT-05)
+export type NumberSeries = S["NumberSeries"];
+export type NumberSeriesPage = S["NumberSeriesPage"];
+export type NumberSeriesOptions = S["NumberSeriesOptions"];
+export type NewNumberSeriesRequest = S["NewNumberSeriesRequest"];
+export type NumberSeriesUpdateRequest = S["NumberSeriesUpdateRequest"];
 // suppliers (PTY-01)
 export type Supplier = S["SupplierSummary"];
 export type SupplierPage = S["SupplierPage"];

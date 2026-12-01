@@ -975,6 +975,110 @@ function checkUnit(b: Json, exceptId?: string) {
   if (mockUnitList.some((u) => u.id !== exceptId && squash(u.name) === squash(name))) return problem(409, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
   return { code, name, allowsDecimal: b.allowsDecimal === true, active: b.active !== false };
 }
+// ---- number series (PLT-05, tenancy NumberSeriesService): owner only, reads included. Two synthetic branches and years.
+const SERIES_BRANCHES = [
+  { id: "00000000-0000-4000-8000-000000000b01", name: "Head office", code: "HO" },
+  { id: "00000000-0000-4000-8000-000000000b02", name: "Anna Nagar", code: "AN" },
+];
+const SERIES_YEARS = [
+  { id: "00000000-0000-4000-8000-000000000f01", label: "2026-27", startDate: "2026-04-01", endDate: "2027-03-31", status: "OPEN" },
+  { id: "00000000-0000-4000-8000-000000000f02", label: "2025-26", startDate: "2025-04-01", endDate: "2026-03-31", status: "CLOSED" },
+];
+const SERIES_TYPES: [string, string][] = [["INV", "Sales invoice"], ["PUR", "Purchase invoice"], ["SR", "Sales return"], ["PR", "Purchase return"], ["CN", "Credit note"], ["DN", "Debit note"], ["RCPT", "Receipt"]];
+const SERIES_MAX_LENGTH = 16;
+const SERIES_FIXED_LENGTH = 7;
+type MockSeries = { id: string; branchId: string; docType: string; fyId: string; prefix: string; padding: number; nextValue: number; active: boolean; locked: boolean; updatedAt: string; version: number };
+const mockSeriesList: MockSeries[] = (
+  [
+    [0, "INV", 0, "AM", 6, 1, true, false],
+    [0, "PUR", 0, "PU", 6, 42, true, true],
+    [1, "INV", 0, "AN", 5, 1, true, false],
+    [0, "SR", 1, "SR", 6, 118, false, true],
+  ] as const
+).map(([b, docType, y, prefix, padding, nextValue, active, locked]) => ({
+  id: newId(), branchId: SERIES_BRANCHES[b]!.id, docType, fyId: SERIES_YEARS[y]!.id, prefix, padding, nextValue, active, locked, updatedAt: new Date().toISOString(), version: 0,
+}));
+const seriesView = (s: MockSeries) => {
+  const fy = SERIES_YEARS.find((y) => y.id === s.fyId)!;
+  const yy = `${fy.startDate.slice(2, 4)}-${fy.endDate.slice(2, 4)}`;
+  return {
+    id: s.id, branchId: s.branchId, branchName: SERIES_BRANCHES.find((b) => b.id === s.branchId)?.name, docType: s.docType, docTypeLabel: SERIES_TYPES.find(([c]) => c === s.docType)?.[1],
+    fyId: s.fyId, fyLabel: fy.label, prefix: s.prefix, padding: s.padding, nextValue: s.nextValue, preview: `${s.prefix}/${yy}/${String(s.nextValue).padStart(s.padding, "0")}`,
+    active: s.active, locked: s.locked, updatedAt: s.updatedAt, version: s.version,
+  };
+};
+const canNumber = (u: MockUser) => permissionsOf(u).includes("tenancy.numbering.manage");
+/** The shape rules of NumberSeriesService.checkShape, or the Problem answer. */
+function checkSeriesShape(prefix: string, padding: number, nextValue: number) {
+  if (!/^[A-Z0-9/-]{1,10}$/.test(prefix)) return invalid("COMMON_VALIDATION_FAILED", "Use up to 10 letters, digits, hyphens or slashes.");
+  if (!Number.isInteger(padding) || padding < 1 || padding > 9) return invalid("COMMON_VALIDATION_FAILED", "Use 1 to 9 digits.");
+  if (!Number.isInteger(nextValue) || nextValue < 1) return invalid("COMMON_VALIDATION_FAILED", "Start at 1 or more.");
+  if (prefix.length + SERIES_FIXED_LENGTH + padding > SERIES_MAX_LENGTH) return invalid("TENANCY_NUMBER_SERIES_TOO_LONG", `This format is longer than ${SERIES_MAX_LENGTH} characters, the GST limit.`);
+  if (nextValue >= 10 ** padding) return invalid("TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE", `The starting number doesn't fit in ${padding} digits.`);
+  return null;
+}
+const seriesPrefixTaken = (prefix: string, fyId: string, exceptId?: string) => mockSeriesList.some((s) => s.id !== exceptId && s.fyId === fyId && s.prefix === prefix);
+const numberSeriesHandlers = [
+  http.get(`${API}/number-series/options`, withAuth(({ user }) => (canNumber(user) ? HttpResponse.json({ branches: SERIES_BRANCHES, financialYears: SERIES_YEARS, documentTypes: SERIES_TYPES.map(([code, label]) => ({ code, label })), maxLength: SERIES_MAX_LENGTH }) : denied()))),
+  http.get(
+    `${API}/number-series`,
+    withAuth(({ user, request }) => {
+      if (!canNumber(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const active = p.get("active");
+      const all = mockSeriesList
+        .filter((s) => (!p.get("branchId") || s.branchId === p.get("branchId")) && (!p.get("docType") || s.docType === p.get("docType")) && (!p.get("fyId") || s.fyId === p.get("fyId")) && (active == null || s.active === (active === "true")))
+        .sort((a, b) => SERIES_YEARS.findIndex((y) => y.id === a.fyId) - SERIES_YEARS.findIndex((y) => y.id === b.fyId) || SERIES_TYPES.findIndex(([c]) => c === a.docType) - SERIES_TYPES.findIndex(([c]) => c === b.docType))
+        .map(seriesView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/number-series`,
+    withAuth(async ({ user, request }) => {
+      if (!canNumber(user)) return denied();
+      const b = await body(request);
+      const branchId = String(b.branchId ?? "");
+      const docType = String(b.docType ?? "").toUpperCase();
+      const fyId = String(b.fyId ?? "");
+      if (!SERIES_BRANCHES.some((x) => x.id === branchId)) return invalid("TENANCY_BRANCH_NOT_FOUND", "Choose a branch from the list.");
+      if (!SERIES_TYPES.some(([c]) => c === docType)) return invalid("TENANCY_DOC_TYPE_UNKNOWN", "Choose a document type from the list.");
+      if (!SERIES_YEARS.some((y) => y.id === fyId)) return invalid("TENANCY_FY_NOT_FOUND", "Choose a financial year from the list.");
+      const prefix = String(b.prefix ?? "").trim().toUpperCase();
+      const padding = Number(b.padding);
+      const start = b.startValue == null ? 1 : Number(b.startValue);
+      const bad = checkSeriesShape(prefix, padding, start);
+      if (bad) return bad;
+      if (mockSeriesList.some((s) => s.branchId === branchId && s.docType === docType && s.fyId === fyId)) return problem(409, "TENANCY_NUMBER_SERIES_EXISTS", "This branch already has a series for this document type and financial year.");
+      if (seriesPrefixTaken(prefix, fyId)) return problem(409, "TENANCY_NUMBER_SERIES_PREFIX_TAKEN", "Another series already uses this prefix in this financial year.");
+      const row: MockSeries = { id: newId(), branchId, docType, fyId, prefix, padding, nextValue: start, active: true, locked: false, updatedAt: new Date().toISOString(), version: 0 };
+      mockSeriesList.push(row);
+      return HttpResponse.json(seriesView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/number-series/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canNumber(user)) return denied();
+      const row = mockSeriesList.find((s) => s.id === params.id);
+      if (!row) return problem(404, "TENANCY_NUMBER_SERIES_NOT_FOUND", "This number series doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const b = await body(request);
+      const next = { prefix: String(b.prefix ?? "").trim().toUpperCase(), padding: Number(b.padding), nextValue: Number(b.nextValue), active: b.active !== false };
+      const same = (Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === row[k]);
+      if (same) return HttpResponse.json(seriesView(row), { headers: { ETag: `"${row.version}"` } });
+      const shapeChanged = next.prefix !== row.prefix || next.padding !== row.padding;
+      if (row.locked && shapeChanged) return problem(409, "TENANCY_NUMBER_SERIES_LOCKED", "Numbers have already been issued from this series, so its prefix and digits can't change. Make it inactive and add a new series instead.");
+      if (next.nextValue < row.nextValue) return problem(409, "TENANCY_NUMBER_SERIES_NEXT_LOWER", `The next number can only go up: numbers up to ${row.nextValue - 1} are already used.`);
+      const bad = checkSeriesShape(next.prefix, next.padding, next.nextValue);
+      if (bad) return bad;
+      if (next.prefix !== row.prefix && seriesPrefixTaken(next.prefix, row.fyId, row.id)) return problem(409, "TENANCY_NUMBER_SERIES_PREFIX_TAKEN", "Another series already uses this prefix in this financial year.");
+      Object.assign(row, next, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(seriesView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
 type MockSupplier = { id: string; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
 const MOCK_SUPPLIERS: MockSupplier[] = [
@@ -1515,6 +1619,7 @@ export const builtHandlers = [
   ...brandHandlers,
   ...manufacturerHandlers,
   ...unitHandlers,
+  ...numberSeriesHandlers,
   ...supplierHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)

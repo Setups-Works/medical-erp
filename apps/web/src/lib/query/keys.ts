@@ -35,6 +35,13 @@ export const keys = {
     catalogue: ["roles", "catalogue"] as const,
   },
 
+  // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
+  numberSeries: {
+    all: ["number-series"] as const,
+    options: ["number-series", "options"] as const,
+    list: (filter: Record<string, string | boolean | undefined>, page: number) => ["number-series", "list", filter, page] as const,
+  },
+
   // reference lookups (PLT-22, ADR-0021) — Nitheesh
   reference: {
     pincode: (pin: string) => ["reference", "pincode", pin] as const,
