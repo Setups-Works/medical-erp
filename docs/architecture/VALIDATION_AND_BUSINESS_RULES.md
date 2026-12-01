@@ -62,7 +62,7 @@ Rules:
 
 ## 4. Field validation catalogue (minimum)
 
-Prakalya maintains the full catalogue in the FRS; these are the baseline rules every implementation uses (backend annotations + Zod).
+Prakalya maintains the full catalogue in [FRS-validation-catalogue.md](../business-requirements/frs/FRS-validation-catalogue.md); these are the baseline rules every implementation uses (backend annotations + Zod).
 
 | Field | Rule |
 |---|---|
