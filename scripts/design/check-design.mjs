@@ -2,7 +2,9 @@
 /**
  * Design-language guard (docs/design/DESIGN_LANGUAGE.md §13). Scans UI source for things the "paper and ink" rules
  * forbid: raw hex colours, Tailwind default palette, default shadows / radii, text under 11 px, bg-white/black,
- * hand-set fonts, native alert/confirm/prompt, native date inputs and `any`.
+ * hand-set fonts, native alert/confirm/prompt, native date inputs and `any`; and, in the app (apps/web), native form
+ * controls instead of @meno/ui, icon or UI libraries other than lucide through @meno/ui's Icon, and number / date
+ * formatting outside @meno/ui's format helpers (DESIGN_LANGUAGE §4 and §8).
  * A real exception: put `design-ok: <reason>` in a comment on the same line.
  *
  * Usage: node scripts/design/check-design.mjs [paths…]   (default: apps/web/src packages/ui/src)
@@ -14,6 +16,8 @@ const ROOT = new URL("../..", import.meta.url).pathname;
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ["apps/web/src", "packages/ui/src"];
 // The token files are the one place colour values live.
 const SKIP_FILES = [/packages\/ui\/src\/tokens\//, /\/generated\//, /\/lib\/mocks\//];
+// The format helpers are the one place allowed to call Intl / toFixed.
+const FORMAT_HOME = /packages\/ui\/src\/format\.ts$/;
 const EXT = /\.(tsx?|css)$/;
 
 const PALETTE = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
@@ -28,6 +32,11 @@ const RULES = [
   { id: "native-dialog", re: /\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/, why: "Use toast / useConfirm from @meno/ui." },
   { id: "native-date", re: /type=["'](?:date|time|datetime-local|month)["']/, why: "Use <DatePicker> from @meno/ui." },
   { id: "any", re: /(?::\s*any\b|\bas\s+any\b|<any>)/, why: "No any: use unknown and narrow." },
+  // App-only rules: packages/ui is where these controls and helpers are built.
+  { id: "native-control", app: true, re: /<(?:select|input|button|textarea)[\s>]/, why: "Use Select / Input / Button / Textarea / Checkbox from @meno/ui." },
+  { id: "icon-library", app: true, re: /from\s+["'](?:lucide-react|react-icons[^"']*|@heroicons\/[^"']+|@mui\/icons-material[^"']*|@tabler\/icons-react)["']/, why: "Icons come from <Icon name> in @meno/ui (lucide only)." },
+  { id: "ui-library", app: true, re: /from\s+["'](?:@mui\/[^"']+|antd[^"']*|@chakra-ui\/[^"']+|react-bootstrap|@mantine\/[^"']+|primereact[^"']*)["']/, why: "Components come from @meno/ui (shadcn new-york), not another UI kit." },
+  { id: "number-format", re: /\.(?:toLocaleString|toLocaleDateString|toLocaleTimeString|toFixed)\(|\bIntl\.(?:NumberFormat|DateTimeFormat)\b/, why: "Format with @meno/ui: formatMoney, formatDate, formatDateLong, formatCount, formatFileSize (one format everywhere, §8)." },
 ];
 
 function* files(dir) {
@@ -52,6 +61,8 @@ for (const t of targets) {
       const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
       if (/^\s*(\*|\/\*)/.test(line)) return;
       for (const rule of RULES) {
+        if (rule.app && !rel.startsWith("apps/")) continue;
+        if (rule.id === "number-format" && FORMAT_HOME.test(rel)) continue;
         if (rule.re.test(code)) {
           problems += 1;
           console.log(`${rel}:${i + 1}  [${rule.id}] ${rule.why}\n    ${line.trim()}`);

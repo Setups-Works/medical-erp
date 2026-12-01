@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/**
+ * Layout guard for every built workspace screen (DESIGN_LANGUAGE §5, root AGENTS.md §6): at the counter PC width
+ * (1280 px, project "counter-pc") and on a 375 px phone ("phone" project, narrowed here), in Light and Dark, nothing
+ * scrolls sideways, the page has its heading, and the keyboard reaches a control. Screenshots are attached to the
+ * report so a reviewer sees each screen in both schemes without running it. Runs on the MSW mocks like every E2E test.
+ *
+ * Add a route here when a new screen ships.
+ */
+const ROUTES = ["/dashboard/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/reports/audit/", "/masters/items/"];
+const SCHEMES = ["light", "dark"] as const;
+
+test.describe("layout at 1280 px and 375 px, Light and Dark", () => {
+  test("built screens fit, have a heading and are keyboard reachable", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    if (testInfo.project.name === "phone") await page.setViewportSize({ width: 375, height: 812 });
+    await signUpThroughForm(page);
+
+    for (const route of ROUTES) {
+      for (const scheme of SCHEMES) {
+        await page.goto(route);
+        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), scheme === "dark");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // Let lists and skeletons settle before measuring.
+        await page.waitForLoadState("networkidle");
+
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${route} (${scheme}) scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
+
+        await page.keyboard.press("Tab");
+        const focused = await page.evaluate(() => document.activeElement?.tagName ?? "BODY");
+        expect(focused, `${route} (${scheme}): Tab reaches nothing`).not.toBe("BODY");
+
+        await testInfo.attach(`${route.replaceAll("/", "_")}${scheme}-${testInfo.project.name}.png`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: "image/png",
+        });
+      }
+    }
+  });
+});

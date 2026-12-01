@@ -124,7 +124,7 @@ function SignupFormView({ options }: { options: SignupOptions }) {
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <label>
           Website
-          <input tabIndex={-1} autoComplete="off" {...form.register("website")} />
+          <input tabIndex={-1} autoComplete="off" {...form.register("website")} /> {/* design-ok: hidden honeypot field for bots, never shown */}
         </label>
       </div>
 

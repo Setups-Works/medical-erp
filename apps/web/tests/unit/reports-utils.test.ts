@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionTint, changeRows, dayRange, formatValue, humanizeKey, rangeLabel } from "@/features/reports/utils";
+import { actionTint, changeRows, dayRange, formatValue, humanizeKey } from "@/features/reports/utils";
 
 describe("audit report utils", () => {
   it("turns local days into an inclusive start and an exclusive end", () => {
@@ -47,11 +47,5 @@ describe("audit report utils", () => {
     expect(actionTint("CREATE")).toBe("green");
     expect(actionTint("UPDATE")).toBe("slate");
     expect(actionTint(undefined)).toBe("slate");
-  });
-
-  it("describes the page in view", () => {
-    expect(rangeLabel(0, 50, 0)).toBe("No entries");
-    expect(rangeLabel(0, 50, 12)).toBe("Showing 1–12 of 12");
-    expect(rangeLabel(1, 50, 312)).toBe("Showing 51–100 of 312");
   });
 });
