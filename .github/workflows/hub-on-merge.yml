@@ -1,0 +1,63 @@
+# Ticks MENO Hub when a PR is merged into develop (docs/team/BUILD_A_PAGE.md "After merge"). It reads the PR's
+# "Hub tasks: #512 #513" line and runs `npm run agent-task -- merged` as Nitheesh:
+#   a page's BE / FE cards → BE ready + FE ready ticked, page Completed, its finished features → Done, both cards → Done
+#   (a --partial page: cards Done, page left open); any other task → Done.
+# Only cards In review are touched. QA passed stays a manual tick on Hub → Pages.
+# Needs the repository secret HUB_MONGODB_URI (the Hub's Atlas URL; Settings → Secrets and variables → Actions).
+# Without it the job skips with a warning. Rollback: disable this workflow; run `merged` / complete-page by hand.
+name: Hub on merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-on-merge
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    name: Tick Hub
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: project-management
+    steps:
+      - name: Read "Hub tasks:" from the PR
+        id: hub
+        working-directory: .
+        env:
+          # Untrusted text: read through env, never interpolated into the script.
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          line=$(printf '%s\n' "$BODY" | sed -e 's/<!--.*-->//g' | grep -iE '^[[:space:]]*hub tasks?:' | head -1 || true)
+          nums=$(printf '%s' "$line" | grep -oE '#[0-9]{1,6}' | tr -d '#' | head -4 | tr '\n' ' ' || true)
+          echo "tasks=${nums}" >> "$GITHUB_OUTPUT"
+          if [ -z "$nums" ]; then echo "::notice::No 'Hub tasks: #n' line in the PR description; nothing to tick."; fi
+      - uses: actions/checkout@v7.0.1
+        if: steps.hub.outputs.tasks != ''
+      - uses: actions/setup-node@v7
+        if: steps.hub.outputs.tasks != ''
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: project-management/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        if: steps.hub.outputs.tasks != ''
+      - name: Tick the cards, page and features
+        if: steps.hub.outputs.tasks != ''
+        env:
+          MONGODB_URI: ${{ secrets.HUB_MONGODB_URI }}
+          HUB_AGENT_AS: nitheesh
+          TASKS: ${{ steps.hub.outputs.tasks }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$MONGODB_URI" ]; then echo "::warning::HUB_MONGODB_URI is not set; tick the Hub by hand (npm run agent-task -- merged $TASKS --pr $PR_URL)."; exit 0; fi
+          # $TASKS holds only digits and spaces (filtered above); word splitting is intended.
+          npm run agent-task -- merged $TASKS --pr "$PR_URL"
