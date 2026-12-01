@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CategoryUpdateRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { BrandUpdateRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -148,5 +148,39 @@ export function useSetCompositionActive() {
   return useMutation({
     mutationFn: ({ id, active, version }: { id: string; active: boolean; version: number }) => api.put("/api/v1/compositions/{id}", { params: { id }, body: { active }, ifMatch: version }),
     onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- brands (CAT-16)
+
+export const BRAND_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: a search text, a company (manufacturer or marketer) and active / inactive. */
+export type BrandFilter = { q?: string; companyId?: string; active?: boolean };
+
+/** Every active manufacturer, for the brand form and the company filter. */
+export const useBrandOptions = () => useQuery({ queryKey: keys.catalog.brandOptions, queryFn: () => api.get("/api/v1/brands/options"), staleTime: 60_000 });
+
+export function useBrands(filter: BrandFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.brands(filter, page),
+    queryFn: () => api.get("/api/v1/brands", { query: { ...filter, page, size: BRAND_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateBrand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewBrandRequest) => api.post("/api/v1/brands", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] === "brands" }),
+  });
+}
+
+export function useUpdateBrand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: BrandUpdateRequest; version: number }) => api.put("/api/v1/brands/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] === "brands" }),
   });
 }

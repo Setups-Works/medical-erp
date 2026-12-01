@@ -755,6 +755,77 @@ const saltHandlers = [
   ),
 ];
 
+// ---- brand master (CAT-16), in memory for the dev session; companies are the manufacturers of the Edit medicine mocks
+type MockBrand = { id: string; name: string; manufacturerId?: string; marketerId?: string; active: boolean; updatedAt: string; version: number };
+const mockBrands: MockBrand[] = [];
+const makerName = (id?: string) => (id ? allMakers().find((m) => m.id === id)?.name : undefined);
+const brandView = (b: MockBrand) => ({
+  ...b,
+  manufacturerName: makerName(b.manufacturerId),
+  marketerName: makerName(b.marketerId),
+  itemCount: mockItems().filter((i) => (i.brand ?? "").trim().replace(/\s+/g, " ").toLowerCase() === b.name.toLowerCase()).length,
+});
+const brandNameTaken = (name: string, exceptId?: string) => mockBrands.some((b) => b.id !== exceptId && b.name.toLowerCase() === name.toLowerCase());
+/** A company id must be one of the tenant's manufacturers (404 otherwise); a newly chosen one can't be inactive (the mocks have none). */
+const unknownCompany = (id?: string) => (id && !makerName(id) ? problem(404, "CATALOG_MANUFACTURER_NOT_FOUND", "This manufacturer doesn't exist.") : null);
+const brandHandlers = [
+  http.get(`${API}/brands/options`, withAuth(({ user }) => (canManageItems(user) ? HttpResponse.json({ manufacturers: allMakers().map((m) => ({ id: m.id, name: m.name })) }) : denied()))),
+  http.get(
+    `${API}/brands`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+      const companyId = p.get("companyId");
+      const active = p.get("active");
+      const all = mockBrands
+        .filter((b) => (!q || b.name.toLowerCase().includes(q)) && (!companyId || b.manufacturerId === companyId || b.marketerId === companyId) && (active == null || b.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map(brandView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/brands`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const raw = str(b.name);
+      if (!raw) return invalid("COMMON_VALIDATION_FAILED", "Enter the brand name.");
+      const name = tidyName(raw);
+      if (brandNameTaken(name)) return problem(409, "CATALOG_BRAND_NAME_TAKEN", "This brand is already in the list.");
+      const manufacturerId = str(b.manufacturerId);
+      const marketerId = str(b.marketerId);
+      const missing = unknownCompany(manufacturerId) ?? unknownCompany(marketerId);
+      if (missing) return missing;
+      const brand: MockBrand = { id: newId(), name, manufacturerId, marketerId, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockBrands.push(brand);
+      return HttpResponse.json(brandView(brand), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/brands/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const brand = mockBrands.find((b) => b.id === params.id);
+      if (!brand) return problem(404, "CATALOG_BRAND_NOT_FOUND", "This brand doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== brand.version) return conflict();
+      const b = await body(request);
+      const raw = str(b.name);
+      if (!raw) return invalid("COMMON_VALIDATION_FAILED", "Enter the brand name.");
+      const name = tidyName(raw);
+      const next = { name, manufacturerId: str(b.manufacturerId), marketerId: str(b.marketerId), active: b.active !== false };
+      if (JSON.stringify(next) === JSON.stringify({ name: brand.name, manufacturerId: brand.manufacturerId, marketerId: brand.marketerId, active: brand.active })) return HttpResponse.json(brandView(brand), { headers: { ETag: `"${brand.version}"` } });
+      if (name !== brand.name && brandNameTaken(name, brand.id)) return problem(409, "CATALOG_BRAND_NAME_TAKEN", "This brand is already in the list.");
+      const missing = unknownCompany(next.manufacturerId) ?? unknownCompany(next.marketerId);
+      if (missing) return missing;
+      Object.assign(brand, next, { updatedAt: new Date().toISOString(), version: brand.version + 1 });
+      return HttpResponse.json(brandView(brand), { headers: { ETag: `"${brand.version}"` } });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -1223,6 +1294,7 @@ export const builtHandlers = [
   ...itemHandlers,
   ...categoryHandlers,
   ...saltHandlers,
+  ...brandHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

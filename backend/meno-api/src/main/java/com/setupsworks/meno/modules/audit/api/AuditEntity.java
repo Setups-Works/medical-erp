@@ -21,7 +21,8 @@ public enum AuditEntity {
     ITEM_CATEGORY("Medicine category"),
     STORAGE_CONDITION("Storage condition"),
     SALT("Salt"),
-    COMPOSITION("Composition");
+    COMPOSITION("Composition"),
+    BRAND("Brand");
 
     private final String label;
 

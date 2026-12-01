@@ -31,7 +31,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Inventory","label":"Stock Audit","route":"/inventory/audit","edition":"B","features":["INV-09","INV-12"],"also":["/inventory/reconciliation"],"live":false},
   {"group":"Masters","label":"Medicine Master","route":"/masters/items","edition":"B","features":["CAT-01","CAT-03","CAT-04","CAT-05","CAT-09"],"section":"Inventory masters","shortcut":"G M","permission":"catalog.item.view","also":["/masters/barcodes","/masters/units/conversions"],"live":true},
   {"group":"Masters","label":"Generic / Salt","route":"/masters/salts","edition":"B","features":["CAT-15"],"section":"Inventory masters","permission":"catalog.item.view","live":true},
-  {"group":"Masters","label":"Brands","route":"/masters/brands","edition":"B","features":["CAT-16"],"section":"Inventory masters","live":false},
+  {"group":"Masters","label":"Brands","route":"/masters/brands","edition":"B","features":["CAT-16"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
   {"group":"Masters","label":"Manufacturers","route":"/masters/manufacturers","edition":"B","features":["CAT-16"],"section":"Inventory masters","live":false},
   {"group":"Masters","label":"Categories","route":"/masters/categories","edition":"B","features":["CAT-06"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
   {"group":"Masters","label":"Drug Schedules","route":"/masters/schedules","edition":"B","features":["CAT-03"],"section":"Inventory masters","live":false},

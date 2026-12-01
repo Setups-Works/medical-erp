@@ -40,7 +40,7 @@ Rules:
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  |  |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
 | Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  | `catalog.item.view` |
-| Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  |  |
+| Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  |  |
 | Masters | Categories | /masters/categories | B | CAT-06 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Drug Schedules | /masters/schedules | B | CAT-03 | Inventory masters |  |  |

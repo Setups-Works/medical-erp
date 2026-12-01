@@ -49,6 +49,8 @@ export const keys = {
     history: (id: string) => ["catalog", "history", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
+    brandOptions: ["catalog", "brand-options"] as const,
+    brands: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "brands", filter, page] as const,
     saltOptions: ["catalog", "salt-options"] as const,
     salts: (filter: Record<string, string | number | boolean | undefined>, page: number) => ["catalog", "salts", filter, page] as const,
     compositions: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "compositions", filter, page] as const,

@@ -63,6 +63,12 @@ export type NewCategoryRequest = S["NewCategoryRequest"];
 export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
 export type StorageCondition = S["StorageCondition"];
 export type StorageConditionRequest = S["StorageConditionRequest"];
+// brand master (CAT-16)
+export type Brand = S["Brand"];
+export type BrandPage = S["BrandPage"];
+export type BrandOptions = S["BrandOptions"];
+export type NewBrandRequest = S["NewBrandRequest"];
+export type BrandUpdateRequest = S["BrandUpdateRequest"];
 // generic / salt master and compositions (CAT-15)
 export type Salt = S["Salt"];
 export type SaltPage = S["SaltPage"];

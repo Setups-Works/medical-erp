@@ -113,3 +113,16 @@ export const compositionForm = z
     });
   });
 export type CompositionForm = z.infer<typeof compositionForm>;
+
+/**
+ * Brand master (CAT-16): mirrors BrandController in meno-api and the brand table (V202612011800): name 1–120, no control
+ * characters, manufacturer and marketer optional ("" = none). Whether the name is free is the API's answer
+ * (CATALOG_BRAND_NAME_TAKEN); the company lists come from the API.
+ */
+export const brandForm = z.object({
+  name: z.string().trim().min(1, "Enter the brand name.").max(120, "Use up to 120 characters.").regex(noControl, "Remove special characters."),
+  manufacturerId: z.string(),
+  marketerId: z.string(),
+  active: z.boolean(),
+});
+export type BrandForm = z.infer<typeof brandForm>;

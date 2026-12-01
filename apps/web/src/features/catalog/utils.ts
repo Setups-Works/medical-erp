@@ -1,6 +1,6 @@
-import type { Category, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
+import type { Brand, BrandUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
-import type { CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
+import type { BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -173,4 +173,32 @@ export const emptyCompositionForm: CompositionForm = { lines: [{ ...emptyLine }]
 /** The POST body: strengths as numbers, units as the API's codes. */
 export function formToCompositionRequest(v: CompositionForm): NewCompositionRequest {
   return { lines: v.lines.map((l) => ({ saltId: l.saltId, strength: Number(l.strength), unit: l.unit })) };
+}
+
+// ---------------------------------------------------------------- brands (CAT-16)
+
+/** The value the company selects use for "none" (Radix Select can't hold an empty value). */
+export const NO_COMPANY = "NONE";
+
+export const emptyBrandForm: BrandForm = { name: "", manufacturerId: "", marketerId: "", active: true };
+
+export function brandToForm(b: Brand): BrandForm {
+  return { name: b.name ?? "", manufacturerId: b.manufacturerId ?? "", marketerId: b.marketerId ?? "", active: b.active ?? true };
+}
+
+/** The create body: companies left out when none is chosen. */
+export function formToNewBrand(v: BrandForm): NewBrandRequest {
+  return { name: v.name.trim(), manufacturerId: v.manufacturerId || undefined, marketerId: v.marketerId || undefined };
+}
+
+/** The PUT body: every value (PUT replaces them all); no company clears it. */
+export function formToBrandUpdate(v: BrandForm): BrandUpdateRequest {
+  return { name: v.name.trim(), manufacturerId: v.manufacturerId || undefined, marketerId: v.marketerId || undefined, active: v.active };
+}
+
+/** "Made by Alpha · Sold by Beta", one side alone, "Made and sold by Alpha" for the same company, or "" for none. */
+export function brandCompanies(b: { manufacturerName?: string; marketerName?: string }): string {
+  const { manufacturerName: made, marketerName: sold } = b;
+  if (made && sold && made === sold) return `Made and sold by ${made}`;
+  return [made && `Made by ${made}`, sold && `Sold by ${sold}`].filter(Boolean).join(" · ");
 }
