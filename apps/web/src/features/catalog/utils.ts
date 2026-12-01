@@ -1,6 +1,6 @@
-import type { Brand, BrandUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
+import type { Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
-import type { BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
+import type { ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -201,4 +201,32 @@ export function brandCompanies(b: { manufacturerName?: string; marketerName?: st
   const { manufacturerName: made, marketerName: sold } = b;
   if (made && sold && made === sold) return `Made and sold by ${made}`;
   return [made && `Made by ${made}`, sold && `Sold by ${sold}`].filter(Boolean).join(" · ");
+}
+
+// ---------------------------------------------------------------- manufacturers and marketers (CAT-16)
+
+export const emptyManufacturerForm: ManufacturerForm = { name: "", manufacturer: true, marketer: false, gstin: "", contactPerson: "", phone: "", email: "", address: "", active: true };
+
+export function manufacturerToForm(m: Manufacturer): ManufacturerForm {
+  return { name: m.name ?? "", manufacturer: m.manufacturer ?? true, marketer: m.marketer ?? false, gstin: m.gstin ?? "", contactPerson: m.contactPerson ?? "", phone: m.phone ?? "", email: m.email ?? "", address: m.address ?? "", active: m.active ?? true };
+}
+
+/** The body for create and PUT (PUT replaces every value): blank text is left out, so the API clears it. */
+export function formToManufacturerRequest(v: { name: string; manufacturer: boolean; marketer: boolean; gstin: string; contactPerson: string; phone: string; email: string; address: string; active: boolean }): ManufacturerRequest {
+  const t = (s: string) => (s.trim() === "" ? undefined : s.trim());
+  return { name: v.name.trim(), manufacturer: v.manufacturer, marketer: v.marketer, gstin: t(v.gstin), contactPerson: t(v.contactPerson), phone: t(v.phone), email: t(v.email), address: t(v.address), active: v.active };
+}
+
+/** "Manufacturer", "Marketer" or "Manufacturer and marketer". */
+export function companyRoleText(m: { manufacturer?: boolean; marketer?: boolean }): string {
+  if (m.manufacturer && m.marketer) return "Manufacturer and marketer";
+  return m.marketer ? "Marketer" : "Manufacturer";
+}
+
+/** "3 brands · 12 medicines", with singular forms; "No brands or medicines yet" when it has none. */
+export function companyUsageText(m: { brandCount?: number; itemCount?: number }): string {
+  const brands = m.brandCount ?? 0;
+  const items = m.itemCount ?? 0;
+  if (brands === 0 && items === 0) return "No brands or medicines yet";
+  return [`${brands} ${brands === 1 ? "brand" : "brands"}`, `${items} ${items === 1 ? "medicine" : "medicines"}`].join(" · ");
 }

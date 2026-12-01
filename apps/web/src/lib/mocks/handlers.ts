@@ -391,17 +391,19 @@ type MockItem = ReturnType<typeof buildItems>[number];
 // Edits live in memory for the dev session (a reload starts from the synthetic list again).
 let itemState: MockItem[] | null = null;
 const mockItems = () => (itemState ??= buildItems());
-const extraMakers: { id: string; name: string }[] = [];
+type MockCompany = { id: string; name: string; manufacturer: boolean; marketer: boolean; gstin?: string; contactPerson?: string; phone?: string; email?: string; address?: string; active: boolean; updatedAt: string; version: number };
+// The manufacturer master of the dev session: the two synthetic makers plus any added on the fly or on the Manufacturers page.
+const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
 type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
 const itemHistory = new Map<string, MockHistory[]>();
-const allMakers = () => [...MOCK_MAKERS, ...extraMakers];
+const allMakers = () => mockCompanies.filter((c) => c.active);
 const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
 const itemHandlers = [
   http.get(
     `${API}/items/options`,
     withAuth(({ user }) =>
       permissionsOf(user).includes("catalog.item.view")
-        ? HttpResponse.json({ manufacturers: MOCK_MAKERS, dosageForms: [...new Set(MOCK_ITEMS.map((i) => i[3]))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        ? HttpResponse.json({ manufacturers: allMakers().map(({ id, name }) => ({ id, name })), dosageForms: [...new Set(MOCK_ITEMS.map((i) => i[3]))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
         : denied(),
     ),
   ),
@@ -433,7 +435,7 @@ const itemHandlers = [
     `${API}/items/form-options`,
     withAuth(({ user }) =>
       permissionsOf(user).includes("catalog.item.manage")
-        ? HttpResponse.json({ manufacturers: allMakers(), dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        ? HttpResponse.json({ manufacturers: allMakers().map(({ id, name }) => ({ id, name })), dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
         : denied(),
     ),
   ),
@@ -473,8 +475,8 @@ const itemHandlers = [
       const makerName = str(b.manufacturerName);
       let maker = makerName ? allMakers().find((m) => m.name.toLowerCase() === makerName.toLowerCase()) : undefined;
       if (makerName && !maker) {
-        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + extraMakers.length).padStart(12, "0")}`, name: makerName };
-        extraMakers.push(maker);
+        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + mockCompanies.length).padStart(12, "0")}`, name: makerName, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 };
+        mockCompanies.push(maker);
       }
       const before: Record<string, unknown> = { name: item.name, schedule: item.schedule, rxRequired: item.rxRequired, manufacturer: item.manufacturerName, hsnCode: item.hsnCode, active: item.active };
       Object.assign(item, {
@@ -822,6 +824,93 @@ const brandHandlers = [
       if (missing) return missing;
       Object.assign(brand, next, { updatedAt: new Date().toISOString(), version: brand.version + 1 });
       return HttpResponse.json(brandView(brand), { headers: { ETag: `"${brand.version}"` } });
+    }),
+  ),
+];
+
+// ---- manufacturer / marketer master (CAT-16) on the same in-memory companies the brand and medicine mocks use
+const mockStates = new Set(["27", "29", "32", "33", "36"]);
+const GSTIN_FORMAT = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const BASE36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function gstinCheckOk(g: string) {
+  let sum = 0;
+  for (let i = 0; i < 14; i += 1) {
+    const product = BASE36.indexOf(g[i]!) * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  return BASE36[(36 - (sum % 36)) % 36] === g[14];
+}
+const companyView = (c: MockCompany) => ({
+  ...c,
+  brandCount: mockBrands.filter((b) => b.manufacturerId === c.id || b.marketerId === c.id).length,
+  itemCount: mockItems().filter((i) => i.manufacturerId === c.id).length,
+});
+/** The values to store, or the Problem answer, following ManufacturerService. */
+function checkCompany(b: Json, exceptId?: string) {
+  const name = str(b.name)?.replace(/\s+/g, " ");
+  if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the company name.");
+  const manufacturer = b.manufacturer === true;
+  const marketer = b.marketer === true;
+  if (!manufacturer && !marketer) return invalid("CATALOG_COMPANY_ROLE_REQUIRED", "Choose whether it makes medicines, sells them, or both.");
+  if (mockCompanies.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())) return problem(409, "CATALOG_MANUFACTURER_NAME_TAKEN", "A company with this name already exists.");
+  const gstin = str(b.gstin)?.toUpperCase();
+  if (gstin) {
+    if (!GSTIN_FORMAT.test(gstin)) return invalid("CATALOG_GSTIN_INVALID", "Enter the 15-character GSTIN, for example 33AAJCN0778N1ZZ.");
+    if (!gstinCheckOk(gstin)) return invalid("CATALOG_GSTIN_INVALID", "This GSTIN has a typing mistake: the last character doesn't match.");
+    if (!mockStates.has(gstin.slice(0, 2))) return invalid("CATALOG_GSTIN_STATE_UNKNOWN", "The first two digits of this GSTIN are not a GST state code.");
+    if (mockCompanies.some((c) => c.id !== exceptId && c.gstin === gstin)) return problem(409, "CATALOG_GSTIN_TAKEN", "Another company already has this GSTIN.");
+  }
+  return { name, manufacturer, marketer, gstin, contactPerson: str(b.contactPerson), phone: str(b.phone), email: str(b.email)?.toLowerCase(), address: str(b.address), active: b.active !== false };
+}
+const manufacturerHandlers = [
+  http.get(
+    `${API}/manufacturers`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const role = p.get("role");
+      const active = p.get("active");
+      if (role && role !== "MANUFACTURER" && role !== "MARKETER") return invalid("COMMON_VALIDATION_FAILED", "Choose manufacturer or marketer.");
+      const all = [...mockCompanies]
+        .filter(
+          (c) =>
+            (!q || `${c.name} ${c.gstin ?? ""} ${c.contactPerson ?? ""}`.toLowerCase().includes(q)) &&
+            (role !== "MANUFACTURER" || c.manufacturer) &&
+            (role !== "MARKETER" || c.marketer) &&
+            (active == null || c.active === (active === "true")),
+        )
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map(companyView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/manufacturers`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const checked = checkCompany(await body(request));
+      if (checked instanceof Response) return checked;
+      const company: MockCompany = { id: newId(), ...checked, updatedAt: new Date().toISOString(), version: 0 };
+      mockCompanies.push(company);
+      return HttpResponse.json(companyView(company), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/manufacturers/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const company = mockCompanies.find((c) => c.id === params.id);
+      if (!company) return problem(404, "CATALOG_MANUFACTURER_NOT_FOUND", "This company doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== company.version) return conflict();
+      const checked = checkCompany(await body(request), company.id);
+      if (checked instanceof Response) return checked;
+      const same = (Object.keys(checked) as (keyof typeof checked)[]).every((k) => checked[k] === company[k]);
+      if (same) return HttpResponse.json(companyView(company), { headers: { ETag: `"${company.version}"` } });
+      if (company.active && !checked.active && mockBrands.some((b) => b.active && (b.manufacturerId === company.id || b.marketerId === company.id))) return problem(409, "CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS", "Active brands are made or sold by this company. Make those brands inactive first.");
+      Object.assign(company, checked, { updatedAt: new Date().toISOString(), version: company.version + 1 });
+      return HttpResponse.json(companyView(company), { headers: { ETag: `"${company.version}"` } });
     }),
   ),
 ];
@@ -1295,6 +1384,7 @@ export const builtHandlers = [
   ...categoryHandlers,
   ...saltHandlers,
   ...brandHandlers,
+  ...manufacturerHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))
