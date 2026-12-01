@@ -5,11 +5,13 @@ Owner: Jeeva. Approver: Nitheesh. Decision: [ADR-0018](../decisions/0018-azure-a
 ```mermaid
 flowchart LR
     pr[Pull request] -->|CI: Backend verify + API image scan| review[Review + merge]
-    review -->|push to develop| stg[GitHub Environment staging] --> appS["App Service (B1, Java 21)<br/>https://meno-api-staging.azurewebsites.net"]
-    review -->|push to main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://meno-api-productionuction.azurewebsites.net"]
+    review -->|manual: Run workflow on develop| stg[GitHub Environment staging] --> appS["App Service (B1, Java 21)<br/>https://meno-api-staging.azurewebsites.net"]
+    review -->|manual: Run workflow on main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://meno-api-productionuction.azurewebsites.net"]
     appS --> pg[("PostgreSQL Flexible B1ms<br/>meno_staging · meno_prod")]
     appP --> pg
 ```
+
+Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Actions → Deploy API → Run workflow** on `develop` or `main` when you want a release. Each boot takes several minutes on the shared B1 plan, so staging has `WEBSITES_CONTAINER_START_TIME_LIMIT=1800` (the default is 600 s).
 
 | Branch | GitHub Environment | App Service | URL | Swagger |
 |---|---|---|---|---|
