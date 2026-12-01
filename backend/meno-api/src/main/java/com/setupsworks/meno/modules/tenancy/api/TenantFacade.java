@@ -25,6 +25,9 @@ public interface TenantFacade {
     /** True when {@code code} is a GST state code in force today. */
     boolean isActiveState(String code);
 
+    /** Name of a GST state code, whether or not it is in force today (a saved party keeps its state). */
+    Optional<String> stateName(String code);
+
     /** The business name shown to people (e.g. in a staff invitation), if the tenant exists. */
     Optional<String> displayName(UUID tenantId);
 }

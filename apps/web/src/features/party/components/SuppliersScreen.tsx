@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Supplier } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Skeleton } from "@meno/ui";
@@ -8,7 +9,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SUPPLIER_PAGE_SIZE, useSuppliers } from "../queries";
-import { creditText } from "../utils";
+import { creditText, supplierHref } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 const STATUS_OPTIONS = [
@@ -19,7 +20,7 @@ const STATUS_OPTIONS = [
 
 /**
  * Supplier list (/masters/suppliers, PTY-01): everyone the pharmacy buys from, with GSTIN, state code, phone and credit
- * days. Search by name, code, GSTIN or phone (2+ letters); status filter; server paging. Read-only: suppliers are added
+ * days. Search by name, code, GSTIN or phone (2+ letters); status filter; server paging. Each name opens its details. Read-only: suppliers are added
  * by the Add supplier page, which comes later. "/" focuses search, Esc clears it. Needs party.supplier.view (OW BM IM AC);
  * the API checks every call.
  */
@@ -115,7 +116,9 @@ function SupplierRow({ supplier }: { supplier: Supplier }) {
     <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2">
-          <span className={supplier.active ? "text-[13.5px] font-medium text-ink" : "text-[13.5px] font-medium text-ink-3"}>{supplier.name}</span>
+          <Link href={supplierHref(supplier.id ?? "")} className={supplier.active ? "rounded-ctl text-[13.5px] font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : "rounded-ctl text-[13.5px] font-medium text-ink-3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}>
+            {supplier.name}
+          </Link>
           {!supplier.active && <Badge tint="slate">Inactive</Badge>}
           {supplier.code && <span className="font-mono text-[12px] text-ink-3">{supplier.code}</span>}
           {supplier.gstin && <span className="font-mono text-[12px] text-ink-3">{supplier.gstin}</span>}
