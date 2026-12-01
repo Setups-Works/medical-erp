@@ -655,6 +655,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drug-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every drug schedule with what has been recorded for it
+         * @description Null values mean not confirmed yet; MENO ships no statutory values. itemCount = medicines classified under the schedule; unclassifiedItemCount = medicines with no schedule yet. Not paged: there are a handful of schedules.
+         */
+        get: operations["listDrugSchedules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drug-schedules/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record the rules of one schedule (whole set of values)
+         * @description If-Match: the schedule's version (0 while nothing is recorded). A missing value means not confirmed yet. Saving without changes keeps the version. Nothing here blocks a sale yet.
+         */
+        put: operations["updateDrugSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gstin-verifications/{gstin}": {
         parameters: {
             query?: never;
@@ -1654,6 +1694,26 @@ export interface components {
             stateCode?: string;
             tradeName?: string;
         };
+        DrugSchedule: {
+            code?: string;
+            /** Format: int64 */
+            itemCount?: number;
+            label?: string;
+            registerRequired?: boolean;
+            /** Format: int32 */
+            retentionYears?: number;
+            rxRequired?: boolean;
+            source?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DrugScheduleList: {
+            items?: components["schemas"]["DrugSchedule"][];
+            /** Format: int64 */
+            unclassifiedItemCount?: number;
+        };
         ForgotPasswordRequest: {
             /** Format: email */
             email: string;
@@ -2161,6 +2221,13 @@ export interface components {
         ScheduleOption: {
             code?: string;
             label?: string;
+        };
+        ScheduleRuleRequest: {
+            registerRequired?: boolean;
+            /** Format: int32 */
+            retentionYears?: number;
+            rxRequired?: boolean;
+            source?: string;
         };
         SettingInfo: {
             defaultValue?: string;
@@ -2958,7 +3025,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -3889,6 +3956,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Composition"];
+                };
+            };
+        };
+    };
+    listDrugSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugScheduleList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugScheduleList"];
+                };
+            };
+        };
+    };
+    updateDrugSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugSchedule"];
+                };
+            };
+            /** @description Field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugSchedule"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugSchedule"];
+                };
+            };
+            /** @description CATALOG_SCHEDULE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugSchedule"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugSchedule"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugSchedule"];
                 };
             };
         };

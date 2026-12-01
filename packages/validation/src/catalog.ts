@@ -162,3 +162,21 @@ export const manufacturerForm = z
   .refine((v) => v.manufacturer || v.marketer, { path: ["manufacturer"], message: "Choose whether it makes medicines, sells them, or both." });
 export type ManufacturerForm = z.input<typeof manufacturerForm>;
 export type ManufacturerValues = z.output<typeof manufacturerForm>;
+
+/**
+ * Drug classification (CAT-03): mirrors ScheduleRuleRequest in meno-api and the schedule_rule table (V202612012000).
+ * MENO ships no statutory values, so each choice starts at "not confirmed yet" (UNSET). Retention is whole years from 0 to
+ * 100 (a sanity bound, not a legal figure); the source of the rule is free text up to 300 characters.
+ */
+export const TRI_CHOICES = ["UNSET", "YES", "NO"] as const;
+export const scheduleRuleForm = z.object({
+  rxRequired: z.enum(TRI_CHOICES),
+  registerRequired: z.enum(TRI_CHOICES),
+  retentionYears: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^\d{1,3}$/.test(v), "Enter whole years, for example 3.")
+    .refine((v) => v === "" || !/^\d{1,3}$/.test(v) || Number(v) <= 100, "Use 0 to 100 years."),
+  source: text(300),
+});
+export type ScheduleRuleForm = z.infer<typeof scheduleRuleForm>;

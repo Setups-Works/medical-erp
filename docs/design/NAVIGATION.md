@@ -43,7 +43,7 @@ Rules:
 | Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Categories | /masters/categories | B | CAT-06 | Inventory masters |  | `catalog.item.manage` |
-| Masters | Drug Schedules | /masters/schedules | B | CAT-03 | Inventory masters |  |  |
+| Masters | Drug Schedules | /masters/schedules | B | CAT-03 | Inventory masters |  | `catalog.schedule.manage` |
 | Masters | Units & Taxes | /masters/units | B | CAT-17, CAT-02, GST-01 | Inventory masters |  |  |
 | Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` |  |
 | Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` |  |

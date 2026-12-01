@@ -34,7 +34,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Masters","label":"Brands","route":"/masters/brands","edition":"B","features":["CAT-16"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
   {"group":"Masters","label":"Manufacturers","route":"/masters/manufacturers","edition":"B","features":["CAT-16"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
   {"group":"Masters","label":"Categories","route":"/masters/categories","edition":"B","features":["CAT-06"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
-  {"group":"Masters","label":"Drug Schedules","route":"/masters/schedules","edition":"B","features":["CAT-03"],"section":"Inventory masters","live":false},
+  {"group":"Masters","label":"Drug Schedules","route":"/masters/schedules","edition":"B","features":["CAT-03"],"section":"Inventory masters","permission":"catalog.schedule.manage","live":true},
   {"group":"Masters","label":"Units & Taxes","route":"/masters/units","edition":"B","features":["CAT-17","CAT-02","GST-01"],"section":"Inventory masters","live":false},
   {"group":"Masters","label":"Suppliers","route":"/masters/suppliers","edition":"B","features":["PTY-01"],"section":"Party masters","shortcut":"G V","live":false},
   {"group":"Masters","label":"Customers","route":"/masters/customers","edition":"B","features":["PTY-02","PTY-03"],"section":"Party masters","shortcut":"G C","live":false},

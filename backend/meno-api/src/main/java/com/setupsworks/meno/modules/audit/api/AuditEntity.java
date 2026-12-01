@@ -22,7 +22,8 @@ public enum AuditEntity {
     STORAGE_CONDITION("Storage condition"),
     SALT("Salt"),
     COMPOSITION("Composition"),
-    BRAND("Brand");
+    BRAND("Brand"),
+    SCHEDULE_RULE("Schedule rule");
 
     private final String label;
 

@@ -116,6 +116,22 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - Not built: GSTIN fetch / verification from the GST portal (PTY-15, INT-17), landline numbers, a company's several contacts or
   addresses, merging duplicate companies (CAT-11).
 
+## Built so far (P2, Drug classification, Hub BE #1058, 01-12-2026)
+- `V202612012000__catalog_schedule_rule.sql`: `schedule_rule` per tenant and platform drug schedule (Rx required, register required,
+  retention years, source) and the permission `catalog.schedule.manage` for OWNER and PHARMACIST (the page's roles OW PH; billing
+  operators and managers don't get it). RLS, version (1 on the first save), audit columns.
+- `GET /api/v1/drug-schedules` (the six platform schedules in list order, each with what was recorded, `itemCount` and the
+  tenant's `unclassifiedItemCount`; not paged) and `PUT /api/v1/drug-schedules/{code}` (whole set of values; If-Match = version, 0
+  while nothing is recorded). `ScheduleRuleService` + `ScheduleRuleStore`.
+- **No statutory value is shipped or hard-coded** (root AGENTS.md §9; RULES_TO_CONFIRM: schedule_rule ⚠). Every value starts as
+  "not confirmed yet"; the pharmacy records what its pharmacist confirmed and the source. Nothing blocks or changes a sale on these
+  values yet: enforcement at POS (F4 prescription check, H1 / X register, CMP-10) comes only after the BA confirms the rules in
+  COMPLIANCE.md. Open questions are on Hub task #1058 for @prakalya (field set, who owns the values, retention unit).
+- Rules (mine): retention is whole years 0–100 (a sanity bound, not a legal figure); an unchanged save writes no row, version or
+  audit entry; an unknown schedule is 404 CATALOG_SCHEDULE_NOT_FOUND. Audit entity SCHEDULE_RULE.
+- Not built: adding or renaming schedules (they are the platform list), per-state rules, the sale-time checks, the schedule
+  register (R-18), banning a schedule from sale (NDPS), a medicine's own schedule (Edit medicine already sets it).
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
@@ -126,7 +142,7 @@ CATALOG_COMPOSITION_STRENGTH_INVALID, CATALOG_SALT_INACTIVE (400), CATALOG_SALT_
 CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409),
 CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
-CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409)
+CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

@@ -1,6 +1,6 @@
-import type { Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
+import type { DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
-import type { ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
+import type { ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -229,4 +229,28 @@ export function companyUsageText(m: { brandCount?: number; itemCount?: number })
   const items = m.itemCount ?? 0;
   if (brands === 0 && items === 0) return "No brands or medicines yet";
   return [`${brands} ${brands === 1 ? "brand" : "brands"}`, `${items} ${items === 1 ? "medicine" : "medicines"}`].join(" · ");
+}
+
+// ---------------------------------------------------------------- drug classification (CAT-03)
+
+const triToForm = (v?: boolean): "UNSET" | "YES" | "NO" => (v == null ? "UNSET" : v ? "YES" : "NO");
+const triFromForm = (v: "UNSET" | "YES" | "NO"): boolean | undefined => (v === "UNSET" ? undefined : v === "YES");
+
+export function scheduleToForm(s: DrugSchedule): ScheduleRuleForm {
+  return { rxRequired: triToForm(s.rxRequired), registerRequired: triToForm(s.registerRequired), retentionYears: s.retentionYears == null ? "" : String(s.retentionYears), source: s.source ?? "" };
+}
+
+/** The PUT body: every value; "not confirmed yet" and blank text are left out so the API clears them. */
+export function formToScheduleRequest(v: ScheduleRuleForm): ScheduleRuleRequest {
+  return { rxRequired: triFromForm(v.rxRequired), registerRequired: triFromForm(v.registerRequired), retentionYears: v.retentionYears.trim() === "" ? undefined : Number(v.retentionYears), source: v.source.trim() === "" ? undefined : v.source.trim() };
+}
+
+/** What has been recorded, in words; "Not confirmed yet" when nothing has. */
+export function scheduleRuleText(s: { rxRequired?: boolean; registerRequired?: boolean; retentionYears?: number }): string {
+  const parts = [
+    s.rxRequired != null && `Prescription ${s.rxRequired ? "required" : "not required"}`,
+    s.registerRequired != null && `Register ${s.registerRequired ? "required" : "not required"}`,
+    s.retentionYears != null && `Keep records ${s.retentionYears} ${s.retentionYears === 1 ? "year" : "years"}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "Not confirmed yet";
 }

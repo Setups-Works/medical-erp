@@ -915,6 +915,44 @@ const manufacturerHandlers = [
   ),
 ];
 
+// ---- drug classification (CAT-03): the platform schedules, nothing confirmed by default (MENO ships no statutory values)
+const canManageSchedules = (u: MockUser) => permissionsOf(u).includes("catalog.schedule.manage");
+type MockRule = { rxRequired?: boolean; registerRequired?: boolean; retentionYears?: number; source?: string; updatedAt: string; version: number };
+const mockRules = new Map<string, MockRule>();
+const scheduleView = (code: string, label: string) => {
+  const r = mockRules.get(code);
+  return { code, label, ...(r ?? { version: 0 }), itemCount: mockItems().filter((i) => i.schedule === code).length };
+};
+const scheduleHandlers = [
+  http.get(
+    `${API}/drug-schedules`,
+    withAuth(({ user }) => {
+      if (!canManageSchedules(user)) return denied();
+      return HttpResponse.json({ items: MOCK_SCHEDULES.map(([code, label]) => scheduleView(code, label)), unclassifiedItemCount: mockItems().filter((i) => !i.schedule).length });
+    }),
+  ),
+  http.put(
+    `${API}/drug-schedules/:code`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageSchedules(user)) return denied();
+      const code = String(params.code).toUpperCase();
+      const known = MOCK_SCHEDULES.find(([c]) => c === code);
+      if (!known) return problem(404, "CATALOG_SCHEDULE_NOT_FOUND", "This drug schedule doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const current = mockRules.get(code);
+      if (ifMatchOf(request) !== (current?.version ?? 0)) return conflict();
+      const b = await body(request);
+      const years = typeof b.retentionYears === "number" ? b.retentionYears : undefined;
+      if (years != null && (years < 0 || years > 100 || !Number.isInteger(years))) return invalid("COMMON_VALIDATION_FAILED", "Use 0 to 100 years.");
+      const next = { rxRequired: typeof b.rxRequired === "boolean" ? b.rxRequired : undefined, registerRequired: typeof b.registerRequired === "boolean" ? b.registerRequired : undefined, retentionYears: years, source: str(b.source) };
+      const same = (Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === current?.[k]);
+      if (same) return HttpResponse.json(scheduleView(code, known[1]), { headers: { ETag: `"${current?.version ?? 0}"` } });
+      mockRules.set(code, { ...next, updatedAt: new Date().toISOString(), version: (current?.version ?? 0) + 1 });
+      return HttpResponse.json(scheduleView(code, known[1]), { headers: { ETag: `"${mockRules.get(code)!.version}"` } });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -1385,6 +1423,7 @@ export const builtHandlers = [
   ...saltHandlers,
   ...brandHandlers,
   ...manufacturerHandlers,
+  ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

@@ -9,7 +9,7 @@ import { signUpThroughForm } from "./fixtures";
  *
  * Add a route here when a new screen ships.
  */
-const ROUTES = ["/dashboard/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/reports/audit/", "/masters/items/", "/masters/categories/", "/masters/salts/", "/masters/brands/", "/masters/manufacturers/"];
+const ROUTES = ["/dashboard/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/reports/audit/", "/masters/items/", "/masters/categories/", "/masters/salts/", "/masters/brands/", "/masters/manufacturers/", "/masters/schedules/"];
 const SCHEMES = ["light", "dark"] as const;
 
 test.describe("layout at 1280 px and 375 px, Light and Dark", () => {

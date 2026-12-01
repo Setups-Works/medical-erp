@@ -63,6 +63,10 @@ export type NewCategoryRequest = S["NewCategoryRequest"];
 export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
 export type StorageCondition = S["StorageCondition"];
 export type StorageConditionRequest = S["StorageConditionRequest"];
+// drug classification (CAT-03)
+export type DrugSchedule = S["DrugSchedule"];
+export type DrugScheduleList = S["DrugScheduleList"];
+export type ScheduleRuleRequest = S["ScheduleRuleRequest"];
 // manufacturer / marketer master (CAT-16)
 export type Manufacturer = S["Manufacturer"];
 export type ManufacturerPage = S["ManufacturerPage"];

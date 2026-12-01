@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -216,5 +216,18 @@ export function useUpdateManufacturer() {
   return useMutation({
     mutationFn: ({ id, body, version }: { id: string; body: ManufacturerRequest; version: number }) => api.put("/api/v1/manufacturers/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- drug classification (CAT-03)
+
+/** Every drug schedule with what the pharmacy recorded for it (nothing is confirmed by default). */
+export const useDrugSchedules = () => useQuery({ queryKey: keys.catalog.schedules, queryFn: () => api.get("/api/v1/drug-schedules") });
+
+export function useUpdateDrugSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, body, version }: { code: string; body: ScheduleRuleRequest; version: number }) => api.put("/api/v1/drug-schedules/{code}", { params: { code }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.schedules }),
   });
 }
