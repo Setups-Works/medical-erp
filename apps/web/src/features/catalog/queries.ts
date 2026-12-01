@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -229,5 +229,39 @@ export function useUpdateDrugSchedule() {
   return useMutation({
     mutationFn: ({ code, body, version }: { code: string; body: ScheduleRuleRequest; version: number }) => api.put("/api/v1/drug-schedules/{code}", { params: { code }, body, ifMatch: version }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.schedules }),
+  });
+}
+
+// ---------------------------------------------------------------- units (CAT-17)
+
+export const UNIT_PAGE_SIZE = 50;
+
+/** Filters as the screen holds them: a search text (code or name) and active / inactive. */
+export type UnitFilter = { q?: string; active?: boolean };
+
+export function useUnits(filter: UnitFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.units(filter, page),
+    queryFn: () => api.get("/api/v1/units", { query: { ...filter, page, size: UNIT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Units feed other pickers (salt strengths, medicines), so everything in catalog reloads after a change. */
+function useUnitInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all });
+}
+
+export function useCreateUnit() {
+  const done = useUnitInvalidation();
+  return useMutation({ mutationFn: (body: NewUnitRequest) => api.post("/api/v1/units", { body }), onSuccess: done });
+}
+
+export function useUpdateUnit() {
+  const done = useUnitInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: UnitUpdateRequest; version: number }) => api.put("/api/v1/units/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
   });
 }

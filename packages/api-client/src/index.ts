@@ -88,6 +88,11 @@ export type CompositionLine = S["CompositionLine"];
 export type CompositionPage = S["CompositionPage"];
 export type NewCompositionRequest = S["NewCompositionRequest"];
 export type CompositionLineRequest = S["CompositionLineRequest"];
+// unit master (CAT-17)
+export type Unit = S["Unit"];
+export type UnitPage = S["UnitPage"];
+export type NewUnitRequest = S["NewUnitRequest"];
+export type UnitUpdateRequest = S["UnitUpdateRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];

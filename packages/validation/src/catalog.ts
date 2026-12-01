@@ -180,3 +180,23 @@ export const scheduleRuleForm = z.object({
   source: text(300),
 });
 export type ScheduleRuleForm = z.infer<typeof scheduleRuleForm>;
+
+/**
+ * Unit master (CAT-17): mirrors NewUnitRequest / UnitUpdateRequest in meno-api UnitController and the unit table
+ * (V202612012100): code 1–10 letters or digits, sent trimmed and upper-case (the API stores it upper-case too); name 1–200,
+ * no control characters; allowsDecimal = quantities in this unit may have up to 3 decimals (ml), false = whole numbers
+ * (tablet, strip). Whether a code or name is free is the API's answer (CATALOG_UNIT_CODE_TAKEN / CATALOG_UNIT_NAME_TAKEN).
+ */
+export const UNIT_CODE_PATTERN = /^[A-Z0-9]{1,10}$/;
+export const unitForm = z.object({
+  code: z
+    .string()
+    .transform((v) => v.trim().toUpperCase())
+    .refine((v) => v !== "", "Enter a code.")
+    .refine((v) => v === "" || UNIT_CODE_PATTERN.test(v), "Use 1 to 10 letters or digits."),
+  name: z.string().trim().min(1, "Enter the unit name.").max(200, "Use up to 200 characters.").regex(noControl, "Remove special characters."),
+  allowsDecimal: z.boolean(),
+  active: z.boolean(),
+});
+export type UnitForm = z.input<typeof unitForm>;
+export type UnitValues = z.output<typeof unitForm>;
