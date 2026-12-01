@@ -93,6 +93,9 @@ export type Unit = S["Unit"];
 export type UnitPage = S["UnitPage"];
 export type NewUnitRequest = S["NewUnitRequest"];
 export type UnitUpdateRequest = S["UnitUpdateRequest"];
+// suppliers (PTY-01)
+export type Supplier = S["SupplierSummary"];
+export type SupplierPage = S["SupplierPage"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];

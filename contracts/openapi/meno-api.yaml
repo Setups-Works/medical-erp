@@ -51,6 +51,8 @@ tags:
   name: Brands
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "The supplier master: list and search."
+  name: Suppliers
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -3088,6 +3090,64 @@ paths:
       summary: Change a storage condition (whole set of values)
       tags:
       - Storage conditions
+  /api/v1/suppliers:
+    get:
+      description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
+        \ with it come first). active is omitted for all suppliers. Only suppliers,\
+        \ never customers or doctors."
+      operationId: listSuppliers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPage"
+          description: One page of suppliers
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPage"
+          description: "PARTY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Suppliers by name (page envelope)
+      tags:
+      - Suppliers
   /api/v1/team/invitations:
     get:
       operationId: listInvitations
@@ -5346,6 +5406,54 @@ components:
           type: string
         label:
           type: string
+    SupplierPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SupplierSummary:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     TeamInvitation:
       type: object
       properties:
