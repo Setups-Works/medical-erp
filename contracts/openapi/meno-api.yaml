@@ -14,6 +14,26 @@ tags:
   name: Drug schedules
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "Categories and therapeutic classes: two levels each."
+  name: Medicine categories
+- description: "What each role may do, permission by permission."
+  name: Permissions
+- description: "Staff accounts: roles, branch access, deactivate and reactivate."
+  name: Users
+- description: "How medicines are stored: temperature range and cold chain."
+  name: Storage conditions
+- description: "Who changed what and when: the append-only audit trail."
+  name: Audit
+- description: "The customer and retailer master: list and search."
+  name: Customers
+- description: Set-up steps from sign-up to go-live; resume anywhere.
+  name: Onboarding
+- description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
+  name: Platform
+- description: Invite staff with a role and branches; resend or revoke open invitations.
+  name: Team
+- description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
+  name: Reference data
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
 - description: "The generic / salt master: active ingredients by name."
@@ -24,39 +44,21 @@ tags:
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
-- description: "Categories and therapeutic classes: two levels each."
-  name: Medicine categories
-- description: "What each role may do, permission by permission."
-  name: Permissions
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
-- description: "Staff accounts: roles, branch access, deactivate and reactivate."
-  name: Users
-- description: "How medicines are stored: temperature range and cold chain."
-  name: Storage conditions
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
-- description: "Who changed what and when: the append-only audit trail."
-  name: Audit
-- description: Set-up steps from sign-up to go-live; resume anywhere.
-  name: Onboarding
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
   name: Units
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
-- description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
-  name: Platform
 - description: "The supplier master: list and search."
   name: Suppliers
-- description: Invite staff with a role and branches; resend or revoke open invitations.
-  name: Team
-- description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
-  name: Reference data
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
 paths:
@@ -1449,6 +1451,71 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/customers:
+    get:
+      description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
+        \ with it come first). type is CUSTOMER or RETAILER (omit for both). active\
+        \ is omitted for all. Never suppliers or doctors."
+      operationId: listCustomers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+          description: One page of customers and retailers
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+          description: "PARTY_SEARCH_TOO_SHORT, PARTY_TYPE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Customers and retailers by name (page envelope)
+      tags:
+      - Customers
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -4005,6 +4072,56 @@ components:
             type: string
       required:
       - settings
+    CustomerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerSummary:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        type:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     Details:
       type: object
       properties:
