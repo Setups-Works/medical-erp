@@ -685,6 +685,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who changed this medicine, newest first (Medicine details)
+         * @description Only this medicine's entries, with the values that changed. Needs catalog.item.view.
+         */
+        get: operations["getItemHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding": {
         parameters: {
             query?: never;
@@ -1323,6 +1343,22 @@ export interface components {
             dosageForms?: string[];
             manufacturers?: components["schemas"]["ManufacturerOption"][];
             schedules?: components["schemas"]["ScheduleOption"][];
+        };
+        ItemHistoryEntry: {
+            action?: string;
+            actionLabel?: string;
+            after?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            at?: string;
+            before?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            id?: string;
+            summary?: string;
+            userName?: string;
         };
         ItemListOptions: {
             dosageForms?: string[];
@@ -3354,6 +3390,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
+    getItemHistory: {
+        parameters: {
+            query?: {
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemHistoryEntry"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemHistoryEntry"][];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemHistoryEntry"][];
                 };
             };
         };

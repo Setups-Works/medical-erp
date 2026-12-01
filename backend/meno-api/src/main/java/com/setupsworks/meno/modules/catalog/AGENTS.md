@@ -47,6 +47,13 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
 - Body field errors come back as `COMMON_VALIDATION_FAILED` with `errors[]` (`common/error`, Hub #487); the web form
   puts them next to its fields.
 
+## Built so far (P2, Medicine details, Hub BE #1048, 01-12-2026) — partial
+- No table changes. `GET /api/v1/items/{id}/history?size` (`catalog.item.view`, default 20, max 100): this medicine's audit
+  entries newest first with person name and the changed values (`ItemHistoryService` over `audit::api` `AuditHistory`).
+  Another tenant's medicine is 404 CATALOG_ITEM_NOT_FOUND.
+- Not built (the tables don't exist yet): stock by branch (inventory), batches (purchase), substitutes (CAT substitute
+  master). The page says so; add their endpoints when those masters land.
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409)

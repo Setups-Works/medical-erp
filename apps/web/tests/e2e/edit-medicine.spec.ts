@@ -11,6 +11,7 @@ test.describe("edit medicine", () => {
     await page.goto("/masters/items/");
 
     await page.getByRole("link", { name: "Pantoprazole 40 Tablet" }).click();
+    await page.getByTestId("item-edit-link").click();
     await expect(page.getByRole("heading", { name: "Pantoprazole 40 Tablet" })).toBeVisible();
     const save = page.getByTestId("item-save");
     await expect(save).toBeDisabled();
