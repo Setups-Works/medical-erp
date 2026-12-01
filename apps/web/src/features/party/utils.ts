@@ -23,3 +23,8 @@ export function creditDaysText(supplier: Pick<SupplierDetail, "creditDays">): st
   if (days == null) return "Not set";
   return days === 1 ? "1 day" : `${days} days`;
 }
+
+/** Plain words for the party type the API sends (CUSTOMER = retail customer, RETAILER = wholesale buyer). */
+export function partyTypeLabel(type: string): string {
+  return type === "RETAILER" ? "Retailer" : "Customer";
+}

@@ -975,6 +975,34 @@ function checkUnit(b: Json, exceptId?: string) {
   if (mockUnitList.some((u) => u.id !== exceptId && squash(u.name) === squash(name))) return problem(409, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
   return { code, name, allowsDecimal: b.allowsDecimal === true, active: b.active !== false };
 }
+// ---- customer list (PTY-02 / PTY-03): read-only until Add customer (P6); clearly synthetic, not real GSTINs
+type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+const MOCK_CUSTOMERS: MockCustomer[] = [
+  { id: "00000000-0000-4000-8000-000000000b01", type: "CUSTOMER", code: "CUS-001", name: "Sample Walk-in Customer", stateCode: "33", phone: "+919700000001", active: true },
+  { id: "00000000-0000-4000-8000-000000000b02", type: "CUSTOMER", code: "CUS-002", name: "Demo Regular Customer", stateCode: "33", phone: "+919700000002", active: true },
+  { id: "00000000-0000-4000-8000-000000000b03", type: "RETAILER", code: "RET-001", name: "Example Medicals", gstin: "33FFFFF5555F1Z5", stateCode: "33", phone: "+919700000003", creditDays: 30, active: true },
+  { id: "00000000-0000-4000-8000-000000000b04", type: "RETAILER", code: "RET-002", name: "Test Pharmacy Stores", gstin: "29GGGGG6666G1Z5", stateCode: "29", creditDays: 1, active: true },
+  { id: "00000000-0000-4000-8000-000000000b05", type: "RETAILER", name: "Placeholder Chemists", stateCode: "32", phone: "+919700000005", creditDays: 15, active: true },
+  { id: "00000000-0000-4000-8000-000000000b06", type: "CUSTOMER", code: "CUS-006", name: "Closed Sample Customer", stateCode: "36", phone: "+919700000006", active: false },
+];
+const customerHandlers = [
+  http.get(
+    `${API}/customers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.customer.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PARTY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const type = p.get("type")?.toUpperCase() ?? null;
+      if (type && type !== "CUSTOMER" && type !== "RETAILER") return invalid("PARTY_TYPE_INVALID", "Choose customers or retailers.");
+      const active = p.get("active");
+      const all = MOCK_CUSTOMERS.filter((c) => (!q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q)) && (!type || c.type === type) && (active == null || c.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map((c) => ({ ...c, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
 type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
 const MOCK_SUPPLIERS: MockSupplier[] = [
@@ -1530,6 +1558,7 @@ export const builtHandlers = [
   ...manufacturerHandlers,
   ...unitHandlers,
   ...supplierHandlers,
+  ...customerHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

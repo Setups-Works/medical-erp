@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
-import { creditDaysText, creditText, stateText, supplierHref } from "@/features/party/utils";
+import { creditDaysText, creditText, partyTypeLabel, stateText, supplierHref } from "@/features/party/utils";
 
 describe("supplier list helpers", () => {
   it("reuses the shared search rule (2+ letters, like PARTY_SEARCH_TOO_SHORT)", () => {
@@ -14,6 +14,13 @@ describe("supplier list helpers", () => {
     expect(creditText({ creditDays: 1 })).toBe("1 day credit");
     expect(creditText({ creditDays: 0 })).toBe("0 days credit");
     expect(creditText({})).toBe("");
+  });
+});
+
+describe("customer list helpers", () => {
+  it("words the party type in plain language", () => {
+    expect(partyTypeLabel("RETAILER")).toBe("Retailer");
+    expect(partyTypeLabel("CUSTOMER")).toBe("Customer");
   });
 });
 
