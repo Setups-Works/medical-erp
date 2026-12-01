@@ -43,3 +43,34 @@ export const itemForm = z.object({
   active: z.boolean(),
 });
 export type ItemForm = z.infer<typeof itemForm>;
+
+/**
+ * Medicine categories page (CAT-06): mirrors CategoryController and StorageConditionController in meno-api and the
+ * item_category / storage_condition constraints (V202612011400): names 1–100, temperatures -100…100 with one decimal,
+ * lowest not above highest. Whether a name is free is the API's answer (…_NAME_TAKEN).
+ */
+export const categoryForm = z.object({
+  name: z.string().trim().min(1, "Enter a name.").max(100, "Use up to 100 characters.").regex(noControl, "Remove special characters."),
+});
+export type CategoryForm = z.infer<typeof categoryForm>;
+
+export const TEMPERATURE_PATTERN = /^-?\d{1,3}(\.\d)?$/;
+const temperature = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || TEMPERATURE_PATTERN.test(v), "Enter a number like 8 or 2.5.")
+  .refine((v) => v === "" || !TEMPERATURE_PATTERN.test(v) || (Number(v) >= -100 && Number(v) <= 100), "Use a temperature from -100 to 100.");
+
+export const storageConditionForm = z
+  .object({
+    name: z.string().trim().min(1, "Enter a name.").max(100, "Use up to 100 characters.").regex(noControl, "Remove special characters."),
+    minTempC: temperature,
+    maxTempC: temperature,
+    coldChain: z.boolean(),
+    active: z.boolean(),
+  })
+  .refine((v) => v.minTempC === "" || v.maxTempC === "" || !TEMPERATURE_PATTERN.test(v.minTempC) || !TEMPERATURE_PATTERN.test(v.maxTempC) || Number(v.minTempC) <= Number(v.maxTempC), {
+    path: ["minTempC"],
+    message: "The lowest temperature can't be above the highest.",
+  });
+export type StorageConditionForm = z.infer<typeof storageConditionForm>;

@@ -54,9 +54,26 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
 - Not built (the tables don't exist yet): stock by branch (inventory), batches (purchase), substitutes (CAT substitute
   master). The page says so; add their endpoints when those masters land.
 
+## Built so far (P2, Medicine categories, Hub BE #1050, 01-12-2026)
+- `V202612011400__catalog_category_storage.sql`: `item_category` (kind CATEGORY | THERAPEUTIC_CLASS, two levels enforced by a
+  composite foreign key) and `storage_condition` (optional min / max °C, cold-chain flag). RLS, version, audit columns.
+  No new permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
+- `GET|POST /api/v1/item-categories` and `PUT /api/v1/item-categories/{id}` (name, active; If-Match = version; the whole
+  tree comes back in one list, not paged); `GET|POST /api/v1/storage-conditions` and `PUT …/{id}` (whole set of values).
+  `CategoryService` / `StorageConditionService` + `CategoryStore` / `StorageConditionStore` (JDBC).
+- Rules (mine, from catalog rule 3 and the two-level tree of CAT-25): never deleted, only inactive; a name is unique under
+  its parent ignoring case; a sub-group needs an active top-level parent of the same kind; a parent can't become inactive
+  while it has active sub-groups, and a sub-group can't become active under an inactive parent. Unchanged save = no new
+  version, no audit entry. Audit entities ITEM_CATEGORY and STORAGE_CONDITION.
+- Not built: medicines pointing at a category / class / storage condition (Add medicine, CAT-25), what cold chain triggers
+  at goods receipt (purchase), moving a sub-group to another parent. No default groups or conditions are seeded: the
+  documented examples (2–8 °C, below 25 °C) are the pharmacy's to add until the BA confirms a default list.
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
-CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409)
+CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
+CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID (400), CATALOG_CATEGORY_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND (404),
+CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEGORY_PARENT_INACTIVE, CATALOG_STORAGE_NAME_TAKEN (409), CATALOG_STORAGE_RANGE_INVALID (400)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.
