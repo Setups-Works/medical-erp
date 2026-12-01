@@ -1516,6 +1516,40 @@ paths:
       summary: Customers and retailers by name (page envelope)
       tags:
       - Customers
+  /api/v1/customers/{id}:
+    get:
+      description: ETag = the version.
+      operationId: getCustomer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: The customer or retailer
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
+            \ tenant's customer)"
+      summary: One customer or retailer (Customer details)
+      tags:
+      - Customers
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -4106,6 +4140,42 @@ components:
             type: string
       required:
       - settings
+    CustomerDetail:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        type:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     CustomerPage:
       type: object
       properties:
