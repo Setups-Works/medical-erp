@@ -392,6 +392,8 @@ type MockItem = ReturnType<typeof buildItems>[number];
 let itemState: MockItem[] | null = null;
 const mockItems = () => (itemState ??= buildItems());
 const extraMakers: { id: string; name: string }[] = [];
+type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
+const itemHistory = new Map<string, MockHistory[]>();
 const allMakers = () => [...MOCK_MAKERS, ...extraMakers];
 const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
 const itemHandlers = [
@@ -443,6 +445,14 @@ const itemHandlers = [
       return item ? HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } }) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
     }),
   ),
+  http.get(
+    `${API}/items/:id/history`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      if (!mockItems().some((i) => i.id === params.id)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json(itemHistory.get(String(params.id)) ?? []);
+    }),
+  ),
   http.put(
     `${API}/items/:id`,
     withAuth(async ({ user, params, request }) => {
@@ -466,6 +476,7 @@ const itemHandlers = [
         maker = { id: `00000000-0000-7000-8000-${String(0xb000 + extraMakers.length).padStart(12, "0")}`, name: makerName };
         extraMakers.push(maker);
       }
+      const before: Record<string, unknown> = { name: item.name, schedule: item.schedule, rxRequired: item.rxRequired, manufacturer: item.manufacturerName, hsnCode: item.hsnCode, active: item.active };
       Object.assign(item, {
         code,
         name,
@@ -487,6 +498,21 @@ const itemHandlers = [
         updatedAt: new Date().toISOString(),
         version: item.version + 1,
       });
+      const after: Record<string, unknown> = { name: item.name, schedule: item.schedule, rxRequired: item.rxRequired, manufacturer: item.manufacturerName, hsnCode: item.hsnCode, active: item.active };
+      const changed = Object.keys(after).filter((k) => before[k] !== after[k]);
+      if (changed.length) {
+        const entry: MockHistory = {
+          id: `00000000-0000-7000-8000-${String((itemHistory.get(item.id)?.length ?? 0) + 1).padStart(12, "0")}`,
+          at: new Date().toISOString(),
+          userName: user.fullName,
+          action: "UPDATE",
+          actionLabel: "Changed",
+          summary: `Changed medicine ${item.name}`,
+          before: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+          after: Object.fromEntries(changed.map((k) => [k, after[k] ?? null])),
+        };
+        itemHistory.set(item.id, [entry, ...(itemHistory.get(item.id) ?? [])]);
+      }
       return HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } });
     }),
   ),

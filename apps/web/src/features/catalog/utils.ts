@@ -86,3 +86,38 @@ export function formToItemRequest(v: ItemForm): ItemUpdateRequest {
 
 /** Where to edit a medicine. A static export can't pre-render ids, so the id is a query parameter (ADR-0003). */
 export const editItemHref = (id: string) => `/masters/items/edit/?id=${encodeURIComponent(id)}`;
+
+/** Where to open a medicine's details (same static-export reason as {@link editItemHref}). */
+export const itemHref = (id: string) => `/masters/items/detail/?id=${encodeURIComponent(id)}`;
+
+/** The audit entry's value names (ItemEditService) in words. */
+const FIELD_LABELS: Record<string, string> = {
+  code: "Code",
+  name: "Medicine name",
+  printName: "Print name",
+  brand: "Brand",
+  genericName: "Generic name",
+  composition: "Composition",
+  manufacturer: "Manufacturer",
+  dosageForm: "Dosage form",
+  packType: "Pack type",
+  packQuantity: "Units in a pack",
+  packLabel: "Pack label",
+  schedule: "Schedule",
+  rxRequired: "Prescription required",
+  hsnCode: "HSN code",
+  active: "Status",
+};
+
+function valueText(key: string, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "empty";
+  if (key === "active") return v === true ? "Active" : "Inactive";
+  if (key === "rxRequired") return v === true ? "Yes" : "No";
+  return String(v);
+}
+
+/** One line per changed value: "Schedule: empty → H". Only the changed values are in the entry (the API keeps just those). */
+export function changeLines(before: Record<string, unknown> | undefined, after: Record<string, unknown> | undefined): { field: string; from: string; to: string }[] {
+  const keys = Object.keys(after ?? before ?? {});
+  return keys.map((k) => ({ field: FIELD_LABELS[k] ?? k, from: valueText(k, before?.[k]), to: valueText(k, after?.[k]) }));
+}

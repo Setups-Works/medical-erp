@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.catalog.web;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
@@ -8,6 +9,8 @@ import com.setupsworks.meno.modules.catalog.service.ItemEditService;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemChange;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemFormOptions;
+import com.setupsworks.meno.modules.catalog.service.ItemHistoryService;
+import com.setupsworks.meno.modules.catalog.service.ItemHistoryService.ItemHistoryEntry;
 import com.setupsworks.meno.modules.catalog.service.ItemListService;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemListOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemPage;
@@ -54,10 +57,12 @@ class ItemController {
 
     private final ItemListService service;
     private final ItemEditService edits;
+    private final ItemHistoryService history;
 
-    ItemController(ItemListService service, ItemEditService edits) {
+    ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history) {
         this.service = service;
         this.edits = edits;
+        this.history = history;
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")
@@ -101,6 +106,17 @@ class ItemController {
     ResponseEntity<ItemDetail> getItem(@PathVariable UUID id) {
         ItemDetail item = edits.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
+    }
+
+    @Operation(summary = "Who changed this medicine, newest first (Medicine details)",
+            description = "Only this medicine's entries, with the values that changed. Needs catalog.item.view.")
+    @ApiResponse(responseCode = "200", description = "The newest changes")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}/history")
+    List<ItemHistoryEntry> getItemHistory(@PathVariable UUID id,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return history.history(id, size);
     }
 
     @Operation(summary = "Change a medicine (whole set of details)",

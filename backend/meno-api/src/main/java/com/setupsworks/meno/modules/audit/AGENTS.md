@@ -25,6 +25,8 @@ A failed run is logged, never fatal: entries still land in the default partition
   summary).before(x).after(y)`; `x` / `y` are maps or records. Tenant and person come from the request;
   `.by(tenantId, userId)` only where there is no tenant yet (sign-in, password reset by link).
 - `AuditAction`, `AuditEntity` — the vocabulary (stored by name, shown by label). Add values, never rename.
+- `AuditHistory.recent(entity, id, limit)` — newest entries of one record for a page that shows history (Medicine
+  details). It does no permission check: the calling module checks its own permission first.
 - `AuditPeople` — names of a tenant's people; implemented by identity (`AuditPeopleDirectory`) so audit never
   depends on identity.
 

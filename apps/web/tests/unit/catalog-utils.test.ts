@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { itemForm } from "@meno/validation";
-import { editItemHref, formToItemRequest, itemToForm, packText, rangeLabel, scheduleBadge, searchTerm } from "@/features/catalog/utils";
+import { editItemHref, itemHref, changeLines, formToItemRequest, itemToForm, packText, rangeLabel, scheduleBadge, searchTerm } from "@/features/catalog/utils";
 
 describe("medicine list utils", () => {
   it("sends a search only once it is 2+ letters, tidied", () => {
@@ -62,5 +62,23 @@ describe("medicine form schema", () => {
     expect(bad({ hsnCode: "12345" })).toBe(false);
     expect(bad({ hsnCode: "30049099" })).toBe(true);
     expect(bad({ brand: "x".repeat(121) })).toBe(false);
+  });
+});
+
+describe("itemHref / changeLines (Medicine details)", () => {
+  it("opens a medicine by query parameter", () => {
+    expect(itemHref("0190-ab")).toBe("/masters/items/detail/?id=0190-ab");
+  });
+
+  it("words each changed value, with empty and yes/no spelled out", () => {
+    expect(changeLines({ schedule: null, active: true, rxRequired: false }, { schedule: "H", active: false, rxRequired: true })).toEqual([
+      { field: "Schedule", from: "empty", to: "H" },
+      { field: "Status", from: "Active", to: "Inactive" },
+      { field: "Prescription required", from: "No", to: "Yes" },
+    ]);
+  });
+
+  it("shows nothing for a creation without values", () => {
+    expect(changeLines(undefined, undefined)).toEqual([]);
   });
 });
