@@ -978,6 +978,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/number-series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Number series (page envelope)
+         * @description Newest financial year first. Each item has the next number as it will print (preview).
+         */
+        get: operations["listSeries"];
+        put?: never;
+        /**
+         * Add a number series
+         * @description One series per branch, document type and financial year; the prefix is stored upper-case and is unique among the tenant's series in that year.
+         */
+        post: operations["createSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/number-series/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the series form
+         * @description The tenant's branches and financial years, the document types, and the character limit.
+         */
+        get: operations["seriesOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/number-series/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a number series (whole set of values)
+         * @description If-Match: its version. Branch, document type and year can't change. Prefix and digits are locked once a number was issued; the next number can be raised, never lowered. Saving without changes keeps the version. Never deleted: make it inactive.
+         */
+        put: operations["updateSeries"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding": {
         parameters: {
             query?: never;
@@ -2155,6 +2219,18 @@ export interface components {
         NewCompositionRequest: {
             lines: components["schemas"]["CompositionLineRequest"][];
         };
+        NewNumberSeriesRequest: {
+            /** Format: uuid */
+            branchId: string;
+            docType: string;
+            /** Format: uuid */
+            fyId: string;
+            /** Format: int32 */
+            padding: number;
+            prefix: string;
+            /** Format: int64 */
+            startValue?: number;
+        };
         NewRoleRequest: {
             copyFrom?: string;
             description?: string;
@@ -2167,6 +2243,58 @@ export interface components {
             allowsDecimal: boolean;
             code: string;
             name: string;
+        };
+        NumberSeries: {
+            active?: boolean;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            docType?: string;
+            docTypeLabel?: string;
+            /** Format: uuid */
+            fyId?: string;
+            fyLabel?: string;
+            /** Format: uuid */
+            id?: string;
+            locked?: boolean;
+            /** Format: int64 */
+            nextValue?: number;
+            /** Format: int32 */
+            padding?: number;
+            prefix?: string;
+            preview?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        NumberSeriesOptions: {
+            branches?: components["schemas"]["SeriesBranchOption"][];
+            documentTypes?: components["schemas"]["SeriesDocumentTypeOption"][];
+            financialYears?: components["schemas"]["SeriesFinancialYearOption"][];
+            /** Format: int32 */
+            maxLength?: number;
+        };
+        NumberSeriesPage: {
+            items?: components["schemas"]["NumberSeries"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        NumberSeriesUpdateRequest: {
+            active: boolean;
+            /** Format: int64 */
+            nextValue: number;
+            /** Format: int32 */
+            padding: number;
+            prefix: string;
         };
         Option: {
             code?: string;
@@ -2407,6 +2535,26 @@ export interface components {
             retentionYears?: number;
             rxRequired?: boolean;
             source?: string;
+        };
+        SeriesBranchOption: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SeriesDocumentTypeOption: {
+            code?: string;
+            label?: string;
+        };
+        SeriesFinancialYearOption: {
+            /** Format: date */
+            endDate?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: date */
+            startDate?: string;
+            status?: string;
         };
         SettingInfo: {
             defaultValue?: string;
@@ -3281,7 +3429,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -5132,6 +5280,195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Manufacturer"];
+                };
+            };
+        };
+    };
+    listSeries: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                docType?: string;
+                fyId?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeriesPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeriesPage"];
+                };
+            };
+        };
+    };
+    createSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewNumberSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_BRANCH_NOT_FOUND, TENANCY_FY_NOT_FOUND, TENANCY_DOC_TYPE_UNKNOWN, TENANCY_NUMBER_SERIES_TOO_LONG, TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description TENANCY_NUMBER_SERIES_EXISTS, TENANCY_NUMBER_SERIES_PREFIX_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+        };
+    };
+    seriesOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Branches, financial years, document types */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeriesOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeriesOptions"];
+                };
+            };
+        };
+    };
+    updateSeries: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberSeriesUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_NUMBER_SERIES_TOO_LONG, TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description TENANCY_NUMBER_SERIES_NOT_FOUND (also another tenant's series) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description TENANCY_NUMBER_SERIES_LOCKED, TENANCY_NUMBER_SERIES_NEXT_LOWER, TENANCY_NUMBER_SERIES_PREFIX_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSeries"];
                 };
             };
         };

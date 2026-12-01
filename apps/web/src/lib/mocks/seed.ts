@@ -108,6 +108,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "party.customer.view",
     "party.supplier.create",
     "party.supplier.view",
+    "tenancy.numbering.manage",
     "tenancy.onboarding.manage",
     "tenancy.onboarding.view",
   ],
@@ -116,7 +117,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
-  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
   {
     code: "identity",
     label: "Users and roles",

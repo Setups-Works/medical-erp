@@ -96,6 +96,7 @@ Rules:
 | Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` |  |
 | Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  |  |
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  |  |
+| Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  |  |

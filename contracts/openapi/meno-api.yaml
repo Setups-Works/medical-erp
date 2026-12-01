@@ -14,6 +14,9 @@ tags:
   name: Drug schedules
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "Prefix, digits and next number of each document type, per branch and\
+    \ financial year (GST Rule 46: at most 16 characters)."
+  name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
 - description: "What each role may do, permission by permission."
@@ -654,6 +657,7 @@ paths:
           - BRAND
           - SCHEDULE_RULE
           - UNIT
+          - NUMBER_SERIES
       - in: query
         name: entityId
         required: false
@@ -2346,6 +2350,197 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/number-series:
+    get:
+      description: Newest financial year first. Each item has the next number as it
+        will print (preview).
+      operationId: listSeries
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: docType
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: fyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesPage"
+          description: One page of series
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Number series (page envelope)
+      tags:
+      - Number series
+    post:
+      description: "One series per branch, document type and financial year; the prefix\
+        \ is stored upper-case and is unique among the tenant's series in that year."
+      operationId: createSeries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewNumberSeriesRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_BRANCH_NOT_FOUND,\
+            \ TENANCY_FY_NOT_FOUND, TENANCY_DOC_TYPE_UNKNOWN, TENANCY_NUMBER_SERIES_TOO_LONG,\
+            \ TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "TENANCY_NUMBER_SERIES_EXISTS, TENANCY_NUMBER_SERIES_PREFIX_TAKEN"
+      summary: Add a number series
+      tags:
+      - Number series
+  /api/v1/number-series/options:
+    get:
+      description: "The tenant's branches and financial years, the document types,\
+        \ and the character limit."
+      operationId: seriesOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesOptions"
+          description: "Branches, financial years, document types"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the series form
+      tags:
+      - Number series
+  /api/v1/number-series/{id}:
+    put:
+      description: "If-Match: its version. Branch, document type and year can't change.\
+        \ Prefix and digits are locked once a number was issued; the next number can\
+        \ be raised, never lowered. Saving without changes keeps the version. Never\
+        \ deleted: make it inactive."
+      operationId: updateSeries
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NumberSeriesUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_NUMBER_SERIES_TOO_LONG,\
+            \ TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: TENANCY_NUMBER_SERIES_NOT_FOUND (also another tenant's series)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "TENANCY_NUMBER_SERIES_LOCKED, TENANCY_NUMBER_SERIES_NEXT_LOWER,\
+            \ TENANCY_NUMBER_SERIES_PREFIX_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a number series (whole set of values)
+      tags:
+      - Number series
   /api/v1/onboarding:
     get:
       operationId: checklist
@@ -4892,6 +5087,38 @@ components:
           minItems: 0
       required:
       - lines
+    NewNumberSeriesRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9_]{1,20}\\s*"
+        fyId:
+          type: string
+          format: uuid
+        padding:
+          type: integer
+          format: int32
+          maximum: 9
+          minimum: 1
+        prefix:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,10}\\s*"
+        startValue:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - branchId
+      - docType
+      - fyId
+      - padding
+      - prefix
     NewRoleRequest:
       type: object
       properties:
@@ -4939,6 +5166,109 @@ components:
       - allowsDecimal
       - code
       - name
+    NumberSeries:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        deviceId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+        docTypeLabel:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        fyLabel:
+          type: string
+        id:
+          type: string
+          format: uuid
+        locked:
+          type: boolean
+        nextValue:
+          type: integer
+          format: int64
+        padding:
+          type: integer
+          format: int32
+        prefix:
+          type: string
+        preview:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    NumberSeriesOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesBranchOption"
+        documentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesDocumentTypeOption"
+        financialYears:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesFinancialYearOption"
+        maxLength:
+          type: integer
+          format: int32
+    NumberSeriesPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NumberSeries"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    NumberSeriesUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        nextValue:
+          type: integer
+          format: int64
+          minimum: 1
+        padding:
+          type: integer
+          format: int32
+          maximum: 9
+          minimum: 1
+        prefix:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,10}\\s*"
+      required:
+      - active
+      - nextValue
+      - padding
+      - prefix
     Option:
       type: object
       properties:
@@ -5417,6 +5747,39 @@ components:
           maxLength: 300
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    SeriesBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SeriesDocumentTypeOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SeriesFinancialYearOption:
+      type: object
+      properties:
+        endDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        startDate:
+          type: string
+          format: date
+        status:
+          type: string
     SettingInfo:
       type: object
       properties:
