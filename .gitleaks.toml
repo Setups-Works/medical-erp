@@ -1,0 +1,11 @@
+title = "MENO gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist synthetic test fixtures and documented example placeholders"
+paths = [
+  '''infrastructure/env/\.env\..*\.example$''',
+  '''contracts/test-vectors/''',
+]

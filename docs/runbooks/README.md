@@ -7,7 +7,7 @@ Owner: Jeeva. Step-by-step procedures anyone on call can follow. Written during 
 | [deploy.md](deploy.md) | Normal staging/prod deploy (App Service, ADR-0018) |
 | [rollback.md](rollback.md) | Smoke test failed / bad release |
 | restore-database.md | Data loss / corruption / restore drill |
-| rotate-secrets.md | Scheduled or after exposure |
+| [rotate-secrets.md](rotate-secrets.md) | Scheduled or after exposure (SEC-04) |
 | api-down.md | Alert: API down |
 | disk-full.md | Alert: storage > 80 % |
 | revoke-device.md | Lost/stolen counter PC |
