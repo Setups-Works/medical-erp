@@ -19,6 +19,8 @@ test.describe("supplier list", () => {
     await expect(list).toContainText("30 days credit");
     await expect(list).toContainText("1 day credit");
     await expect(list.getByText("Closed Sample Agency")).toBeHidden();
+    // Every name is a link to the details page.
+    await expect(list.getByRole("link", { name: "Sample Distributors" })).toHaveAttribute("href", /\/masters\/suppliers\/detail\/\?id=/);
     // No write actions yet.
     await expect(page.getByRole("button", { name: /add supplier/i })).toHaveCount(0);
 
