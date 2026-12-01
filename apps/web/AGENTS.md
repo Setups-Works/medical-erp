@@ -93,15 +93,19 @@ The sidebar menu is defined in `docs/design/NAVIGATION.md` (Dashboard + 10 group
 
 Source of truth: `docs/team/OWNERSHIP_MATRIX.md`.
 
-## Page patterns (build once in P1, reuse everywhere)
+## Page patterns (built in `@meno/ui`, reuse everywhere)
+
+All four are layout shells: they draw, they hold no server data and make no permission decisions (the screen does both).
 
 | Pattern | For | Key parts |
 |---|---|---|
-| `ListPage` | Any master list | Title + count, search, filter pills, DataTable, pagination, primary "New" button |
-| `FormPage` / `FormSheet` | Create/edit masters | RHF + Zod, sections, sticky save bar, dirty-state guard |
-| `ReportPage` | Registers & reports | Filter bar (date range, branch, party), summary tiles, DataTable, export Excel/PDF |
-| `DocumentGrid` | Purchase/sales/return entry | Header (party, dates), keyboard grid of lines, totals panel from `@meno/billing-engine`, post action |
+| `ListPage` | Any master list | `PageHeader`, one toolbar row (`SearchInput` + `Segmented` / `FilterBar`), hint line, body (`DataList`, `DataTable`, `EmptyState`, error `Callout`), `Pagination` footer |
+| `FormPage` | Create/edit masters | `<form>` with header, error `Callout`, your `Card` sections, sticky Save / Cancel bar; Ctrl/Cmd+Enter saves, Esc cancels; RHF + Zod from `@meno/validation`. Small edits use `Dialog` instead |
+| `ReportPage` | Registers & reports | Header + export actions, `FilterBar`, `figures` (summary tiles), `DataTable` (sortable headers, `aria-sort`), `Pagination` |
+| `DocumentGrid` | Purchase/sales/return entry | Keyboard line grid: Enter next field (adds a line on the last one), Shift+Enter back, ↑ ↓ line, Ctrl+Delete removes a line; you render the inputs (RHF field array) and do all maths in `@meno/billing-engine`. Movement rules are `moveInGrid` (unit-tested) |
 | `PosScreen` | Retail counter | See DESIGN_LANGUAGE §9 |
+
+Building blocks next to them: `Dialog`, `ConfirmDialog` (Cancel focused first, stays open until you close it so a failed call can show its error), `Menu` (row actions), `Tabs`, `Combobox` (pick one listed value from a long API list; `SuggestInput` is for free text), `DataTable`, `Select`, `DatePicker`, `Badge`, `EmptyState`. Toasts are `sonner` (mounted in `app/providers.tsx`).
 
 ## Rules
 
