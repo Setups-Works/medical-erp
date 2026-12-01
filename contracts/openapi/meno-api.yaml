@@ -40,6 +40,9 @@ tags:
   name: Audit
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: Brand names with the company that makes and the company that sells
+    them.
+  name: Brands
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
 - description: Invite staff with a role and branches; resend or revoke open invitations.
@@ -638,6 +641,7 @@ paths:
           - STORAGE_CONDITION
           - SALT
           - COMPOSITION
+          - BRAND
       - in: query
         name: entityId
         required: false
@@ -1098,6 +1102,189 @@ paths:
       summary: Send the 6-digit SMS code
       tags:
       - Verification
+  /api/v1/brands:
+    get:
+      description: q finds names containing it (names starting with it first); companyId
+        matches the manufacturer or the marketer; active = true / false filters.
+      operationId: listBrands
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandPage"
+          description: One page of brands
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Brands by name (page envelope)
+      tags:
+      - Brands
+    post:
+      description: Spaces are tidied; the same name in any case is refused. manufacturerId
+        and marketerId are optional and must be active manufacturers of yours.
+      operationId: createBrand
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBrandRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: "CATALOG_MANUFACTURER_INACTIVE, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: CATALOG_MANUFACTURER_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: CATALOG_BRAND_NAME_TAKEN
+      summary: Add a brand
+      tags:
+      - Brands
+  /api/v1/brands/options:
+    get:
+      operationId: brandOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandOptions"
+          description: The companies
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: The companies a brand can point at (every active manufacturer)
+      tags:
+      - Brands
+  /api/v1/brands/{id}:
+    put:
+      description: "If-Match: its version. Empty manufacturerId / marketerId clear\
+        \ them. Saving without changes keeps the version. Never deleted."
+      operationId: updateBrand
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: "CATALOG_MANUFACTURER_INACTIVE, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: "CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: "CATALOG_BRAND_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a brand (whole set of values)
+      tags:
+      - Brands
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -3020,6 +3207,80 @@ components:
             $ref: "#/components/schemas/BranchView"
         suggestion:
           $ref: "#/components/schemas/Details"
+    Brand:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        itemCount:
+          type: integer
+          format: int64
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        marketerId:
+          type: string
+          format: uuid
+        marketerName:
+          type: string
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BrandOptions:
+      type: object
+      properties:
+        manufacturers:
+          type: array
+          items:
+            $ref: "#/components/schemas/MakerOption"
+    BrandPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Brand"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BrandUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        manufacturerId:
+          type: string
+          format: uuid
+        marketerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - name
     BusinessProfile:
       type: object
       properties:
@@ -3731,6 +3992,14 @@ components:
       required:
       - identifier
       - password
+    MakerOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ManufacturerOption:
       type: object
       properties:
@@ -3758,6 +4027,22 @@ components:
         userId:
           type: string
           format: uuid
+    NewBrandRequest:
+      type: object
+      properties:
+        manufacturerId:
+          type: string
+          format: uuid
+        marketerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - name
     NewCategoryRequest:
       type: object
       properties:

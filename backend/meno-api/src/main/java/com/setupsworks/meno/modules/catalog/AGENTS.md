@@ -88,6 +88,19 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
   not part of this page. The unit list needs the BA's confirmation before it is final; it is data (`lookup_option`), so
   changing it needs no code.
 
+## Built so far (P2, Brand master, Hub BE #1054, 01-12-2026) — Brand page only
+- `V202612011800__catalog_brand.sql`: `brand` (name, optional manufacturer and marketer from the `manufacturer` table, active)
+  and a `unique (id, tenant_id)` on `manufacturer` for the composite foreign keys. RLS, version, audit columns. No new
+  permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
+- `GET /api/v1/brands/options` (active manufacturers), `GET|POST /api/v1/brands`, `PUT /api/v1/brands/{id}` (whole set of values;
+  If-Match). The list is a page envelope: `q` (name contains it, names starting with it first), `companyId` (manufacturer OR
+  marketer), `active`. Each brand carries `itemCount`, the medicines whose brand text equals its name. `BrandService` + `BrandStore`.
+- Rules (mine, from catalog rule 3; Prakalya to confirm): a name is unique per tenant ignoring case and extra spaces; manufacturer and
+  marketer are optional, must be the tenant's own, and a company that is inactive can't be newly chosen (a brand keeps one it already
+  has); never deleted, only inactive. Audit entity BRAND with companies by name; an unchanged save writes nothing.
+- Not built (the Manufacturer master page, `/masters/manufacturers`, same feature CAT-16): manufacturer kind (manufacturer vs marketer),
+  contact details, GSTIN, deactivating manufacturers. Not built either: linking medicines to a brand (item.brand stays text).
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
@@ -95,7 +108,8 @@ CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID (400), CATALOG_CA
 CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEGORY_PARENT_INACTIVE, CATALOG_STORAGE_NAME_TAKEN (409), CATALOG_STORAGE_RANGE_INVALID (400),
 CATALOG_COMPOSITION_LINES_INVALID, CATALOG_COMPOSITION_DUPLICATE_SALT, CATALOG_COMPOSITION_UNIT_UNKNOWN,
 CATALOG_COMPOSITION_STRENGTH_INVALID, CATALOG_SALT_INACTIVE (400), CATALOG_SALT_NOT_FOUND, CATALOG_COMPOSITION_NOT_FOUND (404),
-CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409)
+CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409),
+CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.
