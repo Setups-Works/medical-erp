@@ -11,5 +11,7 @@ public interface LookupOptionRepository
         extends JpaRepository<ReferenceData.LookupOption, ReferenceData.OptionKey> {
     List<ReferenceData.LookupOption> findByActiveTrueOrderByListCodeAscSortOrderAsc();
 
+    List<ReferenceData.LookupOption> findByListCodeAndActiveTrueOrderBySortOrderAsc(String listCode);
+
     boolean existsByListCodeAndCodeAndActiveTrue(String listCode, String code);
 }
