@@ -27,6 +27,8 @@ tags:
   name: Storage conditions
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
+- description: "The customer and retailer master: list and search."
+  name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
@@ -1453,6 +1455,71 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/customers:
+    get:
+      description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
+        \ with it come first). type is CUSTOMER or RETAILER (omit for both). active\
+        \ is omitted for all. Never suppliers or doctors."
+      operationId: listCustomers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+          description: One page of customers and retailers
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+          description: "PARTY_SEARCH_TOO_SHORT, PARTY_TYPE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Customers and retailers by name (page envelope)
+      tags:
+      - Customers
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -3343,6 +3410,40 @@ paths:
       summary: Suppliers by name (page envelope)
       tags:
       - Suppliers
+  /api/v1/suppliers/{id}:
+    get:
+      description: ETag = the supplier's version.
+      operationId: getSupplier
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDetail"
+          description: The supplier
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND (also a customer or doctor, or another\
+            \ tenant's supplier)"
+      summary: One supplier (Supplier details)
+      tags:
+      - Suppliers
   /api/v1/team/invitations:
     get:
       operationId: listInvitations
@@ -4200,6 +4301,56 @@ components:
             type: string
       required:
       - settings
+    CustomerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerSummary:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        type:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     Details:
       type: object
       properties:
@@ -5769,6 +5920,40 @@ components:
           type: string
         label:
           type: string
+    SupplierDetail:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     SupplierPage:
       type: object
       properties:

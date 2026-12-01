@@ -12,6 +12,17 @@
 - New code: PARTY_SEARCH_TOO_SHORT (400).
 - Rules I set myself (Kamesh / Prakalya to confirm): list shows active and inactive suppliers unless `active` is sent; q minimum 2 characters (as the Medicine list); one supplier name per tenant and type (ignoring case and spacing), one GSTIN per tenant and type, one code per tenant across types; a customer may share a supplier's name or GSTIN (a firm can be both).
 
+## Built so far (P2, Supplier details, Hub BE #1064, 02-12-2026)
+- Supplier details (PTY-01): `GET /api/v1/suppliers/{id}` (`SupplierController`, `SupplierDetailService`, `SupplierQueries.findById`), permission `party.supplier.view`. Returns `SupplierDetail`: id, code, name, printName, gstin, stateCode, stateName, phone, creditDays, active, createdAt, updatedAt, version (party type is not exposed). `ETag` = version. `stateName` comes from `tenancy.api.TenantFacade.stateName(code)` (added; finds a state even if it is no longer in force, so a saved supplier keeps its state name).
+- New code: PARTY_SUPPLIER_NOT_FOUND (404): unknown id, a customer / doctor / retailer id, and another tenant's supplier all answer it. A non-UUID id is 400.
+- No schema change, no new permission. Read-only.
+- NOT built, and why: edit / write endpoints (the Add supplier page, P6, owns creating and changing suppliers); contacts, addresses, drug / food licences, bank accounts, TDS, credit limit and opening balance (their tables do not exist yet); audit history (nothing writes to `party` yet, so there is nothing to show); PAN or other GSTIN-derived fields (no confirmed rule); outstanding balance and purchase history (accounting / purchase modules).
+## Built so far (P2, Customer list, Hub BE #1066, 02-12-2026)
+- Customer list (PTY-02 / PTY-03): `GET /api/v1/customers?q&type&active&page&size` (`CustomerController`, `CustomerListService`, `CustomerQueries` JDBC), same envelope, search and ordering as the supplier list. Permission `party.customer.view` (V202612012300: OWNER, BRANCH_MANAGER, PHARMACIST, BILLING_OPERATOR, ACCOUNTANT; the inventory manager does not have it). Shows `CUSTOMER` and `RETAILER` rows together; `type` (CUSTOMER or RETAILER, any case) narrows it, anything else is PARTY_TYPE_INVALID (400). Suppliers and doctors never show.
+- **Gaps against the feature rows:** the retail customer's address, age / gender, allergies note and the retailer's DL numbers + expiry, credit limit, price list, route and salesman need columns / tables that do not exist yet (`party_address`, `party_licence`, credit terms, patient fields); they come with Add customer (P6) and Customer details (P2). The list shows what `party` holds today. Nothing creates customers yet.
+- Wholesale manager (WM) has no seeded role, so the permission is not granted to it; a tenant can grant `party.customer.view` to a custom role.
+- New code: PARTY_TYPE_INVALID (400).
+
 ## Purpose
 Suppliers, customers, retailers, doctors; GST/DL details; credit terms; opening balances.
 

@@ -19,3 +19,23 @@ export function useSuppliers(filter: SupplierFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** One supplier's profile (Supplier details, PTY-01). A 404 means unknown, not a supplier, or not this pharmacy's. */
+export const useSupplier = (id: string) =>
+  useQuery({ queryKey: keys.party.supplier(id), queryFn: () => api.get("/api/v1/suppliers/{id}", { params: { id } }), enabled: Boolean(id) });
+
+// ---------------------------------------------------------------- customer list (party /api/v1/customers, PTY-02 / PTY-03)
+
+export const CUSTOMER_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: search text, CUSTOMER or RETAILER (undefined = both), active (undefined = all). */
+export type CustomerFilter = { q?: string; type?: "CUSTOMER" | "RETAILER"; active?: boolean };
+
+/** One page of customers and retailers. The previous page stays on screen while the next loads. */
+export function useCustomers(filter: CustomerFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.customers(filter, page),
+    queryFn: () => api.get("/api/v1/customers", { query: { ...filter, page, size: CUSTOMER_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
