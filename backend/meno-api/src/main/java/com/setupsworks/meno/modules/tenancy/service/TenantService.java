@@ -77,6 +77,12 @@ class TenantService implements TenantFacade {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<String> stateName(String code) {
+        return code == null ? Optional.empty() : states.findById(code).map(State::getName);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<String> displayName(UUID tenantId) {
         return tenants.findById(tenantId).map(Tenant::getName);
     }

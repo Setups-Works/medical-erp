@@ -47,7 +47,25 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
     detail: (id: string) => ["catalog", "detail", id] as const,
     history: (id: string) => ["catalog", "history", id] as const,
+    categories: ["catalog", "categories"] as const,
+    storage: ["catalog", "storage"] as const,
+    manufacturers: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "manufacturers", filter, page] as const,
+    units: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "units", filter, page] as const,
+    schedules: ["catalog", "drug-schedules"] as const,
+    brandOptions: ["catalog", "brand-options"] as const,
+    brands: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "brands", filter, page] as const,
+    saltOptions: ["catalog", "salt-options"] as const,
+    salts: (filter: Record<string, string | number | boolean | undefined>, page: number) => ["catalog", "salts", filter, page] as const,
+    compositions: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "compositions", filter, page] as const,
     formOptions: ["catalog", "form-options"] as const,
+  },
+
+  // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
+  party: {
+    all: ["party"] as const,
+    suppliers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "suppliers", filter, page] as const,
+    customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
+    supplier: (id: string) => ["party", "supplier", id] as const,
   },
 
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh

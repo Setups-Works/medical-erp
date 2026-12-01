@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ItemUpdateRequest, Paths } from "@meno/api-client";
+import type { NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -47,5 +47,221 @@ export function useUpdateItem() {
       if (item.id) qc.setQueryData(keys.catalog.detail(item.id), item);
       void qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] !== "detail" });
     },
+  });
+}
+
+// ---------------------------------------------------------------- categories and storage (CAT-06)
+
+/** Every category and therapeutic class (both kinds, active and inactive): the tree is small, so one call. */
+export const useCategories = () => useQuery({ queryKey: keys.catalog.categories, queryFn: () => api.get("/api/v1/item-categories") });
+
+export function useCreateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewCategoryRequest) => api.post("/api/v1/item-categories", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.categories }),
+  });
+}
+
+/** Rename or make active / inactive, under the group's version. */
+export function useUpdateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: CategoryUpdateRequest; version: number }) =>
+      api.put("/api/v1/item-categories/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.categories }),
+  });
+}
+
+export const useStorageConditions = () => useQuery({ queryKey: keys.catalog.storage, queryFn: () => api.get("/api/v1/storage-conditions") });
+
+export function useCreateStorageCondition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: StorageConditionRequest) => api.post("/api/v1/storage-conditions", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.storage }),
+  });
+}
+
+export function useUpdateStorageCondition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: StorageConditionRequest; version: number }) =>
+      api.put("/api/v1/storage-conditions/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.storage }),
+  });
+}
+
+// ---------------------------------------------------------------- salts and compositions (CAT-15)
+
+export const SALT_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: a search text and whether inactive ones show too (undefined = active only). */
+export type SaltFilter = { q?: string; active?: boolean };
+
+/** The units a strength can be given in (platform list). */
+export const useSaltOptions = () => useQuery({ queryKey: keys.catalog.saltOptions, queryFn: () => api.get("/api/v1/salts/options"), staleTime: 300_000 });
+
+export function useSalts(filter: SaltFilter, page: number, size = SALT_PAGE_SIZE) {
+  return useQuery({
+    queryKey: keys.catalog.salts({ ...filter, size }, page),
+    queryFn: () => api.get("/api/v1/salts", { query: { ...filter, page, size } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCompositions(filter: SaltFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.compositions(filter, page),
+    queryFn: () => api.get("/api/v1/compositions", { query: { ...filter, page, size: SALT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Salts, compositions and every picker list reload after any change here (a salt rename shows in compositions). */
+const SALT_PREFIXES = ["salts", "compositions"] as const;
+function useSaltInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => SALT_PREFIXES.includes(q.queryKey[1] as (typeof SALT_PREFIXES)[number]) });
+}
+
+export function useCreateSalt() {
+  const done = useSaltInvalidation();
+  return useMutation({ mutationFn: (body: NewSaltRequest) => api.post("/api/v1/salts", { body }), onSuccess: done });
+}
+
+export function useUpdateSalt() {
+  const done = useSaltInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: SaltUpdateRequest; version: number }) => api.put("/api/v1/salts/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
+export function useCreateComposition() {
+  const done = useSaltInvalidation();
+  return useMutation({ mutationFn: (body: NewCompositionRequest) => api.post("/api/v1/compositions", { body }), onSuccess: done });
+}
+
+export function useSetCompositionActive() {
+  const done = useSaltInvalidation();
+  return useMutation({
+    mutationFn: ({ id, active, version }: { id: string; active: boolean; version: number }) => api.put("/api/v1/compositions/{id}", { params: { id }, body: { active }, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- brands (CAT-16)
+
+export const BRAND_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: a search text, a company (manufacturer or marketer) and active / inactive. */
+export type BrandFilter = { q?: string; companyId?: string; active?: boolean };
+
+/** Every active manufacturer, for the brand form and the company filter. */
+export const useBrandOptions = () => useQuery({ queryKey: keys.catalog.brandOptions, queryFn: () => api.get("/api/v1/brands/options"), staleTime: 60_000 });
+
+export function useBrands(filter: BrandFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.brands(filter, page),
+    queryFn: () => api.get("/api/v1/brands", { query: { ...filter, page, size: BRAND_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateBrand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NewBrandRequest) => api.post("/api/v1/brands", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] === "brands" }),
+  });
+}
+
+export function useUpdateBrand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: BrandUpdateRequest; version: number }) => api.put("/api/v1/brands/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] === "brands" }),
+  });
+}
+
+// ---------------------------------------------------------------- manufacturers and marketers (CAT-16)
+
+export const MANUFACTURER_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them: a search text, makers or marketers only, active / inactive. */
+export type ManufacturerFilter = { q?: string; role?: "MANUFACTURER" | "MARKETER"; active?: boolean };
+
+export function useManufacturers(filter: ManufacturerFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.manufacturers(filter, page),
+    queryFn: () => api.get("/api/v1/manufacturers", { query: { ...filter, page, size: MANUFACTURER_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A company change also changes the pickers that list companies (brands, medicines), so everything in catalog reloads. */
+function useCompanyInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all });
+}
+
+export function useCreateManufacturer() {
+  const done = useCompanyInvalidation();
+  return useMutation({ mutationFn: (body: ManufacturerRequest) => api.post("/api/v1/manufacturers", { body }), onSuccess: done });
+}
+
+export function useUpdateManufacturer() {
+  const done = useCompanyInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: ManufacturerRequest; version: number }) => api.put("/api/v1/manufacturers/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- drug classification (CAT-03)
+
+/** Every drug schedule with what the pharmacy recorded for it (nothing is confirmed by default). */
+export const useDrugSchedules = () => useQuery({ queryKey: keys.catalog.schedules, queryFn: () => api.get("/api/v1/drug-schedules") });
+
+export function useUpdateDrugSchedule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, body, version }: { code: string; body: ScheduleRuleRequest; version: number }) => api.put("/api/v1/drug-schedules/{code}", { params: { code }, body, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.catalog.schedules }),
+  });
+}
+
+// ---------------------------------------------------------------- units (CAT-17)
+
+export const UNIT_PAGE_SIZE = 50;
+
+/** Filters as the screen holds them: a search text (code or name) and active / inactive. */
+export type UnitFilter = { q?: string; active?: boolean };
+
+export function useUnits(filter: UnitFilter, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.units(filter, page),
+    queryFn: () => api.get("/api/v1/units", { query: { ...filter, page, size: UNIT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Units feed other pickers (salt strengths, medicines), so everything in catalog reloads after a change. */
+function useUnitInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all });
+}
+
+export function useCreateUnit() {
+  const done = useUnitInvalidation();
+  return useMutation({ mutationFn: (body: NewUnitRequest) => api.post("/api/v1/units", { body }), onSuccess: done });
+}
+
+export function useUpdateUnit() {
+  const done = useUnitInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: UnitUpdateRequest; version: number }) => api.put("/api/v1/units/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
   });
 }

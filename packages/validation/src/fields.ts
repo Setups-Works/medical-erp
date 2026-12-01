@@ -42,7 +42,7 @@ export function checkGstin(value: string): GstinProblem | null {
 export const gstinStateCode = (gstin: string) => gstin.trim().slice(0, 2);
 export const panFromGstin = (gstin: string) => gstin.trim().toUpperCase().slice(2, 12);
 
-const GSTIN_MESSAGES: Record<GstinProblem, string> = {
+export const GSTIN_MESSAGES: Record<GstinProblem, string> = {
   PATTERN: "Enter the 15-character GSTIN, for example 33AAJCN0778N1ZZ.",
   PAN: "Characters 3–12 of a GSTIN must be a PAN.",
   CHECK_DIGIT: "This GSTIN has a typing mistake: the last character doesn't match.",

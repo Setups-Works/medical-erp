@@ -6,7 +6,7 @@
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
 
 ## Owns tables
-item, manufacturer, composition, item_composition, hsn, category, barcode, item_branch_setting, substitute_group, banned_drug
+item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
 CatalogFacade.findItem(id), search(q), itemSnapshot(id)
@@ -15,7 +15,7 @@ CatalogFacade.findItem(id), search(q), itemSnapshot(id)
 ItemChanged
 
 ## Allowed dependencies
-audit::api (records item / manufacturer changes); taxation::api, tenancy::api (planned)
+audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.isActiveState`, for a GSTIN's state code); taxation::api (planned)
 
 ## Built so far (P2, Medicine list, Hub BE #1044, 30-11-2026)
 - `V202611301000__catalog_item.sql`: `manufacturer` (tenant master, name unique per tenant ignoring case) and `item`
@@ -54,9 +54,113 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
 - Not built (the tables don't exist yet): stock by branch (inventory), batches (purchase), substitutes (CAT substitute
   master). The page says so; add their endpoints when those masters land.
 
+## Built so far (P2, Medicine categories, Hub BE #1050, 01-12-2026)
+- `V202612011400__catalog_category_storage.sql`: `item_category` (kind CATEGORY | THERAPEUTIC_CLASS, two levels enforced by a
+  composite foreign key) and `storage_condition` (optional min / max °C, cold-chain flag). RLS, version, audit columns.
+  No new permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
+- `GET|POST /api/v1/item-categories` and `PUT /api/v1/item-categories/{id}` (name, active; If-Match = version; the whole
+  tree comes back in one list, not paged); `GET|POST /api/v1/storage-conditions` and `PUT …/{id}` (whole set of values).
+  `CategoryService` / `StorageConditionService` + `CategoryStore` / `StorageConditionStore` (JDBC).
+- Rules (mine, from catalog rule 3 and the two-level tree of CAT-25): never deleted, only inactive; a name is unique under
+  its parent ignoring case; a sub-group needs an active top-level parent of the same kind; a parent can't become inactive
+  while it has active sub-groups, and a sub-group can't become active under an inactive parent. Unchanged save = no new
+  version, no audit entry. Audit entities ITEM_CATEGORY and STORAGE_CONDITION.
+- Not built: medicines pointing at a category / class / storage condition (Add medicine, CAT-25), what cold chain triggers
+  at goods receipt (purchase), moving a sub-group to another parent. No default groups or conditions are seeded: the
+  documented examples (2–8 °C, below 25 °C) are the pharmacy's to add until the BA confirms a default list.
+
+## Built so far (P2, Generic / salt master, Hub BE #1052, 01-12-2026)
+- `V202612011600__catalog_salt_composition.sql`: `salt`, `composition`, `composition_line` (see DATA_MODEL.md) and the platform
+  list `strength_unit` (codes and labels only). RLS, version, audit columns. No new permission: reading needs
+  `catalog.item.view`, changing needs `catalog.item.manage`.
+- `GET /api/v1/salts/options` (units), `GET|POST /api/v1/salts`, `PUT /api/v1/salts/{id}` (name, active; If-Match);
+  `GET|POST /api/v1/compositions`, `PUT /api/v1/compositions/{id}` (only `active`; If-Match). Lists are page envelopes with
+  `q` (salt name contains it, names starting with it first; compositions: has such a salt) and `active`.
+  `SaltService`, `CompositionService`, `SaltStore` (JDBC).
+- Rules (mine, from the feature text and catalog rule 3; Prakalya to confirm): a salt name is unique per tenant ignoring
+  case and extra spaces; a composition has 1 to 10 salts, each once, strength above zero with up to 3 decimals, a unit from
+  the list; the same set of salt + strength + unit is refused (409 CATALOG_COMPOSITION_EXISTS) in any line order; compositions
+  are never edited, only made inactive; a salt can't become inactive while an active composition uses it, can't join a new
+  composition while inactive, and a composition can't be made active while one of its salts is inactive. Audit entities
+  SALT and COMPOSITION; an unchanged save writes nothing.
+- Not built: medicines pointing at a composition (Add medicine, CAT-01 / CAT-25), generic substitutes by composition (CAT-09,
+  P4), salt-wise search with stock (MKT-02), importing salts from DrugDB (CAT-23). Salt synonyms and salt-class lists are
+  not part of this page. The unit list needs the BA's confirmation before it is final; it is data (`lookup_option`), so
+  changing it needs no code.
+
+## Built so far (P2, Brand master, Hub BE #1054, 01-12-2026) — Brand page only
+- `V202612011800__catalog_brand.sql`: `brand` (name, optional manufacturer and marketer from the `manufacturer` table, active)
+  and a `unique (id, tenant_id)` on `manufacturer` for the composite foreign keys. RLS, version, audit columns. No new
+  permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
+- `GET /api/v1/brands/options` (active manufacturers), `GET|POST /api/v1/brands`, `PUT /api/v1/brands/{id}` (whole set of values;
+  If-Match). The list is a page envelope: `q` (name contains it, names starting with it first), `companyId` (manufacturer OR
+  marketer), `active`. Each brand carries `itemCount`, the medicines whose brand text equals its name. `BrandService` + `BrandStore`.
+- Rules (mine, from catalog rule 3; Prakalya to confirm): a name is unique per tenant ignoring case and extra spaces; manufacturer and
+  marketer are optional, must be the tenant's own, and a company that is inactive can't be newly chosen (a brand keeps one it already
+  has); never deleted, only inactive. Audit entity BRAND with companies by name; an unchanged save writes nothing.
+- Not built: linking medicines to a brand (item.brand stays text). The Manufacturer master page (below) completes CAT-16.
+
+## Built so far (P2, Manufacturer master, Hub BE #1056, 01-12-2026)
+- `V202612011900__catalog_manufacturer_details.sql`: `manufacturer` gains the manufacturer / marketer flags (at least one), GSTIN
+  (unique per tenant), contact person, mobile, email, address (see DATA_MODEL.md). Needs `catalog.item.manage` (OW BM IM).
+- `GET|POST /api/v1/manufacturers`, `PUT /api/v1/manufacturers/{id}` (whole set of values; If-Match). The list is a page envelope: `q`
+  (name, GSTIN or contact person contains it, names starting with it first), `role` MANUFACTURER | MARKETER, `active`. Each company
+  carries `brandCount` (brands it makes or sells) and `itemCount` (medicines naming it as manufacturer). `ManufacturerService`,
+  `ManufacturerStore`; `catalog` now depends on `tenancy::api` (the GSTIN's state code).
+- Rules (mine, from the feature text; Prakalya to confirm): a name is unique per tenant ignoring case; at least one of manufacturer /
+  marketer; the GSTIN gets the shape, PAN (chars 3–12), check-character and state-code checks of GSTIN_FETCH.md §4 and belongs to one
+  company per tenant (fetching details from the GST portal is PTY-15, not here); phone is an Indian mobile number; email is stored
+  lower-case; never deleted, only inactive, and not while an active brand is made or sold by the company. The manufacturer / marketer
+  flags are descriptive for now: the Brand form still offers every active company in both lists. Audit entity MANUFACTURER; an unchanged
+  save writes nothing. Edit medicine still adds a company by name on the fly (a manufacturer with no details).
+- Not built: GSTIN fetch / verification from the GST portal (PTY-15, INT-17), landline numbers, a company's several contacts or
+  addresses, merging duplicate companies (CAT-11).
+
+## Built so far (P2, Drug classification, Hub BE #1058, 01-12-2026)
+- `V202612012000__catalog_schedule_rule.sql`: `schedule_rule` per tenant and platform drug schedule (Rx required, register required,
+  retention years, source) and the permission `catalog.schedule.manage` for OWNER and PHARMACIST (the page's roles OW PH; billing
+  operators and managers don't get it). RLS, version (1 on the first save), audit columns.
+- `GET /api/v1/drug-schedules` (the six platform schedules in list order, each with what was recorded, `itemCount` and the
+  tenant's `unclassifiedItemCount`; not paged) and `PUT /api/v1/drug-schedules/{code}` (whole set of values; If-Match = version, 0
+  while nothing is recorded). `ScheduleRuleService` + `ScheduleRuleStore`.
+- **No statutory value is shipped or hard-coded** (root AGENTS.md §9; RULES_TO_CONFIRM: schedule_rule ⚠). Every value starts as
+  "not confirmed yet"; the pharmacy records what its pharmacist confirmed and the source. Nothing blocks or changes a sale on these
+  values yet: enforcement at POS (F4 prescription check, H1 / X register, CMP-10) comes only after the BA confirms the rules in
+  COMPLIANCE.md. Open questions are on Hub task #1058 for @prakalya (field set, who owns the values, retention unit).
+- Rules (mine): retention is whole years 0–100 (a sanity bound, not a legal figure); an unchanged save writes no row, version or
+  audit entry; an unknown schedule is 404 CATALOG_SCHEDULE_NOT_FOUND. Audit entity SCHEDULE_RULE.
+- Not built: adding or renaming schedules (they are the platform list), per-state rules, the sale-time checks, the schedule
+  register (R-18), banning a schedule from sale (NDPS), a medicine's own schedule (Edit medicine already sets it).
+
+## Built so far (P2, Unit master, Hub BE #1060, 01-12-2026)
+- `V202612012100__catalog_unit.sql`: `unit` (code, name, `allows_decimal`, active; see DATA_MODEL.md) with `unique (id, tenant_id)` for
+  the future `unit_conversion` composite foreign keys. RLS, version, audit columns. No new permission: reading needs
+  `catalog.item.view`, changing needs `catalog.item.manage`. **No units are seeded**: tablet / strip / box / bottle / ml are the
+  pharmacy's to add until the BA confirms a default list (same stance as categories).
+- `GET /api/v1/units?q&active&page&size` (page envelope; q = code or name contains it, those starting with it first),
+  `POST /api/v1/units` (`{ code, name, allowsDecimal }`, 201 + ETag) and `PUT /api/v1/units/{id}` (whole set of values
+  `{ code, name, allowsDecimal, active }`; If-Match = version). `UnitService` + `UnitStore` (JDBC).
+- Rules (mine, Prakalya to confirm): the code is 1–10 letters or digits, trimmed and stored upper-case, unique per tenant in any case
+  (409 CATALOG_UNIT_CODE_TAKEN, checked before the name); the name is unique per tenant ignoring case and extra spaces (409
+  CATALOG_UNIT_NAME_TAKEN); both are checked first and caught from the unique indexes on a race; `allowsDecimal` = quantities in the
+  unit may have up to 3 decimals (qty numeric(14,3)), false = whole numbers only; never deleted, only inactive (no DELETE endpoint);
+  an unchanged save writes no version or audit entry. Audit entity UNIT with the changed values before / after.
+- Not built: box → strip → tablet conversions (`unit_conversion`, P4 page `/masters/units/conversions`), medicines pointing at a unit
+  (pack / loose unit on Add medicine), enforcing `allowsDecimal` on quantities (purchase / sales, once items carry a unit), blocking
+  deactivation of a unit in use (nothing uses one yet).
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
-CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409)
+CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
+CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID (400), CATALOG_CATEGORY_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND (404),
+CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEGORY_PARENT_INACTIVE, CATALOG_STORAGE_NAME_TAKEN (409), CATALOG_STORAGE_RANGE_INVALID (400),
+CATALOG_COMPOSITION_LINES_INVALID, CATALOG_COMPOSITION_DUPLICATE_SALT, CATALOG_COMPOSITION_UNIT_UNKNOWN,
+CATALOG_COMPOSITION_STRENGTH_INVALID, CATALOG_SALT_INACTIVE (400), CATALOG_SALT_NOT_FOUND, CATALOG_COMPOSITION_NOT_FOUND (404),
+CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409),
+CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
+CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
+CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

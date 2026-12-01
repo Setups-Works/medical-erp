@@ -17,7 +17,14 @@ public enum AuditEntity {
     SETTINGS("Settings"),
     ONBOARDING("Set-up"),
     ITEM("Medicine"),
-    MANUFACTURER("Manufacturer");
+    MANUFACTURER("Manufacturer"),
+    ITEM_CATEGORY("Medicine category"),
+    STORAGE_CONDITION("Storage condition"),
+    SALT("Salt"),
+    COMPOSITION("Composition"),
+    BRAND("Brand"),
+    SCHEDULE_RULE("Schedule rule"),
+    UNIT("Unit");
 
     private final String label;
 

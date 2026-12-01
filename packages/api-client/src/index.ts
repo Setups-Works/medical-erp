@@ -57,6 +57,49 @@ export type ItemListOptions = S["ItemListOptions"];
 export type ItemDetail = S["ItemDetail"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
+// categories, therapeutic classes and storage conditions (CAT-06)
+export type Category = S["Category"];
+export type NewCategoryRequest = S["NewCategoryRequest"];
+export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
+export type StorageCondition = S["StorageCondition"];
+export type StorageConditionRequest = S["StorageConditionRequest"];
+// drug classification (CAT-03)
+export type DrugSchedule = S["DrugSchedule"];
+export type DrugScheduleList = S["DrugScheduleList"];
+export type ScheduleRuleRequest = S["ScheduleRuleRequest"];
+// manufacturer / marketer master (CAT-16)
+export type Manufacturer = S["Manufacturer"];
+export type ManufacturerPage = S["ManufacturerPage"];
+export type ManufacturerRequest = S["ManufacturerRequest"];
+// brand master (CAT-16)
+export type Brand = S["Brand"];
+export type BrandPage = S["BrandPage"];
+export type BrandOptions = S["BrandOptions"];
+export type NewBrandRequest = S["NewBrandRequest"];
+export type BrandUpdateRequest = S["BrandUpdateRequest"];
+// generic / salt master and compositions (CAT-15)
+export type Salt = S["Salt"];
+export type SaltPage = S["SaltPage"];
+export type SaltOptions = S["SaltOptions"];
+export type NewSaltRequest = S["NewSaltRequest"];
+export type SaltUpdateRequest = S["SaltUpdateRequest"];
+export type Composition = S["Composition"];
+export type CompositionLine = S["CompositionLine"];
+export type CompositionPage = S["CompositionPage"];
+export type NewCompositionRequest = S["NewCompositionRequest"];
+export type CompositionLineRequest = S["CompositionLineRequest"];
+// unit master (CAT-17)
+export type Unit = S["Unit"];
+export type UnitPage = S["UnitPage"];
+export type NewUnitRequest = S["NewUnitRequest"];
+export type UnitUpdateRequest = S["UnitUpdateRequest"];
+// suppliers (PTY-01)
+export type Supplier = S["SupplierSummary"];
+export type SupplierDetail = S["SupplierDetail"];
+export type SupplierPage = S["SupplierPage"];
+// customers and retailers (PTY-02, PTY-03)
+export type Customer = S["CustomerSummary"];
+export type CustomerPage = S["CustomerPage"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];

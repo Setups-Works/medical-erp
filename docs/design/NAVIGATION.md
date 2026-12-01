@@ -39,14 +39,14 @@ Rules:
 | Inventory | Reorder Management | /inventory/reorder | B | CAT-08, PUR-11, MKT-01 |  |  |  |
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  |  |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
-| Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  |  |
-| Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  |  |
-| Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  |  |
-| Masters | Categories | /masters/categories | B | CAT-06 | Inventory masters |  |  |
-| Masters | Drug Schedules | /masters/schedules | B | CAT-03 | Inventory masters |  |  |
-| Masters | Units & Taxes | /masters/units | B | CAT-17, CAT-02, GST-01 | Inventory masters |  |  |
-| Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` |  |
-| Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` |  |
+| Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  | `catalog.item.view` |
+| Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
+| Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
+| Masters | Categories | /masters/categories | B | CAT-06 | Inventory masters |  | `catalog.item.manage` |
+| Masters | Drug Schedules | /masters/schedules | B | CAT-03 | Inventory masters |  | `catalog.schedule.manage` |
+| Masters | Units & Taxes | /masters/units | B | CAT-17, CAT-02, GST-01 | Inventory masters |  | `catalog.item.manage` |
+| Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` | `party.supplier.view` |
+| Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` | `party.customer.view` |
 | Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  |  |
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` |  |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  |  |

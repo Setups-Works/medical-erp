@@ -391,17 +391,19 @@ type MockItem = ReturnType<typeof buildItems>[number];
 // Edits live in memory for the dev session (a reload starts from the synthetic list again).
 let itemState: MockItem[] | null = null;
 const mockItems = () => (itemState ??= buildItems());
-const extraMakers: { id: string; name: string }[] = [];
+type MockCompany = { id: string; name: string; manufacturer: boolean; marketer: boolean; gstin?: string; contactPerson?: string; phone?: string; email?: string; address?: string; active: boolean; updatedAt: string; version: number };
+// The manufacturer master of the dev session: the two synthetic makers plus any added on the fly or on the Manufacturers page.
+const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
 type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
 const itemHistory = new Map<string, MockHistory[]>();
-const allMakers = () => [...MOCK_MAKERS, ...extraMakers];
+const allMakers = () => mockCompanies.filter((c) => c.active);
 const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
 const itemHandlers = [
   http.get(
     `${API}/items/options`,
     withAuth(({ user }) =>
       permissionsOf(user).includes("catalog.item.view")
-        ? HttpResponse.json({ manufacturers: MOCK_MAKERS, dosageForms: [...new Set(MOCK_ITEMS.map((i) => i[3]))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        ? HttpResponse.json({ manufacturers: allMakers().map(({ id, name }) => ({ id, name })), dosageForms: [...new Set(MOCK_ITEMS.map((i) => i[3]))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
         : denied(),
     ),
   ),
@@ -433,7 +435,7 @@ const itemHandlers = [
     `${API}/items/form-options`,
     withAuth(({ user }) =>
       permissionsOf(user).includes("catalog.item.manage")
-        ? HttpResponse.json({ manufacturers: allMakers(), dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
+        ? HttpResponse.json({ manufacturers: allMakers().map(({ id, name }) => ({ id, name })), dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(), schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })) })
         : denied(),
     ),
   ),
@@ -473,8 +475,8 @@ const itemHandlers = [
       const makerName = str(b.manufacturerName);
       let maker = makerName ? allMakers().find((m) => m.name.toLowerCase() === makerName.toLowerCase()) : undefined;
       if (makerName && !maker) {
-        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + extraMakers.length).padStart(12, "0")}`, name: makerName };
-        extraMakers.push(maker);
+        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + mockCompanies.length).padStart(12, "0")}`, name: makerName, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 };
+        mockCompanies.push(maker);
       }
       const before: Record<string, unknown> = { name: item.name, schedule: item.schedule, rxRequired: item.rxRequired, manufacturer: item.manufacturerName, hsnCode: item.hsnCode, active: item.active };
       Object.assign(item, {
@@ -514,6 +516,572 @@ const itemHandlers = [
         itemHistory.set(item.id, [entry, ...(itemHistory.get(item.id) ?? [])]);
       }
       return HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } });
+    }),
+  ),
+];
+
+// ---- categories, therapeutic classes and storage conditions (CAT-06), in memory for the dev session
+type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; updatedAt: string; version: number };
+type MockStorage = { id: string; name: string; minTempC?: number; maxTempC?: number; coldChain: boolean; active: boolean; updatedAt: string; version: number };
+const mockGroups: MockGroup[] = [];
+const mockStorage: MockStorage[] = [];
+const canManageItems = (u: MockUser) => permissionsOf(u).includes("catalog.item.manage");
+const orderedGroups = () => {
+  const top = mockGroups.filter((g) => !g.parentId).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  return top.flatMap((g) => [g, ...mockGroups.filter((c) => c.parentId === g.id).sort((a, b) => a.name.localeCompare(b.name))]);
+};
+const groupNameTaken = (kind: string, parentId: string | undefined, name: string, exceptId?: string) =>
+  mockGroups.some((g) => g.id !== exceptId && g.kind === kind && g.parentId === parentId && g.name.toLowerCase() === name.toLowerCase());
+const categoryHandlers = [
+  http.get(
+    `${API}/item-categories`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const kind = p.get("kind");
+      if (kind && kind !== "CATEGORY" && kind !== "THERAPEUTIC_CLASS") return invalid("CATALOG_CATEGORY_KIND_UNKNOWN", "Choose category or therapeutic class.");
+      const active = p.get("active");
+      return HttpResponse.json(orderedGroups().filter((g) => (!kind || g.kind === kind) && (active == null || g.active === (active === "true"))));
+    }),
+  ),
+  http.post(
+    `${API}/item-categories`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const kind = String(b.kind ?? "");
+      const name = str(b.name);
+      if (kind !== "CATEGORY" && kind !== "THERAPEUTIC_CLASS") return invalid("COMMON_VALIDATION_FAILED", "Choose category or therapeutic class.");
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      const parentId = str(b.parentId);
+      const parent = parentId ? mockGroups.find((g) => g.id === parentId) : undefined;
+      if (parentId && !parent) return problem(404, "CATALOG_CATEGORY_NOT_FOUND", "This group doesn't exist.");
+      if (parent && (parent.kind !== kind || parent.parentId || !parent.active)) return invalid("CATALOG_CATEGORY_PARENT_INVALID", "Pick an active top-level group of the same kind as the parent.");
+      if (groupNameTaken(kind, parentId, name)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
+      const group: MockGroup = { id: newId(), kind, parentId, parentName: parent?.name, name, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockGroups.push(group);
+      return HttpResponse.json(group, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/item-categories/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const group = mockGroups.find((g) => g.id === params.id);
+      if (!group) return problem(404, "CATALOG_CATEGORY_NOT_FOUND", "This group doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== group.version) return conflict();
+      const b = await body(request);
+      const name = str(b.name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      const active = b.active !== false;
+      if (name === group.name && active === group.active) return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
+      if (name !== group.name && groupNameTaken(group.kind, group.parentId, name, group.id)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
+      if (!active && !group.parentId && mockGroups.some((g) => g.parentId === group.id && g.active)) return problem(409, "CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN", "Make its sub-groups inactive first.");
+      if (active && !group.active && group.parentId && !mockGroups.find((g) => g.id === group.parentId)?.active) return problem(409, "CATALOG_CATEGORY_PARENT_INACTIVE", "Make its parent group active first.");
+      Object.assign(group, { name, active, updatedAt: new Date().toISOString(), version: group.version + 1 });
+      mockGroups.filter((g) => g.parentId === group.id).forEach((g) => (g.parentName = name));
+      return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/storage-conditions`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const active = new URL(request.url).searchParams.get("active");
+      return HttpResponse.json([...mockStorage].filter((c) => active == null || c.active === (active === "true")).sort((a, b) => a.name.localeCompare(b.name)));
+    }),
+  ),
+  http.post(
+    `${API}/storage-conditions`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const checked = checkStorage(b, undefined);
+      if (checked instanceof Response) return checked;
+      const row: MockStorage = { id: newId(), ...checked, updatedAt: new Date().toISOString(), version: 0 };
+      mockStorage.push(row);
+      return HttpResponse.json(row, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/storage-conditions/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const row = mockStorage.find((c) => c.id === params.id);
+      if (!row) return problem(404, "CATALOG_STORAGE_NOT_FOUND", "This storage condition doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkStorage(await body(request), row.id);
+      if (checked instanceof Response) return checked;
+      Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+function checkStorage(b: Json, exceptId: string | undefined) {
+  const name = str(b.name);
+  if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+  const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+  const minTempC = num(b.minTempC);
+  const maxTempC = num(b.maxTempC);
+  if (minTempC != null && maxTempC != null && minTempC > maxTempC) return invalid("CATALOG_STORAGE_RANGE_INVALID", "The lowest temperature can't be above the highest.");
+  if (mockStorage.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())) return problem(409, "CATALOG_STORAGE_NAME_TAKEN", "A storage condition with this name already exists.");
+  return { name, minTempC, maxTempC, coldChain: b.coldChain === true, active: b.active !== false };
+}
+
+// ---- generic / salt master and compositions (CAT-15), in memory for the dev session
+type MockSalt = { id: string; name: string; active: boolean; updatedAt: string; version: number };
+type MockLine = { saltId: string; strength: number; unit: string };
+type MockComposition = { id: string; lines: MockLine[]; active: boolean; updatedAt: string; version: number };
+const MOCK_UNITS: [string, string][] = [["MG", "mg"], ["MCG", "mcg"], ["G", "g"], ["ML", "ml"], ["IU", "IU"], ["PCT", "%"], ["MG_ML", "mg/ml"]];
+const mockSalts: MockSalt[] = [];
+const mockCompositions: MockComposition[] = [];
+const canViewItems = (u: MockUser) => permissionsOf(u).includes("catalog.item.view");
+const tidyName = (v: string) => v.trim().replace(/\s+/g, " ");
+const saltName = (id: string) => mockSalts.find((x) => x.id === id)?.name ?? "";
+const compositionKey = (lines: MockLine[]) =>
+  [...lines].sort((a, b) => a.saltId.localeCompare(b.saltId)).map((l) => `${l.saltId}:${l.strength}:${l.unit}`).join("|");
+const compositionView = (c: MockComposition) => {
+  const lines = [...c.lines]
+    .sort((a, b) => saltName(a.saltId).toLowerCase().localeCompare(saltName(b.saltId).toLowerCase()))
+    .map((l) => ({ saltId: l.saltId, saltName: saltName(l.saltId), strength: String(l.strength), unit: l.unit, unitLabel: MOCK_UNITS.find(([u]) => u === l.unit)?.[1] ?? l.unit }));
+  return { id: c.id, name: lines.map((l) => `${l.saltName} ${l.strength} ${l.unitLabel}`).join(" + "), lines, active: c.active, updatedAt: c.updatedAt, version: c.version };
+};
+const pageOf = <T,>(all: T[], p: URLSearchParams) => {
+  const page = Number(p.get("page") ?? 0);
+  const size = Number(p.get("size") ?? 50);
+  return { items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) };
+};
+const saltHandlers = [
+  http.get(`${API}/salts/options`, withAuth(({ user }) => (canViewItems(user) ? HttpResponse.json({ units: MOCK_UNITS.map(([code, label]) => ({ code, label })) }) : denied()))),
+  http.get(
+    `${API}/salts`,
+    withAuth(({ user, request }) => {
+      if (!canViewItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = mockSalts
+        .filter((x) => (!q || x.name.toLowerCase().includes(q)) && (active == null || x.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/salts`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const name = str((await body(request)).name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the salt name.");
+      if (mockSalts.some((x) => x.name.toLowerCase() === tidyName(name).toLowerCase())) return problem(409, "CATALOG_SALT_NAME_TAKEN", "This salt is already in the list.");
+      const salt: MockSalt = { id: newId(), name: tidyName(name), active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockSalts.push(salt);
+      return HttpResponse.json(salt, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/salts/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const salt = mockSalts.find((x) => x.id === params.id);
+      if (!salt) return problem(404, "CATALOG_SALT_NOT_FOUND", "This salt doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== salt.version) return conflict();
+      const b = await body(request);
+      const raw = str(b.name);
+      if (!raw) return invalid("COMMON_VALIDATION_FAILED", "Enter the salt name.");
+      const name = tidyName(raw);
+      const active = b.active !== false;
+      if (name === salt.name && active === salt.active) return HttpResponse.json(salt, { headers: { ETag: `"${salt.version}"` } });
+      if (name !== salt.name && mockSalts.some((x) => x.id !== salt.id && x.name.toLowerCase() === name.toLowerCase())) return problem(409, "CATALOG_SALT_NAME_TAKEN", "This salt is already in the list.");
+      if (!active && salt.active && mockCompositions.some((c) => c.active && c.lines.some((l) => l.saltId === salt.id))) return problem(409, "CATALOG_SALT_IN_ACTIVE_COMPOSITION", "An active composition uses this salt. Make that composition inactive first.");
+      Object.assign(salt, { name, active, updatedAt: new Date().toISOString(), version: salt.version + 1 });
+      return HttpResponse.json(salt, { headers: { ETag: `"${salt.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/compositions`,
+    withAuth(({ user, request }) => {
+      if (!canViewItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = [...mockCompositions]
+        .reverse()
+        .filter((c) => (!q || c.lines.some((l) => saltName(l.saltId).toLowerCase().includes(q))) && (active == null || c.active === (active === "true")))
+        .map(compositionView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/compositions`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const raw = Array.isArray(b.lines) ? (b.lines as Json[]) : [];
+      if (raw.length < 1 || raw.length > 10) return invalid("CATALOG_COMPOSITION_LINES_INVALID", "Add between 1 and 10 salts.");
+      const lines: MockLine[] = [];
+      for (const l of raw) {
+        const saltId = String(l.saltId ?? "");
+        const unit = String(l.unit ?? "").toUpperCase();
+        const strength = Number(l.strength);
+        if (lines.some((x) => x.saltId === saltId)) return invalid("CATALOG_COMPOSITION_DUPLICATE_SALT", "Each salt can appear once. Remove the repeated salt.");
+        if (!MOCK_UNITS.some(([u]) => u === unit)) return invalid("CATALOG_COMPOSITION_UNIT_UNKNOWN", "Choose a unit from the list.");
+        if (!(strength > 0)) return invalid("CATALOG_COMPOSITION_STRENGTH_INVALID", "Strength must be more than zero.");
+        const salt = mockSalts.find((x) => x.id === saltId);
+        if (!salt) return problem(404, "CATALOG_SALT_NOT_FOUND", "This salt doesn't exist.");
+        if (!salt.active) return invalid("CATALOG_SALT_INACTIVE", `${salt.name} is inactive. Make it active or remove it.`);
+        lines.push({ saltId, strength, unit });
+      }
+      if (mockCompositions.some((c) => compositionKey(c.lines) === compositionKey(lines))) return problem(409, "CATALOG_COMPOSITION_EXISTS", "This composition is already in the list.");
+      const row: MockComposition = { id: newId(), lines, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockCompositions.push(row);
+      return HttpResponse.json(compositionView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/compositions/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const row = mockCompositions.find((c) => c.id === params.id);
+      if (!row) return problem(404, "CATALOG_COMPOSITION_NOT_FOUND", "This composition doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const active = (await body(request)).active !== false;
+      if (active === row.active) return HttpResponse.json(compositionView(row), { headers: { ETag: `"${row.version}"` } });
+      if (active && row.lines.some((l) => !mockSalts.find((x) => x.id === l.saltId)?.active)) return problem(409, "CATALOG_COMPOSITION_SALT_INACTIVE", "One of its salts is inactive. Make that salt active first.");
+      Object.assign(row, { active, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(compositionView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
+// ---- brand master (CAT-16), in memory for the dev session; companies are the manufacturers of the Edit medicine mocks
+type MockBrand = { id: string; name: string; manufacturerId?: string; marketerId?: string; active: boolean; updatedAt: string; version: number };
+const mockBrands: MockBrand[] = [];
+const makerName = (id?: string) => (id ? allMakers().find((m) => m.id === id)?.name : undefined);
+const brandView = (b: MockBrand) => ({
+  ...b,
+  manufacturerName: makerName(b.manufacturerId),
+  marketerName: makerName(b.marketerId),
+  itemCount: mockItems().filter((i) => (i.brand ?? "").trim().replace(/\s+/g, " ").toLowerCase() === b.name.toLowerCase()).length,
+});
+const brandNameTaken = (name: string, exceptId?: string) => mockBrands.some((b) => b.id !== exceptId && b.name.toLowerCase() === name.toLowerCase());
+/** A company id must be one of the tenant's manufacturers (404 otherwise); a newly chosen one can't be inactive (the mocks have none). */
+const unknownCompany = (id?: string) => (id && !makerName(id) ? problem(404, "CATALOG_MANUFACTURER_NOT_FOUND", "This manufacturer doesn't exist.") : null);
+const brandHandlers = [
+  http.get(`${API}/brands/options`, withAuth(({ user }) => (canManageItems(user) ? HttpResponse.json({ manufacturers: allMakers().map((m) => ({ id: m.id, name: m.name })) }) : denied()))),
+  http.get(
+    `${API}/brands`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+      const companyId = p.get("companyId");
+      const active = p.get("active");
+      const all = mockBrands
+        .filter((b) => (!q || b.name.toLowerCase().includes(q)) && (!companyId || b.manufacturerId === companyId || b.marketerId === companyId) && (active == null || b.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map(brandView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/brands`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const raw = str(b.name);
+      if (!raw) return invalid("COMMON_VALIDATION_FAILED", "Enter the brand name.");
+      const name = tidyName(raw);
+      if (brandNameTaken(name)) return problem(409, "CATALOG_BRAND_NAME_TAKEN", "This brand is already in the list.");
+      const manufacturerId = str(b.manufacturerId);
+      const marketerId = str(b.marketerId);
+      const missing = unknownCompany(manufacturerId) ?? unknownCompany(marketerId);
+      if (missing) return missing;
+      const brand: MockBrand = { id: newId(), name, manufacturerId, marketerId, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockBrands.push(brand);
+      return HttpResponse.json(brandView(brand), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/brands/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const brand = mockBrands.find((b) => b.id === params.id);
+      if (!brand) return problem(404, "CATALOG_BRAND_NOT_FOUND", "This brand doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== brand.version) return conflict();
+      const b = await body(request);
+      const raw = str(b.name);
+      if (!raw) return invalid("COMMON_VALIDATION_FAILED", "Enter the brand name.");
+      const name = tidyName(raw);
+      const next = { name, manufacturerId: str(b.manufacturerId), marketerId: str(b.marketerId), active: b.active !== false };
+      if (JSON.stringify(next) === JSON.stringify({ name: brand.name, manufacturerId: brand.manufacturerId, marketerId: brand.marketerId, active: brand.active })) return HttpResponse.json(brandView(brand), { headers: { ETag: `"${brand.version}"` } });
+      if (name !== brand.name && brandNameTaken(name, brand.id)) return problem(409, "CATALOG_BRAND_NAME_TAKEN", "This brand is already in the list.");
+      const missing = unknownCompany(next.manufacturerId) ?? unknownCompany(next.marketerId);
+      if (missing) return missing;
+      Object.assign(brand, next, { updatedAt: new Date().toISOString(), version: brand.version + 1 });
+      return HttpResponse.json(brandView(brand), { headers: { ETag: `"${brand.version}"` } });
+    }),
+  ),
+];
+
+// ---- manufacturer / marketer master (CAT-16) on the same in-memory companies the brand and medicine mocks use
+const mockStates = new Set(["27", "29", "32", "33", "36"]);
+const GSTIN_FORMAT = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const BASE36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function gstinCheckOk(g: string) {
+  let sum = 0;
+  for (let i = 0; i < 14; i += 1) {
+    const product = BASE36.indexOf(g[i]!) * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  return BASE36[(36 - (sum % 36)) % 36] === g[14];
+}
+const companyView = (c: MockCompany) => ({
+  ...c,
+  brandCount: mockBrands.filter((b) => b.manufacturerId === c.id || b.marketerId === c.id).length,
+  itemCount: mockItems().filter((i) => i.manufacturerId === c.id).length,
+});
+/** The values to store, or the Problem answer, following ManufacturerService. */
+function checkCompany(b: Json, exceptId?: string) {
+  const name = str(b.name)?.replace(/\s+/g, " ");
+  if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the company name.");
+  const manufacturer = b.manufacturer === true;
+  const marketer = b.marketer === true;
+  if (!manufacturer && !marketer) return invalid("CATALOG_COMPANY_ROLE_REQUIRED", "Choose whether it makes medicines, sells them, or both.");
+  if (mockCompanies.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())) return problem(409, "CATALOG_MANUFACTURER_NAME_TAKEN", "A company with this name already exists.");
+  const gstin = str(b.gstin)?.toUpperCase();
+  if (gstin) {
+    if (!GSTIN_FORMAT.test(gstin)) return invalid("CATALOG_GSTIN_INVALID", "Enter the 15-character GSTIN, for example 33AAJCN0778N1ZZ.");
+    if (!gstinCheckOk(gstin)) return invalid("CATALOG_GSTIN_INVALID", "This GSTIN has a typing mistake: the last character doesn't match.");
+    if (!mockStates.has(gstin.slice(0, 2))) return invalid("CATALOG_GSTIN_STATE_UNKNOWN", "The first two digits of this GSTIN are not a GST state code.");
+    if (mockCompanies.some((c) => c.id !== exceptId && c.gstin === gstin)) return problem(409, "CATALOG_GSTIN_TAKEN", "Another company already has this GSTIN.");
+  }
+  return { name, manufacturer, marketer, gstin, contactPerson: str(b.contactPerson), phone: str(b.phone), email: str(b.email)?.toLowerCase(), address: str(b.address), active: b.active !== false };
+}
+const manufacturerHandlers = [
+  http.get(
+    `${API}/manufacturers`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const role = p.get("role");
+      const active = p.get("active");
+      if (role && role !== "MANUFACTURER" && role !== "MARKETER") return invalid("COMMON_VALIDATION_FAILED", "Choose manufacturer or marketer.");
+      const all = [...mockCompanies]
+        .filter(
+          (c) =>
+            (!q || `${c.name} ${c.gstin ?? ""} ${c.contactPerson ?? ""}`.toLowerCase().includes(q)) &&
+            (role !== "MANUFACTURER" || c.manufacturer) &&
+            (role !== "MARKETER" || c.marketer) &&
+            (active == null || c.active === (active === "true")),
+        )
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map(companyView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/manufacturers`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const checked = checkCompany(await body(request));
+      if (checked instanceof Response) return checked;
+      const company: MockCompany = { id: newId(), ...checked, updatedAt: new Date().toISOString(), version: 0 };
+      mockCompanies.push(company);
+      return HttpResponse.json(companyView(company), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/manufacturers/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const company = mockCompanies.find((c) => c.id === params.id);
+      if (!company) return problem(404, "CATALOG_MANUFACTURER_NOT_FOUND", "This company doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== company.version) return conflict();
+      const checked = checkCompany(await body(request), company.id);
+      if (checked instanceof Response) return checked;
+      const same = (Object.keys(checked) as (keyof typeof checked)[]).every((k) => checked[k] === company[k]);
+      if (same) return HttpResponse.json(companyView(company), { headers: { ETag: `"${company.version}"` } });
+      if (company.active && !checked.active && mockBrands.some((b) => b.active && (b.manufacturerId === company.id || b.marketerId === company.id))) return problem(409, "CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS", "Active brands are made or sold by this company. Make those brands inactive first.");
+      Object.assign(company, checked, { updatedAt: new Date().toISOString(), version: company.version + 1 });
+      return HttpResponse.json(companyView(company), { headers: { ETag: `"${company.version}"` } });
+    }),
+  ),
+];
+
+// ---- drug classification (CAT-03): the platform schedules, nothing confirmed by default (MENO ships no statutory values)
+const canManageSchedules = (u: MockUser) => permissionsOf(u).includes("catalog.schedule.manage");
+type MockRule = { rxRequired?: boolean; registerRequired?: boolean; retentionYears?: number; source?: string; updatedAt: string; version: number };
+const mockRules = new Map<string, MockRule>();
+const scheduleView = (code: string, label: string) => {
+  const r = mockRules.get(code);
+  return { code, label, ...(r ?? { version: 0 }), itemCount: mockItems().filter((i) => i.schedule === code).length };
+};
+const scheduleHandlers = [
+  http.get(
+    `${API}/drug-schedules`,
+    withAuth(({ user }) => {
+      if (!canManageSchedules(user)) return denied();
+      return HttpResponse.json({ items: MOCK_SCHEDULES.map(([code, label]) => scheduleView(code, label)), unclassifiedItemCount: mockItems().filter((i) => !i.schedule).length });
+    }),
+  ),
+  http.put(
+    `${API}/drug-schedules/:code`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageSchedules(user)) return denied();
+      const code = String(params.code).toUpperCase();
+      const known = MOCK_SCHEDULES.find(([c]) => c === code);
+      if (!known) return problem(404, "CATALOG_SCHEDULE_NOT_FOUND", "This drug schedule doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const current = mockRules.get(code);
+      if (ifMatchOf(request) !== (current?.version ?? 0)) return conflict();
+      const b = await body(request);
+      const years = typeof b.retentionYears === "number" ? b.retentionYears : undefined;
+      if (years != null && (years < 0 || years > 100 || !Number.isInteger(years))) return invalid("COMMON_VALIDATION_FAILED", "Use 0 to 100 years.");
+      const next = { rxRequired: typeof b.rxRequired === "boolean" ? b.rxRequired : undefined, registerRequired: typeof b.registerRequired === "boolean" ? b.registerRequired : undefined, retentionYears: years, source: str(b.source) };
+      const same = (Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === current?.[k]);
+      if (same) return HttpResponse.json(scheduleView(code, known[1]), { headers: { ETag: `"${current?.version ?? 0}"` } });
+      mockRules.set(code, { ...next, updatedAt: new Date().toISOString(), version: (current?.version ?? 0) + 1 });
+      return HttpResponse.json(scheduleView(code, known[1]), { headers: { ETag: `"${mockRules.get(code)!.version}"` } });
+    }),
+  ),
+];
+
+// ---- unit master (CAT-17): the pharmacy's own units, none pre-loaded in the real API (these are synthetic examples)
+type MockUnit = { id: string; code: string; name: string; allowsDecimal: boolean; active: boolean; updatedAt: string; version: number };
+const mockUnitList: MockUnit[] = (
+  [
+    ["TAB", "Tablet", false],
+    ["STRIP", "Strip", false],
+    ["BOX", "Box", false],
+    ["BTL", "Bottle", false],
+    ["ML", "Millilitre", true],
+  ] as const
+).map(([code, name, allowsDecimal]) => ({ id: newId(), code, name, allowsDecimal, active: true, updatedAt: new Date().toISOString(), version: 0 }));
+/** The values to store, or the Problem answer, following UnitService. */
+function checkUnit(b: Json, exceptId?: string) {
+  const code = str(b.code)?.toUpperCase();
+  const name = str(b.name)?.replace(/\s+/g, " ");
+  if (!code || !/^[A-Z0-9]{1,10}$/.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use 1 to 10 letters or digits.");
+  if (!name || name.length > 200) return invalid("COMMON_VALIDATION_FAILED", "Enter the unit name.");
+  if (mockUnitList.some((u) => u.id !== exceptId && u.code === code)) return problem(409, "CATALOG_UNIT_CODE_TAKEN", "A unit with this code already exists.");
+  const squash = (v: string) => v.replace(/\s+/g, "").toLowerCase();
+  if (mockUnitList.some((u) => u.id !== exceptId && squash(u.name) === squash(name))) return problem(409, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
+  return { code, name, allowsDecimal: b.allowsDecimal === true, active: b.active !== false };
+}
+// ---- customer list (PTY-02 / PTY-03): read-only until Add customer (P6); clearly synthetic, not real GSTINs
+type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+const MOCK_CUSTOMERS: MockCustomer[] = [
+  { id: "00000000-0000-4000-8000-000000000b01", type: "CUSTOMER", code: "CUS-001", name: "Sample Walk-in Customer", stateCode: "33", phone: "+919700000001", active: true },
+  { id: "00000000-0000-4000-8000-000000000b02", type: "CUSTOMER", code: "CUS-002", name: "Demo Regular Customer", stateCode: "33", phone: "+919700000002", active: true },
+  { id: "00000000-0000-4000-8000-000000000b03", type: "RETAILER", code: "RET-001", name: "Example Medicals", gstin: "33FFFFF5555F1Z5", stateCode: "33", phone: "+919700000003", creditDays: 30, active: true },
+  { id: "00000000-0000-4000-8000-000000000b04", type: "RETAILER", code: "RET-002", name: "Test Pharmacy Stores", gstin: "29GGGGG6666G1Z5", stateCode: "29", creditDays: 1, active: true },
+  { id: "00000000-0000-4000-8000-000000000b05", type: "RETAILER", name: "Placeholder Chemists", stateCode: "32", phone: "+919700000005", creditDays: 15, active: true },
+  { id: "00000000-0000-4000-8000-000000000b06", type: "CUSTOMER", code: "CUS-006", name: "Closed Sample Customer", stateCode: "36", phone: "+919700000006", active: false },
+];
+const customerHandlers = [
+  http.get(
+    `${API}/customers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.customer.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PARTY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const type = p.get("type")?.toUpperCase() ?? null;
+      if (type && type !== "CUSTOMER" && type !== "RETAILER") return invalid("PARTY_TYPE_INVALID", "Choose customers or retailers.");
+      const active = p.get("active");
+      const all = MOCK_CUSTOMERS.filter((c) => (!q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q)) && (!type || c.type === type) && (active == null || c.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map((c) => ({ ...c, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+];
+// ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
+type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
+const MOCK_SUPPLIERS: MockSupplier[] = [
+  { id: "00000000-0000-4000-8000-000000000a01", code: "SUP-001", name: "Sample Distributors", gstin: "33AAAAA0000A1Z5", stateCode: "33", phone: "+919800000001", creditDays: 30, active: true },
+  { id: "00000000-0000-4000-8000-000000000a02", code: "SUP-002", name: "Demo Pharma Traders", gstin: "33BBBBB1111B1Z5", stateCode: "33", phone: "+919800000002", creditDays: 15, active: true },
+  { id: "00000000-0000-4000-8000-000000000a03", code: "SUP-003", name: "Example Wholesale Medicals", gstin: "29CCCCC2222C1Z5", stateCode: "29", phone: "+919800000003", creditDays: 45, active: true },
+  { id: "00000000-0000-4000-8000-000000000a04", name: "Test Healthcare Agencies", stateCode: "32", phone: "+919800000004", active: true },
+  { id: "00000000-0000-4000-8000-000000000a05", code: "SUP-005", name: "Placeholder Drug House", gstin: "27DDDDD3333D1Z5", stateCode: "27", creditDays: 1, active: true },
+  { id: "00000000-0000-4000-8000-000000000a06", code: "SUP-006", name: "Closed Sample Agency", gstin: "36EEEEE4444E1Z5", stateCode: "36", phone: "+919800000006", creditDays: 0, active: false },
+];
+const MOCK_STATE_NAMES: Record<string, string> = { "27": "Maharashtra", "29": "Karnataka", "32": "Kerala", "33": "Tamil Nadu", "36": "Telangana" };
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const supplierHandlers = [
+  http.get(
+    `${API}/suppliers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.supplier.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PARTY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const active = p.get("active");
+      const all = MOCK_SUPPLIERS.filter((s) => (!q || `${s.name} ${s.code ?? ""} ${s.gstin ?? ""} ${s.phone ?? ""}`.toLowerCase().includes(q)) && (active == null || s.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map((s) => ({ ...s, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/suppliers/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.supplier.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const s = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
+    }),
+  ),
+];
+const unitHandlers = [
+  http.get(
+    `${API}/units`,
+    withAuth(({ user, request }) => {
+      if (!canViewItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = [...mockUnitList]
+        .filter((u) => (!q || `${u.code} ${u.name}`.toLowerCase().includes(q)) && (active == null || u.active === (active === "true")))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/units`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const checked = checkUnit(await body(request));
+      if (checked instanceof Response) return checked;
+      const unit: MockUnit = { id: newId(), ...checked, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockUnitList.push(unit);
+      return HttpResponse.json(unit, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/units/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const unit = mockUnitList.find((u) => u.id === params.id);
+      if (!unit) return problem(404, "CATALOG_UNIT_NOT_FOUND", "This unit doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== unit.version) return conflict();
+      const checked = checkUnit(await body(request), unit.id);
+      if (checked instanceof Response) return checked;
+      const same = (Object.keys(checked) as (keyof typeof checked)[]).every((k) => checked[k] === unit[k]);
+      if (same) return HttpResponse.json(unit, { headers: { ETag: `"${unit.version}"` } });
+      Object.assign(unit, checked, { updatedAt: new Date().toISOString(), version: unit.version + 1 });
+      return HttpResponse.json(unit, { headers: { ETag: `"${unit.version}"` } });
     }),
   ),
 ];
@@ -984,6 +1552,14 @@ export const builtHandlers = [
   ...roleHandlers,
   ...auditHandlers,
   ...itemHandlers,
+  ...categoryHandlers,
+  ...saltHandlers,
+  ...brandHandlers,
+  ...manufacturerHandlers,
+  ...unitHandlers,
+  ...supplierHandlers,
+  ...customerHandlers,
+  ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))
