@@ -39,3 +39,7 @@ export function useCustomers(filter: CustomerFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** One customer or retailer's profile (Customer details, PTY-02). A 404 means unknown, not a customer, or not this pharmacy's. */
+export const useCustomer = (id: string) =>
+  useQuery({ queryKey: keys.party.customer(id), queryFn: () => api.get("/api/v1/customers/{id}", { params: { id } }), enabled: Boolean(id) });
