@@ -6,7 +6,7 @@
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
 
 ## Owns tables
-item, manufacturer, composition, item_composition, hsn, category, barcode, item_branch_setting, substitute_group, banned_drug
+item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
 CatalogFacade.findItem(id), search(q), itemSnapshot(id)
@@ -132,6 +132,23 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - Not built: adding or renaming schedules (they are the platform list), per-state rules, the sale-time checks, the schedule
   register (R-18), banning a schedule from sale (NDPS), a medicine's own schedule (Edit medicine already sets it).
 
+## Built so far (P2, Unit master, Hub BE #1060, 01-12-2026)
+- `V202612012100__catalog_unit.sql`: `unit` (code, name, `allows_decimal`, active; see DATA_MODEL.md) with `unique (id, tenant_id)` for
+  the future `unit_conversion` composite foreign keys. RLS, version, audit columns. No new permission: reading needs
+  `catalog.item.view`, changing needs `catalog.item.manage`. **No units are seeded**: tablet / strip / box / bottle / ml are the
+  pharmacy's to add until the BA confirms a default list (same stance as categories).
+- `GET /api/v1/units?q&active&page&size` (page envelope; q = code or name contains it, those starting with it first),
+  `POST /api/v1/units` (`{ code, name, allowsDecimal }`, 201 + ETag) and `PUT /api/v1/units/{id}` (whole set of values
+  `{ code, name, allowsDecimal, active }`; If-Match = version). `UnitService` + `UnitStore` (JDBC).
+- Rules (mine, Prakalya to confirm): the code is 1–10 letters or digits, trimmed and stored upper-case, unique per tenant in any case
+  (409 CATALOG_UNIT_CODE_TAKEN, checked before the name); the name is unique per tenant ignoring case and extra spaces (409
+  CATALOG_UNIT_NAME_TAKEN); both are checked first and caught from the unique indexes on a race; `allowsDecimal` = quantities in the
+  unit may have up to 3 decimals (qty numeric(14,3)), false = whole numbers only; never deleted, only inactive (no DELETE endpoint);
+  an unchanged save writes no version or audit entry. Audit entity UNIT with the changed values before / after.
+- Not built: box → strip → tablet conversions (`unit_conversion`, P4 page `/masters/units/conversions`), medicines pointing at a unit
+  (pack / loose unit on Add medicine), enforcing `allowsDecimal` on quantities (purchase / sales, once items carry a unit), blocking
+  deactivation of a unit in use (nothing uses one yet).
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
@@ -142,7 +159,8 @@ CATALOG_COMPOSITION_STRENGTH_INVALID, CATALOG_SALT_INACTIVE (400), CATALOG_SALT_
 CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409),
 CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
-CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404)
+CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

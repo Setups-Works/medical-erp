@@ -1,6 +1,6 @@
-import type { DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
+import type { DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
-import type { ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
+import type { UnitForm, ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -253,4 +253,27 @@ export function scheduleRuleText(s: { rxRequired?: boolean; registerRequired?: b
     s.retentionYears != null && `Keep records ${s.retentionYears} ${s.retentionYears === 1 ? "year" : "years"}`,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : "Not confirmed yet";
+}
+
+// ---------------------------------------------------------------- units (CAT-17)
+
+export const emptyUnitForm: UnitForm = { code: "", name: "", allowsDecimal: false, active: true };
+
+export function unitToForm(u: Unit): UnitForm {
+  return { code: u.code ?? "", name: u.name ?? "", allowsDecimal: u.allowsDecimal ?? false, active: u.active ?? true };
+}
+
+/** The body to create a unit: new units are always active, so the API takes no `active`. */
+export function formToNewUnitRequest(v: { code: string; name: string; allowsDecimal: boolean }): NewUnitRequest {
+  return { code: v.code.trim().toUpperCase(), name: v.name.trim(), allowsDecimal: v.allowsDecimal };
+}
+
+/** The body for PUT (replaces every value). */
+export function formToUnitUpdateRequest(v: { code: string; name: string; allowsDecimal: boolean; active: boolean }): UnitUpdateRequest {
+  return { ...formToNewUnitRequest(v), active: v.active };
+}
+
+/** The badge text for how quantities in this unit are counted. */
+export function unitDecimalText(u: { allowsDecimal?: boolean }): string {
+  return u.allowsDecimal ? "Allows decimals" : "Whole numbers only";
 }

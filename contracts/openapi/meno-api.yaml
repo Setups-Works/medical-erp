@@ -44,6 +44,8 @@ tags:
   name: Audit
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: "The units stock is counted and sold in (tablet, strip, ml)."
+  name: Units
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
@@ -647,6 +649,7 @@ paths:
           - COMPOSITION
           - BRAND
           - SCHEDULE_RULE
+          - UNIT
       - in: query
         name: entityId
         required: false
@@ -3241,6 +3244,158 @@ paths:
         \ delivery is set up"
       tags:
       - Team
+  /api/v1/units:
+    get:
+      description: q finds codes and names containing it (those starting with it first);
+        active = true / false filters.
+      operationId: listUnits
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitPage"
+          description: One page of units
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Units by code or name (page envelope)
+      tags:
+      - Units
+    post:
+      description: The code is stored upper-case and must be free in any case; the
+        name must be free ignoring case and extra spaces.
+      operationId: createUnit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUnitRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: "CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN"
+      summary: Add a unit
+      tags:
+      - Units
+  /api/v1/units/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make it inactive."
+      operationId: updateUnit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: CATALOG_UNIT_NOT_FOUND (also another tenant's unit)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: "CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a unit (whole set of values)
+      tags:
+      - Units
 components:
   schemas:
     AcceptInvitationRequest:
@@ -4485,6 +4640,24 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - name
+    NewUnitRequest:
+      type: object
+      properties:
+        allowsDecimal:
+          type: boolean
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9]{1,10}\\s*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - allowsDecimal
+      - code
+      - name
     Option:
       type: object
       properties:
@@ -5288,6 +5461,66 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/UserView"
+    Unit:
+      type: object
+      properties:
+        active:
+          type: boolean
+        allowsDecimal:
+          type: boolean
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    UnitPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    UnitUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        allowsDecimal:
+          type: boolean
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9]{1,10}\\s*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - allowsDecimal
+      - code
+      - name
     UserAccessRequest:
       type: object
       properties:

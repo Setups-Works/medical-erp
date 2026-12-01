@@ -953,6 +953,71 @@ const scheduleHandlers = [
   ),
 ];
 
+// ---- unit master (CAT-17): the pharmacy's own units, none pre-loaded in the real API (these are synthetic examples)
+type MockUnit = { id: string; code: string; name: string; allowsDecimal: boolean; active: boolean; updatedAt: string; version: number };
+const mockUnitList: MockUnit[] = (
+  [
+    ["TAB", "Tablet", false],
+    ["STRIP", "Strip", false],
+    ["BOX", "Box", false],
+    ["BTL", "Bottle", false],
+    ["ML", "Millilitre", true],
+  ] as const
+).map(([code, name, allowsDecimal]) => ({ id: newId(), code, name, allowsDecimal, active: true, updatedAt: new Date().toISOString(), version: 0 }));
+/** The values to store, or the Problem answer, following UnitService. */
+function checkUnit(b: Json, exceptId?: string) {
+  const code = str(b.code)?.toUpperCase();
+  const name = str(b.name)?.replace(/\s+/g, " ");
+  if (!code || !/^[A-Z0-9]{1,10}$/.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use 1 to 10 letters or digits.");
+  if (!name || name.length > 200) return invalid("COMMON_VALIDATION_FAILED", "Enter the unit name.");
+  if (mockUnitList.some((u) => u.id !== exceptId && u.code === code)) return problem(409, "CATALOG_UNIT_CODE_TAKEN", "A unit with this code already exists.");
+  const squash = (v: string) => v.replace(/\s+/g, "").toLowerCase();
+  if (mockUnitList.some((u) => u.id !== exceptId && squash(u.name) === squash(name))) return problem(409, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
+  return { code, name, allowsDecimal: b.allowsDecimal === true, active: b.active !== false };
+}
+const unitHandlers = [
+  http.get(
+    `${API}/units`,
+    withAuth(({ user, request }) => {
+      if (!canViewItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = [...mockUnitList]
+        .filter((u) => (!q || `${u.code} ${u.name}`.toLowerCase().includes(q)) && (active == null || u.active === (active === "true")))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/units`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const checked = checkUnit(await body(request));
+      if (checked instanceof Response) return checked;
+      const unit: MockUnit = { id: newId(), ...checked, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockUnitList.push(unit);
+      return HttpResponse.json(unit, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/units/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const unit = mockUnitList.find((u) => u.id === params.id);
+      if (!unit) return problem(404, "CATALOG_UNIT_NOT_FOUND", "This unit doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== unit.version) return conflict();
+      const checked = checkUnit(await body(request), unit.id);
+      if (checked instanceof Response) return checked;
+      const same = (Object.keys(checked) as (keyof typeof checked)[]).every((k) => checked[k] === unit[k]);
+      if (same) return HttpResponse.json(unit, { headers: { ETag: `"${unit.version}"` } });
+      Object.assign(unit, checked, { updatedAt: new Date().toISOString(), version: unit.version + 1 });
+      return HttpResponse.json(unit, { headers: { ETag: `"${unit.version}"` } });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -1423,6 +1488,7 @@ export const builtHandlers = [
   ...saltHandlers,
   ...brandHandlers,
   ...manufacturerHandlers,
+  ...unitHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

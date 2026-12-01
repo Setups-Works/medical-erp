@@ -23,7 +23,8 @@ public enum AuditEntity {
     SALT("Salt"),
     COMPOSITION("Composition"),
     BRAND("Brand"),
-    SCHEDULE_RULE("Schedule rule");
+    SCHEDULE_RULE("Schedule rule"),
+    UNIT("Unit");
 
     private final String label;
 
