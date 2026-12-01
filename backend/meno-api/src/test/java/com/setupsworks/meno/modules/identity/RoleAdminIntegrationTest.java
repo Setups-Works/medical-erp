@@ -195,9 +195,10 @@ class RoleAdminIntegrationTest {
         call(delete("/api/v1/admin/roles/" + code), b.bearer(), null).andExpect(status().isNotFound());
         call(post("/api/v1/admin/roles"), b.bearer(), "{\"label\":\"Copy\",\"copyFrom\":\"%s\"}".formatted(code))
                 .andExpect(status().isNotFound());
-        // Tenant B still has MENO's default list for the role (catalog.item.view only), not tenant A's changes.
+        // Tenant B still has MENO's default list for the role (catalog.item.view and, since V202612012000,
+        // catalog.schedule.manage), not tenant A's changes.
         call(get("/api/v1/admin/roles/PHARMACIST"), b.bearer(), null)
-                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.view")));
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.view", "catalog.schedule.manage")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.roles[?(@.code == '%s')]".formatted(code)).isEmpty())
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.customer.create')]"

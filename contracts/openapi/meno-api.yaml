@@ -10,6 +10,8 @@ servers:
 security:
 - bearerAuth: []
 tags:
+- description: The drug schedules and the rules the pharmacy has recorded for each.
+  name: Drug schedules
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: "The companies that make or sell medicines: GSTIN and contact details."
@@ -644,6 +646,7 @@ paths:
           - SALT
           - COMPOSITION
           - BRAND
+          - SCHEDULE_RULE
       - in: query
         name: entityId
         required: false
@@ -1441,6 +1444,93 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/drug-schedules:
+    get:
+      description: "Null values mean not confirmed yet; MENO ships no statutory values.\
+        \ itemCount = medicines classified under the schedule; unclassifiedItemCount\
+        \ = medicines with no schedule yet. Not paged: there are a handful of schedules."
+      operationId: listDrugSchedules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugScheduleList"
+          description: The schedules
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugScheduleList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Every drug schedule with what has been recorded for it
+      tags:
+      - Drug schedules
+  /api/v1/drug-schedules/{code}:
+    put:
+      description: "If-Match: the schedule's version (0 while nothing is recorded).\
+        \ A missing value means not confirmed yet. Saving without changes keeps the\
+        \ version. Nothing here blocks a sale yet."
+      operationId: updateDrugSchedule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugSchedule"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugSchedule"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugSchedule"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugSchedule"
+          description: CATALOG_SCHEDULE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugSchedule"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrugSchedule"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Record the rules of one schedule (whole set of values)
+      tags:
+      - Drug schedules
   /api/v1/gstin-verifications/{gstin}:
     get:
       description: "Format, state, PAN and check character are checked first; only\
@@ -3729,6 +3819,41 @@ components:
           type: string
         tradeName:
           type: string
+    DrugSchedule:
+      type: object
+      properties:
+        code:
+          type: string
+        itemCount:
+          type: integer
+          format: int64
+        label:
+          type: string
+        registerRequired:
+          type: boolean
+        retentionYears:
+          type: integer
+          format: int32
+        rxRequired:
+          type: boolean
+        source:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    DrugScheduleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DrugSchedule"
+        unclassifiedItemCount:
+          type: integer
+          format: int64
     ForgotPasswordRequest:
       type: object
       properties:
@@ -4821,6 +4946,23 @@ components:
           type: string
         label:
           type: string
+    ScheduleRuleRequest:
+      type: object
+      properties:
+        registerRequired:
+          type: boolean
+        retentionYears:
+          type: integer
+          format: int32
+          maximum: 100
+          minimum: 0
+        rxRequired:
+          type: boolean
+        source:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
     SettingInfo:
       type: object
       properties:
