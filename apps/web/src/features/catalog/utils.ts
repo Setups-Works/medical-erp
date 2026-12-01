@@ -1,6 +1,6 @@
-import type { Category, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
+import type { Category, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
-import type { ItemForm, StorageConditionForm } from "@meno/validation";
+import type { CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -163,4 +163,14 @@ export function formToStorageRequest(v: StorageConditionForm): StorageConditionR
     coldChain: v.coldChain,
     active: v.active,
   };
+}
+
+// ---------------------------------------------------------------- salts and compositions (CAT-15)
+
+export const emptyLine: CompositionLineForm = { saltId: "", saltName: "", strength: "", unit: "" };
+export const emptyCompositionForm: CompositionForm = { lines: [{ ...emptyLine }] };
+
+/** The POST body: strengths as numbers, units as the API's codes. */
+export function formToCompositionRequest(v: CompositionForm): NewCompositionRequest {
+  return { lines: v.lines.map((l) => ({ saltId: l.saltId, strength: Number(l.strength), unit: l.unit })) };
 }

@@ -69,11 +69,33 @@ audit::api (records item / manufacturer changes); taxation::api, tenancy::api (p
   at goods receipt (purchase), moving a sub-group to another parent. No default groups or conditions are seeded: the
   documented examples (2–8 °C, below 25 °C) are the pharmacy's to add until the BA confirms a default list.
 
+## Built so far (P2, Generic / salt master, Hub BE #1052, 01-12-2026)
+- `V202612011600__catalog_salt_composition.sql`: `salt`, `composition`, `composition_line` (see DATA_MODEL.md) and the platform
+  list `strength_unit` (codes and labels only). RLS, version, audit columns. No new permission: reading needs
+  `catalog.item.view`, changing needs `catalog.item.manage`.
+- `GET /api/v1/salts/options` (units), `GET|POST /api/v1/salts`, `PUT /api/v1/salts/{id}` (name, active; If-Match);
+  `GET|POST /api/v1/compositions`, `PUT /api/v1/compositions/{id}` (only `active`; If-Match). Lists are page envelopes with
+  `q` (salt name contains it, names starting with it first; compositions: has such a salt) and `active`.
+  `SaltService`, `CompositionService`, `SaltStore` (JDBC).
+- Rules (mine, from the feature text and catalog rule 3; Prakalya to confirm): a salt name is unique per tenant ignoring
+  case and extra spaces; a composition has 1 to 10 salts, each once, strength above zero with up to 3 decimals, a unit from
+  the list; the same set of salt + strength + unit is refused (409 CATALOG_COMPOSITION_EXISTS) in any line order; compositions
+  are never edited, only made inactive; a salt can't become inactive while an active composition uses it, can't join a new
+  composition while inactive, and a composition can't be made active while one of its salts is inactive. Audit entities
+  SALT and COMPOSITION; an unchanged save writes nothing.
+- Not built: medicines pointing at a composition (Add medicine, CAT-01 / CAT-25), generic substitutes by composition (CAT-09,
+  P4), salt-wise search with stock (MKT-02), importing salts from DrugDB (CAT-23). Salt synonyms and salt-class lists are
+  not part of this page. The unit list needs the BA's confirmation before it is final; it is data (`lookup_option`), so
+  changing it needs no code.
+
 ## Error codes
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
 CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID (400), CATALOG_CATEGORY_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND (404),
-CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEGORY_PARENT_INACTIVE, CATALOG_STORAGE_NAME_TAKEN (409), CATALOG_STORAGE_RANGE_INVALID (400)
+CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEGORY_PARENT_INACTIVE, CATALOG_STORAGE_NAME_TAKEN (409), CATALOG_STORAGE_RANGE_INVALID (400),
+CATALOG_COMPOSITION_LINES_INVALID, CATALOG_COMPOSITION_DUPLICATE_SALT, CATALOG_COMPOSITION_UNIT_UNKNOWN,
+CATALOG_COMPOSITION_STRENGTH_INVALID, CATALOG_SALT_INACTIVE (400), CATALOG_SALT_NOT_FOUND, CATALOG_COMPOSITION_NOT_FOUND (404),
+CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION_EXISTS, CATALOG_COMPOSITION_SALT_INACTIVE (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

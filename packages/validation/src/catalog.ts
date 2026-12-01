@@ -74,3 +74,42 @@ export const storageConditionForm = z
     message: "The lowest temperature can't be above the highest.",
   });
 export type StorageConditionForm = z.infer<typeof storageConditionForm>;
+
+/**
+ * Generic / salt master (CAT-15): mirrors SaltController and CompositionController in meno-api and the salt /
+ * composition_line constraints (V202612011600): salt name 1–150, strength above zero with up to 9 integer digits and 3
+ * decimals, 1–10 salts per composition and each salt once. The unit comes from the API's list (strength_unit); whether a
+ * salt or composition already exists is the API's answer (…_NAME_TAKEN, …_EXISTS).
+ */
+export const saltForm = z.object({
+  name: z.string().trim().min(1, "Enter the salt name.").max(150, "Use up to 150 characters.").regex(noControl, "Remove special characters."),
+});
+export type SaltForm = z.infer<typeof saltForm>;
+
+export const STRENGTH_PATTERN = /^\d{1,9}(\.\d{1,3})?$/;
+export const MAX_COMPOSITION_LINES = 10;
+
+export const compositionLineForm = z.object({
+  /** The picked salt's id; "" while what is typed isn't a listed salt. */
+  saltId: z.string().min(1, "Pick a salt from the list."),
+  saltName: z.string(),
+  strength: z
+    .string()
+    .trim()
+    .min(1, "Enter the strength.")
+    .refine((v) => v === "" || STRENGTH_PATTERN.test(v), "Enter a number like 650 or 2.5.")
+    .refine((v) => !STRENGTH_PATTERN.test(v) || /[1-9]/.test(v), "Strength must be more than zero."),
+  unit: z.string().min(1, "Choose a unit."),
+});
+export type CompositionLineForm = z.infer<typeof compositionLineForm>;
+
+export const compositionForm = z
+  .object({ lines: z.array(compositionLineForm).min(1, "Add at least one salt.").max(MAX_COMPOSITION_LINES, `Use up to ${MAX_COMPOSITION_LINES} salts.`) })
+  .superRefine((v, ctx) => {
+    const seen = new Set<string>();
+    v.lines.forEach((l, i) => {
+      if (l.saltId && seen.has(l.saltId)) ctx.addIssue({ code: "custom", path: ["lines", i, "saltId"], message: "Each salt can appear once." });
+      seen.add(l.saltId);
+    });
+  });
+export type CompositionForm = z.infer<typeof compositionForm>;
