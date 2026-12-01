@@ -57,6 +57,12 @@ export type ItemListOptions = S["ItemListOptions"];
 export type ItemDetail = S["ItemDetail"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
+// categories, therapeutic classes and storage conditions (CAT-06)
+export type Category = S["Category"];
+export type NewCategoryRequest = S["NewCategoryRequest"];
+export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
+export type StorageCondition = S["StorageCondition"];
+export type StorageConditionRequest = S["StorageConditionRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];

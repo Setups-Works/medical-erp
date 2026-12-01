@@ -1,6 +1,6 @@
-import type { ItemDetail, ItemUpdateRequest } from "@meno/api-client";
+import type { Category, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
-import type { ItemForm } from "@meno/validation";
+import type { ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -120,4 +120,47 @@ function valueText(key: string, v: unknown): string {
 export function changeLines(before: Record<string, unknown> | undefined, after: Record<string, unknown> | undefined): { field: string; from: string; to: string }[] {
   const keys = Object.keys(after ?? before ?? {});
   return keys.map((k) => ({ field: FIELD_LABELS[k] ?? k, from: valueText(k, before?.[k]), to: valueText(k, after?.[k]) }));
+}
+
+// ---------------------------------------------------------------- categories and storage (CAT-06)
+
+export const KIND_CATEGORY = "CATEGORY";
+export const KIND_THERAPEUTIC_CLASS = "THERAPEUTIC_CLASS";
+
+export type GroupNode = { group: Category; children: Category[] };
+
+/**
+ * The flat list (the API sends each top-level group followed by its sub-groups) as a tree for one kind. Inactive
+ * groups are left out unless asked for; a sub-group is never shown without its parent.
+ */
+export function groupTree(rows: Category[], kind: string, showInactive: boolean): GroupNode[] {
+  const visible = rows.filter((r) => r.kind === kind && (showInactive || r.active));
+  return visible
+    .filter((r) => !r.parentId)
+    .map((group) => ({ group, children: visible.filter((r) => r.parentId === group.id) }));
+}
+
+/** "2–8 °C", "up to 25 °C", "from 2 °C", or "" when no range is set. */
+export function temperatureText(min?: number, max?: number): string {
+  if (min != null && max != null) return `${min}–${max} °C`;
+  if (max != null) return `up to ${max} °C`;
+  if (min != null) return `from ${min} °C`;
+  return "";
+}
+
+export const emptyStorageForm: StorageConditionForm = { name: "", minTempC: "", maxTempC: "", coldChain: false, active: true };
+
+export function storageToForm(c: StorageCondition): StorageConditionForm {
+  return { name: c.name ?? "", minTempC: c.minTempC == null ? "" : String(c.minTempC), maxTempC: c.maxTempC == null ? "" : String(c.maxTempC), coldChain: c.coldChain ?? false, active: c.active ?? true };
+}
+
+/** The body for create and PUT: blank temperatures are left out (the API stores "no limit"). */
+export function formToStorageRequest(v: StorageConditionForm): StorageConditionRequest {
+  return {
+    name: v.name.trim(),
+    minTempC: v.minTempC.trim() === "" ? undefined : Number(v.minTempC),
+    maxTempC: v.maxTempC.trim() === "" ? undefined : Number(v.maxTempC),
+    coldChain: v.coldChain,
+    active: v.active,
+  };
 }

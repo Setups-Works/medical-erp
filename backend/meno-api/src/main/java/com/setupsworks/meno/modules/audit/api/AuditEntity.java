@@ -17,7 +17,9 @@ public enum AuditEntity {
     SETTINGS("Settings"),
     ONBOARDING("Set-up"),
     ITEM("Medicine"),
-    MANUFACTURER("Manufacturer");
+    MANUFACTURER("Manufacturer"),
+    ITEM_CATEGORY("Medicine category"),
+    STORAGE_CONDITION("Storage condition");
 
     private final String label;
 

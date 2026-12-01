@@ -518,6 +518,116 @@ const itemHandlers = [
   ),
 ];
 
+// ---- categories, therapeutic classes and storage conditions (CAT-06), in memory for the dev session
+type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; updatedAt: string; version: number };
+type MockStorage = { id: string; name: string; minTempC?: number; maxTempC?: number; coldChain: boolean; active: boolean; updatedAt: string; version: number };
+const mockGroups: MockGroup[] = [];
+const mockStorage: MockStorage[] = [];
+const canManageItems = (u: MockUser) => permissionsOf(u).includes("catalog.item.manage");
+const orderedGroups = () => {
+  const top = mockGroups.filter((g) => !g.parentId).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  return top.flatMap((g) => [g, ...mockGroups.filter((c) => c.parentId === g.id).sort((a, b) => a.name.localeCompare(b.name))]);
+};
+const groupNameTaken = (kind: string, parentId: string | undefined, name: string, exceptId?: string) =>
+  mockGroups.some((g) => g.id !== exceptId && g.kind === kind && g.parentId === parentId && g.name.toLowerCase() === name.toLowerCase());
+const categoryHandlers = [
+  http.get(
+    `${API}/item-categories`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const kind = p.get("kind");
+      if (kind && kind !== "CATEGORY" && kind !== "THERAPEUTIC_CLASS") return invalid("CATALOG_CATEGORY_KIND_UNKNOWN", "Choose category or therapeutic class.");
+      const active = p.get("active");
+      return HttpResponse.json(orderedGroups().filter((g) => (!kind || g.kind === kind) && (active == null || g.active === (active === "true"))));
+    }),
+  ),
+  http.post(
+    `${API}/item-categories`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const kind = String(b.kind ?? "");
+      const name = str(b.name);
+      if (kind !== "CATEGORY" && kind !== "THERAPEUTIC_CLASS") return invalid("COMMON_VALIDATION_FAILED", "Choose category or therapeutic class.");
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      const parentId = str(b.parentId);
+      const parent = parentId ? mockGroups.find((g) => g.id === parentId) : undefined;
+      if (parentId && !parent) return problem(404, "CATALOG_CATEGORY_NOT_FOUND", "This group doesn't exist.");
+      if (parent && (parent.kind !== kind || parent.parentId || !parent.active)) return invalid("CATALOG_CATEGORY_PARENT_INVALID", "Pick an active top-level group of the same kind as the parent.");
+      if (groupNameTaken(kind, parentId, name)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
+      const group: MockGroup = { id: newId(), kind, parentId, parentName: parent?.name, name, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockGroups.push(group);
+      return HttpResponse.json(group, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/item-categories/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const group = mockGroups.find((g) => g.id === params.id);
+      if (!group) return problem(404, "CATALOG_CATEGORY_NOT_FOUND", "This group doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== group.version) return conflict();
+      const b = await body(request);
+      const name = str(b.name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      const active = b.active !== false;
+      if (name === group.name && active === group.active) return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
+      if (name !== group.name && groupNameTaken(group.kind, group.parentId, name, group.id)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
+      if (!active && !group.parentId && mockGroups.some((g) => g.parentId === group.id && g.active)) return problem(409, "CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN", "Make its sub-groups inactive first.");
+      if (active && !group.active && group.parentId && !mockGroups.find((g) => g.id === group.parentId)?.active) return problem(409, "CATALOG_CATEGORY_PARENT_INACTIVE", "Make its parent group active first.");
+      Object.assign(group, { name, active, updatedAt: new Date().toISOString(), version: group.version + 1 });
+      mockGroups.filter((g) => g.parentId === group.id).forEach((g) => (g.parentName = name));
+      return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/storage-conditions`,
+    withAuth(({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const active = new URL(request.url).searchParams.get("active");
+      return HttpResponse.json([...mockStorage].filter((c) => active == null || c.active === (active === "true")).sort((a, b) => a.name.localeCompare(b.name)));
+    }),
+  ),
+  http.post(
+    `${API}/storage-conditions`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const checked = checkStorage(b, undefined);
+      if (checked instanceof Response) return checked;
+      const row: MockStorage = { id: newId(), ...checked, updatedAt: new Date().toISOString(), version: 0 };
+      mockStorage.push(row);
+      return HttpResponse.json(row, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/storage-conditions/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const row = mockStorage.find((c) => c.id === params.id);
+      if (!row) return problem(404, "CATALOG_STORAGE_NOT_FOUND", "This storage condition doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkStorage(await body(request), row.id);
+      if (checked instanceof Response) return checked;
+      Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+function checkStorage(b: Json, exceptId: string | undefined) {
+  const name = str(b.name);
+  if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+  const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+  const minTempC = num(b.minTempC);
+  const maxTempC = num(b.maxTempC);
+  if (minTempC != null && maxTempC != null && minTempC > maxTempC) return invalid("CATALOG_STORAGE_RANGE_INVALID", "The lowest temperature can't be above the highest.");
+  if (mockStorage.some((c) => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())) return problem(409, "CATALOG_STORAGE_NAME_TAKEN", "A storage condition with this name already exists.");
+  return { name, minTempC, maxTempC, coldChain: b.coldChain === true, active: b.active !== false };
+}
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -984,6 +1094,7 @@ export const builtHandlers = [
   ...roleHandlers,
   ...auditHandlers,
   ...itemHandlers,
+  ...categoryHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

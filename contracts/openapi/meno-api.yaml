@@ -16,6 +16,8 @@ tags:
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
+- description: "Categories and therapeutic classes: two levels each."
+  name: Medicine categories
 - description: "What each role may do, permission by permission."
   name: Permissions
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
@@ -24,6 +26,8 @@ tags:
   name: Sign-up
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
+- description: "How medicines are stored: temperature range and cold chain."
+  name: Storage conditions
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
@@ -626,6 +630,8 @@ paths:
           - ONBOARDING
           - ITEM
           - MANUFACTURER
+          - ITEM_CATEGORY
+          - STORAGE_CONDITION
       - in: query
         name: entityId
         required: false
@@ -1213,6 +1219,156 @@ paths:
       summary: "Join: create your account from the invitation and sign in"
       tags:
       - Invitations
+  /api/v1/item-categories:
+    get:
+      description: "Top-level groups first, each followed by its sub-groups. kind\
+        \ = CATEGORY or THERAPEUTIC_CLASS; active = true / false filters by status.\
+        \ Not paged: a pharmacy's tree is small."
+      operationId: listCategories
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+          description: The groups
+        "400":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+          description: CATALOG_CATEGORY_KIND_UNKNOWN
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+          description: COMMON_PERMISSION_DENIED
+      summary: All categories and therapeutic classes
+      tags:
+      - Medicine categories
+    post:
+      description: parentId makes it a sub-group of an active top-level group of the
+        same kind.
+      operationId: createCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewCategoryRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: "CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: CATALOG_CATEGORY_NOT_FOUND (parent)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: CATALOG_CATEGORY_NAME_TAKEN
+      summary: "Add a category, therapeutic class or sub-group"
+      tags:
+      - Medicine categories
+  /api/v1/item-categories/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted."
+      operationId: updateCategory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: Saved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: CATALOG_CATEGORY_NOT_FOUND (also another tenant's group)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: "CATALOG_CATEGORY_NAME_TAKEN, CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN,\
+            \ CATALOG_CATEGORY_PARENT_INACTIVE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename a group or make it active / inactive
+      tags:
+      - Medicine categories
   /api/v1/items:
     get:
       description: "q searches name, brand, generic name, composition and code (2+\
@@ -2034,6 +2190,135 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/storage-conditions:
+    get:
+      description: active = true / false filters by status.
+      operationId: listStorageConditions
+      parameters:
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StorageCondition"
+          description: The storage conditions
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StorageCondition"
+          description: COMMON_PERMISSION_DENIED
+      summary: All storage conditions by name
+      tags:
+      - Storage conditions
+    post:
+      operationId: createStorageCondition
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageConditionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: "CATALOG_STORAGE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: CATALOG_STORAGE_NAME_TAKEN
+      summary: Add a storage condition
+      tags:
+      - Storage conditions
+  /api/v1/storage-conditions/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make it inactive."
+      operationId: updateStorageCondition
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StorageConditionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: "CATALOG_STORAGE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: CATALOG_STORAGE_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: "CATALOG_STORAGE_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageCondition"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a storage condition (whole set of values)
+      tags:
+      - Storage conditions
   /api/v1/team/invitations:
     get:
       operationId: listInvitations
@@ -2452,6 +2737,42 @@ components:
       - catalogueSize
       - currentSoftware
       - language
+    Category:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        parentId:
+          type: string
+          format: uuid
+        parentName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    CategoryUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - name
     Check:
       type: object
       properties:
@@ -3035,6 +3356,24 @@ components:
         userId:
           type: string
           format: uuid
+    NewCategoryRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          minLength: 1
+          pattern: CATEGORY|THERAPEUTIC_CLASS
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        parentId:
+          type: string
+          format: uuid
+      required:
+      - kind
+      - name
     NewRoleRequest:
       type: object
       properties:
@@ -3618,6 +3957,51 @@ components:
           type: string
         status:
           type: string
+    StorageCondition:
+      type: object
+      properties:
+        active:
+          type: boolean
+        coldChain:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        maxTempC:
+          type: number
+        minTempC:
+          type: number
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    StorageConditionRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        coldChain:
+          type: boolean
+        maxTempC:
+          type: number
+          maximum: 100
+          minimum: -100
+        minTempC:
+          type: number
+          maximum: 100
+          minimum: -100
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - coldChain
+      - name
     TeamInvitation:
       type: object
       properties:
