@@ -129,6 +129,8 @@ jobs:
       - if: steps.web.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.web.outputs.present == 'true'
+        run: pnpm check:api
+      - if: steps.web.outputs.present == 'true'
         run: pnpm typecheck
       - if: steps.web.outputs.present == 'true'
         run: pnpm test

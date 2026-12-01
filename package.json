@@ -5,7 +5,9 @@
   "scripts": {
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "gen:api": "pnpm --filter @meno/api-client gen",
+    "gen:api": "node scripts/gen-api.mjs --skip-export",
+    "gen:api:all": "node scripts/gen-api.mjs",
+    "check:api": "node scripts/gen-api.mjs --check --skip-export",
     "check:design": "node scripts/design/check-design.mjs",
     "check:hardcode": "node scripts/guards/check-hardcode.mjs",
     "dev:web": "pnpm --filter web dev",
