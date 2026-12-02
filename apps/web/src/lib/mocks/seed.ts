@@ -113,13 +113,15 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.numbering.manage",
     "tenancy.onboarding.manage",
     "tenancy.onboarding.view",
+    "tenancy.settings.manage",
+    "tenancy.settings.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "tenancy.settings.view"],
 };
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
-  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
   {
     code: "identity",
     label: "Users and roles",

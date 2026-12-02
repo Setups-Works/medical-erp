@@ -85,7 +85,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"GST & Compliance","label":"Drug Licences","route":"/compliance/licences","edition":"B","features":["CMP-05","PTY-04"],"live":false},
   {"group":"GST & Compliance","label":"Regulatory Audit","route":"/compliance/audit","edition":"B","features":["CMP-11"],"live":false},
   {"group":"GST & Compliance","label":"GST Configuration","route":"/gst/settings","edition":"B","features":["GST-09"],"permission":"taxation.settings.manage","live":true},
-  {"group":"Administration","label":"Settings Home","route":"/admin","edition":"B","features":["PLT-13"],"shortcut":"G ,","live":false},
+  {"group":"Administration","label":"Settings Home","route":"/admin","edition":"B","features":["PLT-13"],"shortcut":"G ,","permission":"all","live":true},
   {"group":"Administration","label":"Company Settings","route":"/admin/company","edition":"B","features":["PLT-01","PLT-02","PLT-13"],"also":["/admin/firms"],"live":false},
   {"group":"Administration","label":"Branches & Warehouses","route":"/admin/branches","edition":"B","features":["PLT-03","MKT-06"],"also":["/admin/warehouses"],"live":false},
   {"group":"Administration","label":"Number Series","route":"/admin/number-series","edition":"B","features":["PLT-05"],"permission":"tenancy.numbering.manage","live":true},

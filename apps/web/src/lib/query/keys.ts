@@ -33,7 +33,11 @@ export const keys = {
     list: ["roles", "list"] as const,
     detail: (code: string) => ["roles", "detail", code] as const,
     catalogue: ["roles", "catalogue"] as const,
+    discountLimits: ["roles", "discount-limits"] as const,
   },
+
+  // Settings home (tenancy /api/v1/settings, PLT-13) — Nitheesh
+  settings: ["settings"] as const,
 
   // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
   numberSeries: {

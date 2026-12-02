@@ -43,6 +43,9 @@ tags:
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
   name: Reference data
+- description: The most discount each role may give. A role without a limit has no
+    role-level cap.
+  name: Role discount limits
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
 - description: Headline stock numbers for the inventory dashboard.
@@ -75,6 +78,9 @@ tags:
   name: Suppliers
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
+- description: "The business's stock, pricing and printing settings, grouped for the\
+    \ Settings page. Labels, help, limits and options come from data."
+  name: Settings
 paths:
   /api/v1/admin/permissions:
     get:
@@ -210,6 +216,32 @@ paths:
       summary: Create your own role
       tags:
       - Roles
+  /api/v1/admin/roles/discount-limits:
+    get:
+      description: "maxDiscountPct is decimal text such as \"10.00\", or null for\
+        \ no limit. version is the If-Match value for the PUT (0 while the role has\
+        \ never had a limit saved)."
+      operationId: listLimits
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleDiscountLimit"
+          description: "MENO's default roles and your own, in display order"
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_PERMISSION_DENIED
+      summary: Discount limit of every active role
+      tags:
+      - Role discount limits
   /api/v1/admin/roles/{code}:
     delete:
       description: "Archived, so old records keep its name. Refused while active people\
@@ -305,6 +337,69 @@ paths:
       summary: Rename your own role
       tags:
       - Roles
+  /api/v1/admin/roles/{code}/discount-limit:
+    put:
+      description: "maxDiscountPct 0 to 100 with at most 2 decimals; null clears the\
+        \ limit. If-Match: the version from the list. Saving the current value changes\
+        \ nothing."
+      operationId: setLimit
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscountLimitRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: "COMMON_VALIDATION_FAILED, IDENTITY_DISCOUNT_LIMIT_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: IDENTITY_ROLE_NOT_FOUND (also another tenant's role)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set or clear a role's discount limit
+      tags:
+      - Role discount limits
   /api/v1/admin/roles/{code}/permissions:
     put:
       description: "If-Match: permissionsVersion (0 while a default role still has\
@@ -3474,6 +3569,79 @@ paths:
       summary: Rename a salt or make it active / inactive
       tags:
       - Salts
+  /api/v1/settings:
+    get:
+      description: "version covers every setting: send it back in If-Match when saving."
+      operationId: getSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: Groups in display order; ETag = the settings version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "All settings, grouped, with the current value and what each one allows"
+      tags:
+      - Settings
+    put:
+      description: "Send only the keys to change, each value as text (\"true\" / \"\
+        false\", a whole number, or an option code). Values equal to the current ones\
+        \ change nothing: no new version and no audit entry. If-Match: the version\
+        \ from GET."
+      operationId: saveSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: The whole page again; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: "TENANCY_SETTING_UNKNOWN, TENANCY_SETTING_INVALID (field =\
+            \ the key), COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change some settings
+      tags:
+      - Settings
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -4813,6 +4981,13 @@ components:
           type: string
         tradeName:
           type: string
+    DiscountLimitRequest:
+      type: object
+      properties:
+        maxDiscountPct:
+          type: number
+          maximum: 100
+          minimum: 0
     DrugSchedule:
       type: object
       properties:
@@ -5378,6 +5553,13 @@ components:
       required:
       - identifier
       - password
+    LookupItem:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     MakerOption:
       type: object
       properties:
@@ -6117,6 +6299,18 @@ components:
         version:
           type: integer
           format: int64
+    RoleDiscountLimit:
+      type: object
+      properties:
+        maxDiscountPct:
+          type: string
+        roleCode:
+          type: string
+        roleLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     RoleOption:
       type: object
       properties:
@@ -6226,6 +6420,15 @@ components:
       required:
       - active
       - name
+    SaveSettingsRequest:
+      type: object
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - values
     ScheduleOption:
       type: object
       properties:
@@ -6283,6 +6486,17 @@ components:
           format: date
         status:
           type: string
+    SettingGroup:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingItem"
     SettingInfo:
       type: object
       properties:
@@ -6300,6 +6514,43 @@ components:
           format: int32
         type:
           type: string
+    SettingItem:
+      type: object
+      properties:
+        defaultValue:
+          type: string
+        help:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        listCode:
+          type: string
+        max:
+          type: integer
+          format: int32
+        min:
+          type: integer
+          format: int32
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        type:
+          type: string
+        value:
+          type: string
+    SettingsPage:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingGroup"
+        version:
+          type: integer
+          format: int64
     SignupRequest:
       type: object
       properties:
