@@ -100,7 +100,8 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
             ) : (
               <p className="text-[13.5px] text-ink-3">Drop a file here, or choose one.</p>
             )}
-            <Input ref={input} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-label="Import file" onChange={(e) => choose(firstFile(e.target.files))} data-testid="import-file-input" />
+            {/* w-px replaces the shared Input's w-full, which beat sr-only and pushed the page 132px sideways. */}
+            <Input ref={input} type="file" accept={ACCEPT} className="sr-only w-px" tabIndex={-1} aria-label="Import file" onChange={(e) => choose(firstFile(e.target.files))} data-testid="import-file-input" />
             <Button variant="outline" onClick={() => input.current?.click()} data-testid="choose-file">
               {file ? "Choose another file" : "Choose file"}
             </Button>
