@@ -67,6 +67,7 @@ export const keys = {
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
     detail: (id: string) => ["catalog", "detail", id] as const,
+    pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,

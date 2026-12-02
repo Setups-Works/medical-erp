@@ -1,3 +1,4 @@
+import { isApiError } from "@meno/api-client";
 import type { DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
 import type { UnitForm, ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
@@ -276,4 +277,115 @@ export function formToUnitUpdateRequest(v: { code: string; name: string; allowsD
 /** The badge text for how quantities in this unit are counted. */
 export function unitDecimalText(u: { allowsDecimal?: boolean }): string {
   return u.allowsDecimal ? "Allows decimals" : "Whole numbers only";
+}
+
+
+// ---------------------------------------------------------------- item merge (CAT-11)
+
+/** Where the merge screen lives. */
+export const MERGE_HREF = "/masters/items/merge/";
+
+/** What the two medicines must share before one can be merged into the other (the API's rule, ItemMergeRules). */
+export const MERGE_MATCH_FIELDS = ["manufacturer", "dosageForm", "schedule"] as const;
+export type MergeField = (typeof MERGE_MATCH_FIELDS)[number];
+
+const NOT_SET = "Not set yet";
+
+type Comparable = Pick<ItemDetail, "manufacturerId" | "manufacturerName" | "dosageForm" | "schedule" | "scheduleLabel">;
+
+/** Same wording as the API: case and extra spaces don't matter, blank means not set. */
+const norm = (s: string | undefined) => (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * The fields (in a fixed order) on which the two medicines differ; empty when they may be merged. Mirrors the API so the
+ * person is warned before they press Merge; the API still decides (an unset value only matches an unset one).
+ */
+export function mergeMismatches(keep: Comparable, merge: Comparable): MergeField[] {
+  const out: MergeField[] = [];
+  const sameMaker = keep.manufacturerId || merge.manufacturerId ? keep.manufacturerId === merge.manufacturerId : norm(keep.manufacturerName) === norm(merge.manufacturerName);
+  if (!sameMaker) out.push("manufacturer");
+  if (norm(keep.dosageForm) !== norm(merge.dosageForm)) out.push("dosageForm");
+  if (norm(keep.schedule) !== norm(merge.schedule)) out.push("schedule");
+  return out;
+}
+
+export const MERGE_FIELD_WORDS: Record<MergeField, string> = { manufacturer: "manufacturer", dosageForm: "dosage form", schedule: "schedule" };
+
+/** "manufacturer", "manufacturer and schedule", "manufacturer, dosage form and schedule". */
+export function fieldWords(fields: readonly MergeField[]): string {
+  const w = fields.map((f) => MERGE_FIELD_WORDS[f]);
+  return w.length <= 1 ? (w[0] ?? "") : `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`;
+}
+
+export type CompareRow = { key: string; label: string; keep: string; merge: string; mustMatch: boolean; matchField?: MergeField; differs: boolean };
+
+/** One row per fact in the side-by-side table; the three that must match say whether they differ. */
+export function compareRows(keep: ItemDetail, merge: ItemDetail): CompareRow[] {
+  const differing = mergeMismatches(keep, merge);
+  const plain = (key: string, label: string, a: string | undefined, b: string | undefined): CompareRow => ({ key, label, keep: a?.trim() || "—", merge: b?.trim() || "—", mustMatch: false, differs: false });
+  const must = (field: MergeField, label: string, a: string | undefined, b: string | undefined): CompareRow => ({
+    key: field,
+    label,
+    keep: a?.trim() || NOT_SET,
+    merge: b?.trim() || NOT_SET,
+    mustMatch: true,
+    matchField: field,
+    differs: differing.includes(field),
+  });
+  const rx = (i: ItemDetail) => (i.rxRequired == null ? NOT_SET : i.rxRequired ? "Yes" : "No");
+  return [
+    plain("name", "Medicine name", keep.name, merge.name),
+    plain("code", "Code", keep.code, merge.code),
+    plain("printName", "Print name", keep.printName, merge.printName),
+    plain("brand", "Brand", keep.brand, merge.brand),
+    plain("genericName", "Generic name", keep.genericName, merge.genericName),
+    plain("composition", "Composition", keep.composition, merge.composition),
+    must("manufacturer", "Manufacturer", keep.manufacturerName, merge.manufacturerName),
+    must("dosageForm", "Dosage form", keep.dosageForm, merge.dosageForm),
+    plain("pack", "Pack", packText(keep), packText(merge)),
+    must("schedule", "Schedule", keep.scheduleLabel ?? keep.schedule, merge.scheduleLabel ?? merge.schedule),
+    plain("hsnCode", "HSN code", keep.hsnCode, merge.hsnCode),
+    plain("rxRequired", "Prescription required", rx(keep), rx(merge)),
+  ];
+}
+
+/** Why a medicine can't be picked, known from what the list already shows; undefined when it can. The API checks again. */
+export function mergeBlockReason(item: { active?: boolean }, otherId: string | undefined, id: string | undefined): string | undefined {
+  if (otherId && id === otherId) return "Already chosen as the other medicine.";
+  if (item.active === false) return "Inactive medicines can't be merged.";
+  return undefined;
+}
+
+export type MergeProblem = { message: string; fields: Partial<Record<MergeField, string>>; reload: boolean; denied: boolean };
+
+const MERGE_FAILED = "Couldn’t merge the medicines.";
+
+/** The API's merge answers in words (never the raw code), with the per-field notes for the comparison rows. */
+export function mergeProblem(error: unknown): MergeProblem {
+  const base: MergeProblem = { message: MERGE_FAILED, fields: {}, reload: false, denied: false };
+  if (!isApiError(error)) return base;
+  if (error.status === 403) return { ...base, denied: true, message: "You don’t have permission to merge medicines. Ask the business owner if you need it." };
+  switch (error.code) {
+    case "CATALOG_ITEM_NOT_FOUND":
+      return { ...base, message: "One of these medicines doesn’t exist any more. Choose them again." };
+    case "COMMON_VERSION_CONFLICT":
+      return { ...base, reload: true, message: "Someone changed one of these medicines just now. Reload to see the latest, check them again and then merge." };
+    case "CATALOG_ITEM_MERGE_SAME":
+      return { ...base, message: "Pick two different medicines to merge." };
+    case "CATALOG_ITEM_MERGE_ALREADY_MERGED":
+      return { ...base, message: "One of these medicines was already merged into another, so it can’t be merged again." };
+    case "CATALOG_ITEM_MERGE_INACTIVE":
+      return { ...base, message: "Both medicines must be active to be merged." };
+    case "CATALOG_ITEM_MERGE_MISMATCH": {
+      const fields: Partial<Record<MergeField, string>> = {};
+      for (const fe of error.fieldErrors) {
+        if ((MERGE_MATCH_FIELDS as readonly string[]).includes(fe.field)) fields[fe.field as MergeField] = fe.message ?? "These two differ.";
+      }
+      return { ...base, fields, message: error.detail ?? "These medicines differ. Only medicines with the same manufacturer, dosage form and schedule can be merged." };
+    }
+    case "COMMON_VALIDATION_FAILED":
+      return { ...base, message: "Choose the two medicines again, then merge." };
+    default:
+      return error.status >= 500 || !error.detail ? base : { ...base, message: error.detail };
+  }
 }

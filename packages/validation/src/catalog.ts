@@ -200,3 +200,23 @@ export const unitForm = z.object({
 });
 export type UnitForm = z.input<typeof unitForm>;
 export type UnitValues = z.output<typeof unitForm>;
+
+/**
+ * Item merge (CAT-11): mirrors ItemMergeRequest in meno-api ItemController, with the same messages. The versions are
+ * the ones the person saw (optimistic lock). That the two medicines match (manufacturer, dosage form, schedule), are
+ * active and not merged before is the API's answer (CATALOG_ITEM_MERGE_*).
+ */
+const mergeVersion = z
+  .number({ required_error: "Reload the medicines and try again.", invalid_type_error: "Reload the medicines and try again." })
+  .int("Reload the medicines and try again.")
+  .min(0, "Reload the medicines and try again.");
+
+export const itemMergeForm = z
+  .object({
+    keepId: z.string().min(1, "Choose the medicine to keep.").uuid("Choose the medicine to keep."),
+    mergeId: z.string().min(1, "Choose the medicine to merge.").uuid("Choose the medicine to merge."),
+    keepVersion: mergeVersion,
+    mergeVersion,
+  })
+  .refine((v) => v.keepId !== v.mergeId, { message: "Pick two different medicines to merge.", path: ["mergeId"] });
+export type ItemMergeForm = z.infer<typeof itemMergeForm>;

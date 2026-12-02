@@ -9,10 +9,10 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.findItem(id), search(q), itemSnapshot(id)
+CatalogFacade.findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
-ItemChanged
+ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
 
 ## Allowed dependencies
 audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.isActiveState`, for a GSTIN's state code); taxation::api (planned)
@@ -167,6 +167,32 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   - ⚠ HSN: shape only (4 / 6 / 8 digits); whether it exists in the tax tables waits for the taxation lookup (`taxation.api` is empty);
   - ⚠ Rx required accepts yes / no / true / false / y / n / 1 / 0 in any case; items are created active with source MANUAL (no import source value, so `ck_item_source` is untouched).
 
+## Built so far (P3, Item merge, Hub BE #1084, 03-12-2026)
+All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 exists in `docs/`).
+- `V202612031000__catalog_item_merge.sql`: `item` gains `merged_into_id`, `merged_at`, `merged_by`; `unique (id, tenant_id)`; composite FK
+  `(merged_into_id, tenant_id)` -> `item (id, tenant_id)` (same tenant by construction); CHECK `merged_into_id <> id`; CHECK a merged item has
+  `merged_at` and is inactive; permission `catalog.item.merge` (OWNER, INVENTORY_MANAGER; BRANCH_MANAGER can edit but not merge).
+- `POST /api/v1/items/merge` body `{keepId, mergeId, keepVersion, mergeVersion}` (`catalog.item.merge`) -> 200 `{item: <survivor ItemDetail>, mergedId}`, `ETag` = the
+  survivor's new version. `ItemMergeService` (one transaction, rows locked `for update` in id order so opposite merges can't deadlock), `ItemMergeRules`
+  (domain, pure). Not an `Idempotency-Key` endpoint: it is neither money nor stock, and a replay answers 409 (stale versions) / 422 (already merged).
+- Rules (checked in this order): keepId != mergeId (422 CATALOG_ITEM_MERGE_SAME); both exist in this tenant (404 CATALOG_ITEM_NOT_FOUND, also another tenant's); neither
+  already merged (422 CATALOG_ITEM_MERGE_ALREADY_MERGED); both active (422 CATALOG_ITEM_MERGE_INACTIVE); both versions current (409 COMMON_VERSION_CONFLICT); same
+  manufacturer (by id), dosage form (ignoring case and extra spaces) and schedule, unset only equals unset (422 CATALOG_ITEM_MERGE_MISMATCH, the message and one
+  `errors[]` entry per differing field: `manufacturer`, `dosageForm`, `schedule`, code `MERGE_MISMATCH`).
+- Effect: the merged-away item is **never deleted**: `is_active = false`, `merged_into_id` = survivor, `merged_at`, `merged_by`, version + 1; name, code and all other
+  values are untouched (history). The survivor's version also goes up (so a stale form of it can't be saved over the merge); its values are not changed (no field copying, no
+  summing; there is nothing to move yet). Final: no unmerge endpoint.
+- A merged item stays readable: `GET /api/v1/items/{id}` returns `mergedIntoId`, `mergedIntoName`, `mergedAt` (null otherwise). `PUT /api/v1/items/{id}` on it is
+  409 CATALOG_ITEM_MERGED (so it can't be edited or reactivated). Lists/export are unchanged: a merged item is just inactive (default list `ACTIVE` hides it, `INACTIVE` shows
+  it); the list rows don't carry the merge fields. The import's duplicate checks (`codeTaken`, `namePackTaken`) don't look at `is_active`, so a merged item's code and name stay
+  taken and a re-import can't resurrect it (checked, no change needed).
+- Audit: new `AuditAction.MERGE` ("Merged"); two `ITEM` entries, on the merged-away item (before `active true, mergedIntoId null`, after `active false, mergedIntoId <survivor>`) and on
+  the survivor (after `mergedFromId`). Both show in the medicine's history.
+- **For later modules (stock, batches, prices, purchase, sales, barcodes, substitutes):** nothing references `item` yet. When one does, it MUST listen to `ItemsMerged`
+  (`@TransactionalEventListener(phase = BEFORE_COMMIT)`, so it commits with the merge) and re-point its rows from `mergedId` to `keepId`, and must refuse to use an item with
+  `merged_into_id` set. Do not add the listener to `catalog`; each module owns its tables (`catalog` is not allowed to call them).
+- Not built: the Item merge screen (frontend), unmerge, merging medicines that differ (manufacturer / dosage form / schedule), copying data from the duplicate to the survivor.
+
 ## Error codes
 CATALOG_MANUFACTURER_UNKNOWN, CATALOG_RX_REQUIRED_INVALID, CATALOG_ITEM_DUPLICATE (import row errors only, see `modules/imports/AGENTS.md`),
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
@@ -179,7 +205,8 @@ CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION
 CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
 CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
-CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409)
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
+CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

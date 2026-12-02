@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { ItemMergeForm } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -46,6 +47,31 @@ export function useUpdateItem() {
     onSuccess: (item) => {
       if (item.id) qc.setQueryData(keys.catalog.detail(item.id), item);
       void qc.invalidateQueries({ queryKey: keys.catalog.all, predicate: (q) => q.queryKey[1] !== "detail" });
+    },
+  });
+}
+
+// ---------------------------------------------------------------- item merge (CAT-11)
+
+export const MERGE_PICK_SIZE = 8;
+
+/** Active medicines matching `q` (2+ letters, already tidied by `searchTerm`) for a picker; nothing is asked until there is a search. */
+export const useItemPick = (q: string | undefined) =>
+  useQuery({
+    queryKey: keys.catalog.pick(q ?? ""),
+    queryFn: () => api.get("/api/v1/items", { query: { q, status: "ACTIVE", page: 0, size: MERGE_PICK_SIZE } }),
+    enabled: Boolean(q),
+    placeholderData: keepPreviousData,
+  });
+
+/** Merges `mergeId` into `keepId` under the versions the person saw. Final, so it is never optimistic: every list and both details reload afterwards. */
+export function useMergeItems() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ItemMergeForm) => api.post("/api/v1/items/merge", { body }),
+    onSuccess: (result) => {
+      if (result.item?.id) qc.setQueryData(keys.catalog.detail(result.item.id), result.item);
+      void qc.invalidateQueries({ queryKey: keys.catalog.all });
     },
   });
 }

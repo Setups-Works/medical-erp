@@ -9,7 +9,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ITEM_PAGE_SIZE, useItemOptions, useItems, type ItemFilter } from "../queries";
-import { ANY, MIN_SEARCH, NO_SCHEDULE, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
+import { ANY, MERGE_HREF, MIN_SEARCH, NO_SCHEDULE, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Picked = { manufacturerId: string; dosageForm: string; schedule: string; status: Status };
@@ -89,6 +89,13 @@ export function MedicinesScreen() {
       eyebrow="Masters"
       title="Medicines"
       description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule."
+      actions={
+        permissions.has("catalog.item.merge") ? (
+          <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+            Merge duplicates
+          </Link>
+        ) : undefined
+      }
       toolbar={
         <>
           <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, salt or code" label="Search medicines" data-testid="item-search" className="sm:w-[380px]" />

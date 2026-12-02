@@ -56,11 +56,14 @@ public class ItemEditService {
     /**
      * A medicine with everything the edit form shows. {@code packQuantity} is a decimal string; {@code schedule} /
      * {@code rxRequired} are null until a pharmacist confirms them. {@code version} is also the response's ETag.
+     * {@code mergedIntoId} / {@code mergedIntoName} / {@code mergedAt} are set when the medicine was merged into
+     * another (Item merge): it is then read-only and inactive.
      */
     public record ItemDetail(UUID id, String code, String name, String printName, String brand, String genericName,
             String composition, UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
-            String hsnCode, String source, boolean active, Instant createdAt, Instant updatedAt, long version) {
+            String hsnCode, String source, boolean active, Instant createdAt, Instant updatedAt, long version,
+            UUID mergedIntoId, String mergedIntoName, Instant mergedAt) {
     }
 
     /** Lists for the form (rule 13): every active manufacturer, dosage forms in use, the schedule list. */
@@ -104,6 +107,9 @@ public class ItemEditService {
         List<String[]> schedules = queries.schedules();
 
         ItemStore.Detail current = store.find(tenantId, id, true).orElseThrow(ItemEditService::notFound);
+        if (current.mergedIntoId() != null) {
+            throw new MenoException(HttpStatus.CONFLICT, "CATALOG_ITEM_MERGED", ItemMergeService.MERGED_MESSAGE);
+        }
         if (current.version() != c.version()) {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this medicine just now. Reload to see the latest and try again.");
@@ -182,21 +188,21 @@ public class ItemEditService {
         return m;
     }
 
-    private static ItemDetail detail(ItemStore.Detail d, List<String[]> schedules) {
+    static ItemDetail detail(ItemStore.Detail d, List<String[]> schedules) {
         ItemStore.Values v = d.values();
         String label = v.schedule() == null ? null : schedules.stream().filter(s -> s[0].equals(v.schedule()))
                 .map(s -> s[1]).findFirst().orElse(v.schedule());
         return new ItemDetail(d.id(), v.code(), v.name(), v.printName(), v.brand(), v.genericName(), v.composition(),
                 v.manufacturerId(), d.manufacturerName(), v.dosageForm(), v.packType(), plain(v.packQuantity()),
                 v.packLabel(), v.schedule(), label, v.rxRequired(), v.hsnCode(), d.source(), v.active(),
-                d.createdAt(), d.updatedAt(), d.version());
+                d.createdAt(), d.updatedAt(), d.version(), d.mergedIntoId(), d.mergedIntoName(), d.mergedAt());
     }
 
     private static String plain(BigDecimal n) {
         return n == null ? null : n.stripTrailingZeros().toPlainString();
     }
 
-    private static MenoException notFound() {
+    static MenoException notFound() {
         return new MenoException(HttpStatus.NOT_FOUND, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
     }
 

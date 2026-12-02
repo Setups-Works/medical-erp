@@ -22,7 +22,8 @@ public enum AuditAction {
     SKIP("Skipped"),
     GO_LIVE("Went live"),
     APPROVE("Approved"),
-    DISCARD("Discarded");
+    DISCARD("Discarded"),
+    MERGE("Merged");
 
     private final String label;
 
