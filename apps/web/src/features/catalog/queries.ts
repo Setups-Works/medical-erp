@@ -265,3 +265,7 @@ export function useUpdateUnit() {
     onSuccess: done,
   });
 }
+
+/** The latest `size` changes to one medicine, newest first (Medicine history, CAT-19). Shares the history key prefix, so a save reloads it. */
+export const useItemHistoryPage = (id: string, size: number) =>
+  useQuery({ queryKey: [...keys.catalog.history(id), size] as const, queryFn: () => api.get("/api/v1/items/{id}/history", { params: { id }, query: { size } }), enabled: Boolean(id) });

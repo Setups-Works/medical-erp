@@ -8,6 +8,7 @@ import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatD
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
+import { itemHistoryHref } from "../historyUtils";
 import { changeLines, editItemHref, packText, scheduleBadge } from "../utils";
 
 const LIST = "/masters/items/";
@@ -155,9 +156,14 @@ function History({ id }: { id: string }) {
   const history = useItemHistory(id);
   return (
     <section className="flex flex-col gap-2" aria-labelledby="item-history-title">
-      <h2 id="item-history-title" className="text-[13.5px] font-medium text-ink">
-        History
-      </h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="item-history-title" className="text-[13.5px] font-medium text-ink">
+          History
+        </h2>
+        <Link href={itemHistoryHref(id)} data-testid="item-history-link" className="text-[12.5px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+          See all history
+        </Link>
+      </div>
       {history.isError ? (
         <Callout
           tone="critical"

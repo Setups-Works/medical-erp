@@ -91,7 +91,7 @@ export const editItemHref = (id: string) => `/masters/items/edit/?id=${encodeURI
 export const itemHref = (id: string) => `/masters/items/detail/?id=${encodeURIComponent(id)}`;
 
 /** The audit entry's value names (ItemEditService) in words. */
-const FIELD_LABELS: Record<string, string> = {
+export const FIELD_LABELS: Record<string, string> = {
   code: "Code",
   name: "Medicine name",
   printName: "Print name",
@@ -109,7 +109,7 @@ const FIELD_LABELS: Record<string, string> = {
   active: "Status",
 };
 
-function valueText(key: string, v: unknown): string {
+export function valueText(key: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return "empty";
   if (key === "active") return v === true ? "Active" : "Inactive";
   if (key === "rxRequired") return v === true ? "Yes" : "No";

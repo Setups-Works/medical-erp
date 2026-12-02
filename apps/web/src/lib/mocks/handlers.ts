@@ -396,6 +396,25 @@ type MockCompany = { id: string; name: string; manufacturer: boolean; marketer: 
 const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
 type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
 const itemHistory = new Map<string, MockHistory[]>();
+/**
+ * Synthetic past changes so the Change history page has days to group (ORS Powder: three days) and a full page
+ * (Metformin 500 Tablet: 120 changes, the API caps a page at 100). Other medicines have none, so specs that
+ * count history (Pantoprazole: "No changes recorded yet.") are unaffected.
+ */
+function syntheticHistory(id: string): MockHistory[] {
+  const n = (k: number) => `00000000-0000-7000-8000-${id.slice(-4)}${String(k).padStart(8, "0")}`;
+  const entry = (k: number, at: string, action: string, actionLabel: string, summary: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null) =>
+    ({ id: n(k), at, userName: "Demo Owner", action, actionLabel, summary, before, after }) as unknown as MockHistory;
+  if (id === "00000000-0000-7000-8000-000000000006")
+    return [
+      entry(3, "2026-11-28T10:20:00.000Z", "UPDATE", "Changed", "Changed medicine ORS Powder", { schedule: null, rxRequired: null }, { schedule: "OTC", rxRequired: false }),
+      entry(2, "2026-11-28T05:05:00.000Z", "UPDATE", "Changed", "Changed medicine ORS Powder", { hsnCode: null }, { hsnCode: "30049099" }),
+      entry(1, "2026-11-26T09:40:00.000Z", "CREATE", "Added", "Added medicine ORS Powder", null, { name: "ORS Powder", manufacturer: "Sample Labs Pvt Ltd", active: true }),
+    ];
+  if (id === "00000000-0000-7000-8000-000000000007")
+    return Array.from({ length: 120 }, (_, i) => entry(200 - i, new Date(Date.UTC(2026, 10, 28, 10) - i * 3_600_000).toISOString(), "UPDATE", "Changed", "Changed medicine Metformin 500 Tablet", { hsnCode: `3004${i}` }, { hsnCode: `3004${i + 1}` }));
+  return [];
+}
 const allMakers = () => mockCompanies.filter((c) => c.active);
 const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
 const itemHandlers = [
@@ -449,10 +468,17 @@ const itemHandlers = [
   ),
   http.get(
     `${API}/items/:id/history`,
-    withAuth(({ user, params }) => {
+    withAuth(({ user, params, request }) => {
       if (!permissionsOf(user).includes("catalog.item.view")) return denied();
       if (!mockItems().some((i) => i.id === params.id)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
-      return HttpResponse.json(itemHistory.get(String(params.id)) ?? []);
+      // E2E only: sessionStorage "meno.mock.itemHistory" = "error" makes the history fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.itemHistory") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const size = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get("size") ?? 20) || 20));
+      return HttpResponse.json([...(itemHistory.get(String(params.id)) ?? []), ...syntheticHistory(String(params.id))].slice(0, size));
     }),
   ),
   http.put(
