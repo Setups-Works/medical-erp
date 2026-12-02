@@ -81,6 +81,11 @@ export const keys = {
     formOptions: ["catalog", "form-options"] as const,
   },
 
+  // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
+  inventory: {
+    dashboard: ["inventory", "dashboard"] as const,
+  },
+
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,

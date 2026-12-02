@@ -1295,6 +1295,32 @@ const MOCK_SUPPLIERS: MockSupplier[] = [
 ];
 const MOCK_STATE_NAMES: Record<string, string> = { "27": "Maharashtra", "29": "Karnataka", "32": "Kerala", "33": "Tamil Nadu", "36": "Telangana" };
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// ---- inventory dashboard (DSH-04): every tile NOT_AVAILABLE with no value until the stock tables exist (reasons copied from the backend)
+const inventoryDashboardHandlers = [
+  http.get(
+    `${API}/dashboard/inventory`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("inventory.dashboard.view")) return denied();
+      // E2E only: sessionStorage "meno.mock.inventory" = "error" makes the dashboard fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.inventory") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      return HttpResponse.json({
+        tiles: [
+          tile("STOCK_VALUE", "Needs batches and the stock ledger (not built yet)."),
+          tile("LOW_STOCK", "Needs the stock ledger and reorder levels (not built yet)."),
+          tile("NEAR_EXPIRY", "Needs batches (not built yet). The near-expiry window is to be confirmed."),
+          tile("EXPIRED", "Needs batches (not built yet)."),
+          tile("DEAD_STOCK", "Needs the stock ledger (not built yet). The no-movement days are to be confirmed."),
+          tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
+        ],
+      });
+    }),
+  ),
+];
 const supplierHandlers = [
   http.get(
     `${API}/suppliers`,
@@ -2176,6 +2202,7 @@ export const builtHandlers = [
   ...gstHandlers,
   ...supplierHandlers,
   ...customerHandlers,
+  ...inventoryDashboardHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

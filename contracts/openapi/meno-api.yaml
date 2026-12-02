@@ -51,6 +51,8 @@ tags:
   name: Role discount limits
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
+- description: Headline stock numbers for the inventory dashboard.
+  name: Inventory dashboard
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
 - description: "Salt + strength + unit sets, each stored once."
@@ -1667,6 +1669,29 @@ paths:
       summary: One customer or retailer (Customer details)
       tags:
       - Customers
+  /api/v1/dashboard/inventory:
+    get:
+      description: "Tiles STOCK_VALUE, LOW_STOCK, NEAR_EXPIRY, EXPIRED, DEAD_STOCK\
+        \ and PENDING_GRNS. While the stock tables don't exist each tile has status\
+        \ NOT_AVAILABLE, a null value and a reason; value is a decimal string once\
+        \ a tile is real, never a number."
+      operationId: getInventoryDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryDashboard"
+          description: The dashboard tiles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Inventory dashboard tiles
+      tags:
+      - Inventory dashboard
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -5829,6 +5854,24 @@ components:
       - maxRows
       - permission
       - type
+    InventoryDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/InventoryTile"
+    InventoryTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
     InvitationPreview:
       type: object
       properties:
