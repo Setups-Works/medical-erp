@@ -192,7 +192,9 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 - `license_activation_attempt(id, ip_hash, tenant_id, key_last4, success, at)` — rate limiting and abuse review
 
 ### configuration (no hard-coding, ADR-0014)
-- `state(code, name, gst_state_code)` · `tax_rate(id, rate, cess, valid_from, valid_to)` · `hsn_tax(hsn, tax_rate_id, valid_from, valid_to)`
+- `state(code, name, gst_state_code)`
+- `tax_rate(id, tenant_id, rate numeric(7,4) 0–100 max 2 decimals, cess numeric(7,4) default 0 (same limits), valid_from date, valid_to date null (>= valid_from), audit columns, version)` — **built** (V202612021100, GST-09). Tenant-owned and effective-dated; **nothing seeded** (the accountant records the rates). UNIQUE (tenant_id, rate, cess, valid_from) and UNIQUE (id, tenant_id) for the composite FK; a trigger keeps a saved row immutable except `valid_to`. Overlaps of the same rate + cess are checked by the service (no btree_gist extension here for an exclusion constraint). RLS.
+- `hsn_tax(id, tenant_id, hsn varchar(8) CHECK ^[0-9]{4}([0-9]{2}){0,2}$, tax_rate_id → tax_rate (composite FK with tenant), valid_from, valid_to null, audit columns, version)` — **built** (V202612021100, GST-09). UNIQUE (tenant_id, hsn, valid_from); immutable except `valid_to` (trigger); one mapping per HSN on any day (service check). Free HSN digits: there is no HSN master table yet. RLS.
 - `unit(...)` built (V202612012100, see catalog above) · `unit_conversion(item_id, from_unit, to_unit, factor)` (planned, P4)
 - `schedule_rule(schedule, rx_required, register_required, retention_years, ...)` ⚠ values confirmed in COMPLIANCE.md
 - `payment_mode(id, tenant_id, code, name, kind, ledger_account_id, active)`

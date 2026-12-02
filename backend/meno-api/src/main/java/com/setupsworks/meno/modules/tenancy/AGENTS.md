@@ -9,7 +9,7 @@ Tenant, company, branch, financial year, number series, tenant settings, edition
 tenant, company, branch, financial_year, number_series, tenant_setting; platform lists `lookup_option`, `setting_definition`
 
 ## Public API (`tenancy.api`)
-Built: `TenantFacade`, `BranchDirectory`, `OnboardingSteps`, `GoLiveCheck` SPI, `SettingsFacade` (`flag` / `number` / `option`), `LookupLists` (`options`, `contains`). `NumberSeriesFacade` (`next(branchId, docType, fyId, deviceId)`). Planned: `BranchFacade`, `EditionGuard`. `TenantContext` lives in shared `security`.
+Built: `TenantFacade`, `BranchDirectory`, `OnboardingSteps`, `GoLiveCheck` SPI, `SettingsFacade` (`flag` / `number` / `option`), `LookupLists` (`options`, `contains`). `NumberSeriesFacade` (`next(branchId, docType, fyId, deviceId)`), `CompanyDirectory` (`registrations()`: the current tenant's companies with GSTIN, registration type + label, state code + name, PAN, primary; read-only, no permission check, used by the taxation GST configuration page). Planned: `BranchFacade`, `EditionGuard`. `TenantContext` lives in shared `security`.
 
 ## Events published
 BranchCreated, FinancialYearClosed

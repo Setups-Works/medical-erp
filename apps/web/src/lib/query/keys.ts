@@ -42,6 +42,16 @@ export const keys = {
     list: (filter: Record<string, string | boolean | undefined>, page: number) => ["number-series", "list", filter, page] as const,
   },
 
+  // GST configuration (taxation /api/v1/gst/registrations, /tax-rates, /hsn-rates, GST-09) — Gokul
+  gst: {
+    registrations: ["gst", "registrations"] as const,
+    taxRates: ["gst", "tax-rates"] as const,
+    taxRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "tax-rates", "list", filter, page] as const,
+    taxRateChoices: ["gst", "tax-rates", "choices"] as const,
+    hsnRates: ["gst", "hsn-rates"] as const,
+    hsnRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "hsn-rates", "list", filter, page] as const,
+  },
+
   // reference lookups (PLT-22, ADR-0021) — Nitheesh
   reference: {
     pincode: (pin: string) => ["reference", "pincode", pin] as const,

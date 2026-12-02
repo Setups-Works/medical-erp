@@ -119,3 +119,14 @@ export type ReferenceLoad = S["ReferenceLoad"];
 export type ReferenceProblem = S["ReferenceProblem"];
 export type PincodeInfo = S["PincodeInfo"];
 export type IfscInfo = S["IfscInfo"];
+// GST configuration (GST-09): tax rates, HSN rates, registrations
+export type GstRegistration = S["GstRegistration"];
+export type GstRegistrationList = S["GstRegistrationList"];
+export type TaxRate = S["TaxRate"];
+export type TaxRatePage = S["TaxRatePage"];
+export type NewTaxRateRequest = S["NewTaxRateRequest"];
+export type TaxRateEndDateRequest = S["TaxRateEndDateRequest"];
+export type HsnRate = S["HsnRate"];
+export type HsnRatePage = S["HsnRatePage"];
+export type NewHsnRateRequest = S["NewHsnRateRequest"];
+export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];

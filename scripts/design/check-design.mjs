@@ -11,8 +11,10 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
+// fileURLToPath, not .pathname: a repo path with a space (or any other escaped character) would stay percent-encoded.
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ["apps/web/src", "packages/ui/src"];
 // The token files are the one place colour values live.
 const SKIP_FILES = [/packages\/ui\/src\/tokens\//, /\/generated\//, /\/lib\/mocks\//];
