@@ -1,6 +1,6 @@
 # Module `catalog` — AGENTS.md
 
-**Owner:** Kamesh · **QA:** Ashok · **Phase:** P2 · **Features:** CAT-01…14
+**Owner:** Kamesh · **QA:** Ashok · **Phase:** P2 · **Features:** CAT-01…14, CAT-28
 
 ## Purpose
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
@@ -9,7 +9,7 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.findItem(id), search(q), itemSnapshot(id)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); findItem(id), search(q), itemSnapshot(id) planned
 
 ## Events published
 ItemChanged
@@ -167,6 +167,31 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   - ⚠ HSN: shape only (4 / 6 / 8 digits); whether it exists in the tax tables waits for the taxation lookup (`taxation.api` is empty);
   - ⚠ Rx required accepts yes / no / true / false / y / n / 1 / 0 in any case; items are created active with source MANUAL (no import source value, so `ck_item_source` is untouched).
 
+## Built so far (P3, Discontinued items, Hub BE #1086, 03-12-2026)
+- `V202612031100__catalog_item_discontinuation.sql`: `item` gains `discontinued_at` (date), `discontinued_reason` (text) and `replacement_item_id`
+  with CHECKs and a same-tenant composite foreign key (see DATA_MODEL.md; it adds `unique (id, tenant_id)` named `uq_item_id_tenant`), plus the
+  permission `catalog.item.discontinue` for OWNER, INVENTORY_MANAGER and PHARMACIST (the page's roles OW IM PH). Reading the page's list needs the
+  existing `catalog.item.view`.
+- `GET /api/v1/items/discontinued?q&page&size` (page envelope; the flagged medicines: id, code, name, manufacturer, `active`, `discontinuedAt`,
+  `reason`, `replacement{id,name}`, `version`; newest date first, then name; q = the Medicine list's search, 2+ letters),
+  `PUT /api/v1/items/{id}/discontinuation` (`{ discontinuedAt, reason, replacementItemId? }`, sets or changes; `If-Match` = version; answers with the
+  medicine and its new ETag) and `POST /api/v1/items/{id}/resume` (clears the three values; `If-Match`). The Medicine list rows carry
+  `discontinued: boolean`; the medicine detail carries `discontinuedAt`, `discontinuedReason` and `replacement{id,name}`.
+  `ItemDiscontinuationService` + `DiscontinuationRules` (domain) + `ItemStore` / `ItemQueries` (JDBC).
+- Rules (mine, Prakalya to confirm): the date is required and not after today in India (IST; there is no per-tenant time zone setting yet,
+  so the server's UTC date is not used); the reason is required, 3 to 200 characters after trimming, free text; a replacement is optional and must be
+  another medicine of the same tenant that is active and not itself discontinued (422 CATALOG_ITEM_REPLACEMENT_INVALID, the same answer for
+  itself, inactive, discontinued, unknown and another tenant's); only an active medicine can be flagged (422 CATALOG_ITEM_DISCONTINUE_INACTIVE). A
+  discontinued medicine **stays active and visible** (it is a flag, not a deactivation); it keeps showing in the Medicine list and search with the
+  marker. A replacement is re-checked only when it changes, so an unchanged save never fails because the replacement went inactive later. Saving the
+  same values, or resuming a medicine already in use, writes no version and no audit entry. Audit: one UPDATE ITEM entry per set / change / resume
+  with the changed values before and after (replacement by name); no new audit action was needed. Not built: what happens to medicines whose
+  replacement is discontinued later (the replacement is shown as it was chosen), a "discontinued" filter on the Medicine list.
+- **Seam for later modules** (`catalog.api.CatalogFacade.isDiscontinued(itemId)`, tenant from the request, false for an unknown medicine): **purchase,
+  purchase order and sale MUST refuse a discontinued medicine** once they exist (error code `CATALOG_ITEM_DISCONTINUED`, BACKEND_IMPLEMENTATION.md);
+  nothing blocks yet because those modules do not exist. **Returns** are allowed or refused by a tenant setting that is not defined yet (CAT-28
+  "returns allowed per setting"): when the returns module is built, add the setting to `tenant_setting` and ask Prakalya for its default.
+
 ## Error codes
 CATALOG_MANUFACTURER_UNKNOWN, CATALOG_RX_REQUIRED_INVALID, CATALOG_ITEM_DUPLICATE (import row errors only, see `modules/imports/AGENTS.md`),
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
@@ -179,7 +204,8 @@ CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION
 CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
 CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
-CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409)
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
+CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG_ITEM_REPLACEMENT_INVALID (422)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

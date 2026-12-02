@@ -8,7 +8,7 @@ import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatD
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
-import { changeLines, editItemHref, packText, scheduleBadge } from "../utils";
+import { changeLines, editItemHref, itemHref, packText, scheduleBadge } from "../utils";
 
 const LIST = "/masters/items/";
 
@@ -94,6 +94,7 @@ export function MedicineDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="item-details">
       {header}
+      {item.data.discontinuedAt && <DiscontinuedNotice item={item.data} />}
       <Profile item={item.data} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
@@ -101,6 +102,29 @@ export function MedicineDetailsScreen() {
         <Section title="Substitutes" empty="Substitutes appear here once the substitute master is in." />
       </div>
       <History id={id} />
+    </div>
+  );
+}
+
+/** Shown only when the medicine is discontinued: since when, why and what replaces it. It stays in use meanwhile. */
+function DiscontinuedNotice({ item }: { item: ItemDetail }) {
+  return (
+    <div data-testid="item-discontinued-notice">
+    <Callout tone="warning">
+      <span className="font-medium">Discontinued on {item.discontinuedAt ? formatDate(item.discontinuedAt) : ""}.</span> {item.discontinuedReason}
+      {item.replacement?.id && (
+        <>
+          {" "}Use instead:{" "}
+          <Link href={itemHref(item.replacement.id)} className="underline underline-offset-2">
+            {item.replacement.name}
+          </Link>
+          .
+        </>
+      )}{" "}
+      <Link href="/masters/items/discontinued/" className="underline underline-offset-2">
+        See all discontinued medicines
+      </Link>
+    </Callout>
     </div>
   );
 }

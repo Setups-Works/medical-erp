@@ -47,12 +47,13 @@ public class ItemListService {
 
     /**
      * One medicine in the list. {@code packQuantity} is a decimal string (loose units can be fractional).
-     * {@code schedule} / {@code rxRequired} are null until a pharmacist confirms them.
+     * {@code schedule} / {@code rxRequired} are null until a pharmacist confirms them. {@code discontinued} is the
+     * CAT-28 flag (the medicine stays active and listed; the screen shows a badge).
      */
     public record ItemSummary(UUID id, String code, String name, String brand, String genericName,
             String composition, UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
-            String hsnCode, String source, boolean active, Instant updatedAt) {
+            String hsnCode, String source, boolean active, boolean discontinued, Instant updatedAt) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -78,14 +79,7 @@ public class ItemListService {
     public ItemPage list(Query q) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        String search = q.q() == null ? null : q.q().trim().replaceAll("\\s+", " ");
-        if (search != null && search.isEmpty()) {
-            search = null;
-        }
-        if (search != null && search.length() < MIN_SEARCH) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
-                    "Type at least " + MIN_SEARCH + " letters to search.");
-        }
+        String search = searchText(q.q());
         List<String[]> schedules = queries.schedules();
         String schedule = q.schedule() == null || q.schedule().isBlank() ? null
                 : q.schedule().trim().toUpperCase(Locale.ROOT);
@@ -111,12 +105,26 @@ public class ItemListService {
         return new ItemPage(items, q.page(), q.size(), total, totalPages);
     }
 
+    /** The search text tidied (spaces collapsed), null when empty; under 2 letters is 400 CATALOG_SEARCH_TOO_SHORT. */
+    static String searchText(String q) {
+        String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
+        if (search != null && search.isEmpty()) {
+            return null;
+        }
+        if (search != null && search.length() < MIN_SEARCH) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
+                    "Type at least " + MIN_SEARCH + " letters to search.");
+        }
+        return search;
+    }
+
     private static ItemSummary summary(ItemQueries.Row r, List<String[]> schedules) {
         String label = r.schedule() == null ? null : schedules.stream().filter(s -> s[0].equals(r.schedule()))
                 .map(s -> s[1]).findFirst().orElse(r.schedule());
         String qty = r.packQuantity() == null ? null : r.packQuantity().stripTrailingZeros().toPlainString();
         return new ItemSummary(r.id(), r.code(), r.name(), r.brand(), r.genericName(), r.composition(),
                 r.manufacturerId(), r.manufacturerName(), r.dosageForm(), r.packType(), qty, r.packLabel(),
-                r.schedule(), label, r.rxRequired(), r.hsnCode(), r.source(), r.active(), r.updatedAt());
+                r.schedule(), label, r.rxRequired(), r.hsnCode(), r.source(), r.active(), r.discontinued(),
+                r.updatedAt());
     }
 }

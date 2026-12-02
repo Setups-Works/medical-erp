@@ -1,0 +1,20 @@
+package com.setupsworks.meno.modules.catalog.api;
+
+import java.util.UUID;
+
+/**
+ * What other modules may ask the catalog module. Only what exists today: more (findItem, search, itemSnapshot) come
+ * with the modules that need them.
+ */
+public interface CatalogFacade {
+
+    /**
+     * True when the signed-in tenant's medicine is flagged discontinued (CAT-28). False for an unknown medicine or
+     * another tenant's: the caller's own lookup already reports "not found".
+     *
+     * <p>Purchase, purchase order and sale MUST refuse a discontinued medicine (error code
+     * {@code CATALOG_ITEM_DISCONTINUED}, BACKEND_IMPLEMENTATION.md) once they exist; returns follow a tenant setting that
+     * is not defined yet (Prakalya to confirm).
+     */
+    boolean isDiscontinued(UUID itemId);
+}

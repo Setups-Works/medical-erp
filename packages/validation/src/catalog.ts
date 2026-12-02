@@ -200,3 +200,43 @@ export const unitForm = z.object({
 });
 export type UnitForm = z.input<typeof unitForm>;
 export type UnitValues = z.output<typeof unitForm>;
+
+/**
+ * Discontinued items (CAT-28): mirrors ItemDiscontinuationController's DiscontinueRequest in meno-api and
+ * DiscontinuationRules (the item table's discontinued_* columns, V202612031100). The date is yyyy-MM-dd and not in the
+ * future; the reason is 3–200 characters once trimmed; the replacement is optional. "Today" is the caller's local date
+ * (an Indian pharmacy's day); the API has the last word (CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, …_REPLACEMENT_INVALID).
+ */
+export const DISCONTINUE_REASON_MIN = 3;
+export const DISCONTINUE_REASON_MAX = 200;
+const DISCONTINUE_REASON_MESSAGE = "Give a reason of 3 to 200 characters.";
+const DISCONTINUE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Today as yyyy-MM-dd in the browser's local time (the field is a calendar date, not an instant). */
+function localToday(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export const discontinueForm = z.object({
+  discontinuedAt: z
+    .string()
+    .trim()
+    .min(1, "Choose the date it was discontinued.")
+    .refine((v) => v === "" || DISCONTINUE_DATE_PATTERN.test(v), "Choose the date it was discontinued.")
+    // yyyy-MM-dd strings compare correctly as text.
+    .refine((v) => !DISCONTINUE_DATE_PATTERN.test(v) || v <= localToday(), "The date can't be in the future."),
+  reason: z
+    .string()
+    .trim()
+    .min(DISCONTINUE_REASON_MIN, DISCONTINUE_REASON_MESSAGE)
+    .max(DISCONTINUE_REASON_MAX, DISCONTINUE_REASON_MESSAGE)
+    .regex(noControl, "Remove special characters."),
+  /** The chosen replacement medicine's id, or "" for none. */
+  replacementItemId: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || z.string().uuid().safeParse(v).success, "Choose a replacement from your medicines."),
+});
+export type DiscontinueForm = z.infer<typeof discontinueForm>;

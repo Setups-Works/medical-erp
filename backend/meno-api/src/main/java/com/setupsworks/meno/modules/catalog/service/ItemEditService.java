@@ -3,6 +3,7 @@ package com.setupsworks.meno.modules.catalog.service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -56,11 +57,18 @@ public class ItemEditService {
     /**
      * A medicine with everything the edit form shows. {@code packQuantity} is a decimal string; {@code schedule} /
      * {@code rxRequired} are null until a pharmacist confirms them. {@code version} is also the response's ETag.
+     * {@code discontinuedAt} / {@code discontinuedReason} / {@code replacement} are null unless the medicine is flagged
+     * discontinued (CAT-28); {@code replacement} is also null when none was chosen.
      */
     public record ItemDetail(UUID id, String code, String name, String printName, String brand, String genericName,
             String composition, UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
-            String hsnCode, String source, boolean active, Instant createdAt, Instant updatedAt, long version) {
+            String hsnCode, String source, boolean active, LocalDate discontinuedAt, String discontinuedReason,
+            ReplacementItem replacement, Instant createdAt, Instant updatedAt, long version) {
+    }
+
+    /** The medicine suggested instead of a discontinued one. */
+    public record ReplacementItem(UUID id, String name) {
     }
 
     /** Lists for the form (rule 13): every active manufacturer, dosage forms in use, the schedule list. */
@@ -182,13 +190,18 @@ public class ItemEditService {
         return m;
     }
 
-    private static ItemDetail detail(ItemStore.Detail d, List<String[]> schedules) {
+    /** The detail as the API shows it; shared with the discontinuation endpoints, which answer with the saved medicine. */
+    static ItemDetail detail(ItemStore.Detail d, List<String[]> schedules) {
         ItemStore.Values v = d.values();
+        ItemStore.Discontinuation flag = d.discontinuation();
         String label = v.schedule() == null ? null : schedules.stream().filter(s -> s[0].equals(v.schedule()))
                 .map(s -> s[1]).findFirst().orElse(v.schedule());
         return new ItemDetail(d.id(), v.code(), v.name(), v.printName(), v.brand(), v.genericName(), v.composition(),
                 v.manufacturerId(), d.manufacturerName(), v.dosageForm(), v.packType(), plain(v.packQuantity()),
                 v.packLabel(), v.schedule(), label, v.rxRequired(), v.hsnCode(), d.source(), v.active(),
+                flag == null ? null : flag.at(), flag == null ? null : flag.reason(),
+                flag == null || flag.replacementId() == null ? null
+                        : new ReplacementItem(flag.replacementId(), flag.replacementName()),
                 d.createdAt(), d.updatedAt(), d.version());
     }
 

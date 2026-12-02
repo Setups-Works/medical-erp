@@ -55,6 +55,10 @@ export type ItemSummary = S["ItemSummary"];
 export type ItemPage = S["ItemPage"];
 export type ItemListOptions = S["ItemListOptions"];
 export type ItemDetail = S["ItemDetail"];
+export type DiscontinuedItem = S["DiscontinuedItem"];
+export type DiscontinuedPage = S["DiscontinuedPage"];
+export type DiscontinueRequest = S["DiscontinueRequest"];
+export type ReplacementItem = S["ReplacementItem"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
 // categories, therapeutic classes and storage conditions (CAT-06)

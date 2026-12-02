@@ -2754,6 +2754,58 @@ paths:
       summary: Medicines by name (page envelope)
       tags:
       - Medicines
+  /api/v1/items/discontinued:
+    get:
+      description: "Medicines flagged discontinued, newest date first then by name.\
+        \ q searches name, brand, generic name, composition and code (2+ letters)."
+      operationId: listDiscontinued
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscontinuedPage"
+          description: One page of flagged medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscontinuedPage"
+          description: "CATALOG_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscontinuedPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Discontinued medicines (page envelope)
+      tags:
+      - Medicines
   /api/v1/items/form-options:
     get:
       operationId: itemFormOptions
@@ -2891,6 +2943,78 @@ paths:
       summary: Change a medicine (whole set of details)
       tags:
       - Medicines
+  /api/v1/items/{id}/discontinuation:
+    put:
+      description: "If-Match: the medicine's version. The medicine stays active and\
+        \ listed. The date can't be in the future; the reason is 3 to 200 characters;\
+        \ the replacement (optional) is another active medicine of yours that is not\
+        \ discontinued. Saving what is already there keeps the version. Audited."
+      operationId: discontinue
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscontinueRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "Saved; the medicine, ETag = the new version"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "COMMON_VALIDATION_FAILED, COMMON_IF_MATCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE,\
+            \ CATALOG_ITEM_REPLACEMENT_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Mark a medicine discontinued, or change the date, reason or replacement"
+      tags:
+      - Medicines
   /api/v1/items/{id}/history:
     get:
       description: "Only this medicine's entries, with the values that changed. Needs\
@@ -2938,6 +3062,63 @@ paths:
                   $ref: "#/components/schemas/ItemHistoryEntry"
           description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
       summary: "Who changed this medicine, newest first (Medicine details)"
+      tags:
+      - Medicines
+  /api/v1/items/{id}/resume:
+    post:
+      description: "If-Match: the medicine's version. Clears the date, reason and\
+        \ replacement. A medicine that is not discontinued is returned as it is. Audited."
+      operationId: resume
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "Back in use; the medicine, ETag = the new version"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_IF_MATCH_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Put a discontinued medicine back in use
       tags:
       - Medicines
   /api/v1/manufacturers:
@@ -5421,6 +5602,67 @@ components:
           type: string
         tradeName:
           type: string
+    DiscontinueRequest:
+      type: object
+      properties:
+        discontinuedAt:
+          type: string
+          format: date
+        reason:
+          type: string
+          pattern: "\\s*[^\\s\\p{Cntrl}][^\\p{Cntrl}]{1,198}[^\\s\\p{Cntrl}]\\s*"
+        replacementItemId:
+          type: string
+          format: uuid
+      required:
+      - discontinuedAt
+      - reason
+    DiscontinuedItem:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        discontinuedAt:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        reason:
+          type: string
+        replacement:
+          $ref: "#/components/schemas/ReplacementItem"
+        version:
+          type: integer
+          format: int64
+    DiscontinuedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscontinuedItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     DiscountLimitRequest:
       type: object
       properties:
@@ -5914,6 +6156,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        discontinuedAt:
+          type: string
+          format: date
+        discontinuedReason:
+          type: string
         dosageForm:
           type: string
         genericName:
@@ -5938,6 +6185,8 @@ components:
           type: string
         printName:
           type: string
+        replacement:
+          $ref: "#/components/schemas/ReplacementItem"
         rxRequired:
           type: boolean
         schedule:
@@ -6035,6 +6284,8 @@ components:
           type: string
         composition:
           type: string
+        discontinued:
+          type: boolean
         dosageForm:
           type: string
         genericName:
@@ -6914,6 +7165,14 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    ReplacementItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ResetPasswordRequest:
       type: object
       properties:
