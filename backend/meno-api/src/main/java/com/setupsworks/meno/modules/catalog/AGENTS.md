@@ -149,7 +149,26 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   (pack / loose unit on Add medicine), enforcing `allowsDecimal` on quantities (purchase / sales, once items carry a unit), blocking
   deactivation of a unit in use (nothing uses one yet).
 
+## Built so far (P3, Medicine import, Hub BE #1080, 02-12-2026)
+- No table changes. `catalog` now depends on `imports::api` (one-way; `imports` knows nothing of medicines). Allowed dependencies: audit::api, tenancy::api, imports::api.
+- `ItemFieldRules` (domain): the single source of the medicine field limits, patterns and messages. The Edit medicine request and the import use it, so a value is accepted or
+  refused the same way in both, with the same messages.
+- `ItemCreateService` (+ `ItemStore.insert`): **the first way a medicine is added** (the Add medicine page doesn't exist yet and will call it). Code must be free (409
+  CATALOG_ITEM_CODE_TAKEN), stores the item (source MANUAL, active) and audits CREATE ITEM with its values. It does **no permission check** on purpose: the caller checked
+  `catalog.item.manage` (the Import centre does at upload and approve; the worker thread has no sign-in of its own).
+- `ItemImportHandler` (`type` = `items`, label Medicines, permission `catalog.item.manage`): columns name (the only required one), code, printName, brand, genericName, composition,
+  manufacturerName (column "Manufacturer"), dosageForm, packType, packQuantity, packLabel, schedule, rxRequired, hsnCode. Rules = the Edit form's (`ItemFieldRules` through Bean Validation,
+  schedule from the platform list, pack quantity above zero) plus the import's own, all **builder's choices, Prakalya to confirm**:
+  - ⚠ only the name is required (like the form); schedule and Rx stay empty until a pharmacist confirms (catalog rule 2 wants them before a sale; the import does not guess);
+  - ⚠ no unit or category column: the `item` table has no such fields yet (CAT-25); they join when the table does;
+  - ⚠ duplicate = same code (ignoring case) when the row has one, else same name (ignoring case and extra spaces) + pack type + pack quantity + pack label, against the pharmacy's medicines and
+    against earlier rows of the same file; there is no name rule on `item` itself, this is only what the import calls "the same medicine"; no update mode, a duplicate is an error row;
+  - ⚠ manufacturer: must already exist (name, any case) and be active, unlike Edit medicine which adds one on the fly; schedule must be on the list; nothing is created silently;
+  - ⚠ HSN: shape only (4 / 6 / 8 digits); whether it exists in the tax tables waits for the taxation lookup (`taxation.api` is empty);
+  - ⚠ Rx required accepts yes / no / true / false / y / n / 1 / 0 in any case; items are created active with source MANUAL (no import source value, so `ck_item_source` is untouched).
+
 ## Error codes
+CATALOG_MANUFACTURER_UNKNOWN, CATALOG_RX_REQUIRED_INVALID, CATALOG_ITEM_DUPLICATE (import row errors only, see `modules/imports/AGENTS.md`),
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
 CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID (400), CATALOG_CATEGORY_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND (404),

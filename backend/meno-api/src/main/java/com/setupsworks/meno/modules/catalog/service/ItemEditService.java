@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ManufacturerOption;
@@ -110,11 +111,11 @@ public class ItemEditService {
         String schedule = c.schedule() == null ? null : c.schedule().toUpperCase(Locale.ROOT);
         if (schedule != null && schedules.stream().noneMatch(s -> s[0].equals(schedule))) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SCHEDULE_UNKNOWN",
-                    "Choose a schedule from the list.");
+                    ItemFieldRules.SCHEDULE_UNKNOWN_MESSAGE);
         }
         if (c.packQuantity() != null && c.packQuantity().signum() <= 0) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_PACK_QUANTITY_INVALID",
-                    "Pack quantity must be more than zero.");
+                    ItemFieldRules.PACK_QUANTITY_INVALID_MESSAGE);
         }
         if (c.code() != null && store.codeTaken(tenantId, c.code(), id)) {
             throw codeTaken();
@@ -161,7 +162,7 @@ public class ItemEditService {
     }
 
     /** Audit view of the values: the manufacturer by name, the pack quantity as plain text. */
-    private static Map<String, Object> auditValues(ItemStore.Values v, String manufacturerName) {
+    static Map<String, Object> auditValues(ItemStore.Values v, String manufacturerName) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("code", v.code());
         m.put("name", v.name());
@@ -201,6 +202,6 @@ public class ItemEditService {
 
     private static MenoException codeTaken() {
         return new MenoException(HttpStatus.CONFLICT, "CATALOG_ITEM_CODE_TAKEN",
-                "Another medicine already has this code.");
+                ItemFieldRules.CODE_TAKEN_MESSAGE);
     }
 }

@@ -108,6 +108,20 @@ meno:
     # Version of the terms + privacy (DPDP) notice shown on /signup; stored with every acceptance (Hub #868).
     terms-version: ${MENO_SIGNUP_TERMS_VERSION:draft-2026-11}
 
+  files:
+    # Files kept in the database (stored_file.content): at most 5 MB each until object storage replaces it. ⚠ Nitheesh to confirm.
+    max-inline-bytes: ${MENO_FILES_MAX_INLINE_BYTES:5242880}
+    # What an uploaded xlsx may inflate to when it is checked (stops zip bombs).
+    max-inflated-bytes: ${MENO_FILES_MAX_INFLATED_BYTES:52428800}
+  imports:
+    # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
+    max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}
+    max-rows: ${MENO_IMPORT_MAX_ROWS:5000}
+    workers: ${MENO_IMPORT_WORKERS:2}
+    queue-capacity: ${MENO_IMPORT_QUEUE_CAPACITY:20}
+    # A job still running after this long (server restarted mid-way) is marked FAILED by the sweeper.
+    stale-after: ${MENO_IMPORT_STALE_AFTER:PT30M}
+    sweep-interval: ${MENO_IMPORT_SWEEP_INTERVAL:PT10M}
   audit:
     # Monthly audit_log partitions are created this many months ahead (0..36), at start-up and daily (cron, UTC).
     partitions:

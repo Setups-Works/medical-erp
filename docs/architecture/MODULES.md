@@ -15,9 +15,10 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | `platform` | platform_user, platform_permission, reference_dataset(+_load), ref_pincode, ref_ifsc | — (new, ADR-0020) | `ReferenceLookup.pincode/ifsc`; built: staff login, `/api/v1/platform/reference-data`, `/api/v1/reference/*` | — | — | 2 |
 | `audit` | audit_log (monthly partitions kept ahead by `AuditPartitionJob`) | audit | `AuditRecorder`, `AuditPeople` SPI | — | — | 1 |
 | `notification` | notification, template, channel_config | notifications | `Notifier.send(...)` | — | tenancy | 4 |
-| `files` | stored_file | — | `FileStore.put/get` (signed URLs) | — | — | 2 |
+| `files` | stored_file | — | `FileStore.put/get` (built; signed URLs come with object storage), `FileKind`; content sniffing (CSV / XLSX) | — | audit | 2 |
+| `imports` | import_job, import_row | — (new, PLT-16 / ADM-06) | `ImportHandler` SPI (one bean per import type, implemented by the module that owns the data: `items` in `catalog`); built: `/api/v1/imports` (upload → dry run → review → approve → commit, error file, re-run, discard) | — | files, audit | 3 |
 | `sync` | device_registration, sync_batch, sync_conflict | — | `/api/v1/sync/*` | `OfflineInvoiceAccepted` | sales, inventory, catalog, party | 5 |
-| `catalog` | item (medicine), manufacturer, salt/composition, category, unit, hsn, barcode, rack_location, substitute | medicine, categories | `CatalogFacade.findItem` | `ItemChanged` | taxation | 2 |
+| `catalog` | item (medicine), manufacturer, salt/composition, category, unit, hsn, barcode, rack_location, substitute | medicine, categories | `CatalogFacade.findItem` | `ItemChanged` | audit, tenancy, imports (the `items` import handler), taxation | 2 |
 | `party` | party (supplier/customer/retailer), party_gst, party_contact, credit_terms | suppliers, customers | `PartyFacade.creditStatus`; built: `/api/v1/gstin-verifications/{gstin}` | `PartyChanged` | tenancy, integrations | 2 |
 | `pricing` | price_list, price_list_item, scheme, discount_rule | pricing | `PricingEngine.price(lines)` | — | catalog, party | 3 |
 | `purchase` | purchase_order, purchase_invoice(+lines), grn, import_job | purchase | `PurchaseFacade` | `PurchasePosted` | catalog, party, pricing, taxation, inventory, files | 3 |

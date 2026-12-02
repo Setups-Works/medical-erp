@@ -19,6 +19,9 @@
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- 3.2.1 is the first springdoc line built against Spring Boot 4.2 -->
 		<springdoc.version>3.2.1</springdoc.version>
+		<!-- Data import (PLT-16): a CSV parser and a small read-only XLSX reader (no Apache POI) -->
+		<commons-csv.version>1.14.1</commons-csv.version>
+		<fastexcel-reader.version>0.20.3</fastexcel-reader.version>
 	</properties>
 
 	<dependencies>
@@ -151,6 +154,16 @@
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-postgresql</artifactId>
 			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.commons</groupId>
+			<artifactId>commons-csv</artifactId>
+			<version>${commons-csv.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.dhatim</groupId>
+			<artifactId>fastexcel-reader</artifactId>
+			<version>${fastexcel-reader.version}</version>
 		</dependency>
 	</dependencies>
 

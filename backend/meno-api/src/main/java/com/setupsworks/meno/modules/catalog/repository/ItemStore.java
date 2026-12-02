@@ -122,4 +122,62 @@ public class ItemStore {
                  order by lower(name), id""", new MapSqlParameterSource("tenantId", tenantId),
                 (rs, n) -> new ItemQueries.Named(rs.getObject("id", UUID.class), rs.getString("name")));
     }
+
+    /** Adds a medicine (source MANUAL: what the pharmacy keeps itself, however it was typed or imported). */
+    public void insert(UUID tenantId, UUID id, Values v, UUID userId, Instant now) {
+        jdbc.update("""
+                insert into item (id, tenant_id, code, name, print_name, brand, generic_name, composition,
+                                  manufacturer_id, dosage_form, pack_type, pack_quantity, pack_label, schedule,
+                                  rx_required, hsn_code, is_active, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :code, :name, :printName, :brand, :genericName, :composition,
+                        :manufacturerId, :dosageForm, :packType, :packQuantity, :packLabel, :schedule,
+                        :rxRequired, :hsnCode, :active, :now, :userId, :now, :userId)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
+                        .addValue("code", v.code()).addValue("name", v.name()).addValue("printName", v.printName())
+                        .addValue("brand", v.brand()).addValue("genericName", v.genericName())
+                        .addValue("composition", v.composition()).addValue("manufacturerId", v.manufacturerId())
+                        .addValue("dosageForm", v.dosageForm()).addValue("packType", v.packType())
+                        .addValue("packQuantity", v.packQuantity()).addValue("packLabel", v.packLabel())
+                        .addValue("schedule", v.schedule()).addValue("rxRequired", v.rxRequired())
+                        .addValue("hsnCode", v.hsnCode()).addValue("active", v.active())
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /**
+     * True when the tenant already has a medicine with this name (ignoring case and extra spaces) and the same pack
+     * (type, quantity, label; an empty value only matches an empty one). Builder's choice, Prakalya to confirm: the
+     * item table has no name rule of its own, this is what the medicine import calls "the same medicine".
+     */
+    public boolean namePackTaken(UUID tenantId, String name, String packType, BigDecimal packQuantity,
+            String packLabel) {
+        Boolean taken = jdbc.queryForObject("""
+                select exists (select 1 from item
+                                where tenant_id = :tenantId
+                                  and lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) = :name
+                                  and coalesce(lower(btrim(pack_type)), '') = :packType
+                                  and coalesce(pack_quantity, -1) = :packQuantity
+                                  and coalesce(lower(btrim(pack_label)), '') = :packLabel)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("name", normalise(name))
+                        .addValue("packType", normalise(packType))
+                        .addValue("packQuantity", packQuantity == null ? BigDecimal.valueOf(-1) : packQuantity)
+                        .addValue("packLabel", normalise(packLabel)), Boolean.class);
+        return Boolean.TRUE.equals(taken);
+    }
+
+    /** Lower-case, spaces collapsed; empty for null: the same shape the SQL above compares with. */
+    public static String normalise(String s) {
+        return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    public record ManufacturerRef(UUID id, String name, boolean active) {
+    }
+
+    /** The tenant's manufacturer with this name (ignoring case), active or not; never adds one. */
+    public Optional<ManufacturerRef> manufacturerByName(UUID tenantId, String name) {
+        return jdbc.query("""
+                select id, name, is_active from manufacturer where tenant_id = :tenantId and lower(name) = lower(:name)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("name", name),
+                (rs, n) -> new ManufacturerRef(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getBoolean("is_active"))).stream().findFirst();
+    }
 }
