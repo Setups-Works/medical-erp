@@ -466,17 +466,7 @@ public class OnboardingService implements OnboardingSteps {
     @Transactional
     public Map<String, String> saveConfiguration(Map<String, String> input) {
         Tenant tenant = editableTenant();
-        Map<String, ReferenceData.SettingDefinition> defs = settingDefinitions.findAllByOrderBySortOrderAsc().stream()
-                .collect(Collectors.toMap(ReferenceData.SettingDefinition::getKey, Function.identity()));
-        for (var e : input.entrySet()) {
-            ReferenceData.SettingDefinition def = defs.get(e.getKey());
-            if (def == null) {
-                throw invalid("TENANCY_SETTING_UNKNOWN", "Unknown setting " + e.getKey() + ".");
-            }
-            if (!tenantSettings.isValid(def, e.getValue())) {
-                throw invalid("TENANCY_SETTING_INVALID", "Invalid value for " + e.getKey() + ".");
-            }
-        }
+        Map<String, ReferenceData.SettingDefinition> defs = tenantSettings.requireValid(input);
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
         Map<String, String> before = configuration();

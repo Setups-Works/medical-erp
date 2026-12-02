@@ -116,8 +116,24 @@ public final class ReferenceData {
         private Integer maxValue;
         @Column(name = "sort_order")
         private int sortOrder;
+        private String label;
+        private String help;
+        @Column(name = "group_code")
+        private String groupCode;
 
         protected SettingDefinition() {
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public String getHelp() {
+            return help;
+        }
+
+        public String getGroupCode() {
+            return groupCode;
         }
 
         public String getKey() {
