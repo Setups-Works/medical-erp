@@ -14,7 +14,9 @@ const SCHEMES = ["light", "dark"] as const;
 
 test.describe("layout at 1280 px and 375 px, Light and Dark", () => {
   test("built screens fit, have a heading and are keyboard reachable", async ({ page }, testInfo) => {
-    test.setTimeout(120_000);
+    // Grows with the route list: every screen is opened twice (Light, Dark) and screenshotted, so a fixed limit
+    // started failing on the phone project as screens were added.
+    test.setTimeout(30_000 + ROUTES.length * SCHEMES.length * 6_000);
     if (testInfo.project.name === "phone") await page.setViewportSize({ width: 375, height: 812 });
     await signUpThroughForm(page);
 
