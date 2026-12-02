@@ -19,6 +19,9 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Upload a CSV or Excel file, check it without writing anything, review\
+    \ the errors, approve, and see every import as a job."
+  name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
@@ -737,6 +740,8 @@ paths:
           - RESET
           - SKIP
           - GO_LIVE
+          - APPROVE
+          - DISCARD
       - in: query
         name: entityType
         required: false
@@ -766,6 +771,8 @@ paths:
           - NUMBER_SERIES
           - TAX_RATE
           - HSN_TAX
+          - FILE
+          - IMPORT_JOB
       - in: query
         name: entityId
         required: false
@@ -2006,6 +2013,439 @@ paths:
       summary: Set the end date of an HSN rate
       tags:
       - HSN rates
+  /api/v1/imports:
+    get:
+      operationId: listJobs
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "[a-z][a-z0-9_]{1,29}"
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - UPLOADED
+          - VALIDATING
+          - VALIDATED
+          - COMMITTING
+          - COMPLETED
+          - FAILED
+          - DISCARDED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobPage"
+          description: One page of jobs
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Import jobs, newest first (page envelope)"
+      tags:
+      - Data import
+    post:
+      description: "Accepts CSV (UTF-8) or Excel .xlsx, found from the content. The\
+        \ job comes back as UPLOADED; poll GET /{id} until it is VALIDATED. Nothing\
+        \ is written to your data yet."
+      operationId: upload
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadForm"
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: The job; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED, IMPORTS_COLUMNS_MISSING,\
+            \ IMPORTS_COLUMN_DUPLICATED, IMPORTS_TOO_MANY_ROWS, IMPORTS_FILE_EMPTY,\
+            \ IMPORTS_FILE_UNREADABLE, IMPORTS_TYPE_UNKNOWN, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_BUSY
+      summary: "Upload a file (multipart: type + file); it is checked in the background"
+      tags:
+      - Data import
+  /api/v1/imports/types:
+    get:
+      operationId: listTypes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ImportTypeView"
+          description: The import types
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ImportTypeView"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What can be imported: each type's columns, limits and the permission\
+        \ it needs"
+      tags:
+      - Data import
+  /api/v1/imports/types/{type}/template:
+    get:
+      operationId: template
+      parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          type: string
+          pattern: "[a-z][a-z0-9_]{1,29}"
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: text/csv
+        "403":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: IMPORTS_TYPE_UNKNOWN
+      summary: "CSV template for a type: the column names and one example row"
+      tags:
+      - Data import
+  /api/v1/imports/{id}:
+    get:
+      description: ETag = the job's version; send it back in If-Match to approve or
+        discard.
+      operationId: getJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: The job
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND (also another business's job)
+      summary: "One job with its counts, status and warnings"
+      tags:
+      - Data import
+  /api/v1/imports/{id}/approve:
+    post:
+      description: "If-Match: the job's version. Runs in the background in one transaction;\
+        \ poll GET /{id} until COMPLETED. Approving a job that is already COMMITTING\
+        \ or COMPLETED returns it again and creates nothing twice."
+      operationId: approve
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "Already COMPLETED: the same result"
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: Approved; being created
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "IMPORTS_STATE_CONFLICT (not VALIDATED), IMPORTS_NO_VALID_ROWS,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Approve: create the valid rows (error rows are skipped)"
+      tags:
+      - Data import
+  /api/v1/imports/{id}/discard:
+    post:
+      description: "If-Match: the job's version. UPLOADED, VALIDATED and FAILED jobs\
+        \ can be discarded; discarding a DISCARDED job returns it."
+      operationId: discard
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: The discarded job
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "IMPORTS_STATE_CONFLICT, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Give the job up (only before it is completed)
+      tags:
+      - Data import
+  /api/v1/imports/{id}/errors:
+    get:
+      operationId: errors
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: text/csv
+        "403":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: IMPORTS_JOB_NOT_FOUND
+      summary: "The error rows as a CSV: your columns plus an error column, ready\
+        \ to fix and upload again"
+      tags:
+      - Data import
+  /api/v1/imports/{id}/rerun:
+    post:
+      operationId: rerun
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "The new job (rerunOf = this one), being checked"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_STATE_CONFLICT (still running)
+      summary: Run the same file again as a new job (after fixing masters the errors
+        pointed at)
+      tags:
+      - Data import
+  /api/v1/imports/{id}/rows:
+    get:
+      operationId: listRows
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - VALID
+          - ERROR
+          - CREATED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowPage"
+          description: One page of rows
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowPage"
+          description: IMPORTS_JOB_NOT_FOUND
+      summary: "The rows of a job in file order, optionally only VALID, ERROR or CREATED\
+        \ (page envelope)"
+      tags:
+      - Data import
   /api/v1/invitations/{token}:
     get:
       operationId: getInvitation
@@ -5181,6 +5621,239 @@ components:
           type: string
         state:
           type: string
+    ImportColumn:
+      type: object
+      properties:
+        example:
+          type: string
+        help:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportJobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportJobView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    ImportJobView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdRows:
+          type: integer
+          format: int32
+        errorRows:
+          type: integer
+          format: int32
+        finishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        message:
+          type:
+          - string
+          - "null"
+        originalName:
+          type: string
+        rerunOf:
+          type:
+          - string
+          - "null"
+          format: uuid
+        startedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        status:
+          type: string
+          enum:
+          - UPLOADED
+          - VALIDATING
+          - VALIDATED
+          - COMMITTING
+          - COMPLETED
+          - FAILED
+          - DISCARDED
+        totalRows:
+          type: integer
+          format: int32
+        type:
+          type: string
+        typeLabel:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        validRows:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+      - createdAt
+      - createdRows
+      - errorRows
+      - id
+      - originalName
+      - status
+      - totalRows
+      - type
+      - typeLabel
+      - updatedAt
+      - validRows
+      - version
+      - warnings
+    ImportRowError:
+      type: object
+      properties:
+        code:
+          type: string
+        field:
+          type:
+          - string
+          - "null"
+        message:
+          type: string
+      required:
+      - code
+      - message
+    ImportRowPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportRowView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    ImportRowView:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        entityId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportRowError"
+        field:
+          type:
+          - string
+          - "null"
+        message:
+          type:
+          - string
+          - "null"
+        rowNumber:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - VALID
+          - ERROR
+          - CREATED
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - errors
+      - rowNumber
+      - status
+      - values
+    ImportTypeView:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportColumn"
+        label:
+          type: string
+        maxFileBytes:
+          type: integer
+          format: int64
+        maxRows:
+          type: integer
+          format: int32
+        permission:
+          type: string
+        type:
+          type: string
+      required:
+      - allowed
+      - columns
+      - label
+      - maxFileBytes
+      - maxRows
+      - permission
+      - type
     InventoryDashboard:
       type: object
       properties:
@@ -7053,6 +7726,21 @@ components:
       - allowsDecimal
       - code
       - name
+    UploadForm:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: CSV (UTF-8) or Excel .xlsx file
+        type:
+          type: string
+          description: "Import type, for example items"
+          minLength: 1
+          pattern: "[a-z][a-z0-9_]{1,29}"
+      required:
+      - file
+      - type
     UserAccessRequest:
       type: object
       properties:

@@ -104,6 +104,8 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "identity.role.view",
     "identity.user.manage",
     "identity.user.view",
+    "imports.job.manage",
+    "imports.job.view",
     "inventory.dashboard.view",
     "party.customer.create",
     "party.customer.view",
@@ -137,6 +139,7 @@ export const PERMISSION_MODULES = [
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
   { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
+  { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
   {
     code: "catalog",

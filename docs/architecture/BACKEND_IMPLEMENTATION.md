@@ -170,7 +170,8 @@ Each block: **owns** (tables) · **endpoints** · **use cases** · **rules → e
 ### 6.16 `subscription`, `notification`, `files`, `reporting`, `fieldsales`
 - `subscription`: plans, licences, `EntitlementGuard` (LICENSING.md, ADR-0015).
 - `notification`: templates, channels (WhatsApp / SMS DLT IDs / email), consent and opt-out (R-25), owner digest.
-- `files`: private storage, AV scan, signed URLs, patient-data vault bucket (SEC-17).
+- `files`: private storage, AV scan, signed URLs, patient-data vault bucket (SEC-17). Built so far: `FileStore.put/get` with the bytes in `stored_file` (≤ 5 MB) and content sniffing for CSV / XLSX (Import centre).
+- `imports` (PLT-16 / ADM-06): generic import jobs (upload → dry run → review → approve → commit, error file, re-run); each owning module adds an `ImportHandler`. See `modules/imports/AGENTS.md`.
 - `reporting`: read-only SQL views; exports as jobs; never writes.
 - `fieldsales`: routes, beats, targets, collections (P6).
 

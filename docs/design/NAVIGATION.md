@@ -99,6 +99,7 @@ Rules:
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  |  |
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
+| Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  |  |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |

@@ -1,0 +1,159 @@
+package com.setupsworks.meno.modules.imports.repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.imports.domain.ImportStatus;
+
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * {@code import_job} over plain JDBC. Runs under the caller's RLS tenant and filters on {@code tenant_id} as well, so
+ * the tenant indexes are used and another tenant's job is simply not found. Every state change bumps {@code version}.
+ */
+@Repository
+public class ImportJobStore {
+
+    /** {@code warningsJson} is a JSON array of strings, as stored. */
+    public record Job(UUID id, String type, ImportStatus status, UUID fileId, String originalName, int totalRows,
+            int validRows, int errorRows, int createdRows, UUID rerunOf, Instant startedAt, Instant finishedAt,
+            String message, String warningsJson, Instant createdAt, UUID createdBy, Instant updatedAt, long version) {
+    }
+
+    public record Page(List<Job> rows, long total) {
+    }
+
+    /** A job a worker left hanging, with its tenant (the sweeper reads these across tenants). */
+    public record Stale(UUID tenantId, UUID id, ImportStatus status) {
+    }
+
+    private static final String COLUMNS = """
+            id, type, status, file_id, original_name, total_rows, valid_rows, error_rows, created_rows, rerun_of,
+            started_at, finished_at, message, warnings::text as warnings, created_at, created_by, updated_at, version""";
+
+    private static final RowMapper<Job> MAPPER = (rs, n) -> new Job(rs.getObject("id", UUID.class),
+            rs.getString("type"), ImportStatus.valueOf(rs.getString("status")), rs.getObject("file_id", UUID.class),
+            rs.getString("original_name"), rs.getInt("total_rows"), rs.getInt("valid_rows"), rs.getInt("error_rows"),
+            rs.getInt("created_rows"), rs.getObject("rerun_of", UUID.class), instant(rs.getTimestamp("started_at")),
+            instant(rs.getTimestamp("finished_at")), rs.getString("message"), rs.getString("warnings"),
+            rs.getTimestamp("created_at").toInstant(), rs.getObject("created_by", UUID.class),
+            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    ImportJobStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public void insert(UUID tenantId, UUID id, String type, UUID fileId, String originalName, UUID rerunOf,
+            UUID userId, Instant now) {
+        jdbc.update("""
+                insert into import_job (id, tenant_id, type, status, file_id, original_name, rerun_of, created_at,
+                                        created_by, updated_at, updated_by)
+                values (:id, :tenantId, :type, 'UPLOADED', :fileId, :name, :rerunOf, :now, :userId, :now, :userId)""",
+                new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("type", type)
+                        .addValue("fileId", fileId).addValue("name", originalName).addValue("rerunOf", rerunOf)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** {@code forUpdate} locks the row for the rest of the transaction (state changes compare under the lock). */
+    public Optional<Job> find(UUID tenantId, UUID id, boolean forUpdate) {
+        return jdbc.query("select " + COLUMNS + " from import_job where tenant_id = :tenantId and id = :id"
+                + (forUpdate ? " for update" : ""), new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
+                MAPPER).stream().findFirst();
+    }
+
+    /** Newest first; ties by id so pages never overlap. */
+    public Page page(UUID tenantId, String type, ImportStatus status, int offset, int limit) {
+        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("type", type)
+                .addValue("status", status == null ? null : status.name()).addValue("offset", offset)
+                .addValue("limit", limit);
+        String where = " from import_job where tenant_id = :tenantId and (cast(:type as varchar) is null "
+                + "or type = :type) and (cast(:status as varchar) is null or status = :status)";
+        Long total = jdbc.queryForObject("select count(*)" + where, p, Long.class);
+        List<Job> rows = jdbc.query("select " + COLUMNS + where
+                + " order by created_at desc, id desc offset :offset limit :limit", p, MAPPER);
+        return new Page(rows, total == null ? 0 : total);
+    }
+
+    /**
+     * Moves the job from one status to the next only if it is still in {@code from} (so two workers, or a worker and a
+     * discard, can't both win). True when this call did it.
+     */
+    public boolean transition(UUID tenantId, UUID id, ImportStatus from, ImportStatus to, UUID userId, Instant now) {
+        return jdbc.update("""
+                update import_job set status = :to, started_at = case when :to = 'VALIDATING' then :now
+                                                                      else started_at end,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id and status = :from""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("from", from.name())
+                        .addValue("to", to.name()).addValue("now", Timestamp.from(now))
+                        .addValue("userId", userId)) == 1;
+    }
+
+    /** VALIDATING to VALIDATED with the counts and the job-level warnings. */
+    public boolean markValidated(UUID tenantId, UUID id, int total, int valid, int errors, String warningsJson,
+            UUID userId, Instant now) {
+        return jdbc.update("""
+                update import_job set status = 'VALIDATED', total_rows = :total, valid_rows = :valid,
+                       error_rows = :errors, warnings = cast(:warnings as jsonb), message = null,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id and status = 'VALIDATING'""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("total", total)
+                        .addValue("valid", valid).addValue("errors", errors).addValue("warnings", warningsJson)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId)) == 1;
+    }
+
+    /** COMMITTING to COMPLETED: what was created and how many rows ended up skipped. */
+    public boolean markCompleted(UUID tenantId, UUID id, int created, int validRows, int errorRows, UUID userId,
+            Instant now) {
+        return jdbc.update("""
+                update import_job set status = 'COMPLETED', created_rows = :created, valid_rows = :valid,
+                       error_rows = :errors, finished_at = :now, message = null,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id and status = 'COMMITTING'""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("created", created)
+                        .addValue("valid", validRows).addValue("errors", errorRows)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId)) == 1;
+    }
+
+    /** Any job that isn't finished yet to FAILED, with a short user-safe reason. */
+    public boolean markFailed(UUID tenantId, UUID id, String message, UUID userId, Instant now) {
+        return jdbc.update("""
+                update import_job set status = 'FAILED', message = :message, finished_at = :now,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id and status in ('UPLOADED', 'VALIDATING', 'COMMITTING')""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
+                        .addValue("message", message).addValue("now", Timestamp.from(now))
+                        .addValue("userId", userId)) == 1;
+    }
+
+    public void markDiscarded(UUID tenantId, UUID id, UUID userId, Instant now) {
+        jdbc.update("""
+                update import_job set status = 'DISCARDED', finished_at = :now, updated_at = :now,
+                       updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("now", Timestamp.from(now))
+                        .addValue("userId", userId));
+    }
+
+    /** In-flight jobs not touched since {@code cutoff}, across tenants (the caller runs as system). */
+    public List<Stale> findStale(Instant cutoff) {
+        return jdbc.query("""
+                select tenant_id, id, status from import_job
+                 where status in ('UPLOADED', 'VALIDATING', 'COMMITTING') and updated_at < :cutoff
+                 order by updated_at""", new MapSqlParameterSource("cutoff", Timestamp.from(cutoff)),
+                (rs, n) -> new Stale(rs.getObject("tenant_id", UUID.class), rs.getObject("id", UUID.class),
+                        ImportStatus.valueOf(rs.getString("status"))));
+    }
+
+    private static Instant instant(Timestamp t) {
+        return t == null ? null : t.toInstant();
+    }
+}

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemChange;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
@@ -52,8 +53,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(path = "/api/v1/items", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Medicines", description = "The medicine master: list, search, filters, read and change one.")
 class ItemController {
-
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
 
     private final ItemListService service;
     private final ItemEditService edits;
@@ -154,23 +153,21 @@ class ItemController {
      * 3 decimals (loose units). {@code schedule} is a code from the options, or blank while it isn't confirmed.
      */
     record ItemUpdateRequest(
-            @Size(max = 30) @Pattern(regexp = "\\s*([A-Za-z0-9/_-]{1,30})?\\s*",
-                    message = "Use letters, digits, / _ or - only.") String code,
-            @NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String name,
-            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String printName,
-            @Size(max = 120) @Pattern(regexp = NO_CONTROL) String brand,
-            @Size(max = 300) @Pattern(regexp = NO_CONTROL) String genericName,
-            @Size(max = 500) @Pattern(regexp = NO_CONTROL) String composition,
-            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String manufacturerName,
-            @Size(max = 60) @Pattern(regexp = NO_CONTROL) String dosageForm,
-            @Size(max = 40) @Pattern(regexp = NO_CONTROL) String packType,
-            @Pattern(regexp = "\\s*(\\d{1,11}(\\.\\d{1,3})?)?\\s*",
-                    message = "Enter a number like 10 or 2.5.") String packQuantity,
-            @Size(max = 120) @Pattern(regexp = NO_CONTROL) String packLabel,
-            @Size(max = 10) String schedule,
+            @Size(max = ItemFieldRules.CODE_MAX) @Pattern(regexp = ItemFieldRules.CODE,
+                    message = ItemFieldRules.CODE_MESSAGE) String code,
+            @NotBlank @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String name,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String printName,
+            @Size(max = ItemFieldRules.BRAND_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String brand,
+            @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
+            @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
+            @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
+            @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,
+            @Size(max = ItemFieldRules.PACK_LABEL_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packLabel,
+            @Size(max = ItemFieldRules.SCHEDULE_MAX) String schedule,
             Boolean rxRequired,
-            @Pattern(regexp = "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*",
-                    message = "HSN codes have 4, 6 or 8 digits.") String hsnCode,
+            @Pattern(regexp = ItemFieldRules.HSN, message = ItemFieldRules.HSN_MESSAGE) String hsnCode,
             @NotNull Boolean active) {
     }
 }

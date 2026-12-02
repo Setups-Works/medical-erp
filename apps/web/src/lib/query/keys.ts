@@ -102,6 +102,16 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
   },
 
+  // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh
+  imports: {
+    all: ["imports"] as const,
+    types: ["imports", "types"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["imports", "list", filter, page] as const,
+    job: (id: string) => ["imports", "job", id] as const,
+    // the job's status is part of the key: rows are re-read when a check or an import finishes
+    rows: (id: string, jobStatus: string, rowStatus: string, page: number) => ["imports", "rows", id, jobStatus, rowStatus, page] as const,
+  },
+
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
     datasets: ["platform", "reference-data"] as const,
