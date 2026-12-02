@@ -1,4 +1,4 @@
-export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
 

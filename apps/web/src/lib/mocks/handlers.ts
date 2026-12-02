@@ -431,6 +431,47 @@ const itemHandlers = [
       return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
+  // Medicine export (CAT-18): the filtered synthetic medicines as a CSV. E2E only: sessionStorage "meno.mock.export" = "too-large"
+  // answers 422 CATALOG_EXPORT_TOO_LARGE, "denied" answers 403.
+  http.get(
+    `${API}/items/export`,
+    withAuth(({ user, request }) => {
+      const flag = (() => {
+        try {
+          return sessionStorage.getItem("meno.mock.export");
+        } catch {
+          return null;
+        }
+      })();
+      if (flag === "denied" || !permissionsOf(user).includes("catalog.item.export")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const schedule = p.get("schedule");
+      if (schedule && schedule !== "NONE" && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "We don't know this schedule.");
+      if (flag === "too-large") return problem(422, "CATALOG_EXPORT_TOO_LARGE", "Too many medicines to export in one file. Narrow the filters and try again.");
+      const status = p.get("status") ?? "ACTIVE";
+      const rows = mockItems()
+        .filter(
+          (i) =>
+            (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+            (!p.get("manufacturerId") || i.manufacturerId === p.get("manufacturerId")) &&
+            (!p.get("dosageForm") || i.dosageForm.toLowerCase() === p.get("dosageForm")!.toLowerCase()) &&
+            (!schedule || (schedule === "NONE" ? !i.schedule : i.schedule === schedule)) &&
+            (status === "ALL" || i.active === (status === "ACTIVE")),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const cell = (v: string | undefined) => (v === undefined ? "" : /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+      const lines = [
+        ["Medicine name", "Code", "Print name", "Brand", "Generic name", "Composition", "Manufacturer", "Dosage form", "Pack type", "Pack quantity", "Pack label", "Schedule", "Rx required", "HSN code"].join(","),
+        ...rows.map((i) =>
+          [i.name, i.code, i.printName, i.brand, i.genericName, i.composition, i.manufacturerName, i.dosageForm, i.packType, i.packQuantity, i.packLabel, i.scheduleLabel, i.rxRequired === undefined ? "" : i.rxRequired ? "Yes" : "No", i.hsnCode].map((v) => cell(v ?? undefined)).join(","),
+        ),
+      ];
+      const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+      return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="medicines-${stamp}.csv"` } });
+    }),
+  ),
   http.get(
     `${API}/items/form-options`,
     withAuth(({ user }) =>

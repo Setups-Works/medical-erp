@@ -95,6 +95,7 @@ export const ALL_ROLES = [
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
     "audit.log.view",
+    "catalog.item.export",
     "catalog.item.manage",
     "catalog.item.view",
     "catalog.schedule.manage",
@@ -145,6 +146,7 @@ export const PERMISSION_MODULES = [
     code: "catalog",
     label: "Medicines",
     permissions: [
+      ["catalog.item.export", "Download the medicine list as a file"],
       ["catalog.item.manage", "Change medicine details"],
       ["catalog.item.view", "See the medicine list and medicine details"],
       ["catalog.schedule.manage", "See and record the rules of each drug schedule"],
