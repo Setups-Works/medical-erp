@@ -96,7 +96,8 @@ public class ItemQueries {
                 (rs, n) -> new String[] { rs.getString("code"), rs.getString("label") });
     }
 
-    private static String where(Filter f, MapSqlParameterSource p) {
+    /** The filter as a where clause on {@code item i}; also the base of the bulk update's selection. */
+    static String where(Filter f, MapSqlParameterSource p) {
         List<String> c = new ArrayList<>();
         c.add("i.tenant_id = :tenantId");
         p.addValue("tenantId", f.tenantId());

@@ -46,6 +46,47 @@ export const itemForm = z.object({
 export type ItemForm = z.infer<typeof itemForm>;
 
 /**
+ * Master bulk update (PLT-25): mirrors BulkUpdateController / BulkItemChanges in meno-api. One to three fields of the
+ * allow-list, one new value each for every medicine the filter matches; a blank value clears the field. Each value
+ * follows the Edit medicine form's rule for that field (same messages), so bulk never sends a value the form would
+ * refuse. Regulatory fields (schedule, Rx required, manufacturer, name, code) are not here on purpose. The filter is
+ * the Medicine list's (search 2+ letters). The previewed count (`expectedCount`) comes from the API, not the form.
+ */
+export const BULK_ITEM_FIELDS = ["hsnCode", "brand", "dosageForm"] as const;
+export type BulkItemFieldKey = (typeof BULK_ITEM_FIELDS)[number];
+export const BULK_STATUS_CHOICES = ["ACTIVE", "INACTIVE", "ALL"] as const;
+
+export const bulkUpdateForm = z.object({
+  filter: z
+    .object({
+      q: z
+        .string()
+        .trim()
+        .refine((v) => v === "" || v.length >= 2, "Type at least 2 letters to search.")
+        .refine((v) => v.length <= 100, "Use up to 100 characters."),
+      manufacturerId: z.string(),
+      dosageForm: text(60),
+      schedule: z.string(),
+      status: z.enum(BULK_STATUS_CHOICES),
+    })
+    .partial(),
+  changes: z
+    .object({
+      hsnCode: z
+        .string()
+        .trim()
+        .refine((v) => v === "" || HSN_PATTERN.test(v), "HSN codes have 4, 6 or 8 digits.")
+        .optional(),
+      brand: text(120).optional(),
+      dosageForm: text(60).optional(),
+    })
+    .strict("You can only change HSN code, brand and dosage form in bulk.")
+    .refine((c) => BULK_ITEM_FIELDS.some((k) => c[k] !== undefined), "Choose at least one field to change."),
+});
+export type BulkUpdateForm = z.input<typeof bulkUpdateForm>;
+export type BulkUpdateValues = z.output<typeof bulkUpdateForm>;
+
+/**
  * Medicine categories page (CAT-06): mirrors CategoryController and StorageConditionController in meno-api and the
  * item_category / storage_condition constraints (V202612011400): names 1–100, temperatures -100…100 with one decimal,
  * lowest not above highest. Whether a name is free is the API's answer (…_NAME_TAKEN).

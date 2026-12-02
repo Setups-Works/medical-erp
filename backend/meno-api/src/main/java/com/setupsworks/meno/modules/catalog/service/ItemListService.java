@@ -78,6 +78,22 @@ public class ItemListService {
     public ItemPage list(Query q) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
+        ItemQueries.Filter filter = filter(tenantId, q);
+        List<String[]> schedules = queries.schedules();
+        long total = queries.count(filter);
+        // long maths: page * size from the query string must not wrap; past the end is simply empty.
+        long offset = (long) q.page() * q.size();
+        List<ItemQueries.Row> rows = offset >= total ? List.of() : queries.page(filter, (int) offset, q.size());
+        List<ItemSummary> items = rows.stream().map(r -> summary(r, schedules)).toList();
+        int totalPages = (int) ((total + q.size() - 1) / q.size());
+        return new ItemPage(items, q.page(), q.size(), total, totalPages);
+    }
+
+    /**
+     * The list's filters, validated: a search of 2+ letters, a schedule from the list (or NONE). Shared with the master
+     * bulk update, so the same filter is refused or accepted with the same errors in both places.
+     */
+    public ItemQueries.Filter filter(UUID tenantId, Query q) {
         String search = q.q() == null ? null : q.q().trim().replaceAll("\\s+", " ");
         if (search != null && search.isEmpty()) {
             search = null;
@@ -86,11 +102,10 @@ public class ItemListService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
-        List<String[]> schedules = queries.schedules();
         String schedule = q.schedule() == null || q.schedule().isBlank() ? null
                 : q.schedule().trim().toUpperCase(Locale.ROOT);
         if (schedule != null && !ItemQueries.NO_SCHEDULE.equals(schedule)
-                && schedules.stream().noneMatch(s -> s[0].equals(schedule))) {
+                && queries.schedules().stream().noneMatch(s -> s[0].equals(schedule))) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SCHEDULE_UNKNOWN",
                     "Choose a schedule from the list.");
         }
@@ -100,15 +115,7 @@ public class ItemListService {
             case ALL -> null;
         };
         String dosageForm = q.dosageForm() == null || q.dosageForm().isBlank() ? null : q.dosageForm().trim();
-        ItemQueries.Filter filter = new ItemQueries.Filter(tenantId, search, q.manufacturerId(), dosageForm,
-                schedule, active);
-        long total = queries.count(filter);
-        // long maths: page * size from the query string must not wrap; past the end is simply empty.
-        long offset = (long) q.page() * q.size();
-        List<ItemQueries.Row> rows = offset >= total ? List.of() : queries.page(filter, (int) offset, q.size());
-        List<ItemSummary> items = rows.stream().map(r -> summary(r, schedules)).toList();
-        int totalPages = (int) ((total + q.size() - 1) / q.size());
-        return new ItemPage(items, q.page(), q.size(), total, totalPages);
+        return new ItemQueries.Filter(tenantId, search, q.manufacturerId(), dosageForm, schedule, active);
     }
 
     private static ItemSummary summary(ItemQueries.Row r, List<String[]> schedules) {

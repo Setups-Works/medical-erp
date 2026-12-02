@@ -1,7 +1,10 @@
 package com.setupsworks.meno.modules.audit.service;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.persistence.Uuids;
@@ -48,6 +51,29 @@ class AuditRecorderService implements AuditRecorder {
         store.insert(new AuditLogStore.Row(Uuids.v7(), tenantId, userId, e.action().name(), e.entityType().name(),
                 e.entityId(), truncate(e.summary(), 300), toJson(e.before()), toJson(e.after()), clientIp(),
                 clock.instant()));
+    }
+
+    @Override
+    @Transactional
+    public void recordAll(List<AuditEvent> events) {
+        if (events.isEmpty()) {
+            return;
+        }
+        String ip = clientIp();
+        Instant at = clock.instant();
+        UUID currentTenant = null;
+        UUID currentUser = null;
+        List<AuditLogStore.Row> rows = new ArrayList<>(events.size());
+        for (AuditEvent e : events) {
+            if (e.tenantId() == null && currentTenant == null) {
+                currentTenant = TenantContext.requireTenantId();
+                currentUser = TenantContext.userId().orElse(null);
+            }
+            rows.add(new AuditLogStore.Row(Uuids.v7(), e.tenantId() != null ? e.tenantId() : currentTenant,
+                    e.userId() != null ? e.userId() : currentUser, e.action().name(), e.entityType().name(),
+                    e.entityId(), truncate(e.summary(), 300), toJson(e.before()), toJson(e.after()), ip, at));
+        }
+        store.insertAll(rows);
     }
 
     private String toJson(Object values) {
