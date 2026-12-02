@@ -99,6 +99,13 @@ export type NumberSeriesPage = S["NumberSeriesPage"];
 export type NumberSeriesOptions = S["NumberSeriesOptions"];
 export type NewNumberSeriesRequest = S["NewNumberSeriesRequest"];
 export type NumberSeriesUpdateRequest = S["NumberSeriesUpdateRequest"];
+// settings home (PLT-13): business settings and role discount limits
+export type SettingsPage = S["SettingsPage"];
+export type SettingGroup = S["SettingGroup"];
+export type SettingItem = S["SettingItem"];
+export type SaveSettingsRequest = S["SaveSettingsRequest"];
+export type RoleDiscountLimit = S["RoleDiscountLimit"];
+export type DiscountLimitRequest = S["DiscountLimitRequest"];
 // suppliers (PTY-01)
 export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];

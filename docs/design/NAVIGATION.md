@@ -94,7 +94,7 @@ Rules:
 | GST & Compliance | Drug Licences | /compliance/licences | B | CMP-05, PTY-04 |  |  |  |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
-| Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` |  |
+| Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` | `all` |
 | Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  |  |
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  |  |
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |

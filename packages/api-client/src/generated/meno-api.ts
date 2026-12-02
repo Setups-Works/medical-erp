@@ -66,6 +66,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/roles/discount-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discount limit of every active role
+         * @description maxDiscountPct is decimal text such as "10.00", or null for no limit. version is the If-Match value for the PUT (0 while the role has never had a limit saved).
+         */
+        get: operations["listLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/roles/{code}": {
         parameters: {
             query?: never;
@@ -86,6 +106,26 @@ export interface paths {
          * @description Archived, so old records keep its name. Refused while active people hold it or open invitations carry it.
          */
         delete: operations["archiveRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/roles/{code}/discount-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear a role's discount limit
+         * @description maxDiscountPct 0 to 100 with at most 2 decimals; null clears the limit. If-Match: the version from the list. Saving the current value changes nothing.
+         */
+        put: operations["setLimit"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1486,6 +1526,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All settings, grouped, with the current value and what each one allows
+         * @description version covers every setting: send it back in If-Match when saving.
+         */
+        get: operations["getSettings"];
+        /**
+         * Change some settings
+         * @description Send only the keys to change, each value as text ("true" / "false", a whole number, or an option code). Values equal to the current ones change nothing: no new version and no audit entry. If-Match: the version from GET.
+         */
+        put: operations["saveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage-conditions": {
         parameters: {
             query?: never;
@@ -2040,6 +2104,9 @@ export interface components {
             stateCode?: string;
             tradeName?: string;
         };
+        DiscountLimitRequest: {
+            maxDiscountPct?: number;
+        };
         DrugSchedule: {
             code?: string;
             /** Format: int64 */
@@ -2295,6 +2362,10 @@ export interface components {
             /** @example owner@example.com or 9876543210 */
             identifier: string;
             password: string;
+        };
+        LookupItem: {
+            code?: string;
+            label?: string;
         };
         MakerOption: {
             /** Format: uuid */
@@ -2644,6 +2715,13 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        RoleDiscountLimit: {
+            maxDiscountPct?: string;
+            roleCode?: string;
+            roleLabel?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         RoleOption: {
             code?: string;
             label?: string;
@@ -2698,6 +2776,11 @@ export interface components {
             active: boolean;
             name: string;
         };
+        SaveSettingsRequest: {
+            values: {
+                [key: string]: string;
+            };
+        };
         ScheduleOption: {
             code?: string;
             label?: string;
@@ -2729,6 +2812,11 @@ export interface components {
             startDate?: string;
             status?: string;
         };
+        SettingGroup: {
+            code?: string;
+            label?: string;
+            settings?: components["schemas"]["SettingItem"][];
+        };
         SettingInfo: {
             defaultValue?: string;
             key?: string;
@@ -2738,6 +2826,25 @@ export interface components {
             /** Format: int32 */
             min?: number;
             type?: string;
+        };
+        SettingItem: {
+            defaultValue?: string;
+            help?: string;
+            key?: string;
+            label?: string;
+            listCode?: string;
+            /** Format: int32 */
+            max?: number;
+            /** Format: int32 */
+            min?: number;
+            options?: components["schemas"]["LookupItem"][];
+            type?: string;
+            value?: string;
+        };
+        SettingsPage: {
+            groups?: components["schemas"]["SettingGroup"][];
+            /** Format: int64 */
+            version?: number;
         };
         SignupRequest: {
             acceptedTermsVersion: string;
@@ -3184,6 +3291,35 @@ export interface operations {
             };
         };
     };
+    listLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description MENO's default roles and your own, in display order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"][];
+                };
+            };
+        };
+    };
     getRole: {
         parameters: {
             query?: never;
@@ -3301,6 +3437,79 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    setLimit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountLimitRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, IDENTITY_DISCOUNT_LIMIT_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"];
+                };
+            };
+            /** @description IDENTITY_ROLE_NOT_FOUND (also another tenant's role) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDiscountLimit"];
+                };
             };
         };
     };
@@ -6740,6 +6949,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Salt"];
+                };
+            };
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groups in display order; ETag = the settings version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+        };
+    };
+    saveSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The whole page again; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+            /** @description TENANCY_SETTING_UNKNOWN, TENANCY_SETTING_INVALID (field = the key), COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsPage"];
                 };
             };
         };

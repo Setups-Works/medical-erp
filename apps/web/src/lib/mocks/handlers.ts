@@ -1384,6 +1384,83 @@ function roleDetail(t: MockTenant, code: string) {
 const canRoles = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "identity.role.manage" : "identity.role.view");
 const labelTaken = (t: MockTenant, label: string, except = "") => tenantRoles(t).some((r) => r.code !== except && r.label.toLowerCase() === label.trim().toLowerCase());
 
+// ---- Settings home (PLT-13): business settings and the discount limit per role. Labels and help are the same data the
+// real API serves from setting_definition; values live on the tenant (shared with onboarding's configuration step).
+const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"]] as const;
+const SETTING_DEFS = [
+  { key: "stock.negative_policy", group: "STOCK", label: "Negative stock", help: "What happens when a sale needs more than the stock on hand." },
+  { key: "stock.fefo_default", group: "STOCK", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another." },
+  { key: "stock.near_expiry_days", group: "STOCK", label: "Near-expiry warning (days)", help: "Stock expiring within this many days is flagged as near expiry." },
+  { key: "stock.expiry_block_days", group: "STOCK", label: "Stop selling this many days before expiry", help: "Billing refuses a batch this many days before it expires. 0 blocks only stock that has already expired.", type: "INTEGER", defaultValue: "0", min: 0, max: 365 },
+  { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
+  { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
+  { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
+].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string });
+/** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
+const settingsVersion: Record<string, number> = {};
+const settingValue = (t: MockTenant, d: (typeof SETTING_DEFS)[number]) => t.settings[d.key] ?? d.defaultValue;
+function settingsPage(t: MockTenant) {
+  return {
+    version: settingsVersion[t.id] ?? 0,
+    groups: SETTING_GROUPS.map(([code, label]) => ({
+      code,
+      label,
+      settings: SETTING_DEFS.filter((d) => d.group === code).map((d) => ({ key: d.key, label: d.label, help: d.help, type: d.type, listCode: d.listCode, options: d.listCode ? (LISTS[d.listCode as keyof typeof LISTS] ?? []) : [], defaultValue: d.defaultValue, min: d.min, max: d.max, value: settingValue(t, d) })),
+    })),
+  };
+}
+const settingsHandlers = [
+  http.get(`${API}/settings`, withAuth(({ tenant, user }) => (permissionsOf(user).some((p) => p.startsWith("tenancy.settings.")) ? HttpResponse.json(settingsPage(tenant), { headers: { ETag: `"${settingsVersion[tenant.id] ?? 0}"` } }) : denied()))),
+  http.put(
+    `${API}/settings`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.settings.manage")) return denied();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const values = ((await body(request)).values ?? {}) as Record<string, string>;
+      for (const [k, v] of Object.entries(values)) {
+        const d = SETTING_DEFS.find((x) => x.key === k);
+        if (!d) return problem(400, "TENANCY_SETTING_UNKNOWN", `Unknown setting ${k}.`, { field: k });
+        const ok =
+          d.type === "BOOLEAN" ? v === "true" || v === "false"
+          : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
+          : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
+        if (!ok) return problem(400, "TENANCY_SETTING_INVALID", `Invalid value for ${d.label}.`, { field: k });
+      }
+      if (ifMatchOf(request) !== (settingsVersion[tenant.id] ?? 0)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed the settings just now. Reload to see the latest and try again.");
+      const changed = Object.entries(values).filter(([k, v]) => v !== settingValue(tenant, SETTING_DEFS.find((x) => x.key === k)!));
+      if (changed.length > 0) {
+        tenant.settings = { ...tenant.settings, ...Object.fromEntries(changed) };
+        settingsVersion[tenant.id] = (settingsVersion[tenant.id] ?? 0) + changed.length;
+        db.save();
+      }
+      return HttpResponse.json(settingsPage(tenant), { headers: { ETag: `"${settingsVersion[tenant.id] ?? 0}"` } });
+    }),
+  ),
+];
+const discountLimits: Record<string, { pct: string | null; version: number }> = {};
+const limitView = (t: MockTenant, r: { code: string; label: string }) => ({ roleCode: r.code, roleLabel: r.label, maxDiscountPct: discountLimits[`${t.id}:${r.code}`]?.pct ?? null, version: discountLimits[`${t.id}:${r.code}`]?.version ?? 0 });
+const discountLimitHandlers = [
+  http.get(`${API}/admin/roles/discount-limits`, withAuth(({ tenant, user }) => (canRoles(user) ? HttpResponse.json(tenantRoles(tenant).map((r) => limitView(tenant, r))) : denied()))),
+  http.put(
+    `${API}/admin/roles/:code/discount-limit`,
+    withAuth<{ code: string }>(async ({ tenant, user, params, request }) => {
+      if (!canRoles(user, true)) return denied();
+      const role = tenantRoles(tenant).find((r) => r.code === params.code);
+      if (!role) return problem(404, "IDENTITY_ROLE_NOT_FOUND", "This role doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const raw = (await body(request)).maxDiscountPct;
+      const pct = raw == null ? null : Number(raw);
+      if (pct !== null && !(Number.isFinite(pct) && pct >= 0 && pct <= 100 && /^\d+(\.\d{1,2})?$/.test(String(raw)))) return problem(400, "IDENTITY_DISCOUNT_LIMIT_INVALID", "Enter a percentage from 0 to 100 with at most 2 decimals.", { field: "maxDiscountPct" });
+      const key = `${tenant.id}:${role.code}`;
+      const current = limitView(tenant, role);
+      if (ifMatchOf(request) !== current.version) return conflict();
+      const text = pct === null ? null : pct.toFixed(2);
+      if (text !== current.maxDiscountPct) discountLimits[key] = { pct: text, version: current.version + 1 };
+      const view = limitView(tenant, role);
+      return HttpResponse.json(view, { headers: { ETag: `"${view.version}"` } });
+    }),
+  ),
+];
 const roleHandlers = [
   http.get(
     `${API}/admin/roles`,
@@ -1829,6 +1906,7 @@ export const builtHandlers = [
   }),
   ...teamHandlers,
   ...userHandlers,
+  ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,
   ...auditHandlers,
   ...itemHandlers,
@@ -1838,6 +1916,7 @@ export const builtHandlers = [
   ...manufacturerHandlers,
   ...unitHandlers,
   ...numberSeriesHandlers,
+  ...settingsHandlers,
   ...gstHandlers,
   ...supplierHandlers,
   ...customerHandlers,
