@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ItemSummary } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, Icon, Input, Kbd, PageHeader, Segmented, Select, Skeleton, cn } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, Field, FilterBar, Icon, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@meno/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ITEM_PAGE_SIZE, useItemOptions, useItems, type ItemFilter } from "../queries";
-import { ANY, MIN_SEARCH, NO_SCHEDULE, itemHref, packText, rangeLabel, scheduleBadge, searchTerm } from "../utils";
+import { ANY, EXPORT_HREF, MERGE_HREF, MIN_SEARCH, filterChoices, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Picked = { manufacturerId: string; dosageForm: string; schedule: string; status: Status };
@@ -56,18 +56,6 @@ export function MedicinesScreen() {
   // A new search starts on the first page.
   useEffect(() => setPage(0), [q]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]");
-      if (e.key === "/" && !typing) {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const pick = (patch: Partial<Picked>) => {
     setPicked((p) => ({ ...p, ...patch }));
     setPage(0);
@@ -87,58 +75,50 @@ export function MedicinesScreen() {
     );
   }
 
-  const manufacturers = [{ value: ANY, label: "All" }, ...(options.data?.manufacturers ?? []).map((m) => ({ value: m.id ?? "", label: m.name ?? "" }))];
-  const forms = [{ value: ANY, label: "All" }, ...(options.data?.dosageForms ?? []).map((f) => ({ value: f, label: f }))];
-  const schedules = [
-    { value: ANY, label: "All" },
-    ...(options.data?.schedules ?? []).map((s) => ({ value: s.code ?? "", label: s.label ?? "" })),
-    { value: NO_SCHEDULE, label: "Not set yet" },
-  ];
+  const { manufacturers, forms, schedules } = filterChoices(options.data);
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Masters" title="Medicines" description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule." className="mb-0" />
-
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex items-center sm:w-[380px]">
-            <Icon name="search" className="pointer-events-none absolute left-3 text-ink-3" />
-            <Input
-              ref={searchRef}
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setSearch("");
-              }}
-              placeholder="Search name, salt or code"
-              aria-label="Search medicines (press /)"
-              className="pr-9 pl-9"
-              data-testid="item-search"
-            />
-            <Kbd className="pointer-events-none absolute right-2 hidden sm:inline-flex">/</Kbd>
-          </div>
+    <ListPage
+      eyebrow="Masters"
+      title="Medicines"
+      description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule."
+      actions={
+        <>
+          {permissions.has("catalog.item.view") && <Link href="/masters/items/discontinued/" data-testid="discontinued-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Discontinued</Link>}
+          {permissions.has("catalog.item.merge") ? (
+          <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+            Merge duplicates
+          </Link>
+          ) : null}
+          {permissions.has("catalog.item.export") ? (
+          <Link href={EXPORT_HREF} data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+            <Icon name="download" />
+            Export
+          </Link>
+          ) : null}
+        </>
+      }
+      toolbar={
+        <>
+          <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, salt or code" label="Search medicines" data-testid="item-search" className="sm:w-[380px]" />
           <Segmented aria-label="Status" value={picked.status} onValueChange={(v) => pick({ status: v as Status })} options={STATUS_OPTIONS} />
-        </div>
-        {tooShort && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(3,minmax(0,220px))_auto] md:items-end" data-testid="item-filters">
-          <Field label="Manufacturer">
-            <Select value={picked.manufacturerId} onValueChange={(v) => pick({ manufacturerId: v })} options={manufacturers} />
-          </Field>
-          <Field label="Dosage form">
-            <Select value={picked.dosageForm} onValueChange={(v) => pick({ dosageForm: v })} options={forms} />
-          </Field>
-          <Field label="Schedule">
-            <Select value={picked.schedule} onValueChange={(v) => pick({ schedule: v })} options={schedules} />
-          </Field>
-          <Button variant="ghost" onClick={clearAll} disabled={!filtered} className="self-end justify-self-start">
-            <Icon name="x" />
-            Clear filters
-          </Button>
-        </div>
-      </div>
-
+        </>
+      }
+      hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
+      footer={!items.isError && !options.isError && <Pagination page={page} size={ITEM_PAGE_SIZE} totalItems={total} totalPages={totalPages} onPageChange={setPage} busy={items.isFetching} noun="medicines" />}
+    >
+      <FilterBar onClear={clearAll} canClear={filtered} data-testid="item-filters">
+        <Field label="Manufacturer">
+          <Select value={picked.manufacturerId} onValueChange={(v) => pick({ manufacturerId: v })} options={manufacturers} />
+        </Field>
+        <Field label="Dosage form">
+          <Select value={picked.dosageForm} onValueChange={(v) => pick({ dosageForm: v })} options={forms} />
+        </Field>
+        <Field label="Schedule">
+          <Select value={picked.schedule} onValueChange={(v) => pick({ schedule: v })} options={schedules} />
+        </Field>
+      </FilterBar>
       {items.isError || options.isError ? (
         <Callout
           tone="critical"
@@ -151,26 +131,9 @@ export function MedicinesScreen() {
           {problemMessage(items.error ?? options.error, "Couldn't load the medicines.")}
         </Callout>
       ) : (
-        <div className="flex flex-col gap-3">
-          <ItemList items={list} loading={items.isPending} filtered={filtered} />
-          {total > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-3">
-              <span aria-live="polite">{rangeLabel(page, ITEM_PAGE_SIZE, total)}</span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page === 0 || items.isFetching} onClick={() => setPage((p) => p - 1)}>
-                  <Icon name="arrow-left" />
-                  Previous
-                </Button>
-                <Button variant="outline" size="sm" disabled={page + 1 >= totalPages || items.isFetching} onClick={() => setPage((p) => p + 1)}>
-                  Next
-                  <Icon name="arrow-right" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+        <ItemList items={list} loading={items.isPending} filtered={filtered} />
       )}
-    </div>
+    </ListPage>
   );
 }
 
@@ -215,6 +178,11 @@ function ItemList({ items, loading, filtered }: { items: ItemSummary[]; loading:
                     <span className="truncate text-[13.5px] font-medium text-ink">{item.name}</span>
                   )}
                   {!item.active && <Badge tint="slate">Inactive</Badge>}
+                  {item.discontinued && (
+                    <span data-testid="item-discontinued-badge">
+                      <Badge tint="amber">Discontinued</Badge>
+                    </span>
+                  )}
                   {item.code && <span className="shrink-0 font-mono text-[12px] text-ink-4">{item.code}</span>}
                 </span>
                 {item.composition && <span className="block truncate text-[12.5px] text-ink-3">{item.composition}</span>}

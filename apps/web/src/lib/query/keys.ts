@@ -33,6 +33,27 @@ export const keys = {
     list: ["roles", "list"] as const,
     detail: (code: string) => ["roles", "detail", code] as const,
     catalogue: ["roles", "catalogue"] as const,
+    discountLimits: ["roles", "discount-limits"] as const,
+  },
+
+  // Settings home (tenancy /api/v1/settings, PLT-13) — Nitheesh
+  settings: ["settings"] as const,
+
+  // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
+  numberSeries: {
+    all: ["number-series"] as const,
+    options: ["number-series", "options"] as const,
+    list: (filter: Record<string, string | boolean | undefined>, page: number) => ["number-series", "list", filter, page] as const,
+  },
+
+  // GST configuration (taxation /api/v1/gst/registrations, /tax-rates, /hsn-rates, GST-09) — Gokul
+  gst: {
+    registrations: ["gst", "registrations"] as const,
+    taxRates: ["gst", "tax-rates"] as const,
+    taxRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "tax-rates", "list", filter, page] as const,
+    taxRateChoices: ["gst", "tax-rates", "choices"] as const,
+    hsnRates: ["gst", "hsn-rates"] as const,
+    hsnRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "hsn-rates", "list", filter, page] as const,
   },
 
   // reference lookups (PLT-22, ADR-0021) — Nitheesh
@@ -46,6 +67,8 @@ export const keys = {
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
     detail: (id: string) => ["catalog", "detail", id] as const,
+    discontinued: (q: string | undefined, page: number) => ["catalog", "discontinued", q ?? "", page] as const,
+    pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
@@ -60,12 +83,18 @@ export const keys = {
     formOptions: ["catalog", "form-options"] as const,
   },
 
+  // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
+  inventory: {
+    dashboard: ["inventory", "dashboard"] as const,
+  },
+
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,
     suppliers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "suppliers", filter, page] as const,
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
+    customer: (id: string) => ["party", "customer", id] as const,
   },
 
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
@@ -73,6 +102,16 @@ export const keys = {
     all: ["audit"] as const,
     options: ["audit", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
+  },
+
+  // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh
+  imports: {
+    all: ["imports"] as const,
+    types: ["imports", "types"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["imports", "list", filter, page] as const,
+    job: (id: string) => ["imports", "job", id] as const,
+    // the job's status is part of the key: rows are re-read when a check or an import finishes
+    rows: (id: string, jobStatus: string, rowStatus: string, page: number) => ["imports", "rows", id, jobStatus, rowStatus, page] as const,
   },
 
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh

@@ -14,28 +14,45 @@ tags:
   name: Drug schedules
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "Prefix, digits and next number of each document type, per branch and\
+    \ financial year (GST Rule 46: at most 16 characters)."
+  name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Upload a CSV or Excel file, check it without writing anything, review\
+    \ the errors, approve, and see every import as a job."
+  name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
+- description: "The business's GST registrations (its companies), read-only. They\
+    \ are changed in company set-up, not here."
+  name: GST registrations
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "The customer and retailer master: list and search."
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: "The business's own GST rates (rate and cess percentages) with the\
+    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
+  name: Tax rates
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
   name: Reference data
+- description: The most discount each role may give. A role without a limit has no
+    role-level cap.
+  name: Role discount limits
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
+- description: Headline stock numbers for the inventory dashboard.
+  name: Inventory dashboard
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
 - description: "Salt + strength + unit sets, each stored once."
@@ -44,10 +61,15 @@ tags:
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
+- description: "Which of the business's tax rates applies to an HSN code, and from\
+    \ when."
+  name: HSN rates
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "Change a few fields of many medicines at once, with preview and approval."
+  name: Bulk update
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
@@ -61,6 +83,9 @@ tags:
   name: Suppliers
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
+- description: "The business's stock, pricing and printing settings, grouped for the\
+    \ Settings page. Labels, help, limits and options come from data."
+  name: Settings
 paths:
   /api/v1/admin/permissions:
     get:
@@ -196,6 +221,32 @@ paths:
       summary: Create your own role
       tags:
       - Roles
+  /api/v1/admin/roles/discount-limits:
+    get:
+      description: "maxDiscountPct is decimal text such as \"10.00\", or null for\
+        \ no limit. version is the If-Match value for the PUT (0 while the role has\
+        \ never had a limit saved)."
+      operationId: listLimits
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleDiscountLimit"
+          description: "MENO's default roles and your own, in display order"
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_PERMISSION_DENIED
+      summary: Discount limit of every active role
+      tags:
+      - Role discount limits
   /api/v1/admin/roles/{code}:
     delete:
       description: "Archived, so old records keep its name. Refused while active people\
@@ -291,6 +342,69 @@ paths:
       summary: Rename your own role
       tags:
       - Roles
+  /api/v1/admin/roles/{code}/discount-limit:
+    put:
+      description: "maxDiscountPct 0 to 100 with at most 2 decimals; null clears the\
+        \ limit. If-Match: the version from the list. Saving the current value changes\
+        \ nothing."
+      operationId: setLimit
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscountLimitRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: "COMMON_VALIDATION_FAILED, IDENTITY_DISCOUNT_LIMIT_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: IDENTITY_ROLE_NOT_FOUND (also another tenant's role)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDiscountLimit"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set or clear a role's discount limit
+      tags:
+      - Role discount limits
   /api/v1/admin/roles/{code}/permissions:
     put:
       description: "If-Match: permissionsVersion (0 while a default role still has\
@@ -628,6 +742,11 @@ paths:
           - RESET
           - SKIP
           - GO_LIVE
+          - APPROVE
+          - DISCARD
+          - REJECT
+          - MERGE
+          - EXPORT
       - in: query
         name: entityType
         required: false
@@ -654,6 +773,12 @@ paths:
           - BRAND
           - SCHEDULE_RULE
           - UNIT
+          - NUMBER_SERIES
+          - TAX_RATE
+          - HSN_TAX
+          - FILE
+          - IMPORT_JOB
+          - BULK_UPDATE_JOB
       - in: query
         name: entityId
         required: false
@@ -1297,6 +1422,308 @@ paths:
       summary: Change a brand (whole set of values)
       tags:
       - Brands
+  /api/v1/bulk-updates:
+    get:
+      operationId: list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPLIED
+          - REJECTED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobPage"
+          description: One page of jobs
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Bulk updates, newest first (page envelope)"
+      tags:
+      - Bulk update
+    post:
+      description: Up to the approval threshold the change is applied at once (status
+        APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
+        person approves it. expectedCount is the previewed affectedCount; if the live
+        count differs nothing is written.
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The job; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_VALIDATION_FAILED, CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_SELECTION_CHANGED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE,\
+            \ BULK_TOO_MANY"
+      summary: Start a bulk change
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/preview:
+    post:
+      description: "filter = the Medicine list's filters. changes = field name to\
+        \ the new value (blank or null clears it); allowed: hsnCode, brand, dosageForm.\
+        \ affectedCount counts only medicines that would really change; unchangedCount\
+        \ already have the value. Send affectedCount back as expectedCount."
+      operationId: preview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: "What would change, and a sample"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: "COMMON_VALIDATION_FAILED (errors[] per field), CATALOG_SEARCH_TOO_SHORT,\
+            \ CATALOG_SCHEDULE_UNKNOWN"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE,\
+            \ BULK_TOO_MANY"
+      summary: Preview a bulk change (writes nothing)
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/{id}:
+    get:
+      description: ETag = the job's version; send it back in If-Match.
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The job
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_JOB_NOT_FOUND (also another tenant's job)
+      summary: One bulk update
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/{id}/approve:
+    post:
+      description: "A different person than its creator, with catalog.bulk.approve.\
+        \ The live count is checked again, then the medicines are changed in one transaction.\
+        \ If-Match: the job's version."
+      operationId: approve_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The applied job; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_IF_MATCH_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING, BULK_SELECTION_CHANGED\
+            \ (the job stays waiting)"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "BULK_SELF_APPROVAL_NOT_ALLOWED, BULK_TOO_MANY"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Approve a waiting bulk update
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/{id}/reject:
+    post:
+      description: Same rules as approve. Nothing is changed. The reason (up to 200
+        characters) is optional.
+      operationId: reject
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The rejected job; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_IF_MATCH_INVALID, COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_SELF_APPROVAL_NOT_ALLOWED
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reject a waiting bulk update
+      tags:
+      - Bulk update
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -1516,6 +1943,63 @@ paths:
       summary: Customers and retailers by name (page envelope)
       tags:
       - Customers
+  /api/v1/customers/{id}:
+    get:
+      description: ETag = the version.
+      operationId: getCustomer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: The customer or retailer
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
+            \ tenant's customer)"
+      summary: One customer or retailer (Customer details)
+      tags:
+      - Customers
+  /api/v1/dashboard/inventory:
+    get:
+      description: "Tiles STOCK_VALUE, LOW_STOCK, NEAR_EXPIRY, EXPIRED, DEAD_STOCK\
+        \ and PENDING_GRNS. While the stock tables don't exist each tile has status\
+        \ NOT_AVAILABLE, a null value and a reason; value is a decimal string once\
+        \ a tile is real, never a number."
+      operationId: getInventoryDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryDashboard"
+          description: The dashboard tiles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Inventory dashboard tiles
+      tags:
+      - Inventory dashboard
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -1603,6 +2087,27 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/gst/registrations:
+    get:
+      description: "The primary company first. Each has its GSTIN (empty when not\
+        \ registered), registration type, state and PAN."
+      operationId: registrations
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstRegistrationList"
+          description: The tenant's companies
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GstRegistrationList"
+          description: COMMON_PERMISSION_DENIED
+      summary: GST registrations of the business
+      tags:
+      - GST registrations
   /api/v1/gstin-verifications/{gstin}:
     get:
       description: "Format, state, PAN and check character are checked first; only\
@@ -1656,6 +2161,599 @@ paths:
       summary: Verify a GSTIN and fetch its details
       tags:
       - GSTIN
+  /api/v1/hsn-rates:
+    get:
+      description: "q = 2 to 8 digits, matched anywhere in the HSN (codes that start\
+        \ with it first). active=true: in force today. Each item shows its rate and\
+        \ cess."
+      operationId: listHsnRates
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          pattern: "^[0-9]{2,8}$"
+      - in: query
+        name: taxRateId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRatePage"
+          description: One page of HSN rates
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRatePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: HSN rates (page envelope)
+      tags:
+      - HSN rates
+    post:
+      description: "HSN is 4, 6 or 8 digits. The rate must be one of the business's\
+        \ own and the mapping must start inside its period. One HSN has one rate on\
+        \ any day."
+      operationId: createHsnRate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewHsnRateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TAX_HSN_INVALID,\
+            \ TAX_PERIOD_INVALID, TAX_RATE_NOT_FOUND (rate unknown or another business's)"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: "TAX_HSN_OVERLAP, TAX_RATE_PERIOD_MISMATCH"
+      summary: Map an HSN code to a tax rate
+      tags:
+      - HSN rates
+  /api/v1/hsn-rates/{id}:
+    put:
+      description: "If-Match: its version. Only the end date can change. Saving the\
+        \ same date keeps the version."
+      operationId: endHsnRate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HsnRateEndDateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TAX_PERIOD_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: TAX_HSN_RATE_NOT_FOUND (also another tenant's HSN rate)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: "TAX_HSN_OVERLAP, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnRate"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set the end date of an HSN rate
+      tags:
+      - HSN rates
+  /api/v1/imports:
+    get:
+      operationId: listJobs
+      parameters:
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "[a-z][a-z0-9_]{1,29}"
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - UPLOADED
+          - VALIDATING
+          - VALIDATED
+          - COMMITTING
+          - COMPLETED
+          - FAILED
+          - DISCARDED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobPage"
+          description: One page of jobs
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Import jobs, newest first (page envelope)"
+      tags:
+      - Data import
+    post:
+      description: "Accepts CSV (UTF-8) or Excel .xlsx, found from the content. The\
+        \ job comes back as UPLOADED; poll GET /{id} until it is VALIDATED. Nothing\
+        \ is written to your data yet."
+      operationId: upload
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadForm"
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: The job; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED, IMPORTS_COLUMNS_MISSING,\
+            \ IMPORTS_COLUMN_DUPLICATED, IMPORTS_TOO_MANY_ROWS, IMPORTS_FILE_EMPTY,\
+            \ IMPORTS_FILE_UNREADABLE, IMPORTS_TYPE_UNKNOWN, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_BUSY
+      summary: "Upload a file (multipart: type + file); it is checked in the background"
+      tags:
+      - Data import
+  /api/v1/imports/types:
+    get:
+      operationId: listTypes
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ImportTypeView"
+          description: The import types
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ImportTypeView"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What can be imported: each type's columns, limits and the permission\
+        \ it needs"
+      tags:
+      - Data import
+  /api/v1/imports/types/{type}/template:
+    get:
+      operationId: template
+      parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          type: string
+          pattern: "[a-z][a-z0-9_]{1,29}"
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: text/csv
+        "403":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: IMPORTS_TYPE_UNKNOWN
+      summary: "CSV template for a type: the column names and one example row"
+      tags:
+      - Data import
+  /api/v1/imports/{id}:
+    get:
+      description: ETag = the job's version; send it back in If-Match to approve or
+        discard.
+      operationId: getJob
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: The job
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND (also another business's job)
+      summary: "One job with its counts, status and warnings"
+      tags:
+      - Data import
+  /api/v1/imports/{id}/approve:
+    post:
+      description: "If-Match: the job's version. Runs in the background in one transaction;\
+        \ poll GET /{id} until COMPLETED. Approving a job that is already COMMITTING\
+        \ or COMPLETED returns it again and creates nothing twice."
+      operationId: approve
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "Already COMPLETED: the same result"
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: Approved; being created
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "IMPORTS_STATE_CONFLICT (not VALIDATED), IMPORTS_NO_VALID_ROWS,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Approve: create the valid rows (error rows are skipped)"
+      tags:
+      - Data import
+  /api/v1/imports/{id}/discard:
+    post:
+      description: "If-Match: the job's version. UPLOADED, VALIDATED and FAILED jobs\
+        \ can be discarded; discarding a DISCARDED job returns it."
+      operationId: discard
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: The discarded job
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "IMPORTS_STATE_CONFLICT, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Give the job up (only before it is completed)
+      tags:
+      - Data import
+  /api/v1/imports/{id}/errors:
+    get:
+      operationId: errors
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+          description: text/csv
+        "403":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: IMPORTS_JOB_NOT_FOUND
+      summary: "The error rows as a CSV: your columns plus an error column, ready\
+        \ to fix and upload again"
+      tags:
+      - Data import
+  /api/v1/imports/{id}/rerun:
+    post:
+      operationId: rerun
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: "The new job (rerunOf = this one), being checked"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJobView"
+          description: IMPORTS_STATE_CONFLICT (still running)
+      summary: Run the same file again as a new job (after fixing masters the errors
+        pointed at)
+      tags:
+      - Data import
+  /api/v1/imports/{id}/rows:
+    get:
+      operationId: listRows
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - VALID
+          - ERROR
+          - CREATED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowPage"
+          description: One page of rows
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportRowPage"
+          description: IMPORTS_JOB_NOT_FOUND
+      summary: "The rows of a job in file order, optionally only VALID, ERROR or CREATED\
+        \ (page envelope)"
+      tags:
+      - Data import
   /api/v1/invitations/{token}:
     get:
       operationId: getInvitation
@@ -1964,6 +3062,124 @@ paths:
       summary: Medicines by name (page envelope)
       tags:
       - Medicines
+  /api/v1/items/discontinued:
+    get:
+      description: "Medicines flagged discontinued, newest date first then by name.\
+        \ q searches name, brand, generic name, composition and code (2+ letters)."
+      operationId: listDiscontinued
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscontinuedPage"
+          description: One page of flagged medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscontinuedPage"
+          description: "CATALOG_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscontinuedPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Discontinued medicines (page envelope)
+      tags:
+      - Medicines
+  /api/v1/items/export:
+    get:
+      description: "The same filters as the list (q, manufacturerId, dosageForm, schedule,\
+        \ status; no paging). UTF-8 with a byte-order mark so Excel opens it; the\
+        \ header row is the import's column labels; sorted by name. A cell starting\
+        \ with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. Needs\
+        \ catalog.item.export. Written while read, so a large file is not held in\
+        \ memory."
+      operationId: exportItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: manufacturerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: dosageForm
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename medicines-yyyyMMdd.csv"
+        "400":
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: CATALOG_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the medicines as a CSV file (same columns as the medicine
+        import)
+      tags:
+      - Medicines
   /api/v1/items/form-options:
     get:
       operationId: itemFormOptions
@@ -1982,6 +3198,62 @@ paths:
           description: COMMON_PERMISSION_DENIED
       summary: "Lists for the medicine form: every active manufacturer, dosage forms\
         \ in use, schedules"
+      tags:
+      - Medicines
+  /api/v1/items/merge:
+    post:
+      description: "keepId survives, mergeId is made inactive and points at it; it\
+        \ stays readable but can't be edited or reactivated. Both must be active,\
+        \ not merged before, and share manufacturer, dosage form and schedule. keepVersion\
+        \ / mergeVersion are the versions you saw (ETag). Needs catalog.item.merge.\
+        \ Audited on both medicines."
+      operationId: mergeItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: Merged; the surviving medicine (ETag = its new version) and
+            the merged id
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: Field errors (ids and versions are required)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: "CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED,\
+            \ CATALOG_ITEM_MERGE_MISMATCH (errors[] names each field)"
+      summary: "Merge a duplicate medicine into another (final, no unmerge)"
       tags:
       - Medicines
   /api/v1/items/options:
@@ -2101,6 +3373,78 @@ paths:
       summary: Change a medicine (whole set of details)
       tags:
       - Medicines
+  /api/v1/items/{id}/discontinuation:
+    put:
+      description: "If-Match: the medicine's version. The medicine stays active and\
+        \ listed. The date can't be in the future; the reason is 3 to 200 characters;\
+        \ the replacement (optional) is another active medicine of yours that is not\
+        \ discontinued. Saving what is already there keeps the version. Audited."
+      operationId: discontinue
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscontinueRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "Saved; the medicine, ETag = the new version"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "COMMON_VALIDATION_FAILED, COMMON_IF_MATCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE,\
+            \ CATALOG_ITEM_REPLACEMENT_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Mark a medicine discontinued, or change the date, reason or replacement"
+      tags:
+      - Medicines
   /api/v1/items/{id}/history:
     get:
       description: "Only this medicine's entries, with the values that changed. Needs\
@@ -2148,6 +3492,63 @@ paths:
                   $ref: "#/components/schemas/ItemHistoryEntry"
           description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
       summary: "Who changed this medicine, newest first (Medicine details)"
+      tags:
+      - Medicines
+  /api/v1/items/{id}/resume:
+    post:
+      description: "If-Match: the medicine's version. Clears the date, reason and\
+        \ replacement. A medicine that is not discontinued is returned as it is. Audited."
+      operationId: resume
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: "Back in use; the medicine, ETag = the new version"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_IF_MATCH_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Put a discontinued medicine back in use
       tags:
       - Medicines
   /api/v1/manufacturers:
@@ -2312,6 +3713,197 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/number-series:
+    get:
+      description: Newest financial year first. Each item has the next number as it
+        will print (preview).
+      operationId: listSeries
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: docType
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: fyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesPage"
+          description: One page of series
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Number series (page envelope)
+      tags:
+      - Number series
+    post:
+      description: "One series per branch, document type and financial year; the prefix\
+        \ is stored upper-case and is unique among the tenant's series in that year."
+      operationId: createSeries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewNumberSeriesRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_BRANCH_NOT_FOUND,\
+            \ TENANCY_FY_NOT_FOUND, TENANCY_DOC_TYPE_UNKNOWN, TENANCY_NUMBER_SERIES_TOO_LONG,\
+            \ TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "TENANCY_NUMBER_SERIES_EXISTS, TENANCY_NUMBER_SERIES_PREFIX_TAKEN"
+      summary: Add a number series
+      tags:
+      - Number series
+  /api/v1/number-series/options:
+    get:
+      description: "The tenant's branches and financial years, the document types,\
+        \ and the character limit."
+      operationId: seriesOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesOptions"
+          description: "Branches, financial years, document types"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeriesOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the series form
+      tags:
+      - Number series
+  /api/v1/number-series/{id}:
+    put:
+      description: "If-Match: its version. Branch, document type and year can't change.\
+        \ Prefix and digits are locked once a number was issued; the next number can\
+        \ be raised, never lowered. Saving without changes keeps the version. Never\
+        \ deleted: make it inactive."
+      operationId: updateSeries
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NumberSeriesUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_NUMBER_SERIES_TOO_LONG,\
+            \ TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: TENANCY_NUMBER_SERIES_NOT_FOUND (also another tenant's series)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: "TENANCY_NUMBER_SERIES_LOCKED, TENANCY_NUMBER_SERIES_NEXT_LOWER,\
+            \ TENANCY_NUMBER_SERIES_PREFIX_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberSeries"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a number series (whole set of values)
+      tags:
+      - Number series
   /api/v1/onboarding:
     get:
       operationId: checklist
@@ -3028,6 +4620,79 @@ paths:
       summary: Rename a salt or make it active / inactive
       tags:
       - Salts
+  /api/v1/settings:
+    get:
+      description: "version covers every setting: send it back in If-Match when saving."
+      operationId: getSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: Groups in display order; ETag = the settings version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "All settings, grouped, with the current value and what each one allows"
+      tags:
+      - Settings
+    put:
+      description: "Send only the keys to change, each value as text (\"true\" / \"\
+        false\", a whole number, or an option code). Values equal to the current ones\
+        \ change nothing: no new version and no audit entry. If-Match: the version\
+        \ from GET."
+      operationId: saveSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: The whole page again; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: "TENANCY_SETTING_UNKNOWN, TENANCY_SETTING_INVALID (field =\
+            \ the key), COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsPage"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change some settings
+      tags:
+      - Settings
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -3249,6 +4914,152 @@ paths:
       summary: One supplier (Supplier details)
       tags:
       - Suppliers
+  /api/v1/tax-rates:
+    get:
+      description: "Newest start date first. active=true: in force today; active=false:\
+        \ ended or not started. Each has inUse = HSN rates that use it."
+      operationId: listRates
+      parameters:
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRatePage"
+          description: One page of tax rates
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRatePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Tax rates (page envelope)
+      tags:
+      - Tax rates
+    post:
+      description: "Percentages 0 to 100 with up to 2 decimals, as text. A saved rate\
+        \ is never edited: add a new one and end the old one."
+      operationId: createRate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewTaxRateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TAX_PERCENT_INVALID,\
+            \ TAX_PERIOD_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: "TAX_RATE_DUPLICATE, TAX_RATE_OVERLAP"
+      summary: Add a tax rate
+      tags:
+      - Tax rates
+  /api/v1/tax-rates/{id}:
+    put:
+      description: "If-Match: its version. Only the end date can change. Saving the\
+        \ same date keeps the version."
+      operationId: endRate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxRateEndDateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TAX_PERIOD_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: TAX_RATE_NOT_FOUND (also another tenant's rate)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: "TAX_RATE_OVERLAP, TAX_RATE_PERIOD_MISMATCH, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRate"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set the end date of a tax rate
+      tags:
+      - Tax rates
   /api/v1/team/invitations:
     get:
       operationId: listInvitations
@@ -3851,6 +5662,141 @@ components:
       required:
       - active
       - name
+    BulkFilter:
+      type: object
+      properties:
+        dosageForm:
+          type: string
+        manufacturerId:
+          type: string
+          format: uuid
+        q:
+          type: string
+        schedule:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+    BulkJobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkJobView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BulkJobView:
+      type: object
+      properties:
+        affectedCount:
+          type: integer
+          format: int32
+        appliedAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+        approvedBy:
+          type: string
+          format: uuid
+        approvedByName:
+          type: string
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        entity:
+          type: string
+        filter:
+          $ref: "#/components/schemas/BulkFilter"
+        id:
+          type: string
+          format: uuid
+        jobNumber:
+          type: integer
+          format: int64
+        number:
+          type: string
+        rejectReason:
+          type: string
+        rejectedAt:
+          type: string
+          format: date-time
+        rejectedBy:
+          type: string
+          format: uuid
+        rejectedByName:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BulkPreview:
+      type: object
+      properties:
+        affectedCount:
+          type: integer
+          format: int32
+        approvalRequired:
+          type: boolean
+        maxRows:
+          type: integer
+          format: int32
+        sample:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkSampleRow"
+        threshold:
+          type: integer
+          format: int32
+        unchangedCount:
+          type: integer
+          format: int32
+    BulkSampleRow:
+      type: object
+      properties:
+        after:
+          type: object
+          additionalProperties:
+            type: string
+        before:
+          type: object
+          additionalProperties:
+            type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     BusinessProfile:
       type: object
       properties:
@@ -4106,6 +6052,64 @@ components:
             type: string
       required:
       - settings
+    CreateRequest:
+      type: object
+      properties:
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+          minProperties: 1
+        entity:
+          type: string
+          maxLength: 30
+          minLength: 0
+        expectedCount:
+          type: integer
+          format: int32
+          minimum: 1
+        filter:
+          $ref: "#/components/schemas/FilterRequest"
+      required:
+      - changes
+      - entity
+      - expectedCount
+    CustomerDetail:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        type:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     CustomerPage:
       type: object
       properties:
@@ -4185,6 +6189,74 @@ components:
           type: string
         tradeName:
           type: string
+    DiscontinueRequest:
+      type: object
+      properties:
+        discontinuedAt:
+          type: string
+          format: date
+        reason:
+          type: string
+          pattern: "\\s*[^\\s\\p{Cntrl}][^\\p{Cntrl}]{1,198}[^\\s\\p{Cntrl}]\\s*"
+        replacementItemId:
+          type: string
+          format: uuid
+      required:
+      - discontinuedAt
+      - reason
+    DiscontinuedItem:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        discontinuedAt:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        reason:
+          type: string
+        replacement:
+          $ref: "#/components/schemas/ReplacementItem"
+        version:
+          type: integer
+          format: int64
+    DiscontinuedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscontinuedItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DiscountLimitRequest:
+      type: object
+      properties:
+        maxDiscountPct:
+          type: number
+          maximum: 100
+          minimum: 0
     DrugSchedule:
       type: object
       properties:
@@ -4220,6 +6292,30 @@ components:
         unclassifiedItemCount:
           type: integer
           format: int64
+    FilterRequest:
+      type: object
+      properties:
+        dosageForm:
+          type: string
+          maxLength: 60
+          minLength: 0
+        manufacturerId:
+          type: string
+          format: uuid
+        q:
+          type: string
+          maxLength: 100
+          minLength: 0
+        schedule:
+          type: string
+          maxLength: 10
+          minLength: 0
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
     ForgotPasswordRequest:
       type: object
       properties:
@@ -4238,6 +6334,37 @@ components:
           format: date
       required:
       - goLiveDate
+    GstRegistration:
+      type: object
+      properties:
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        legalName:
+          type: string
+        pan:
+          type: string
+        primary:
+          type: boolean
+        registrationType:
+          type: string
+        registrationTypeLabel:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        tradeName:
+          type: string
+    GstRegistrationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstRegistration"
     GstinView:
       type: object
       properties:
@@ -4276,6 +6403,60 @@ components:
           type: string
         tradeName:
           type: string
+    HsnRate:
+      type: object
+      properties:
+        cess:
+          type: string
+        hsn:
+          type: string
+        id:
+          type: string
+          format: uuid
+        rate:
+          type: string
+        taxRateId:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    HsnRateEndDateRequest:
+      type: object
+      properties:
+        validTo:
+          type: string
+          format: date
+      required:
+      - validTo
+    HsnRatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnRate"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     IfscInfo:
       type: object
       properties:
@@ -4292,6 +6473,257 @@ components:
         ifsc:
           type: string
         state:
+          type: string
+    ImportColumn:
+      type: object
+      properties:
+        example:
+          type: string
+        help:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportJobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportJobView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    ImportJobView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type:
+          - string
+          - "null"
+          format: uuid
+        createdRows:
+          type: integer
+          format: int32
+        errorRows:
+          type: integer
+          format: int32
+        finishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        message:
+          type:
+          - string
+          - "null"
+        originalName:
+          type: string
+        rerunOf:
+          type:
+          - string
+          - "null"
+          format: uuid
+        startedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        status:
+          type: string
+          enum:
+          - UPLOADED
+          - VALIDATING
+          - VALIDATED
+          - COMMITTING
+          - COMPLETED
+          - FAILED
+          - DISCARDED
+        totalRows:
+          type: integer
+          format: int32
+        type:
+          type: string
+        typeLabel:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        validRows:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+      - createdAt
+      - createdRows
+      - errorRows
+      - id
+      - originalName
+      - status
+      - totalRows
+      - type
+      - typeLabel
+      - updatedAt
+      - validRows
+      - version
+      - warnings
+    ImportRowError:
+      type: object
+      properties:
+        code:
+          type: string
+        field:
+          type:
+          - string
+          - "null"
+        message:
+          type: string
+      required:
+      - code
+      - message
+    ImportRowPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportRowView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required:
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
+    ImportRowView:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        entityId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportRowError"
+        field:
+          type:
+          - string
+          - "null"
+        message:
+          type:
+          - string
+          - "null"
+        rowNumber:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - VALID
+          - ERROR
+          - CREATED
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - errors
+      - rowNumber
+      - status
+      - values
+    ImportTypeView:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportColumn"
+        label:
+          type: string
+        maxFileBytes:
+          type: integer
+          format: int64
+        maxRows:
+          type: integer
+          format: int32
+        permission:
+          type: string
+        type:
+          type: string
+      required:
+      - allowed
+      - columns
+      - label
+      - maxFileBytes
+      - maxRows
+      - permission
+      - type
+    InventoryDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/InventoryTile"
+    InventoryTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
           type: string
     InvitationPreview:
       type: object
@@ -4335,6 +6767,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        discontinuedAt:
+          type: string
+          format: date
+        discontinuedReason:
+          type: string
         dosageForm:
           type: string
         genericName:
@@ -4349,6 +6786,14 @@ components:
           format: uuid
         manufacturerName:
           type: string
+        mergedAt:
+          type: string
+          format: date-time
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         packLabel:
@@ -4359,6 +6804,8 @@ components:
           type: string
         printName:
           type: string
+        replacement:
+          $ref: "#/components/schemas/ReplacementItem"
         rxRequired:
           type: boolean
         schedule:
@@ -4426,6 +6873,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleOption"
+    ItemMergeRequest:
+      type: object
+      properties:
+        keepId:
+          type: string
+          format: uuid
+        keepVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        mergeId:
+          type: string
+          format: uuid
+        mergeVersion:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - keepId
+      - keepVersion
+      - mergeId
+      - mergeVersion
     ItemPage:
       type: object
       properties:
@@ -4456,6 +6925,8 @@ components:
           type: string
         composition:
           type: string
+        discontinued:
+          type: boolean
         dosageForm:
           type: string
         genericName:
@@ -4647,6 +7118,13 @@ components:
       required:
       - identifier
       - password
+    LookupItem:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     MakerOption:
       type: object
       properties:
@@ -4777,6 +7255,14 @@ components:
         userId:
           type: string
           format: uuid
+    MergeResult:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/ItemDetail"
+        mergedId:
+          type: string
+          format: uuid
     NewBrandRequest:
       type: object
       properties:
@@ -4822,6 +7308,57 @@ components:
           minItems: 0
       required:
       - lines
+    NewHsnRateRequest:
+      type: object
+      properties:
+        hsn:
+          type: string
+          pattern: "\\s*[0-9]{4}([0-9]{2}){0,2}\\s*"
+        taxRateId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - hsn
+      - taxRateId
+      - validFrom
+    NewNumberSeriesRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9_]{1,20}\\s*"
+        fyId:
+          type: string
+          format: uuid
+        padding:
+          type: integer
+          format: int32
+          maximum: 9
+          minimum: 1
+        prefix:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,10}\\s*"
+        startValue:
+          type: integer
+          format: int64
+          minimum: 1
+      required:
+      - branchId
+      - docType
+      - fyId
+      - padding
+      - prefix
     NewRoleRequest:
       type: object
       properties:
@@ -4851,6 +7388,24 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - name
+    NewTaxRateRequest:
+      type: object
+      properties:
+        cess:
+          type: string
+          pattern: "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$"
+        rate:
+          type: string
+          pattern: "^(100(\\.0{1,2})?|[0-9]{1,2}(\\.[0-9]{1,2})?)$"
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - rate
+      - validFrom
     NewUnitRequest:
       type: object
       properties:
@@ -4869,6 +7424,109 @@ components:
       - allowsDecimal
       - code
       - name
+    NumberSeries:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        deviceId:
+          type: string
+          format: uuid
+        docType:
+          type: string
+        docTypeLabel:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        fyLabel:
+          type: string
+        id:
+          type: string
+          format: uuid
+        locked:
+          type: boolean
+        nextValue:
+          type: integer
+          format: int64
+        padding:
+          type: integer
+          format: int32
+        prefix:
+          type: string
+        preview:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    NumberSeriesOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesBranchOption"
+        documentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesDocumentTypeOption"
+        financialYears:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesFinancialYearOption"
+        maxLength:
+          type: integer
+          format: int32
+    NumberSeriesPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NumberSeries"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    NumberSeriesUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        nextValue:
+          type: integer
+          format: int64
+          minimum: 1
+        padding:
+          type: integer
+          format: int32
+          maximum: 9
+          minimum: 1
+        prefix:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,10}\\s*"
+      required:
+      - active
+      - nextValue
+      - padding
+      - prefix
     Option:
       type: object
       properties:
@@ -4986,6 +7644,23 @@ components:
           type: array
           items:
             type: string
+    PreviewRequest:
+      type: object
+      properties:
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+          minProperties: 1
+        entity:
+          type: string
+          maxLength: 30
+          minLength: 0
+        filter:
+          $ref: "#/components/schemas/FilterRequest"
+      required:
+      - changes
+      - entity
     ProblemDetail:
       type: object
       properties:
@@ -5141,6 +7816,14 @@ components:
           format: int32
         reason:
           type: string
+    RejectRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
     RenameRoleRequest:
       type: object
       properties:
@@ -5156,6 +7839,14 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    ReplacementItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ResetPasswordRequest:
       type: object
       properties:
@@ -5211,6 +7902,18 @@ components:
         totalUsers:
           type: integer
           format: int64
+        version:
+          type: integer
+          format: int64
+    RoleDiscountLimit:
+      type: object
+      properties:
+        maxDiscountPct:
+          type: string
+        roleCode:
+          type: string
+        roleLabel:
+          type: string
         version:
           type: integer
           format: int64
@@ -5323,6 +8026,15 @@ components:
       required:
       - active
       - name
+    SaveSettingsRequest:
+      type: object
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - values
     ScheduleOption:
       type: object
       properties:
@@ -5347,6 +8059,50 @@ components:
           maxLength: 300
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    SeriesBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SeriesDocumentTypeOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SeriesFinancialYearOption:
+      type: object
+      properties:
+        endDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        startDate:
+          type: string
+          format: date
+        status:
+          type: string
+    SettingGroup:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingItem"
     SettingInfo:
       type: object
       properties:
@@ -5364,6 +8120,43 @@ components:
           format: int32
         type:
           type: string
+    SettingItem:
+      type: object
+      properties:
+        defaultValue:
+          type: string
+        help:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        listCode:
+          type: string
+        max:
+          type: integer
+          format: int32
+        min:
+          type: integer
+          format: int32
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        type:
+          type: string
+        value:
+          type: string
+    SettingsPage:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/SettingGroup"
+        version:
+          type: integer
+          format: int64
     SignupRequest:
       type: object
       properties:
@@ -5639,6 +8432,58 @@ components:
         version:
           type: integer
           format: int64
+    TaxRate:
+      type: object
+      properties:
+        cess:
+          type: string
+        id:
+          type: string
+          format: uuid
+        inUse:
+          type: integer
+          format: int64
+        rate:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    TaxRateEndDateRequest:
+      type: object
+      properties:
+        validTo:
+          type: string
+          format: date
+      required:
+      - validTo
+    TaxRatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxRate"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     TeamInvitation:
       type: object
       properties:
@@ -5814,6 +8659,21 @@ components:
       - allowsDecimal
       - code
       - name
+    UploadForm:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+          description: CSV (UTF-8) or Excel .xlsx file
+        type:
+          type: string
+          description: "Import type, for example items"
+          minLength: 1
+          pattern: "[a-z][a-z0-9_]{1,29}"
+      required:
+      - file
+      - type
     UserAccessRequest:
       type: object
       properties:

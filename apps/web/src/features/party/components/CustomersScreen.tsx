@@ -1,14 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Customer } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Skeleton } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, ListPage, PageHeader, Pagination, SearchInput, Segmented, Skeleton } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { CUSTOMER_PAGE_SIZE, useCustomers } from "../queries";
-import { creditText, partyTypeLabel } from "../utils";
+import { creditText, customerHref, partyTypeLabel } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Kind = "ALL" | "CUSTOMER" | "RETAILER";
@@ -25,7 +26,7 @@ const STATUS_OPTIONS = [
 
 /**
  * Customer list (/masters/customers, PTY-02 / PTY-03): retail customers and wholesale retailers together, with GSTIN, state
- * code, phone and credit days. Search by name, code, GSTIN or phone (2+ letters); type and status filters; server paging. Read-only: customers are added
+ * code, phone and credit days. Search by name, code, GSTIN or phone (2+ letters); type and status filters; server paging. Each name opens its details. Read-only: customers are added
  * by the Add customer page, which comes later. "/" focuses search, Esc clears it. Needs party.customer.view (OW BM PH BO AC);
  * the API checks every call.
  */
@@ -42,18 +43,6 @@ export function CustomersScreen() {
 
   useEffect(() => setPage(0), [q, kind, status]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]");
-      if (e.key === "/" && !typing) {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const header = <PageHeader eyebrow="Masters" title="Customers" description="Retail customers and the retailers you sell to, with their GSTIN and credit days." className="mb-0" />;
 
   if (denied) {
@@ -69,21 +58,20 @@ export function CustomersScreen() {
   const list = customers.data?.items ?? [];
 
   return (
-    <div className="flex flex-col gap-4">
-      {header}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex items-center sm:w-[380px]">
-            <Icon name="search" className="pointer-events-none absolute left-3 text-ink-3" />
-            <Input ref={searchRef} type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setSearch("")} placeholder="Search name, code, GSTIN or phone" aria-label="Search customers (press /)" className="pr-9 pl-9" data-testid="customer-search" />
-            <Kbd className="pointer-events-none absolute right-2 hidden sm:inline-flex">/</Kbd>
-          </div>
+    <ListPage
+      eyebrow="Masters"
+      title="Customers"
+      description="Retail customers and the retailers you sell to, with their GSTIN and credit days."
+      toolbar={
+        <>
+          <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, code, GSTIN or phone" label="Search customers" data-testid="customer-search" className="sm:w-[380px]" />
           <Segmented aria-label="Type" value={kind} onValueChange={(v) => setKind(v as Kind)} options={KIND_OPTIONS} />
           <Segmented aria-label="Status" value={status} onValueChange={(v) => setStatus(v as Status)} options={STATUS_OPTIONS} />
-        </div>
-        {tooShort && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
-      </div>
-
+        </>
+      }
+      hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
+      footer={<Pagination page={page} size={CUSTOMER_PAGE_SIZE} totalItems={customers.data?.totalItems ?? 0} totalPages={customers.data?.totalPages ?? 0} onPageChange={setPage} busy={customers.isFetching} noun="customers" />}
+    >
       {customers.isError ? (
         <Callout
           tone="critical"
@@ -112,8 +100,7 @@ export function CustomersScreen() {
           ))}
         </ul>
       )}
-      <Pagination page={page} size={CUSTOMER_PAGE_SIZE} totalItems={customers.data?.totalItems ?? 0} totalPages={customers.data?.totalPages ?? 0} onPageChange={setPage} busy={customers.isFetching} noun="customers" />
-    </div>
+    </ListPage>
   );
 }
 
@@ -123,7 +110,9 @@ function CustomerRow({ customer }: { customer: Customer }) {
     <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2">
-          <span className={customer.active ? "text-[13.5px] font-medium text-ink" : "text-[13.5px] font-medium text-ink-3"}>{customer.name}</span>
+          <Link href={customerHref(customer.id ?? "")} className={customer.active ? "rounded-ctl text-[13.5px] font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" : "rounded-ctl text-[13.5px] font-medium text-ink-3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}>
+            {customer.name}
+          </Link>
           {customer.type === "RETAILER" && <Badge tint="slate">{partyTypeLabel(customer.type)}</Badge>}
           {!customer.active && <Badge tint="slate">Inactive</Badge>}
           {customer.code && <span className="font-mono text-[12px] text-ink-3">{customer.code}</span>}

@@ -95,7 +95,12 @@ export const ALL_ROLES = [
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
     "audit.log.view",
+    "catalog.bulk.approve",
+    "catalog.bulk.update",
+    "catalog.item.discontinue",
+    "catalog.item.export",
     "catalog.item.manage",
+    "catalog.item.merge",
     "catalog.item.view",
     "catalog.schedule.manage",
     "identity.invitation.manage",
@@ -104,19 +109,26 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "identity.role.view",
     "identity.user.manage",
     "identity.user.view",
+    "imports.job.manage",
+    "imports.job.view",
+    "inventory.dashboard.view",
     "party.customer.create",
     "party.customer.view",
     "party.supplier.create",
     "party.supplier.view",
+    "taxation.settings.manage",
+    "tenancy.numbering.manage",
     "tenancy.onboarding.manage",
     "tenancy.onboarding.view",
+    "tenancy.settings.manage",
+    "tenancy.settings.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "party.customer.view", "party.supplier.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "tenancy.settings.view"],
 };
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
-  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"]] },
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
   {
     code: "identity",
     label: "Users and roles",
@@ -129,13 +141,21 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
+  { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
+  { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
+  { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
   {
     code: "catalog",
     label: "Medicines",
     permissions: [
+      ["catalog.bulk.approve", "Approve or reject bulk updates started by someone else"],
+      ["catalog.bulk.update", "Preview and start bulk updates of medicines"],
+      ["catalog.item.discontinue", "Mark a medicine discontinued and put it back in use"],
+      ["catalog.item.export", "Download the medicine list as a file"],
       ["catalog.item.manage", "Change medicine details"],
+      ["catalog.item.merge", "Merge duplicate medicines into one"],
       ["catalog.item.view", "See the medicine list and medicine details"],
       ["catalog.schedule.manage", "See and record the rules of each drug schedule"],
     ],

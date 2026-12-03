@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.tenancy.api.LookupLists;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.tenancy.domain.ReferenceData;
@@ -14,6 +15,7 @@ import com.setupsworks.meno.modules.tenancy.repository.SettingDefinitionReposito
 import com.setupsworks.meno.modules.tenancy.repository.TenantSettingRepository;
 import com.setupsworks.meno.security.TenantContext;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,6 +72,12 @@ public class TenantSettingsService implements SettingsFacade, LookupLists {
         return values;
     }
 
+    /** Every definition, in display order (the Settings page reads label, group and help from them). */
+    @Transactional(readOnly = true)
+    public List<ReferenceData.SettingDefinition> definitions() {
+        return definitions.findAllByOrderBySortOrderAsc();
+    }
+
     /** Whether {@code value} fits the definition: type, min / max, or an active option of its list. */
     public boolean isValid(ReferenceData.SettingDefinition def, String value) {
         if (value == null) {
@@ -89,6 +97,29 @@ public class TenantSettingsService implements SettingsFacade, LookupLists {
             case LIST -> contains(def.getListCode(), value);
             default -> false;
         };
+    }
+
+    /**
+     * The one validation path for every way a setting is saved (onboarding's configuration step and the Settings
+     * page): each key must be defined (400 TENANCY_SETTING_UNKNOWN) and each value must fit it (400
+     * TENANCY_SETTING_INVALID); {@code field} in the problem is the key. Returns the definitions by key, in order.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, ReferenceData.SettingDefinition> requireValid(Map<String, String> input) {
+        Map<String, ReferenceData.SettingDefinition> defs = new LinkedHashMap<>();
+        definitions.findAllByOrderBySortOrderAsc().forEach(d -> defs.put(d.getKey(), d));
+        for (Map.Entry<String, String> e : input.entrySet()) {
+            ReferenceData.SettingDefinition def = defs.get(e.getKey());
+            if (def == null) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "TENANCY_SETTING_UNKNOWN",
+                        "Unknown setting " + e.getKey() + ".").setProperty("field", e.getKey());
+            }
+            if (!isValid(def, e.getValue())) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "TENANCY_SETTING_INVALID",
+                        "Invalid value for " + def.getLabel() + ".").setProperty("field", e.getKey());
+            }
+        }
+        return defs;
     }
 
     private String read(String key, String expectedType) {

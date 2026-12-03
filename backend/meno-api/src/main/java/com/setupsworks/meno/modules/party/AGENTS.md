@@ -23,6 +23,12 @@
 - Wholesale manager (WM) has no seeded role, so the permission is not granted to it; a tenant can grant `party.customer.view` to a custom role.
 - New code: PARTY_TYPE_INVALID (400).
 
+## Built so far (P2, Customer details, Hub BE #1072, 02-12-2026)
+- Customer details (PTY-02): `GET /api/v1/customers/{id}` (`CustomerController`, `CustomerDetailService`, `CustomerQueries.findById`), permission `party.customer.view`. Returns `CustomerDetail`: id, type (CUSTOMER or RETAILER), code, name, printName, gstin, stateCode, stateName, phone, creditDays, active, createdAt, updatedAt, version. `ETag` = version; `stateName` from `TenantFacade.stateName`.
+- New code: PARTY_CUSTOMER_NOT_FOUND (404): unknown id, a supplier / doctor id and another tenant's customer all answer it. A non-UUID id is 400.
+- No schema change, no new permission. Read-only.
+- NOT built (needs columns / tables that don't exist, and Prakalya's rules): address, age / gender, allergies note (patient details, handle with care), retailer DL numbers and expiry, credit limit, price list, route, salesman, sales history and outstanding, audit history, edit. They come with Add customer (P6).
+
 ## Purpose
 Suppliers, customers, retailers, doctors; GST/DL details; credit terms; opening balances.
 

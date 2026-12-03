@@ -385,6 +385,13 @@ const buildItems = () =>
     brand: undefined as string | undefined,
     genericName: undefined as string | undefined,
     hsnCode: undefined as string | undefined,
+    // Discontinued items (CAT-28): all three are set together or not at all.
+    discontinuedAt: undefined as string | undefined,
+    discontinuedReason: undefined as string | undefined,
+    replacementItemId: undefined as string | undefined,
+    mergedIntoId: undefined as string | undefined,
+    mergedIntoName: undefined as string | undefined,
+    mergedAt: undefined as string | undefined,
     version: 0,
   }));
 type MockItem = ReturnType<typeof buildItems>[number];
@@ -396,8 +403,110 @@ type MockCompany = { id: string; name: string; manufacturer: boolean; marketer: 
 const mockCompanies: MockCompany[] = MOCK_MAKERS.map((m) => ({ ...m, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 }));
 type MockHistory = { id: string; at: string; userName: string; action: string; actionLabel: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> };
 const itemHistory = new Map<string, MockHistory[]>();
+/**
+ * Synthetic past changes so the Change history page has days to group (ORS Powder: three days) and a full page
+ * (Metformin 500 Tablet: 120 changes, the API caps a page at 100). Other medicines have none, so specs that
+ * count history (Pantoprazole: "No changes recorded yet.") are unaffected.
+ */
+function syntheticHistory(id: string): MockHistory[] {
+  const n = (k: number) => `00000000-0000-7000-8000-${id.slice(-4)}${String(k).padStart(8, "0")}`;
+  const entry = (k: number, at: string, action: string, actionLabel: string, summary: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null) =>
+    ({ id: n(k), at, userName: "Demo Owner", action, actionLabel, summary, before, after }) as unknown as MockHistory;
+  if (id === "00000000-0000-7000-8000-000000000006")
+    return [
+      entry(3, "2026-11-28T10:20:00.000Z", "UPDATE", "Changed", "Changed medicine ORS Powder", { schedule: null, rxRequired: null }, { schedule: "OTC", rxRequired: false }),
+      entry(2, "2026-11-28T05:05:00.000Z", "UPDATE", "Changed", "Changed medicine ORS Powder", { hsnCode: null }, { hsnCode: "30049099" }),
+      entry(1, "2026-11-26T09:40:00.000Z", "CREATE", "Added", "Added medicine ORS Powder", null, { name: "ORS Powder", manufacturer: "Sample Labs Pvt Ltd", active: true }),
+    ];
+  if (id === "00000000-0000-7000-8000-000000000007")
+    return Array.from({ length: 120 }, (_, i) => entry(200 - i, new Date(Date.UTC(2026, 10, 28, 10) - i * 3_600_000).toISOString(), "UPDATE", "Changed", "Changed medicine Metformin 500 Tablet", { hsnCode: `3004${i}` }, { hsnCode: `3004${i + 1}` }));
+  return [];
+}
 const allMakers = () => mockCompanies.filter((c) => c.active);
 const itemCodePattern = /^[A-Za-z0-9/_-]{1,30}$/;
+/** What the API adds for CAT-28: the discontinued flag on rows and the replacement's id and name on a medicine. */
+const itemView = (i: MockItem) => {
+  const replacement = i.replacementItemId ? mockItems().find((r) => r.id === i.replacementItemId) : undefined;
+  return { ...i, discontinued: Boolean(i.discontinuedAt), replacement: replacement ? { id: replacement.id, name: replacement.name } : undefined };
+};
+/** E2E only: sessionStorage "meno.mock.discontinued" = "conflict" makes the next change answer 409 (someone else saved first). */
+const discontinuedConflict = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.discontinued") === "conflict";
+  } catch {
+    return false;
+  }
+};
+/** The pharmacy's calendar day (the browser's local one, like the form), not the UTC date `today()` gives. */
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const discontinueFieldProblem = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field, message }] });
+// Registered before itemHandlers: GET /items/discontinued must not match GET /items/:id.
+const discontinuedHandlers = [
+  http.get(
+    `${API}/items/discontinued`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 25);
+      const all = mockItems()
+        .filter((i) => i.discontinuedAt && (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)))
+        .sort((a, b) => (b.discontinuedAt ?? "").localeCompare(a.discontinuedAt ?? "") || a.name.localeCompare(b.name))
+        .map((i) => {
+          const v = itemView(i);
+          return { id: i.id, code: i.code, name: i.name, manufacturerId: i.manufacturerId, manufacturerName: i.manufacturerName, active: i.active, discontinuedAt: i.discontinuedAt, reason: i.discontinuedReason, replacement: v.replacement, version: i.version };
+        });
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  http.put(
+    `${API}/items/:id/discontinuation`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.discontinue")) return denied();
+      const items = mockItems();
+      const item = items.find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (discontinuedConflict() || ifMatchOf(request) !== item.version) return conflict();
+      const b = await body(request);
+      const at = str(b.discontinuedAt);
+      const reason = str(b.reason);
+      if (!at || !/^\d{4}-\d{2}-\d{2}$/.test(at) || Number.isNaN(Date.parse(at))) return discontinueFieldProblem("discontinuedAt", "Choose the date it was discontinued.");
+      if (!reason || reason.length < 3 || reason.length > 200) return discontinueFieldProblem("reason", "Give a reason of 3 to 200 characters.");
+      if (at > localToday()) return problem(422, "CATALOG_ITEM_DISCONTINUE_DATE_FUTURE", "The discontinued date can't be in the future.");
+      if (!item.active) return problem(422, "CATALOG_ITEM_DISCONTINUE_INACTIVE", "An inactive medicine can't be discontinued. Make it active first.");
+      const replacementId = str(b.replacementItemId);
+      if (replacementId) {
+        const r = items.find((i) => i.id === replacementId);
+        if (!r) return problem(422, "CATALOG_ITEM_REPLACEMENT_INVALID", "The replacement must be one of your medicines.");
+        if (r.id === item.id) return problem(422, "CATALOG_ITEM_REPLACEMENT_INVALID", "A medicine can't replace itself.");
+        if (!r.active) return problem(422, "CATALOG_ITEM_REPLACEMENT_INVALID", "The replacement must be an active medicine.");
+        if (r.discontinuedAt) return problem(422, "CATALOG_ITEM_REPLACEMENT_INVALID", "The replacement is itself discontinued. Choose another medicine.");
+      }
+      // Saving what is already there keeps the version (like the API).
+      const same = item.discontinuedAt === at && item.discontinuedReason === reason && item.replacementItemId === replacementId;
+      if (!same) Object.assign(item, { discontinuedAt: at, discontinuedReason: reason, replacementItemId: replacementId, updatedAt: new Date().toISOString(), version: item.version + 1 });
+      return HttpResponse.json(itemView(item), { headers: { ETag: `"${item.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/items/:id/resume`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.discontinue")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (discontinuedConflict() || ifMatchOf(request) !== item.version) return conflict();
+      if (item.discontinuedAt) Object.assign(item, { discontinuedAt: undefined, discontinuedReason: undefined, replacementItemId: undefined, updatedAt: new Date().toISOString(), version: item.version + 1 });
+      return HttpResponse.json(itemView(item), { headers: { ETag: `"${item.version}"` } });
+    }),
+  ),
+];
 const itemHandlers = [
   http.get(
     `${API}/items/options`,
@@ -428,7 +537,87 @@ const itemHandlers = [
             (status === "ALL" || i.active === (status === "ACTIVE")),
         )
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
-      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size).map(itemView), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  // Item merge (CAT-11). E2E only: sessionStorage "meno.mock.merge" = "conflict" answers 409 (someone changed a medicine).
+  http.post(
+    `${API}/items/merge`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.merge")) return denied();
+      const b = await body(request);
+      const keepId = str(b.keepId);
+      const mergeId = str(b.mergeId);
+      if (!keepId || !mergeId || typeof b.keepVersion !== "number" || typeof b.mergeVersion !== "number") return invalid("COMMON_VALIDATION_FAILED", "Choose the two medicines to merge.");
+      if (keepId === mergeId) return problem(422, "CATALOG_ITEM_MERGE_SAME", "Pick two different medicines to merge.");
+      const items = mockItems();
+      const keep = items.find((i) => i.id === keepId);
+      const dup = items.find((i) => i.id === mergeId);
+      if (!keep || !dup) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (keep.mergedIntoId || dup.mergedIntoId) return problem(422, "CATALOG_ITEM_MERGE_ALREADY_MERGED", "A medicine that was already merged into another can't be merged again.");
+      if (!keep.active || !dup.active) return problem(422, "CATALOG_ITEM_MERGE_INACTIVE", "Both medicines must be active to be merged.");
+      if (sessionStorage.getItem("meno.mock.merge") === "conflict" || keep.version !== b.keepVersion || dup.version !== b.mergeVersion) return conflict();
+      const norm = (v: string | undefined) => (v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+      const differing = [
+        keep.manufacturerId !== dup.manufacturerId && "manufacturer",
+        norm(keep.dosageForm) !== norm(dup.dosageForm) && "dosageForm",
+        norm(keep.schedule) !== norm(dup.schedule) && "schedule",
+      ].filter((f): f is string => Boolean(f));
+      if (differing.length) {
+        const label = (f: string) => (f === "dosageForm" ? "dosage form" : f);
+        return problem(422, "CATALOG_ITEM_MERGE_MISMATCH", `These medicines differ in ${differing.map(label).join(", ")}. Only medicines with the same manufacturer, dosage form and schedule can be merged.`, {
+          errors: differing.map((f) => ({ field: f, code: "MERGE_MISMATCH", message: `The two medicines have a different ${label(f)}.` })),
+        });
+      }
+      const now = new Date().toISOString();
+      Object.assign(dup, { active: false, mergedIntoId: keep.id, mergedIntoName: keep.name, mergedAt: now, updatedAt: now, version: dup.version + 1 });
+      Object.assign(keep, { updatedAt: now, version: keep.version + 1 });
+      itemHistory.set(dup.id, [
+        { id: `00000000-0000-7000-8000-${String((itemHistory.get(dup.id)?.length ?? 0) + 1).padStart(12, "0")}`, at: now, userName: user.fullName, action: "MERGE", actionLabel: "Merged", summary: `Merged medicine ${dup.name} into ${keep.name}`, before: { active: true }, after: { active: false } },
+        ...(itemHistory.get(dup.id) ?? []),
+      ]);
+      return HttpResponse.json({ item: keep, mergedId: dup.id }, { headers: { ETag: `"${keep.version}"` } });
+    }),
+  ),
+  // Medicine export (CAT-18): the filtered synthetic medicines as a CSV. E2E only: sessionStorage "meno.mock.export" = "too-large"
+  // answers 422 CATALOG_EXPORT_TOO_LARGE, "denied" answers 403.
+  http.get(
+    `${API}/items/export`,
+    withAuth(({ user, request }) => {
+      const flag = (() => {
+        try {
+          return sessionStorage.getItem("meno.mock.export");
+        } catch {
+          return null;
+        }
+      })();
+      if (flag === "denied" || !permissionsOf(user).includes("catalog.item.export")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const schedule = p.get("schedule");
+      if (schedule && schedule !== "NONE" && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "We don't know this schedule.");
+      if (flag === "too-large") return problem(422, "CATALOG_EXPORT_TOO_LARGE", "Too many medicines to export in one file. Narrow the filters and try again.");
+      const status = p.get("status") ?? "ACTIVE";
+      const rows = mockItems()
+        .filter(
+          (i) =>
+            (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+            (!p.get("manufacturerId") || i.manufacturerId === p.get("manufacturerId")) &&
+            (!p.get("dosageForm") || i.dosageForm.toLowerCase() === p.get("dosageForm")!.toLowerCase()) &&
+            (!schedule || (schedule === "NONE" ? !i.schedule : i.schedule === schedule)) &&
+            (status === "ALL" || i.active === (status === "ACTIVE")),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const cell = (v: string | undefined) => (v === undefined ? "" : /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+      const lines = [
+        ["Medicine name", "Code", "Print name", "Brand", "Generic name", "Composition", "Manufacturer", "Dosage form", "Pack type", "Pack quantity", "Pack label", "Schedule", "Rx required", "HSN code"].join(","),
+        ...rows.map((i) =>
+          [i.name, i.code, i.printName, i.brand, i.genericName, i.composition, i.manufacturerName, i.dosageForm, i.packType, i.packQuantity, i.packLabel, i.scheduleLabel, i.rxRequired === undefined ? "" : i.rxRequired ? "Yes" : "No", i.hsnCode].map((v) => cell(v ?? undefined)).join(","),
+        ),
+      ];
+      const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+      return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="medicines-${stamp}.csv"` } });
     }),
   ),
   http.get(
@@ -444,15 +633,22 @@ const itemHandlers = [
     withAuth(({ user, params }) => {
       if (!permissionsOf(user).includes("catalog.item.view")) return denied();
       const item = mockItems().find((i) => i.id === params.id);
-      return item ? HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } }) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return item ? HttpResponse.json(itemView(item), { headers: { ETag: `"${item.version}"` } }) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
     }),
   ),
   http.get(
     `${API}/items/:id/history`,
-    withAuth(({ user, params }) => {
+    withAuth(({ user, params, request }) => {
       if (!permissionsOf(user).includes("catalog.item.view")) return denied();
       if (!mockItems().some((i) => i.id === params.id)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
-      return HttpResponse.json(itemHistory.get(String(params.id)) ?? []);
+      // E2E only: sessionStorage "meno.mock.itemHistory" = "error" makes the history fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.itemHistory") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const size = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get("size") ?? 20) || 20));
+      return HttpResponse.json([...(itemHistory.get(String(params.id)) ?? []), ...syntheticHistory(String(params.id))].slice(0, size));
     }),
   ),
   http.put(
@@ -462,6 +658,7 @@ const itemHandlers = [
       const items = mockItems();
       const item = items.find((i) => i.id === params.id);
       if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (item.mergedIntoId) return problem(409, "CATALOG_ITEM_MERGED", "This medicine was merged into another and can't be changed.");
       if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
       if (ifMatchOf(request) !== item.version) return conflict();
       const b = await body(request);
@@ -975,6 +1172,274 @@ function checkUnit(b: Json, exceptId?: string) {
   if (mockUnitList.some((u) => u.id !== exceptId && squash(u.name) === squash(name))) return problem(409, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
   return { code, name, allowsDecimal: b.allowsDecimal === true, active: b.active !== false };
 }
+// ---- number series (PLT-05, tenancy NumberSeriesService): owner only, reads included. Two synthetic branches and years.
+const SERIES_BRANCHES = [
+  { id: "00000000-0000-4000-8000-000000000b01", name: "Head office", code: "HO" },
+  { id: "00000000-0000-4000-8000-000000000b02", name: "Anna Nagar", code: "AN" },
+];
+const SERIES_YEARS = [
+  { id: "00000000-0000-4000-8000-000000000f01", label: "2026-27", startDate: "2026-04-01", endDate: "2027-03-31", status: "OPEN" },
+  { id: "00000000-0000-4000-8000-000000000f02", label: "2025-26", startDate: "2025-04-01", endDate: "2026-03-31", status: "CLOSED" },
+];
+const SERIES_TYPES: [string, string][] = [["INV", "Sales invoice"], ["PUR", "Purchase invoice"], ["SR", "Sales return"], ["PR", "Purchase return"], ["CN", "Credit note"], ["DN", "Debit note"], ["RCPT", "Receipt"]];
+const SERIES_MAX_LENGTH = 16;
+const SERIES_FIXED_LENGTH = 7;
+type MockSeries = { id: string; branchId: string; docType: string; fyId: string; prefix: string; padding: number; nextValue: number; active: boolean; locked: boolean; updatedAt: string; version: number };
+const mockSeriesList: MockSeries[] = (
+  [
+    [0, "INV", 0, "AM", 6, 1, true, false],
+    [0, "PUR", 0, "PU", 6, 42, true, true],
+    [1, "INV", 0, "AN", 5, 1, true, false],
+    [0, "SR", 1, "SR", 6, 118, false, true],
+  ] as const
+).map(([b, docType, y, prefix, padding, nextValue, active, locked]) => ({
+  id: newId(), branchId: SERIES_BRANCHES[b]!.id, docType, fyId: SERIES_YEARS[y]!.id, prefix, padding, nextValue, active, locked, updatedAt: new Date().toISOString(), version: 0,
+}));
+const seriesView = (s: MockSeries) => {
+  const fy = SERIES_YEARS.find((y) => y.id === s.fyId)!;
+  const yy = `${fy.startDate.slice(2, 4)}-${fy.endDate.slice(2, 4)}`;
+  return {
+    id: s.id, branchId: s.branchId, branchName: SERIES_BRANCHES.find((b) => b.id === s.branchId)?.name, docType: s.docType, docTypeLabel: SERIES_TYPES.find(([c]) => c === s.docType)?.[1],
+    fyId: s.fyId, fyLabel: fy.label, prefix: s.prefix, padding: s.padding, nextValue: s.nextValue, preview: `${s.prefix}/${yy}/${String(s.nextValue).padStart(s.padding, "0")}`,
+    active: s.active, locked: s.locked, updatedAt: s.updatedAt, version: s.version,
+  };
+};
+const canNumber = (u: MockUser) => permissionsOf(u).includes("tenancy.numbering.manage");
+/** The shape rules of NumberSeriesService.checkShape, or the Problem answer. */
+function checkSeriesShape(prefix: string, padding: number, nextValue: number) {
+  if (!/^[A-Z0-9/-]{1,10}$/.test(prefix)) return invalid("COMMON_VALIDATION_FAILED", "Use up to 10 letters, digits, hyphens or slashes.");
+  if (!Number.isInteger(padding) || padding < 1 || padding > 9) return invalid("COMMON_VALIDATION_FAILED", "Use 1 to 9 digits.");
+  if (!Number.isInteger(nextValue) || nextValue < 1) return invalid("COMMON_VALIDATION_FAILED", "Start at 1 or more.");
+  if (prefix.length + SERIES_FIXED_LENGTH + padding > SERIES_MAX_LENGTH) return invalid("TENANCY_NUMBER_SERIES_TOO_LONG", `This format is longer than ${SERIES_MAX_LENGTH} characters, the GST limit.`);
+  if (nextValue >= 10 ** padding) return invalid("TENANCY_NUMBER_SERIES_VALUE_TOO_LARGE", `The starting number doesn't fit in ${padding} digits.`);
+  return null;
+}
+const seriesPrefixTaken = (prefix: string, fyId: string, exceptId?: string) => mockSeriesList.some((s) => s.id !== exceptId && s.fyId === fyId && s.prefix === prefix);
+const numberSeriesHandlers = [
+  http.get(`${API}/number-series/options`, withAuth(({ user }) => (canNumber(user) ? HttpResponse.json({ branches: SERIES_BRANCHES, financialYears: SERIES_YEARS, documentTypes: SERIES_TYPES.map(([code, label]) => ({ code, label })), maxLength: SERIES_MAX_LENGTH }) : denied()))),
+  http.get(
+    `${API}/number-series`,
+    withAuth(({ user, request }) => {
+      if (!canNumber(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const active = p.get("active");
+      const all = mockSeriesList
+        .filter((s) => (!p.get("branchId") || s.branchId === p.get("branchId")) && (!p.get("docType") || s.docType === p.get("docType")) && (!p.get("fyId") || s.fyId === p.get("fyId")) && (active == null || s.active === (active === "true")))
+        .sort((a, b) => SERIES_YEARS.findIndex((y) => y.id === a.fyId) - SERIES_YEARS.findIndex((y) => y.id === b.fyId) || SERIES_TYPES.findIndex(([c]) => c === a.docType) - SERIES_TYPES.findIndex(([c]) => c === b.docType))
+        .map(seriesView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/number-series`,
+    withAuth(async ({ user, request }) => {
+      if (!canNumber(user)) return denied();
+      const b = await body(request);
+      const branchId = String(b.branchId ?? "");
+      const docType = String(b.docType ?? "").toUpperCase();
+      const fyId = String(b.fyId ?? "");
+      if (!SERIES_BRANCHES.some((x) => x.id === branchId)) return invalid("TENANCY_BRANCH_NOT_FOUND", "Choose a branch from the list.");
+      if (!SERIES_TYPES.some(([c]) => c === docType)) return invalid("TENANCY_DOC_TYPE_UNKNOWN", "Choose a document type from the list.");
+      if (!SERIES_YEARS.some((y) => y.id === fyId)) return invalid("TENANCY_FY_NOT_FOUND", "Choose a financial year from the list.");
+      const prefix = String(b.prefix ?? "").trim().toUpperCase();
+      const padding = Number(b.padding);
+      const start = b.startValue == null ? 1 : Number(b.startValue);
+      const bad = checkSeriesShape(prefix, padding, start);
+      if (bad) return bad;
+      if (mockSeriesList.some((s) => s.branchId === branchId && s.docType === docType && s.fyId === fyId)) return problem(409, "TENANCY_NUMBER_SERIES_EXISTS", "This branch already has a series for this document type and financial year.");
+      if (seriesPrefixTaken(prefix, fyId)) return problem(409, "TENANCY_NUMBER_SERIES_PREFIX_TAKEN", "Another series already uses this prefix in this financial year.");
+      const row: MockSeries = { id: newId(), branchId, docType, fyId, prefix, padding, nextValue: start, active: true, locked: false, updatedAt: new Date().toISOString(), version: 0 };
+      mockSeriesList.push(row);
+      return HttpResponse.json(seriesView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/number-series/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canNumber(user)) return denied();
+      const row = mockSeriesList.find((s) => s.id === params.id);
+      if (!row) return problem(404, "TENANCY_NUMBER_SERIES_NOT_FOUND", "This number series doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const b = await body(request);
+      const next = { prefix: String(b.prefix ?? "").trim().toUpperCase(), padding: Number(b.padding), nextValue: Number(b.nextValue), active: b.active !== false };
+      const same = (Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === row[k]);
+      if (same) return HttpResponse.json(seriesView(row), { headers: { ETag: `"${row.version}"` } });
+      const shapeChanged = next.prefix !== row.prefix || next.padding !== row.padding;
+      if (row.locked && shapeChanged) return problem(409, "TENANCY_NUMBER_SERIES_LOCKED", "Numbers have already been issued from this series, so its prefix and digits can't change. Make it inactive and add a new series instead.");
+      if (next.nextValue < row.nextValue) return problem(409, "TENANCY_NUMBER_SERIES_NEXT_LOWER", `The next number can only go up: numbers up to ${row.nextValue - 1} are already used.`);
+      const bad = checkSeriesShape(next.prefix, next.padding, next.nextValue);
+      if (bad) return bad;
+      if (next.prefix !== row.prefix && seriesPrefixTaken(next.prefix, row.fyId, row.id)) return problem(409, "TENANCY_NUMBER_SERIES_PREFIX_TAKEN", "Another series already uses this prefix in this financial year.");
+      Object.assign(row, next, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(seriesView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+// ---- GST configuration (GST-09): registrations, tax rates, HSN rates. Percentages are obviously synthetic placeholders,
+// NOT statutory slabs: the real screen ships none (the accountant records them).
+type MockTaxRate = { id: string; rate: string; cess: string; validFrom: string; validTo?: string; updatedAt: string; version: number };
+type MockHsnRate = { id: string; hsn: string; taxRateId: string; validFrom: string; validTo?: string; updatedAt: string; version: number };
+const TAX_RATE_IDS = ["00000000-0000-4000-8000-000000000c01", "00000000-0000-4000-8000-000000000c02", "00000000-0000-4000-8000-000000000c03"] as const;
+/** E2E only: sessionStorage "meno.mock.gst" = "empty" starts the pharmacy with no rates (the screen's empty states). */
+const gstStartsEmpty = (() => {
+  try {
+    return sessionStorage.getItem("meno.mock.gst") === "empty";
+  } catch {
+    return false;
+  }
+})();
+const mockTaxRates: MockTaxRate[] = gstStartsEmpty ? [] : [
+  { id: TAX_RATE_IDS[0], rate: "2.25", cess: "0.00", validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: TAX_RATE_IDS[1], rate: "6.75", cess: "1.10", validFrom: "2025-04-01", validTo: "2025-12-31", updatedAt: "2025-12-31T09:00:00Z", version: 1 },
+  { id: TAX_RATE_IDS[2], rate: "10.50", cess: "0.00", validFrom: "2099-01-01", updatedAt: "2026-02-01T09:00:00Z", version: 0 },
+];
+const mockHsnRates: MockHsnRate[] = gstStartsEmpty ? [] : [
+  { id: "00000000-0000-4000-8000-000000000d01", hsn: "1234", taxRateId: TAX_RATE_IDS[0], validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000d02", hsn: "123456", taxRateId: TAX_RATE_IDS[0], validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000d03", hsn: "98765432", taxRateId: TAX_RATE_IDS[0], validFrom: "2026-01-01", updatedAt: "2026-01-01T09:00:00Z", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000d04", hsn: "5555", taxRateId: TAX_RATE_IDS[1], validFrom: "2025-04-01", validTo: "2025-12-31", updatedAt: "2025-12-31T09:00:00Z", version: 1 },
+];
+const MOCK_REGISTRATIONS = [
+  { id: "00000000-0000-4000-8000-000000000e01", legalName: "Sample Pharma Traders", tradeName: "Sample Pharmacy", gstin: "33HHHHH7777H1Z5", registrationType: "REGULAR", registrationTypeLabel: "Regular", stateCode: "33", stateName: "Tamil Nadu", pan: "HHHHH7777H", primary: true },
+  { id: "00000000-0000-4000-8000-000000000e02", legalName: "Demo Dispensary Co", tradeName: "Demo Dispensary", gstin: "29JJJJJ8888J1Z5", registrationType: "COMPOSITION", registrationTypeLabel: "Composition", stateCode: "29", stateName: "Karnataka", pan: "JJJJJ8888J", primary: false },
+];
+const canTax = (u: MockUser) => permissionsOf(u).includes("taxation.settings.manage");
+const PERCENT_RE = /^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$/;
+const PERCENT_MSG = "Enter a percentage from 0 to 100 with up to 2 decimals.";
+const twoDecimals = (v: string) => (v.includes(".") ? `${v.split(".")[0]}.${(v.split(".")[1] ?? "").padEnd(2, "0")}` : `${v}.00`);
+function fieldProblem(status: number, code: string, detail: string, field: string) {
+  return problem(status, code, detail, { field });
+}
+/** The shape checks of TaxRules: a percentage, a date period. Returns the Problem answer or null. */
+function checkPeriod(validFrom: string, validTo: string | undefined) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom)) return invalid("COMMON_VALIDATION_FAILED", "Pick a start date.");
+  if (validTo && validTo < validFrom) return fieldProblem(400, "TAX_PERIOD_INVALID", "The end date can't be before the start date.", "validTo");
+  return null;
+}
+const rangesOverlap = (aFrom: string, aTo: string | undefined, bFrom: string, bTo: string | undefined) => aFrom <= (bTo ?? "9999-12-31") && bFrom <= (aTo ?? "9999-12-31");
+const taxRateView = (r: MockTaxRate) => ({ ...r, inUse: mockHsnRates.filter((h) => h.taxRateId === r.id).length });
+const hsnView = (h: MockHsnRate) => {
+  const r = mockTaxRates.find((x) => x.id === h.taxRateId);
+  return { ...h, rate: r?.rate, cess: r?.cess };
+};
+const isActiveToday = (r: { validFrom: string; validTo?: string }) => r.validFrom <= today() && (!r.validTo || r.validTo >= today());
+const gstHandlers = [
+  http.get(`${API}/gst/registrations`, withAuth(({ user }) => (canTax(user) ? HttpResponse.json({ items: MOCK_REGISTRATIONS }) : denied()))),
+  http.get(
+    `${API}/tax-rates`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const active = p.get("active");
+      const all = mockTaxRates
+        .filter((r) => active == null || isActiveToday(r) === (active === "true"))
+        .sort((a, b) => b.validFrom.localeCompare(a.validFrom) || a.rate.localeCompare(b.rate))
+        .map(taxRateView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/tax-rates`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const b = await body(request);
+      const rate = String(b.rate ?? "").trim();
+      const cess = b.cess == null || String(b.cess).trim() === "" ? "0" : String(b.cess).trim();
+      if (!PERCENT_RE.test(rate)) return fieldProblem(400, "TAX_PERCENT_INVALID", PERCENT_MSG, "rate");
+      if (!PERCENT_RE.test(cess)) return fieldProblem(400, "TAX_PERCENT_INVALID", PERCENT_MSG, "cess");
+      const validFrom = String(b.validFrom ?? "");
+      const validTo = b.validTo ? String(b.validTo) : undefined;
+      const bad = checkPeriod(validFrom, validTo);
+      if (bad) return bad;
+      const same = mockTaxRates.filter((r) => Number(r.rate) === Number(rate) && Number(r.cess) === Number(cess));
+      if (same.some((r) => r.validFrom === validFrom)) return problem(409, "TAX_RATE_DUPLICATE", "This rate and cess already start on that date.");
+      if (same.some((r) => rangesOverlap(r.validFrom, r.validTo, validFrom, validTo))) return problem(409, "TAX_RATE_OVERLAP", "The same rate and cess already apply in part of this period. End the earlier one first.");
+      const row: MockTaxRate = { id: newId(), rate: twoDecimals(rate), cess: twoDecimals(cess), validFrom, validTo, updatedAt: new Date().toISOString(), version: 0 };
+      mockTaxRates.push(row);
+      return HttpResponse.json(taxRateView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/tax-rates/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canTax(user)) return denied();
+      const row = mockTaxRates.find((r) => r.id === params.id);
+      if (!row) return problem(404, "TAX_RATE_NOT_FOUND", "This tax rate doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const b = await body(request);
+      const validTo = b.validTo ? String(b.validTo) : "";
+      if (!validTo) return invalid("COMMON_VALIDATION_FAILED", "Pick an end date. An end date can't be cleared again.");
+      if (validTo === row.validTo) return HttpResponse.json(taxRateView(row), { headers: { ETag: `"${row.version}"` } });
+      const bad = checkPeriod(row.validFrom, validTo);
+      if (bad) return bad;
+      if (mockTaxRates.some((r) => r.id !== row.id && Number(r.rate) === Number(row.rate) && Number(r.cess) === Number(row.cess) && rangesOverlap(r.validFrom, r.validTo, row.validFrom, validTo))) {
+        return problem(409, "TAX_RATE_OVERLAP", "The same rate and cess already apply in part of this period. End the earlier one first.");
+      }
+      const latest = mockHsnRates.filter((h) => h.taxRateId === row.id).map((h) => h.validFrom).sort().pop();
+      if (latest && validTo < latest) return fieldProblem(409, "TAX_RATE_PERIOD_MISMATCH", `An HSN rate using this rate starts on ${latest}. End that one first, or pick a later date.`, "validTo");
+      Object.assign(row, { validTo, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(taxRateView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/hsn-rates`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = p.get("q");
+      if (q && !/^\d{2,8}$/.test(q)) return fieldProblem(400, "TAX_HSN_INVALID", "Search with 2 to 8 digits.", "q");
+      const active = p.get("active");
+      const all = mockHsnRates
+        .filter((h) => (!q || h.hsn.includes(q)) && (!p.get("taxRateId") || h.taxRateId === p.get("taxRateId")) && (active == null || isActiveToday(h) === (active === "true")))
+        .sort((a, b) => Number(q ? b.hsn.startsWith(q) : 0) - Number(q ? a.hsn.startsWith(q) : 0) || a.hsn.localeCompare(b.hsn) || b.validFrom.localeCompare(a.validFrom))
+        .map(hsnView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/hsn-rates`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const b = await body(request);
+      const hsn = String(b.hsn ?? "").trim();
+      if (!/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn)) return fieldProblem(400, "TAX_HSN_INVALID", "Enter a 4, 6 or 8 digit HSN code.", "hsn");
+      const validFrom = String(b.validFrom ?? "");
+      const validTo = b.validTo ? String(b.validTo) : undefined;
+      const bad = checkPeriod(validFrom, validTo);
+      if (bad) return bad;
+      const rate = mockTaxRates.find((r) => r.id === b.taxRateId);
+      if (!rate) return fieldProblem(400, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.", "taxRateId");
+      if (validFrom < rate.validFrom || (rate.validTo && validFrom > rate.validTo)) {
+        return fieldProblem(409, "TAX_RATE_PERIOD_MISMATCH", `This rate applies from ${rate.validFrom}${rate.validTo ? ` to ${rate.validTo}` : ""}. Start the HSN rate inside that period.`, "validFrom");
+      }
+      if (mockHsnRates.some((h) => h.hsn === hsn && rangesOverlap(h.validFrom, h.validTo, validFrom, validTo))) return problem(409, "TAX_HSN_OVERLAP", "This HSN already has a rate in part of this period. End the earlier one first.");
+      const row: MockHsnRate = { id: newId(), hsn, taxRateId: rate.id, validFrom, validTo, updatedAt: new Date().toISOString(), version: 0 };
+      mockHsnRates.push(row);
+      return HttpResponse.json(hsnView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/hsn-rates/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canTax(user)) return denied();
+      const row = mockHsnRates.find((h) => h.id === params.id);
+      if (!row) return problem(404, "TAX_HSN_RATE_NOT_FOUND", "This HSN rate doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const b = await body(request);
+      const validTo = b.validTo ? String(b.validTo) : "";
+      if (!validTo) return invalid("COMMON_VALIDATION_FAILED", "Pick an end date. An end date can't be cleared again.");
+      if (validTo === row.validTo) return HttpResponse.json(hsnView(row), { headers: { ETag: `"${row.version}"` } });
+      const bad = checkPeriod(row.validFrom, validTo);
+      if (bad) return bad;
+      if (mockHsnRates.some((h) => h.id !== row.id && h.hsn === row.hsn && rangesOverlap(h.validFrom, h.validTo, row.validFrom, validTo))) return problem(409, "TAX_HSN_OVERLAP", "This HSN already has a rate in part of this period. End the earlier one first.");
+      Object.assign(row, { validTo, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(hsnView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
 // ---- customer list (PTY-02 / PTY-03): read-only until Add customer (P6); clearly synthetic, not real GSTINs
 type MockCustomer = { id: string; type: "CUSTOMER" | "RETAILER"; code?: string; name: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
 const MOCK_CUSTOMERS: MockCustomer[] = [
@@ -1002,6 +1467,18 @@ const customerHandlers = [
       return HttpResponse.json(pageOf(all, p));
     }),
   ),
+  http.get(
+    `${API}/customers/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.customer.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+      const c = MOCK_CUSTOMERS.find((m) => m.id === id);
+      if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
+    }),
+  ),
 ];
 // ---- supplier list (PTY-01): read-only until Add supplier (P6); clearly synthetic suppliers, not real GSTINs
 type MockSupplier = { id: string; code?: string; name: string; printName?: string; gstin?: string; stateCode?: string; phone?: string; creditDays?: number; active: boolean };
@@ -1015,6 +1492,32 @@ const MOCK_SUPPLIERS: MockSupplier[] = [
 ];
 const MOCK_STATE_NAMES: Record<string, string> = { "27": "Maharashtra", "29": "Karnataka", "32": "Kerala", "33": "Tamil Nadu", "36": "Telangana" };
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// ---- inventory dashboard (DSH-04): every tile NOT_AVAILABLE with no value until the stock tables exist (reasons copied from the backend)
+const inventoryDashboardHandlers = [
+  http.get(
+    `${API}/dashboard/inventory`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("inventory.dashboard.view")) return denied();
+      // E2E only: sessionStorage "meno.mock.inventory" = "error" makes the dashboard fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.inventory") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      return HttpResponse.json({
+        tiles: [
+          tile("STOCK_VALUE", "Needs batches and the stock ledger (not built yet)."),
+          tile("LOW_STOCK", "Needs the stock ledger and reorder levels (not built yet)."),
+          tile("NEAR_EXPIRY", "Needs batches (not built yet). The near-expiry window is to be confirmed."),
+          tile("EXPIRED", "Needs batches (not built yet)."),
+          tile("DEAD_STOCK", "Needs the stock ledger (not built yet). The no-movement days are to be confirmed."),
+          tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
+        ],
+      });
+    }),
+  ),
+];
 const supplierHandlers = [
   http.get(
     `${API}/suppliers`,
@@ -1104,6 +1607,83 @@ function roleDetail(t: MockTenant, code: string) {
 const canRoles = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "identity.role.manage" : "identity.role.view");
 const labelTaken = (t: MockTenant, label: string, except = "") => tenantRoles(t).some((r) => r.code !== except && r.label.toLowerCase() === label.trim().toLowerCase());
 
+// ---- Settings home (PLT-13): business settings and the discount limit per role. Labels and help are the same data the
+// real API serves from setting_definition; values live on the tenant (shared with onboarding's configuration step).
+const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"]] as const;
+const SETTING_DEFS = [
+  { key: "stock.negative_policy", group: "STOCK", label: "Negative stock", help: "What happens when a sale needs more than the stock on hand." },
+  { key: "stock.fefo_default", group: "STOCK", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another." },
+  { key: "stock.near_expiry_days", group: "STOCK", label: "Near-expiry warning (days)", help: "Stock expiring within this many days is flagged as near expiry." },
+  { key: "stock.expiry_block_days", group: "STOCK", label: "Stop selling this many days before expiry", help: "Billing refuses a batch this many days before it expires. 0 blocks only stock that has already expired.", type: "INTEGER", defaultValue: "0", min: 0, max: 365 },
+  { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
+  { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
+  { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
+].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string });
+/** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
+const settingsVersion: Record<string, number> = {};
+const settingValue = (t: MockTenant, d: (typeof SETTING_DEFS)[number]) => t.settings[d.key] ?? d.defaultValue;
+function settingsPage(t: MockTenant) {
+  return {
+    version: settingsVersion[t.id] ?? 0,
+    groups: SETTING_GROUPS.map(([code, label]) => ({
+      code,
+      label,
+      settings: SETTING_DEFS.filter((d) => d.group === code).map((d) => ({ key: d.key, label: d.label, help: d.help, type: d.type, listCode: d.listCode, options: d.listCode ? (LISTS[d.listCode as keyof typeof LISTS] ?? []) : [], defaultValue: d.defaultValue, min: d.min, max: d.max, value: settingValue(t, d) })),
+    })),
+  };
+}
+const settingsHandlers = [
+  http.get(`${API}/settings`, withAuth(({ tenant, user }) => (permissionsOf(user).some((p) => p.startsWith("tenancy.settings.")) ? HttpResponse.json(settingsPage(tenant), { headers: { ETag: `"${settingsVersion[tenant.id] ?? 0}"` } }) : denied()))),
+  http.put(
+    `${API}/settings`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.settings.manage")) return denied();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const values = ((await body(request)).values ?? {}) as Record<string, string>;
+      for (const [k, v] of Object.entries(values)) {
+        const d = SETTING_DEFS.find((x) => x.key === k);
+        if (!d) return problem(400, "TENANCY_SETTING_UNKNOWN", `Unknown setting ${k}.`, { field: k });
+        const ok =
+          d.type === "BOOLEAN" ? v === "true" || v === "false"
+          : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
+          : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
+        if (!ok) return problem(400, "TENANCY_SETTING_INVALID", `Invalid value for ${d.label}.`, { field: k });
+      }
+      if (ifMatchOf(request) !== (settingsVersion[tenant.id] ?? 0)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed the settings just now. Reload to see the latest and try again.");
+      const changed = Object.entries(values).filter(([k, v]) => v !== settingValue(tenant, SETTING_DEFS.find((x) => x.key === k)!));
+      if (changed.length > 0) {
+        tenant.settings = { ...tenant.settings, ...Object.fromEntries(changed) };
+        settingsVersion[tenant.id] = (settingsVersion[tenant.id] ?? 0) + changed.length;
+        db.save();
+      }
+      return HttpResponse.json(settingsPage(tenant), { headers: { ETag: `"${settingsVersion[tenant.id] ?? 0}"` } });
+    }),
+  ),
+];
+const discountLimits: Record<string, { pct: string | null; version: number }> = {};
+const limitView = (t: MockTenant, r: { code: string; label: string }) => ({ roleCode: r.code, roleLabel: r.label, maxDiscountPct: discountLimits[`${t.id}:${r.code}`]?.pct ?? null, version: discountLimits[`${t.id}:${r.code}`]?.version ?? 0 });
+const discountLimitHandlers = [
+  http.get(`${API}/admin/roles/discount-limits`, withAuth(({ tenant, user }) => (canRoles(user) ? HttpResponse.json(tenantRoles(tenant).map((r) => limitView(tenant, r))) : denied()))),
+  http.put(
+    `${API}/admin/roles/:code/discount-limit`,
+    withAuth<{ code: string }>(async ({ tenant, user, params, request }) => {
+      if (!canRoles(user, true)) return denied();
+      const role = tenantRoles(tenant).find((r) => r.code === params.code);
+      if (!role) return problem(404, "IDENTITY_ROLE_NOT_FOUND", "This role doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const raw = (await body(request)).maxDiscountPct;
+      const pct = raw == null ? null : Number(raw);
+      if (pct !== null && !(Number.isFinite(pct) && pct >= 0 && pct <= 100 && /^\d+(\.\d{1,2})?$/.test(String(raw)))) return problem(400, "IDENTITY_DISCOUNT_LIMIT_INVALID", "Enter a percentage from 0 to 100 with at most 2 decimals.", { field: "maxDiscountPct" });
+      const key = `${tenant.id}:${role.code}`;
+      const current = limitView(tenant, role);
+      if (ifMatchOf(request) !== current.version) return conflict();
+      const text = pct === null ? null : pct.toFixed(2);
+      if (text !== current.maxDiscountPct) discountLimits[key] = { pct: text, version: current.version + 1 };
+      const view = limitView(tenant, role);
+      return HttpResponse.json(view, { headers: { ETag: `"${view.version}"` } });
+    }),
+  ),
+];
 const roleHandlers = [
   http.get(
     `${API}/admin/roles`,
@@ -1222,6 +1802,462 @@ const roleHandlers = [
       role.archived = true;
       db.save();
       return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- import centre (imports ImportController, PLT-16 / ADM-06)
+// Jobs live in sessionStorage so a reload keeps them. The check and the import take a moment (like the real worker), so
+// the screen's polling is exercised: a job's status is worked out from the time since it was uploaded / approved.
+type MockImportRow = { rowNumber: number; values: Record<string, string>; errors: { field: string; code: string; message: string }[] };
+type MockImportJob = {
+  id: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
+  rerunOf?: string; version: number; userId: string; tenantId: string;
+};
+const IMPORT_KEY = "meno.mock-imports.v1";
+const IMPORT_CHECK_MS = 1200;
+const IMPORT_COMMIT_MS = 1000;
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+const IMPORT_MAX_ROWS = 5000;
+const IMPORT_COLUMNS = [
+  { key: "name", label: "Medicine name", required: true, help: "The name as printed on the pack.", example: "Paracetamol 500 mg" },
+  { key: "dosage_form", label: "Dosage form", required: false, help: "Tablet, syrup, injection and so on.", example: "Tablet" },
+  { key: "pack_size", label: "Pack size", required: false, help: "Units in one pack.", example: "15" },
+  { key: "hsn_code", label: "HSN code", required: false, help: "4, 6 or 8 digits.", example: "30049099" },
+  { key: "mrp", label: "MRP", required: false, help: "Maximum retail price of one pack.", example: "32.50" },
+];
+const loadImportJobs = (): MockImportJob[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(IMPORT_KEY) ?? "[]") as MockImportJob[];
+  } catch {
+    return [];
+  }
+};
+let importJobs: MockImportJob[] | null = null;
+const jobsOf = () => (importJobs ??= loadImportJobs());
+const saveJobs = () => {
+  try {
+    sessionStorage.setItem(IMPORT_KEY, JSON.stringify(jobsOf()));
+  } catch {
+    /* storage blocked: the mock keeps working in memory */
+  }
+};
+const canViewImports = (u: MockUser) => permissionsOf(u).includes("imports.job.view");
+const canManageImports = (u: MockUser) => permissionsOf(u).includes("imports.job.manage") && permissionsOf(u).includes("catalog.item.manage");
+const normKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Comma separated text with "quoted, cells"; enough for the mock's own template and test files. */
+function parseCsv(text: string): string[][] {
+  const out: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const src = text.replace(/^﻿/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i]!;
+    if (quoted) {
+      if (c === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell);
+      out.push(row);
+      row = [];
+      cell = "";
+    } else cell += c;
+  }
+  if (cell !== "" || row.length > 0) {
+    row.push(cell);
+    out.push(row);
+  }
+  return out.filter((r) => r.some((c) => c.trim() !== ""));
+}
+const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+function validateImportRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  const errors: MockImportRow["errors"] = [];
+  const name = (values.name ?? "").trim();
+  if (!name) errors.push({ field: "name", code: "CATALOG_ITEM_NAME_REQUIRED", message: "Enter the medicine name." });
+  else if (seen.has(name.toLowerCase())) errors.push({ field: "name", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This medicine appears more than once in the file." });
+  seen.add(name.toLowerCase());
+  if (values.mrp && !/^\d+(\.\d{1,2})?$/.test(values.mrp.trim())) errors.push({ field: "mrp", code: "CATALOG_ITEM_MRP_INVALID", message: "MRP must be an amount like 32.50." });
+  if (values.hsn_code && !/^(\d{4}|\d{6}|\d{8})$/.test(values.hsn_code.trim())) errors.push({ field: "hsn_code", code: "CATALOG_ITEM_HSN_INVALID", message: "HSN code must be 4, 6 or 8 digits." });
+  return errors;
+}
+/** Reads a file into rows, or the Problem answer for a file that can never work. */
+async function readImportFile(file: File): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
+  if (file.size === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
+  if (file.size > IMPORT_MAX_BYTES) return problem(400, "FILES_TOO_LARGE", "This file is too large.");
+  if (!/\.csv$/i.test(file.name)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "Upload a CSV file.");
+  const grid = parseCsv(await file.text());
+  const [head, ...body] = grid;
+  if (!head) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
+  const map = head.map((h) => IMPORT_COLUMNS.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key);
+  const missing = IMPORT_COLUMNS.filter((c) => c.required && !map.includes(c.key));
+  if (missing.length > 0) return problem(400, "IMPORTS_COLUMNS_MISSING", `The file is missing the column ${missing.map((c) => c.label).join(", ")}.`);
+  if (body.length === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
+  if (body.length > IMPORT_MAX_ROWS) return problem(400, "IMPORTS_TOO_MANY_ROWS", "This file has too many rows.");
+  const warnings = head.filter((_, i) => !map[i]).map((h) => `The column "${h}" is not used and was ignored.`);
+  const seen = new Set<string>();
+  const rows = body.map((cells, i) => {
+    const values: Record<string, string> = {};
+    map.forEach((key, c) => key && (values[key] = (cells[c] ?? "").trim()));
+    return { rowNumber: i + 2, values, errors: validateImportRow(values, seen) };
+  });
+  return { rows, warnings };
+}
+function importJobView(job: MockImportJob) {
+  const now = Date.now();
+  const checked = now - job.createdAtMs >= IMPORT_CHECK_MS;
+  let status: string = job.discarded ? "DISCARDED" : now - job.createdAtMs < IMPORT_CHECK_MS / 2 ? "UPLOADED" : checked ? "VALIDATED" : "VALIDATING";
+  if (job.approvedAtMs) status = now - job.approvedAtMs >= IMPORT_COMMIT_MS ? "COMPLETED" : "COMMITTING";
+  const known = status !== "UPLOADED" && status !== "VALIDATING";
+  const valid = job.rows.filter((r) => r.errors.length === 0).length;
+  return {
+    id: job.id, type: "items", typeLabel: "Medicines", status, originalName: job.originalName,
+    totalRows: job.rows.length, validRows: known ? valid : 0, errorRows: known ? job.rows.length - valid : 0, createdRows: status === "COMPLETED" ? valid : 0,
+    rerunOf: job.rerunOf, startedAt: new Date(job.createdAtMs).toISOString(), finishedAt: known ? new Date(job.createdAtMs + IMPORT_CHECK_MS).toISOString() : undefined,
+    message: undefined, warnings: known ? job.warnings : [], createdAt: new Date(job.createdAtMs).toISOString(), createdBy: job.userId,
+    updatedAt: new Date(job.approvedAtMs ?? job.createdAtMs).toISOString(), version: job.version,
+  };
+}
+type ImportJobStatusView = ReturnType<typeof importJobView>;
+const jobHeaders = (v: ImportJobStatusView) => ({ ETag: `"${v.version}"` });
+const importRowView = (r: MockImportRow, status: "VALID" | "ERROR" | "CREATED") => ({
+  rowNumber: r.rowNumber, status, values: r.values, field: r.errors[0]?.field, code: r.errors[0]?.code, message: r.errors[0]?.message, errors: r.errors,
+});
+const findJob = (id: string, user: MockUser) => jobsOf().find((j) => j.id === id && j.tenantId === user.tenantId);
+const jobNotFound = () => problem(404, "IMPORTS_JOB_NOT_FOUND", "We couldn't find this import.");
+const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT", message);
+const importHandlers = [
+  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json([{ type: "items", label: "Medicines", columns: IMPORT_COLUMNS, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: "catalog.item.manage", allowed: permissionsOf(user).includes("catalog.item.manage") }]) : denied()))),
+  http.get(
+    `${API}/imports/types/:type/template`,
+    withAuth(({ user, params }) => {
+      if (!canViewImports(user)) return denied();
+      if (params.type !== "items") return problem(404, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      const csv = `${IMPORT_COLUMNS.map((c) => csvCell(c.label)).join(",")}\n${IMPORT_COLUMNS.map((c) => csvCell(c.example)).join(",")}\n`;
+      return new HttpResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8" } });
+    }),
+  ),
+  http.get(
+    `${API}/imports`,
+    withAuth(({ user, request }) => {
+      if (!canViewImports(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const all = jobsOf().filter((j) => j.tenantId === user.tenantId).map(importJobView).filter((j) => (!p.get("type") || j.type === p.get("type")) && (!p.get("status") || j.status === p.get("status"))).reverse();
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/imports`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageImports(user)) return denied();
+      const form = await request.formData();
+      const file = form.get("file");
+      if (form.get("type") !== "items") return problem(400, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      if (!(file instanceof File)) return problem(400, "IMPORTS_FILE_EMPTY", "Choose a file to upload.");
+      const read = await readImportFile(file);
+      if (read instanceof Response) return read;
+      const job: MockImportJob = { id: newId(), originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
+      jobsOf().push(job);
+      saveJobs();
+      const view = importJobView(job);
+      return HttpResponse.json(view, { status: 202, headers: jobHeaders(view) });
+    }),
+  ),
+  http.get(
+    `${API}/imports/:id`,
+    withAuth(({ user, params }) => {
+      if (!canViewImports(user)) return denied();
+      const job = findJob(String(params.id), user);
+      if (!job) return jobNotFound();
+      const view = importJobView(job);
+      return HttpResponse.json(view, { headers: jobHeaders(view) });
+    }),
+  ),
+  http.get(
+    `${API}/imports/:id/rows`,
+    withAuth(({ user, params, request }) => {
+      if (!canViewImports(user)) return denied();
+      const job = findJob(String(params.id), user);
+      if (!job) return jobNotFound();
+      const p = new URL(request.url).searchParams;
+      const done = importJobView(job).status === "COMPLETED";
+      const all = job.rows.map((r) => importRowView(r, r.errors.length > 0 ? "ERROR" : done ? "CREATED" : "VALID")).filter((r) => !p.get("status") || r.status === p.get("status"));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/imports/:id/errors`,
+    withAuth(({ user, params }) => {
+      if (!canViewImports(user)) return denied();
+      const job = findJob(String(params.id), user);
+      if (!job) return jobNotFound();
+      const lines = job.rows.filter((r) => r.errors.length > 0).map((r) => [...IMPORT_COLUMNS.map((c) => csvCell(r.values[c.key] ?? "")), csvCell(r.errors.map((e) => e.message).join(" "))].join(","));
+      const csv = `${[...IMPORT_COLUMNS.map((c) => csvCell(c.label)), "error"].join(",")}\n${lines.join("\n")}\n`;
+      return new HttpResponse(`﻿${csv}`, { headers: { "Content-Type": "text/csv; charset=utf-8" } });
+    }),
+  ),
+  http.post(
+    `${API}/imports/:id/approve`,
+    withAuth(({ user, params, request }) => {
+      if (!canManageImports(user)) return denied();
+      const job = findJob(String(params.id), user);
+      if (!job) return jobNotFound();
+      const now = importJobView(job);
+      if (now.status === "COMPLETED") return HttpResponse.json(now, { headers: jobHeaders(now) });
+      if (now.status === "COMMITTING") return HttpResponse.json(now, { status: 202, headers: jobHeaders(now) });
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== job.version) return conflict();
+      if (now.status !== "VALIDATED") return stateConflict("This import isn't ready to be approved.");
+      if (now.validRows === 0) return problem(409, "IMPORTS_NO_VALID_ROWS", "There are no valid rows to import.");
+      job.approvedAtMs = Date.now();
+      job.version += 1;
+      saveJobs();
+      const view = importJobView(job);
+      return HttpResponse.json(view, { status: 202, headers: jobHeaders(view) });
+    }),
+  ),
+  http.post(
+    `${API}/imports/:id/discard`,
+    withAuth(({ user, params, request }) => {
+      if (!canManageImports(user)) return denied();
+      const job = findJob(String(params.id), user);
+      if (!job) return jobNotFound();
+      const now = importJobView(job);
+      if (now.status === "DISCARDED") return HttpResponse.json(now, { headers: jobHeaders(now) });
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== job.version) return conflict();
+      if (!["UPLOADED", "VALIDATED", "FAILED"].includes(now.status)) return stateConflict("This import can't be discarded now.");
+      job.discarded = true;
+      job.version += 1;
+      saveJobs();
+      const view = importJobView(job);
+      return HttpResponse.json(view, { headers: jobHeaders(view) });
+    }),
+  ),
+  http.post(
+    `${API}/imports/:id/rerun`,
+    withAuth(({ user, params }) => {
+      if (!canManageImports(user)) return denied();
+      const job = findJob(String(params.id), user);
+      if (!job) return jobNotFound();
+      const status = importJobView(job).status;
+      if (!["VALIDATED", "COMPLETED", "FAILED", "DISCARDED"].includes(status)) return stateConflict("This import can't be run again now.");
+      const seen = new Set<string>();
+      const rows = job.rows.map((r) => ({ ...r, errors: validateImportRow(r.values, seen) }));
+      const next: MockImportJob = { id: newId(), originalName: job.originalName, rows, warnings: job.warnings, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, rerunOf: job.id };
+      jobsOf().push(next);
+      saveJobs();
+      const view = importJobView(next);
+      return HttpResponse.json(view, { status: 202, headers: jobHeaders(view) });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- master bulk update (catalog BulkUpdateController, PLT-25)
+// Local dev only, over the synthetic medicines above. Jobs live in memory with the medicines. E2E / dev switch, sessionStorage
+// "meno.mock.bulk" (one or several, comma separated): "approval" (threshold 1, so two medicines need a second owner), "other-creator" (new jobs are made by
+// someone else, so the signed-in owner can approve them), "conflict" (the selection always moved: 409), "too-many" (cap of 1 row).
+type MockBulkJob = {
+  id: string; number: string; jobNumber: number; entity: string; status: "PENDING_APPROVAL" | "APPLIED" | "REJECTED";
+  filter: Record<string, string | undefined>; changes: Record<string, string>; affectedCount: number; rejectReason?: string;
+  createdBy: string; createdByName: string; createdAt: string; approvedBy?: string; approvedByName?: string; approvedAt?: string;
+  rejectedBy?: string; rejectedByName?: string; rejectedAt?: string; appliedAt?: string; updatedAt: string; version: number; tenantId: string;
+};
+const BULK_THRESHOLD = 50; // the backend's default (meno.catalog.bulk-update.approval-threshold)
+const BULK_MAX_ROWS = 5000;
+const BULK_FIELDS = { hsnCode: "hsnCode", brand: "brand", dosageForm: "dosageForm" } as const;
+const BULK_OTHER_ID = "00000000-0000-7000-8000-0000000000ee";
+const bulkJobs: MockBulkJob[] = [];
+/** True when the switch is on; several can be set together, comma separated ("approval,other-creator"). */
+const bulkSwitch = (name: string): boolean => {
+  try {
+    return (sessionStorage.getItem("meno.mock.bulk") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const canBulk = (u: MockUser) => permissionsOf(u).includes("catalog.bulk.update");
+const canBulkApprove = (u: MockUser) => permissionsOf(u).includes("catalog.bulk.approve");
+const bulkJobView = (j: MockBulkJob) => {
+  const { tenantId: _tenant, ...view } = j;
+  return view;
+};
+const bulkHeaders = (j: MockBulkJob) => ({ ETag: `"${j.version}"` });
+const bulkNotFound = () => problem(404, "BULK_JOB_NOT_FOUND", "This update doesn't exist.");
+
+/** Field problems as the API words them (errors[].field = changes.<name>). */
+function bulkChangeErrors(changes: Record<string, unknown>): { field: string; message: string }[] {
+  const out: { field: string; message: string }[] = [];
+  const hsn = changes.hsnCode;
+  if (typeof hsn === "string" && hsn.trim() && !/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn.trim())) out.push({ field: "changes.hsnCode", message: "HSN codes have 4, 6 or 8 digits." });
+  if (typeof changes.brand === "string" && changes.brand.trim().length > 120) out.push({ field: "changes.brand", message: "Use up to 120 characters." });
+  if (typeof changes.dosageForm === "string" && changes.dosageForm.trim().length > 60) out.push({ field: "changes.dosageForm", message: "Use up to 60 characters." });
+  return out;
+}
+
+/** The medicines a filter matches, with what each would become. Same filter rules as the medicine list. */
+function bulkSelect(filter: Record<string, string | undefined>, changes: Record<string, string>) {
+  const q = (filter.q ?? "").trim().toLowerCase();
+  const status = filter.status ?? "ACTIVE";
+  const matched = mockItems().filter(
+    (i) =>
+      (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+      (!filter.manufacturerId || i.manufacturerId === filter.manufacturerId) &&
+      (!filter.dosageForm || i.dosageForm.toLowerCase() === filter.dosageForm.toLowerCase()) &&
+      (!filter.schedule || (filter.schedule === "NONE" ? !i.schedule : i.schedule === filter.schedule)) &&
+      (status === "ALL" || i.active === (status === "ACTIVE")),
+  );
+  const keys = Object.keys(changes);
+  const valueOf = (i: MockItem, k: string): string => String((i as Record<string, unknown>)[BULK_FIELDS[k as keyof typeof BULK_FIELDS]] ?? "");
+  const differs = (i: MockItem) => keys.some((k) => valueOf(i, k) !== changes[k]!.trim());
+  const changing = matched.filter(differs);
+  return { matched, changing, valueOf };
+}
+
+/** Checks shared by preview and start; a Response when the request is refused. */
+async function bulkParse(request: Request): Promise<{ entity: string; filter: Record<string, string | undefined>; changes: Record<string, string>; expectedCount?: number } | Response> {
+  const b = await body(request);
+  if (b.entity !== "ITEM") return problem(422, "BULK_ENTITY_NOT_SUPPORTED", "Only medicines can be changed in bulk for now.");
+  const changes = (b.changes && typeof b.changes === "object" ? b.changes : {}) as Record<string, unknown>;
+  const names = Object.keys(changes);
+  if (names.some((n) => !(n in BULK_FIELDS))) return problem(422, "BULK_FIELD_NOT_ALLOWED", "Only HSN code, brand and dosage form can be changed in bulk.");
+  if (names.length === 0) return problem(422, "BULK_NOTHING_TO_CHANGE", "Choose at least one field to change.");
+  const errs = bulkChangeErrors(changes);
+  if (errs.length) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: errs.map((e) => ({ ...e, code: "INVALID" })) });
+  const filter = (b.filter && typeof b.filter === "object" ? b.filter : {}) as Record<string, string | undefined>;
+  if (filter.q && filter.q.trim().length === 1) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+  return { entity: "ITEM", filter, changes: Object.fromEntries(names.map((n) => [n, String(changes[n] ?? "")])), expectedCount: typeof b.expectedCount === "number" ? b.expectedCount : undefined };
+}
+
+/** Writes the changes to the medicines and a history line for each (every changed medicine is audited). */
+function bulkApply(job: MockBulkJob, user: MockUser): number {
+  const { changing, valueOf } = bulkSelect(job.filter, job.changes);
+  for (const item of changing) {
+    const before: Record<string, unknown> = {};
+    const after: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(job.changes)) {
+      before[k] = valueOf(item, k) || null;
+      after[k] = v.trim() || null;
+      (item as Record<string, unknown>)[BULK_FIELDS[k as keyof typeof BULK_FIELDS]] = v.trim() || undefined;
+    }
+    item.version += 1;
+    item.updatedAt = new Date().toISOString();
+    const entry: MockHistory = {
+      id: `00000000-0000-7000-8000-${String((itemHistory.get(item.id)?.length ?? 0) + 1).padStart(12, "0")}`,
+      at: new Date().toISOString(), userName: user.fullName, action: "UPDATE", actionLabel: "Changed", summary: `Changed medicine ${item.name} (${job.number})`, before, after,
+    };
+    itemHistory.set(item.id, [entry, ...(itemHistory.get(item.id) ?? [])]);
+  }
+  return changing.length;
+}
+
+const bulkHandlers = [
+  http.post(
+    `${API}/bulk-updates/preview`,
+    withAuth(async ({ user, request }) => {
+      if (!canBulk(user)) return denied();
+      const parsed = await bulkParse(request);
+      if (parsed instanceof Response) return parsed;
+      const { matched, changing, valueOf } = bulkSelect(parsed.filter, parsed.changes);
+      const maxRows = bulkSwitch("too-many") ? 1 : BULK_MAX_ROWS;
+      if (changing.length > maxRows) return problem(422, "BULK_TOO_MANY", `More than ${maxRows} medicines match. Narrow the filters and preview again.`);
+      const threshold = bulkSwitch("approval") ? 1 : BULK_THRESHOLD;
+      const sample = changing.slice(0, 20).map((i) => ({
+        id: i.id, name: i.name, code: i.code,
+        before: Object.fromEntries(Object.keys(parsed.changes).map((k) => [k, valueOf(i, k)])),
+        after: Object.fromEntries(Object.entries(parsed.changes).map(([k, v]) => [k, v.trim()])),
+      }));
+      return HttpResponse.json({ affectedCount: changing.length, unchangedCount: matched.length - changing.length, approvalRequired: changing.length > threshold, threshold, maxRows, sample });
+    }),
+  ),
+  http.post(
+    `${API}/bulk-updates`,
+    withAuth(async ({ user, request }) => {
+      if (!canBulk(user)) return denied();
+      const parsed = await bulkParse(request);
+      if (parsed instanceof Response) return parsed;
+      const { changing } = bulkSelect(parsed.filter, parsed.changes);
+      if (changing.length > (bulkSwitch("too-many") ? 1 : BULK_MAX_ROWS)) return problem(422, "BULK_TOO_MANY", "Too many medicines match. Narrow the filters and preview again.");
+      if (bulkSwitch("conflict") || parsed.expectedCount !== changing.length) return problem(409, "BULK_SELECTION_CHANGED", "The medicines changed since the preview. Preview again.");
+      const other = bulkSwitch("other-creator");
+      const now = new Date().toISOString();
+      const job: MockBulkJob = {
+        id: newId(), jobNumber: bulkJobs.length + 1, number: `BU-${String(bulkJobs.length + 1).padStart(6, "0")}`, entity: "ITEM", status: "PENDING_APPROVAL",
+        filter: parsed.filter, changes: parsed.changes, affectedCount: changing.length,
+        createdBy: other ? BULK_OTHER_ID : user.id, createdByName: other ? "Another Owner" : user.fullName, createdAt: now, updatedAt: now, version: 0, tenantId: user.tenantId,
+      };
+      if (changing.length <= (bulkSwitch("approval") ? 1 : BULK_THRESHOLD)) {
+        bulkApply(job, user);
+        job.status = "APPLIED";
+        job.approvedBy = job.createdBy;
+        job.approvedByName = job.createdByName;
+        job.approvedAt = now;
+        job.appliedAt = now;
+      }
+      bulkJobs.unshift(job);
+      return HttpResponse.json(bulkJobView(job), { status: 201, headers: bulkHeaders(job) });
+    }),
+  ),
+  http.get(
+    `${API}/bulk-updates`,
+    withAuth(({ user, request }) => {
+      if (!canBulk(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const status = p.get("status");
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 20);
+      const all = bulkJobs.filter((j) => j.tenantId === user.tenantId && (!status || j.status === status));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size).map(bulkJobView), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  http.get(
+    `${API}/bulk-updates/:id`,
+    withAuth(({ user, params }) => {
+      if (!canBulk(user)) return denied();
+      const job = bulkJobs.find((j) => j.id === params.id && j.tenantId === user.tenantId);
+      return job ? HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) }) : bulkNotFound();
+    }),
+  ),
+  http.post(
+    `${API}/bulk-updates/:id/approve`,
+    withAuth(({ user, params, request }) => {
+      if (!canBulkApprove(user)) return denied();
+      const job = bulkJobs.find((j) => j.id === params.id && j.tenantId === user.tenantId);
+      if (!job) return bulkNotFound();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== job.version) return conflict();
+      if (job.status !== "PENDING_APPROVAL") return problem(409, "BULK_JOB_NOT_PENDING", "This update was already decided.");
+      if (job.createdBy === user.id) return problem(422, "BULK_SELF_APPROVAL_NOT_ALLOWED", "You started this update, so another owner has to approve it.");
+      if (bulkSwitch("conflict")) return problem(409, "BULK_SELECTION_CHANGED", "The medicines changed since the preview. Preview again.");
+      const now = new Date().toISOString();
+      job.affectedCount = bulkApply(job, user);
+      Object.assign(job, { status: "APPLIED", approvedBy: user.id, approvedByName: user.fullName, approvedAt: now, appliedAt: now, updatedAt: now, version: job.version + 1 });
+      return HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) });
+    }),
+  ),
+  http.post(
+    `${API}/bulk-updates/:id/reject`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canBulkApprove(user)) return denied();
+      const job = bulkJobs.find((j) => j.id === params.id && j.tenantId === user.tenantId);
+      if (!job) return bulkNotFound();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== job.version) return conflict();
+      if (job.status !== "PENDING_APPROVAL") return problem(409, "BULK_JOB_NOT_PENDING", "This update was already decided.");
+      const raw = await request.text();
+      const reason = raw ? str((JSON.parse(raw) as Json).reason) : undefined;
+      if (reason && reason.length > 200) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: [{ field: "reason", code: "SIZE", message: "Use up to 200 characters." }] });
+      const now = new Date().toISOString();
+      Object.assign(job, { status: "REJECTED", rejectedBy: user.id, rejectedByName: user.fullName, rejectedAt: now, rejectReason: reason, updatedAt: now, version: job.version + 1 });
+      return HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) });
     }),
   ),
 ];
@@ -1549,16 +2585,24 @@ export const builtHandlers = [
   }),
   ...teamHandlers,
   ...userHandlers,
+  ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,
   ...auditHandlers,
+  ...discontinuedHandlers, // before itemHandlers: /items/discontinued must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,
   ...saltHandlers,
   ...brandHandlers,
   ...manufacturerHandlers,
   ...unitHandlers,
+  ...numberSeriesHandlers,
+  ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
+  ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
+  ...settingsHandlers,
+  ...gstHandlers,
   ...supplierHandlers,
   ...customerHandlers,
+  ...inventoryDashboardHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

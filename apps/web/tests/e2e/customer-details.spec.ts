@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/**
+ * Customer details happy path (PTY-02) on the MSW mocks: the owner opens a customer or retailer from the list, sees the
+ * profile and business values, an inactive customer, the not-built-yet block, a friendly not-found, and uses the keyboard.
+ * The customers are synthetic.
+ */
+test.describe("customer details", () => {
+  test("owner opens a retailer from the list and sees its profile", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+
+    await page.getByRole("link", { name: "Example Medicals" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Example Medicals" })).toBeVisible();
+    const profile = page.getByTestId("customer-profile");
+    await expect(profile).toContainText("RET-001");
+    await expect(profile).toContainText("33FFFFF5555F1Z5");
+    await expect(profile).toContainText("Tamil Nadu (33)");
+    await expect(profile).toContainText("Retailer");
+    await expect(profile).toContainText("+919700000003");
+    const business = page.getByTestId("customer-business");
+    await expect(business).toContainText("30 days");
+    await expect(business).toContainText("Active");
+    await expect(business).toContainText("Last updated");
+
+    // What the API cannot hold yet is said plainly; there is no edit.
+    const notBuilt = page.getByTestId("customer-not-built");
+    await expect(notBuilt).toContainText("Not built yet");
+    for (const t of ["Address", "Age and gender", "Allergies note"]) await expect(notBuilt).toContainText(t);
+    await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
+  });
+
+  test("a retail customer without credit days shows 'Not set' and a Customer type", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+    await expect(page.getByTestId("customer-business")).toContainText("Not set");
+    await expect(page.getByTestId("customer-profile")).toContainText("Customer");
+  });
+
+  test("an inactive customer carries an Inactive badge", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("radio", { name: "Inactive" }).click();
+    await page.getByRole("link", { name: "Closed Sample Customer" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Closed Sample Customer");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Inactive");
+  });
+
+  test("an unknown customer shows a friendly not-found with a way back", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/detail/?id=00000000-0000-4000-8000-0000000000ff");
+    await expect(page.getByTestId("customer-not-found")).toContainText("This customer doesn't exist");
+    await page.getByRole("link", { name: "Back to customers" }).click();
+    await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
+  });
+
+  test("the keyboard opens a customer and Esc returns to the list", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    const link = page.getByRole("link", { name: "Demo Regular Customer" });
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("customer-details")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
+    await expect(page.getByTestId("customer-list")).toBeVisible();
+  });
+});

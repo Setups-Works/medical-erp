@@ -20,10 +20,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = withSlash(usePathname());
   const permissions = usePermissions();
   const tabs = ADMIN_TABS.filter((t) => permissions.has(t.permission));
+  // Other /admin screens (Number series…) live in the same layout but are not part of the Users & Roles tabs.
+  const onTabPage = ADMIN_TABS.some((t) => pathname.startsWith(t.href));
 
   return (
     <>
-      {tabs.length > 1 && (
+      {onTabPage && tabs.length > 1 && (
         <nav aria-label="Users and roles" className="-mt-2 mb-5 flex gap-1 overflow-x-auto border-b border-line pb-2">
           {tabs.map((t) => {
             const active = pathname.startsWith(t.href);

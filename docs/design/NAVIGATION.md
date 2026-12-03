@@ -15,7 +15,7 @@ Rules:
 | Dashboard | Home dashboard | /dashboard | B | RPT-01, DSH-01, DSH-08 |  | `G H` | `all` |
 | Dashboard | Retail dashboard | /dashboard/retail | R | DSH-02 |  |  |  |
 | Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  |  |
-| Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  |  |
+| Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  |  |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` |  |
@@ -93,10 +93,13 @@ Rules:
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` |  |
 | GST & Compliance | Drug Licences | /compliance/licences | B | CMP-05, PTY-04 |  |  |  |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
-| Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` |  |
+| GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
+| Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` | `all` |
 | Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  |  |
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  |  |
+| Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
+| Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
 | Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  |  |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
