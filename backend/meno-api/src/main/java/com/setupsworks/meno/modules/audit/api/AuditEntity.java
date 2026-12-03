@@ -31,6 +31,7 @@ public enum AuditEntity {
     FILE("File"),
     IMPORT_JOB("Data import"),
     BULK_UPDATE_JOB("Bulk update"),
+    SUPPLIER("Supplier"),
     SUPPLIER_PRICE("Supplier price");
 
     private final String label;
