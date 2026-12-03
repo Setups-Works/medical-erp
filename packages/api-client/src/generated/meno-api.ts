@@ -856,6 +856,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase dashboard tiles
+         * @description Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES. While purchase orders, goods received notes and supplier payments don't exist each tile has status NOT_AVAILABLE, a null value and a reason; value is a decimal string once a tile is real, never a number.
+         */
+        get: operations["getPurchaseDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drug-schedules": {
         parameters: {
             query?: never;
@@ -3355,6 +3375,9 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        PurchaseDashboard: {
+            tiles?: components["schemas"]["PurchaseTile"][];
+        };
         PurchaseInvoiceRow: {
             branchName?: string;
             /** Format: date */
@@ -3402,6 +3425,12 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PurchaseTile: {
+            key?: string;
+            reason?: string;
+            status?: string;
+            value?: string;
         };
         Readiness: {
             checks?: components["schemas"]["Check"][];
@@ -6095,6 +6124,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryDashboard"];
+                };
+            };
+        };
+    };
+    getPurchaseDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard tiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDashboard"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDashboard"];
                 };
             };
         };
