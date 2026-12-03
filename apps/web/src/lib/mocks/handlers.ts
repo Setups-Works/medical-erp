@@ -1546,6 +1546,56 @@ const supplierHandlers = [
     }),
   ),
 ];
+// ---- supplier purchase register (RPT-03): synthetic invoices for the first supplier only; the rest have no purchases yet
+type MockPurchase = { id: string; docNo: string; docDate: string; supplierInvoiceNo: string; supplierInvoiceDate: string; status: "POSTED" | "REVERSED"; branchName: string; lineCount: number; taxable: string; tax: string; grandTotal: string };
+const MOCK_PURCHASE_SUPPLIER = "00000000-0000-4000-8000-000000000a01";
+const MOCK_PURCHASES: MockPurchase[] = [
+  { id: "00000000-0000-4000-8000-000000000b03", docNo: "PI/26-27/000003", docDate: "2026-06-01", supplierInvoiceNo: "SD-0903", supplierInvoiceDate: "2026-05-30", status: "REVERSED", branchName: "Main shop", lineCount: 1, taxable: "500.0000", tax: "25.0000", grandTotal: "525.0000" },
+  { id: "00000000-0000-4000-8000-000000000b02", docNo: "PI/26-27/000002", docDate: "2026-05-20", supplierInvoiceNo: "SD-0871", supplierInvoiceDate: "2026-05-18", status: "POSTED", branchName: "Main shop", lineCount: 2, taxable: "2000.0000", tax: "100.0000", grandTotal: "2100.0000" },
+  { id: "00000000-0000-4000-8000-000000000b01", docNo: "PI/26-27/000001", docDate: "2026-04-10", supplierInvoiceNo: "SD-0812", supplierInvoiceDate: "2026-04-09", status: "POSTED", branchName: "Main shop", lineCount: 1, taxable: "1000.0000", tax: "50.0000", grandTotal: "1050.0000" },
+];
+const MOCK_PURCHASE_ITEMS = [
+  { itemId: "00000000-0000-4000-8000-000000000c01", itemCode: "MED-001", itemName: "Paracetamol 500 mg Tablet", qty: "30.000", freeQty: "3.000", invoiceCount: 2, taxable: "3000.0000", tax: "150.0000", total: "3150.0000", lastPurchaseDate: "2026-05-20" },
+];
+const money = (n: number) => n.toFixed(4);
+const purchaseHandlers = [
+  http.get(
+    `${API}/reports/purchase/suppliers/:id/invoices`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const status = p.get("status")?.toUpperCase();
+      const inRange = (MOCK_PURCHASE_SUPPLIER === id ? MOCK_PURCHASES : []).filter((i) => (!from || i.docDate >= from) && (!to || i.docDate <= to));
+      const posted = inRange.filter((i) => i.status === "POSTED");
+      const sum = (f: (i: MockPurchase) => string) => money(posted.reduce((a, i) => a + Number(f(i)), 0));
+      const page = pageOf(inRange.filter((i) => !status || i.status === status), p);
+      return HttpResponse.json({ supplier: { id: supplier.id, code: supplier.code, name: supplier.name, gstin: supplier.gstin, active: supplier.active }, summary: { invoiceCount: posted.length, taxable: sum((i) => i.taxable), tax: sum((i) => i.tax), discount: money(0), grandTotal: sum((i) => i.grandTotal) }, ...page });
+    }),
+  ),
+  http.get(
+    `${API}/reports/purchase/suppliers/:id/items`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const rows = MOCK_PURCHASE_SUPPLIER === id && (!to || to >= "2026-04-10") && (!from || from <= "2026-05-20") ? MOCK_PURCHASE_ITEMS : [];
+      return HttpResponse.json({ supplier: { id: supplier.id, code: supplier.code, name: supplier.name, gstin: supplier.gstin, active: supplier.active }, ...pageOf(rows, p) });
+    }),
+  ),
+];
 const unitHandlers = [
   http.get(
     `${API}/units`,
@@ -2601,6 +2651,7 @@ export const builtHandlers = [
   ...settingsHandlers,
   ...gstHandlers,
   ...supplierHandlers,
+  ...purchaseHandlers,
   ...customerHandlers,
   ...inventoryDashboardHandlers,
   ...scheduleHandlers,

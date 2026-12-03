@@ -8,12 +8,12 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
-import { creditDaysText, stateText } from "../utils";
+import { creditDaysText, stateText, supplierPurchasesHref } from "../utils";
 
 const LIST = "/masters/suppliers/";
 
 /** What the API can't hold yet; they arrive with the Add supplier page (PTY-01, PTY-15 to PTY-24). */
-const NOT_BUILT = ["Contacts and addresses", "Drug licences", "Bank accounts", "Tax details (PAN, TDS)", "Purchase history and outstanding"];
+const NOT_BUILT = ["Contacts and addresses", "Drug licences", "Bank accounts", "Tax details (PAN, TDS)", "Outstanding balance"];
 
 /**
  * Supplier details (/masters/suppliers/[id], PTY-01), served at /masters/suppliers/detail?id= because the static export
@@ -54,6 +54,13 @@ export function SupplierDetailsScreen() {
         </span>
       }
       description="Profile and business details."
+      actions={
+        id && permissions.has("reporting.purchase.view") ? (
+          <Link href={supplierPurchasesHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-purchases-link">
+            Purchase history
+          </Link>
+        ) : undefined
+      }
       className="mb-0"
     />
   );
