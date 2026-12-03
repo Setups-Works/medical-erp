@@ -1,11 +1,35 @@
 import { isApiError, type PurchaseTile } from "@meno/api-client";
 import { d, fixed } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
+import { formatDate, type Tint } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const ORDERS_HREF = "/purchase/orders/";
 export const NEW_ORDER_HREF = "/purchase/orders/new/";
 export const NUMBER_SERIES_HREF = "/admin/number-series/";
+/** Full order page: /purchase/orders/[id] in PAGES.md, served with the id in the query because the static export can't pre-render ids (ADR-0003). */
+export const orderHref = (id: string) => `/purchase/orders/detail/?id=${encodeURIComponent(id)}`;
+
+/** "04 Dec 2026, 14:05" in the browser's time zone, from an ISO timestamp; "" when missing or not a date. */
+export function formatStamp(value: string | null | undefined): string {
+  if (!value) return "";
+  const t = new Date(value);
+  if (Number.isNaN(t.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  const time = `${two(t.getHours())}:${two(t.getMinutes())}`;
+  const date = formatDate(value);
+  return `${date}, ${time}`;
+}
+
+export type TimelineStep = { key: "created" | "issued" | "cancelled"; label: string; at: string };
+
+/** Created, Issued and Cancelled with the times the API holds; a step with no time is not drawn (no guessing, e.g. an order cancelled from draft was never issued). */
+export function orderTimeline(o: { createdAt?: string; issuedAt?: string; cancelledAt?: string }): TimelineStep[] {
+  const steps: TimelineStep[] = [];
+  if (o.createdAt) steps.push({ key: "created", label: "Created", at: o.createdAt });
+  if (o.issuedAt) steps.push({ key: "issued", label: "Issued", at: o.issuedAt });
+  if (o.cancelledAt) steps.push({ key: "cancelled", label: "Cancelled", at: o.cancelledAt });
+  return steps;
+}
 
 /** Status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
 export function orderStatus(status: string | undefined): { label: string; tint: Tint } {
@@ -16,6 +40,22 @@ export function orderStatus(status: string | undefined): { label: string; tint: 
       return { label: "Issued", tint: "blue" };
     case "CANCELLED":
       return { label: "Cancelled", tint: "red" };
+    default: {
+      const t = (status ?? "").toLowerCase();
+      return { label: t ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown", tint: "slate" };
+    }
+  }
+}
+
+/** Purchase invoice status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
+export function invoiceStatus(status: string | undefined): { label: string; tint: Tint } {
+  switch (status) {
+    case "DRAFT":
+      return { label: "Draft", tint: "slate" };
+    case "POSTED":
+      return { label: "Posted", tint: "green" };
+    case "REVERSED":
+      return { label: "Reversed", tint: "red" };
     default: {
       const t = (status ?? "").toLowerCase();
       return { label: t ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown", tint: "slate" };
@@ -53,7 +93,7 @@ const MESSAGES: Record<string, string> = {
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
 };
 /** Codes whose server text names the medicine or the limit, so it is more useful than the generic line above (all user-written). */
-const SERVER_TEXT = new Set(["PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
 
 export function orderErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;

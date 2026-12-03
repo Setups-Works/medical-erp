@@ -49,6 +49,10 @@ tags:
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
     \ with 4 decimals, quantities decimal text with 3."
   name: Purchase orders
+- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
+    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
+    \ text with 4 decimals."
+  name: Purchase invoices
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -4443,6 +4447,94 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/purchase-invoices:
+    get:
+      description: "Invoices of every branch of the tenant, newest invoice date first.\
+        \ Drafts and reversed invoices are included (see status). Filters (all optional):\
+        \ status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our\
+        \ document number, the supplier's invoice number or the supplier's name, 2+\
+        \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
+        \ + IGST + cess. Needs purchase.invoice.view."
+      operationId: list_2
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseInvoicePage"
+          description: One page of invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseInvoicePage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, PURCHASE_INVOICE_STATUS_INVALID,\
+            \ PURCHASE_INVOICE_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase invoices (page envelope)
+      tags:
+      - Purchase invoices
   /api/v1/purchase-orders:
     get:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
@@ -8556,6 +8648,25 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchaseTile"
+    PurchaseInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseInvoiceSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     PurchaseInvoiceRow:
       type: object
       properties:
@@ -8585,6 +8696,45 @@ components:
           type: string
         taxable:
           type: string
+    PurchaseInvoiceSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        discountTotal:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        taxTotal:
+          type: string
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
     PurchaseItemRow:
       type: object
       properties:

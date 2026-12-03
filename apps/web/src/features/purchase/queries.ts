@@ -77,3 +77,20 @@ export function useCancelOrder() {
 /** The four headline tiles of the Purchase dashboard (PUR-12). Needs purchase.dashboard.view; the API checks it. */
 export const usePurchaseDashboard = () =>
   useQuery({ queryKey: keys.purchase.dashboard, queryFn: () => api.get("/api/v1/dashboard/purchase") });
+
+// ---------------------------------------------------------------- purchase invoices (purchase /api/v1/purchase-invoices, PUR-02, read only)
+
+export const INVOICE_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
+export type InvoiceFilter = { status?: string; supplierId?: string; branchId?: string; q?: string; from?: string; to?: string };
+
+/** One page of purchase invoices, newest first. The previous page stays on screen while the next loads. */
+export function useInvoices(filter: InvoiceFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.purchase.invoices(filter, page),
+    queryFn: () => api.get("/api/v1/purchase-invoices", { query: { ...filter, page, size: INVOICE_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}

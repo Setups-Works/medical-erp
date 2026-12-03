@@ -1706,6 +1706,41 @@ const supplierPriceHandlers = [
     }),
   ),
 ];
+// ---- purchase invoices (PUR-02 list, read only): no invoice can exist until invoice entry is built, so the default answer is an
+// empty page. E2E only: sessionStorage "meno.mock.purchaseinvoices" = "sample" (three fake invoices, one per status) or "error" (500).
+const SAMPLE_INVOICES = [
+  { id: "00000000-0000-4000-8000-000000000e01", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900003", docDate: "2026-12-02", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-2201", supplierInvoiceDate: "2026-12-01", status: "DRAFT", taxableTotal: "1000.0000", taxTotal: "120.0000", discountTotal: "0.0000", grandTotal: "1120.0000", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000e02", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900002", docDate: "2026-11-25", supplierId: "00000000-0000-4000-8000-000000000a02", supplierName: "Example Pharma Traders", supplierInvoiceNo: "EPT-0457", supplierInvoiceDate: "2026-11-24", status: "POSTED", taxableTotal: "12345.5000", taxTotal: "1481.4600", discountTotal: "100.0000", grandTotal: "13826.9600", version: 1 },
+  { id: "00000000-0000-4000-8000-000000000e03", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900001", docDate: "2026-11-10", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-2188", supplierInvoiceDate: "2026-11-09", status: "REVERSED", taxableTotal: "250.0000", taxTotal: "30.0000", discountTotal: "0.0000", grandTotal: "280.0000", version: 2 },
+];
+const invoiceFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.purchaseinvoices") ?? "";
+  } catch {
+    return "";
+  }
+};
+const purchaseInvoiceHandlers = [
+  http.get(
+    `${API}/purchase-invoices`,
+    withAuth(({ user, request }) => {
+      if (invoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.invoice.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "POSTED", "REVERSED"].includes(status)) return invalid("PURCHASE_INVOICE_STATUS_INVALID", "Choose Draft, Posted or Reversed.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_INVOICE_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = (invoiceFlag() === "sample" ? SAMPLE_INVOICES : [])
+        .filter((i) => (!status || i.status === status) && (!p.get("supplierId") || i.supplierId === p.get("supplierId")) && (!p.get("branchId") || i.branchId === p.get("branchId")) && (!q || `${i.docNo} ${i.supplierInvoiceNo} ${i.supplierName}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+];
 // ---- purchase orders (PUR-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
 // "meno.mock.purchaseorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Purchase
 // order series), "branches" (the person works at two branches), "conflict" (the next issue / cancel answers 409, stale).
@@ -1744,6 +1779,31 @@ const orderYear = (iso: string) => {
   const start = Number(iso.slice(5, 7)) >= FY_START_MONTH ? y : y - 1;
   return `${String(start).slice(-2)}-${String(start + 1).slice(-2)}`;
 };
+// A stable sample order for layout and demos: answered by GET /purchase-orders/{id} (and issue / cancel) without being in the
+// list, so the empty list and the numbering the other tests expect are unchanged. It joins the store once someone changes it.
+const SAMPLE_ORDER_ID = "00000000-0000-4000-8000-000000000c01";
+const sampleOrder = (): MockOrder => ({
+  id: SAMPLE_ORDER_ID,
+  branchId: "00000000-0000-4000-8000-0000000000b1",
+  branchName: "Main shop",
+  docNo: "HO/26-27/900001",
+  docDate: "2026-11-20",
+  supplierId: "00000000-0000-4000-8000-000000000a01",
+  supplierName: "Sample Distributors",
+  supplierCode: "SUP-001",
+  expectedDate: "2026-11-27",
+  status: "DRAFT",
+  notes: "Sample order for the layout check.",
+  lines: [
+    { lineNo: 1, itemId: "00000000-0000-4000-8000-000000000d01", itemCode: "MED-0001", itemName: "Amoxycillin 500 Capsule", qty: "10.000", rate: "98.5000", amount: "985.0000" },
+    { lineNo: 2, itemId: "00000000-0000-4000-8000-000000000d02", itemCode: "MED-0002", itemName: "Paracetamol 650 Tablet", qty: "20.000", rate: "12.2500", amount: "245.0000" },
+  ],
+  subtotal: "1230.0000",
+  version: 0,
+  createdAt: "2026-11-20T09:30:00.000Z",
+});
+const findOrder = (store: OrderStore, id: string | readonly string[] | undefined) => store.orders.find((x) => x.id === id) ?? (id === SAMPLE_ORDER_ID ? sampleOrder() : undefined);
+const upsertOrder = (store: OrderStore, next: MockOrder): OrderStore => ({ ...store, orders: store.orders.some((x) => x.id === next.id) ? store.orders.map((x) => (x.id === next.id ? next : x)) : [...store.orders, next] });
 const orderSummary = (o: MockOrder) => ({ id: o.id, branchId: o.branchId, branchName: o.branchName, docNo: o.docNo, docDate: o.docDate, supplierId: o.supplierId, supplierName: o.supplierName, expectedDate: o.expectedDate, status: o.status, lineCount: o.lines.length, subtotal: o.subtotal, version: o.version });
 const orderDetail = (o: MockOrder) => ({
   ...orderSummary(o),
@@ -1794,7 +1854,7 @@ const purchaseOrderHandlers = [
     withAuth(({ user, tenant, params }) => {
       if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.order.view")) return denied();
-      const o = orderStore(tenant).orders.find((x) => x.id === params.id);
+      const o = findOrder(orderStore(tenant), params.id);
       return o ? orderReply(o) : problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
     }),
   ),
@@ -1866,14 +1926,14 @@ const purchaseOrderHandlers = [
       if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
       const store = orderStore(tenant);
-      const o = store.orders.find((x) => x.id === params.id);
+      const o = findOrder(store, params.id);
       if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
       const v = orderVersion(request);
       if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
       if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
       if (o.status !== "DRAFT") return problem(409, "PURCHASE_ORDER_NOT_DRAFT", `Only a draft order can be issued. This one is ${o.status.toLowerCase()}.`);
       const next: MockOrder = { ...o, status: "ISSUED", issuedAt: new Date().toISOString(), version: o.version + 1 };
-      saveOrderStore(tenant, { ...store, orders: store.orders.map((x) => (x.id === o.id ? next : x)) });
+      saveOrderStore(tenant, upsertOrder(store, next));
       return orderReply(next);
     }),
   ),
@@ -1883,7 +1943,7 @@ const purchaseOrderHandlers = [
       if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
       const store = orderStore(tenant);
-      const o = store.orders.find((x) => x.id === params.id);
+      const o = findOrder(store, params.id);
       if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
       const v = orderVersion(request);
       if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
@@ -1892,7 +1952,7 @@ const purchaseOrderHandlers = [
       const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
       if (!reason || reason.length > ORDER_REASON_MAX) return problem(400, "PURCHASE_ORDER_REASON_INVALID", `Say why you are cancelling, in up to ${ORDER_REASON_MAX} characters.`, { field: "reason" });
       const next: MockOrder = { ...o, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: o.version + 1 };
-      saveOrderStore(tenant, { ...store, orders: store.orders.map((x) => (x.id === o.id ? next : x)) });
+      saveOrderStore(tenant, upsertOrder(store, next));
       return orderReply(next);
     }),
   ),
@@ -3023,6 +3083,7 @@ export const builtHandlers = [
   ...purchaseHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
+  ...purchaseInvoiceHandlers,
   ...customerHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
