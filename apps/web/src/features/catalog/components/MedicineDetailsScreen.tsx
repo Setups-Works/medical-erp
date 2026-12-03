@@ -95,6 +95,7 @@ export function MedicineDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="item-details">
       {header}
+      {item.data.discontinuedAt && <DiscontinuedNotice item={item.data} />}
       {item.data.mergedIntoId && (
         <div data-testid="item-merged-banner">
         <Callout tone="info">
@@ -113,6 +114,29 @@ export function MedicineDetailsScreen() {
         <Section title="Substitutes" empty="Substitutes appear here once the substitute master is in." />
       </div>
       <History id={id} />
+    </div>
+  );
+}
+
+/** Shown only when the medicine is discontinued: since when, why and what replaces it. It stays in use meanwhile. */
+function DiscontinuedNotice({ item }: { item: ItemDetail }) {
+  return (
+    <div data-testid="item-discontinued-notice">
+    <Callout tone="warning">
+      <span className="font-medium">Discontinued on {item.discontinuedAt ? formatDate(item.discontinuedAt) : ""}.</span> {item.discontinuedReason}
+      {item.replacement?.id && (
+        <>
+          {" "}Use instead:{" "}
+          <Link href={itemHref(item.replacement.id)} className="underline underline-offset-2">
+            {item.replacement.name}
+          </Link>
+          .
+        </>
+      )}{" "}
+      <Link href="/masters/items/discontinued/" className="underline underline-offset-2">
+        See all discontinued medicines
+      </Link>
+    </Callout>
     </div>
   );
 }

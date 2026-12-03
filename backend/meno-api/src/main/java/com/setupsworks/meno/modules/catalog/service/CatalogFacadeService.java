@@ -1,0 +1,30 @@
+package com.setupsworks.meno.modules.catalog.service;
+
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
+import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * What other modules ask the catalog. No permission check on purpose: the calling module checked its own permission
+ * (a sale is allowed by {@code sales.*}, not by seeing the medicine master); the tenant comes from the request.
+ */
+@Service
+@Transactional(readOnly = true)
+class CatalogFacadeService implements CatalogFacade {
+
+    private final ItemStore store;
+
+    CatalogFacadeService(ItemStore store) {
+        this.store = store;
+    }
+
+    @Override
+    public boolean isDiscontinued(UUID itemId) {
+        return store.isDiscontinued(TenantContext.requireTenantId(), itemId);
+    }
+}

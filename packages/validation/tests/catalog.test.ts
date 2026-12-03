@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemMergeForm, unitForm } from "../src/catalog";
+import { discontinueForm, itemMergeForm, unitForm } from "../src/catalog";
 
 const base = { code: "TAB", name: "Tablet", allowsDecimal: false, active: true };
 
@@ -34,6 +34,48 @@ describe("unitForm", () => {
   it("needs the decimal and active flags as booleans", () => {
     expect(unitForm.safeParse({ ...base, allowsDecimal: "yes" }).success).toBe(false);
     expect(unitForm.parse({ ...base, allowsDecimal: true }).allowsDecimal).toBe(true);
+  });
+});
+
+describe("discontinueForm", () => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = ymd(new Date());
+  const ok = { discontinuedAt: "2026-01-15", reason: "Maker stopped making it", replacementItemId: "" };
+
+  it("accepts a past date, today and no replacement", () => {
+    expect(discontinueForm.safeParse(ok).success).toBe(true);
+    expect(discontinueForm.safeParse({ ...ok, discontinuedAt: today }).success).toBe(true);
+  });
+
+  it("needs a date and refuses a future one", () => {
+    const missing = discontinueForm.safeParse({ ...ok, discontinuedAt: "" });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues[0]?.message).toBe("Choose the date it was discontinued.");
+    const future = discontinueForm.safeParse({ ...ok, discontinuedAt: ymd(new Date(Date.now() + 3 * 86400000)) });
+    expect(future.success).toBe(false);
+    expect(future.error?.issues[0]?.message).toBe("The date can't be in the future.");
+  });
+
+  it("refuses a date that is not yyyy-MM-dd", () => {
+    expect(discontinueForm.safeParse({ ...ok, discontinuedAt: "03/12/2026" }).success).toBe(false);
+  });
+
+  it("trims the reason and keeps it between 3 and 200 characters", () => {
+    expect(discontinueForm.parse({ ...ok, reason: "  abc  " }).reason).toBe("abc");
+    expect(discontinueForm.safeParse({ ...ok, reason: "x".repeat(200) }).success).toBe(true);
+    for (const bad of ["ab", "   ", "", "x".repeat(201)]) {
+      const r = discontinueForm.safeParse({ ...ok, reason: bad });
+      expect(r.success).toBe(false);
+      expect(r.error?.issues[0]?.message).toBe("Give a reason of 3 to 200 characters.");
+    }
+  });
+
+  it("takes a replacement id or nothing", () => {
+    expect(discontinueForm.safeParse({ ...ok, replacementItemId: "0198a5c2-7b1e-7c3a-9d41-5e6f7a8b9c0d" }).success).toBe(true);
+    const r = discontinueForm.safeParse({ ...ok, replacementItemId: "not-an-id" });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toBe("Choose a replacement from your medicines.");
   });
 });
 

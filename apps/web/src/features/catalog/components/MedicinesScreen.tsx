@@ -85,6 +85,7 @@ export function MedicinesScreen() {
       description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule."
       actions={
         <>
+          {permissions.has("catalog.item.view") && <Link href="/masters/items/discontinued/" data-testid="discontinued-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Discontinued</Link>}
           {permissions.has("catalog.item.merge") ? (
           <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
             Merge duplicates
@@ -177,6 +178,11 @@ function ItemList({ items, loading, filtered }: { items: ItemSummary[]; loading:
                     <span className="truncate text-[13.5px] font-medium text-ink">{item.name}</span>
                   )}
                   {!item.active && <Badge tint="slate">Inactive</Badge>}
+                  {item.discontinued && (
+                    <span data-testid="item-discontinued-badge">
+                      <Badge tint="amber">Discontinued</Badge>
+                    </span>
+                  )}
                   {item.code && <span className="shrink-0 font-mono text-[12px] text-ink-4">{item.code}</span>}
                 </span>
                 {item.composition && <span className="block truncate text-[12.5px] text-ink-3">{item.composition}</span>}

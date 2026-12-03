@@ -68,7 +68,7 @@ class ItemExportServiceTest {
 
     private static Row row(String name, String quantity, Boolean rx) {
         return new Row(UUID.randomUUID(), null, name, null, null, null, null, null, null, null, null,
-                quantity == null ? null : new BigDecimal(quantity), null, null, rx, null, "MANUAL", true,
+                quantity == null ? null : new BigDecimal(quantity), null, null, rx, null, "MANUAL", true, false,
                 Instant.now());
     }
 

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -31,7 +32,13 @@ public class ItemQueries {
     public record Row(UUID id, String code, String name, String printName, String brand, String genericName, String composition,
             UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             BigDecimal packQuantity, String packLabel, String schedule, Boolean rxRequired, String hsnCode,
-            String source, boolean active, Instant updatedAt) {
+            String source, boolean active, boolean discontinued, Instant updatedAt) {
+    }
+
+    /** One flagged medicine for the Discontinued items page (CAT-28). */
+    public record DiscontinuedRow(UUID id, String code, String name, UUID manufacturerId, String manufacturerName,
+            boolean active, LocalDate discontinuedAt, String reason, UUID replacementId, String replacementName,
+            long version) {
     }
 
     public record Named(UUID id, String name) {
@@ -75,11 +82,47 @@ public class ItemQueries {
         String sql = """
                 select i.id, i.code, i.name, i.print_name, i.brand, i.generic_name, i.composition, i.manufacturer_id,
                        m.name as manufacturer_name, i.dosage_form, i.pack_type, i.pack_quantity, i.pack_label,
-                       i.schedule, i.rx_required, i.hsn_code, i.source, i.is_active, i.updated_at
+                       i.schedule, i.rx_required, i.hsn_code, i.source, i.is_active, i.discontinued_at is not null as discontinued, i.updated_at
                   from item i left join manufacturer m on m.id = i.manufacturer_id
                  where\s""" + where(f, p) + " order by " + order + " offset :offset limit :limit";
         p.addValue("offset", offset).addValue("limit", limit);
         return jdbc.query(sql, p, (rs, n) -> row(rs));
+    }
+
+    public long countDiscontinued(UUID tenantId, String search) {
+        MapSqlParameterSource p = new MapSqlParameterSource();
+        Long n = jdbc.queryForObject("select count(*) from item i where " + discontinuedWhere(tenantId, search, p), p,
+                Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** The flagged medicines, newest discontinuation first, then by name; ties by id so pages never overlap. */
+    public List<DiscontinuedRow> discontinuedPage(UUID tenantId, String search, int offset, int limit) {
+        MapSqlParameterSource p = new MapSqlParameterSource();
+        String sql = """
+                select i.id, i.code, i.name, i.manufacturer_id, m.name as manufacturer_name, i.is_active,
+                       i.discontinued_at, i.discontinued_reason, i.replacement_item_id, r.name as replacement_name,
+                       i.version
+                  from item i left join manufacturer m on m.id = i.manufacturer_id
+                              left join item r on r.id = i.replacement_item_id and r.tenant_id = i.tenant_id
+                 where\s""" + discontinuedWhere(tenantId, search, p)
+                + " order by i.discontinued_at desc, lower(i.name), i.id offset :offset limit :limit";
+        p.addValue("offset", offset).addValue("limit", limit);
+        return jdbc.query(sql, p, (rs, n) -> new DiscontinuedRow(rs.getObject("id", UUID.class), rs.getString("code"),
+                rs.getString("name"), rs.getObject("manufacturer_id", UUID.class), rs.getString("manufacturer_name"),
+                rs.getBoolean("is_active"), rs.getObject("discontinued_at", LocalDate.class),
+                rs.getString("discontinued_reason"), rs.getObject("replacement_item_id", UUID.class),
+                rs.getString("replacement_name"), rs.getLong("version")));
+    }
+
+    private static String discontinuedWhere(UUID tenantId, String search, MapSqlParameterSource p) {
+        p.addValue("tenantId", tenantId);
+        String where = "i.tenant_id = :tenantId and i.discontinued_at is not null";
+        if (search != null) {
+            where += " and i.search_text like :pattern escape '\\'";
+            p.addValue("pattern", "%" + escape(search) + "%");
+        }
+        return where;
     }
 
     /** Manufacturers that have at least one item, by name: the filter shouldn't offer empty choices. */
@@ -149,6 +192,6 @@ public class ItemQueries {
                 rs.getString("dosage_form"), rs.getString("pack_type"), rs.getBigDecimal("pack_quantity"),
                 rs.getString("pack_label"), rs.getString("schedule"), (Boolean) rs.getObject("rx_required"),
                 rs.getString("hsn_code"), rs.getString("source"), rs.getBoolean("is_active"),
-                rs.getTimestamp("updated_at").toInstant());
+                rs.getBoolean("discontinued"), rs.getTimestamp("updated_at").toInstant());
     }
 }

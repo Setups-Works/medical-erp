@@ -1146,6 +1146,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/discontinued": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discontinued medicines (page envelope)
+         * @description Medicines flagged discontinued, newest date first then by name. q searches name, brand, generic name, composition and code (2+ letters).
+         */
+        get: operations["listDiscontinued"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/export": {
         parameters: {
             query?: never;
@@ -1244,6 +1264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/discontinuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a medicine discontinued, or change the date, reason or replacement
+         * @description If-Match: the medicine's version. The medicine stays active and listed. The date can't be in the future; the reason is 3 to 200 characters; the replacement (optional) is another active medicine of yours that is not discontinued. Saving what is already there keeps the version. Audited.
+         */
+        put: operations["discontinue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/history": {
         parameters: {
             query?: never;
@@ -1258,6 +1298,26 @@ export interface paths {
         get: operations["getItemHistory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a discontinued medicine back in use
+         * @description If-Match: the medicine's version. Clears the date, reason and replacement. A medicine that is not discontinued is returned as it is. Audited.
+         */
+        post: operations["resume"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2330,6 +2390,40 @@ export interface components {
             stateCode?: string;
             tradeName?: string;
         };
+        DiscontinueRequest: {
+            /** Format: date */
+            discontinuedAt: string;
+            reason: string;
+            /** Format: uuid */
+            replacementItemId?: string;
+        };
+        DiscontinuedItem: {
+            active?: boolean;
+            code?: string;
+            /** Format: date */
+            discontinuedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            manufacturerName?: string;
+            name?: string;
+            reason?: string;
+            replacement?: components["schemas"]["ReplacementItem"];
+            /** Format: int64 */
+            version?: number;
+        };
+        DiscontinuedPage: {
+            items?: components["schemas"]["DiscontinuedItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         DiscountLimitRequest: {
             maxDiscountPct?: number;
         };
@@ -2558,6 +2652,9 @@ export interface components {
             composition?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: date */
+            discontinuedAt?: string;
+            discontinuedReason?: string;
             dosageForm?: string;
             genericName?: string;
             hsnCode?: string;
@@ -2576,6 +2673,7 @@ export interface components {
             packQuantity?: string;
             packType?: string;
             printName?: string;
+            replacement?: components["schemas"]["ReplacementItem"];
             rxRequired?: boolean;
             schedule?: string;
             scheduleLabel?: string;
@@ -2637,6 +2735,7 @@ export interface components {
             brand?: string;
             code?: string;
             composition?: string;
+            discontinued?: boolean;
             dosageForm?: string;
             genericName?: string;
             hsnCode?: string;
@@ -3034,6 +3133,11 @@ export interface components {
         RenameRoleRequest: {
             description?: string;
             label: string;
+        };
+        ReplacementItem: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         ResetPasswordRequest: {
             password: string;
@@ -6355,6 +6459,48 @@ export interface operations {
             };
         };
     };
+    listDiscontinued: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of flagged medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscontinuedPage"];
+                };
+            };
+            /** @description CATALOG_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscontinuedPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscontinuedPage"];
+                };
+            };
+        };
+    };
     exportItems: {
         parameters: {
             query?: {
@@ -6642,6 +6788,88 @@ export interface operations {
             };
         };
     };
+    discontinue: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscontinueRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; the medicine, ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, COMMON_IF_MATCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG_ITEM_REPLACEMENT_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
     getItemHistory: {
         parameters: {
             query?: {
@@ -6680,6 +6908,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemHistoryEntry"][];
+                };
+            };
+        };
+    };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back in use; the medicine, ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_IF_MATCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
                 };
             };
         };

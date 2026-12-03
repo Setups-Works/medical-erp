@@ -1,9 +1,10 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { DiscontinueRequest, NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import type { ItemMergeForm } from "@meno/validation";
 import { api } from "@/lib/api";
+import { isVersionConflict } from "./discontinued";
 import { keys } from "@/lib/query/keys";
 
 // ---------------------------------------------------------------- medicine list (catalog /api/v1/items)
@@ -292,5 +293,65 @@ export function useUpdateUnit() {
   return useMutation({
     mutationFn: ({ id, body, version }: { id: string; body: UnitUpdateRequest; version: number }) => api.put("/api/v1/units/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- discontinued items (CAT-28)
+
+export const DISCONTINUED_PAGE_SIZE = 25;
+
+/** Discontinued medicines, newest date first. `q` is already 2+ letters or undefined. */
+export function useDiscontinuedItems(q: string | undefined, page: number) {
+  return useQuery({
+    queryKey: keys.catalog.discontinued(q, page),
+    queryFn: () => api.get("/api/v1/items/discontinued", { query: { q, page, size: DISCONTINUED_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Active medicines matching `q` (2+ letters) for the pickers in the Discontinue dialog; nothing is asked until there is a search. */
+export function useItemPicker(q: string | undefined) {
+  return useQuery({
+    queryKey: keys.catalog.list({ q, status: "ACTIVE", picker: "discontinue" }, 0),
+    queryFn: () => api.get("/api/v1/items", { query: { q, status: "ACTIVE", page: 0, size: ITEM_PAGE_SIZE } }),
+    enabled: Boolean(q),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A medicine's discontinuation changes the list, the medicine list's badge and the details page, so catalog reloads. */
+function useDiscontinuationInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all });
+}
+
+/** After a 409 the list reloads too, so the next try carries the current version. */
+function useConflictReload() {
+  const reload = useDiscontinuationInvalidation();
+  return (e: unknown) => {
+    if (isVersionConflict(e)) void reload();
+  };
+}
+
+/** Marks a medicine discontinued, or changes the date, reason or replacement, under the medicine's version. */
+export function useMarkDiscontinued() {
+  const done = useDiscontinuationInvalidation();
+  const onError = useConflictReload();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: DiscontinueRequest; version: number }) =>
+      api.put("/api/v1/items/{id}/discontinuation", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+    onError,
+  });
+}
+
+/** Puts a discontinued medicine back in use (clears the date, reason and replacement). */
+export function useResumeItem() {
+  const done = useDiscontinuationInvalidation();
+  const onError = useConflictReload();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) => api.post("/api/v1/items/{id}/resume", { params: { id }, ifMatch: version }),
+    onSuccess: done,
+    onError,
   });
 }
