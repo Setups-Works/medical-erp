@@ -37,6 +37,8 @@ tags:
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: Headline purchase numbers for the purchase dashboard.
+  name: Purchase dashboard
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
@@ -2015,6 +2017,29 @@ paths:
       summary: Inventory dashboard tiles
       tags:
       - Inventory dashboard
+  /api/v1/dashboard/purchase:
+    get:
+      description: "Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES.\
+        \ While purchase orders, goods received notes and supplier payments don't\
+        \ exist each tile has status NOT_AVAILABLE, a null value and a reason; value\
+        \ is a decimal string once a tile is real, never a number."
+      operationId: getPurchaseDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseDashboard"
+          description: The dashboard tiles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase dashboard tiles
+      tags:
+      - Purchase dashboard
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -8524,6 +8549,13 @@ components:
         type:
           type: string
           format: uri
+    PurchaseDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseTile"
     PurchaseInvoiceRow:
       type: object
       properties:
@@ -8659,6 +8691,17 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    PurchaseTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
           type: string
     Readiness:
       type: object

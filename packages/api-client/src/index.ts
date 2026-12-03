@@ -129,6 +129,8 @@ export type Customer = S["CustomerSummary"];
 export type CustomerDetail = S["CustomerDetail"];
 export type InventoryDashboard = S["InventoryDashboard"];
 export type InventoryTile = S["InventoryTile"];
+export type PurchaseDashboard = S["PurchaseDashboard"];
+export type PurchaseTile = S["PurchaseTile"];
 export type CustomerPage = S["CustomerPage"];
 
 export type InvitationView = S["InvitationPreview"];

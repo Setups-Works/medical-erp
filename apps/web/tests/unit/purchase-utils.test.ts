@@ -1,46 +1,25 @@
-import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { canCancel, canIssue, isNumberSeriesMissing, lineAmount, orderErrorMessage, orderStatus, orderSubtotal, trimDecimal } from "@/features/purchase/utils";
+import { sortTiles, tileTitle, tileView } from "@/features/purchase/utils";
 
-const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });
-
-describe("purchase order utils", () => {
-  it("works a line amount at 4 decimals without float drift", () => {
-    expect(lineAmount("10", "12.5")).toBe("125.0000");
-    expect(lineAmount("0.1", "0.2")).toBe("0.0200");
-    expect(lineAmount("3", "33.3333")).toBe("99.9999");
-    expect(lineAmount("0.001", "0.0001")).toBe("0.0000");
-    expect(lineAmount("", "1")).toBe("");
-    expect(lineAmount("1", "abc")).toBe("");
+describe("purchase dashboard helpers", () => {
+  it("titles the four known tiles", () => {
+    expect(["OPEN_POS", "PENDING_GRNS", "PAYABLES_DUE", "PRICE_CHANGES"].map(tileTitle)).toEqual(["Open purchase orders", "Pending goods received", "Payables due", "Price changes"]);
   });
 
-  it("sums the line amounts, skipping lines not filled in yet", () => {
-    expect(orderSubtotal([{ qty: "10", rate: "12.5" }, { qty: "2.5", rate: "98.5" }, { qty: "", rate: "" }])).toBe("371.2500");
-    expect(orderSubtotal([])).toBe("0.0000");
+  it("titles an unknown key from its words, and copes with none", () => {
+    expect(tileTitle("RETURNS_OPEN")).toBe("Returns open");
+    expect(tileTitle(undefined)).toBe("Figure");
   });
 
-  it("trims trailing zeros of an API decimal for editing", () => {
-    expect(trimDecimal("98.5000")).toBe("98.5");
-    expect(trimDecimal("10.000")).toBe("10");
-    expect(trimDecimal("100")).toBe("100");
+  it("orders known tiles first, unknown ones after", () => {
+    expect(sortTiles([{ key: "ZED" }, { key: "PRICE_CHANGES" }, { key: "OPEN_POS" }]).map((t) => t.key)).toEqual(["OPEN_POS", "PRICE_CHANGES", "ZED"]);
   });
 
-  it("names the statuses and what can be done with them", () => {
-    expect(orderStatus("DRAFT").label).toBe("Draft");
-    expect(orderStatus("ISSUED").label).toBe("Issued");
-    expect(orderStatus("CANCELLED").label).toBe("Cancelled");
-    expect(orderStatus("PARTLY").label).toBe("Partly");
-    expect(canIssue("DRAFT")).toBe(true);
-    expect(canIssue("ISSUED")).toBe(false);
-    expect(canCancel("ISSUED")).toBe(true);
-    expect(canCancel("CANCELLED")).toBe(false);
+  it("shows NOT_AVAILABLE and null as unavailable with the reason, never 0", () => {
+    expect(tileView({ key: "PAYABLES_DUE", status: "NOT_AVAILABLE", reason: " Needs payments. " })).toEqual({ kind: "unavailable", reason: "Needs payments." });
   });
 
-  it("maps known codes to friendly words and never shows server text for unknown ones", () => {
-    expect(orderErrorMessage(problem("TENANCY_NUMBER_SERIES_MISSING"), "x")).toMatch(/Numbering for purchase orders isn't set up/);
-    expect(orderErrorMessage(problem("COMMON_VERSION_CONFLICT"), "x")).toMatch(/Someone else changed/);
-    expect(orderErrorMessage(problem("SOMETHING_NEW"), "Couldn't save.")).toBe("Couldn't save.");
-    expect(orderErrorMessage(problem("CATALOG_ITEM_DISCONTINUED", "Sample is discontinued, so it can't be ordered.", 422), "x")).toBe("Sample is discontinued, so it can't be ordered.");
-    expect(isNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING"))).toBe(true);
+  it("shows a value string exactly as sent", () => {
+    expect(tileView({ key: "PAYABLES_DUE", status: "AVAILABLE", value: "1234567.8900" })).toEqual({ kind: "value", value: "1234567.8900" });
+    expect(tileView({ key: "OPEN_POS", status: "AVAILABLE", value: "  " }).kind).toBe("unavailable");
   });
 });

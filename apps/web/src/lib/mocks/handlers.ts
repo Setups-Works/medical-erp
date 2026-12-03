@@ -1532,6 +1532,30 @@ const inventoryDashboardHandlers = [
     }),
   ),
 ];
+// ---- purchase dashboard (PUR-12): every tile NOT_AVAILABLE with no value until the purchase tables exist (reasons copied from the backend)
+const purchaseDashboardHandlers = [
+  http.get(
+    `${API}/dashboard/purchase`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("purchase.dashboard.view")) return denied();
+      // E2E only: sessionStorage "meno.mock.purchase" = "error" makes the dashboard fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.purchase") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      return HttpResponse.json({
+        tiles: [
+          tile("OPEN_POS", "Needs purchase orders (not built yet)."),
+          tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
+          tile("PAYABLES_DUE", "Needs purchase invoices and supplier payments (not built yet)."),
+          tile("PRICE_CHANGES", "Needs purchase invoices with item rates (not built yet)."),
+        ],
+      });
+    }),
+  ),
+];
 const supplierHandlers = [
   http.get(
     `${API}/suppliers`,
@@ -3001,6 +3025,7 @@ export const builtHandlers = [
   ...purchaseOrderHandlers,
   ...customerHandlers,
   ...inventoryDashboardHandlers,
+  ...purchaseDashboardHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
