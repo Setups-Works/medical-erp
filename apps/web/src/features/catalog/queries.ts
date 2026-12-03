@@ -24,6 +24,9 @@ export function useItems(filter: ItemFilter, page: number) {
   });
 }
 
+/** Downloads the filtered list as a CSV with the signed-in session (a plain link would carry no token). Nothing is cached. */
+export const useExportItems = () => useMutation({ mutationFn: (filter: ItemFilter) => api.download("/api/v1/items/export", { query: filter }) });
+
 // ---------------------------------------------------------------- one medicine (Edit medicine, CAT-01)
 
 /** One medicine with its version (sent back as If-Match when saving). */
