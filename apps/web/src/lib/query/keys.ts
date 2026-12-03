@@ -90,6 +90,13 @@ export const keys = {
     customer: (id: string) => ["party", "customer", id] as const,
   },
 
+  // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh
+  reports: {
+    all: ["reports"] as const,
+    supplierPurchases: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "invoices", filter, page] as const,
+    supplierPurchaseItems: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "items", filter, page] as const,
+  },
+
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,

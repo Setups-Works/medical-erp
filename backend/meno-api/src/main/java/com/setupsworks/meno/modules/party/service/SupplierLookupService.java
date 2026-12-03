@@ -1,0 +1,28 @@
+package com.setupsworks.meno.modules.party.service;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.party.api.SupplierLookup;
+import com.setupsworks.meno.modules.party.repository.SupplierQueries;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** {@link SupplierLookup} over the supplier read queries. No permission check: the caller's module does that. */
+@Service
+class SupplierLookupService implements SupplierLookup {
+
+    private final SupplierQueries queries;
+
+    SupplierLookupService(SupplierQueries queries) {
+        this.queries = queries;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<SupplierRef> find(UUID tenantId, UUID id) {
+        return queries.findById(tenantId, id).map(d -> new SupplierRef(d.row().id(), d.row().code(), d.row().name(),
+                d.row().gstin(), d.row().active()));
+    }
+}

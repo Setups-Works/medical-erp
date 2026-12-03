@@ -79,6 +79,8 @@ tags:
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
+- description: Purchases from one supplier, by invoice and by item.
+  name: Purchase register
 paths:
   /api/v1/admin/permissions:
     get:
@@ -3379,6 +3381,149 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/reports/purchase/suppliers/{supplierId}/invoices:
+    get:
+      description: "Newest invoice date first. from / to are inclusive dates on the\
+        \ invoice date. status (POSTED or REVERSED) is omitted for both; drafts never\
+        \ show. summary counts posted invoices in the date range only."
+      operationId: invoices
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: The supplier, the summary and one page of invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_STATUS_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: A supplier's purchase invoices (page envelope + totals)
+      tags:
+      - Purchase register
+  /api/v1/reports/purchase/suppliers/{supplierId}/items:
+    get:
+      description: "Posted invoices only, biggest taxable value first."
+      operationId: items_1
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: The supplier and one page of items
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: "REPORTING_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: "What was bought from a supplier, item by item (page envelope)"
+      tags:
+      - Purchase register
   /api/v1/salts:
     get:
       description: q finds names containing it (names starting with it first); active
@@ -6701,6 +6846,133 @@ components:
           type: string
         label:
           type: string
+    PurchaseInvoiceRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseItemRow:
+      type: object
+      properties:
+        freeQty:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        qty:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PurchaseSummary:
+      type: object
+      properties:
+        discount:
+          type: string
+        grandTotal:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseSupplier:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseInvoiceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PurchaseSummary"
+        supplier:
+          $ref: "#/components/schemas/PurchaseSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SupplierItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItemRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/PurchaseSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     SupplierDetail:
       type: object
       properties:
