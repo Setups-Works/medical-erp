@@ -47,6 +47,20 @@ public class AuditLogStore {
                 .addValue("at", Timestamp.from(r.at())));
     }
 
+    /** One round trip for many entries (a bulk change writes one per medicine). */
+    public void insertAll(List<Row> rows) {
+        jdbc.batchUpdate("""
+                insert into audit_log (id, tenant_id, user_id, action, entity_type, entity_id, summary, before, after,
+                                       ip, at)
+                values (:id, :tenantId, :userId, :action, :entityType, :entityId, :summary, cast(:before as jsonb),
+                        cast(:after as jsonb), :ip, :at)""", rows.stream().map(r -> new MapSqlParameterSource()
+                .addValue("id", r.id()).addValue("tenantId", r.tenantId()).addValue("userId", r.userId())
+                .addValue("action", r.action()).addValue("entityType", r.entityType())
+                .addValue("entityId", r.entityId()).addValue("summary", r.summary())
+                .addValue("before", r.before()).addValue("after", r.after()).addValue("ip", r.ip())
+                .addValue("at", Timestamp.from(r.at()))).toArray(MapSqlParameterSource[]::new));
+    }
+
     public long count(Filter f) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         Long n = jdbc.queryForObject("select count(*) from audit_log where " + where(f, params), params, Long.class);

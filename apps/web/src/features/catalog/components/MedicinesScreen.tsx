@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ItemSummary } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, FilterBar, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, Field, FilterBar, Icon, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@meno/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ITEM_PAGE_SIZE, useItemOptions, useItems, type ItemFilter } from "../queries";
-import { ANY, MIN_SEARCH, NO_SCHEDULE, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
+import { ANY, EXPORT_HREF, MERGE_HREF, MIN_SEARCH, filterChoices, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Picked = { manufacturerId: string; dosageForm: string; schedule: string; status: Status };
@@ -75,13 +75,7 @@ export function MedicinesScreen() {
     );
   }
 
-  const manufacturers = [{ value: ANY, label: "All" }, ...(options.data?.manufacturers ?? []).map((m) => ({ value: m.id ?? "", label: m.name ?? "" }))];
-  const forms = [{ value: ANY, label: "All" }, ...(options.data?.dosageForms ?? []).map((f) => ({ value: f, label: f }))];
-  const schedules = [
-    { value: ANY, label: "All" },
-    ...(options.data?.schedules ?? []).map((s) => ({ value: s.code ?? "", label: s.label ?? "" })),
-    { value: NO_SCHEDULE, label: "Not set yet" },
-  ];
+  const { manufacturers, forms, schedules } = filterChoices(options.data);
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   return (
@@ -89,6 +83,22 @@ export function MedicinesScreen() {
       eyebrow="Masters"
       title="Medicines"
       description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule."
+      actions={
+        <>
+          {permissions.has("catalog.item.view") && <Link href="/masters/items/discontinued/" data-testid="discontinued-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Discontinued</Link>}
+          {permissions.has("catalog.item.merge") ? (
+          <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+            Merge duplicates
+          </Link>
+          ) : null}
+          {permissions.has("catalog.item.export") ? (
+          <Link href={EXPORT_HREF} data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+            <Icon name="download" />
+            Export
+          </Link>
+          ) : null}
+        </>
+      }
       toolbar={
         <>
           <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, salt or code" label="Search medicines" data-testid="item-search" className="sm:w-[380px]" />
@@ -168,6 +178,11 @@ function ItemList({ items, loading, filtered }: { items: ItemSummary[]; loading:
                     <span className="truncate text-[13.5px] font-medium text-ink">{item.name}</span>
                   )}
                   {!item.active && <Badge tint="slate">Inactive</Badge>}
+                  {item.discontinued && (
+                    <span data-testid="item-discontinued-badge">
+                      <Badge tint="amber">Discontinued</Badge>
+                    </span>
+                  )}
                   {item.code && <span className="shrink-0 font-mono text-[12px] text-ink-4">{item.code}</span>}
                 </span>
                 {item.composition && <span className="block truncate text-[12.5px] text-ink-3">{item.composition}</span>}

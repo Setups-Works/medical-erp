@@ -3,6 +3,7 @@ package com.setupsworks.meno.modules.catalog.repository;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,8 +28,20 @@ public class ItemStore {
             String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active) {
     }
 
-    public record Detail(UUID id, Values values, String manufacturerName, String source, Instant createdAt,
-            Instant updatedAt, long version) {
+    /** The discontinued flag (CAT-28): the date, the reason and the replacement (id and name), if one was chosen. */
+    public record Discontinuation(LocalDate at, String reason, UUID replacementId, String replacementName) {
+    }
+
+    /**
+     * {@code discontinuation} is null while the medicine is not discontinued; {@code mergedIntoId} / {@code mergedIntoName} /
+     * {@code mergedAt} are set once the item was merged away.
+     */
+    public record Detail(UUID id, Values values, String manufacturerName, String source, Discontinuation discontinuation,
+            Instant createdAt, Instant updatedAt, long version, UUID mergedIntoId, String mergedIntoName, Instant mergedAt) {
+    }
+
+    /** A possible replacement, as the rule needs to see it. */
+    public record Candidate(UUID id, String name, boolean active, boolean discontinued) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -43,8 +56,11 @@ public class ItemStore {
                 select i.id, i.code, i.name, i.print_name, i.brand, i.generic_name, i.composition, i.manufacturer_id,
                        m.name as manufacturer_name, i.dosage_form, i.pack_type, i.pack_quantity, i.pack_label,
                        i.schedule, i.rx_required, i.hsn_code, i.is_active, i.source, i.created_at, i.updated_at,
-                       i.version
+                       i.version, i.discontinued_at, i.discontinued_reason, i.replacement_item_id,
+                       r.name as replacement_name, i.merged_into_id, s.name as merged_into_name, i.merged_at
                   from item i left join manufacturer m on m.id = i.manufacturer_id
+                               left join item r on r.id = i.replacement_item_id and r.tenant_id = i.tenant_id
+                               left join item s on s.id = i.merged_into_id and s.tenant_id = i.tenant_id
                  where i.tenant_id = :tenantId and i.id = :id""" + (forUpdate ? " for update of i" : "");
         List<Detail> rows = jdbc.query(sql, new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
                 (rs, n) -> new Detail(rs.getObject("id", UUID.class),
@@ -56,8 +72,15 @@ public class ItemStore {
                                 (Boolean) rs.getObject("rx_required"), rs.getString("hsn_code"),
                                 rs.getBoolean("is_active")),
                         rs.getString("manufacturer_name"), rs.getString("source"),
+                        rs.getObject("discontinued_at", LocalDate.class) == null ? null
+                                : new Discontinuation(rs.getObject("discontinued_at", LocalDate.class),
+                                        rs.getString("discontinued_reason"),
+                                        rs.getObject("replacement_item_id", UUID.class),
+                                        rs.getString("replacement_name")),
                         rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(),
-                        rs.getLong("version")));
+                        rs.getLong("version"), rs.getObject("merged_into_id", UUID.class),
+                        rs.getString("merged_into_name"),
+                        rs.getTimestamp("merged_at") == null ? null : rs.getTimestamp("merged_at").toInstant()));
         return rows.stream().findFirst();
     }
 
@@ -88,6 +111,25 @@ public class ItemStore {
                         .addValue("packQuantity", v.packQuantity()).addValue("packLabel", v.packLabel())
                         .addValue("schedule", v.schedule()).addValue("rxRequired", v.rxRequired())
                         .addValue("hsnCode", v.hsnCode()).addValue("active", v.active())
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** Makes the item inactive and points it at the survivor; the caller locked the row and checked the version. */
+    public void markMerged(UUID tenantId, UUID id, UUID keepId, UUID userId, Instant now) {
+        jdbc.update("""
+                update item set is_active = false, merged_into_id = :keepId, merged_at = :now, merged_by = :userId,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("keepId", keepId)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** New version for the survivor of a merge, so a stale read of it can't be saved over the merge. */
+    public void touch(UUID tenantId, UUID id, UUID userId, Instant now) {
+        jdbc.update("""
+                update item set updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 
@@ -179,5 +221,47 @@ public class ItemStore {
                 new MapSqlParameterSource("tenantId", tenantId).addValue("name", name),
                 (rs, n) -> new ManufacturerRef(rs.getObject("id", UUID.class), rs.getString("name"),
                         rs.getBoolean("is_active"))).stream().findFirst();
+    }
+
+    /** A medicine of this tenant as a replacement candidate; empty for an unknown id or another tenant's. */
+    public Optional<Candidate> candidate(UUID tenantId, UUID id) {
+        return jdbc.query("""
+                select id, name, is_active, discontinued_at is not null as discontinued from item
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
+                (rs, n) -> new Candidate(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getBoolean("is_active"), rs.getBoolean("discontinued"))).stream().findFirst();
+    }
+
+    /** Sets (or changes) the flag and bumps the version; the caller has locked the row and checked the version. */
+    public void setDiscontinuation(UUID tenantId, UUID id, LocalDate at, String reason, UUID replacementId,
+            UUID userId, Instant now) {
+        jdbc.update("""
+                update item set discontinued_at = :at, discontinued_reason = :reason,
+                       replacement_item_id = :replacementId, updated_at = :now, updated_by = :userId,
+                       version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("at", at)
+                        .addValue("reason", reason).addValue("replacementId", replacementId)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** Clears the flag ("back in use") and bumps the version. */
+    public void clearDiscontinuation(UUID tenantId, UUID id, UUID userId, Instant now) {
+        jdbc.update("""
+                update item set discontinued_at = null, discontinued_reason = null, replacement_item_id = null,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** True when the tenant's medicine exists and is flagged discontinued (the facade's answer). */
+    public boolean isDiscontinued(UUID tenantId, UUID id) {
+        Boolean flagged = jdbc.queryForObject("""
+                select exists (select 1 from item where tenant_id = :tenantId and id = :id
+                                                    and discontinued_at is not null)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id), Boolean.class);
+        return Boolean.TRUE.equals(flagged);
     }
 }

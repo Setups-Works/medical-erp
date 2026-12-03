@@ -113,6 +113,12 @@ meno:
     max-inline-bytes: ${MENO_FILES_MAX_INLINE_BYTES:5242880}
     # What an uploaded xlsx may inflate to when it is checked (stops zip bombs).
     max-inflated-bytes: ${MENO_FILES_MAX_INFLATED_BYTES:52428800}
+  catalog:
+    # Medicine export (CAT-18). ⚠ Starting values, Prakalya to confirm. More rows than max-rows is refused (422
+    # CATALOG_EXPORT_TOO_LARGE: narrow the filters); the file is read from the database batch-size rows at a time.
+    export:
+      max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
+      batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
   imports:
     # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
     max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}

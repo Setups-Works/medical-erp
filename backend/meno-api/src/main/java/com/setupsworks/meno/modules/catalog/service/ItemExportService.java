@@ -1,0 +1,177 @@
+package com.setupsworks.meno.modules.catalog.service;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.time.Clock;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.catalog.domain.MedicineCsv;
+import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
+import com.setupsworks.meno.modules.catalog.service.ItemListService.StatusFilter;
+import com.setupsworks.meno.modules.imports.api.ImportColumn;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * The Medicine export (/masters/items/export, CAT-18): the medicines the Medicine list would show for the same
+ * filters, as a CSV file with the same columns as the Medicine import ({@link ItemImportHandler#columns()} is the one
+ * place the column set is defined, so a file downloaded here can be fixed and imported again).
+ *
+ * <p>Builder's choices, Prakalya to confirm: the header row uses the import's column labels (the import also accepts
+ * them); every column is a medicine field, so there is no "active" column (the import has none: the status filter
+ * decides what is in the file, and an import always creates active medicines); a file holds at most
+ * {@link ItemExportProperties#maxRows()} medicines.
+ *
+ * <p>The file is written while the rows are read, {@code batchSize} at a time, in the request's own thread (so the
+ * tenant stays set). The count, the size check and the audit entry are one short transaction that ends before the
+ * first byte is sent, so a slow download never holds a database transaction open, and the entry survives a download
+ * the person cancels. Needs {@code catalog.item.export}.
+ */
+@Service
+public class ItemExportService {
+
+    public static final String EXPORT = "catalog.item.export";
+    public static final String CONTENT_TYPE = "text/csv;charset=UTF-8";
+    /** The date in the file name is the pharmacy's local day; India only for now (no tenant time zone setting yet). */
+    private static final ZoneId LOCAL_DAY = ZoneId.of("Asia/Kolkata");
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    /** The list's filters (the same query-string values as {@code GET /api/v1/items}). */
+    public record Request(String q, UUID manufacturerId, String dosageForm, String schedule, StatusFilter status) {
+    }
+
+    /** Where the file goes. Called once, after every check has passed, so the caller can set its headers then. */
+    @FunctionalInterface
+    public interface Sink {
+        OutputStream open(String filename, String contentType) throws IOException;
+    }
+
+    private final ItemQueries queries;
+    private final ItemListService list;
+    private final ItemImportHandler columns;
+    private final ItemExportProperties properties;
+    private final PermissionChecker permissions;
+    private final AuditRecorder audit;
+    private final Clock clock;
+    private final TransactionTemplate tx;
+
+    ItemExportService(ItemQueries queries, ItemListService list, ItemImportHandler columns,
+            ItemExportProperties properties, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            PlatformTransactionManager transactionManager) {
+        this.queries = queries;
+        this.list = list;
+        this.columns = columns;
+        this.properties = properties;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.clock = clock;
+        this.tx = new TransactionTemplate(transactionManager);
+    }
+
+    /** Writes the file to the sink and returns how many medicines it holds. */
+    public long export(Request request, Sink sink) {
+        permissions.require(EXPORT);
+        UUID tenantId = TenantContext.requireTenantId();
+        ItemQueries.Filter filter = list.filter(tenantId, request.q(), request.manufacturerId(),
+                request.dosageForm(), request.schedule(), request.status());
+
+        long total = tx.execute(status -> {
+            long n = queries.count(filter);
+            if (n > properties.maxRows()) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_EXPORT_TOO_LARGE",
+                        "That is more than " + properties.maxRows() + " medicines (" + n
+                                + "). Narrow the filters (manufacturer, dosage form, schedule or search) and try again.");
+            }
+            // Reads aren't audited, but this hands the whole master out of the system: say who took it and with what.
+            audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.ITEM, null,
+                    "Downloaded the medicine list (" + n + " medicines)").after(auditedFilters(request, n)));
+            return n;
+        });
+
+        List<ImportColumn> cols = columns.columns();
+        List<String[]> schedules = queries.schedules();
+        String filename = "medicines-" + STAMP.format(clock.instant().atZone(LOCAL_DAY)) + ".csv";
+        try (OutputStream out = sink.open(filename, CONTENT_TYPE);
+                MedicineCsv csv = new MedicineCsv(out, cols.stream().map(ImportColumn::label).toList())) {
+            int offset = 0;
+            long written = 0;
+            while (written < total) {
+                // A limit past the count taken above stops the file growing if rows are added while it is written.
+                int size = (int) Math.min(properties.batchSize(), total - written);
+                List<ItemQueries.Row> rows = queries.exportBatch(filter, offset, size);
+                if (rows.isEmpty()) {
+                    break;
+                }
+                for (ItemQueries.Row row : rows) {
+                    csv.row(cells(cols, row));
+                }
+                offset += rows.size();
+                written += rows.size();
+            }
+            return written;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static Map<String, Object> auditedFilters(Request r, long rows) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("rows", rows);
+        putIfSet(m, "search", r.q());
+        putIfSet(m, "manufacturerId", r.manufacturerId());
+        putIfSet(m, "dosageForm", r.dosageForm());
+        putIfSet(m, "schedule", r.schedule());
+        m.put("status", r.status().name());
+        return m;
+    }
+
+    private static void putIfSet(Map<String, Object> m, String key, Object value) {
+        if (value != null && !value.toString().isBlank()) {
+            m.put(key, value);
+        }
+    }
+
+    /** One value per import column, by the column's key, in the column order. */
+    private static List<String> cells(List<ImportColumn> cols, ItemQueries.Row r) {
+        List<String> cells = new ArrayList<>(cols.size());
+        for (ImportColumn c : cols) {
+            cells.add(switch (c.key()) {
+                case "name" -> r.name();
+                case "code" -> r.code();
+                case "printName" -> r.printName();
+                case "brand" -> r.brand();
+                case "genericName" -> r.genericName();
+                case "composition" -> r.composition();
+                case "manufacturerName" -> r.manufacturerName();
+                case "dosageForm" -> r.dosageForm();
+                case "packType" -> r.packType();
+                case "packQuantity" -> r.packQuantity() == null ? null
+                        : r.packQuantity().stripTrailingZeros().toPlainString();
+                case "packLabel" -> r.packLabel();
+                case "schedule" -> r.schedule();
+                case "rxRequired" -> r.rxRequired() == null ? null : r.rxRequired() ? "Yes" : "No";
+                case "hsnCode" -> r.hsnCode();
+                // A column added to the import must be added here too: fail loudly, never write a wrong file.
+                default -> throw new IllegalStateException("The medicine export has no value for column " + c.key());
+            });
+        }
+        return cells;
+    }
+}
