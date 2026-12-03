@@ -3,7 +3,7 @@
 **Owner:** Kamesh · **QA:** Ashok · **Phase:** P3 · **Features:** PUR-01…11
 
 ## Built so far (03-12-2026, Supplier transactions, Hub BE #1092)
-- Schema only for reading: `purchase_invoice` + `purchase_line` (V202612031000, see DATA_MODEL.md). **Nothing writes them yet**: entry, posting, batches, stock movements, GRN and import come with PUR-01…11 (Kamesh). The write side must keep the CHECKs (`posted_at` null exactly while DRAFT) and never edit a posted row (reverse it).
+- Schema only for reading: `purchase_invoice` + `purchase_line` (V202612031200, see DATA_MODEL.md). **Nothing writes them yet**: entry, posting, batches, stock movements, GRN and import come with PUR-01…11 (Kamesh). The write side must keep the CHECKs (`posted_at` null exactly while DRAFT) and never edit a posted row (reverse it).
 - `purchase.api.PurchaseHistory` (read-only facade: `totals`, `invoices`, `items` + counts for one supplier; drafts never show, reversed are listed but not counted in totals or items) over `PurchaseQueries` (JDBC). Used by `reporting`. Module has no allowed dependencies yet.
 
 ## Built so far (03-12-2026, Supplier price list, PTY-11, Hub BE #1094)
