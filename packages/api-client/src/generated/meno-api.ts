@@ -2058,6 +2058,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/suppliers/{supplierId}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A supplier's price list (page envelope)
+         * @description Medicines that have an agreed rate with the supplier or were bought from it (posted purchases), by name. q searches name and code (2+ characters). Rates are decimal text.
+         */
+        get: operations["listPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/prices/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the agreed rate of a medicine for a supplier
+         * @description Creates the rate, or changes it when one exists (then If-Match = its version is required). Rate above 0 with up to 4 decimals, as text. Saving the same rate keeps the version.
+         */
+        put: operations["setAgreedRate"];
+        post?: never;
+        /**
+         * Remove the agreed rate of a medicine for a supplier
+         * @description If-Match = its version.
+         */
+        delete: operations["removeAgreedRate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tax-rates": {
         parameters: {
             query?: never;
@@ -2232,6 +2276,9 @@ export interface components {
             line1?: string;
             line2?: string;
             pin?: string;
+        };
+        AgreedRateRequest: {
+            agreedRate: string;
         };
         AuditChoice: {
             code?: string;
@@ -3288,6 +3335,13 @@ export interface components {
             entity: string;
             filter?: components["schemas"]["FilterRequest"];
         };
+        PriceSupplier: {
+            active?: boolean;
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         ProblemDetail: {
             detail?: string;
             /** Format: uri */
@@ -3731,6 +3785,33 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SupplierPrice: {
+            agreedRate?: string;
+            /** Format: date-time */
+            agreedUpdatedAt?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastDate?: string;
+            lastDocNo?: string;
+            lastRate?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SupplierPricePage: {
+            items?: components["schemas"]["SupplierPrice"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            supplier?: components["schemas"]["PriceSupplier"];
             /** Format: int64 */
             totalItems?: number;
             /** Format: int32 */
@@ -9310,6 +9391,193 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SupplierDetail"];
                 };
+            };
+        };
+    };
+    listPrices: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The supplier and one page of prices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPricePage"];
+                };
+            };
+            /** @description PURCHASE_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPricePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPricePage"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPricePage"];
+                };
+            };
+        };
+    };
+    setAgreedRate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                supplierId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgreedRateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+            /** @description PURCHASE_RATE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND, PURCHASE_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+            /** @description PURCHASE_ITEM_INACTIVE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (a rate exists and no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierPrice"];
+                };
+            };
+        };
+    };
+    removeAgreedRate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                supplierId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND, PURCHASE_PRICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

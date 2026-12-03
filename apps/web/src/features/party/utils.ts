@@ -34,3 +34,6 @@ export function partyTypeLabel(type: string): string {
 
 /** Where to open a supplier's purchase history (same static-export reason as the details page). */
 export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchases/?id=${encodeURIComponent(id)}`;
+
+/** Where to open a supplier's price list (same static-export reason as the details page). */
+export const supplierPricesHref = (id: string) => `/masters/suppliers/prices/?id=${encodeURIComponent(id)}`;

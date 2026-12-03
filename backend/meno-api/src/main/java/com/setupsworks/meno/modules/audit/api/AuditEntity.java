@@ -30,7 +30,8 @@ public enum AuditEntity {
     HSN_TAX("HSN rate"),
     FILE("File"),
     IMPORT_JOB("Data import"),
-    BULK_UPDATE_JOB("Bulk update");
+    BULK_UPDATE_JOB("Bulk update"),
+    SUPPLIER_PRICE("Supplier price");
 
     private final String label;
 

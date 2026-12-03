@@ -291,3 +291,5 @@ CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG
 3. Never hard-delete items with stock or history — deactivate.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+- `CatalogFacade.findItem(id)` (03-12-2026, for the supplier price list): the tenant's medicine as `ItemRef(id, name, active, discontinued)`, empty for an unknown id or another tenant's. No permission check: the caller checks its own.

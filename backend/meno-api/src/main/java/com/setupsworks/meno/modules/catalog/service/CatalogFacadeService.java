@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.catalog.service;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
@@ -26,5 +27,11 @@ class CatalogFacadeService implements CatalogFacade {
     @Override
     public boolean isDiscontinued(UUID itemId) {
         return store.isDiscontinued(TenantContext.requireTenantId(), itemId);
+    }
+
+    @Override
+    public Optional<ItemRef> findItem(UUID itemId) {
+        return store.candidate(TenantContext.requireTenantId(), itemId)
+                .map(c -> new ItemRef(c.id(), c.name(), c.active(), c.discontinued()));
     }
 }

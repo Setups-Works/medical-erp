@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.catalog.api;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -17,4 +18,11 @@ public interface CatalogFacade {
      * is not defined yet (Prakalya to confirm).
      */
     boolean isDiscontinued(UUID itemId);
+
+    /** The signed-in tenant's medicine, or empty for an unknown id or another tenant's. */
+    Optional<ItemRef> findItem(UUID itemId);
+
+    /** The little other modules need to point at a medicine. */
+    record ItemRef(UUID id, String name, boolean active, boolean discontinued) {
+    }
 }

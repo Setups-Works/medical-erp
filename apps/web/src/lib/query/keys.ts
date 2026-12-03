@@ -104,6 +104,12 @@ export const keys = {
     supplierPurchaseItems: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "items", filter, page] as const,
   },
 
+  // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
+  purchase: {
+    supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
+    supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,
+  },
+
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,
