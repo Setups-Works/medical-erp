@@ -1596,6 +1596,78 @@ const purchaseHandlers = [
     }),
   ),
 ];
+// ---- supplier price list (PTY-11): synthetic agreed rates and last purchase rates for the first supplier; edits live in memory
+type MockPrice = { rate: string; version: number };
+const MOCK_PRICE_SUPPLIER = "00000000-0000-4000-8000-000000000a01";
+const MOCK_LAST_RATES: Record<string, { lastRate: string; lastDate: string; lastDocNo: string }> = {
+  "00000000-0000-7000-8000-000000000001": { lastRate: "12.5000", lastDate: "2026-05-20", lastDocNo: "PI/26-27/000002" },
+  "00000000-0000-7000-8000-000000000003": { lastRate: "97.0000", lastDate: "2026-04-10", lastDocNo: "PI/26-27/000001" },
+};
+let priceState: Record<string, MockPrice> | null = null;
+const mockPrices = () => (priceState ??= { "00000000-0000-7000-8000-000000000003": { rate: "98.5000", version: 0 } });
+const priceRow = (itemId: string) => {
+  const item = mockItems().find((i) => i.id === itemId)!;
+  const agreed = mockPrices()[itemId];
+  return { itemId, itemCode: item.code, itemName: item.name, agreedRate: agreed?.rate, version: agreed?.version, agreedUpdatedAt: agreed ? "2026-12-01T10:00:00Z" : undefined, ...MOCK_LAST_RATES[itemId] };
+};
+const RATE_SHAPE = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/;
+const supplierPriceHandlers = [
+  http.get(
+    `${API}/suppliers/:id/prices`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.supplierprice.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const ids = id === MOCK_PRICE_SUPPLIER ? [...new Set([...Object.keys(mockPrices()), ...Object.keys(MOCK_LAST_RATES)])] : [];
+      const rows = ids.map(priceRow).filter((r) => !q || `${r.itemName} ${r.itemCode ?? ""}`.toLowerCase().includes(q)).sort((a, b) => a.itemName.localeCompare(b.itemName));
+      return HttpResponse.json({ supplier: { id: supplier.id, code: supplier.code, name: supplier.name, active: supplier.active }, ...pageOf(rows, p) });
+    }),
+  ),
+  http.put(
+    `${API}/suppliers/:id/prices/:itemId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.supplierprice.manage")) return denied();
+      const id = String(params.id);
+      const itemId = String(params.itemId);
+      if (!MOCK_SUPPLIERS.some((m) => m.id === id)) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const text = String(((await request.json()) as { agreedRate?: string }).agreedRate ?? "");
+      if (!RATE_SHAPE.test(text) || !/[1-9]/.test(text)) return problem(400, "PURCHASE_RATE_INVALID", "Enter a rate above 0, with up to 4 decimals.");
+      const item = mockItems().find((i) => i.id === itemId);
+      if (!item) return problem(404, "PURCHASE_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const rate = text.includes(".") ? text.replace(/\.(\d+)$/, (_, f: string) => "." + f.padEnd(4, "0")) : `${text}.0000`;
+      const current = mockPrices()[itemId];
+      if (current) {
+        const ifMatch = request.headers.get("If-Match");
+        if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+        if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== current.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        if (current.rate !== rate) mockPrices()[itemId] = { rate, version: current.version + 1 };
+      } else {
+        mockPrices()[itemId] = { rate, version: 0 };
+      }
+      const saved = mockPrices()[itemId]!;
+      return HttpResponse.json(priceRow(itemId), { headers: { ETag: `"${saved.version}"` } });
+    }),
+  ),
+  http.delete(
+    `${API}/suppliers/:id/prices/:itemId`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.supplierprice.manage")) return denied();
+      const itemId = String(params.itemId);
+      const current = mockPrices()[itemId];
+      if (!current) return problem(404, "PURCHASE_PRICE_NOT_FOUND", "There is no agreed rate to remove.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== current.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      delete mockPrices()[itemId];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
 const unitHandlers = [
   http.get(
     `${API}/units`,
@@ -2684,6 +2756,7 @@ export const builtHandlers = [
   ...gstHandlers,
   ...supplierHandlers,
   ...purchaseHandlers,
+  ...supplierPriceHandlers,
   ...customerHandlers,
   ...inventoryDashboardHandlers,
   ...scheduleHandlers,

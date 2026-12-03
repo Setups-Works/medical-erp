@@ -115,6 +115,7 @@ export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
+export type SupplierPrice = S["SupplierPrice"];
 export type SupplierPage = S["SupplierPage"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];
