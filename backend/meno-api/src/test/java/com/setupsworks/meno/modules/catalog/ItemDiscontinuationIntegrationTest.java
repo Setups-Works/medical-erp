@@ -367,7 +367,7 @@ class ItemDiscontinuationIntegrationTest {
         // A well-formed flag is accepted.
         assertThat(TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
                 "update item set discontinued_at = current_date, discontinued_reason = 'Maker stopped', "
-                        + "replacement_item_id = '" + second + "' where id = ?", id))).isEqualTo(1);
+                        + "replacement_item_id = ? where id = ?", second, id))).isEqualTo(1);
     }
 
     @Test
