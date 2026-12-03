@@ -5,5 +5,7 @@ packages:
 # Install scripts allowed (native binaries, MSW worker). Everything else stays blocked.
 allowBuilds:
   '@tailwindcss/oxide': true
+  electron: true
+  electron-winstaller: false
   esbuild: true
   msw: true

@@ -1,0 +1,75 @@
+# Builds the MENO desktop installers (macOS .dmg/.zip, Windows .exe) from apps/desktop + the apps/web static build
+# and publishes them as a GitHub Release. The installed app auto-updates from that release (apps/desktop/src/updater).
+#   release:   git tag desktop-v0.2.0 && git push origin desktop-v0.2.0        (or: gh workflow run "Desktop release" -f version=0.2.0)
+#   try build: gh workflow run "Desktop release" -f version=0.0.0-test -f publish=false   (installers appear as run artifacts)
+# Signing: none yet. Add the secrets below to sign; macOS auto-update only works for a signed + notarised app.
+#   macOS: CSC_LINK, CSC_KEY_PASSWORD (Developer ID .p12), APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+#   Windows: WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD
+# Rollback: delete the release (or mark it pre-release) in GitHub; disable this workflow to stop builds.
+name: Desktop release
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v (e.g. 0.2.0)"
+        required: true
+      publish:
+        description: "Publish a GitHub Release (false = keep installers as run artifacts)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Web static build (real meno-api, no mocks)
+        run: pnpm --filter web build
+      - name: Compile desktop
+        run: pnpm --filter desktop build
+      - name: Package (and publish)
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          V="${VERSION#desktop-v}"; V="${V#v}"
+          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          MODE=never; [ "$PUBLISH" = "true" ] && MODE=always
+          npx electron-builder --publish "$MODE" -c.extraMetadata.version="$V"
+      - uses: actions/upload-artifact@v4
+        if: env.PUBLISH != 'true'
+        with:
+          name: meno-desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.exe

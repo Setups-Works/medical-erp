@@ -22,6 +22,20 @@ resources/icons/   App icons (generated from brand SVG)
 tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ashok)
 ```
 
+## What exists today (desktop shell, online only)
+
+- `src/main/index.ts`: single window; loads the `apps/web` static export through a private `meno://app` origin (not `file://`), so `/_next/...` assets, deep links and refresh work like under Nginx. CSP set on every response; `contextIsolation`, `sandbox`, no Node in the renderer; external links go to the system browser; permission requests denied.
+- `/api/*` on that origin is forwarded to meno-api (`src/main/config.ts`): `MENO_API_URL`, else `config.json` in the user-data folder (`{ "apiUrl": "https://…" }`), else `http://localhost:8080` (developers). The web build keeps `NEXT_PUBLIC_API_BASE_URL=""` (same origin). Never put secrets in the config.
+- `src/main/menu.ts`: native menu; **Go** is generated from the web sidebar table (`scripts/build.mjs` writes `dist/nav.json` from `apps/web/src/config/nav.generated.ts`), live screens only. Clicking sends `meno:navigate`; `apps/web/src/components/DesktopBridge.tsx` routes it inside the SPA.
+- `src/preload/index.ts`: `window.meno.app` and `window.meno.onNavigate` only.
+- `src/updater/index.ts`: auto-update from GitHub Releases (`electron-updater`, checks at start and every 4 h, "Restart now / Later"; Help → Check for updates). Active only in the installed app. **macOS applies updates only to a signed + notarised app**: until a Developer ID certificate is added (secrets in `.github/workflows/desktop-release.yml`) Mac users install the new DMG by hand.
+- Icon: `resources/icons/icon.svg` → `pnpm --filter desktop icons` regenerates `icon.png` / `icon.icns`.
+- Installers: `pnpm --filter desktop dist` (after `pnpm --filter web build`) → `apps/desktop/release/` (.dmg/.zip, Windows .exe). CI: `.github/workflows/desktop-release.yml`; release = `git tag desktop-vX.Y.Z && git push origin desktop-vX.Y.Z` or `gh workflow run "Desktop release" -f version=X.Y.Z`; add `-f publish=false` for a test build.
+- Auth pages (`AuthShell`) show a brand panel + vertically centred form from 1024 px up, one column below.
+- Not yet (later phases): File / New / Help menus beyond the basics and permission-based menu filtering, SQLite + sync, printing, scanners, device registration, auto-update, code signing / notarisation (Jeeva), `packages/types/src/desktop.ts`.
+
+Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
+
 ## Rules
 
 1. Security: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, strict CSP, no `remote`. Every IPC channel validates input with Zod.
