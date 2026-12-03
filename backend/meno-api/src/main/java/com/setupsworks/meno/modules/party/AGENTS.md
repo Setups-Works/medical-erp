@@ -58,3 +58,14 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Supplier import
 `service/SupplierImportHandler` is the `suppliers` type of the Import centre (PLT-16); it creates suppliers through `SupplierCreateService` (audit `SUPPLIER`), the one create path the Add supplier page (P6) will share. Field rules live in `domain/SupplierFieldRules` (mirror of the `party` constraints). party depends on `imports::api` and `audit::api`.
+
+## Customer import (P3, Hub BE #1098, 03-12-2026)
+`service/CustomerImportHandler` is the `customers` type of the Import centre (PLT-16 / ADM-06, `/admin/imports?type=customers`, PAGES.md role OW); it creates customers and retailers through `CustomerCreateService` (audit `CUSTOMER`), the first and only create path for them (the Add customer page, P6, will share it). Writes go through `repository/CustomerStore` (JDBC, mirror of `SupplierStore`); field rules in `domain/CustomerFieldRules` (same patterns and messages as `SupplierFieldRules`, i.e. the `party` constraints). Permission `party.customer.create` already existed (V202611262400, OWNER only), so no migration. No schema change.
+- Columns (template order): Customer name (required), Code, Print name, Type, GSTIN, State code, Phone, Credit days.
+- **Rules I set myself (mine, Prakalya to confirm):**
+  - Type is Customer or Retailer (any case); empty = Customer; anything else is a row error (`PARTY_TYPE_INVALID`).
+  - Only the name is required. A customer without GSTIN is normal (walk-in, unregistered); a retailer without GSTIN is allowed here too (no GSTIN-required rule invented). GSTIN: shape, check character, active state, state taken from it, a mismatching State code is an error (as suppliers).
+  - Duplicates follow the table's unique indexes: name per tenant and party type (case / spaces ignored), GSTIN per tenant and type, code per tenant across all party types; checked against the database and against earlier rows of the file (file keys include the type, so a Customer and a Retailer of the same name do not collide). No update mode: a duplicate row is an error (`PARTY_CUSTOMER_NAME_TAKEN`, `PARTY_CUSTOMER_GSTIN_TAKEN`, `PARTY_CODE_TAKEN`).
+  - **Flag:** retail customers often share names (two "Ramesh Kumar"), and the unique name-per-type index of the party core migration makes the second one an error. This import does not change that constraint; Prakalya to decide if retail customers should be allowed to share names (it would need a new migration).
+  - Customers are created Active. Credit days 0 to 9999, empty = not set.
+  - Not columns (no tables / columns yet): address, contacts, drug licence numbers, credit limit, price list, route, salesman, age / gender, allergies, opening balance / outstanding.

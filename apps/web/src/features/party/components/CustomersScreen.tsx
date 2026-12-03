@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Customer } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, ListPage, PageHeader, Pagination, SearchInput, Segmented, Skeleton } from "@meno/ui";
+import { importHref } from "@/features/imports/utils";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -31,6 +33,7 @@ const STATUS_OPTIONS = [
  * the API checks every call.
  */
 export function CustomersScreen() {
+  const router = useRouter();
   const permissions = usePermissions();
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -43,7 +46,7 @@ export function CustomersScreen() {
 
   useEffect(() => setPage(0), [q, kind, status]);
 
-  const header = <PageHeader eyebrow="Masters" title="Customers" description="Retail customers and the retailers you sell to, with their GSTIN and credit days." className="mb-0" />;
+  const header = <PageHeader eyebrow="Masters" title="Customers" description="Retail customers and the retailers you sell to, with their GSTIN and credit days." className="mb-0" actions={permissions.has("party.customer.create") && permissions.has("imports.job.manage") ? <Button variant="outline" onClick={() => router.push(importHref("customers"))} data-testid="import-customers">Import customers</Button> : undefined} />;
 
   if (denied) {
     return (
@@ -62,6 +65,7 @@ export function CustomersScreen() {
       eyebrow="Masters"
       title="Customers"
       description="Retail customers and the retailers you sell to, with their GSTIN and credit days."
+      actions={permissions.has("party.customer.create") && permissions.has("imports.job.manage") ? <Button variant="outline" onClick={() => router.push(importHref("customers"))} data-testid="import-customers">Import customers</Button> : undefined}
       toolbar={
         <>
           <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, code, GSTIN or phone" label="Search customers" data-testid="customer-search" className="sm:w-[380px]" />

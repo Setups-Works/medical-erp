@@ -1883,7 +1883,7 @@ export interface paths {
          * What was bought from a supplier, item by item (page envelope)
          * @description Posted invoices only, biggest taxable value first.
          */
-        get: operations["items_1"];
+        get: operations["items"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3355,6 +3355,54 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        PurchaseInvoiceRow: {
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            status?: string;
+            /** Format: date */
+            supplierInvoiceDate?: string;
+            supplierInvoiceNo?: string;
+            tax?: string;
+            taxable?: string;
+        };
+        PurchaseItemRow: {
+            freeQty?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastPurchaseDate?: string;
+            qty?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
+        PurchaseSummary: {
+            discount?: string;
+            grandTotal?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            tax?: string;
+            taxable?: string;
+        };
+        PurchaseSupplier: {
+            active?: boolean;
+            code?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         Readiness: {
             checks?: components["schemas"]["Check"][];
             /** Format: date */
@@ -3686,53 +3734,25 @@ export interface components {
             code?: string;
             label?: string;
         };
-        PurchaseInvoiceRow: {
-            branchName?: string;
-            /** Format: date */
-            docDate?: string;
-            docNo?: string;
-            grandTotal?: string;
-            /** Format: uuid */
-            id?: string;
-            /** Format: int32 */
-            lineCount?: number;
-            status?: string;
-            /** Format: date */
-            supplierInvoiceDate?: string;
-            supplierInvoiceNo?: string;
-            tax?: string;
-            taxable?: string;
-        };
-        PurchaseItemRow: {
-            freeQty?: string;
-            /** Format: int64 */
-            invoiceCount?: number;
-            itemCode?: string;
-            /** Format: uuid */
-            itemId?: string;
-            itemName?: string;
-            /** Format: date */
-            lastPurchaseDate?: string;
-            qty?: string;
-            tax?: string;
-            taxable?: string;
-            total?: string;
-        };
-        PurchaseSummary: {
-            discount?: string;
-            grandTotal?: string;
-            /** Format: int64 */
-            invoiceCount?: number;
-            tax?: string;
-            taxable?: string;
-        };
-        PurchaseSupplier: {
+        SupplierDetail: {
             active?: boolean;
             code?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            creditDays?: number;
             gstin?: string;
             /** Format: uuid */
             id?: string;
             name?: string;
+            phone?: string;
+            printName?: string;
+            stateCode?: string;
+            stateName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
         };
         SupplierInvoicePage: {
             items?: components["schemas"]["PurchaseInvoiceRow"][];
@@ -3758,26 +3778,6 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
-        };
-        SupplierDetail: {
-            active?: boolean;
-            code?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int32 */
-            creditDays?: number;
-            gstin?: string;
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            phone?: string;
-            printName?: string;
-            stateCode?: string;
-            stateName?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            /** Format: int64 */
-            version?: number;
         };
         SupplierPage: {
             items?: components["schemas"]["SupplierSummary"][];
@@ -4706,8 +4706,8 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "MERGE" | "EXPORT";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB";
+                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "MERGE" | "EXPORT" | "DELETE";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -8833,7 +8833,7 @@ export interface operations {
             };
         };
     };
-    items_1: {
+    items: {
         parameters: {
             query?: {
                 from?: string;

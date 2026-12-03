@@ -61,9 +61,14 @@ tags:
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
+- description: "The rate agreed with a supplier for each medicine, next to the last\
+    \ rate actually bought at."
+  name: Supplier prices
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
+- description: "Purchases from one supplier, by invoice and by item."
+  name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: Create a pharmacy business (tenant) and its owner account.
@@ -86,11 +91,6 @@ tags:
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
-- description: Purchases from one supplier, by invoice and by item.
-  name: Purchase register
-- description: The rate agreed with a supplier for each medicine, next to the last rate
-    actually bought at.
-  name: Supplier prices
 paths:
   /api/v1/admin/permissions:
     get:
@@ -752,6 +752,7 @@ paths:
           - REJECT
           - MERGE
           - EXPORT
+          - DELETE
       - in: query
         name: entityType
         required: false
@@ -784,6 +785,9 @@ paths:
           - FILE
           - IMPORT_JOB
           - BULK_UPDATE_JOB
+          - SUPPLIER
+          - CUSTOMER
+          - SUPPLIER_PRICE
       - in: query
         name: entityId
         required: false
@@ -4462,9 +4466,9 @@ paths:
       - Reference data
   /api/v1/reports/purchase/suppliers/{supplierId}/invoices:
     get:
-      description: "Newest invoice date first. from / to are inclusive dates on the\
-        \ invoice date. status (POSTED or REVERSED) is omitted for both; drafts never\
-        \ show. summary counts posted invoices in the date range only."
+      description: Newest invoice date first. from / to are inclusive dates on the
+        invoice date. status (POSTED or REVERSED) is omitted for both; drafts never
+        show. summary counts posted invoices in the date range only.
       operationId: invoices
       parameters:
       - in: path
@@ -4513,7 +4517,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SupplierInvoicePage"
-          description: The supplier, the summary and one page of invoices
+          description: "The supplier, the summary and one page of invoices"
         "400":
           content:
             application/json:
@@ -4538,7 +4542,7 @@ paths:
   /api/v1/reports/purchase/suppliers/{supplierId}/items:
     get:
       description: "Posted invoices only, biggest taxable value first."
-      operationId: items_1
+      operationId: items
       parameters:
       - in: path
         name: supplierId
@@ -5129,7 +5133,7 @@ paths:
       - Supplier prices
   /api/v1/suppliers/{supplierId}/prices/{itemId}:
     delete:
-      description: "If-Match = its version."
+      description: If-Match = its version.
       operationId: removeAgreedRate
       parameters:
       - in: path
@@ -5164,9 +5168,9 @@ paths:
       tags:
       - Supplier prices
     put:
-      description: "Creates the rate, or changes it when one exists (then If-Match =\
-        \ its version is required). Rate above 0 with up to 4 decimals, as text. Saving\
-        \ the same rate keeps the version."
+      description: "Creates the rate, or changes it when one exists (then If-Match\
+        \ = its version is required). Rate above 0 with up to 4 decimals, as text.\
+        \ Saving the same rate keeps the version."
       operationId: setAgreedRate
       parameters:
       - in: path
@@ -8024,6 +8028,89 @@ components:
         type:
           type: string
           format: uri
+    PurchaseInvoiceRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseItemRow:
+      type: object
+      properties:
+        freeQty:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        qty:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PurchaseSummary:
+      type: object
+      properties:
+        discount:
+          type: string
+        grandTotal:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseSupplier:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     Readiness:
       type: object
       properties:
@@ -8694,82 +8781,19 @@ components:
           type: string
         label:
           type: string
-    PurchaseInvoiceRow:
-      type: object
-      properties:
-        branchName:
-          type: string
-        docDate:
-          type: string
-          format: date
-        docNo:
-          type: string
-        grandTotal:
-          type: string
-        id:
-          type: string
-          format: uuid
-        lineCount:
-          type: integer
-          format: int32
-        status:
-          type: string
-        supplierInvoiceDate:
-          type: string
-          format: date
-        supplierInvoiceNo:
-          type: string
-        tax:
-          type: string
-        taxable:
-          type: string
-    PurchaseItemRow:
-      type: object
-      properties:
-        freeQty:
-          type: string
-        invoiceCount:
-          type: integer
-          format: int64
-        itemCode:
-          type: string
-        itemId:
-          type: string
-          format: uuid
-        itemName:
-          type: string
-        lastPurchaseDate:
-          type: string
-          format: date
-        qty:
-          type: string
-        tax:
-          type: string
-        taxable:
-          type: string
-        total:
-          type: string
-    PurchaseSummary:
-      type: object
-      properties:
-        discount:
-          type: string
-        grandTotal:
-          type: string
-        invoiceCount:
-          type: integer
-          format: int64
-        tax:
-          type: string
-        taxable:
-          type: string
-    PurchaseSupplier:
+    SupplierDetail:
       type: object
       properties:
         active:
           type: boolean
         code:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditDays:
+          type: integer
+          format: int32
         gstin:
           type: string
         id:
@@ -8777,6 +8801,20 @@ components:
           format: uuid
         name:
           type: string
+        phone:
+          type: string
+        printName:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     SupplierInvoicePage:
       type: object
       properties:
@@ -8821,40 +8859,6 @@ components:
         totalPages:
           type: integer
           format: int32
-    SupplierDetail:
-      type: object
-      properties:
-        active:
-          type: boolean
-        code:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        creditDays:
-          type: integer
-          format: int32
-        gstin:
-          type: string
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        phone:
-          type: string
-        printName:
-          type: string
-        stateCode:
-          type: string
-        stateName:
-          type: string
-        updatedAt:
-          type: string
-          format: date-time
-        version:
-          type: integer
-          format: int64
     SupplierPage:
       type: object
       properties:
