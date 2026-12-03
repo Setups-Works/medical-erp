@@ -27,8 +27,9 @@ public class ItemStore {
             String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active) {
     }
 
+    /** {@code mergedIntoId} / {@code mergedIntoName} / {@code mergedAt} are set once the item was merged away. */
     public record Detail(UUID id, Values values, String manufacturerName, String source, Instant createdAt,
-            Instant updatedAt, long version) {
+            Instant updatedAt, long version, UUID mergedIntoId, String mergedIntoName, Instant mergedAt) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -43,8 +44,9 @@ public class ItemStore {
                 select i.id, i.code, i.name, i.print_name, i.brand, i.generic_name, i.composition, i.manufacturer_id,
                        m.name as manufacturer_name, i.dosage_form, i.pack_type, i.pack_quantity, i.pack_label,
                        i.schedule, i.rx_required, i.hsn_code, i.is_active, i.source, i.created_at, i.updated_at,
-                       i.version
+                       i.version, i.merged_into_id, s.name as merged_into_name, i.merged_at
                   from item i left join manufacturer m on m.id = i.manufacturer_id
+                       left join item s on s.id = i.merged_into_id and s.tenant_id = i.tenant_id
                  where i.tenant_id = :tenantId and i.id = :id""" + (forUpdate ? " for update of i" : "");
         List<Detail> rows = jdbc.query(sql, new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
                 (rs, n) -> new Detail(rs.getObject("id", UUID.class),
@@ -57,7 +59,9 @@ public class ItemStore {
                                 rs.getBoolean("is_active")),
                         rs.getString("manufacturer_name"), rs.getString("source"),
                         rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(),
-                        rs.getLong("version")));
+                        rs.getLong("version"), rs.getObject("merged_into_id", UUID.class),
+                        rs.getString("merged_into_name"),
+                        rs.getTimestamp("merged_at") == null ? null : rs.getTimestamp("merged_at").toInstant()));
         return rows.stream().findFirst();
     }
 
@@ -88,6 +92,25 @@ public class ItemStore {
                         .addValue("packQuantity", v.packQuantity()).addValue("packLabel", v.packLabel())
                         .addValue("schedule", v.schedule()).addValue("rxRequired", v.rxRequired())
                         .addValue("hsnCode", v.hsnCode()).addValue("active", v.active())
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** Makes the item inactive and points it at the survivor; the caller locked the row and checked the version. */
+    public void markMerged(UUID tenantId, UUID id, UUID keepId, UUID userId, Instant now) {
+        jdbc.update("""
+                update item set is_active = false, merged_into_id = :keepId, merged_at = :now, merged_by = :userId,
+                       updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("keepId", keepId)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** New version for the survivor of a merge, so a stale read of it can't be saved over the merge. */
+    public void touch(UUID tenantId, UUID id, UUID userId, Instant now) {
+        jdbc.update("""
+                update item set updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 

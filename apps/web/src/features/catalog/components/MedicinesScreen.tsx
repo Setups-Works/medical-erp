@@ -9,7 +9,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ITEM_PAGE_SIZE, useItemOptions, useItems, type ItemFilter } from "../queries";
-import { ANY, EXPORT_HREF, MIN_SEARCH, filterChoices, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
+import { ANY, EXPORT_HREF, MERGE_HREF, MIN_SEARCH, filterChoices, itemHref, packText, scheduleBadge, searchTerm } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Picked = { manufacturerId: string; dosageForm: string; schedule: string; status: Status };
@@ -84,12 +84,19 @@ export function MedicinesScreen() {
       title="Medicines"
       description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule."
       actions={
-        permissions.has("catalog.item.export") ? (
+        <>
+          {permissions.has("catalog.item.merge") ? (
+          <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+            Merge duplicates
+          </Link>
+          ) : null}
+          {permissions.has("catalog.item.export") ? (
           <Link href={EXPORT_HREF} data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
             <Icon name="download" />
             Export
           </Link>
-        ) : undefined
+          ) : null}
+        </>
       }
       toolbar={
         <>

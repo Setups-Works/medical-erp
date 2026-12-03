@@ -385,6 +385,9 @@ const buildItems = () =>
     brand: undefined as string | undefined,
     genericName: undefined as string | undefined,
     hsnCode: undefined as string | undefined,
+    mergedIntoId: undefined as string | undefined,
+    mergedIntoName: undefined as string | undefined,
+    mergedAt: undefined as string | undefined,
     version: 0,
   }));
 type MockItem = ReturnType<typeof buildItems>[number];
@@ -429,6 +432,45 @@ const itemHandlers = [
         )
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
       return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  // Item merge (CAT-11). E2E only: sessionStorage "meno.mock.merge" = "conflict" answers 409 (someone changed a medicine).
+  http.post(
+    `${API}/items/merge`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.merge")) return denied();
+      const b = await body(request);
+      const keepId = str(b.keepId);
+      const mergeId = str(b.mergeId);
+      if (!keepId || !mergeId || typeof b.keepVersion !== "number" || typeof b.mergeVersion !== "number") return invalid("COMMON_VALIDATION_FAILED", "Choose the two medicines to merge.");
+      if (keepId === mergeId) return problem(422, "CATALOG_ITEM_MERGE_SAME", "Pick two different medicines to merge.");
+      const items = mockItems();
+      const keep = items.find((i) => i.id === keepId);
+      const dup = items.find((i) => i.id === mergeId);
+      if (!keep || !dup) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (keep.mergedIntoId || dup.mergedIntoId) return problem(422, "CATALOG_ITEM_MERGE_ALREADY_MERGED", "A medicine that was already merged into another can't be merged again.");
+      if (!keep.active || !dup.active) return problem(422, "CATALOG_ITEM_MERGE_INACTIVE", "Both medicines must be active to be merged.");
+      if (sessionStorage.getItem("meno.mock.merge") === "conflict" || keep.version !== b.keepVersion || dup.version !== b.mergeVersion) return conflict();
+      const norm = (v: string | undefined) => (v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+      const differing = [
+        keep.manufacturerId !== dup.manufacturerId && "manufacturer",
+        norm(keep.dosageForm) !== norm(dup.dosageForm) && "dosageForm",
+        norm(keep.schedule) !== norm(dup.schedule) && "schedule",
+      ].filter((f): f is string => Boolean(f));
+      if (differing.length) {
+        const label = (f: string) => (f === "dosageForm" ? "dosage form" : f);
+        return problem(422, "CATALOG_ITEM_MERGE_MISMATCH", `These medicines differ in ${differing.map(label).join(", ")}. Only medicines with the same manufacturer, dosage form and schedule can be merged.`, {
+          errors: differing.map((f) => ({ field: f, code: "MERGE_MISMATCH", message: `The two medicines have a different ${label(f)}.` })),
+        });
+      }
+      const now = new Date().toISOString();
+      Object.assign(dup, { active: false, mergedIntoId: keep.id, mergedIntoName: keep.name, mergedAt: now, updatedAt: now, version: dup.version + 1 });
+      Object.assign(keep, { updatedAt: now, version: keep.version + 1 });
+      itemHistory.set(dup.id, [
+        { id: `00000000-0000-7000-8000-${String((itemHistory.get(dup.id)?.length ?? 0) + 1).padStart(12, "0")}`, at: now, userName: user.fullName, action: "MERGE", actionLabel: "Merged", summary: `Merged medicine ${dup.name} into ${keep.name}`, before: { active: true }, after: { active: false } },
+        ...(itemHistory.get(dup.id) ?? []),
+      ]);
+      return HttpResponse.json({ item: keep, mergedId: dup.id }, { headers: { ETag: `"${keep.version}"` } });
     }),
   ),
   // Medicine export (CAT-18): the filtered synthetic medicines as a CSV. E2E only: sessionStorage "meno.mock.export" = "too-large"
@@ -503,6 +545,7 @@ const itemHandlers = [
       const items = mockItems();
       const item = items.find((i) => i.id === params.id);
       if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (item.mergedIntoId) return problem(409, "CATALOG_ITEM_MERGED", "This medicine was merged into another and can't be changed.");
       if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
       if (ifMatchOf(request) !== item.version) return conflict();
       const b = await body(request);

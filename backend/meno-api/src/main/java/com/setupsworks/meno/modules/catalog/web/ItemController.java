@@ -14,6 +14,9 @@ import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemFormOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService.ItemHistoryEntry;
+import com.setupsworks.meno.modules.catalog.service.ItemMergeService;
+import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeCommand;
+import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeResult;
 import com.setupsworks.meno.modules.catalog.service.ItemListService;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemListOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemPage;
@@ -40,6 +43,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -62,13 +66,15 @@ class ItemController {
     private final ItemListService service;
     private final ItemEditService edits;
     private final ItemHistoryService history;
+    private final ItemMergeService merges;
     private final ItemExportService exports;
 
     ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
-            ItemExportService exports) {
+            ItemMergeService merges, ItemExportService exports) {
         this.service = service;
         this.edits = edits;
         this.history = history;
+        this.merges = merges;
         this.exports = exports;
     }
 
@@ -174,6 +180,36 @@ class ItemController {
                 text(r.packQuantity()) == null ? null : new BigDecimal(r.packQuantity().trim()), text(r.packLabel()),
                 text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
+    }
+
+    @Operation(summary = "Merge a duplicate medicine into another (final, no unmerge)",
+            description = "keepId survives, mergeId is made inactive and points at it; it stays readable but can't be "
+                    + "edited or reactivated. Both must be active, not merged before, and share manufacturer, "
+                    + "dosage form and schedule. keepVersion / mergeVersion are the versions you saw (ETag). "
+                    + "Needs catalog.item.merge. Audited on both medicines.")
+    @ApiResponse(responseCode = "200", description = "Merged; the surviving medicine (ETag = its new version) and "
+            + "the merged id")
+    @ApiResponse(responseCode = "400", description = "Field errors (ids and versions are required)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "422", description = "CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, "
+            + "CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (errors[] names each field)")
+    @PostMapping(path = "/merge", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<MergeResult> mergeItems(@Valid @RequestBody ItemMergeRequest r) {
+        MergeResult result = merges.merge(new MergeCommand(r.keepId(), r.mergeId(), r.keepVersion(),
+                r.mergeVersion()));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(result.item().version())).body(result);
+    }
+
+    /** Ids and the versions the person saw; messages match the Zod schema {@code itemMergeForm}. */
+    record ItemMergeRequest(
+            @NotNull(message = "Choose the medicine to keep.") UUID keepId,
+            @NotNull(message = "Choose the medicine to merge.") UUID mergeId,
+            @NotNull(message = "Reload the medicines and try again.")
+            @Min(value = 0, message = "Reload the medicines and try again.") Long keepVersion,
+            @NotNull(message = "Reload the medicines and try again.")
+            @Min(value = 0, message = "Reload the medicines and try again.") Long mergeVersion) {
     }
 
     /** Trimmed, blank = not set. */

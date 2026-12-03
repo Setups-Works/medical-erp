@@ -23,6 +23,7 @@ public enum AuditAction {
     GO_LIVE("Went live"),
     APPROVE("Approved"),
     DISCARD("Discarded"),
+    MERGE("Merged"),
     EXPORT("Downloaded");
 
     private final String label;

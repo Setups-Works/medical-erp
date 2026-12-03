@@ -742,6 +742,7 @@ paths:
           - GO_LIVE
           - APPROVE
           - DISCARD
+          - MERGE
           - EXPORT
       - in: query
         name: entityType
@@ -2839,6 +2840,62 @@ paths:
           description: COMMON_PERMISSION_DENIED
       summary: "Lists for the medicine form: every active manufacturer, dosage forms\
         \ in use, schedules"
+      tags:
+      - Medicines
+  /api/v1/items/merge:
+    post:
+      description: "keepId survives, mergeId is made inactive and points at it; it\
+        \ stays readable but can't be edited or reactivated. Both must be active,\
+        \ not merged before, and share manufacturer, dosage form and schedule. keepVersion\
+        \ / mergeVersion are the versions you saw (ETag). Needs catalog.item.merge.\
+        \ Audited on both medicines."
+      operationId: mergeItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: Merged; the surviving medicine (ETag = its new version) and
+            the merged id
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: Field errors (ids and versions are required)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: "CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED,\
+            \ CATALOG_ITEM_MERGE_MISMATCH (errors[] names each field)"
+      summary: "Merge a duplicate medicine into another (final, no unmerge)"
       tags:
       - Medicines
   /api/v1/items/options:
@@ -5995,6 +6052,14 @@ components:
           format: uuid
         manufacturerName:
           type: string
+        mergedAt:
+          type: string
+          format: date-time
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         packLabel:
@@ -6072,6 +6137,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleOption"
+    ItemMergeRequest:
+      type: object
+      properties:
+        keepId:
+          type: string
+          format: uuid
+        keepVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        mergeId:
+          type: string
+          format: uuid
+        mergeVersion:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - keepId
+      - keepVersion
+      - mergeId
+      - mergeVersion
     ItemPage:
       type: object
       properties:
@@ -6428,6 +6515,14 @@ components:
           type: string
           format: uuid
         userId:
+          type: string
+          format: uuid
+    MergeResult:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/ItemDetail"
+        mergedId:
           type: string
           format: uuid
     NewBrandRequest:

@@ -1183,6 +1183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate medicine into another (final, no unmerge)
+         * @description keepId survives, mergeId is made inactive and points at it; it stays readable but can't be edited or reactivated. Both must be active, not merged before, and share manufacturer, dosage form and schedule. keepVersion / mergeVersion are the versions you saw (ETag). Needs catalog.item.merge. Audited on both medicines.
+         */
+        post: operations["mergeItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/options": {
         parameters: {
             query?: never;
@@ -2546,6 +2566,11 @@ export interface components {
             /** Format: uuid */
             manufacturerId?: string;
             manufacturerName?: string;
+            /** Format: date-time */
+            mergedAt?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
             name?: string;
             packLabel?: string;
             packQuantity?: string;
@@ -2585,6 +2610,16 @@ export interface components {
             dosageForms?: string[];
             manufacturers?: components["schemas"]["ManufacturerOption"][];
             schedules?: components["schemas"]["ScheduleOption"][];
+        };
+        ItemMergeRequest: {
+            /** Format: uuid */
+            keepId: string;
+            /** Format: int64 */
+            keepVersion: number;
+            /** Format: uuid */
+            mergeId: string;
+            /** Format: int64 */
+            mergeVersion: number;
         };
         ItemPage: {
             items?: components["schemas"]["ItemSummary"][];
@@ -2737,6 +2772,11 @@ export interface components {
             tenantId?: string;
             /** Format: uuid */
             userId?: string;
+        };
+        MergeResult: {
+            item?: components["schemas"]["ItemDetail"];
+            /** Format: uuid */
+            mergedId?: string;
         };
         NewBrandRequest: {
             /** Format: uuid */
@@ -4158,7 +4198,7 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "EXPORT";
+                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "MERGE" | "EXPORT";
                 entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "FILE" | "IMPORT_JOB";
                 entityId?: string;
                 from?: string;
@@ -6387,6 +6427,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+        };
+    };
+    mergeItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Merged; the surviving medicine (ETag = its new version) and the merged id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+            /** @description Field errors (ids and versions are required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+            /** @description CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (errors[] names each field) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeResult"];
                 };
             };
         };
