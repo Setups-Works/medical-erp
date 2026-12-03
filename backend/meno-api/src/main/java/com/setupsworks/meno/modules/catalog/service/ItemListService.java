@@ -47,12 +47,13 @@ public class ItemListService {
 
     /**
      * One medicine in the list. {@code packQuantity} is a decimal string (loose units can be fractional).
-     * {@code schedule} / {@code rxRequired} are null until a pharmacist confirms them.
+     * {@code schedule} / {@code rxRequired} are null until a pharmacist confirms them. {@code discontinued} is the
+     * CAT-28 flag (the medicine stays active and listed; the screen shows a badge).
      */
     public record ItemSummary(UUID id, String code, String name, String brand, String genericName,
             String composition, UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
-            String hsnCode, String source, boolean active, Instant updatedAt) {
+            String hsnCode, String source, boolean active, boolean discontinued, Instant updatedAt) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -78,7 +79,8 @@ public class ItemListService {
     public ItemPage list(Query q) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        ItemQueries.Filter filter = filter(tenantId, q);
+        ItemQueries.Filter filter = filter(tenantId, q.q(), q.manufacturerId(), q.dosageForm(), q.schedule(),
+                q.status());
         List<String[]> schedules = queries.schedules();
         long total = queries.count(filter);
         // long maths: page * size from the query string must not wrap; past the end is simply empty.
@@ -89,12 +91,18 @@ public class ItemListService {
         return new ItemPage(items, q.page(), q.size(), total, totalPages);
     }
 
-    /**
-     * The list's filters, validated: a search of 2+ letters, a schedule from the list (or NONE). Shared with the master
-     * bulk update, so the same filter is refused or accepted with the same errors in both places.
-     */
+    /** The same filter from a list {@link Query}; the master bulk update (PLT-25) uses it so both refuse the same input. */
     public ItemQueries.Filter filter(UUID tenantId, Query q) {
-        String search = q.q() == null ? null : q.q().trim().replaceAll("\\s+", " ");
+        return filter(tenantId, q.q(), q.manufacturerId(), q.dosageForm(), q.schedule(), q.status());
+    }
+
+    /**
+     * Turns the list's query-string values into the query filter and refuses a bad one (400). Shared with the
+     * Medicine export, so a file always holds exactly what the filtered list shows.
+     */
+    ItemQueries.Filter filter(UUID tenantId, String text, UUID manufacturerId, String dosageFormText, String scheduleText,
+            StatusFilter status) {
+        String search = text == null ? null : text.trim().replaceAll("\\s+", " ");
         if (search != null && search.isEmpty()) {
             search = null;
         }
@@ -102,20 +110,34 @@ public class ItemListService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
-        String schedule = q.schedule() == null || q.schedule().isBlank() ? null
-                : q.schedule().trim().toUpperCase(Locale.ROOT);
+        List<String[]> schedules = queries.schedules();
+        String schedule = scheduleText == null || scheduleText.isBlank() ? null
+                : scheduleText.trim().toUpperCase(Locale.ROOT);
         if (schedule != null && !ItemQueries.NO_SCHEDULE.equals(schedule)
-                && queries.schedules().stream().noneMatch(s -> s[0].equals(schedule))) {
+                && schedules.stream().noneMatch(s -> s[0].equals(schedule))) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SCHEDULE_UNKNOWN",
                     "Choose a schedule from the list.");
         }
-        Boolean active = switch (q.status()) {
+        Boolean active = switch (status) {
             case ACTIVE -> Boolean.TRUE;
             case INACTIVE -> Boolean.FALSE;
             case ALL -> null;
         };
-        String dosageForm = q.dosageForm() == null || q.dosageForm().isBlank() ? null : q.dosageForm().trim();
-        return new ItemQueries.Filter(tenantId, search, q.manufacturerId(), dosageForm, schedule, active);
+        String dosageForm = dosageFormText == null || dosageFormText.isBlank() ? null : dosageFormText.trim();
+        return new ItemQueries.Filter(tenantId, search, manufacturerId, dosageForm, schedule, active);
+    }
+
+    /** The search text tidied (spaces collapsed), null when empty; under 2 letters is 400 CATALOG_SEARCH_TOO_SHORT. */
+    static String searchText(String q) {
+        String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
+        if (search != null && search.isEmpty()) {
+            return null;
+        }
+        if (search != null && search.length() < MIN_SEARCH) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
+                    "Type at least " + MIN_SEARCH + " letters to search.");
+        }
+        return search;
     }
 
     private static ItemSummary summary(ItemQueries.Row r, List<String[]> schedules) {
@@ -124,6 +146,7 @@ public class ItemListService {
         String qty = r.packQuantity() == null ? null : r.packQuantity().stripTrailingZeros().toPlainString();
         return new ItemSummary(r.id(), r.code(), r.name(), r.brand(), r.genericName(), r.composition(),
                 r.manufacturerId(), r.manufacturerName(), r.dosageForm(), r.packType(), qty, r.packLabel(),
-                r.schedule(), label, r.rxRequired(), r.hsnCode(), r.source(), r.active(), r.updatedAt());
+                r.schedule(), label, r.rxRequired(), r.hsnCode(), r.source(), r.active(), r.discontinued(),
+                r.updatedAt());
     }
 }
