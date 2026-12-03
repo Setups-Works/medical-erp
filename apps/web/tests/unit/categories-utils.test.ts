@@ -9,14 +9,14 @@ describe("category tree", () => {
   const rows = [g("a", "Tablets"), g("a1", "Coated", "CATEGORY", "a"), g("a2", "Old", "CATEGORY", "a", false), g("b", "Syrups", "CATEGORY", undefined, false), g("t", "Antibiotics", "THERAPEUTIC_CLASS")];
 
   it("groups sub-groups under their parent, one kind at a time, hiding inactive ones by default", () => {
-    const tree = groupTree(rows, "CATEGORY", false);
+    const tree = groupTree(rows, "CATEGORY", "ACTIVE");
     expect(tree.map((n) => n.group.name)).toEqual(["Tablets"]);
     expect(tree[0]!.children.map((c) => c.name)).toEqual(["Coated"]);
-    expect(groupTree(rows, "THERAPEUTIC_CLASS", false).map((n) => n.group.name)).toEqual(["Antibiotics"]);
+    expect(groupTree(rows, "THERAPEUTIC_CLASS", "ACTIVE").map((n) => n.group.name)).toEqual(["Antibiotics"]);
   });
 
   it("shows inactive groups when asked", () => {
-    const tree = groupTree(rows, "CATEGORY", true);
+    const tree = groupTree(rows, "CATEGORY", "ALL");
     expect(tree.map((n) => n.group.name)).toEqual(["Tablets", "Syrups"]);
     expect(tree[0]!.children.map((c) => c.name)).toEqual(["Coated", "Old"]);
   });

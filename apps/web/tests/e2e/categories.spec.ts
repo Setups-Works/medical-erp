@@ -12,29 +12,34 @@ test.describe("medicine categories", () => {
     await expect(page.getByRole("heading", { name: "Medicine categories" })).toBeVisible();
 
     const categories = page.getByTestId("groups-category");
-    await page.getByTestId("add-category").click();
-    await categories.getByLabel("New category").fill("Tablets");
-    await categories.getByRole("button", { name: "Save" }).click();
+    const group = page.getByTestId("category-form");
+    const openAdd = async (id: string) => {
+      await page.getByTestId("add-menu").click();
+      await page.getByTestId(id).click();
+    };
+    await openAdd("add-category");
+    await group.getByLabel("Name").fill("Tablets");
+    await group.getByRole("button", { name: "Save" }).click();
     await expect(categories.getByText("Tablets", { exact: true })).toBeVisible();
 
     await categories.getByRole("button", { name: "Add sub-group" }).click();
-    await categories.getByLabel("New sub-group of Tablets").fill("Coated");
-    await categories.getByRole("button", { name: "Save" }).click();
+    await group.getByLabel("New sub-group of Tablets").fill("Coated");
+    await group.getByRole("button", { name: "Save" }).click();
     await expect(categories.getByText("Coated", { exact: true })).toBeVisible();
 
-    await page.getByTestId("add-category").click();
-    await categories.getByLabel("New category").fill("tablets");
-    await categories.getByRole("button", { name: "Save" }).click();
+    await openAdd("add-category");
+    await group.getByLabel("Name").fill("tablets");
+    await group.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("This name is already used here.")).toBeVisible();
     await page.keyboard.press("Escape");
 
     await categories.getByRole("button", { name: "Make inactive" }).last().click();
     await expect(categories.getByText("Coated", { exact: true })).toBeHidden();
-    await page.getByLabel("Show inactive").check();
+    await page.getByRole("radio", { name: "All" }).click();
     await expect(categories.getByText("Inactive", { exact: true })).toBeVisible();
 
-    const storage = page.getByTestId("storage-conditions");
-    await page.getByTestId("add-storage").click();
+    const storage = page.getByTestId("storage-form");
+    await openAdd("add-storage");
     await storage.getByLabel("Name").fill("Cold chain");
     await storage.getByLabel("Lowest °C").fill("9");
     await storage.getByLabel("Highest °C").fill("3");
@@ -44,7 +49,8 @@ test.describe("medicine categories", () => {
     await storage.getByLabel("Lowest °C").fill("2");
     await storage.getByLabel("Highest °C").fill("8");
     await storage.getByRole("button", { name: "Save" }).click();
-    await expect(storage.getByText("2–8 °C")).toBeVisible();
-    await expect(storage.getByText("Cold chain", { exact: true }).first()).toBeVisible();
+    const list = page.getByTestId("storage-conditions");
+    await expect(list.getByText("2–8 °C")).toBeVisible();
+    await expect(list.getByText("Cold chain", { exact: true }).first()).toBeVisible();
   });
 });

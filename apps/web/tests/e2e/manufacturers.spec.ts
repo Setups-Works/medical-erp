@@ -56,4 +56,16 @@ test.describe("manufacturer master", () => {
     await form.getByRole("button", { name: "Save" }).click();
     await expect(list.getByText("Beta Marketing")).toBeHidden(); // inactive: hidden under the Active filter
   });
+
+  test("Fetch fills the name and address from the GST portal", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/manufacturers/");
+    await page.getByTestId("add-manufacturer").click();
+    const form = page.getByTestId("manufacturer-form");
+    await form.getByLabel("GSTIN").fill("33ABCDE1234F1Z7");
+    await form.getByTestId("gstin-fetch").click();
+    await expect(form.getByLabel("Company name")).toHaveValue("Demo Medicals");
+    await expect(form.getByLabel("Address")).toHaveValue(/12 Demo Street/);
+    await expect(page.getByText(/filled from the GST portal/)).toBeVisible();
+  });
 });

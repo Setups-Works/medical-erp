@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, Icon, Kbd, Wordmark, cn } from "@meno/ui";
 import type { NavGroup, NavItemSpec } from "@/config/nav";
 import { WIDE, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -20,6 +20,18 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
   const wide = useMediaQuery(WIDE);
   const open = drawer || (wide && expanded);
 
+  // Going to a page in another group opens that group and folds the others.
+  const activeGroup = active?.group;
+  // First load keeps what the person left open (plus this page's group); a later move to another group folds the rest.
+  const lastGroup = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (activeGroup) {
+      if (lastGroup.current === undefined) sidebarStore.ensureOpen(activeGroup);
+      else if (activeGroup !== lastGroup.current) sidebarStore.openOnly(activeGroup);
+    }
+    lastGroup.current = activeGroup;
+  }, [activeGroup]);
+
   // Leaving a page closes the covering panel; Esc closes it too (KEYBOARD_SHORTCUTS.md rule 8).
   useEffect(() => sidebarStore.setDrawer(false), [pathname]);
   useEffect(() => {
@@ -32,7 +44,7 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
   const reveal = (group: string) => {
     if (wide) sidebarStore.reveal(group);
     else {
-      if (!openGroups.includes(group)) sidebarStore.toggleGroup(group);
+      sidebarStore.openOnly(group);
       sidebarStore.setDrawer(true);
     }
   };
@@ -65,7 +77,7 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
 
         <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain py-2">
           {menu.map((g) =>
-            open ? <Group key={g.name} group={g} isOpen={openGroups.includes(g.name) || g.name === active?.group} active={active} /> : <RailButton key={g.name} group={g} active={active} onClick={() => reveal(g.name)} />,
+            open ? <Group key={g.name} group={g} isOpen={openGroups.includes(g.name)} active={active} /> : <RailButton key={g.name} group={g} active={active} onClick={() => reveal(g.name)} />,
           )}
         </nav>
 
@@ -122,8 +134,9 @@ function Group({ group, isOpen, active }: { group: NavGroup; isOpen: boolean; ac
         <span className="flex-1 text-left">{group.name}</span>
         <Icon name={isOpen ? "chevron-down" : "chevron-right"} className="size-3.5" />
       </button>
-      {isOpen && (
-        <ul id={id} className="mt-0.5 flex flex-col gap-px">
+      {/* Always mounted so the height can animate (grid 0fr -> 1fr); `inert` keeps closed links out of the tab order. */}
+      <div className={cn("grid transition-[grid-template-rows] duration-200 ease-meno-out motion-reduce:transition-none", isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+        <ul id={id} inert={!isOpen} className={cn("mt-0.5 flex min-h-0 flex-col gap-px overflow-hidden transition-[visibility] duration-200 motion-reduce:transition-none", !isOpen && "invisible")}>
           {group.sections.map((s) => (
             <li key={s.name ?? "_"}>
               {s.name && <p className="px-2 pt-2 pb-1 pl-8 text-[11.5px] text-ink-4">{s.name}</p>}
@@ -137,7 +150,7 @@ function Group({ group, isOpen, active }: { group: NavGroup; isOpen: boolean; ac
             </li>
           ))}
         </ul>
-      )}
+      </div>
     </div>
   );
 }

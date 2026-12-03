@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problem";
 import { MANUFACTURER_PAGE_SIZE, useManufacturers } from "../queries";
 import { MIN_SEARCH, companyRoleText, companyUsageText, searchTerm } from "../utils";
 import { ManufacturerForm } from "./ManufacturerForm";
+import { FormSheet } from "@/components/FormSheet";
 
 type Role = "ALL" | "MANUFACTURER" | "MARKETER";
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
@@ -86,7 +87,12 @@ export function ManufacturersScreen() {
         {tooShort && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       </div>
 
-      {adding && <ManufacturerForm onDone={() => setAdding(false)} />}
+      <FormSheet open={adding} title="Add company" onClose={() => setAdding(false)}>
+        <ManufacturerForm onDone={() => setAdding(false)} />
+      </FormSheet>
+      <FormSheet open={editingId !== null} title="Edit company" onClose={() => setEditingId(null)}>
+        {list.find((c) => c.id === editingId) && <ManufacturerForm company={list.find((c) => c.id === editingId)} onDone={() => setEditingId(null)} />}
+      </FormSheet>
 
       {companies.isError ? (
         <Callout
@@ -107,7 +113,7 @@ export function ManufacturersScreen() {
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="manufacturer-list">
           {list.map((c) => (
             <li key={c.id} className="px-4 py-3">
-              {editingId === c.id ? <ManufacturerForm company={c} onDone={() => setEditingId(null)} /> : <CompanyRow company={c} onEdit={() => setEditingId(c.id ?? null)} />}
+              <CompanyRow company={c} onEdit={() => setEditingId(c.id ?? null)} />
             </li>
           ))}
         </ul>
