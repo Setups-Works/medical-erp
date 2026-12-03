@@ -1861,7 +1861,7 @@ const roleHandlers = [
 // the screen's polling is exercised: a job's status is worked out from the time since it was uploaded / approved.
 type MockImportRow = { rowNumber: number; values: Record<string, string>; errors: { field: string; code: string; message: string }[] };
 type MockImportJob = {
-  id: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
+  id: string; type?: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
   rerunOf?: string; version: number; userId: string; tenantId: string;
 };
 const IMPORT_KEY = "meno.mock-imports.v1";
@@ -1869,13 +1869,27 @@ const IMPORT_CHECK_MS = 1200;
 const IMPORT_COMMIT_MS = 1000;
 const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const IMPORT_MAX_ROWS = 5000;
-const IMPORT_COLUMNS = [
+const ITEM_IMPORT_COLUMNS = [
   { key: "name", label: "Medicine name", required: true, help: "The name as printed on the pack.", example: "Paracetamol 500 mg" },
   { key: "dosage_form", label: "Dosage form", required: false, help: "Tablet, syrup, injection and so on.", example: "Tablet" },
   { key: "pack_size", label: "Pack size", required: false, help: "Units in one pack.", example: "15" },
   { key: "hsn_code", label: "HSN code", required: false, help: "4, 6 or 8 digits.", example: "30049099" },
   { key: "mrp", label: "MRP", required: false, help: "Maximum retail price of one pack.", example: "32.50" },
 ];
+const SUPPLIER_IMPORT_COLUMNS = [
+  { key: "name", label: "Supplier name", required: true, help: "The firm's name. Up to 200 characters; must be new.", example: "Example Distributors" },
+  { key: "code", label: "Code", required: false, help: "Your own supplier code. Letters, digits, / _ - only; must be new.", example: "SUP001" },
+  { key: "printName", label: "Print name", required: false, help: "Shown on documents if different from the name.", example: "" },
+  { key: "gstin", label: "GSTIN", required: false, help: "15 characters. Leave empty for an unregistered supplier.", example: "33ABCDE1234F1Z5" },
+  { key: "stateCode", label: "State code", required: false, help: "2 digit GST state code, for example 33. Taken from the GSTIN when that is given.", example: "33" },
+  { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
+  { key: "creditDays", label: "Credit days", required: false, help: "Days of credit the supplier gives. 0 or more.", example: "30" },
+];
+const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
+  items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
+  suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
+};
+const jobType = (job: { type?: string }) => job.type ?? "items";
 const loadImportJobs = (): MockImportJob[] => {
   try {
     return JSON.parse(sessionStorage.getItem(IMPORT_KEY) ?? "[]") as MockImportJob[];
@@ -1893,7 +1907,7 @@ const saveJobs = () => {
   }
 };
 const canViewImports = (u: MockUser) => permissionsOf(u).includes("imports.job.view");
-const canManageImports = (u: MockUser) => permissionsOf(u).includes("imports.job.manage") && permissionsOf(u).includes("catalog.item.manage");
+const canManageImports = (u: MockUser, type = "items") => permissionsOf(u).includes("imports.job.manage") && permissionsOf(u).includes(IMPORT_TYPES[type]?.permission ?? "");
 const normKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Comma separated text with "quoted, cells"; enough for the mock's own template and test files. */
 function parseCsv(text: string): string[][] {
@@ -1929,7 +1943,21 @@ function parseCsv(text: string): string[][] {
   return out.filter((r) => r.some((c) => c.trim() !== ""));
 }
 const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-function validateImportRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+function validateSupplierRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  const errors: MockImportRow["errors"] = [];
+  const name = (values.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name) errors.push({ field: "name", code: "NOT_BLANK", message: "Supplier name is required." });
+  else if (seen.has(name.toLowerCase())) errors.push({ field: "name", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This supplier appears more than once in the file." });
+  seen.add(name.toLowerCase());
+  if (values.code && !/^[A-Za-z0-9/_-]{1,30}$/.test(values.code)) errors.push({ field: "code", code: "PATTERN", message: "Code can use letters, digits, / _ - only, up to 30 characters." });
+  if (values.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(values.gstin.toUpperCase())) errors.push({ field: "gstin", code: "PATTERN", message: "Enter a valid 15 character GSTIN." });
+  if (values.stateCode && !/^[0-9]{2}$/.test(values.stateCode)) errors.push({ field: "stateCode", code: "PATTERN", message: "State code is the 2 digit GST state code, for example 33." });
+  if (values.phone && !/^[6-9][0-9]{9}$/.test(values.phone)) errors.push({ field: "phone", code: "PATTERN", message: "Enter a 10 digit mobile number starting with 6 to 9." });
+  if (values.creditDays && !/^[0-9]{1,4}$/.test(values.creditDays)) errors.push({ field: "creditDays", code: "PATTERN", message: "Credit days is a whole number from 0 to 9999." });
+  return errors;
+}
+function validateImportRow(type: string, values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  if (type === "suppliers") return validateSupplierRow(values, seen);
   const errors: MockImportRow["errors"] = [];
   const name = (values.name ?? "").trim();
   if (!name) errors.push({ field: "name", code: "CATALOG_ITEM_NAME_REQUIRED", message: "Enter the medicine name." });
@@ -1940,15 +1968,16 @@ function validateImportRow(values: Record<string, string>, seen: Set<string>): M
   return errors;
 }
 /** Reads a file into rows, or the Problem answer for a file that can never work. */
-async function readImportFile(file: File): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
+async function readImportFile(type: string, file: File): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
   if (file.size === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
   if (file.size > IMPORT_MAX_BYTES) return problem(400, "FILES_TOO_LARGE", "This file is too large.");
   if (!/\.csv$/i.test(file.name)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "Upload a CSV file.");
   const grid = parseCsv(await file.text());
   const [head, ...body] = grid;
   if (!head) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
-  const map = head.map((h) => IMPORT_COLUMNS.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key);
-  const missing = IMPORT_COLUMNS.filter((c) => c.required && !map.includes(c.key));
+  const columns = IMPORT_TYPES[type]?.columns ?? ITEM_IMPORT_COLUMNS;
+  const map = head.map((h) => columns.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key);
+  const missing = columns.filter((c) => c.required && !map.includes(c.key));
   if (missing.length > 0) return problem(400, "IMPORTS_COLUMNS_MISSING", `The file is missing the column ${missing.map((c) => c.label).join(", ")}.`);
   if (body.length === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
   if (body.length > IMPORT_MAX_ROWS) return problem(400, "IMPORTS_TOO_MANY_ROWS", "This file has too many rows.");
@@ -1957,7 +1986,7 @@ async function readImportFile(file: File): Promise<{ rows: MockImportRow[]; warn
   const rows = body.map((cells, i) => {
     const values: Record<string, string> = {};
     map.forEach((key, c) => key && (values[key] = (cells[c] ?? "").trim()));
-    return { rowNumber: i + 2, values, errors: validateImportRow(values, seen) };
+    return { rowNumber: i + 2, values, errors: validateImportRow(type, values, seen) };
   });
   return { rows, warnings };
 }
@@ -1969,7 +1998,7 @@ function importJobView(job: MockImportJob) {
   const known = status !== "UPLOADED" && status !== "VALIDATING";
   const valid = job.rows.filter((r) => r.errors.length === 0).length;
   return {
-    id: job.id, type: "items", typeLabel: "Medicines", status, originalName: job.originalName,
+    id: job.id, type: jobType(job), typeLabel: IMPORT_TYPES[jobType(job)]?.label ?? "Import", status, originalName: job.originalName,
     totalRows: job.rows.length, validRows: known ? valid : 0, errorRows: known ? job.rows.length - valid : 0, createdRows: status === "COMPLETED" ? valid : 0,
     rerunOf: job.rerunOf, startedAt: new Date(job.createdAtMs).toISOString(), finishedAt: known ? new Date(job.createdAtMs + IMPORT_CHECK_MS).toISOString() : undefined,
     message: undefined, warnings: known ? job.warnings : [], createdAt: new Date(job.createdAtMs).toISOString(), createdBy: job.userId,
@@ -1985,13 +2014,14 @@ const findJob = (id: string, user: MockUser) => jobsOf().find((j) => j.id === id
 const jobNotFound = () => problem(404, "IMPORTS_JOB_NOT_FOUND", "We couldn't find this import.");
 const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT", message);
 const importHandlers = [
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json([{ type: "items", label: "Medicines", columns: IMPORT_COLUMNS, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: "catalog.item.manage", allowed: permissionsOf(user).includes("catalog.item.manage") }]) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission) }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
       if (!canViewImports(user)) return denied();
-      if (params.type !== "items") return problem(404, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
-      const csv = `${IMPORT_COLUMNS.map((c) => csvCell(c.label)).join(",")}\n${IMPORT_COLUMNS.map((c) => csvCell(c.example)).join(",")}\n`;
+      const columns = IMPORT_TYPES[String(params.type)]?.columns;
+      if (!columns) return problem(404, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      const csv = `${columns.map((c) => csvCell(c.label)).join(",")}\n${columns.map((c) => csvCell(c.example)).join(",")}\n`;
       return new HttpResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8" } });
     }),
   ),
@@ -2007,14 +2037,15 @@ const importHandlers = [
   http.post(
     `${API}/imports`,
     withAuth(async ({ user, request }) => {
-      if (!canManageImports(user)) return denied();
       const form = await request.formData();
       const file = form.get("file");
-      if (form.get("type") !== "items") return problem(400, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      const type = String(form.get("type") ?? "");
+      if (!IMPORT_TYPES[type]) return problem(400, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      if (!canManageImports(user, type)) return denied();
       if (!(file instanceof File)) return problem(400, "IMPORTS_FILE_EMPTY", "Choose a file to upload.");
-      const read = await readImportFile(file);
+      const read = await readImportFile(type, file);
       if (read instanceof Response) return read;
-      const job: MockImportJob = { id: newId(), originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
+      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
       jobsOf().push(job);
       saveJobs();
       const view = importJobView(job);
@@ -2049,16 +2080,17 @@ const importHandlers = [
       if (!canViewImports(user)) return denied();
       const job = findJob(String(params.id), user);
       if (!job) return jobNotFound();
-      const lines = job.rows.filter((r) => r.errors.length > 0).map((r) => [...IMPORT_COLUMNS.map((c) => csvCell(r.values[c.key] ?? "")), csvCell(r.errors.map((e) => e.message).join(" "))].join(","));
-      const csv = `${[...IMPORT_COLUMNS.map((c) => csvCell(c.label)), "error"].join(",")}\n${lines.join("\n")}\n`;
+      const columns = IMPORT_TYPES[jobType(job)]?.columns ?? ITEM_IMPORT_COLUMNS;
+      const lines = job.rows.filter((r) => r.errors.length > 0).map((r) => [...columns.map((c) => csvCell(r.values[c.key] ?? "")), csvCell(r.errors.map((e) => e.message).join(" "))].join(","));
+      const csv = `${[...columns.map((c) => csvCell(c.label)), "error"].join(",")}\n${lines.join("\n")}\n`;
       return new HttpResponse(`﻿${csv}`, { headers: { "Content-Type": "text/csv; charset=utf-8" } });
     }),
   ),
   http.post(
     `${API}/imports/:id/approve`,
     withAuth(({ user, params, request }) => {
-      if (!canManageImports(user)) return denied();
       const job = findJob(String(params.id), user);
+      if (!canManageImports(user, job ? jobType(job) : "items")) return denied();
       if (!job) return jobNotFound();
       const now = importJobView(job);
       if (now.status === "COMPLETED") return HttpResponse.json(now, { headers: jobHeaders(now) });
@@ -2077,8 +2109,8 @@ const importHandlers = [
   http.post(
     `${API}/imports/:id/discard`,
     withAuth(({ user, params, request }) => {
-      if (!canManageImports(user)) return denied();
       const job = findJob(String(params.id), user);
+      if (!canManageImports(user, job ? jobType(job) : "items")) return denied();
       if (!job) return jobNotFound();
       const now = importJobView(job);
       if (now.status === "DISCARDED") return HttpResponse.json(now, { headers: jobHeaders(now) });
@@ -2095,14 +2127,14 @@ const importHandlers = [
   http.post(
     `${API}/imports/:id/rerun`,
     withAuth(({ user, params }) => {
-      if (!canManageImports(user)) return denied();
       const job = findJob(String(params.id), user);
+      if (!canManageImports(user, job ? jobType(job) : "items")) return denied();
       if (!job) return jobNotFound();
       const status = importJobView(job).status;
       if (!["VALIDATED", "COMPLETED", "FAILED", "DISCARDED"].includes(status)) return stateConflict("This import can't be run again now.");
       const seen = new Set<string>();
-      const rows = job.rows.map((r) => ({ ...r, errors: validateImportRow(r.values, seen) }));
-      const next: MockImportJob = { id: newId(), originalName: job.originalName, rows, warnings: job.warnings, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, rerunOf: job.id };
+      const rows = job.rows.map((r) => ({ ...r, errors: validateImportRow(jobType(job), r.values, seen) }));
+      const next: MockImportJob = { id: newId(), type: jobType(job), originalName: job.originalName, rows, warnings: job.warnings, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, rerunOf: job.id };
       jobsOf().push(next);
       saveJobs();
       const view = importJobView(next);
