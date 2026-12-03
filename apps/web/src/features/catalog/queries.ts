@@ -296,6 +296,10 @@ export function useUpdateUnit() {
   });
 }
 
+/** The latest `size` changes to one medicine, newest first (Medicine history, CAT-19). Shares the history key prefix, so a save reloads it. */
+export const useItemHistoryPage = (id: string, size: number) =>
+  useQuery({ queryKey: [...keys.catalog.history(id), size] as const, queryFn: () => api.get("/api/v1/items/{id}/history", { params: { id }, query: { size } }), enabled: Boolean(id) });
+
 // ---------------------------------------------------------------- discontinued items (CAT-28)
 
 export const DISCONTINUED_PAGE_SIZE = 25;
