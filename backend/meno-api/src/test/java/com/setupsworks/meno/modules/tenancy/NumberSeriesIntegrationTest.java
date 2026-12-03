@@ -105,7 +105,8 @@ class NumberSeriesIntegrationTest {
                 .andExpect(jsonPath("$.financialYears[0].label").value("2026-27"))
                 .andExpect(jsonPath("$.financialYears[1].label").value("2025-26"))
                 .andExpect(jsonPath("$.documentTypes[?(@.code == 'INV')].label").value("Sales invoice"))
-                .andExpect(jsonPath("$.documentTypes.length()").value(7))
+                // 7 from PLT-05 plus GRN (Goods received note, V202612031800).
+                .andExpect(jsonPath("$.documentTypes.length()").value(8))
                 .andExpect(jsonPath("$.maxLength").value(16));
 
         // Create: prefix trimmed and upper-cased, padding kept, start defaults to 1, preview as it will print.

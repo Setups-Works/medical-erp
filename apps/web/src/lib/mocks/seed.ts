@@ -130,6 +130,10 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view"],
 };
 
+// goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
+// so this block stays apart from the other purchase permissions.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view"];
+
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
   { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
@@ -145,7 +149,7 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
-  { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
+  { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"], ["purchase.grn.manage", "Record and cancel goods received notes"], ["purchase.grn.view", "See goods received notes and their lines"]] },
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
   { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"]] },

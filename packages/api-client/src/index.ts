@@ -156,3 +156,10 @@ export type ImportJobPage = S["ImportJobPage"];
 export type ImportRowView = S["ImportRowView"];
 export type ImportRowPage = S["ImportRowPage"];
 export type ImportRowError = S["ImportRowError"];
+// goods received notes (PUR-03)
+export type GoodsReceiptSummary = S["GoodsReceiptSummary"];
+export type GoodsReceiptPage = S["GoodsReceiptPage"];
+export type GoodsReceiptDetail = S["GoodsReceiptDetail"];
+export type GoodsReceiptLine = S["GoodsReceiptLine"];
+export type GoodsReceiptOptions = S["GoodsReceiptOptions"];
+export type GoodsReceiptRequest = S["GoodsReceiptCreateRequest"];

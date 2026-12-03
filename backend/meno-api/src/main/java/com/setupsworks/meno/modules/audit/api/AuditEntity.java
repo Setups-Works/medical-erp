@@ -33,7 +33,8 @@ public enum AuditEntity {
     BULK_UPDATE_JOB("Bulk update"),
     SUPPLIER("Supplier"),
     CUSTOMER("Customer"),
-    SUPPLIER_PRICE("Supplier price");
+    SUPPLIER_PRICE("Supplier price"),
+    GOODS_RECEIPT("Goods received note");
 
     private final String label;
 

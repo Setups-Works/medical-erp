@@ -9,7 +9,7 @@ import { signUpThroughForm } from "./fixtures";
  *
  * Add a route here when a new screen ships.
  */
-const ROUTES = ["/dashboard/", "/dashboard/inventory/", "/purchase/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/admin/imports/", "/gst/settings/", "/reports/audit/", "/masters/items/", "/masters/items/discontinued/", "/masters/items/export/", "/masters/items/merge/", "/masters/items/history/?id=00000000-0000-7000-8000-000000000006", "/masters/categories/", "/masters/salts/", "/masters/brands/", "/masters/manufacturers/", "/masters/schedules/", "/masters/units/", "/masters/bulk-update/", "/masters/suppliers/", "/masters/suppliers/detail/?id=00000000-0000-4000-8000-000000000a01", "/masters/customers/", "/masters/customers/detail/?id=00000000-0000-4000-8000-000000000b03"];
+const ROUTES = ["/dashboard/", "/dashboard/inventory/", "/purchase/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/admin/imports/", "/gst/settings/", "/reports/audit/", "/masters/items/", "/masters/items/discontinued/", "/masters/items/export/", "/masters/items/merge/", "/masters/items/history/?id=00000000-0000-7000-8000-000000000006", "/masters/categories/", "/masters/salts/", "/masters/brands/", "/masters/manufacturers/", "/masters/schedules/", "/masters/units/", "/masters/bulk-update/", "/masters/suppliers/", "/masters/suppliers/detail/?id=00000000-0000-4000-8000-000000000a01", "/masters/customers/", "/masters/customers/detail/?id=00000000-0000-4000-8000-000000000b03", "/purchase/grn/", "/purchase/grn/new/", "/purchase/import/"];
 const SCHEMES = ["light", "dark"] as const;
 
 test.describe("layout at 1280 px and 375 px, Light and Dark", () => {
