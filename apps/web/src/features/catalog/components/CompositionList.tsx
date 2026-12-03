@@ -10,6 +10,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { SALT_PAGE_SIZE, useCompositions, useCreateComposition, useSaltOptions, useSalts, useSetCompositionActive } from "../queries";
 import { MIN_SEARCH, emptyCompositionForm, emptyLine, formToCompositionRequest, searchTerm } from "../utils";
+import { FormSheet } from "@/components/FormSheet";
 
 /** Radix Select can't hold an empty value, so "no unit chosen yet" is this code in the box and "" in the form. */
 const NO_UNIT = "NONE";
@@ -56,7 +57,9 @@ export function CompositionList({ canManage, showInactive }: { canManage: boolea
       </div>
       {search.trim().length > 0 && search.trim().length < MIN_SEARCH && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       {error && <Callout tone="critical">{error}</Callout>}
-      {adding && options.data && <CompositionForm units={options.data} onDone={() => setAdding(false)} />}
+      <FormSheet open={adding && !!options.data} title="Add composition" onClose={() => setAdding(false)}>
+        {options.data && <CompositionForm units={options.data} onDone={() => setAdding(false)} />}
+      </FormSheet>
       {compositions.isError ? (
         <Callout
           tone="critical"

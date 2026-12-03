@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problem";
 import { BRAND_PAGE_SIZE, useBrandOptions, useBrands } from "../queries";
 import { ANY, MIN_SEARCH, brandCompanies, searchTerm } from "../utils";
 import { BrandForm } from "./BrandForm";
+import { FormSheet } from "@/components/FormSheet";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 const STATUS_OPTIONS = [
@@ -87,7 +88,12 @@ export function BrandsScreen() {
         </div>
       </div>
 
-      {adding && options.data && <BrandForm options={options.data} onDone={() => setAdding(false)} />}
+      <FormSheet open={adding && !!options.data} title="Add brand" onClose={() => setAdding(false)}>
+        {options.data && <BrandForm options={options.data} onDone={() => setAdding(false)} />}
+      </FormSheet>
+      <FormSheet open={editingId !== null && !!options.data} title="Edit brand" onClose={() => setEditingId(null)}>
+        {options.data && list.find((b) => b.id === editingId) && <BrandForm brand={list.find((b) => b.id === editingId)} options={options.data} onDone={() => setEditingId(null)} />}
+      </FormSheet>
 
       {brands.isError || options.isError ? (
         <Callout
@@ -108,7 +114,7 @@ export function BrandsScreen() {
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="brand-list">
           {list.map((b) => (
             <li key={b.id} className="px-4 py-3">
-              {editingId === b.id && options.data ? <BrandForm brand={b} options={options.data} onDone={() => setEditingId(null)} /> : <BrandRow brand={b} onEdit={() => setEditingId(b.id ?? null)} />}
+              <BrandRow brand={b} onEdit={() => setEditingId(b.id ?? null)} />
             </li>
           ))}
         </ul>

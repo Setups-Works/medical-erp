@@ -8,6 +8,7 @@ import { problemMessage } from "@/lib/problem";
 import { SERIES_PAGE_SIZE, useNumberSeries, useSeriesOptions } from "../queries";
 import { ANY, LOCKED_HINT } from "../utils";
 import { NumberSeriesForm } from "./NumberSeriesForm";
+import { FormSheet } from "@/components/FormSheet";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 const STATUS_OPTIONS = [
@@ -86,7 +87,12 @@ export function NumberSeriesScreen() {
         </div>
       </div>
 
-      {adding && options.data && <NumberSeriesForm options={options.data} onDone={() => setAdding(false)} />}
+      <FormSheet open={adding && !!options.data} title="Add number series" onClose={() => setAdding(false)}>
+        {options.data && <NumberSeriesForm options={options.data} onDone={() => setAdding(false)} />}
+      </FormSheet>
+      <FormSheet open={editingId !== null && !!options.data} title="Edit number series" onClose={() => setEditingId(null)}>
+        {options.data && list.find((s) => s.id === editingId) && <NumberSeriesForm series={list.find((s) => s.id === editingId)} options={options.data} onDone={() => setEditingId(null)} />}
+      </FormSheet>
 
       {series.isError || options.isError ? (
         <Callout
@@ -110,7 +116,7 @@ export function NumberSeriesScreen() {
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="number-series-list">
           {list.map((s) => (
             <li key={s.id} className="px-4 py-3">
-              {editingId === s.id && options.data ? <NumberSeriesForm series={s} options={options.data} onDone={() => setEditingId(null)} /> : <SeriesRow series={s} onEdit={() => setEditingId(s.id ?? null)} />}
+              <SeriesRow series={s} onEdit={() => setEditingId(s.id ?? null)} />
             </li>
           ))}
         </ul>
