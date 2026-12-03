@@ -1,6 +1,6 @@
-import { isApiError } from "@meno/api-client";
-import type { DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
+import { isApiError, type ItemListOptions, type DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
+import { problemMessage } from "@/lib/problem";
 import type { UnitForm, ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
@@ -388,4 +388,82 @@ export function mergeProblem(error: unknown): MergeProblem {
     default:
       return error.status >= 500 || !error.detail ? base : { ...base, message: error.detail };
   }
+}
+
+/** The three filter lists (manufacturer, dosage form, schedule), each starting with "All" and the schedule ending with "Not set yet". Shared by the medicine list and the export. */
+export function filterChoices(options: ItemListOptions | undefined) {
+  return {
+    manufacturers: [{ value: ANY, label: "All" }, ...(options?.manufacturers ?? []).map((m) => ({ value: m.id ?? "", label: m.name ?? "" }))],
+    forms: [{ value: ANY, label: "All" }, ...(options?.dosageForms ?? []).map((f) => ({ value: f, label: f }))],
+    schedules: [{ value: ANY, label: "All" }, ...(options?.schedules ?? []).map((s) => ({ value: s.code ?? "", label: s.label ?? "" })), { value: NO_SCHEDULE, label: "Not set yet" }],
+  };
+}
+
+// ---------------------------------------------------------------- medicine export (CAT-18)
+
+export const EXPORT_HREF = "/masters/items/export/";
+
+/** The file's columns, in order: the same ones the medicine import reads (a file written here can be imported again). */
+export const EXPORT_COLUMNS = [
+  "Medicine name",
+  "Code",
+  "Print name",
+  "Brand",
+  "Generic name",
+  "Composition",
+  "Manufacturer",
+  "Dosage form",
+  "Pack type",
+  "Pack quantity",
+  "Pack label",
+  "Schedule",
+  "Rx required",
+  "HSN code",
+] as const;
+
+export const EXPORT_FALLBACK_NAME = "medicines.csv";
+
+/**
+ * The file name the server chose (Content-Disposition: attachment; filename="medicines-20261203.csv", or the RFC 5987
+ * `filename*=` form). Any folder part is dropped; no header or no name gives the fallback.
+ */
+export function fileNameFromDisposition(header: string | null | undefined, fallback = EXPORT_FALLBACK_NAME): string {
+  if (!header) return fallback;
+  let name: string | undefined;
+  const star = /filename\*\s*=\s*(?:[\w-]+)?'[^']*'([^;]+)/i.exec(header);
+  if (star?.[1]) {
+    try {
+      name = decodeURIComponent(star[1].trim());
+    } catch {
+      name = undefined;
+    }
+  }
+  if (!name) {
+    const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+    name = (plain?.[1] ?? plain?.[2])?.trim();
+  }
+  const clean = name?.split(/[\\/]/).pop()?.trim();
+  return clean || fallback;
+}
+
+/** What to say when the download fails: the "too many medicines" case in words, 403 and 400 as the API says them. */
+export function exportMessage(error: unknown): string {
+  const fallback = "Couldn’t download the medicine list.";
+  if (!isApiError(error)) return fallback;
+  if (error.code === "CATALOG_EXPORT_TOO_LARGE") return "There are too many medicines for one file. Narrow the filters (a manufacturer, dosage form or schedule) and try again.";
+  if (error.status === 403) return "You don’t have permission to download the medicine list.";
+  if (error.status === 400) return error.fieldErrors[0]?.message ?? error.detail ?? "Some filters need a fix. Check them and try again.";
+  return problemMessage(error, fallback);
+}
+
+/** Saves a downloaded file through a temporary link; the object URL is released straight away. */
+export function saveBlob(name: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }

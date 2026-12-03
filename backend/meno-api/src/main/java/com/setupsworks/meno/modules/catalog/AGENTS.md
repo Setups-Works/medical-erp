@@ -193,6 +193,33 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
   `merged_into_id` set. Do not add the listener to `catalog`; each module owns its tables (`catalog` is not allowed to call them).
 - Not built: the Item merge screen (frontend), unmerge, merging medicines that differ (manufacturer / dosage form / schedule), copying data from the duplicate to the survivor.
 
+## Built so far (P3, Medicine export, Hub BE #1082, 03-12-2026)
+- `V202612030900__catalog_item_export.sql`: permission `catalog.item.export` ("Download the medicine list as a file"; OW IM, the page's roles
+  in PAGES.md; branch manager and pharmacist see the list but cannot take the whole master out as a file). No table changes.
+- `GET /api/v1/items/export?q&manufacturerId&dosageForm&schedule&status` (`ItemExportService`, called from `ItemController`): the same filters
+  and the same validation as the list (`ItemListService.filter`, so a file holds what the filtered list shows), no paging. `200 text/csv;charset=UTF-8`,
+  `Content-Disposition: attachment; filename="medicines-yyyyMMdd.csv"` (date = the India day for now, from the injected `Clock`; no tenant time-zone
+  setting exists yet), `Cache-Control: no-store`. Sorted by name then id (also with a search; the list's "starts with first" order is not used, so
+  batches never overlap). Rows are read `batch-size` at a time (`ItemQueries.exportBatch`) and written straight to the response in the request thread
+  (the tenant is a thread-local), so memory is one batch, not the list.
+- Cap: more than `meno.catalog.export.max-rows` (50,000) medicines is `422 CATALOG_EXPORT_TOO_LARGE` before the first byte, asking the person to narrow
+  the filters. Both limits are configuration (`ItemExportProperties`, `MENO_CATALOG_EXPORT_MAX_ROWS` / `_BATCH_SIZE`).
+- File format (`MedicineCsv`): UTF-8 **with** a byte-order mark (Excel opens it correctly and shows accented / Indic text instead of guessing a legacy code
+  page), RFC 4180 quoting, CRLF lines, and CSV-injection safety: a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (the same
+  rule as the import's error file; duplicated because modules may not use each other's domain classes). Excel `.xlsx` is **not built** (no new dependency;
+  Excel opens the CSV).
+- **Columns: the import's, defined once.** The Medicine import (PLT-16, `ItemImportHandler.columns()`) already exists, so the export takes its column list
+  and labels as they are: Medicine name, Code, Print name, Brand, Generic name, Composition, Manufacturer, Dosage form, Pack type, Pack quantity, Pack label,
+  Schedule, Rx required (Yes / No / empty), HSN code. The header row is the import's *labels*, which the import also matches, so a downloaded file can be
+  edited and imported again; adding a column to the import without a value for it in `ItemExportService.cells` fails loudly. Builder's choices, Prakalya
+  to confirm: (1) there is no "active" column, because the import has none and always creates active medicines (the status filter decides what the file
+  holds); (2) the file is CSV only; (3) an apostrophe-prefixed cell is the price of formula safety: a medicine name that really starts with `=`, `+`, `-`
+  or `@` is written with the apostrophe (re-importing it would keep it; rare, accepted).
+- Audit: an export hands out the whole master, so each download writes one entry, action `EXPORT` (new `AuditAction`, shown as "Downloaded"), entity
+  ITEM, summary "Downloaded the medicine list (n medicines)", the filters and row count as `after`. The count, size check and audit entry are one short
+  transaction that ends before the first byte; a refused (400 / 403 / 422) request writes nothing.
+- Not built: Excel (.xlsx), exporting other masters, a background job for very large files. The page (Hub FE) is pending.
+
 ## Error codes
 CATALOG_MANUFACTURER_UNKNOWN, CATALOG_RX_REQUIRED_INVALID, CATALOG_ITEM_DUPLICATE (import row errors only, see `modules/imports/AGENTS.md`),
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
@@ -206,7 +233,7 @@ CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTUR
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
 CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
 CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
-CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422)
+CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422), CATALOG_EXPORT_TOO_LARGE (422)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

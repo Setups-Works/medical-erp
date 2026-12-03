@@ -743,6 +743,7 @@ paths:
           - APPROVE
           - DISCARD
           - MERGE
+          - EXPORT
       - in: query
         name: entityType
         required: false
@@ -2753,6 +2754,72 @@ paths:
                 $ref: "#/components/schemas/ItemPage"
           description: COMMON_PERMISSION_DENIED
       summary: Medicines by name (page envelope)
+      tags:
+      - Medicines
+  /api/v1/items/export:
+    get:
+      description: "The same filters as the list (q, manufacturerId, dosageForm, schedule,\
+        \ status; no paging). UTF-8 with a byte-order mark so Excel opens it; the\
+        \ header row is the import's column labels; sorted by name. A cell starting\
+        \ with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. Needs\
+        \ catalog.item.export. Written while read, so a large file is not held in\
+        \ memory."
+      operationId: exportItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: manufacturerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: dosageForm
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename medicines-yyyyMMdd.csv"
+        "400":
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: CATALOG_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the medicines as a CSV file (same columns as the medicine
+        import)
       tags:
       - Medicines
   /api/v1/items/form-options:
