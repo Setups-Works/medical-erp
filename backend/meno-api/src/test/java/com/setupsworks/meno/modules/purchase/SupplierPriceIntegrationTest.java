@@ -110,7 +110,7 @@ class SupplierPriceIntegrationTest {
                 .andExpect(jsonPath("$.items[2].itemName").value("Paracetamol 500"))
                 .andExpect(jsonPath("$.items[2].agreedRate").doesNotExist())
                 .andExpect(jsonPath("$.items[2].lastRate").value("12.2500"));
-        call(get(BASE + supplier + "/prices?q=cet"), owner).andExpect(status().isOk())
+        call(get(BASE + supplier + "/prices?q=cetir"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(1));
         call(get(BASE + supplier + "/prices?q=c"), owner).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PURCHASE_SEARCH_TOO_SHORT"));
