@@ -1,6 +1,6 @@
 /**
- * Purchase documents (Kamesh). Today only the read side that the supplier Purchase history (RPT-03) needs; entry,
+ * Purchase documents (Kamesh). Today the read side the supplier Purchase history (RPT-03) needs and the supplier price list (PTY-11); entry,
  * posting, batches and stock movements come with the Purchase invoice pages (PUR-xx).
  */
-@org.springframework.modulith.ApplicationModule(id = "purchase", allowedDependencies = {})
+@org.springframework.modulith.ApplicationModule(id = "purchase", allowedDependencies = { "audit::api", "catalog::api", "party::api" })
 package com.setupsworks.meno.modules.purchase;

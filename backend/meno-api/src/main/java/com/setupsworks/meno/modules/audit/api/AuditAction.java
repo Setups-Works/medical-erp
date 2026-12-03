@@ -25,7 +25,8 @@ public enum AuditAction {
     DISCARD("Discarded"),
     REJECT("Rejected"),
     MERGE("Merged"),
-    EXPORT("Downloaded");
+    EXPORT("Downloaded"),
+    DELETE("Removed");
 
     private final String label;
 

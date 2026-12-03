@@ -8,7 +8,7 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
-import { creditDaysText, stateText, supplierPurchasesHref } from "../utils";
+import { creditDaysText, stateText, supplierPricesHref, supplierPurchasesHref } from "../utils";
 
 const LIST = "/masters/suppliers/";
 
@@ -55,10 +55,19 @@ export function SupplierDetailsScreen() {
       }
       description="Profile and business details."
       actions={
-        id && permissions.has("reporting.purchase.view") ? (
-          <Link href={supplierPurchasesHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-purchases-link">
-            Purchase history
-          </Link>
+        id ? (
+          <span className="flex flex-wrap gap-2">
+            {permissions.has("purchase.supplierprice.view") && (
+              <Link href={supplierPricesHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-prices-link">
+                Price list
+              </Link>
+            )}
+            {permissions.has("reporting.purchase.view") && (
+              <Link href={supplierPurchasesHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-purchases-link">
+                Purchase history
+              </Link>
+            )}
+          </span>
         ) : undefined
       }
       className="mb-0"
