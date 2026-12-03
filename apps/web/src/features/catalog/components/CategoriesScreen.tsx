@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import type { Category, StorageCondition } from "@meno/api-client";
-import { Button, Callout, Checkbox, Icon, Menu, MenuContent, MenuItem, MenuTrigger, PageHeader } from "@meno/ui";
+import { Button, Callout, Segmented, Icon, Menu, MenuContent, MenuItem, MenuTrigger, PageHeader } from "@meno/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCategories, useStorageConditions } from "../queries";
-import { KIND_CATEGORY, KIND_THERAPEUTIC_CLASS } from "../utils";
+import { KIND_CATEGORY, KIND_THERAPEUTIC_CLASS, STATUS_OPTIONS, type StatusFilter } from "../utils";
 import { CategoryGroups } from "./CategoryGroups";
 import { CategoryNameForm } from "./CategoryNameForm";
 import { StorageForm } from "./StorageForm";
@@ -26,7 +26,7 @@ export function CategoriesScreen() {
   const permissions = usePermissions();
   const categories = useCategories();
   const storage = useStorageConditions();
-  const [showInactive, setShowInactive] = useState(false);
+  const [status, setStatus] = useState<StatusFilter>("ACTIVE");
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("catalog.item.manage");
 
   const [drawer, setDrawer] = useState<Drawer>(null);
@@ -83,10 +83,9 @@ export function CategoriesScreen() {
   return (
     <div className="flex flex-col gap-4">
       {header}
-      <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 text-[13px] text-ink-2 pointer-coarse:min-h-10">
-        <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-        Show inactive
-      </label>
+      <div>
+        <Segmented aria-label="Status" value={status} onValueChange={(v) => setStatus(v as StatusFilter)} options={STATUS_OPTIONS} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
         {[
           { kind: KIND_CATEGORY, title: "Categories" },
@@ -98,14 +97,14 @@ export function CategoriesScreen() {
             title={g.title}
             rows={categories.data}
             loading={categories.isPending}
-            showInactive={showInactive}
+            status={status}
             canManage
             onAddChild={(parent) => setDrawer({ kind: "group", groupKind: g.kind, parent })}
             onRename={(group) => setDrawer({ kind: "group", groupKind: g.kind, group })}
           />
         ))}
       </div>
-      <StorageConditions rows={storage.data} loading={storage.isPending} showInactive={showInactive} onEdit={(condition) => setDrawer({ kind: "storage", condition })} />
+      <StorageConditions rows={storage.data} loading={storage.isPending} status={status} onEdit={(condition) => setDrawer({ kind: "storage", condition })} />
       <FormSheet
         open={drawer?.kind === "group"}
         title={drawer?.kind === "group" ? (drawer.group ? `Rename ${NOUN[drawer.groupKind]}` : drawer.parent ? "Add sub-group" : `Add ${NOUN[drawer.groupKind]}`) : ""}

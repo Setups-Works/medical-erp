@@ -59,7 +59,7 @@ test.describe("generic / salt master", () => {
 
     await compositions.getByRole("button", { name: "Make inactive" }).click();
     await expect(compositions.getByText("Caffeine 50 mg + Paracetamol 650 mg")).toBeHidden();
-    await page.getByLabel("Show inactive").check();
+    await page.getByRole("radio", { name: "All" }).click();
     await expect(compositions.getByText("Inactive", { exact: true })).toBeVisible();
   });
 });

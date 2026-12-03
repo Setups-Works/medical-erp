@@ -5,17 +5,17 @@ import { isApiError, type Category } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Skeleton } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useUpdateCategory } from "../queries";
-import { groupTree } from "../utils";
+import { groupTree, type StatusFilter } from "../utils";
 
 /**
  * One kind of group (categories or therapeutic classes) as a two-level tree; add and rename open in the drawer (CategoriesScreen),
  * make-inactive / active is here. Groups are never deleted (catalog rule 3). The API refuses a third level, a parent made
  * inactive while sub-groups are active, and a duplicate name; its message is shown where it belongs.
  */
-export function CategoryGroups({ kind, title, rows, loading, showInactive, canManage, onAddChild, onRename }: { kind: string; title: string; rows: Category[] | undefined; loading: boolean; showInactive: boolean; canManage: boolean; onAddChild: (parent: Category) => void; onRename: (group: Category) => void }) {
+export function CategoryGroups({ kind, title, rows, loading, status, canManage, onAddChild, onRename }: { kind: string; title: string; rows: Category[] | undefined; loading: boolean; status: StatusFilter; canManage: boolean; onAddChild: (parent: Category) => void; onRename: (group: Category) => void }) {
   const [error, setError] = useState<string | null>(null);
   const update = useUpdateCategory();
-  const tree = groupTree(rows ?? [], kind, showInactive);
+  const tree = groupTree(rows ?? [], kind, status);
 
   const toggle = async (g: Category) => {
     setError(null);

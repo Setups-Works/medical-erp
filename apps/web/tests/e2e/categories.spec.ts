@@ -35,7 +35,7 @@ test.describe("medicine categories", () => {
 
     await categories.getByRole("button", { name: "Make inactive" }).last().click();
     await expect(categories.getByText("Coated", { exact: true })).toBeHidden();
-    await page.getByLabel("Show inactive").check();
+    await page.getByRole("radio", { name: "All" }).click();
     await expect(categories.getByText("Inactive", { exact: true })).toBeVisible();
 
     const storage = page.getByTestId("storage-form");

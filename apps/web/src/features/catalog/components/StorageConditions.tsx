@@ -2,15 +2,15 @@
 
 import { type StorageCondition } from "@meno/api-client";
 import { Badge, Button, EmptyState, Skeleton } from "@meno/ui";
-import { temperatureText } from "../utils";
+import { statusMatches, temperatureText, type StatusFilter } from "../utils";
 
 /**
  * Storage conditions (CAT-06): a name, an optional temperature range in °C and a cold-chain flag, for example
  * "2–8 °C, cold chain". Never deleted: made inactive from the edit form. What the cold-chain flag does at goods
  * receipt comes with the purchase module.
  */
-export function StorageConditions({ rows, loading, showInactive, onEdit }: { rows: StorageCondition[] | undefined; loading: boolean; showInactive: boolean; onEdit: (condition: StorageCondition) => void }) {
-  const visible = (rows ?? []).filter((r) => showInactive || r.active);
+export function StorageConditions({ rows, loading, status, onEdit }: { rows: StorageCondition[] | undefined; loading: boolean; status: StatusFilter; onEdit: (condition: StorageCondition) => void }) {
+  const visible = (rows ?? []).filter((r) => statusMatches(status, r.active));
 
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid="storage-conditions" aria-label="Storage conditions">

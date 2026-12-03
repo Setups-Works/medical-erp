@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { Salt } from "@meno/api-client";
-import { Button, Callout, Checkbox, Icon, Menu, MenuContent, MenuItem, MenuTrigger, PageHeader } from "@meno/ui";
+import { Button, Callout, Segmented, Icon, Menu, MenuContent, MenuItem, MenuTrigger, PageHeader } from "@meno/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSaltOptions } from "../queries";
+import { STATUS_OPTIONS, type StatusFilter } from "../utils";
 import { CompositionForm } from "./CompositionForm";
 import { CompositionList } from "./CompositionList";
 import { SaltNameForm } from "./SaltNameForm";
@@ -21,7 +22,7 @@ type Drawer = { kind: "salt"; salt?: Salt } | { kind: "composition" } | null;
 
 export function SaltsScreen() {
   const permissions = usePermissions();
-  const [showInactive, setShowInactive] = useState(false);
+  const [status, setStatus] = useState<StatusFilter>("ACTIVE");
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("catalog.item.view");
   const [drawer, setDrawer] = useState<Drawer>(null);
   const options = useSaltOptions();
@@ -59,13 +60,12 @@ export function SaltsScreen() {
   return (
     <div className="flex flex-col gap-4">
       {header}
-      <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 text-[13px] text-ink-2 pointer-coarse:min-h-10">
-        <Checkbox checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
-        Show inactive
-      </label>
+      <div>
+        <Segmented aria-label="Status" value={status} onValueChange={(v) => setStatus(v as StatusFilter)} options={STATUS_OPTIONS} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-        <SaltList canManage={canManage} showInactive={showInactive} onRename={(salt) => setDrawer({ kind: "salt", salt })} />
-        <CompositionList canManage={canManage} showInactive={showInactive} />
+        <SaltList canManage={canManage} status={status} onRename={(salt) => setDrawer({ kind: "salt", salt })} />
+        <CompositionList canManage={canManage} status={status} />
       </div>
       <FormSheet open={drawer?.kind === "salt"} title={drawer?.kind === "salt" && drawer.salt ? "Rename salt" : "Add salt"} onClose={close}>
         <SaltNameForm salt={drawer?.kind === "salt" ? drawer.salt : undefined} onDone={close} />

@@ -6,23 +6,23 @@ import { Badge, Button, Callout, EmptyState, Pagination, SearchInput, Skeleton }
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { SALT_PAGE_SIZE, useSalts, useUpdateSalt } from "../queries";
-import { searchTerm } from "../utils";
+import { searchTerm, statusToActive, type StatusFilter } from "../utils";
 
 /**
  * The salt master (CAT-15): active ingredients by name, searched and paged on the server. Renaming (in the drawer) and
  * making inactive need catalog.item.manage (`canManage`); everyone who can open the page can read. Never deleted. The API
  * refuses a name that already exists in any case or spacing, and a salt that an active composition uses can't go inactive.
  */
-export function SaltList({ canManage, showInactive, onRename }: { canManage: boolean; showInactive: boolean; onRename: (salt: Salt) => void }) {
+export function SaltList({ canManage, status, onRename }: { canManage: boolean; status: StatusFilter; onRename: (salt: Salt) => void }) {
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const update = useUpdateSalt();
-  const salts = useSalts({ q, active: showInactive ? undefined : true }, page);
+  const salts = useSalts({ q, active: statusToActive(status) }, page);
   const total = salts.data?.totalItems ?? 0;
 
-  useEffect(() => setPage(0), [q, showInactive]);
+  useEffect(() => setPage(0), [q, status]);
 
   const toggle = async (s: Salt) => {
     setError(null);

@@ -6,22 +6,22 @@ import { Badge, Button, Callout, EmptyState, Pagination, SearchInput, Skeleton }
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { SALT_PAGE_SIZE, useCompositions, useSetCompositionActive } from "../queries";
-import { MIN_SEARCH, searchTerm } from "../utils";
+import { MIN_SEARCH, searchTerm, statusToActive, type StatusFilter } from "../utils";
 
 /**
  * Compositions (CAT-15): sets of salts, each with a strength and a unit, such as "Paracetamol 650 mg". The same salts,
  * strengths and units are stored once, whatever the order: the API answers "already in the list". A composition can't
  * be edited (its lines are what it is): add a new one and make the old one inactive. Changing needs catalog.item.manage.
  */
-export function CompositionList({ canManage, showInactive }: { canManage: boolean; showInactive: boolean }) {
+export function CompositionList({ canManage, status }: { canManage: boolean; status: StatusFilter }) {
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const setActive = useSetCompositionActive();
-  const compositions = useCompositions({ q, active: showInactive ? undefined : true }, page);
+  const compositions = useCompositions({ q, active: statusToActive(status) }, page);
 
-  useEffect(() => setPage(0), [q, showInactive]);
+  useEffect(() => setPage(0), [q, status]);
 
   const toggle = async (c: Composition) => {
     setError(null);

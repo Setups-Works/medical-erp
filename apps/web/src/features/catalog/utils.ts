@@ -127,17 +127,31 @@ export function changeLines(before: Record<string, unknown> | undefined, after: 
 export const KIND_CATEGORY = "CATEGORY";
 export const KIND_THERAPEUTIC_CLASS = "THERAPEUTIC_CLASS";
 
+/** The Active / Inactive / All switch every master list shares. */
+export type StatusFilter = "ACTIVE" | "INACTIVE" | "ALL";
+export const STATUS_OPTIONS = [
+  { value: "ACTIVE", label: "Active" },
+  { value: "INACTIVE", label: "Inactive" },
+  { value: "ALL", label: "All" },
+] as const;
+/** The `active` query value for a status: undefined means both. */
+export const statusToActive = (s: StatusFilter): boolean | undefined => (s === "ALL" ? undefined : s === "ACTIVE");
+export const statusMatches = (s: StatusFilter, active?: boolean): boolean => s === "ALL" || (s === "ACTIVE" ? !!active : !active);
+
 export type GroupNode = { group: Category; children: Category[] };
 
 /**
  * The flat list (the API sends each top-level group followed by its sub-groups) as a tree for one kind. Inactive
  * groups are left out unless asked for; a sub-group is never shown without its parent.
  */
-export function groupTree(rows: Category[], kind: string, showInactive: boolean): GroupNode[] {
-  const visible = rows.filter((r) => r.kind === kind && (showInactive || r.active));
-  return visible
+export function groupTree(rows: Category[], kind: string, status: StatusFilter): GroupNode[] {
+  const ofKind = rows.filter((r) => r.kind === kind);
+  const match = (r: { active?: boolean }) => statusMatches(status, r.active);
+  return ofKind
     .filter((r) => !r.parentId)
-    .map((group) => ({ group, children: visible.filter((r) => r.parentId === group.id) }));
+    .map((group) => ({ group, children: ofKind.filter((r) => r.parentId === group.id && match(r)) }))
+    // Under "Inactive" an active parent still shows when one of its sub-groups is inactive, so the sub-group has its parent.
+    .filter(({ group, children }) => match(group) || children.length > 0);
 }
 
 /** "2–8 °C", "up to 25 °C", "from 2 °C", or "" when no range is set. */
