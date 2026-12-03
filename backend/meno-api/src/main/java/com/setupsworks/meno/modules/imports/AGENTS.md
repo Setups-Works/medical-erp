@@ -17,7 +17,7 @@ no writes, called in the dry run and again at commit) and `create(row)` → new 
 be created after all). Rules for a handler: the same checks and messages as the manual screen; unknown master values (a manufacturer, a unit) are errors,
 never silently created; create through the owning module's normal create path so its audit entries apply; neither method checks permissions (the Import
 centre did, the worker thread has no sign-in) and the tenant is `TenantContext`.
-Implemented today: `items` in `catalog.service.ItemImportHandler`. **New types (customers, suppliers…) = a handler in the owning module + its tests; no
+Implemented today: `items` in `catalog.service.ItemImportHandler`, `suppliers` in `party.service.SupplierImportHandler` (permission `party.supplier.create`). **New types (customers, suppliers…) = a handler in the owning module + its tests; no
 change here.** `catalog` depends on `imports::api`, never the other way round (no cycle).
 
 ## Job flow and states

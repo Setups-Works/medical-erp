@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Supplier } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Skeleton } from "@meno/ui";
@@ -9,6 +10,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SUPPLIER_PAGE_SIZE, useSuppliers } from "../queries";
+import { importHref } from "@/features/imports/utils";
 import { creditText, supplierHref } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
@@ -25,6 +27,7 @@ const STATUS_OPTIONS = [
  * the API checks every call.
  */
 export function SuppliersScreen() {
+  const router = useRouter();
   const permissions = usePermissions();
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
@@ -48,7 +51,7 @@ export function SuppliersScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const header = <PageHeader eyebrow="Masters" title="Suppliers" description="Everyone you buy medicines from, with their GSTIN and credit days." className="mb-0" />;
+  const header = <PageHeader eyebrow="Masters" title="Suppliers" description="Everyone you buy medicines from, with their GSTIN and credit days." className="mb-0" actions={permissions.has("party.supplier.create") && permissions.has("imports.job.manage") ? <Button variant="outline" onClick={() => router.push(importHref("suppliers"))} data-testid="import-suppliers">Import suppliers</Button> : undefined} />;
 
   if (denied) {
     return (

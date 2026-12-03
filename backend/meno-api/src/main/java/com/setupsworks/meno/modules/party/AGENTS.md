@@ -52,3 +52,6 @@ PARTY_INVALID_GSTIN, PARTY_DL_EXPIRED, PARTY_DUPLICATE
 2. Credit status = limit − outstanding (from payment/accounting read model).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Supplier import
+`service/SupplierImportHandler` is the `suppliers` type of the Import centre (PLT-16); it creates suppliers through `SupplierCreateService` (audit `SUPPLIER`), the one create path the Add supplier page (P6) will share. Field rules live in `domain/SupplierFieldRules` (mirror of the `party` constraints). party depends on `imports::api` and `audit::api`.
