@@ -42,6 +42,11 @@ tags:
   name: Tax rates
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "Orders placed with a supplier before the goods arrive. An order is\
+    \ not a tax document: it has a quantity and an expected rate per medicine and\
+    \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
+    \ with 4 decimals, quantities decimal text with 3."
+  name: Purchase orders
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -788,6 +793,7 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - SUPPLIER_PRICE
+          - PURCHASE_ORDER
       - in: query
         name: entityId
         required: false
@@ -1113,7 +1119,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_1
+      operationId: options_2
       responses:
         "200":
           content:
@@ -1433,7 +1439,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list
+      operationId: list_1
       parameters:
       - in: query
         name: status
@@ -1482,7 +1488,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create
+      operationId: create_1
       requestBody:
         content:
           application/json:
@@ -1570,7 +1576,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -4226,7 +4232,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options
+      operationId: options_1
       responses:
         "200":
           content:
@@ -4412,6 +4418,346 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/purchase-orders:
+    get:
+      description: "Orders of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
+        \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
+        \ Needs purchase.order.view."
+      operationId: list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPage"
+          description: One page of orders
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, PURCHASE_ORDER_STATUS_INVALID,\
+            \ PURCHASE_ORDER_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase orders (page envelope)
+      tags:
+      - Purchase orders
+    post:
+      description: "Needs purchase.order.manage. Takes the next number of the branch's\
+        \ Purchase order series for the financial year of today, in the same transaction.\
+        \ The order date is today. branchId may be left out when the person works\
+        \ at one branch only. Quantity: above 0, below 100000, up to 3 decimals. Rate\
+        \ (expected rate before GST): 0 or more, below 1000000, up to 4 decimals;\
+        \ the screen defaults it from GET /api/v1/suppliers/{id}/prices (agreedRate)\
+        \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
+        \ the request with the same key returns the same order (200) instead of a\
+        \ second one."
+      operationId: create
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseOrderCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "Field errors, PURCHASE_ORDER_LINES_REQUIRED, PURCHASE_ORDER_TOO_MANY_LINES,\
+            \ PURCHASE_ORDER_QTY_INVALID, PURCHASE_ORDER_RATE_INVALID, PURCHASE_ORDER_EXPECTED_DATE_INVALID,\
+            \ PURCHASE_ORDER_BRANCH_REQUIRED, PURCHASE_ORDER_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_ORDER_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Purchase order series for\
+            \ the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_SUPPLIER_INACTIVE, PURCHASE_ORDER_ITEM_INACTIVE,\
+            \ CATALOG_ITEM_DISCONTINUED, PURCHASE_ORDER_DUPLICATE_ITEM, PURCHASE_ORDER_NO_BRANCH,\
+            \ PURCHASE_ORDER_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Create a purchase order (as a draft)
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/options:
+    get:
+      description: "The branches the signed-in person may order for, the limits (maximum\
+        \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
+      operationId: options
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the new-order screen needs
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to issue or cancel.
+        Needs purchase.order.view.
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: The order
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: PURCHASE_ORDER_NOT_FOUND (also another tenant's order)
+      summary: One purchase order with its lines
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}/cancel:
+    post:
+      description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
+        If-Match = the version. The order stays on record and can't be changed again.
+        Needs purchase.order.manage.
+      operationId: cancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseOrderCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: PURCHASE_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel an order
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}/issue:
+    post:
+      description: DRAFT to ISSUED (the order is ready to send to the supplier). If-Match
+        = the version. Needs purchase.order.manage. Sending it by email / WhatsApp
+        is not built.
+      operationId: issue
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Issued; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: PURCHASE_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_DRAFT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_NO_LINES, PURCHASE_ORDER_SUPPLIER_INACTIVE,\
+            \ PARTY_SUPPLIER_NOT_FOUND"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Issue a draft order
+      tags:
+      - Purchase orders
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -7890,6 +8236,156 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StateInfo"
+    OrderDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        notes:
+          type: string
+        status:
+          type: string
+        subtotal:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/OrderSupplier"
+        version:
+          type: integer
+          format: int64
+    OrderLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        rate:
+          type: string
+    OrderOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+    OrderPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OrderSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        subtotal:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    OrderSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PermissionCatalogue:
       type: object
       properties:
@@ -8083,6 +8579,59 @@ components:
           type: string
         total:
           type: string
+    PurchaseOrderCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    PurchaseOrderCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        expectedDate:
+          type: string
+          format: date
+          description: Not before today
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - supplierId
+    PurchaseOrderLineRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          description: "Expected rate before GST, decimal text, e.g. \"98.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+      - rate
     PurchaseSummary:
       type: object
       properties:

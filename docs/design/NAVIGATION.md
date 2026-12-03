@@ -25,7 +25,7 @@ Rules:
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
 | Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` |  |
 | Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  |  |
-| Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` |  |
+| Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
 | Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` |  |
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` |  |
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03, RET-04 |  |  |  |
