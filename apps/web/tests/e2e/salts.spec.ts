@@ -13,20 +13,24 @@ test.describe("generic / salt master", () => {
     await expect(page.getByRole("heading", { name: "Generic / salt master" })).toBeVisible();
 
     const salts = page.getByTestId("salts");
-    for (const name of ["Paracetamol", "Caffeine"]) {
+    const addSalt = async (name: string) => {
+      await page.getByTestId("add-menu").click();
       await page.getByTestId("add-salt").click();
-      await salts.getByLabel("New salt").fill(name);
-      await salts.getByRole("button", { name: "Save" }).click();
+      const form = page.getByTestId("salt-form");
+      await form.getByLabel("Salt name").fill(name);
+      await form.getByRole("button", { name: "Save" }).click();
+    };
+    for (const name of ["Paracetamol", "Caffeine"]) {
+      await addSalt(name);
       await expect(salts.getByTestId("salt-list").getByText(name, { exact: true })).toBeVisible();
     }
-    await page.getByTestId("add-salt").click();
-    await salts.getByLabel("New salt").fill("PARACETAMOL");
-    await salts.getByRole("button", { name: "Save" }).click();
+    await addSalt("PARACETAMOL");
     await expect(page.getByText("This salt is already in the list.")).toBeVisible();
     await page.keyboard.press("Escape");
 
     const compositions = page.getByTestId("compositions");
     const add = async (first: [string, string], second?: [string, string]) => {
+      await page.getByTestId("add-menu").click();
       await page.getByTestId("add-composition").click();
       const form = page.getByTestId("composition-form");
       await form.getByRole("combobox", { name: "Salt 1", exact: true }).fill(first[0]);
