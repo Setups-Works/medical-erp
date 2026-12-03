@@ -52,9 +52,9 @@ export function SaltList({ canManage, status, onRename }: { canManage: boolean; 
           {problemMessage(salts.error, "Couldn't load the salts.")}
         </Callout>
       ) : salts.isPending ? (
-        <Skeleton className="h-32" />
+        <Skeleton className="h-32 rounded-card" />
       ) : (salts.data?.items ?? []).length === 0 ? (
-        <EmptyState title={q ? "No salts match." : "No salts yet."} />
+        <EmptyState title={q ? "No salts match." : "No salts yet."} className="rounded-card shadow-[inset_0_0_0_1px_var(--line)]" />
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="salt-list">
           {(salts.data?.items ?? []).map((s) => (

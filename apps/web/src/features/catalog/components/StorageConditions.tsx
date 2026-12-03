@@ -16,9 +16,9 @@ export function StorageConditions({ rows, loading, status, onEdit }: { rows: Sto
     <section className="flex min-w-0 flex-col gap-3" data-testid="storage-conditions" aria-label="Storage conditions">
       <h2 className="text-[13.5px] font-medium text-ink">Storage conditions</h2>
       {loading ? (
-        <Skeleton className="h-24" />
+        <Skeleton className="h-24 rounded-card" />
       ) : visible.length === 0 ? (
-        <EmptyState title="No storage conditions yet." />
+        <EmptyState title="No storage conditions yet." className="rounded-card shadow-[inset_0_0_0_1px_var(--line)]" />
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
           {visible.map((c) => (

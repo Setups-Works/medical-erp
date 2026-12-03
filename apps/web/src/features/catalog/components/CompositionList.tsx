@@ -54,9 +54,9 @@ export function CompositionList({ canManage, status }: { canManage: boolean; sta
           {problemMessage(compositions.error, "Couldn't load the compositions.")}
         </Callout>
       ) : compositions.isPending ? (
-        <Skeleton className="h-32" />
+        <Skeleton className="h-32 rounded-card" />
       ) : (compositions.data?.items ?? []).length === 0 ? (
-        <EmptyState title={q ? "No compositions match." : "No compositions yet."} />
+        <EmptyState title={q ? "No compositions match." : "No compositions yet."} className="rounded-card shadow-[inset_0_0_0_1px_var(--line)]" />
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="composition-list">
           {(compositions.data?.items ?? []).map((c) => (

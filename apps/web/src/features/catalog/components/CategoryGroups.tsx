@@ -32,9 +32,9 @@ export function CategoryGroups({ kind, title, rows, loading, status, canManage, 
       <h2 className="text-[13.5px] font-medium text-ink">{title}</h2>
       {error && <Callout tone="critical">{error}</Callout>}
       {loading ? (
-        <Skeleton className="h-24" />
+        <Skeleton className="h-24 rounded-card" />
       ) : tree.length === 0 ? (
-        <EmptyState title={`No ${title.toLowerCase()} yet.`} />
+        <EmptyState title={`No ${title.toLowerCase()} yet.`} className="rounded-card shadow-[inset_0_0_0_1px_var(--line)]" />
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
           {tree.map(({ group, children }) => (
