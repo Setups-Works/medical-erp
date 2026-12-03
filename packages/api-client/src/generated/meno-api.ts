@@ -845,7 +845,7 @@ export interface paths {
         };
         /**
          * Inventory dashboard tiles
-         * @description Tiles STOCK_VALUE, LOW_STOCK, NEAR_EXPIRY, EXPIRED, DEAD_STOCK and PENDING_GRNS. While the stock tables don't exist each tile has status NOT_AVAILABLE, a null value and a reason; value is a decimal string once a tile is real, never a number.
+         * @description Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch counts as text) are AVAILABLE with a value; a tenant with no stock shows 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost, else purchase rate); near expiry uses meno.inventory.near-expiry-days (default 90, to confirm). LOW_STOCK, DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null value and a reason. value is always a decimal string, never a number.
          */
         get: operations["getInventoryDashboard"];
         put?: never;
@@ -1990,6 +1990,66 @@ export interface paths {
          * @description Send only the keys to change, each value as text ("true" / "false", a whole number, or an option code). Values equal to the current ones change nothing: no new version and no audit entry. If-Match: the version from GET.
          */
         put: operations["saveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock per medicine (page envelope with totals)
+         * @description One line per medicine that has a batch, summed over its batches, by name. q searches name and code (2+ characters); branchId limits to one branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals cover the whole filtered set. Quantities and money are decimal text with 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm): each batch is valued at qty x its landed cost (falling back to its purchase rate), so each batch is valued at the cost it came in at (equals FIFO by batch); the weighted-average method (setting inventory.valuation) is not built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days (default 90) of the expiry date, which is the last day of the expiry month; EXPIRED means before today.
+         */
+        get: operations["listStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/items/{itemId}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch-wise stock of one medicine
+         * @description Batches with stock, earliest expiry first. includeEmpty=true also lists batches with nothing on hand. value = qty x landed cost (else purchase rate), null when neither is known (valuation rule unconfirmed). expiryState is EXPIRED, NEAR_EXPIRY or OK; daysToExpiry is negative once expired.
+         */
+        get: operations["listBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/items/{itemId}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Movement history of one medicine (page envelope)
+         * @description Ledger rows of all its batches, latest first. qtyChange is signed decimal text (negative = stock out).
+         */
+        get: operations["listMovements"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3738,6 +3798,99 @@ export interface components {
             required?: boolean;
             route?: string;
             status?: string;
+        };
+        StockBatch: {
+            batchNo?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: int64 */
+            daysToExpiry?: number;
+            /** Format: date */
+            expiryDate?: string;
+            /** @enum {string} */
+            expiryState?: "EXPIRED" | "NEAR_EXPIRY" | "OK";
+            /** Format: uuid */
+            id?: string;
+            landedCost?: string;
+            /** Format: date */
+            mfgDate?: string;
+            mrp?: string;
+            ptr?: string;
+            purchaseRate?: string;
+            qty?: string;
+            status?: string;
+            value?: string;
+        };
+        StockBatches: {
+            batches?: components["schemas"]["StockBatch"][];
+            item?: components["schemas"]["StockItem"];
+        };
+        StockItem: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        StockLine: {
+            /** Format: int64 */
+            batchCount?: number;
+            /** Format: date */
+            earliestExpiry?: string;
+            hasExpired?: boolean;
+            hasNearExpiry?: boolean;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            onHandQty?: string;
+            stockValue?: string;
+        };
+        StockMovement: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            id?: string;
+            movementType?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            qtyChange?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+        };
+        StockMovementPage: {
+            item?: components["schemas"]["StockItem"];
+            items?: components["schemas"]["StockMovement"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        StockPage: {
+            items?: components["schemas"]["StockLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["StockTotals"];
+        };
+        StockTotals: {
+            /** Format: int64 */
+            itemCount?: number;
+            totalQty?: string;
+            totalValue?: string;
         };
         StorageCondition: {
             active?: boolean;
@@ -9210,6 +9363,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+        };
+    };
+    listStock: {
+        parameters: {
+            query?: {
+                q?: string;
+                branchId?: string;
+                view?: "ALL" | "IN_STOCK" | "NEAR_EXPIRY" | "EXPIRED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of stock lines and the totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            /** @description INVENTORY_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                };
+            };
+        };
+    };
+    listBatches: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                includeEmpty?: boolean;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The medicine and its batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBatches"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBatches"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine), INVENTORY_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBatches"];
+                };
+            };
+        };
+    };
+    listMovements: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The medicine and one page of movements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovementPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovementPage"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine), INVENTORY_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovementPage"];
                 };
             };
         };

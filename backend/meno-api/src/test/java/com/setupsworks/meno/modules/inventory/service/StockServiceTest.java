@@ -1,0 +1,122 @@
+package com.setupsworks.meno.modules.inventory.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.inventory.domain.ExpiryState;
+import com.setupsworks.meno.modules.inventory.domain.StockView;
+import com.setupsworks.meno.modules.inventory.repository.StockStore;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.junit.jupiter.api.Test;
+
+/** Service rules without a database: permission first, search and branch checks, paging, value and expiry mapping. */
+class StockServiceTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-04T06:00:00Z"), ZoneOffset.UTC);
+
+    private final StockStore store = mock(StockStore.class);
+    private final PermissionChecker permissions = mock(PermissionChecker.class);
+    private final StockService service = new StockService(store, new InventoryProperties(90), permissions, CLOCK);
+    private final UUID tenant = UUID.randomUUID();
+
+    @Test
+    void everyReadChecksThePermissionFirst() {
+        UUID item = UUID.randomUUID();
+        TenantContext.callAs(tenant, UUID.randomUUID(), () -> {
+            when(store.item(tenant, item)).thenReturn(Optional.of(new StockStore.ItemHeader(item, null, "Paracetamol")));
+            when(store.totals(eq(tenant), any(), any(), any(), any(), any()))
+                    .thenReturn(new StockStore.Totals(BigDecimal.ZERO, BigDecimal.ZERO, 0));
+            service.list(null, null, StockView.ALL, 0, 25);
+            service.batches(item, null, false);
+            service.movements(item, null, 0, 25);
+            return null;
+        });
+        verify(permissions, org.mockito.Mockito.times(3)).require("inventory.stock.view");
+    }
+
+    @Test
+    void searchNeedsTwoCharactersAndReadsNothingOtherwise() {
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
+                () -> service.list("a", null, StockView.ALL, 0, 25)))
+                .isInstanceOfSatisfying(MenoException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVENTORY_SEARCH_TOO_SHORT"));
+        verify(store, never()).totals(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aBranchOfAnotherTenantIsNotFound() {
+        UUID branch = UUID.randomUUID();
+        when(store.branchExists(tenant, branch)).thenReturn(false);
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
+                () -> service.list(null, branch, StockView.ALL, 0, 25)))
+                .isInstanceOfSatisfying(MenoException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVENTORY_BRANCH_NOT_FOUND"));
+    }
+
+    @Test
+    void unknownItemIsNotFound() {
+        UUID item = UUID.randomUUID();
+        when(store.item(tenant, item)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.batches(item, null, false)))
+                .isInstanceOfSatisfying(MenoException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVENTORY_ITEM_NOT_FOUND"));
+    }
+
+    @Test
+    void aPagePastTheEndIsEmptyWithoutAQuery() {
+        when(store.totals(eq(tenant), any(), any(), any(), any(), any()))
+                .thenReturn(new StockStore.Totals(new BigDecimal("12.5"), new BigDecimal("3"), 2));
+        var page = TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.list(null, null, StockView.ALL, 5, 25));
+        assertThat(page.items()).isEmpty();
+        assertThat(page.totalItems()).isEqualTo(2);
+        assertThat(page.totalPages()).isEqualTo(1);
+        assertThat(page.totals().totalValue()).isEqualTo("12.5000");
+        assertThat(page.totals().totalQty()).isEqualTo("3.0000");
+        verify(store, never()).page(any(), any(), any(), any(), any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void batchGetsValueDaysAndExpiryState() {
+        UUID item = UUID.randomUUID();
+        when(store.item(tenant, item)).thenReturn(Optional.of(new StockStore.ItemHeader(item, "P1", "Paracetamol")));
+        LocalDate today = LocalDate.of(2026, 12, 4);
+        when(store.batches(tenant, item, null, false)).thenReturn(List.of(
+                batch("A", today.minusDays(2), "10", "2", "3"),
+                batch("B", today.plusDays(90), "5", null, "4.5"),
+                batch("C", today.plusDays(91), "1", null, null)));
+
+        var result = TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.batches(item, null, false));
+
+        assertThat(result.item().code()).isEqualTo("P1");
+        assertThat(result.batches()).extracting(b -> b.expiryState()).containsExactly(ExpiryState.EXPIRED,
+                ExpiryState.NEAR_EXPIRY, ExpiryState.OK);
+        assertThat(result.batches()).extracting(b -> b.daysToExpiry()).containsExactly(-2L, 90L, 91L);
+        // landed cost wins over purchase rate; purchase rate is the fallback; no cost = no value
+        assertThat(result.batches()).extracting(b -> b.value()).containsExactly("20.0000", "22.5000", null);
+    }
+
+    private static StockStore.BatchRow batch(String no, LocalDate expiry, String qty, String landed, String purchase) {
+        return new StockStore.BatchRow(UUID.randomUUID(), UUID.randomUUID(), "Main", no, null, expiry,
+                new BigDecimal("12"), null, purchase == null ? null : new BigDecimal(purchase),
+                landed == null ? null : new BigDecimal(landed), new BigDecimal(qty), "ACTIVE");
+    }
+}

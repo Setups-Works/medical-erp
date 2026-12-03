@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { sortTiles, tileTitle, tileView } from "@/features/inventory/utils";
+import {
+  batchStatusLabel,
+  batchValueText,
+  daysToExpiryText,
+  expiryBadge,
+  formatQty,
+  isSearchTooShort,
+  isStockOut,
+  movementLabel,
+  parseStockView,
+  rowExpiryBadge,
+  signedQty,
+  sourceLabel,
+  sortTiles,
+  tileStockHref,
+  tileText,
+  tileTitle,
+  tileUnit,
+  tileView,
+} from "@/features/inventory/utils";
 
 describe("inventory dashboard helpers", () => {
   it("titles the six known tiles", () => {
@@ -36,5 +55,92 @@ describe("inventory dashboard helpers", () => {
 
   it("treats a blank value as unavailable", () => {
     expect(tileView({ key: "EXPIRED", status: "AVAILABLE", value: "  " }).kind).toBe("unavailable");
+  });
+});
+
+describe("dashboard tile text", () => {
+  it("shows stock value as rupees and expiry tiles as counts, never as raw strings", () => {
+    expect(tileText("STOCK_VALUE", "1234567.8900")).toBe("₹12,34,567.89");
+    expect(tileText("NEAR_EXPIRY", "1234")).toBe("1,234");
+    expect(tileText("EXPIRED", "0")).toBe("0");
+    expect(tileText("SOMETHING_NEW", "7.5")).toBe("7.5");
+  });
+
+  it("words the unit of a batch count", () => {
+    expect(tileUnit("EXPIRED", "1")).toBe("batch");
+    expect(tileUnit("NEAR_EXPIRY", "3")).toBe("batches");
+    expect(tileUnit("STOCK_VALUE", "10.0000")).toBeUndefined();
+  });
+
+  it("links only the tiles that have a stock view", () => {
+    expect(tileStockHref("STOCK_VALUE")).toBe("/inventory/stock/");
+    expect(tileStockHref("NEAR_EXPIRY")).toBe("/inventory/stock/?view=NEAR_EXPIRY");
+    expect(tileStockHref("EXPIRED")).toBe("/inventory/stock/?view=EXPIRED");
+    expect(tileStockHref("LOW_STOCK")).toBeUndefined();
+  });
+});
+
+describe("stock overview helpers", () => {
+  it("trims a 4 dp quantity without touching the digits", () => {
+    expect(formatQty("120.0000")).toBe("120");
+    expect(formatQty("12.5000")).toBe("12.5");
+    expect(formatQty("0.0000")).toBe("0");
+    expect(formatQty("1234567.1250")).toBe("12,34,567.125");
+    expect(formatQty("-3.0000")).toBe("−3");
+    expect(formatQty("")).toBe("");
+    expect(formatQty(undefined)).toBe("");
+  });
+
+  it("signs a movement quantity", () => {
+    expect(signedQty("5.0000")).toBe("+5");
+    expect(signedQty("-2.5000")).toBe("−2.5");
+    expect(isStockOut("-2.5000")).toBe(true);
+    expect(isStockOut("2.5000")).toBe(false);
+  });
+
+  it("reads a ?view= safely", () => {
+    expect(parseStockView("NEAR_EXPIRY")).toBe("NEAR_EXPIRY");
+    expect(parseStockView("EXPIRED")).toBe("EXPIRED");
+    expect(parseStockView("nonsense")).toBe("ALL");
+    expect(parseStockView(null)).toBe("ALL");
+  });
+
+  it("puts movement types, sources and statuses in words", () => {
+    expect(movementLabel("PURCHASE")).toBe("Purchase received");
+    expect(movementLabel("TRANSFER_OUT")).toBe("Transfer out");
+    expect(movementLabel("NEW_KIND")).toBe("New kind");
+    expect(movementLabel(undefined)).toBe("Movement");
+    expect(sourceLabel("PURCHASE_INVOICE")).toBe("Purchase invoice");
+    expect(sourceLabel(undefined)).toBe("");
+    expect(batchStatusLabel("RECALLED")).toBe("Recalled");
+  });
+
+  it("names the expiry state in words, and nothing for a fine batch", () => {
+    expect(expiryBadge("EXPIRED")).toEqual({ label: "Expired", tint: "red" });
+    expect(expiryBadge("NEAR_EXPIRY")).toEqual({ label: "Near expiry", tint: "amber" });
+    expect(expiryBadge("OK")).toBeNull();
+    expect(rowExpiryBadge({ hasExpired: true, hasNearExpiry: true })?.label).toBe("Expired");
+    expect(rowExpiryBadge({ hasExpired: false, hasNearExpiry: true })?.label).toBe("Near expiry");
+    expect(rowExpiryBadge({})).toBeNull();
+  });
+
+  it("says days to expiry plainly", () => {
+    expect(daysToExpiryText(12)).toBe("In 12 days");
+    expect(daysToExpiryText(1)).toBe("In 1 day");
+    expect(daysToExpiryText(0)).toBe("Expires today");
+    expect(daysToExpiryText(-5)).toBe("Expired 5 days ago");
+    expect(daysToExpiryText(undefined)).toBe("");
+  });
+
+  it("never shows a missing cost as 0", () => {
+    expect(batchValueText("63.0000")).toBe("₹63.00");
+    expect(batchValueText(undefined)).toBe("No cost recorded");
+    expect(batchValueText(" ")).toBe("No cost recorded");
+  });
+
+  it("flags a search that is too short", () => {
+    expect(isSearchTooShort("p")).toBe(true);
+    expect(isSearchTooShort("pa")).toBe(false);
+    expect(isSearchTooShort("  ")).toBe(false);
   });
 });

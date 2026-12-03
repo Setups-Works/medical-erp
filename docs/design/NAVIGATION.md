@@ -31,7 +31,7 @@ Rules:
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03, RET-04 |  |  |  |
 | Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  |  |
-| Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` |  |
+| Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  |  |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  |  |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  |  |

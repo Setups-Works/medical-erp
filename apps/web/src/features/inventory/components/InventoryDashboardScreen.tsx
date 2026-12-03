@@ -1,17 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { isApiError, type InventoryTile } from "@meno/api-client";
-import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Icon, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useInventoryDashboard } from "../queries";
-import { sortTiles, tileTitle, tileView } from "../utils";
+import { STOCK_PERMISSION, sortTiles, tileStockHref, tileText, tileTitle, tileUnit, tileView } from "../utils";
 
 const PERMISSION = "inventory.dashboard.view";
 
 /**
- * Inventory dashboard (/dashboard/inventory, DSH-04). Six headline tiles from GET /api/v1/dashboard/inventory. There are no
- * batch, stock ledger or GRN tables yet, so every tile arrives "not available" with the server's reason: it is said plainly
- * and nothing is shown as 0. A real value, when one arrives, is printed exactly as the server sent it (no number maths).
+ * Inventory dashboard (/dashboard/inventory, DSH-04). Six headline tiles from GET /api/v1/dashboard/inventory. Stock value
+ * (money) and the Near expiry / Expired batch counts have values; a tile the server can't work out yet arrives "not
+ * available" with its reason, said plainly and never shown as 0. Values are formatted from the strings the server sent
+ * (no number maths). With inventory.stock.view those three tiles link to the Stock overview.
  */
 export function InventoryDashboardScreen() {
   const permissions = usePermissions();
@@ -59,14 +61,16 @@ export function InventoryDashboardScreen() {
   }
 
   const tiles = sortTiles(dashboard.data.tiles ?? []);
+  const canViewStock = permissions.has(STOCK_PERMISSION);
+  const anyMissing = tiles.some((t) => tileView(t).kind === "unavailable");
   return (
     <div className="flex flex-col gap-6" data-testid="inventory-dashboard">
       {header}
-      <Callout tone="info">Figures appear here once batches, the stock ledger and goods received notes (GRNs) are built.</Callout>
+      {anyMissing && <Callout tone="info">Some figures appear here once the stock they need is built. Each one says what it is waiting for.</Callout>}
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="inventory-tiles">
         {tiles.map((tile) => (
           <li key={tile.key ?? tileTitle(tile.key)} className="min-w-0">
-            <Tile tile={tile} />
+            <Tile tile={tile} canViewStock={canViewStock} />
           </li>
         ))}
       </ul>
@@ -74,14 +78,16 @@ export function InventoryDashboardScreen() {
   );
 }
 
-function Tile({ tile }: { tile: InventoryTile }) {
+function Tile({ tile, canViewStock }: { tile: InventoryTile; canViewStock: boolean }) {
   const view = tileView(tile);
+  const href = canViewStock && view.kind === "value" ? tileStockHref(tile.key) : undefined;
+  const unit = view.kind === "value" ? tileUnit(tile.key, view.value) : undefined;
   return (
     <Card className="flex h-full flex-col gap-2" data-testid={`tile-${tile.key ?? "unknown"}`}>
       <h2 className="text-[13px] font-medium text-ink-3">{tileTitle(tile.key)}</h2>
       {view.kind === "value" ? (
         <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
-          {view.value}
+          {tileText(tile.key, view.value)}
         </p>
       ) : (
         <>
@@ -90,6 +96,13 @@ function Tile({ tile }: { tile: InventoryTile }) {
           </p>
           {view.reason && <p className="text-[12.5px] text-ink-3" data-testid="tile-reason">{view.reason}</p>}
         </>
+      )}
+      {unit && <p className="text-[12.5px] text-ink-3">{unit}</p>}
+      {href && (
+        <Link href={href} className="mt-auto inline-flex items-center gap-1 self-start rounded-ctl text-[13px] font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`tile-link-${tile.key}`}>
+          View stock
+          <Icon name="arrow-right" />
+        </Link>
       )}
     </Card>
   );

@@ -53,6 +53,10 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  inventory:
+    # Stock expiring within this many days is "near expiry" (CALCULATIONS.md section 18, default 90; a branch setting
+    # inventory.near_expiry_days will replace this). To be confirmed by the BA.
+    near-expiry-days: ${MENO_INVENTORY_NEAR_EXPIRY_DAYS:90}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}

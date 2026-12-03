@@ -112,6 +112,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "imports.job.manage",
     "imports.job.view",
     "inventory.dashboard.view",
+    "inventory.stock.view",
     "party.customer.create",
     "party.customer.view",
     "party.supplier.create",
@@ -127,7 +128,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.settings.manage",
     "tenancy.settings.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view"],
 };
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
@@ -148,7 +149,7 @@ export const PERMISSION_MODULES = [
   { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
-  { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"]] },
+  { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },

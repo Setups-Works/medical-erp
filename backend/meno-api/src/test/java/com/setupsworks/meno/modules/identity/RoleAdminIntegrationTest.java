@@ -80,8 +80,8 @@ class RoleAdminIntegrationTest {
                 .andExpect(jsonPath("$[0].activeUsers").value(1))
                 // Branch manager defaults: identity.user.view (V202611271500), catalog.item.view (V202611301000) and
                 // catalog.item.manage (V202611301200), tenancy.settings.view (V202612021200) and
-                // inventory.dashboard.view (V202612021400), reporting.purchase.view and purchase.dashboard.view (V202612031500).
-                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(9))
+                // inventory.dashboard.view (V202612021400), reporting.purchase.view and purchase.dashboard.view (V202612031500), inventory.stock.view (V202612031900).
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(10))
                 .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].custom").value(false));
 
         call(get("/api/v1/admin/permissions"), bearer, null)
@@ -98,7 +98,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.custom").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
-                        "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view")))
+                        "identity.user.view", "inventory.dashboard.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view")))
                 .andExpect(jsonPath("$.permissionsVersion").value(1))
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.read(json, "$.code");
@@ -147,7 +147,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customised").value(false))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
-                        "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view")));
+                        "identity.user.view", "inventory.dashboard.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view")));
         call(get("/api/v1/admin/users"), bm, null).andExpect(status().isOk());
         call(post("/api/v1/admin/roles/" + code + "/reset"), bearer, null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDENTITY_ROLE_NOT_EDITABLE"));
@@ -197,10 +197,10 @@ class RoleAdminIntegrationTest {
         call(post("/api/v1/admin/roles"), b.bearer(), "{\"label\":\"Copy\",\"copyFrom\":\"%s\"}".formatted(code))
                 .andExpect(status().isNotFound());
         // Tenant B still has MENO's default list for the role (catalog.item.view and, since V202612012000,
-        // catalog.schedule.manage and, since V202612031100, catalog.item.discontinue; party.customer.view since V202612012300), not tenant A's changes.
+        // catalog.schedule.manage and, since V202612031100, catalog.item.discontinue; party.customer.view since V202612012300, inventory.stock.view since V202612031900), not tenant A's changes.
         call(get("/api/v1/admin/roles/PHARMACIST"), b.bearer(), null)
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.schedule.manage",
-                        "party.customer.view")));
+                        "inventory.stock.view", "party.customer.view")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.roles[?(@.code == '%s')]".formatted(code)).isEmpty())
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.customer.create')]"

@@ -1,7 +1,12 @@
 package com.setupsworks.meno.modules.inventory.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
+import com.setupsworks.meno.modules.inventory.domain.StockRules;
+import com.setupsworks.meno.modules.inventory.repository.StockStore;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -9,10 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The Inventory dashboard (/dashboard/inventory, DSH-04). The module has no batch, stock ledger or GRN tables yet, so
- * every tile is honestly {@code NOT_AVAILABLE} with no value: nothing is shown as 0. The tiles are built in one place
- * ({@link #tiles()}) so a later task can turn each into a real number. The near-expiry window and the dead-stock days
- * are not confirmed business rules yet, so no threshold exists here.
+ * The Inventory dashboard (/dashboard/inventory, DSH-04). STOCK_VALUE, NEAR_EXPIRY and EXPIRED are real, read from the
+ * stock ledger tables over all the tenant's branches (a tenant with no stock honestly shows 0). LOW_STOCK needs
+ * reorder levels, DEAD_STOCK needs sales history and PENDING_GRNS needs goods receipts, none of which exist, so they
+ * stay {@code NOT_AVAILABLE} with no value. The tiles are built in one place ({@link #tiles}). The near-expiry window
+ * is configuration ({@link InventoryProperties}); stock value uses the unconfirmed batch-cost rule of
+ * {@link StockRules}. The dead-stock days are not a confirmed rule yet, so no threshold exists here.
  */
 @Service
 public class InventoryDashboardService {
@@ -21,15 +28,25 @@ public class InventoryDashboardService {
 
     public static final String NOT_AVAILABLE = "NOT_AVAILABLE";
 
-    private final PermissionChecker permissions;
+    public static final String AVAILABLE = "AVAILABLE";
 
-    InventoryDashboardService(PermissionChecker permissions) {
+    private final PermissionChecker permissions;
+    private final StockStore store;
+    private final InventoryProperties properties;
+    private final Clock clock;
+
+    InventoryDashboardService(PermissionChecker permissions, StockStore store, InventoryProperties properties,
+            Clock clock) {
         this.permissions = permissions;
+        this.store = store;
+        this.properties = properties;
+        this.clock = clock;
     }
 
     /**
-     * One headline number. {@code status} is NOT_AVAILABLE until its data exists; {@code value} is then null, and a
-     * money or count value will be a decimal string (never a JSON number); {@code reason} says why in plain English.
+     * One headline number. {@code status} is NOT_AVAILABLE until its data exists (then {@code value} is null and
+     * {@code reason} says why in plain English) or AVAILABLE (then {@code value} is a decimal string, never a JSON
+     * number: money with 4 decimals, a count as whole-number text).
      */
     public record InventoryTile(String key, String status, String value, String reason) {
     }
@@ -40,20 +57,26 @@ public class InventoryDashboardService {
     @Transactional(readOnly = true)
     public InventoryDashboard get() {
         permissions.require(VIEW);
-        // Tenant comes from the token; nothing tenant-owned is read until the stock tables exist.
-        TenantContext.requireTenantId();
-        return new InventoryDashboard(tiles());
+        UUID tenantId = TenantContext.requireTenantId();
+        LocalDate today = StockRules.today(clock);
+        StockStore.Figures figures = store.figures(tenantId, today,
+                StockRules.nearExpiryLimit(today, properties.nearExpiryDays()));
+        return new InventoryDashboard(tiles(figures));
     }
 
-    private static List<InventoryTile> tiles() {
-        String stock = "Needs batches and the stock ledger (not built yet).";
+    private static List<InventoryTile> tiles(StockStore.Figures f) {
         return List.of(
-                unavailable("STOCK_VALUE", stock),
-                unavailable("LOW_STOCK", "Needs the stock ledger and reorder levels (not built yet)."),
-                unavailable("NEAR_EXPIRY", "Needs batches (not built yet). The near-expiry window is to be confirmed."),
-                unavailable("EXPIRED", "Needs batches (not built yet)."),
-                unavailable("DEAD_STOCK", "Needs the stock ledger (not built yet). The no-movement days are to be confirmed."),
+                available("STOCK_VALUE", StockRules.text(f.stockValue())),
+                unavailable("LOW_STOCK", "Needs reorder levels per medicine (not built yet)."),
+                available("NEAR_EXPIRY", Long.toString(f.nearExpiryBatches())),
+                available("EXPIRED", Long.toString(f.expiredBatches())),
+                unavailable("DEAD_STOCK",
+                        "Needs sales history and the no-movement days (a rule still to be confirmed)."),
                 unavailable("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."));
+    }
+
+    private static InventoryTile available(String key, String value) {
+        return new InventoryTile(key, AVAILABLE, value, null);
     }
 
     private static InventoryTile unavailable(String key, String reason) {
