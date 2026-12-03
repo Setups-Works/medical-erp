@@ -98,7 +98,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.custom").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
-                        "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "tenancy.settings.view")))
+                        "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "reporting.purchase.view", "tenancy.settings.view")))
                 .andExpect(jsonPath("$.permissionsVersion").value(1))
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.read(json, "$.code");
@@ -147,7 +147,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customised").value(false))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
-                        "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "tenancy.settings.view")));
+                        "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "reporting.purchase.view", "tenancy.settings.view")));
         call(get("/api/v1/admin/users"), bm, null).andExpect(status().isOk());
         call(post("/api/v1/admin/roles/" + code + "/reset"), bearer, null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDENTITY_ROLE_NOT_EDITABLE"));

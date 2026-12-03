@@ -53,5 +53,8 @@ PARTY_INVALID_GSTIN, PARTY_DL_EXPIRED, PARTY_DUPLICATE
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
+## Built so far (P3, Supplier transactions, Hub BE #1092, 03-12-2026)
+- `party.api.SupplierLookup` (read-only: `find(tenantId, id)` → id, code, name, GSTIN, active; empty for a customer, doctor, unknown or another tenant's id), implemented by `SupplierLookupService` over `SupplierQueries`; `party/api` is now a named interface. Reporting uses it for the purchase register (`/api/v1/reports/purchase/suppliers/{id}/…`); no new endpoint, table or permission in this module.
+
 ## Supplier import
 `service/SupplierImportHandler` is the `suppliers` type of the Import centre (PLT-16); it creates suppliers through `SupplierCreateService` (audit `SUPPLIER`), the one create path the Add supplier page (P6) will share. Field rules live in `domain/SupplierFieldRules` (mirror of the `party` constraints). party depends on `imports::api` and `audit::api`.
