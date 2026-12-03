@@ -10,6 +10,7 @@ import { EndDateButton } from "./EndDateButton";
 import { EndDateForm } from "./EndDateForm";
 import { RateStateBadge } from "./RateStateBadge";
 import { TaxRateForm } from "./TaxRateForm";
+import { FormSheet } from "@/components/FormSheet";
 
 const STATUS_OPTIONS = [
   { value: "ALL", label: "All" },
@@ -75,7 +76,9 @@ export function TaxRatesTab() {
       </div>
       <p className="text-[12.5px] text-ink-3">{SAVED_RATE_HINT}</p>
 
-      {adding && <TaxRateForm onDone={() => setAdding(false)} />}
+      <FormSheet open={adding} title="Add tax rate" onClose={() => setAdding(false)}>
+        <TaxRateForm onDone={() => setAdding(false)} />
+      </FormSheet>
       {ending && (
         <EndDateForm
           testId="tax-rate-end-form"

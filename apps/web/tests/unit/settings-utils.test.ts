@@ -23,10 +23,11 @@ describe("admin tiles", () => {
     expect(visibleTiles(holds("identity.user.view")).map((t) => t.label)).toEqual(["Users"]);
     expect(visibleTiles(holds("identity.role.view")).map((t) => t.label)).toEqual(["Roles", "Permissions"]);
     expect(visibleTiles(holds("tenancy.numbering.manage", "audit.log.view", "taxation.settings.manage")).map((t) => t.label)).toEqual(["Number series", "GST configuration", "Audit log"]);
+    expect(visibleTiles(holds("imports.job.view")).map((t) => t.label)).toEqual(["Import centre"]);
   });
 
   it("links only to pages that exist, each with a trailing slash", () => {
-    expect(ADMIN_TILES.map((t) => t.href)).toEqual(["/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/gst/settings/", "/reports/audit/"]);
+    expect(ADMIN_TILES.map((t) => t.href)).toEqual(["/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/gst/settings/", "/admin/imports/", "/reports/audit/"]);
   });
 });
 

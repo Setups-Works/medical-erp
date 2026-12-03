@@ -1,4 +1,4 @@
-export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
 
@@ -55,6 +55,10 @@ export type ItemSummary = S["ItemSummary"];
 export type ItemPage = S["ItemPage"];
 export type ItemListOptions = S["ItemListOptions"];
 export type ItemDetail = S["ItemDetail"];
+export type DiscontinuedItem = S["DiscontinuedItem"];
+export type DiscontinuedPage = S["DiscontinuedPage"];
+export type DiscontinueRequest = S["DiscontinueRequest"];
+export type ReplacementItem = S["ReplacementItem"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
 // categories, therapeutic classes and storage conditions (CAT-06)
@@ -115,6 +119,8 @@ export type SupplierPage = S["SupplierPage"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];
 export type CustomerDetail = S["CustomerDetail"];
+export type InventoryDashboard = S["InventoryDashboard"];
+export type InventoryTile = S["InventoryTile"];
 export type CustomerPage = S["CustomerPage"];
 
 export type InvitationView = S["InvitationPreview"];
@@ -139,3 +145,11 @@ export type HsnRate = S["HsnRate"];
 export type HsnRatePage = S["HsnRatePage"];
 export type NewHsnRateRequest = S["NewHsnRateRequest"];
 export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];
+// import centre (imports, PLT-16 / ADM-06)
+export type ImportTypeView = S["ImportTypeView"];
+export type ImportColumn = S["ImportColumn"];
+export type ImportJobView = S["ImportJobView"];
+export type ImportJobPage = S["ImportJobPage"];
+export type ImportRowView = S["ImportRowView"];
+export type ImportRowPage = S["ImportRowPage"];
+export type ImportRowError = S["ImportRowError"];

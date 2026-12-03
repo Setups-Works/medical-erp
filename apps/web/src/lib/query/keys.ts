@@ -67,6 +67,8 @@ export const keys = {
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
     detail: (id: string) => ["catalog", "detail", id] as const,
+    discontinued: (q: string | undefined, page: number) => ["catalog", "discontinued", q ?? "", page] as const,
+    pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
@@ -79,6 +81,11 @@ export const keys = {
     salts: (filter: Record<string, string | number | boolean | undefined>, page: number) => ["catalog", "salts", filter, page] as const,
     compositions: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "compositions", filter, page] as const,
     formOptions: ["catalog", "form-options"] as const,
+  },
+
+  // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
+  inventory: {
+    dashboard: ["inventory", "dashboard"] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
@@ -102,6 +109,16 @@ export const keys = {
     all: ["audit"] as const,
     options: ["audit", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
+  },
+
+  // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh
+  imports: {
+    all: ["imports"] as const,
+    types: ["imports", "types"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["imports", "list", filter, page] as const,
+    job: (id: string) => ["imports", "job", id] as const,
+    // the job's status is part of the key: rows are re-read when a check or an import finishes
+    rows: (id: string, jobStatus: string, rowStatus: string, page: number) => ["imports", "rows", id, jobStatus, rowStatus, page] as const,
   },
 
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh

@@ -8,7 +8,8 @@ import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatD
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
-import { changeLines, editItemHref, packText, scheduleBadge } from "../utils";
+import { itemHistoryHref } from "../historyUtils";
+import { changeLines, editItemHref, itemHref, packText, scheduleBadge } from "../utils";
 
 const LIST = "/masters/items/";
 
@@ -23,7 +24,8 @@ export function MedicineDetailsScreen() {
   const router = useRouter();
   const permissions = usePermissions();
   const item = useItem(id);
-  const canEdit = permissions.has("catalog.item.manage");
+  // A merged medicine is final: the API refuses edits (CATALOG_ITEM_MERGED), so the button is not offered.
+  const canEdit = permissions.has("catalog.item.manage") && !item.data?.mergedIntoId;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,6 +96,18 @@ export function MedicineDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="item-details">
       {header}
+      {item.data.discontinuedAt && <DiscontinuedNotice item={item.data} />}
+      {item.data.mergedIntoId && (
+        <div data-testid="item-merged-banner">
+        <Callout tone="info">
+          Merged into{" "}
+          <Link href={itemHref(item.data.mergedIntoId)} className="font-medium underline underline-offset-2" data-testid="item-merged-link">
+            {item.data.mergedIntoName ?? "another medicine"}
+          </Link>
+          {item.data.mergedAt ? ` on ${formatDate(item.data.mergedAt)}` : ""}. This medicine is inactive and can’t be edited or reactivated.
+        </Callout>
+        </div>
+      )}
       <Profile item={item.data} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
@@ -101,6 +115,29 @@ export function MedicineDetailsScreen() {
         <Section title="Substitutes" empty="Substitutes appear here once the substitute master is in." />
       </div>
       <History id={id} />
+    </div>
+  );
+}
+
+/** Shown only when the medicine is discontinued: since when, why and what replaces it. It stays in use meanwhile. */
+function DiscontinuedNotice({ item }: { item: ItemDetail }) {
+  return (
+    <div data-testid="item-discontinued-notice">
+    <Callout tone="warning">
+      <span className="font-medium">Discontinued on {item.discontinuedAt ? formatDate(item.discontinuedAt) : ""}.</span> {item.discontinuedReason}
+      {item.replacement?.id && (
+        <>
+          {" "}Use instead:{" "}
+          <Link href={itemHref(item.replacement.id)} className="underline underline-offset-2">
+            {item.replacement.name}
+          </Link>
+          .
+        </>
+      )}{" "}
+      <Link href="/masters/items/discontinued/" className="underline underline-offset-2">
+        See all discontinued medicines
+      </Link>
+    </Callout>
     </div>
   );
 }
@@ -121,7 +158,7 @@ function Profile({ item }: { item: ItemDetail }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge tint={schedule.tint}>{schedule.label}</Badge>
         {item.rxRequired && <Badge tint="blue">Rx</Badge>}
-        {!item.active && <Badge tint="slate">Inactive</Badge>}
+        {item.mergedIntoId ? <Badge tint="slate">Merged</Badge> : !item.active && <Badge tint="slate">Inactive</Badge>}
         {item.source === "DRUGDB" && <span className="text-[12.5px] text-ink-3">Filled from DrugDB.</span>}
       </div>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -155,9 +192,14 @@ function History({ id }: { id: string }) {
   const history = useItemHistory(id);
   return (
     <section className="flex flex-col gap-2" aria-labelledby="item-history-title">
-      <h2 id="item-history-title" className="text-[13.5px] font-medium text-ink">
-        History
-      </h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="item-history-title" className="text-[13.5px] font-medium text-ink">
+          History
+        </h2>
+        <Link href={itemHistoryHref(id)} data-testid="item-history-link" className="text-[12.5px] text-ink-2 underline-offset-2 hover:text-ink hover:underline">
+          See all history
+        </Link>
+      </div>
       {history.isError ? (
         <Callout
           tone="critical"

@@ -29,7 +29,7 @@ export const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(func
 ) {
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 z-50 bg-ink/30" />
+      <D.Overlay className="meno-overlay fixed inset-0 z-50 bg-ink/30" />
       <D.Content
         ref={ref}
         className={cn(

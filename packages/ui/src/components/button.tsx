@@ -27,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         size === "md" && "h-8 px-3 text-[13px] pointer-coarse:h-10",
         size === "lg" && "h-10 px-4 text-[14px]",
         size === "icon" && "size-8 rounded-tab pointer-coarse:size-10",
-        variant === "default" && "bg-ink text-paper hover:opacity-90 active:opacity-85",
+        variant === "default" && "bg-accent text-paper hover:opacity-90 active:opacity-85",
         variant === "outline" && "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover active:bg-press",
         variant === "ghost" && "text-ink-2 hover:bg-hover hover:text-ink active:bg-press",
         variant === "destructive" && "bg-critical text-paper hover:opacity-90",

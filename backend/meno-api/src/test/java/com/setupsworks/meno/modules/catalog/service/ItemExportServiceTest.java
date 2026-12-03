@@ -1,0 +1,123 @@
+package com.setupsworks.meno.modules.catalog.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
+import com.setupsworks.meno.modules.catalog.repository.ItemQueries.Row;
+import com.setupsworks.meno.modules.catalog.service.ItemListService.StatusFilter;
+import com.setupsworks.meno.modules.imports.api.ImportColumn;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.PlatformTransactionManager;
+
+/** Permission, the size cap, the audit entry, batching and the cells of the Medicine export. */
+class ItemExportServiceTest {
+
+    private static final UUID TENANT = UUID.randomUUID();
+    private static final ItemQueries.Filter FILTER = new ItemQueries.Filter(TENANT, null, null, null, null, true);
+    private static final ItemExportService.Request REQUEST = new ItemExportService.Request(null, null, null, null,
+            StatusFilter.ACTIVE);
+
+    private final ItemQueries queries = mock(ItemQueries.class);
+    private final ItemListService list = mock(ItemListService.class);
+    private final ItemImportHandler columns = mock(ItemImportHandler.class);
+    private final PermissionChecker permissions = mock(PermissionChecker.class);
+    private final AuditRecorder audit = mock(AuditRecorder.class);
+    // 2026-12-03 20:00 UTC is already 4 December 01:30 in India: the file name uses the local day.
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-03T20:00:00Z"), ZoneOffset.UTC);
+
+    @BeforeEach
+    void setUp() {
+        when(list.filter(eq(TENANT), any(), any(), any(), any(), any())).thenReturn(FILTER);
+        when(columns.columns()).thenReturn(List.of(
+                new ImportColumn("name", "Medicine name", true, "", ""),
+                new ImportColumn("packQuantity", "Pack quantity", false, "", ""),
+                new ImportColumn("rxRequired", "Rx required", false, "", "")));
+        when(queries.schedules()).thenReturn(List.of());
+    }
+
+    private ItemExportService service(int maxRows, int batchSize) {
+        return new ItemExportService(queries, list, columns, new ItemExportProperties(maxRows, batchSize),
+                permissions, audit, clock, mock(PlatformTransactionManager.class));
+    }
+
+    private static Row row(String name, String quantity, Boolean rx) {
+        return new Row(UUID.randomUUID(), null, name, null, null, null, null, null, null, null, null,
+                quantity == null ? null : new BigDecimal(quantity), null, null, rx, null, "MANUAL", true, false,
+                Instant.now());
+    }
+
+    @Test
+    void permissionIsCheckedFirstAndNothingIsOpenedOrCounted() {
+        org.mockito.Mockito.doThrow(new MenoException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
+                .when(permissions).require("catalog.item.export");
+        ItemExportService.Sink sink = mock(ItemExportService.Sink.class);
+
+        assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export(REQUEST, sink)))
+                .isInstanceOfSatisfying(MenoException.class, e -> assertThat(e.code()).isEqualTo("COMMON_PERMISSION_DENIED"));
+        verify(queries, never()).count(any());
+    }
+
+    @Test
+    void moreThanTheCapIsRefusedBeforeAnyByteOrAuditEntry() throws Exception {
+        when(queries.count(FILTER)).thenReturn(11L);
+        ItemExportService.Sink sink = mock(ItemExportService.Sink.class);
+
+        assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export(REQUEST, sink)))
+                .isInstanceOfSatisfying(MenoException.class, e -> {
+                    assertThat(e.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    assertThat(e.code()).isEqualTo("CATALOG_EXPORT_TOO_LARGE");
+                });
+        verify(sink, never()).open(any(), any());
+        verify(audit, never()).record(any());
+    }
+
+    @Test
+    void writesHeaderAndRowsInBatchesAuditsAndNamesTheFileByTheLocalDay() throws Exception {
+        when(queries.count(FILTER)).thenReturn(3L);
+        when(queries.exportBatch(FILTER, 0, 2)).thenReturn(List.of(row("A", "10.000", true), row("B", null, false)));
+        when(queries.exportBatch(FILTER, 2, 1)).thenReturn(List.of(row("C", "0.500", null)));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        String[] name = new String[1];
+
+        long written = TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 2).export(REQUEST, (file, type) -> {
+            name[0] = file;
+            return out;
+        }));
+
+        assertThat(written).isEqualTo(3);
+        assertThat(name[0]).isEqualTo("medicines-20261204.csv");
+        assertThat(new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).substring(1)).isEqualTo(
+                "Medicine name,Pack quantity,Rx required\r\nA,10,Yes\r\nB,,No\r\nC,0.5,\r\n");
+        ArgumentCaptor<AuditEvent> event = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit).record(event.capture());
+        assertThat(event.getValue().action()).isEqualTo(AuditAction.EXPORT);
+        assertThat(event.getValue().summary()).contains("3 medicines");
+        verify(queries, never()).exportBatch(any(), eq(3), anyInt());
+    }
+}

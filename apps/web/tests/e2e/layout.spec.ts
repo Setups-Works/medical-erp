@@ -9,12 +9,14 @@ import { signUpThroughForm } from "./fixtures";
  *
  * Add a route here when a new screen ships.
  */
-const ROUTES = ["/dashboard/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/gst/settings/", "/reports/audit/", "/masters/items/", "/masters/categories/", "/masters/salts/", "/masters/brands/", "/masters/manufacturers/", "/masters/schedules/", "/masters/units/", "/masters/suppliers/", "/masters/suppliers/detail/?id=00000000-0000-4000-8000-000000000a01", "/masters/customers/", "/masters/customers/detail/?id=00000000-0000-4000-8000-000000000b03"];
+const ROUTES = ["/dashboard/", "/dashboard/inventory/", "/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/admin/imports/", "/gst/settings/", "/reports/audit/", "/masters/items/", "/masters/items/discontinued/", "/masters/items/export/", "/masters/items/merge/", "/masters/items/history/?id=00000000-0000-7000-8000-000000000006", "/masters/categories/", "/masters/salts/", "/masters/brands/", "/masters/manufacturers/", "/masters/schedules/", "/masters/units/", "/masters/bulk-update/", "/masters/suppliers/", "/masters/suppliers/detail/?id=00000000-0000-4000-8000-000000000a01", "/masters/customers/", "/masters/customers/detail/?id=00000000-0000-4000-8000-000000000b03"];
 const SCHEMES = ["light", "dark"] as const;
 
 test.describe("layout at 1280 px and 375 px, Light and Dark", () => {
   test("built screens fit, have a heading and are keyboard reachable", async ({ page }, testInfo) => {
-    test.setTimeout(120_000);
+    // Grows with the route list: every screen is opened twice (Light, Dark) and screenshotted, so a fixed limit
+    // started failing on the phone project as screens were added.
+    test.setTimeout(30_000 + ROUTES.length * SCHEMES.length * 6_000);
     if (testInfo.project.name === "phone") await page.setViewportSize({ width: 375, height: 812 });
     await signUpThroughForm(page);
 

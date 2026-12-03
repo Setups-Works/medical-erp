@@ -17,9 +17,11 @@ export async function signUpThroughForm(page: Page, owner = OWNER) {
   await page.getByLabel("Mobile").fill(owner.mobile);
   await page.getByLabel("Email").fill(owner.email);
   await page.getByLabel(/^Password/).fill(owner.password);
+  await page.getByTestId("signup-next").click();
   await page.getByLabel("Business name").fill(owner.business);
   await page.getByRole("combobox", { name: "State" }).click();
   await page.getByRole("option", { name: owner.state }).click();
+  await page.getByTestId("signup-next").click();
   await page.getByRole("radio").first().click();
   await page.getByRole("checkbox").check();
   await page.getByTestId("signup-submit").click();
