@@ -23,7 +23,8 @@ export function MedicineDetailsScreen() {
   const router = useRouter();
   const permissions = usePermissions();
   const item = useItem(id);
-  const canEdit = permissions.has("catalog.item.manage");
+  // A merged medicine is final: the API refuses edits (CATALOG_ITEM_MERGED), so the button is not offered.
+  const canEdit = permissions.has("catalog.item.manage") && !item.data?.mergedIntoId;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -95,6 +96,17 @@ export function MedicineDetailsScreen() {
     <div className="flex flex-col gap-6" data-testid="item-details">
       {header}
       {item.data.discontinuedAt && <DiscontinuedNotice item={item.data} />}
+      {item.data.mergedIntoId && (
+        <div data-testid="item-merged-banner">
+        <Callout tone="info">
+          Merged into{" "}
+          <Link href={itemHref(item.data.mergedIntoId)} className="font-medium underline underline-offset-2" data-testid="item-merged-link">
+            {item.data.mergedIntoName ?? "another medicine"}
+          </Link>
+          {item.data.mergedAt ? ` on ${formatDate(item.data.mergedAt)}` : ""}. This medicine is inactive and can’t be edited or reactivated.
+        </Callout>
+        </div>
+      )}
       <Profile item={item.data} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
@@ -145,7 +157,7 @@ function Profile({ item }: { item: ItemDetail }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge tint={schedule.tint}>{schedule.label}</Badge>
         {item.rxRequired && <Badge tint="blue">Rx</Badge>}
-        {!item.active && <Badge tint="slate">Inactive</Badge>}
+        {item.mergedIntoId ? <Badge tint="slate">Merged</Badge> : !item.active && <Badge tint="slate">Inactive</Badge>}
         {item.source === "DRUGDB" && <span className="text-[12.5px] text-ink-3">Filled from DrugDB.</span>}
       </div>
       <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">

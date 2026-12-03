@@ -22,7 +22,9 @@ public enum AuditAction {
     SKIP("Skipped"),
     GO_LIVE("Went live"),
     APPROVE("Approved"),
-    DISCARD("Discarded");
+    DISCARD("Discarded"),
+    MERGE("Merged"),
+    EXPORT("Downloaded");
 
     private final String label;
 

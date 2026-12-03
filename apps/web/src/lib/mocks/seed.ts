@@ -96,7 +96,9 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
     "audit.log.view",
     "catalog.item.discontinue",
+    "catalog.item.export",
     "catalog.item.manage",
+    "catalog.item.merge",
     "catalog.item.view",
     "catalog.schedule.manage",
     "identity.invitation.manage",
@@ -147,7 +149,9 @@ export const PERMISSION_MODULES = [
     label: "Medicines",
     permissions: [
       ["catalog.item.discontinue", "Mark a medicine discontinued and put it back in use"],
+      ["catalog.item.export", "Download the medicine list as a file"],
       ["catalog.item.manage", "Change medicine details"],
+      ["catalog.item.merge", "Merge duplicate medicines into one"],
       ["catalog.item.view", "See the medicine list and medicine details"],
       ["catalog.schedule.manage", "See and record the rules of each drug schedule"],
     ],

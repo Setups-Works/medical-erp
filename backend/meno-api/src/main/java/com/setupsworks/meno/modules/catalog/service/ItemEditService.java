@@ -59,12 +59,15 @@ public class ItemEditService {
      * {@code rxRequired} are null until a pharmacist confirms them. {@code version} is also the response's ETag.
      * {@code discontinuedAt} / {@code discontinuedReason} / {@code replacement} are null unless the medicine is flagged
      * discontinued (CAT-28); {@code replacement} is also null when none was chosen.
+     * {@code mergedIntoId} / {@code mergedIntoName} / {@code mergedAt} are set when the medicine was merged into
+     * another (Item merge): it is then read-only and inactive.
      */
     public record ItemDetail(UUID id, String code, String name, String printName, String brand, String genericName,
             String composition, UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
             String hsnCode, String source, boolean active, LocalDate discontinuedAt, String discontinuedReason,
-            ReplacementItem replacement, Instant createdAt, Instant updatedAt, long version) {
+            ReplacementItem replacement, Instant createdAt, Instant updatedAt, long version, UUID mergedIntoId,
+            String mergedIntoName, Instant mergedAt) {
     }
 
     /** The medicine suggested instead of a discontinued one. */
@@ -112,6 +115,9 @@ public class ItemEditService {
         List<String[]> schedules = queries.schedules();
 
         ItemStore.Detail current = store.find(tenantId, id, true).orElseThrow(ItemEditService::notFound);
+        if (current.mergedIntoId() != null) {
+            throw new MenoException(HttpStatus.CONFLICT, "CATALOG_ITEM_MERGED", ItemMergeService.MERGED_MESSAGE);
+        }
         if (current.version() != c.version()) {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this medicine just now. Reload to see the latest and try again.");
@@ -202,14 +208,14 @@ public class ItemEditService {
                 flag == null ? null : flag.at(), flag == null ? null : flag.reason(),
                 flag == null || flag.replacementId() == null ? null
                         : new ReplacementItem(flag.replacementId(), flag.replacementName()),
-                d.createdAt(), d.updatedAt(), d.version());
+                d.createdAt(), d.updatedAt(), d.version(), d.mergedIntoId(), d.mergedIntoName(), d.mergedAt());
     }
 
     private static String plain(BigDecimal n) {
         return n == null ? null : n.stripTrailingZeros().toPlainString();
     }
 
-    private static MenoException notFound() {
+    static MenoException notFound() {
         return new MenoException(HttpStatus.NOT_FOUND, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
     }
 

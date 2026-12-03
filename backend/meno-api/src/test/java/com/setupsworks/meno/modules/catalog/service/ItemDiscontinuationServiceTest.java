@@ -156,7 +156,7 @@ class ItemDiscontinuationServiceTest {
     private Detail detail(boolean active, Discontinuation flag, long version) {
         Values v = new Values(null, "Old Tablet", null, null, null, null, null, null, null, null, null, null, null,
                 null, active);
-        return new Detail(id, v, null, "MANUAL", flag, NOW, NOW, version);
+        return new Detail(id, v, null, "MANUAL", flag, NOW, NOW, version, null, null, null);
     }
 
     private <T> T as(java.util.function.Supplier<T> work) {

@@ -29,7 +29,7 @@ public class ItemQueries {
 
     public static final String NO_SCHEDULE = "NONE";
 
-    public record Row(UUID id, String code, String name, String brand, String genericName, String composition,
+    public record Row(UUID id, String code, String name, String printName, String brand, String genericName, String composition,
             UUID manufacturerId, String manufacturerName, String dosageForm, String packType,
             BigDecimal packQuantity, String packLabel, String schedule, Boolean rxRequired, String hsnCode,
             String source, boolean active, boolean discontinued, Instant updatedAt) {
@@ -61,14 +61,26 @@ public class ItemQueries {
      * the brand), then the rest by name. Ties by id so pages never overlap.
      */
     public List<Row> page(Filter f, int offset, int limit) {
+        return fetch(f, offset, limit, f.search() != null);
+    }
+
+    /**
+     * The same rows as {@link #page} for the file download, but always by name then id (also with a search), so the
+     * file reads the same however it was filtered and consecutive batches never overlap.
+     */
+    public List<Row> exportBatch(Filter f, int offset, int limit) {
+        return fetch(f, offset, limit, false);
+    }
+
+    private List<Row> fetch(Filter f, int offset, int limit, boolean prefixFirst) {
         MapSqlParameterSource p = new MapSqlParameterSource();
-        String order = f.search() == null ? "lower(i.name), i.id"
+        String order = !prefixFirst ? "lower(i.name), i.id"
                 : "(lower(i.name) like :prefix escape '\\') desc, lower(i.name), i.id";
-        if (f.search() != null) {
+        if (prefixFirst) {
             p.addValue("prefix", escape(f.search()) + "%");
         }
         String sql = """
-                select i.id, i.code, i.name, i.brand, i.generic_name, i.composition, i.manufacturer_id,
+                select i.id, i.code, i.name, i.print_name, i.brand, i.generic_name, i.composition, i.manufacturer_id,
                        m.name as manufacturer_name, i.dosage_form, i.pack_type, i.pack_quantity, i.pack_label,
                        i.schedule, i.rx_required, i.hsn_code, i.source, i.is_active, i.discontinued_at is not null as discontinued, i.updated_at
                   from item i left join manufacturer m on m.id = i.manufacturer_id
@@ -175,7 +187,7 @@ public class ItemQueries {
 
     private static Row row(ResultSet rs) throws SQLException {
         return new Row(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
-                rs.getString("brand"), rs.getString("generic_name"), rs.getString("composition"),
+                rs.getString("print_name"), rs.getString("brand"), rs.getString("generic_name"), rs.getString("composition"),
                 rs.getObject("manufacturer_id", UUID.class), rs.getString("manufacturer_name"),
                 rs.getString("dosage_form"), rs.getString("pack_type"), rs.getBigDecimal("pack_quantity"),
                 rs.getString("pack_label"), rs.getString("schedule"), (Boolean) rs.getObject("rx_required"),

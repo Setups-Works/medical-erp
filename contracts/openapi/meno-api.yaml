@@ -742,6 +742,8 @@ paths:
           - GO_LIVE
           - APPROVE
           - DISCARD
+          - MERGE
+          - EXPORT
       - in: query
         name: entityType
         required: false
@@ -2806,6 +2808,72 @@ paths:
       summary: Discontinued medicines (page envelope)
       tags:
       - Medicines
+  /api/v1/items/export:
+    get:
+      description: "The same filters as the list (q, manufacturerId, dosageForm, schedule,\
+        \ status; no paging). UTF-8 with a byte-order mark so Excel opens it; the\
+        \ header row is the import's column labels; sorted by name. A cell starting\
+        \ with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. Needs\
+        \ catalog.item.export. Written while read, so a large file is not held in\
+        \ memory."
+      operationId: exportItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: manufacturerId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: dosageForm
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          default: ACTIVE
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename medicines-yyyyMMdd.csv"
+        "400":
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: CATALOG_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the medicines as a CSV file (same columns as the medicine
+        import)
+      tags:
+      - Medicines
   /api/v1/items/form-options:
     get:
       operationId: itemFormOptions
@@ -2824,6 +2892,62 @@ paths:
           description: COMMON_PERMISSION_DENIED
       summary: "Lists for the medicine form: every active manufacturer, dosage forms\
         \ in use, schedules"
+      tags:
+      - Medicines
+  /api/v1/items/merge:
+    post:
+      description: "keepId survives, mergeId is made inactive and points at it; it\
+        \ stays readable but can't be edited or reactivated. Both must be active,\
+        \ not merged before, and share manufacturer, dosage form and schedule. keepVersion\
+        \ / mergeVersion are the versions you saw (ETag). Needs catalog.item.merge.\
+        \ Audited on both medicines."
+      operationId: mergeItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: Merged; the surviving medicine (ETag = its new version) and
+            the merged id
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: Field errors (ids and versions are required)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MergeResult"
+          description: "CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED,\
+            \ CATALOG_ITEM_MERGE_MISMATCH (errors[] names each field)"
+      summary: "Merge a duplicate medicine into another (final, no unmerge)"
       tags:
       - Medicines
   /api/v1/items/options:
@@ -6175,6 +6299,14 @@ components:
           format: uuid
         manufacturerName:
           type: string
+        mergedAt:
+          type: string
+          format: date-time
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         packLabel:
@@ -6254,6 +6386,28 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScheduleOption"
+    ItemMergeRequest:
+      type: object
+      properties:
+        keepId:
+          type: string
+          format: uuid
+        keepVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        mergeId:
+          type: string
+          format: uuid
+        mergeVersion:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - keepId
+      - keepVersion
+      - mergeId
+      - mergeVersion
     ItemPage:
       type: object
       properties:
@@ -6612,6 +6766,14 @@ components:
           type: string
           format: uuid
         userId:
+          type: string
+          format: uuid
+    MergeResult:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/ItemDetail"
+        mergedId:
           type: string
           format: uuid
     NewBrandRequest:

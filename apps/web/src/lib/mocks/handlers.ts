@@ -389,6 +389,9 @@ const buildItems = () =>
     discontinuedAt: undefined as string | undefined,
     discontinuedReason: undefined as string | undefined,
     replacementItemId: undefined as string | undefined,
+    mergedIntoId: undefined as string | undefined,
+    mergedIntoName: undefined as string | undefined,
+    mergedAt: undefined as string | undefined,
     version: 0,
   }));
 type MockItem = ReturnType<typeof buildItems>[number];
@@ -518,6 +521,86 @@ const itemHandlers = [
       return HttpResponse.json({ items: all.slice(page * size, page * size + size).map(itemView), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
+  // Item merge (CAT-11). E2E only: sessionStorage "meno.mock.merge" = "conflict" answers 409 (someone changed a medicine).
+  http.post(
+    `${API}/items/merge`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.merge")) return denied();
+      const b = await body(request);
+      const keepId = str(b.keepId);
+      const mergeId = str(b.mergeId);
+      if (!keepId || !mergeId || typeof b.keepVersion !== "number" || typeof b.mergeVersion !== "number") return invalid("COMMON_VALIDATION_FAILED", "Choose the two medicines to merge.");
+      if (keepId === mergeId) return problem(422, "CATALOG_ITEM_MERGE_SAME", "Pick two different medicines to merge.");
+      const items = mockItems();
+      const keep = items.find((i) => i.id === keepId);
+      const dup = items.find((i) => i.id === mergeId);
+      if (!keep || !dup) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (keep.mergedIntoId || dup.mergedIntoId) return problem(422, "CATALOG_ITEM_MERGE_ALREADY_MERGED", "A medicine that was already merged into another can't be merged again.");
+      if (!keep.active || !dup.active) return problem(422, "CATALOG_ITEM_MERGE_INACTIVE", "Both medicines must be active to be merged.");
+      if (sessionStorage.getItem("meno.mock.merge") === "conflict" || keep.version !== b.keepVersion || dup.version !== b.mergeVersion) return conflict();
+      const norm = (v: string | undefined) => (v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+      const differing = [
+        keep.manufacturerId !== dup.manufacturerId && "manufacturer",
+        norm(keep.dosageForm) !== norm(dup.dosageForm) && "dosageForm",
+        norm(keep.schedule) !== norm(dup.schedule) && "schedule",
+      ].filter((f): f is string => Boolean(f));
+      if (differing.length) {
+        const label = (f: string) => (f === "dosageForm" ? "dosage form" : f);
+        return problem(422, "CATALOG_ITEM_MERGE_MISMATCH", `These medicines differ in ${differing.map(label).join(", ")}. Only medicines with the same manufacturer, dosage form and schedule can be merged.`, {
+          errors: differing.map((f) => ({ field: f, code: "MERGE_MISMATCH", message: `The two medicines have a different ${label(f)}.` })),
+        });
+      }
+      const now = new Date().toISOString();
+      Object.assign(dup, { active: false, mergedIntoId: keep.id, mergedIntoName: keep.name, mergedAt: now, updatedAt: now, version: dup.version + 1 });
+      Object.assign(keep, { updatedAt: now, version: keep.version + 1 });
+      itemHistory.set(dup.id, [
+        { id: `00000000-0000-7000-8000-${String((itemHistory.get(dup.id)?.length ?? 0) + 1).padStart(12, "0")}`, at: now, userName: user.fullName, action: "MERGE", actionLabel: "Merged", summary: `Merged medicine ${dup.name} into ${keep.name}`, before: { active: true }, after: { active: false } },
+        ...(itemHistory.get(dup.id) ?? []),
+      ]);
+      return HttpResponse.json({ item: keep, mergedId: dup.id }, { headers: { ETag: `"${keep.version}"` } });
+    }),
+  ),
+  // Medicine export (CAT-18): the filtered synthetic medicines as a CSV. E2E only: sessionStorage "meno.mock.export" = "too-large"
+  // answers 422 CATALOG_EXPORT_TOO_LARGE, "denied" answers 403.
+  http.get(
+    `${API}/items/export`,
+    withAuth(({ user, request }) => {
+      const flag = (() => {
+        try {
+          return sessionStorage.getItem("meno.mock.export");
+        } catch {
+          return null;
+        }
+      })();
+      if (flag === "denied" || !permissionsOf(user).includes("catalog.item.export")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const schedule = p.get("schedule");
+      if (schedule && schedule !== "NONE" && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "We don't know this schedule.");
+      if (flag === "too-large") return problem(422, "CATALOG_EXPORT_TOO_LARGE", "Too many medicines to export in one file. Narrow the filters and try again.");
+      const status = p.get("status") ?? "ACTIVE";
+      const rows = mockItems()
+        .filter(
+          (i) =>
+            (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+            (!p.get("manufacturerId") || i.manufacturerId === p.get("manufacturerId")) &&
+            (!p.get("dosageForm") || i.dosageForm.toLowerCase() === p.get("dosageForm")!.toLowerCase()) &&
+            (!schedule || (schedule === "NONE" ? !i.schedule : i.schedule === schedule)) &&
+            (status === "ALL" || i.active === (status === "ACTIVE")),
+        )
+        .sort((a, b) => a.name.localeCompare(b.name));
+      const cell = (v: string | undefined) => (v === undefined ? "" : /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+      const lines = [
+        ["Medicine name", "Code", "Print name", "Brand", "Generic name", "Composition", "Manufacturer", "Dosage form", "Pack type", "Pack quantity", "Pack label", "Schedule", "Rx required", "HSN code"].join(","),
+        ...rows.map((i) =>
+          [i.name, i.code, i.printName, i.brand, i.genericName, i.composition, i.manufacturerName, i.dosageForm, i.packType, i.packQuantity, i.packLabel, i.scheduleLabel, i.rxRequired === undefined ? "" : i.rxRequired ? "Yes" : "No", i.hsnCode].map((v) => cell(v ?? undefined)).join(","),
+        ),
+      ];
+      const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+      return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="medicines-${stamp}.csv"` } });
+    }),
+  ),
   http.get(
     `${API}/items/form-options`,
     withAuth(({ user }) =>
@@ -549,6 +632,7 @@ const itemHandlers = [
       const items = mockItems();
       const item = items.find((i) => i.id === params.id);
       if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (item.mergedIntoId) return problem(409, "CATALOG_ITEM_MERGED", "This medicine was merged into another and can't be changed.");
       if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
       if (ifMatchOf(request) !== item.version) return conflict();
       const b = await body(request);
