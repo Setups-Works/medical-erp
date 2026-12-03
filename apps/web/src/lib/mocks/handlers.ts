@@ -1450,6 +1450,19 @@ const MOCK_CUSTOMERS: MockCustomer[] = [
   { id: "00000000-0000-4000-8000-000000000b05", type: "RETAILER", name: "Placeholder Chemists", stateCode: "32", phone: "+919700000005", creditDays: 15, active: true },
   { id: "00000000-0000-4000-8000-000000000b06", type: "CUSTOMER", code: "CUS-006", name: "Closed Sample Customer", stateCode: "36", phone: "+919700000006", active: false },
 ];
+/** The sample customers plus the rows of this tenant's approved (completed) customer imports, so a finished import shows in the list. */
+function customersFor(user: MockUser): MockCustomer[] {
+  const imported = jobsOf()
+    .filter((j) => j.tenantId === user.tenantId && jobType(j) === "customers" && importJobView(j).status === "COMPLETED")
+    .flatMap((j) => j.rows.filter((r) => r.errors.length === 0).map((r): MockCustomer => ({
+      id: `${j.id.slice(0, 24)}${r.rowNumber.toString(16).padStart(12, "0")}`,
+      type: importCustomerType(r.values.type) ?? "CUSTOMER",
+      code: r.values.code || undefined, name: tidyName(r.values.name ?? ""), gstin: r.values.gstin ? r.values.gstin.toUpperCase() : undefined,
+      stateCode: r.values.stateCode || (r.values.gstin ? r.values.gstin.slice(0, 2) : undefined), phone: r.values.phone ? `+91${r.values.phone}` : undefined,
+      creditDays: r.values.creditDays ? Number(r.values.creditDays) : undefined, active: true,
+    })));
+  return [...MOCK_CUSTOMERS, ...imported];
+}
 const customerHandlers = [
   http.get(
     `${API}/customers`,
@@ -1461,7 +1474,7 @@ const customerHandlers = [
       const type = p.get("type")?.toUpperCase() ?? null;
       if (type && type !== "CUSTOMER" && type !== "RETAILER") return invalid("PARTY_TYPE_INVALID", "Choose customers or retailers.");
       const active = p.get("active");
-      const all = MOCK_CUSTOMERS.filter((c) => (!q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q)) && (!type || c.type === type) && (active == null || c.active === (active === "true")))
+      const all = customersFor(user).filter((c) => (!q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q)) && (!type || c.type === type) && (active == null || c.active === (active === "true")))
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
         .map((c) => ({ ...c, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
       return HttpResponse.json(pageOf(all, p));
@@ -1473,7 +1486,7 @@ const customerHandlers = [
       if (!permissionsOf(user).includes("party.customer.view")) return denied();
       const id = String(params.id);
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
-      const c = MOCK_CUSTOMERS.find((m) => m.id === id);
+      const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
       const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
@@ -1957,9 +1970,20 @@ const SUPPLIER_IMPORT_COLUMNS = [
   { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
   { key: "creditDays", label: "Credit days", required: false, help: "Days of credit the supplier gives. 0 or more.", example: "30" },
 ];
+const CUSTOMER_IMPORT_COLUMNS = [
+  { key: "name", label: "Customer name", required: true, help: "The person's or firm's name. Up to 200 characters; must be new.", example: "Example Customer" },
+  { key: "code", label: "Code", required: false, help: "Your own customer code. Letters, digits, / _ - only; must be new.", example: "CUS001" },
+  { key: "printName", label: "Print name", required: false, help: "Shown on documents if different from the name.", example: "" },
+  { key: "type", label: "Type", required: false, help: "Customer (walk-in or regular) or Retailer. Empty means Customer.", example: "Customer" },
+  { key: "gstin", label: "GSTIN", required: false, help: "15 characters. Leave empty for an unregistered customer.", example: "33ABCDE1234F1Z5" },
+  { key: "stateCode", label: "State code", required: false, help: "2 digit GST state code, for example 33. Taken from the GSTIN when that is given.", example: "33" },
+  { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
+  { key: "creditDays", label: "Credit days", required: false, help: "Days of credit you give. 0 or more.", example: "0" },
+];
 const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
   items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
   suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
+  customers: { label: "Customers", permission: "party.customer.create", columns: CUSTOMER_IMPORT_COLUMNS },
 };
 const jobType = (job: { type?: string }) => job.type ?? "items";
 const loadImportJobs = (): MockImportJob[] => {
@@ -2028,8 +2052,33 @@ function validateSupplierRow(values: Record<string, string>, seen: Set<string>):
   if (values.creditDays && !/^[0-9]{1,4}$/.test(values.creditDays)) errors.push({ field: "creditDays", code: "PATTERN", message: "Credit days is a whole number from 0 to 9999." });
   return errors;
 }
+/** Customer / Retailer from the Type column; empty means Customer, anything else is undefined. */
+const importCustomerType = (v: string | undefined): "CUSTOMER" | "RETAILER" | undefined => {
+  const t = (v ?? "").trim().toLowerCase();
+  return t === "" || t === "customer" ? "CUSTOMER" : t === "retailer" ? "RETAILER" : undefined;
+};
+function validateCustomerRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  const errors: MockImportRow["errors"] = [];
+  const kind = importCustomerType(values.type);
+  if (!kind) errors.push({ field: "type", code: "PARTY_TYPE_INVALID", message: "Type must be Customer or Retailer, or left empty." });
+  const name = (values.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name) errors.push({ field: "name", code: "NOT_BLANK", message: "Customer name is required." });
+  else if (kind && seen.has(`n:${kind}:${name.toLowerCase()}`)) errors.push({ field: "name", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This customer appears more than once in the file." });
+  if (name && kind) seen.add(`n:${kind}:${name.toLowerCase()}`);
+  if (values.code && !/^[A-Za-z0-9/_-]{1,30}$/.test(values.code)) errors.push({ field: "code", code: "PATTERN", message: "Code can use letters, digits, / _ - only, up to 30 characters." });
+  else if (values.code && seen.has(`c:${values.code.toLowerCase()}`)) errors.push({ field: "code", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This code appears more than once in the file." });
+  if (values.code) seen.add(`c:${values.code.toLowerCase()}`);
+  if (values.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(values.gstin.toUpperCase())) errors.push({ field: "gstin", code: "PATTERN", message: "Enter a valid 15 character GSTIN." });
+  else if (values.gstin && kind && seen.has(`g:${kind}:${values.gstin.toUpperCase()}`)) errors.push({ field: "gstin", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This GSTIN appears more than once in the file." });
+  if (values.gstin && kind) seen.add(`g:${kind}:${values.gstin.toUpperCase()}`);
+  if (values.stateCode && !/^[0-9]{2}$/.test(values.stateCode)) errors.push({ field: "stateCode", code: "PATTERN", message: "State code is the 2 digit GST state code, for example 33." });
+  if (values.phone && !/^[6-9][0-9]{9}$/.test(values.phone)) errors.push({ field: "phone", code: "PATTERN", message: "Enter a 10 digit mobile number starting with 6 to 9." });
+  if (values.creditDays && !/^[0-9]{1,4}$/.test(values.creditDays)) errors.push({ field: "creditDays", code: "PATTERN", message: "Credit days is a whole number from 0 to 9999." });
+  return errors;
+}
 function validateImportRow(type: string, values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
   if (type === "suppliers") return validateSupplierRow(values, seen);
+  if (type === "customers") return validateCustomerRow(values, seen);
   const errors: MockImportRow["errors"] = [];
   const name = (values.name ?? "").trim();
   if (!name) errors.push({ field: "name", code: "CATALOG_ITEM_NAME_REQUIRED", message: "Enter the medicine name." });
