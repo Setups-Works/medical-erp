@@ -651,6 +651,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bulk-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bulk updates, newest first (page envelope) */
+        get: operations["list"];
+        put?: never;
+        /**
+         * Start a bulk change
+         * @description Up to the approval threshold the change is applied at once (status APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different person approves it. expectedCount is the previewed affectedCount; if the live count differs nothing is written.
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bulk-updates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a bulk change (writes nothing)
+         * @description filter = the Medicine list's filters. changes = field name to the new value (blank or null clears it); allowed: hsnCode, brand, dosageForm. affectedCount counts only medicines that would really change; unchangedCount already have the value. Send affectedCount back as expectedCount.
+         */
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bulk-updates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One bulk update
+         * @description ETag = the job's version; send it back in If-Match.
+         */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bulk-updates/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a waiting bulk update
+         * @description A different person than its creator, with catalog.bulk.approve. The live count is checked again, then the medicines are changed in one transaction. If-Match: the job's version.
+         */
+        post: operations["approve_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bulk-updates/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a waiting bulk update
+         * @description Same rules as approve. Nothing is changed. The reason (up to 200 characters) is optional.
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compositions": {
         parameters: {
             query?: never;
@@ -2221,6 +2322,87 @@ export interface components {
             marketerId?: string;
             name: string;
         };
+        BulkFilter: {
+            dosageForm?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            q?: string;
+            schedule?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "INACTIVE" | "ALL";
+        };
+        BulkJobPage: {
+            items?: components["schemas"]["BulkJobView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BulkJobView: {
+            /** Format: int32 */
+            affectedCount?: number;
+            /** Format: date-time */
+            appliedAt?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            /** Format: uuid */
+            approvedBy?: string;
+            approvedByName?: string;
+            changes?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            createdBy?: string;
+            createdByName?: string;
+            entity?: string;
+            filter?: components["schemas"]["BulkFilter"];
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            jobNumber?: number;
+            number?: string;
+            rejectReason?: string;
+            /** Format: date-time */
+            rejectedAt?: string;
+            /** Format: uuid */
+            rejectedBy?: string;
+            rejectedByName?: string;
+            status?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        BulkPreview: {
+            /** Format: int32 */
+            affectedCount?: number;
+            approvalRequired?: boolean;
+            /** Format: int32 */
+            maxRows?: number;
+            sample?: components["schemas"]["BulkSampleRow"][];
+            /** Format: int32 */
+            threshold?: number;
+            /** Format: int32 */
+            unchangedCount?: number;
+        };
+        BulkSampleRow: {
+            after?: {
+                [key: string]: string;
+            };
+            before?: {
+                [key: string]: string;
+            };
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         BusinessProfile: {
             branchCount?: string;
             businessType?: string;
@@ -2324,6 +2506,15 @@ export interface components {
             settings: {
                 [key: string]: string;
             };
+        };
+        CreateRequest: {
+            changes: {
+                [key: string]: string;
+            };
+            entity: string;
+            /** Format: int32 */
+            expectedCount: number;
+            filter?: components["schemas"]["FilterRequest"];
         };
         CustomerDetail: {
             active?: boolean;
@@ -2446,6 +2637,15 @@ export interface components {
             items?: components["schemas"]["DrugSchedule"][];
             /** Format: int64 */
             unclassifiedItemCount?: number;
+        };
+        FilterRequest: {
+            dosageForm?: string;
+            /** Format: uuid */
+            manufacturerId?: string;
+            q?: string;
+            schedule?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "INACTIVE" | "ALL";
         };
         ForgotPasswordRequest: {
             /** Format: email */
@@ -3041,6 +3241,13 @@ export interface components {
             id?: string;
             permissions?: string[];
         };
+        PreviewRequest: {
+            changes: {
+                [key: string]: string;
+            };
+            entity: string;
+            filter?: components["schemas"]["FilterRequest"];
+        };
         ProblemDetail: {
             detail?: string;
             /** Format: uri */
@@ -3128,6 +3335,9 @@ export interface components {
         ReferenceProblem: {
             /** Format: int32 */
             line?: number;
+            reason?: string;
+        };
+        RejectRequest: {
             reason?: string;
         };
         RenameRoleRequest: {
@@ -4302,8 +4512,8 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "MERGE" | "EXPORT";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "FILE" | "IMPORT_JOB";
+                action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "MERGE" | "EXPORT";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -5076,6 +5286,350 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Brand"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                status?: "PENDING_APPROVAL" | "APPLIED" | "REJECTED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobPage"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The job; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_SELECTION_CHANGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description What would change, and a sample */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPreview"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED (errors[] per field), CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPreview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPreview"];
+                };
+            };
+            /** @description BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPreview"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_JOB_NOT_FOUND (also another tenant's job) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+        };
+    };
+    approve_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The applied job; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_IF_MATCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_JOB_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING, BULK_SELECTION_CHANGED (the job stays waiting) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_SELF_APPROVAL_NOT_ALLOWED, BULK_TOO_MANY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RejectRequest"];
+            };
+        };
+        responses: {
+            /** @description The rejected job; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_IF_MATCH_INVALID, COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_JOB_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description BULK_SELF_APPROVAL_NOT_ALLOWED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkJobView"];
                 };
             };
         };

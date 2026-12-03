@@ -167,6 +167,29 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   - ⚠ HSN: shape only (4 / 6 / 8 digits); whether it exists in the tax tables waits for the taxation lookup (`taxation.api` is empty);
   - ⚠ Rx required accepts yes / no / true / false / y / n / 1 / 0 in any case; items are created active with source MANUAL (no import source value, so `ck_item_source` is untouched).
 
+## Built so far (P3, Master bulk update, Hub BE #1088, 03-12-2026)
+- `V202612031300__catalog_bulk_update_job.sql` (`bulk_update_job`, see DATA_MODEL.md) and `V202612031301__catalog_bulk_update_permissions.sql`: `catalog.bulk.update` (OWNER, INVENTORY_MANAGER:
+  preview, create, list, read) and `catalog.bulk.approve` (OWNER: approve, reject). Audit gained entity BULK_UPDATE_JOB, action REJECT and `AuditRecorder.recordAll` (one batched insert).
+- Code: `domain/BulkItemField` (the ONE allow-list: `hsnCode`, `brand`, `dosageForm`), `domain/BulkItemChanges` (1..3 fields, one new value each; values checked with the exact `ItemFieldRules.Fields`
+  constraints of the Edit medicine form, before trimming; blank / null clears, all three columns are nullable), `service/BulkUpdateService`, `service/BulkUpdateProperties`
+  (`meno.catalog.bulk-update.*`: `approval-threshold` 50, `max-rows` 5000, `batch-size` 500, `sample-size` 20, `job-prefix` BU, `job-digits` 6), `repository/BulkUpdateStore` (JDBC), `web/BulkUpdateController`.
+  The Medicine list's filter validation moved to `ItemListService.filter(...)`, shared with the list.
+- `POST /api/v1/bulk-updates/preview` `{entity:'ITEM', filter:{q,manufacturerId,dosageForm,schedule,status}, changes:{hsnCode?,brand?,dosageForm?}}` -> 200 `{affectedCount, unchangedCount, approvalRequired, threshold, maxRows, sample[first N by name: id,name,code,before,after]}`, writes nothing.
+  `POST /api/v1/bulk-updates` (same + `expectedCount` = the previewed affectedCount) -> 201 job (ETag = version): APPLIED at once when affectedCount <= threshold, else PENDING_APPROVAL (nothing changed).
+  `GET /api/v1/bulk-updates?status&page&size` (page envelope, newest first, default size 20, max 100), `GET /{id}`, `POST /{id}/approve` and `POST /{id}/reject` `{reason?}` (If-Match = job version; 428 without it).
+- Rules (mine, **Prakalya to confirm**):
+  1. Medicines only (`entity` must be ITEM, else 422 BULK_ENTITY_NOT_SUPPORTED); parties have no editable fields yet. Rack, category, discount caps, reorder levels, price list and salesman are not item columns yet, so they are not changeable.
+  2. Changeable: HSN code, brand, dosage form. Regulatory fields (schedule, Rx required, manufacturer, name, code) and `active` are NOT bulk-editable (422 BULK_FIELD_NOT_ALLOWED); change them on the Edit medicine page.
+  3. Filter = the Medicine list's (same 400s); status defaults to ACTIVE. More than `max-rows` matched medicines is 422 BULK_TOO_MANY.
+  4. `affectedCount` counts only medicines that would really change (`unchangedCount` already hold the value). 0 to change is 422 BULK_NOTHING_TO_CHANGE.
+  5. If the live count differs from `expectedCount` at create: 409 BULK_SELECTION_CHANGED, nothing written.
+  6. Above the threshold the job waits PENDING_APPROVAL. A DIFFERENT person with `catalog.bulk.approve` approves or rejects it (422 BULK_SELF_APPROVAL_NOT_ALLOWED for the creator). Approve re-checks the live count under row locks and applies everything in one transaction;
+     if the count changed it answers 409 BULK_SELECTION_CHANGED and the job STAYS pending (it can be rejected and started again; it is never set to FAILED). A tenant with a single owner therefore cannot approve a large job until a second person holds `catalog.bulk.approve`.
+  7. Applying is batched (`batch-size` medicines per UPDATE, rows locked first, ordered by name then id), each changed medicine gets version + 1 and `updated_by`; audit: one UPDATE ITEM entry per medicine with only the changed fields ("Bulk update BU-000012 changed HSN code of …") written in batches, plus job entries CREATE, APPROVE, REJECT (entity BULK_UPDATE_JOB).
+  8. Jobs are never deleted; APPLIED and REJECTED jobs never change (trigger). No `Idempotency-Key` yet (the platform has no idempotency filter outside sign-up); the `expectedCount` check and the job number make an accidental double click an error or a visible second job, not a silent double change.
+- Error codes (new): BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY (422), BULK_SELF_APPROVAL_NOT_ALLOWED (422), BULK_SELECTION_CHANGED, BULK_JOB_NOT_PENDING (409), BULK_JOB_NOT_FOUND (404, also another tenant's job); value errors are COMMON_VALIDATION_FAILED with `errors[].field` = `changes.<name>`.
+- Not built: parties, the page itself (frontend), CSV selection of medicines, undo of an applied job (make a new bulk update back), notification to approvers.
+
 ## Built so far (P3, Discontinued items, Hub BE #1086, 03-12-2026)
 - `V202612031100__catalog_item_discontinuation.sql`: `item` gains `discontinued_at` (date), `discontinued_reason` (text) and `replacement_item_id`
   with CHECKs and a same-tenant composite foreign key (see DATA_MODEL.md; it adds `unique (id, tenant_id)` named `uq_item_id_tenant`), plus the
@@ -257,6 +280,8 @@ CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION
 CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
 CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409), BULK_* (see Master bulk update above)
+
 CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
 CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG_ITEM_REPLACEMENT_INVALID (422), CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422), CATALOG_EXPORT_TOO_LARGE (422)
 

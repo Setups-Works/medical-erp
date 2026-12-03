@@ -91,6 +91,11 @@ public class ItemListService {
         return new ItemPage(items, q.page(), q.size(), total, totalPages);
     }
 
+    /** The same filter from a list {@link Query}; the master bulk update (PLT-25) uses it so both refuse the same input. */
+    public ItemQueries.Filter filter(UUID tenantId, Query q) {
+        return filter(tenantId, q.q(), q.manufacturerId(), q.dosageForm(), q.schedule(), q.status());
+    }
+
     /**
      * Turns the list's query-string values into the query filter and refuses a bad one (400). Shared with the
      * Medicine export, so a file always holds exactly what the filtered list shows.

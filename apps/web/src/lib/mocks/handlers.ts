@@ -2035,6 +2035,207 @@ const importHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- master bulk update (catalog BulkUpdateController, PLT-25)
+// Local dev only, over the synthetic medicines above. Jobs live in memory with the medicines. E2E / dev switch, sessionStorage
+// "meno.mock.bulk" (one or several, comma separated): "approval" (threshold 1, so two medicines need a second owner), "other-creator" (new jobs are made by
+// someone else, so the signed-in owner can approve them), "conflict" (the selection always moved: 409), "too-many" (cap of 1 row).
+type MockBulkJob = {
+  id: string; number: string; jobNumber: number; entity: string; status: "PENDING_APPROVAL" | "APPLIED" | "REJECTED";
+  filter: Record<string, string | undefined>; changes: Record<string, string>; affectedCount: number; rejectReason?: string;
+  createdBy: string; createdByName: string; createdAt: string; approvedBy?: string; approvedByName?: string; approvedAt?: string;
+  rejectedBy?: string; rejectedByName?: string; rejectedAt?: string; appliedAt?: string; updatedAt: string; version: number; tenantId: string;
+};
+const BULK_THRESHOLD = 50; // the backend's default (meno.catalog.bulk-update.approval-threshold)
+const BULK_MAX_ROWS = 5000;
+const BULK_FIELDS = { hsnCode: "hsnCode", brand: "brand", dosageForm: "dosageForm" } as const;
+const BULK_OTHER_ID = "00000000-0000-7000-8000-0000000000ee";
+const bulkJobs: MockBulkJob[] = [];
+/** True when the switch is on; several can be set together, comma separated ("approval,other-creator"). */
+const bulkSwitch = (name: string): boolean => {
+  try {
+    return (sessionStorage.getItem("meno.mock.bulk") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const canBulk = (u: MockUser) => permissionsOf(u).includes("catalog.bulk.update");
+const canBulkApprove = (u: MockUser) => permissionsOf(u).includes("catalog.bulk.approve");
+const bulkJobView = (j: MockBulkJob) => {
+  const { tenantId: _tenant, ...view } = j;
+  return view;
+};
+const bulkHeaders = (j: MockBulkJob) => ({ ETag: `"${j.version}"` });
+const bulkNotFound = () => problem(404, "BULK_JOB_NOT_FOUND", "This update doesn't exist.");
+
+/** Field problems as the API words them (errors[].field = changes.<name>). */
+function bulkChangeErrors(changes: Record<string, unknown>): { field: string; message: string }[] {
+  const out: { field: string; message: string }[] = [];
+  const hsn = changes.hsnCode;
+  if (typeof hsn === "string" && hsn.trim() && !/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn.trim())) out.push({ field: "changes.hsnCode", message: "HSN codes have 4, 6 or 8 digits." });
+  if (typeof changes.brand === "string" && changes.brand.trim().length > 120) out.push({ field: "changes.brand", message: "Use up to 120 characters." });
+  if (typeof changes.dosageForm === "string" && changes.dosageForm.trim().length > 60) out.push({ field: "changes.dosageForm", message: "Use up to 60 characters." });
+  return out;
+}
+
+/** The medicines a filter matches, with what each would become. Same filter rules as the medicine list. */
+function bulkSelect(filter: Record<string, string | undefined>, changes: Record<string, string>) {
+  const q = (filter.q ?? "").trim().toLowerCase();
+  const status = filter.status ?? "ACTIVE";
+  const matched = mockItems().filter(
+    (i) =>
+      (!q || `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)) &&
+      (!filter.manufacturerId || i.manufacturerId === filter.manufacturerId) &&
+      (!filter.dosageForm || i.dosageForm.toLowerCase() === filter.dosageForm.toLowerCase()) &&
+      (!filter.schedule || (filter.schedule === "NONE" ? !i.schedule : i.schedule === filter.schedule)) &&
+      (status === "ALL" || i.active === (status === "ACTIVE")),
+  );
+  const keys = Object.keys(changes);
+  const valueOf = (i: MockItem, k: string): string => String((i as Record<string, unknown>)[BULK_FIELDS[k as keyof typeof BULK_FIELDS]] ?? "");
+  const differs = (i: MockItem) => keys.some((k) => valueOf(i, k) !== changes[k]!.trim());
+  const changing = matched.filter(differs);
+  return { matched, changing, valueOf };
+}
+
+/** Checks shared by preview and start; a Response when the request is refused. */
+async function bulkParse(request: Request): Promise<{ entity: string; filter: Record<string, string | undefined>; changes: Record<string, string>; expectedCount?: number } | Response> {
+  const b = await body(request);
+  if (b.entity !== "ITEM") return problem(422, "BULK_ENTITY_NOT_SUPPORTED", "Only medicines can be changed in bulk for now.");
+  const changes = (b.changes && typeof b.changes === "object" ? b.changes : {}) as Record<string, unknown>;
+  const names = Object.keys(changes);
+  if (names.some((n) => !(n in BULK_FIELDS))) return problem(422, "BULK_FIELD_NOT_ALLOWED", "Only HSN code, brand and dosage form can be changed in bulk.");
+  if (names.length === 0) return problem(422, "BULK_NOTHING_TO_CHANGE", "Choose at least one field to change.");
+  const errs = bulkChangeErrors(changes);
+  if (errs.length) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: errs.map((e) => ({ ...e, code: "INVALID" })) });
+  const filter = (b.filter && typeof b.filter === "object" ? b.filter : {}) as Record<string, string | undefined>;
+  if (filter.q && filter.q.trim().length === 1) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+  return { entity: "ITEM", filter, changes: Object.fromEntries(names.map((n) => [n, String(changes[n] ?? "")])), expectedCount: typeof b.expectedCount === "number" ? b.expectedCount : undefined };
+}
+
+/** Writes the changes to the medicines and a history line for each (every changed medicine is audited). */
+function bulkApply(job: MockBulkJob, user: MockUser): number {
+  const { changing, valueOf } = bulkSelect(job.filter, job.changes);
+  for (const item of changing) {
+    const before: Record<string, unknown> = {};
+    const after: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(job.changes)) {
+      before[k] = valueOf(item, k) || null;
+      after[k] = v.trim() || null;
+      (item as Record<string, unknown>)[BULK_FIELDS[k as keyof typeof BULK_FIELDS]] = v.trim() || undefined;
+    }
+    item.version += 1;
+    item.updatedAt = new Date().toISOString();
+    const entry: MockHistory = {
+      id: `00000000-0000-7000-8000-${String((itemHistory.get(item.id)?.length ?? 0) + 1).padStart(12, "0")}`,
+      at: new Date().toISOString(), userName: user.fullName, action: "UPDATE", actionLabel: "Changed", summary: `Changed medicine ${item.name} (${job.number})`, before, after,
+    };
+    itemHistory.set(item.id, [entry, ...(itemHistory.get(item.id) ?? [])]);
+  }
+  return changing.length;
+}
+
+const bulkHandlers = [
+  http.post(
+    `${API}/bulk-updates/preview`,
+    withAuth(async ({ user, request }) => {
+      if (!canBulk(user)) return denied();
+      const parsed = await bulkParse(request);
+      if (parsed instanceof Response) return parsed;
+      const { matched, changing, valueOf } = bulkSelect(parsed.filter, parsed.changes);
+      const maxRows = bulkSwitch("too-many") ? 1 : BULK_MAX_ROWS;
+      if (changing.length > maxRows) return problem(422, "BULK_TOO_MANY", `More than ${maxRows} medicines match. Narrow the filters and preview again.`);
+      const threshold = bulkSwitch("approval") ? 1 : BULK_THRESHOLD;
+      const sample = changing.slice(0, 20).map((i) => ({
+        id: i.id, name: i.name, code: i.code,
+        before: Object.fromEntries(Object.keys(parsed.changes).map((k) => [k, valueOf(i, k)])),
+        after: Object.fromEntries(Object.entries(parsed.changes).map(([k, v]) => [k, v.trim()])),
+      }));
+      return HttpResponse.json({ affectedCount: changing.length, unchangedCount: matched.length - changing.length, approvalRequired: changing.length > threshold, threshold, maxRows, sample });
+    }),
+  ),
+  http.post(
+    `${API}/bulk-updates`,
+    withAuth(async ({ user, request }) => {
+      if (!canBulk(user)) return denied();
+      const parsed = await bulkParse(request);
+      if (parsed instanceof Response) return parsed;
+      const { changing } = bulkSelect(parsed.filter, parsed.changes);
+      if (changing.length > (bulkSwitch("too-many") ? 1 : BULK_MAX_ROWS)) return problem(422, "BULK_TOO_MANY", "Too many medicines match. Narrow the filters and preview again.");
+      if (bulkSwitch("conflict") || parsed.expectedCount !== changing.length) return problem(409, "BULK_SELECTION_CHANGED", "The medicines changed since the preview. Preview again.");
+      const other = bulkSwitch("other-creator");
+      const now = new Date().toISOString();
+      const job: MockBulkJob = {
+        id: newId(), jobNumber: bulkJobs.length + 1, number: `BU-${String(bulkJobs.length + 1).padStart(6, "0")}`, entity: "ITEM", status: "PENDING_APPROVAL",
+        filter: parsed.filter, changes: parsed.changes, affectedCount: changing.length,
+        createdBy: other ? BULK_OTHER_ID : user.id, createdByName: other ? "Another Owner" : user.fullName, createdAt: now, updatedAt: now, version: 0, tenantId: user.tenantId,
+      };
+      if (changing.length <= (bulkSwitch("approval") ? 1 : BULK_THRESHOLD)) {
+        bulkApply(job, user);
+        job.status = "APPLIED";
+        job.approvedBy = job.createdBy;
+        job.approvedByName = job.createdByName;
+        job.approvedAt = now;
+        job.appliedAt = now;
+      }
+      bulkJobs.unshift(job);
+      return HttpResponse.json(bulkJobView(job), { status: 201, headers: bulkHeaders(job) });
+    }),
+  ),
+  http.get(
+    `${API}/bulk-updates`,
+    withAuth(({ user, request }) => {
+      if (!canBulk(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const status = p.get("status");
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 20);
+      const all = bulkJobs.filter((j) => j.tenantId === user.tenantId && (!status || j.status === status));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size).map(bulkJobView), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  http.get(
+    `${API}/bulk-updates/:id`,
+    withAuth(({ user, params }) => {
+      if (!canBulk(user)) return denied();
+      const job = bulkJobs.find((j) => j.id === params.id && j.tenantId === user.tenantId);
+      return job ? HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) }) : bulkNotFound();
+    }),
+  ),
+  http.post(
+    `${API}/bulk-updates/:id/approve`,
+    withAuth(({ user, params, request }) => {
+      if (!canBulkApprove(user)) return denied();
+      const job = bulkJobs.find((j) => j.id === params.id && j.tenantId === user.tenantId);
+      if (!job) return bulkNotFound();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== job.version) return conflict();
+      if (job.status !== "PENDING_APPROVAL") return problem(409, "BULK_JOB_NOT_PENDING", "This update was already decided.");
+      if (job.createdBy === user.id) return problem(422, "BULK_SELF_APPROVAL_NOT_ALLOWED", "You started this update, so another owner has to approve it.");
+      if (bulkSwitch("conflict")) return problem(409, "BULK_SELECTION_CHANGED", "The medicines changed since the preview. Preview again.");
+      const now = new Date().toISOString();
+      job.affectedCount = bulkApply(job, user);
+      Object.assign(job, { status: "APPLIED", approvedBy: user.id, approvedByName: user.fullName, approvedAt: now, appliedAt: now, updatedAt: now, version: job.version + 1 });
+      return HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) });
+    }),
+  ),
+  http.post(
+    `${API}/bulk-updates/:id/reject`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canBulkApprove(user)) return denied();
+      const job = bulkJobs.find((j) => j.id === params.id && j.tenantId === user.tenantId);
+      if (!job) return bulkNotFound();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== job.version) return conflict();
+      if (job.status !== "PENDING_APPROVAL") return problem(409, "BULK_JOB_NOT_PENDING", "This update was already decided.");
+      const raw = await request.text();
+      const reason = raw ? str((JSON.parse(raw) as Json).reason) : undefined;
+      if (reason && reason.length > 200) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: [{ field: "reason", code: "SIZE", message: "Use up to 200 characters." }] });
+      const now = new Date().toISOString();
+      Object.assign(job, { status: "REJECTED", rejectedBy: user.id, rejectedByName: user.fullName, rejectedAt: now, rejectReason: reason, updatedAt: now, version: job.version + 1 });
+      return HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) });
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   // ---------------------------------------------------------------- auth
@@ -2369,6 +2570,7 @@ export const builtHandlers = [
   ...manufacturerHandlers,
   ...unitHandlers,
   ...numberSeriesHandlers,
+  ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...gstHandlers,

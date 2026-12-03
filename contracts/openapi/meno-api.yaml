@@ -68,6 +68,8 @@ tags:
   name: Auth
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "Change a few fields of many medicines at once, with preview and approval."
+  name: Bulk update
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
@@ -742,6 +744,7 @@ paths:
           - GO_LIVE
           - APPROVE
           - DISCARD
+          - REJECT
           - MERGE
           - EXPORT
       - in: query
@@ -775,6 +778,7 @@ paths:
           - HSN_TAX
           - FILE
           - IMPORT_JOB
+          - BULK_UPDATE_JOB
       - in: query
         name: entityId
         required: false
@@ -1418,6 +1422,308 @@ paths:
       summary: Change a brand (whole set of values)
       tags:
       - Brands
+  /api/v1/bulk-updates:
+    get:
+      operationId: list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPLIED
+          - REJECTED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobPage"
+          description: One page of jobs
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Bulk updates, newest first (page envelope)"
+      tags:
+      - Bulk update
+    post:
+      description: Up to the approval threshold the change is applied at once (status
+        APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
+        person approves it. expectedCount is the previewed affectedCount; if the live
+        count differs nothing is written.
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The job; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_VALIDATION_FAILED, CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_SELECTION_CHANGED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE,\
+            \ BULK_TOO_MANY"
+      summary: Start a bulk change
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/preview:
+    post:
+      description: "filter = the Medicine list's filters. changes = field name to\
+        \ the new value (blank or null clears it); allowed: hsnCode, brand, dosageForm.\
+        \ affectedCount counts only medicines that would really change; unchangedCount\
+        \ already have the value. Send affectedCount back as expectedCount."
+      operationId: preview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreviewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: "What would change, and a sample"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: "COMMON_VALIDATION_FAILED (errors[] per field), CATALOG_SEARCH_TOO_SHORT,\
+            \ CATALOG_SCHEDULE_UNKNOWN"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkPreview"
+          description: "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE,\
+            \ BULK_TOO_MANY"
+      summary: Preview a bulk change (writes nothing)
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/{id}:
+    get:
+      description: ETag = the job's version; send it back in If-Match.
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The job
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_JOB_NOT_FOUND (also another tenant's job)
+      summary: One bulk update
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/{id}/approve:
+    post:
+      description: "A different person than its creator, with catalog.bulk.approve.\
+        \ The live count is checked again, then the medicines are changed in one transaction.\
+        \ If-Match: the job's version."
+      operationId: approve_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The applied job; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_IF_MATCH_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING, BULK_SELECTION_CHANGED\
+            \ (the job stays waiting)"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "BULK_SELF_APPROVAL_NOT_ALLOWED, BULK_TOO_MANY"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Approve a waiting bulk update
+      tags:
+      - Bulk update
+  /api/v1/bulk-updates/{id}/reject:
+    post:
+      description: Same rules as approve. Nothing is changed. The reason (up to 200
+        characters) is optional.
+      operationId: reject
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: The rejected job; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_IF_MATCH_INVALID, COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_JOB_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: "COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: BULK_SELF_APPROVAL_NOT_ALLOWED
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkJobView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reject a waiting bulk update
+      tags:
+      - Bulk update
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -5356,6 +5662,141 @@ components:
       required:
       - active
       - name
+    BulkFilter:
+      type: object
+      properties:
+        dosageForm:
+          type: string
+        manufacturerId:
+          type: string
+          format: uuid
+        q:
+          type: string
+        schedule:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
+    BulkJobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkJobView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BulkJobView:
+      type: object
+      properties:
+        affectedCount:
+          type: integer
+          format: int32
+        appliedAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+        approvedBy:
+          type: string
+          format: uuid
+        approvedByName:
+          type: string
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        entity:
+          type: string
+        filter:
+          $ref: "#/components/schemas/BulkFilter"
+        id:
+          type: string
+          format: uuid
+        jobNumber:
+          type: integer
+          format: int64
+        number:
+          type: string
+        rejectReason:
+          type: string
+        rejectedAt:
+          type: string
+          format: date-time
+        rejectedBy:
+          type: string
+          format: uuid
+        rejectedByName:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BulkPreview:
+      type: object
+      properties:
+        affectedCount:
+          type: integer
+          format: int32
+        approvalRequired:
+          type: boolean
+        maxRows:
+          type: integer
+          format: int32
+        sample:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkSampleRow"
+        threshold:
+          type: integer
+          format: int32
+        unchangedCount:
+          type: integer
+          format: int32
+    BulkSampleRow:
+      type: object
+      properties:
+        after:
+          type: object
+          additionalProperties:
+            type: string
+        before:
+          type: object
+          additionalProperties:
+            type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     BusinessProfile:
       type: object
       properties:
@@ -5611,6 +6052,28 @@ components:
             type: string
       required:
       - settings
+    CreateRequest:
+      type: object
+      properties:
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+          minProperties: 1
+        entity:
+          type: string
+          maxLength: 30
+          minLength: 0
+        expectedCount:
+          type: integer
+          format: int32
+          minimum: 1
+        filter:
+          $ref: "#/components/schemas/FilterRequest"
+      required:
+      - changes
+      - entity
+      - expectedCount
     CustomerDetail:
       type: object
       properties:
@@ -5829,6 +6292,30 @@ components:
         unclassifiedItemCount:
           type: integer
           format: int64
+    FilterRequest:
+      type: object
+      properties:
+        dosageForm:
+          type: string
+          maxLength: 60
+          minLength: 0
+        manufacturerId:
+          type: string
+          format: uuid
+        q:
+          type: string
+          maxLength: 100
+          minLength: 0
+        schedule:
+          type: string
+          maxLength: 10
+          minLength: 0
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ALL
     ForgotPasswordRequest:
       type: object
       properties:
@@ -7157,6 +7644,23 @@ components:
           type: array
           items:
             type: string
+    PreviewRequest:
+      type: object
+      properties:
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+          minProperties: 1
+        entity:
+          type: string
+          maxLength: 30
+          minLength: 0
+        filter:
+          $ref: "#/components/schemas/FilterRequest"
+      required:
+      - changes
+      - entity
     ProblemDetail:
       type: object
       properties:
@@ -7312,6 +7816,14 @@ components:
           format: int32
         reason:
           type: string
+    RejectRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
     RenameRoleRequest:
       type: object
       properties:
