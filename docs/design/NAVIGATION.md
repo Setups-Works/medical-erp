@@ -31,6 +31,8 @@ Rules:
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03, RET-04 |  |  |  |
 | Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  |  |
+| Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
+| Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` |  |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  |  |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  |  |
@@ -79,7 +81,7 @@ Rules:
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  |  |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` |  |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
-| Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  |  |
+| Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
 | Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  |  |
 | Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  |  |
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |

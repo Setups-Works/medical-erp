@@ -1633,6 +1633,62 @@ const purchaseHandlers = [
     }),
   ),
 ];
+// ---- purchase history, all suppliers (RPT-03): empty by default (nothing writes purchase invoices yet); sessionStorage
+// "meno.mock.purchasereport" = "sample" returns a few obviously fake rows (one reversed, two branches), = "error" fails with a 500.
+type MockHistoryRow = MockPurchase & { supplierId: string; supplierName: string };
+const MOCK_HISTORY: MockHistoryRow[] = [
+  { id: "00000000-0000-4000-8000-000000000d03", docNo: "PI/26-27/000003", docDate: "2026-06-01", supplierId: "00000000-0000-4000-8000-000000000a02", supplierName: "Sample Wholesale Co", supplierInvoiceNo: "SW-0903", supplierInvoiceDate: "2026-05-30", status: "REVERSED", branchName: "Second shop", lineCount: 1, taxable: "500.0000", tax: "25.0000", grandTotal: "525.0000" },
+  { id: "00000000-0000-4000-8000-000000000d02", docNo: "PI/26-27/000002", docDate: "2026-05-20", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-0871", supplierInvoiceDate: "2026-05-18", status: "POSTED", branchName: "Main shop", lineCount: 2, taxable: "2000.0000", tax: "100.0000", grandTotal: "2100.0000" },
+  { id: "00000000-0000-4000-8000-000000000d01", docNo: "PI/26-27/000001", docDate: "2026-04-10", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-0812", supplierInvoiceDate: "2026-04-09", status: "POSTED", branchName: "Main shop", lineCount: 1, taxable: "1000.0000", tax: "50.0000", grandTotal: "1050.0000" },
+];
+const MOCK_HISTORY_ITEMS = [
+  { itemId: "00000000-0000-4000-8000-000000000c01", itemCode: "MED-001", itemName: "Sample Paracetamol 500 mg Tablet", qty: "30.000", freeQty: "3.000", invoiceCount: 2, amount: "3000.0000" },
+  { itemId: "00000000-0000-4000-8000-000000000c02", itemCode: "MED-002", itemName: "Sample Cough Syrup 100 ml", qty: "10.000", freeQty: "0.000", invoiceCount: 1, amount: "1000.0000" },
+];
+const purchaseHistoryMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.purchasereport");
+  } catch {
+    return null; // no sessionStorage: behave normally
+  }
+};
+const purchaseHistoryHandlers = [
+  http.get(
+    `${API}/reports/purchase`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const mode = purchaseHistoryMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const status = p.get("status");
+      if (status && status !== "POSTED" && status !== "REVERSED") return invalid("REPORTING_STATUS_INVALID", "Status must be POSTED or REVERSED.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("REPORTING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const base = mode === "sample" ? MOCK_HISTORY : [];
+      const inRange = base.filter((i) => (!from || i.docDate >= from) && (!to || i.docDate <= to) && (!status || i.status === status) && (!q || [i.docNo, i.supplierInvoiceNo, i.supplierName].some((t) => t.toLowerCase().includes(q))));
+      const posted = inRange.filter((i) => i.status === "POSTED");
+      const sum = (f: (i: MockPurchase) => string) => money(posted.reduce((a, i) => a + Number(f(i)), 0));
+      return HttpResponse.json({ totals: { invoiceCount: posted.length, taxable: sum((i) => i.taxable), tax: sum((i) => i.tax), discount: money(0), grandTotal: sum((i) => i.grandTotal) }, ...pageOf(inRange, p) });
+    }),
+  ),
+  http.get(
+    `${API}/reports/purchase/items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const mode = purchaseHistoryMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const rows = mode === "sample" && (!to || to >= "2026-04-10") && (!from || from <= "2026-05-20") ? MOCK_HISTORY_ITEMS : [];
+      return HttpResponse.json(pageOf(rows, p));
+    }),
+  ),
+];
 // ---- supplier price list (PTY-11): synthetic agreed rates and last purchase rates for the first supplier; edits live in memory
 type MockPrice = { rate: string; version: number };
 const MOCK_PRICE_SUPPLIER = "00000000-0000-4000-8000-000000000a01";
@@ -2833,6 +2889,7 @@ export const builtHandlers = [
   ...customerHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
+  ...purchaseHistoryHandlers,
   ...scheduleHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

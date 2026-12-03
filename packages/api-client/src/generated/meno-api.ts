@@ -1872,6 +1872,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase invoices of all suppliers (page envelope + totals)
+         * @description Newest invoice date first. from / to are inclusive dates on the invoice date. status (POSTED or REVERSED) is omitted for both; drafts never show. q (2+ letters) matches the document number, the supplier's invoice number or the supplier name. totals cover the whole filtered set (not only the page) and count posted invoices only.
+         */
+        get: operations["invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/purchase/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was bought, medicine by medicine (page envelope)
+         * @description Posted invoices only (reversed are excluded), biggest taxable amount first, then name. amount is the sum of the lines' taxable values.
+         */
+        get: operations["items_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/purchase/suppliers/{supplierId}/invoices": {
         parameters: {
             query?: never;
@@ -1883,7 +1923,7 @@ export interface paths {
          * A supplier's purchase invoices (page envelope + totals)
          * @description Newest invoice date first. from / to are inclusive dates on the invoice date. status (POSTED or REVERSED) is omitted for both; drafts never show. summary counts posted invoices in the date range only.
          */
-        get: operations["invoices"];
+        get: operations["invoices_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3409,6 +3449,69 @@ export interface components {
             tax?: string;
             taxable?: string;
             total?: string;
+        };
+        PurchaseReportInvoicePage: {
+            items?: components["schemas"]["PurchaseReportInvoiceRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["PurchaseReportTotals"];
+        };
+        PurchaseReportInvoiceRow: {
+            branchName?: string;
+            discount?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            status?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: date */
+            supplierInvoiceDate?: string;
+            supplierInvoiceNo?: string;
+            supplierName?: string;
+            tax?: string;
+            taxable?: string;
+        };
+        PurchaseReportItemPage: {
+            items?: components["schemas"]["PurchaseReportItemRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PurchaseReportItemRow: {
+            amount?: string;
+            freeQty?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qty?: string;
+        };
+        PurchaseReportTotals: {
+            discount?: string;
+            grandTotal?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            tax?: string;
+            taxable?: string;
         };
         PurchaseSummary: {
             discount?: string;
@@ -8837,6 +8940,98 @@ export interface operations {
         };
     };
     invoices: {
+        parameters: {
+            query?: {
+                supplierId?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                status?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals and one page of invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportInvoicePage"];
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_STATUS_INVALID, REPORTING_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportInvoicePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportInvoicePage"];
+                };
+            };
+        };
+    };
+    items_1: {
+        parameters: {
+            query?: {
+                supplierId?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportItemPage"];
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportItemPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportItemPage"];
+                };
+            };
+        };
+    };
+    invoices_1: {
         parameters: {
             query?: {
                 from?: string;

@@ -156,3 +156,9 @@ export type ImportJobPage = S["ImportJobPage"];
 export type ImportRowView = S["ImportRowView"];
 export type ImportRowPage = S["ImportRowPage"];
 export type ImportRowError = S["ImportRowError"];
+// purchase history report (reporting, RPT-03: all suppliers)
+export type PurchaseReportInvoicePage = S["PurchaseReportInvoicePage"];
+export type PurchaseReportInvoiceRow = S["PurchaseReportInvoiceRow"];
+export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
+export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
+export type PurchaseReportTotals = S["PurchaseReportTotals"];
