@@ -20,7 +20,7 @@ function load(): SidebarState {
       const r = raw as Partial<SidebarState>;
       return {
         expanded: typeof r.expanded === "boolean" ? r.expanded : DEFAULT.expanded,
-        openGroups: Array.isArray(r.openGroups) ? r.openGroups.filter((g): g is string => typeof g === "string") : DEFAULT.openGroups,
+        openGroups: Array.isArray(r.openGroups) ? r.openGroups.filter((g): g is string => typeof g === "string").slice(0, 1) : DEFAULT.openGroups,
         drawer: false,
       };
     }
@@ -50,12 +50,23 @@ export const sidebarStore = {
   setDrawer: (drawer: boolean) => set({ ...get(), drawer }),
   toggleGroup: (name: string) => {
     const s = get();
-    set({ ...s, openGroups: s.openGroups.includes(name) ? s.openGroups.filter((g) => g !== name) : [...s.openGroups, name] });
+    // Accordion: one group open at a time keeps the long menu short; clicking the open group closes it.
+    set({ ...s, openGroups: s.openGroups.includes(name) ? [] : [name] });
   },
   /** From the rail: widen the sidebar and open that group. */
   reveal: (name: string) => {
     const s = get();
-    set({ ...s, expanded: true, openGroups: s.openGroups.includes(name) ? s.openGroups : [...s.openGroups, name] });
+    set({ ...s, expanded: true, openGroups: [name] });
+  },
+  /** First load of a page: make sure its own group is open, keep what the person left open. */
+  ensureOpen: (name: string) => {
+    const s = get();
+    if (!s.openGroups.includes(name)) set({ ...s, openGroups: [...s.openGroups, name] });
+  },
+  /** Opens one group and closes the rest (used when the page changes to another group). */
+  openOnly: (name: string) => {
+    const s = get();
+    if (s.openGroups.length !== 1 || s.openGroups[0] !== name) set({ ...s, openGroups: [name] });
   },
   subscribe: (l: () => void) => {
     listeners.add(l);

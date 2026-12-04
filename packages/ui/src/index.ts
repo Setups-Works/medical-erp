@@ -13,6 +13,7 @@ export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataC
 export { Icon, type IconName } from "./icons/icon";
 export { formatCount, formatDate, formatDateLong, formatFileSize, formatFinancialYear, formatMoney, isoDateInZone } from "./format";
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from "./components/dialog";
+export { Sheet } from "./components/sheet";
 export { ConfirmDialog } from "./components/confirm";
 export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "./components/menu";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";

@@ -11,6 +11,7 @@ import { EndDateButton } from "./EndDateButton";
 import { EndDateForm } from "./EndDateForm";
 import { HsnRateForm } from "./HsnRateForm";
 import { RateStateBadge } from "./RateStateBadge";
+import { FormSheet } from "@/components/FormSheet";
 
 const STATUS_OPTIONS = [
   { value: "ALL", label: "All" },
@@ -101,7 +102,9 @@ export function HsnRatesTab() {
         </Field>
       </FilterBar>
 
-      {adding && <HsnRateForm rates={rateItems} onDone={() => setAdding(false)} />}
+      <FormSheet open={adding} title="Add HSN rate" onClose={() => setAdding(false)}>
+        <HsnRateForm rates={rateItems} onDone={() => setAdding(false)} />
+      </FormSheet>
       {ending && (
         <EndDateForm
           testId="hsn-rate-end-form"

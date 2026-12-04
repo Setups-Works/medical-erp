@@ -41,9 +41,11 @@ test.describe("auth", () => {
     await page.getByLabel("Mobile").fill(OWNER.mobile);
     await page.getByLabel("Email").fill("second@e2e.test");
     await page.getByLabel(/^Password/).fill(OWNER.password);
+    await page.getByTestId("signup-next").click();
     await page.getByLabel("Business name").fill("Second Medicals");
     await page.getByRole("combobox", { name: "State" }).click();
     await page.getByRole("option", { name: OWNER.state }).click();
+    await page.getByTestId("signup-next").click();
     await page.getByRole("radio").first().click();
     await page.getByRole("checkbox").check();
     await page.getByTestId("signup-submit").click();

@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -43,3 +43,62 @@ export function useCustomers(filter: CustomerFilter, page: number) {
 /** One customer or retailer's profile (Customer details, PTY-02). A 404 means unknown, not a customer, or not this pharmacy's. */
 export const useCustomer = (id: string) =>
   useQuery({ queryKey: keys.party.customer(id), queryFn: () => api.get("/api/v1/customers/{id}", { params: { id } }), enabled: Boolean(id) });
+
+// ---------------------------------------------------------------- supplier purchase register (reporting, RPT-03)
+
+export const PURCHASE_PAGE_SIZE = 25;
+
+/** Date range (yyyy-MM-dd, either may be empty) and, for invoices, POSTED or REVERSED (undefined = both). */
+export type PurchaseFilter = { from?: string; to?: string; status?: "POSTED" | "REVERSED" };
+
+/** One page of a supplier's purchase invoices with the totals of the posted ones. The previous page stays while the next loads. */
+export function useSupplierPurchases(supplierId: string, filter: PurchaseFilter, page: number) {
+  return useQuery({
+    queryKey: keys.reports.supplierPurchases(supplierId, filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/suppliers/{supplierId}/invoices", { params: { supplierId }, query: { ...filter, page, size: PURCHASE_PAGE_SIZE } }),
+    enabled: Boolean(supplierId),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of what was bought from a supplier, item by item (posted invoices only). */
+export function useSupplierPurchaseItems(supplierId: string, filter: Pick<PurchaseFilter, "from" | "to">, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.supplierPurchaseItems(supplierId, filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/suppliers/{supplierId}/items", { params: { supplierId }, query: { ...filter, page, size: PURCHASE_PAGE_SIZE } }),
+    enabled: Boolean(supplierId) && enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- supplier price list (purchase, PTY-11)
+
+export const PRICE_PAGE_SIZE = 25;
+
+/** One page of a supplier's price list: medicines with an agreed rate or bought from it. Previous page stays while the next loads. */
+export function useSupplierPrices(supplierId: string, q: string | undefined, page: number) {
+  return useQuery({
+    queryKey: keys.purchase.supplierPrices(supplierId, { q }, page),
+    queryFn: () => api.get("/api/v1/suppliers/{supplierId}/prices", { params: { supplierId }, query: { q, page, size: PRICE_PAGE_SIZE } }),
+    enabled: Boolean(supplierId),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Creates the agreed rate, or changes it when `version` (the row's current one, sent as If-Match) is given. */
+export function useSetAgreedRate(supplierId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, agreedRate, version }: { itemId: string; agreedRate: string; version?: number }) =>
+      api.put("/api/v1/suppliers/{supplierId}/prices/{itemId}", { params: { supplierId, itemId }, body: { agreedRate }, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.purchase.supplierPricesAll(supplierId) }),
+  });
+}
+
+export function useRemoveAgreedRate(supplierId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, version }: { itemId: string; version: number }) => api.delete("/api/v1/suppliers/{supplierId}/prices/{itemId}", { params: { supplierId, itemId }, ifMatch: version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.purchase.supplierPricesAll(supplierId) }),
+  });
+}

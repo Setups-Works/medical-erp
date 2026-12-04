@@ -30,9 +30,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Inventory dashboard (/dashboard/inventory, DSH-04) on PostgreSQL 17. The inventory module has no tables yet, so every
- * tile is NOT_AVAILABLE with a null value. The dashboard reads no tenant data, so the cross-tenant check proves both
- * tenants get the same honest answer and that the tenant comes from the token. Synthetic data only.
+ * Inventory dashboard (/dashboard/inventory, DSH-04) on PostgreSQL 17. A tenant with no stock gets genuine zeros for the
+ * three stock tiles (the tables exist now) and honest NOT_AVAILABLE for the three that need data that doesn't exist.
+ * Tiles with data are covered in StockIntegrationTest. Synthetic data only.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @Import(TestcontainersConfiguration.class)
@@ -59,22 +59,30 @@ class InventoryDashboardIntegrationTest {
     EmailSender emailSender;
 
     @Test
-    void ownerSeesEverySixTilesAsNotAvailable() throws Exception {
+    void ownerSeesZeroStockAndThreeNotAvailableTiles() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "invdashowner", "items-terms");
 
         mvc.perform(get(URL).header("Authorization", owner.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles.length()").value(6))
                 .andExpect(jsonPath("$.tiles[0].key").value("STOCK_VALUE"))
+                .andExpect(jsonPath("$.tiles[0].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[0].value").value("0.0000"))
+                .andExpect(jsonPath("$.tiles[0].reason").doesNotExist())
                 .andExpect(jsonPath("$.tiles[1].key").value("LOW_STOCK"))
+                .andExpect(jsonPath("$.tiles[1].status").value("NOT_AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[1].value").doesNotExist())
+                .andExpect(jsonPath("$.tiles[1].reason").value("Needs reorder levels per medicine (not built yet)."))
                 .andExpect(jsonPath("$.tiles[2].key").value("NEAR_EXPIRY"))
+                .andExpect(jsonPath("$.tiles[2].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[2].value").value("0"))
                 .andExpect(jsonPath("$.tiles[3].key").value("EXPIRED"))
+                .andExpect(jsonPath("$.tiles[3].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[3].value").value("0"))
                 .andExpect(jsonPath("$.tiles[4].key").value("DEAD_STOCK"))
+                .andExpect(jsonPath("$.tiles[4].status").value("NOT_AVAILABLE"))
                 .andExpect(jsonPath("$.tiles[5].key").value("PENDING_GRNS"))
-                .andExpect(jsonPath("$.tiles[*].status").value(org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.is("NOT_AVAILABLE"))))
-                .andExpect(jsonPath("$.tiles[*].value").value(org.hamcrest.Matchers.everyItem(
-                        org.hamcrest.Matchers.nullValue())))
-                .andExpect(jsonPath("$.tiles[0].reason").value("Needs batches and the stock ledger (not built yet)."));
+                .andExpect(jsonPath("$.tiles[5].status").value("NOT_AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[5].value").doesNotExist());
     }
 
     @Test
@@ -82,7 +90,7 @@ class InventoryDashboardIntegrationTest {
         SignedUp a = CrossTenantSupport.signUp(mvc, "invdasha", "items-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "invdashb", "items-terms");
 
-        // Another tenant gets its own (identical, empty) answer; nothing of tenant A's can appear.
+        // Another tenant gets its own answer; nothing of tenant A's can appear (see StockIntegrationTest for data).
         mvc.perform(get(URL).header("Authorization", a.bearer())).andExpect(status().isOk());
         mvc.perform(get(URL).header("Authorization", b.bearer())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles.length()").value(6));

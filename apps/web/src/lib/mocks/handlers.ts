@@ -4,6 +4,7 @@
  * now). Mode "missing" uses only the proposed ones.
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
+import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
 import { db, newId, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import {
@@ -1450,6 +1451,19 @@ const MOCK_CUSTOMERS: MockCustomer[] = [
   { id: "00000000-0000-4000-8000-000000000b05", type: "RETAILER", name: "Placeholder Chemists", stateCode: "32", phone: "+919700000005", creditDays: 15, active: true },
   { id: "00000000-0000-4000-8000-000000000b06", type: "CUSTOMER", code: "CUS-006", name: "Closed Sample Customer", stateCode: "36", phone: "+919700000006", active: false },
 ];
+/** The sample customers plus the rows of this tenant's approved (completed) customer imports, so a finished import shows in the list. */
+function customersFor(user: MockUser): MockCustomer[] {
+  const imported = jobsOf()
+    .filter((j) => j.tenantId === user.tenantId && jobType(j) === "customers" && importJobView(j).status === "COMPLETED")
+    .flatMap((j) => j.rows.filter((r) => r.errors.length === 0).map((r): MockCustomer => ({
+      id: `${j.id.slice(0, 24)}${r.rowNumber.toString(16).padStart(12, "0")}`,
+      type: importCustomerType(r.values.type) ?? "CUSTOMER",
+      code: r.values.code || undefined, name: tidyName(r.values.name ?? ""), gstin: r.values.gstin ? r.values.gstin.toUpperCase() : undefined,
+      stateCode: r.values.stateCode || (r.values.gstin ? r.values.gstin.slice(0, 2) : undefined), phone: r.values.phone ? `+91${r.values.phone}` : undefined,
+      creditDays: r.values.creditDays ? Number(r.values.creditDays) : undefined, active: true,
+    })));
+  return [...MOCK_CUSTOMERS, ...imported];
+}
 const customerHandlers = [
   http.get(
     `${API}/customers`,
@@ -1461,7 +1475,7 @@ const customerHandlers = [
       const type = p.get("type")?.toUpperCase() ?? null;
       if (type && type !== "CUSTOMER" && type !== "RETAILER") return invalid("PARTY_TYPE_INVALID", "Choose customers or retailers.");
       const active = p.get("active");
-      const all = MOCK_CUSTOMERS.filter((c) => (!q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q)) && (!type || c.type === type) && (active == null || c.active === (active === "true")))
+      const all = customersFor(user).filter((c) => (!q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q)) && (!type || c.type === type) && (active == null || c.active === (active === "true")))
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
         .map((c) => ({ ...c, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
       return HttpResponse.json(pageOf(all, p));
@@ -1473,7 +1487,7 @@ const customerHandlers = [
       if (!permissionsOf(user).includes("party.customer.view")) return denied();
       const id = String(params.id);
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
-      const c = MOCK_CUSTOMERS.find((m) => m.id === id);
+      const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
       const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
@@ -1492,7 +1506,117 @@ const MOCK_SUPPLIERS: MockSupplier[] = [
 ];
 const MOCK_STATE_NAMES: Record<string, string> = { "27": "Maharashtra", "29": "Karnataka", "32": "Kerala", "33": "Tamil Nadu", "36": "Telangana" };
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// ---- inventory dashboard (DSH-04): every tile NOT_AVAILABLE with no value until the stock tables exist (reasons copied from the backend)
+// ---- stock (RPT-04, INV-10) and the inventory dashboard (DSH-04): clearly synthetic medicines and batches. Dates are
+// relative to today so the expiry states stay right. NEAR_EXPIRY_DAYS stands in for the tenant's near-expiry window.
+const NEAR_EXPIRY_DAYS = 90;
+type MockBatch = { id: string; batchNo: string; expiryInDays: number; qty: number; landedCost?: number; mrp: number; status?: string };
+type MockStockItem = { id: string; code: string; name: string; batches: MockBatch[] };
+const stockId = (n: number) => `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`;
+const MOCK_STOCK_ITEMS: MockStockItem[] = [
+  { id: stockId(1), code: "MED-001", name: "Paracetamol 500 mg Tablet", batches: [
+    { id: stockId(101), batchNo: "PCM-A1", expiryInDays: 400, qty: 120, landedCost: 1.5, mrp: 2.5 },
+    { id: stockId(102), batchNo: "PCM-B2", expiryInDays: 45, qty: 40, landedCost: 1.4, mrp: 2.5 },
+    { id: stockId(103), batchNo: "PCM-X0", expiryInDays: -10, qty: 15, landedCost: 1.2, mrp: 2.4 },
+    { id: stockId(104), batchNo: "PCM-Z9", expiryInDays: 200, qty: 0, landedCost: 1.3, mrp: 2.5 },
+  ] },
+  { id: stockId(2), code: "MED-002", name: "Amoxicillin 250 mg Capsule", batches: [{ id: stockId(201), batchNo: "AMX-01", expiryInDays: 300, qty: 60, mrp: 8 }] },
+  { id: stockId(3), code: "MED-003", name: "Cetirizine 10 mg Tablet", batches: [{ id: stockId(301), batchNo: "CET-77", expiryInDays: -30, qty: 30, landedCost: 0.9, mrp: 1.8 }] },
+  { id: stockId(4), code: "MED-004", name: "Sample Cough Syrup 100 ml", batches: [{ id: stockId(401), batchNo: "CSY-12", expiryInDays: 60, qty: 12.5, landedCost: 42.25, mrp: 65 }] },
+  { id: stockId(5), code: "MED-005", name: "Demo Vitamin D3 Capsule", batches: [{ id: stockId(501), batchNo: "VTD-05", expiryInDays: 500, qty: 200, landedCost: 6, mrp: 9.5 }] },
+];
+/** E2E only: sessionStorage "meno.mock.stock" = "empty" (nothing received yet), "many" (60 medicines, to test paging) or "error". */
+const stockMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.stock");
+  } catch {
+    return null;
+  }
+};
+const stockItems = (): MockStockItem[] => {
+  const mode = stockMode();
+  if (mode === "empty") return [];
+  if (mode === "many") {
+    const extra = Array.from({ length: 60 }, (_, i) => ({ id: stockId(1000 + i), code: `MED-${String(100 + i)}`, name: `Sample Medicine ${String(i + 1).padStart(2, "0")}`, batches: [{ id: stockId(5000 + i), batchNo: `SMP-${i + 1}`, expiryInDays: 365, qty: 10 + i, landedCost: 2, mrp: 3 }] }));
+    return extra;
+  }
+  return MOCK_STOCK_ITEMS;
+};
+const stockDay = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const expiryStateOf = (days: number) => (days < 0 ? "EXPIRED" : days <= NEAR_EXPIRY_DAYS ? "NEAR_EXPIRY" : "OK");
+const batchView = (b: MockBatch) => ({
+  id: b.id, branchId: "00000000-0000-4000-8000-00000000bb01", branchName: "Main shop", batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), mrp: money(b.mrp), ptr: money(b.mrp * 0.8), purchaseRate: b.landedCost === undefined ? undefined : money(b.landedCost),
+  landedCost: b.landedCost === undefined ? undefined : money(b.landedCost), qty: b.qty.toFixed(4), value: b.landedCost === undefined ? undefined : money(b.landedCost * b.qty), status: b.status ?? "ACTIVE", daysToExpiry: b.expiryInDays, expiryState: expiryStateOf(b.expiryInDays),
+});
+const stockLine = (i: MockStockItem) => {
+  const live = i.batches.filter((b) => b.qty > 0);
+  const costed = live.filter((b) => b.landedCost !== undefined);
+  return {
+    itemId: i.id, itemCode: i.code, itemName: i.name, onHandQty: live.reduce((n, b) => n + b.qty, 0).toFixed(4), batchCount: live.length,
+    stockValue: costed.length ? money(costed.reduce((n, b) => n + (b.landedCost ?? 0) * b.qty, 0)) : undefined,
+    earliestExpiry: live.length ? stockDay(Math.min(...live.map((b) => b.expiryInDays))) : undefined,
+    hasExpired: live.some((b) => b.expiryInDays < 0), hasNearExpiry: live.some((b) => b.expiryInDays >= 0 && b.expiryInDays <= NEAR_EXPIRY_DAYS),
+  };
+};
+/** Newest first. Every live batch got its stock by a purchase and has sold a little; the first medicine has many sales (to test paging). */
+const stockMovements = (i: MockStockItem) => {
+  const rows: { id: string; occurredAt: string; movementType: string; qtyChange: string; batchId: string; batchNo: string; branchId: string; sourceType?: string; sourceId?: string }[] = [];
+  const at = (n: number) => new Date(Date.UTC(2026, 10, 1) + n * 3_600_000).toISOString();
+  let n = 0;
+  for (const b of i.batches) {
+    const base = { batchId: b.id, batchNo: b.batchNo, branchId: "00000000-0000-4000-8000-00000000bb01" };
+    const many = i.id === stockId(1) && b.batchNo === "PCM-A1";
+    const sales = many ? 30 : 1;
+    const saleQty = many ? 1 : 5;
+    rows.push({ ...base, id: `${b.id}-p`, occurredAt: at(n++), movementType: "PURCHASE", qtyChange: (b.qty + sales * saleQty).toFixed(4), sourceType: "PURCHASE_INVOICE", sourceId: stockId(9000) });
+    for (let k = 0; k < sales; k++) rows.push({ ...base, id: `${b.id}-s${k}`, occurredAt: at(n++), movementType: "SALE", qtyChange: (-saleQty).toFixed(4), sourceType: "SALES_INVOICE", sourceId: stockId(9001) });
+  }
+  return rows.reverse();
+};
+const stockHandlers = [
+  http.get(
+    `${API}/stock`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const view = p.get("view") ?? "ALL";
+      const all = stockItems()
+        .map(stockLine)
+        .filter((l) => Number(l.onHandQty) > 0 && (!q || `${l.itemName} ${l.itemCode}`.toLowerCase().includes(q)) && (view === "ALL" || view === "IN_STOCK" || (view === "NEAR_EXPIRY" && l.hasNearExpiry) || (view === "EXPIRED" && l.hasExpired)))
+        .sort((a, b) => a.itemName.localeCompare(b.itemName));
+      const totals = { itemCount: all.length, totalQty: all.reduce((n, l) => n + Number(l.onHandQty), 0).toFixed(4), totalValue: money(all.reduce((n, l) => n + Number(l.stockValue ?? 0), 0)) };
+      return HttpResponse.json({ ...pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+    }),
+  ),
+  http.get(
+    `${API}/stock/items/:itemId/batches`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const item = stockItems().find((i) => i.id === String(params.itemId));
+      if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const includeEmpty = new URL(request.url).searchParams.get("includeEmpty") === "true";
+      return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, batches: item.batches.filter((b) => includeEmpty || b.qty > 0).sort((a, b) => a.expiryInDays - b.expiryInDays).map(batchView) });
+    }),
+  ),
+  http.get(
+    `${API}/stock/items/:itemId/movements`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const item = stockItems().find((i) => i.id === String(params.itemId));
+      if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, ...pageOf(stockMovements(item), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])) });
+    }),
+  ),
+];
 const inventoryDashboardHandlers = [
   http.get(
     `${API}/dashboard/inventory`,
@@ -1504,15 +1628,41 @@ const inventoryDashboardHandlers = [
       } catch {
         // no sessionStorage: behave normally
       }
+      const live = stockItems().flatMap((i) => i.batches).filter((b) => b.qty > 0);
+      const value = (key: string, v: string) => ({ key, status: "AVAILABLE", value: v });
       const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
       return HttpResponse.json({
         tiles: [
-          tile("STOCK_VALUE", "Needs batches and the stock ledger (not built yet)."),
-          tile("LOW_STOCK", "Needs the stock ledger and reorder levels (not built yet)."),
-          tile("NEAR_EXPIRY", "Needs batches (not built yet). The near-expiry window is to be confirmed."),
-          tile("EXPIRED", "Needs batches (not built yet)."),
-          tile("DEAD_STOCK", "Needs the stock ledger (not built yet). The no-movement days are to be confirmed."),
+          value("STOCK_VALUE", money(live.reduce((n, b) => n + (b.landedCost ?? 0) * b.qty, 0))),
+          tile("LOW_STOCK", "Needs reorder levels (not built yet)."),
+          value("NEAR_EXPIRY", String(live.filter((b) => expiryStateOf(b.expiryInDays) === "NEAR_EXPIRY").length)),
+          value("EXPIRED", String(live.filter((b) => b.expiryInDays < 0).length)),
+          tile("DEAD_STOCK", "Needs the sales history (not built yet). The no-movement days are to be confirmed."),
           tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
+        ],
+      });
+    }),
+  ),
+];
+// ---- purchase dashboard (PUR-12): every tile NOT_AVAILABLE with no value until the purchase tables exist (reasons copied from the backend)
+const purchaseDashboardHandlers = [
+  http.get(
+    `${API}/dashboard/purchase`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("purchase.dashboard.view")) return denied();
+      // E2E only: sessionStorage "meno.mock.purchase" = "error" makes the dashboard fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.purchase") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      return HttpResponse.json({
+        tiles: [
+          tile("OPEN_POS", "Needs purchase orders (not built yet)."),
+          tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
+          tile("PAYABLES_DUE", "Needs purchase invoices and supplier payments (not built yet)."),
+          tile("PRICE_CHANGES", "Needs purchase invoices with item rates (not built yet)."),
         ],
       });
     }),
@@ -1543,6 +1693,435 @@ const supplierHandlers = [
       if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
       const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
+    }),
+  ),
+];
+// ---- supplier purchase register (RPT-03): synthetic invoices for the first supplier only; the rest have no purchases yet
+type MockPurchase = { id: string; docNo: string; docDate: string; supplierInvoiceNo: string; supplierInvoiceDate: string; status: "POSTED" | "REVERSED"; branchName: string; lineCount: number; taxable: string; tax: string; grandTotal: string };
+const MOCK_PURCHASE_SUPPLIER = "00000000-0000-4000-8000-000000000a01";
+const MOCK_PURCHASES: MockPurchase[] = [
+  { id: "00000000-0000-4000-8000-000000000b03", docNo: "PI/26-27/000003", docDate: "2026-06-01", supplierInvoiceNo: "SD-0903", supplierInvoiceDate: "2026-05-30", status: "REVERSED", branchName: "Main shop", lineCount: 1, taxable: "500.0000", tax: "25.0000", grandTotal: "525.0000" },
+  { id: "00000000-0000-4000-8000-000000000b02", docNo: "PI/26-27/000002", docDate: "2026-05-20", supplierInvoiceNo: "SD-0871", supplierInvoiceDate: "2026-05-18", status: "POSTED", branchName: "Main shop", lineCount: 2, taxable: "2000.0000", tax: "100.0000", grandTotal: "2100.0000" },
+  { id: "00000000-0000-4000-8000-000000000b01", docNo: "PI/26-27/000001", docDate: "2026-04-10", supplierInvoiceNo: "SD-0812", supplierInvoiceDate: "2026-04-09", status: "POSTED", branchName: "Main shop", lineCount: 1, taxable: "1000.0000", tax: "50.0000", grandTotal: "1050.0000" },
+];
+const MOCK_PURCHASE_ITEMS = [
+  { itemId: "00000000-0000-4000-8000-000000000c01", itemCode: "MED-001", itemName: "Paracetamol 500 mg Tablet", qty: "30.000", freeQty: "3.000", invoiceCount: 2, taxable: "3000.0000", tax: "150.0000", total: "3150.0000", lastPurchaseDate: "2026-05-20" },
+];
+const money = (n: number) => n.toFixed(4);
+const purchaseHandlers = [
+  http.get(
+    `${API}/reports/purchase/suppliers/:id/invoices`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const status = p.get("status")?.toUpperCase();
+      const inRange = (MOCK_PURCHASE_SUPPLIER === id ? MOCK_PURCHASES : []).filter((i) => (!from || i.docDate >= from) && (!to || i.docDate <= to));
+      const posted = inRange.filter((i) => i.status === "POSTED");
+      const sum = (f: (i: MockPurchase) => string) => money(posted.reduce((a, i) => a + Number(f(i)), 0));
+      const page = pageOf(inRange.filter((i) => !status || i.status === status), p);
+      return HttpResponse.json({ supplier: { id: supplier.id, code: supplier.code, name: supplier.name, gstin: supplier.gstin, active: supplier.active }, summary: { invoiceCount: posted.length, taxable: sum((i) => i.taxable), tax: sum((i) => i.tax), discount: money(0), grandTotal: sum((i) => i.grandTotal) }, ...page });
+    }),
+  ),
+  http.get(
+    `${API}/reports/purchase/suppliers/:id/items`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const rows = MOCK_PURCHASE_SUPPLIER === id && (!to || to >= "2026-04-10") && (!from || from <= "2026-05-20") ? MOCK_PURCHASE_ITEMS : [];
+      return HttpResponse.json({ supplier: { id: supplier.id, code: supplier.code, name: supplier.name, gstin: supplier.gstin, active: supplier.active }, ...pageOf(rows, p) });
+    }),
+  ),
+];
+// ---- purchase history, all suppliers (RPT-03): empty by default (nothing writes purchase invoices yet); sessionStorage
+// "meno.mock.purchasereport" = "sample" returns a few obviously fake rows (one reversed, two branches), = "error" fails with a 500.
+type MockHistoryRow = MockPurchase & { supplierId: string; supplierName: string };
+const MOCK_HISTORY: MockHistoryRow[] = [
+  { id: "00000000-0000-4000-8000-000000000d03", docNo: "PI/26-27/000003", docDate: "2026-06-01", supplierId: "00000000-0000-4000-8000-000000000a02", supplierName: "Sample Wholesale Co", supplierInvoiceNo: "SW-0903", supplierInvoiceDate: "2026-05-30", status: "REVERSED", branchName: "Second shop", lineCount: 1, taxable: "500.0000", tax: "25.0000", grandTotal: "525.0000" },
+  { id: "00000000-0000-4000-8000-000000000d02", docNo: "PI/26-27/000002", docDate: "2026-05-20", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-0871", supplierInvoiceDate: "2026-05-18", status: "POSTED", branchName: "Main shop", lineCount: 2, taxable: "2000.0000", tax: "100.0000", grandTotal: "2100.0000" },
+  { id: "00000000-0000-4000-8000-000000000d01", docNo: "PI/26-27/000001", docDate: "2026-04-10", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-0812", supplierInvoiceDate: "2026-04-09", status: "POSTED", branchName: "Main shop", lineCount: 1, taxable: "1000.0000", tax: "50.0000", grandTotal: "1050.0000" },
+];
+const MOCK_HISTORY_ITEMS = [
+  { itemId: "00000000-0000-4000-8000-000000000c01", itemCode: "MED-001", itemName: "Sample Paracetamol 500 mg Tablet", qty: "30.000", freeQty: "3.000", invoiceCount: 2, amount: "3000.0000" },
+  { itemId: "00000000-0000-4000-8000-000000000c02", itemCode: "MED-002", itemName: "Sample Cough Syrup 100 ml", qty: "10.000", freeQty: "0.000", invoiceCount: 1, amount: "1000.0000" },
+];
+const purchaseHistoryMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.purchasereport");
+  } catch {
+    return null; // no sessionStorage: behave normally
+  }
+};
+const purchaseHistoryHandlers = [
+  http.get(
+    `${API}/reports/purchase`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const mode = purchaseHistoryMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const status = p.get("status");
+      if (status && status !== "POSTED" && status !== "REVERSED") return invalid("REPORTING_STATUS_INVALID", "Status must be POSTED or REVERSED.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("REPORTING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const base = mode === "sample" ? MOCK_HISTORY : [];
+      const inRange = base.filter((i) => (!from || i.docDate >= from) && (!to || i.docDate <= to) && (!status || i.status === status) && (!q || [i.docNo, i.supplierInvoiceNo, i.supplierName].some((t) => t.toLowerCase().includes(q))));
+      const posted = inRange.filter((i) => i.status === "POSTED");
+      const sum = (f: (i: MockPurchase) => string) => money(posted.reduce((a, i) => a + Number(f(i)), 0));
+      return HttpResponse.json({ totals: { invoiceCount: posted.length, taxable: sum((i) => i.taxable), tax: sum((i) => i.tax), discount: money(0), grandTotal: sum((i) => i.grandTotal) }, ...pageOf(inRange, p) });
+    }),
+  ),
+  http.get(
+    `${API}/reports/purchase/items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const mode = purchaseHistoryMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const rows = mode === "sample" && (!to || to >= "2026-04-10") && (!from || from <= "2026-05-20") ? MOCK_HISTORY_ITEMS : [];
+      return HttpResponse.json(pageOf(rows, p));
+    }),
+  ),
+];
+// ---- supplier price list (PTY-11): synthetic agreed rates and last purchase rates for the first supplier; edits live in memory
+type MockPrice = { rate: string; version: number };
+const MOCK_PRICE_SUPPLIER = "00000000-0000-4000-8000-000000000a01";
+const MOCK_LAST_RATES: Record<string, { lastRate: string; lastDate: string; lastDocNo: string }> = {
+  "00000000-0000-7000-8000-000000000001": { lastRate: "12.5000", lastDate: "2026-05-20", lastDocNo: "PI/26-27/000002" },
+  "00000000-0000-7000-8000-000000000003": { lastRate: "97.0000", lastDate: "2026-04-10", lastDocNo: "PI/26-27/000001" },
+};
+let priceState: Record<string, MockPrice> | null = null;
+const mockPrices = () => (priceState ??= { "00000000-0000-7000-8000-000000000003": { rate: "98.5000", version: 0 } });
+const priceRow = (itemId: string) => {
+  const item = mockItems().find((i) => i.id === itemId)!;
+  const agreed = mockPrices()[itemId];
+  return { itemId, itemCode: item.code, itemName: item.name, agreedRate: agreed?.rate, version: agreed?.version, agreedUpdatedAt: agreed ? "2026-12-01T10:00:00Z" : undefined, ...MOCK_LAST_RATES[itemId] };
+};
+const RATE_SHAPE = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/;
+const supplierPriceHandlers = [
+  http.get(
+    `${API}/suppliers/:id/prices`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.supplierprice.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const ids = id === MOCK_PRICE_SUPPLIER ? [...new Set([...Object.keys(mockPrices()), ...Object.keys(MOCK_LAST_RATES)])] : [];
+      const rows = ids.map(priceRow).filter((r) => !q || `${r.itemName} ${r.itemCode ?? ""}`.toLowerCase().includes(q)).sort((a, b) => a.itemName.localeCompare(b.itemName));
+      return HttpResponse.json({ supplier: { id: supplier.id, code: supplier.code, name: supplier.name, active: supplier.active }, ...pageOf(rows, p) });
+    }),
+  ),
+  http.put(
+    `${API}/suppliers/:id/prices/:itemId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.supplierprice.manage")) return denied();
+      const id = String(params.id);
+      const itemId = String(params.itemId);
+      if (!MOCK_SUPPLIERS.some((m) => m.id === id)) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const text = String(((await request.json()) as { agreedRate?: string }).agreedRate ?? "");
+      if (!RATE_SHAPE.test(text) || !/[1-9]/.test(text)) return problem(400, "PURCHASE_RATE_INVALID", "Enter a rate above 0, with up to 4 decimals.");
+      const item = mockItems().find((i) => i.id === itemId);
+      if (!item) return problem(404, "PURCHASE_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const rate = text.includes(".") ? text.replace(/\.(\d+)$/, (_, f: string) => "." + f.padEnd(4, "0")) : `${text}.0000`;
+      const current = mockPrices()[itemId];
+      if (current) {
+        const ifMatch = request.headers.get("If-Match");
+        if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+        if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== current.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        if (current.rate !== rate) mockPrices()[itemId] = { rate, version: current.version + 1 };
+      } else {
+        mockPrices()[itemId] = { rate, version: 0 };
+      }
+      const saved = mockPrices()[itemId]!;
+      return HttpResponse.json(priceRow(itemId), { headers: { ETag: `"${saved.version}"` } });
+    }),
+  ),
+  http.delete(
+    `${API}/suppliers/:id/prices/:itemId`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("purchase.supplierprice.manage")) return denied();
+      const itemId = String(params.itemId);
+      const current = mockPrices()[itemId];
+      if (!current) return problem(404, "PURCHASE_PRICE_NOT_FOUND", "There is no agreed rate to remove.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== current.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      delete mockPrices()[itemId];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+// ---- purchase invoices (PUR-02 list, read only): no invoice can exist until invoice entry is built, so the default answer is an
+// empty page. E2E only: sessionStorage "meno.mock.purchaseinvoices" = "sample" (three fake invoices, one per status) or "error" (500).
+const SAMPLE_INVOICES = [
+  { id: "00000000-0000-4000-8000-000000000e01", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900003", docDate: "2026-12-02", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-2201", supplierInvoiceDate: "2026-12-01", status: "DRAFT", taxableTotal: "1000.0000", taxTotal: "120.0000", discountTotal: "0.0000", grandTotal: "1120.0000", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000e02", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900002", docDate: "2026-11-25", supplierId: "00000000-0000-4000-8000-000000000a02", supplierName: "Example Pharma Traders", supplierInvoiceNo: "EPT-0457", supplierInvoiceDate: "2026-11-24", status: "POSTED", taxableTotal: "12345.5000", taxTotal: "1481.4600", discountTotal: "100.0000", grandTotal: "13826.9600", version: 1 },
+  { id: "00000000-0000-4000-8000-000000000e03", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900001", docDate: "2026-11-10", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-2188", supplierInvoiceDate: "2026-11-09", status: "REVERSED", taxableTotal: "250.0000", taxTotal: "30.0000", discountTotal: "0.0000", grandTotal: "280.0000", version: 2 },
+];
+const invoiceFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.purchaseinvoices") ?? "";
+  } catch {
+    return "";
+  }
+};
+const purchaseInvoiceHandlers = [
+  http.get(
+    `${API}/purchase-invoices`,
+    withAuth(({ user, request }) => {
+      if (invoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.invoice.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "POSTED", "REVERSED"].includes(status)) return invalid("PURCHASE_INVOICE_STATUS_INVALID", "Choose Draft, Posted or Reversed.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_INVOICE_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = (invoiceFlag() === "sample" ? SAMPLE_INVOICES : [])
+        .filter((i) => (!status || i.status === status) && (!p.get("supplierId") || i.supplierId === p.get("supplierId")) && (!p.get("branchId") || i.branchId === p.get("branchId")) && (!q || `${i.docNo} ${i.supplierInvoiceNo} ${i.supplierName}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+];
+// ---- purchase orders (PUR-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
+// "meno.mock.purchaseorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Purchase
+// order series), "branches" (the person works at two branches), "conflict" (the next issue / cancel answers 409, stale).
+type MockOrderLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; qty: string; rate: string; amount: string };
+type MockOrder = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; expectedDate?: string; status: "DRAFT" | "ISSUED" | "CANCELLED"; notes?: string; lines: MockOrderLine[]; subtotal: string; issuedAt?: string; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type OrderStore = { orders: MockOrder[]; counter: number; keys: Record<string, string> };
+const ORDER_KEY = "meno.mock-purchase-orders.v1";
+const ORDER_MAX_LINES = 200;
+const ORDER_NOTES_MAX = 500;
+const ORDER_REASON_MAX = 200;
+const ORDER_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const ORDER_RATE = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const orderFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.purchaseorders") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const orderStores = (): Record<string, OrderStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(ORDER_KEY) ?? "{}") as Record<string, OrderStore>;
+  } catch {
+    return {};
+  }
+};
+const orderStore = (t: MockTenant) => orderStores()[t.id] ?? { orders: [], counter: 0, keys: {} };
+const saveOrderStore = (t: MockTenant, store: OrderStore) => sessionStorage.setItem(ORDER_KEY, JSON.stringify({ ...orderStores(), [t.id]: store }));
+const orderBranches = (t: MockTenant) => {
+  const own = teamBranches(t);
+  const base = own.length ? own : [{ id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true }];
+  return orderFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
+};
+const orderYear = (iso: string) => {
+  const y = Number(iso.slice(0, 4));
+  const start = Number(iso.slice(5, 7)) >= FY_START_MONTH ? y : y - 1;
+  return `${String(start).slice(-2)}-${String(start + 1).slice(-2)}`;
+};
+// A stable sample order for layout and demos: answered by GET /purchase-orders/{id} (and issue / cancel) without being in the
+// list, so the empty list and the numbering the other tests expect are unchanged. It joins the store once someone changes it.
+const SAMPLE_ORDER_ID = "00000000-0000-4000-8000-000000000c01";
+const sampleOrder = (): MockOrder => ({
+  id: SAMPLE_ORDER_ID,
+  branchId: "00000000-0000-4000-8000-0000000000b1",
+  branchName: "Main shop",
+  docNo: "HO/26-27/900001",
+  docDate: "2026-11-20",
+  supplierId: "00000000-0000-4000-8000-000000000a01",
+  supplierName: "Sample Distributors",
+  supplierCode: "SUP-001",
+  expectedDate: "2026-11-27",
+  status: "DRAFT",
+  notes: "Sample order for the layout check.",
+  lines: [
+    { lineNo: 1, itemId: "00000000-0000-4000-8000-000000000d01", itemCode: "MED-0001", itemName: "Amoxycillin 500 Capsule", qty: "10.000", rate: "98.5000", amount: "985.0000" },
+    { lineNo: 2, itemId: "00000000-0000-4000-8000-000000000d02", itemCode: "MED-0002", itemName: "Paracetamol 650 Tablet", qty: "20.000", rate: "12.2500", amount: "245.0000" },
+  ],
+  subtotal: "1230.0000",
+  version: 0,
+  createdAt: "2026-11-20T09:30:00.000Z",
+});
+const findOrder = (store: OrderStore, id: string | readonly string[] | undefined) => store.orders.find((x) => x.id === id) ?? (id === SAMPLE_ORDER_ID ? sampleOrder() : undefined);
+const upsertOrder = (store: OrderStore, next: MockOrder): OrderStore => ({ ...store, orders: store.orders.some((x) => x.id === next.id) ? store.orders.map((x) => (x.id === next.id ? next : x)) : [...store.orders, next] });
+const orderSummary = (o: MockOrder) => ({ id: o.id, branchId: o.branchId, branchName: o.branchName, docNo: o.docNo, docDate: o.docDate, supplierId: o.supplierId, supplierName: o.supplierName, expectedDate: o.expectedDate, status: o.status, lineCount: o.lines.length, subtotal: o.subtotal, version: o.version });
+const orderDetail = (o: MockOrder) => ({
+  ...orderSummary(o),
+  supplier: { id: o.supplierId, code: o.supplierCode, name: o.supplierName },
+  lines: o.lines,
+  notes: o.notes,
+  issuedAt: o.issuedAt,
+  cancelledAt: o.cancelledAt,
+  cancelReason: o.cancelReason,
+  createdAt: o.createdAt,
+});
+const orderReply = (o: MockOrder, status = 200) => HttpResponse.json(orderDetail(o), { status, headers: { ETag: `"${o.version}"` } });
+const orderVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+const purchaseOrderHandlers = [
+  http.get(
+    `${API}/purchase-orders/options`,
+    withAuth(({ user, tenant }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: ["DRAFT", "ISSUED", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders`,
+    withAuth(({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "ISSUED", "CANCELLED"].includes(status)) return invalid("PURCHASE_ORDER_STATUS_INVALID", "Choose Draft, Issued or Cancelled.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = orderStore(tenant)
+        .orders.filter((o) => (!status || o.status === status) && (!p.get("supplierId") || o.supplierId === p.get("supplierId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.supplierName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(orderSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const o = findOrder(orderStore(tenant), params.id);
+      return o ? orderReply(o) : problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const key = request.headers.get("Idempotency-Key");
+      const replay = key ? store.orders.find((o) => o.id === store.keys[key]) : undefined;
+      if (replay) return orderReply(replay, 200);
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; rate?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "PURCHASE_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      if (lines.length > ORDER_MAX_LINES) return problem(400, "PURCHASE_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        if (!ORDER_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "PURCHASE_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (!ORDER_RATE.test(l.rate ?? "")) return problem(400, "PURCHASE_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        if (!l.itemId || seen.has(l.itemId)) return problem(422, "PURCHASE_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
+        seen.add(l.itemId);
+      }
+      const branches = orderBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "PURCHASE_ORDER_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "PURCHASE_ORDER_BRANCH_REQUIRED", "Choose the branch this order is for.", { field: "branchId" });
+      const docDate = today();
+      if (b.expectedDate && b.expectedDate < docDate) return problem(400, "PURCHASE_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
+      if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (!supplier.active) return problem(422, "PURCHASE_ORDER_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't order from them.`);
+      const built: MockOrderLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "PURCHASE_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "PURCHASE_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), amount: fixed(d(l.qty ?? "0").times(d(l.rate ?? "0")), 4) });
+      }
+      if (orderFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Purchase order series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const order: MockOrder = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `${branch.code}/${orderYear(docDate)}/${String(counter).padStart(6, "0")}`,
+        docDate,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        expectedDate: b.expectedDate || undefined,
+        status: "DRAFT",
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
+      return orderReply(order, 201);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders/:id/issue`,
+    withAuth(({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = findOrder(store, params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "PURCHASE_ORDER_NOT_DRAFT", `Only a draft order can be issued. This one is ${o.status.toLowerCase()}.`);
+      const next: MockOrder = { ...o, status: "ISSUED", issuedAt: new Date().toISOString(), version: o.version + 1 };
+      saveOrderStore(tenant, upsertOrder(store, next));
+      return orderReply(next);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = findOrder(store, params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status === "CANCELLED") return problem(409, "PURCHASE_ORDER_NOT_CANCELLABLE", "This order is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > ORDER_REASON_MAX) return problem(400, "PURCHASE_ORDER_REASON_INVALID", `Say why you are cancelling, in up to ${ORDER_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockOrder = { ...o, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: o.version + 1 };
+      saveOrderStore(tenant, upsertOrder(store, next));
+      return orderReply(next);
     }),
   ),
 ];
@@ -1811,7 +2390,7 @@ const roleHandlers = [
 // the screen's polling is exercised: a job's status is worked out from the time since it was uploaded / approved.
 type MockImportRow = { rowNumber: number; values: Record<string, string>; errors: { field: string; code: string; message: string }[] };
 type MockImportJob = {
-  id: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
+  id: string; type?: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
   rerunOf?: string; version: number; userId: string; tenantId: string;
 };
 const IMPORT_KEY = "meno.mock-imports.v1";
@@ -1819,13 +2398,38 @@ const IMPORT_CHECK_MS = 1200;
 const IMPORT_COMMIT_MS = 1000;
 const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const IMPORT_MAX_ROWS = 5000;
-const IMPORT_COLUMNS = [
+const ITEM_IMPORT_COLUMNS = [
   { key: "name", label: "Medicine name", required: true, help: "The name as printed on the pack.", example: "Paracetamol 500 mg" },
   { key: "dosage_form", label: "Dosage form", required: false, help: "Tablet, syrup, injection and so on.", example: "Tablet" },
   { key: "pack_size", label: "Pack size", required: false, help: "Units in one pack.", example: "15" },
   { key: "hsn_code", label: "HSN code", required: false, help: "4, 6 or 8 digits.", example: "30049099" },
   { key: "mrp", label: "MRP", required: false, help: "Maximum retail price of one pack.", example: "32.50" },
 ];
+const SUPPLIER_IMPORT_COLUMNS = [
+  { key: "name", label: "Supplier name", required: true, help: "The firm's name. Up to 200 characters; must be new.", example: "Example Distributors" },
+  { key: "code", label: "Code", required: false, help: "Your own supplier code. Letters, digits, / _ - only; must be new.", example: "SUP001" },
+  { key: "printName", label: "Print name", required: false, help: "Shown on documents if different from the name.", example: "" },
+  { key: "gstin", label: "GSTIN", required: false, help: "15 characters. Leave empty for an unregistered supplier.", example: "33ABCDE1234F1Z5" },
+  { key: "stateCode", label: "State code", required: false, help: "2 digit GST state code, for example 33. Taken from the GSTIN when that is given.", example: "33" },
+  { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
+  { key: "creditDays", label: "Credit days", required: false, help: "Days of credit the supplier gives. 0 or more.", example: "30" },
+];
+const CUSTOMER_IMPORT_COLUMNS = [
+  { key: "name", label: "Customer name", required: true, help: "The person's or firm's name. Up to 200 characters; must be new.", example: "Example Customer" },
+  { key: "code", label: "Code", required: false, help: "Your own customer code. Letters, digits, / _ - only; must be new.", example: "CUS001" },
+  { key: "printName", label: "Print name", required: false, help: "Shown on documents if different from the name.", example: "" },
+  { key: "type", label: "Type", required: false, help: "Customer (walk-in or regular) or Retailer. Empty means Customer.", example: "Customer" },
+  { key: "gstin", label: "GSTIN", required: false, help: "15 characters. Leave empty for an unregistered customer.", example: "33ABCDE1234F1Z5" },
+  { key: "stateCode", label: "State code", required: false, help: "2 digit GST state code, for example 33. Taken from the GSTIN when that is given.", example: "33" },
+  { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
+  { key: "creditDays", label: "Credit days", required: false, help: "Days of credit you give. 0 or more.", example: "0" },
+];
+const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
+  items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
+  suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
+  customers: { label: "Customers", permission: "party.customer.create", columns: CUSTOMER_IMPORT_COLUMNS },
+};
+const jobType = (job: { type?: string }) => job.type ?? "items";
 const loadImportJobs = (): MockImportJob[] => {
   try {
     return JSON.parse(sessionStorage.getItem(IMPORT_KEY) ?? "[]") as MockImportJob[];
@@ -1843,7 +2447,7 @@ const saveJobs = () => {
   }
 };
 const canViewImports = (u: MockUser) => permissionsOf(u).includes("imports.job.view");
-const canManageImports = (u: MockUser) => permissionsOf(u).includes("imports.job.manage") && permissionsOf(u).includes("catalog.item.manage");
+const canManageImports = (u: MockUser, type = "items") => permissionsOf(u).includes("imports.job.manage") && permissionsOf(u).includes(IMPORT_TYPES[type]?.permission ?? "");
 const normKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Comma separated text with "quoted, cells"; enough for the mock's own template and test files. */
 function parseCsv(text: string): string[][] {
@@ -1879,7 +2483,46 @@ function parseCsv(text: string): string[][] {
   return out.filter((r) => r.some((c) => c.trim() !== ""));
 }
 const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-function validateImportRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+function validateSupplierRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  const errors: MockImportRow["errors"] = [];
+  const name = (values.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name) errors.push({ field: "name", code: "NOT_BLANK", message: "Supplier name is required." });
+  else if (seen.has(name.toLowerCase())) errors.push({ field: "name", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This supplier appears more than once in the file." });
+  seen.add(name.toLowerCase());
+  if (values.code && !/^[A-Za-z0-9/_-]{1,30}$/.test(values.code)) errors.push({ field: "code", code: "PATTERN", message: "Code can use letters, digits, / _ - only, up to 30 characters." });
+  if (values.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(values.gstin.toUpperCase())) errors.push({ field: "gstin", code: "PATTERN", message: "Enter a valid 15 character GSTIN." });
+  if (values.stateCode && !/^[0-9]{2}$/.test(values.stateCode)) errors.push({ field: "stateCode", code: "PATTERN", message: "State code is the 2 digit GST state code, for example 33." });
+  if (values.phone && !/^[6-9][0-9]{9}$/.test(values.phone)) errors.push({ field: "phone", code: "PATTERN", message: "Enter a 10 digit mobile number starting with 6 to 9." });
+  if (values.creditDays && !/^[0-9]{1,4}$/.test(values.creditDays)) errors.push({ field: "creditDays", code: "PATTERN", message: "Credit days is a whole number from 0 to 9999." });
+  return errors;
+}
+/** Customer / Retailer from the Type column; empty means Customer, anything else is undefined. */
+const importCustomerType = (v: string | undefined): "CUSTOMER" | "RETAILER" | undefined => {
+  const t = (v ?? "").trim().toLowerCase();
+  return t === "" || t === "customer" ? "CUSTOMER" : t === "retailer" ? "RETAILER" : undefined;
+};
+function validateCustomerRow(values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  const errors: MockImportRow["errors"] = [];
+  const kind = importCustomerType(values.type);
+  if (!kind) errors.push({ field: "type", code: "PARTY_TYPE_INVALID", message: "Type must be Customer or Retailer, or left empty." });
+  const name = (values.name ?? "").trim().replace(/\s+/g, " ");
+  if (!name) errors.push({ field: "name", code: "NOT_BLANK", message: "Customer name is required." });
+  else if (kind && seen.has(`n:${kind}:${name.toLowerCase()}`)) errors.push({ field: "name", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This customer appears more than once in the file." });
+  if (name && kind) seen.add(`n:${kind}:${name.toLowerCase()}`);
+  if (values.code && !/^[A-Za-z0-9/_-]{1,30}$/.test(values.code)) errors.push({ field: "code", code: "PATTERN", message: "Code can use letters, digits, / _ - only, up to 30 characters." });
+  else if (values.code && seen.has(`c:${values.code.toLowerCase()}`)) errors.push({ field: "code", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This code appears more than once in the file." });
+  if (values.code) seen.add(`c:${values.code.toLowerCase()}`);
+  if (values.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(values.gstin.toUpperCase())) errors.push({ field: "gstin", code: "PATTERN", message: "Enter a valid 15 character GSTIN." });
+  else if (values.gstin && kind && seen.has(`g:${kind}:${values.gstin.toUpperCase()}`)) errors.push({ field: "gstin", code: "IMPORTS_DUPLICATE_IN_FILE", message: "This GSTIN appears more than once in the file." });
+  if (values.gstin && kind) seen.add(`g:${kind}:${values.gstin.toUpperCase()}`);
+  if (values.stateCode && !/^[0-9]{2}$/.test(values.stateCode)) errors.push({ field: "stateCode", code: "PATTERN", message: "State code is the 2 digit GST state code, for example 33." });
+  if (values.phone && !/^[6-9][0-9]{9}$/.test(values.phone)) errors.push({ field: "phone", code: "PATTERN", message: "Enter a 10 digit mobile number starting with 6 to 9." });
+  if (values.creditDays && !/^[0-9]{1,4}$/.test(values.creditDays)) errors.push({ field: "creditDays", code: "PATTERN", message: "Credit days is a whole number from 0 to 9999." });
+  return errors;
+}
+function validateImportRow(type: string, values: Record<string, string>, seen: Set<string>): MockImportRow["errors"] {
+  if (type === "suppliers") return validateSupplierRow(values, seen);
+  if (type === "customers") return validateCustomerRow(values, seen);
   const errors: MockImportRow["errors"] = [];
   const name = (values.name ?? "").trim();
   if (!name) errors.push({ field: "name", code: "CATALOG_ITEM_NAME_REQUIRED", message: "Enter the medicine name." });
@@ -1890,15 +2533,16 @@ function validateImportRow(values: Record<string, string>, seen: Set<string>): M
   return errors;
 }
 /** Reads a file into rows, or the Problem answer for a file that can never work. */
-async function readImportFile(file: File): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
+async function readImportFile(type: string, file: File): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
   if (file.size === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
   if (file.size > IMPORT_MAX_BYTES) return problem(400, "FILES_TOO_LARGE", "This file is too large.");
   if (!/\.csv$/i.test(file.name)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "Upload a CSV file.");
   const grid = parseCsv(await file.text());
   const [head, ...body] = grid;
   if (!head) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
-  const map = head.map((h) => IMPORT_COLUMNS.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key);
-  const missing = IMPORT_COLUMNS.filter((c) => c.required && !map.includes(c.key));
+  const columns = IMPORT_TYPES[type]?.columns ?? ITEM_IMPORT_COLUMNS;
+  const map = head.map((h) => columns.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key);
+  const missing = columns.filter((c) => c.required && !map.includes(c.key));
   if (missing.length > 0) return problem(400, "IMPORTS_COLUMNS_MISSING", `The file is missing the column ${missing.map((c) => c.label).join(", ")}.`);
   if (body.length === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
   if (body.length > IMPORT_MAX_ROWS) return problem(400, "IMPORTS_TOO_MANY_ROWS", "This file has too many rows.");
@@ -1907,7 +2551,7 @@ async function readImportFile(file: File): Promise<{ rows: MockImportRow[]; warn
   const rows = body.map((cells, i) => {
     const values: Record<string, string> = {};
     map.forEach((key, c) => key && (values[key] = (cells[c] ?? "").trim()));
-    return { rowNumber: i + 2, values, errors: validateImportRow(values, seen) };
+    return { rowNumber: i + 2, values, errors: validateImportRow(type, values, seen) };
   });
   return { rows, warnings };
 }
@@ -1919,7 +2563,7 @@ function importJobView(job: MockImportJob) {
   const known = status !== "UPLOADED" && status !== "VALIDATING";
   const valid = job.rows.filter((r) => r.errors.length === 0).length;
   return {
-    id: job.id, type: "items", typeLabel: "Medicines", status, originalName: job.originalName,
+    id: job.id, type: jobType(job), typeLabel: IMPORT_TYPES[jobType(job)]?.label ?? "Import", status, originalName: job.originalName,
     totalRows: job.rows.length, validRows: known ? valid : 0, errorRows: known ? job.rows.length - valid : 0, createdRows: status === "COMPLETED" ? valid : 0,
     rerunOf: job.rerunOf, startedAt: new Date(job.createdAtMs).toISOString(), finishedAt: known ? new Date(job.createdAtMs + IMPORT_CHECK_MS).toISOString() : undefined,
     message: undefined, warnings: known ? job.warnings : [], createdAt: new Date(job.createdAtMs).toISOString(), createdBy: job.userId,
@@ -1935,13 +2579,14 @@ const findJob = (id: string, user: MockUser) => jobsOf().find((j) => j.id === id
 const jobNotFound = () => problem(404, "IMPORTS_JOB_NOT_FOUND", "We couldn't find this import.");
 const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT", message);
 const importHandlers = [
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json([{ type: "items", label: "Medicines", columns: IMPORT_COLUMNS, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: "catalog.item.manage", allowed: permissionsOf(user).includes("catalog.item.manage") }]) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission) }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
       if (!canViewImports(user)) return denied();
-      if (params.type !== "items") return problem(404, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
-      const csv = `${IMPORT_COLUMNS.map((c) => csvCell(c.label)).join(",")}\n${IMPORT_COLUMNS.map((c) => csvCell(c.example)).join(",")}\n`;
+      const columns = IMPORT_TYPES[String(params.type)]?.columns;
+      if (!columns) return problem(404, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      const csv = `${columns.map((c) => csvCell(c.label)).join(",")}\n${columns.map((c) => csvCell(c.example)).join(",")}\n`;
       return new HttpResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8" } });
     }),
   ),
@@ -1957,14 +2602,15 @@ const importHandlers = [
   http.post(
     `${API}/imports`,
     withAuth(async ({ user, request }) => {
-      if (!canManageImports(user)) return denied();
       const form = await request.formData();
       const file = form.get("file");
-      if (form.get("type") !== "items") return problem(400, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      const type = String(form.get("type") ?? "");
+      if (!IMPORT_TYPES[type]) return problem(400, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
+      if (!canManageImports(user, type)) return denied();
       if (!(file instanceof File)) return problem(400, "IMPORTS_FILE_EMPTY", "Choose a file to upload.");
-      const read = await readImportFile(file);
+      const read = await readImportFile(type, file);
       if (read instanceof Response) return read;
-      const job: MockImportJob = { id: newId(), originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
+      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
       jobsOf().push(job);
       saveJobs();
       const view = importJobView(job);
@@ -1999,16 +2645,17 @@ const importHandlers = [
       if (!canViewImports(user)) return denied();
       const job = findJob(String(params.id), user);
       if (!job) return jobNotFound();
-      const lines = job.rows.filter((r) => r.errors.length > 0).map((r) => [...IMPORT_COLUMNS.map((c) => csvCell(r.values[c.key] ?? "")), csvCell(r.errors.map((e) => e.message).join(" "))].join(","));
-      const csv = `${[...IMPORT_COLUMNS.map((c) => csvCell(c.label)), "error"].join(",")}\n${lines.join("\n")}\n`;
+      const columns = IMPORT_TYPES[jobType(job)]?.columns ?? ITEM_IMPORT_COLUMNS;
+      const lines = job.rows.filter((r) => r.errors.length > 0).map((r) => [...columns.map((c) => csvCell(r.values[c.key] ?? "")), csvCell(r.errors.map((e) => e.message).join(" "))].join(","));
+      const csv = `${[...columns.map((c) => csvCell(c.label)), "error"].join(",")}\n${lines.join("\n")}\n`;
       return new HttpResponse(`﻿${csv}`, { headers: { "Content-Type": "text/csv; charset=utf-8" } });
     }),
   ),
   http.post(
     `${API}/imports/:id/approve`,
     withAuth(({ user, params, request }) => {
-      if (!canManageImports(user)) return denied();
       const job = findJob(String(params.id), user);
+      if (!canManageImports(user, job ? jobType(job) : "items")) return denied();
       if (!job) return jobNotFound();
       const now = importJobView(job);
       if (now.status === "COMPLETED") return HttpResponse.json(now, { headers: jobHeaders(now) });
@@ -2027,8 +2674,8 @@ const importHandlers = [
   http.post(
     `${API}/imports/:id/discard`,
     withAuth(({ user, params, request }) => {
-      if (!canManageImports(user)) return denied();
       const job = findJob(String(params.id), user);
+      if (!canManageImports(user, job ? jobType(job) : "items")) return denied();
       if (!job) return jobNotFound();
       const now = importJobView(job);
       if (now.status === "DISCARDED") return HttpResponse.json(now, { headers: jobHeaders(now) });
@@ -2045,14 +2692,14 @@ const importHandlers = [
   http.post(
     `${API}/imports/:id/rerun`,
     withAuth(({ user, params }) => {
-      if (!canManageImports(user)) return denied();
       const job = findJob(String(params.id), user);
+      if (!canManageImports(user, job ? jobType(job) : "items")) return denied();
       if (!job) return jobNotFound();
       const status = importJobView(job).status;
       if (!["VALIDATED", "COMPLETED", "FAILED", "DISCARDED"].includes(status)) return stateConflict("This import can't be run again now.");
       const seen = new Set<string>();
-      const rows = job.rows.map((r) => ({ ...r, errors: validateImportRow(r.values, seen) }));
-      const next: MockImportJob = { id: newId(), originalName: job.originalName, rows, warnings: job.warnings, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, rerunOf: job.id };
+      const rows = job.rows.map((r) => ({ ...r, errors: validateImportRow(jobType(job), r.values, seen) }));
+      const next: MockImportJob = { id: newId(), type: jobType(job), originalName: job.originalName, rows, warnings: job.warnings, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, rerunOf: job.id };
       jobsOf().push(next);
       saveJobs();
       const view = importJobView(next);
@@ -2258,6 +2905,235 @@ const bulkHandlers = [
       const now = new Date().toISOString();
       Object.assign(job, { status: "REJECTED", rejectedBy: user.id, rejectedByName: user.fullName, rejectedAt: now, rejectReason: reason, updatedAt: now, version: job.version + 1 });
       return HttpResponse.json(bulkJobView(job), { headers: bulkHeaders(job) });
+    }),
+  ),
+];
+
+// ---- goods received notes (PUR-03): kept in sessionStorage per tenant so a reload keeps them. A note is a record only
+// (no stock, no batch). E2E only: sessionStorage "meno.mock.grn" (comma separated) = "error" (every call answers 500),
+// "noseries" (create answers 409, no Goods received note series), "branches" (the person works at two branches),
+// "conflict" (the next cancel answers 409, stale). Quantities are added as whole thousandths (BigInt), never as JS numbers.
+type MockGrnLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo: string; mfgDate?: string; expiryDate: string; expired: boolean; mrp: string; receivedQty: string; freeQty: string; shortQty: string; excessQty: string; damagedQty: string; notes?: string };
+type MockGrn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; challanNo?: string; challanDate?: string; notes?: string; status: "DRAFT" | "CANCELLED"; lines: MockGrnLine[]; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type GrnStore = { notes: MockGrn[]; counter: number; keys: Record<string, string> };
+const GRN_KEY = "meno.mock-goods-receipts.v1";
+const GRN_MAX_LINES = 200;
+const GRN_NOTES_MAX = 500;
+const GRN_LINE_NOTES_MAX = 200;
+const GRN_CHALLAN_MAX = 40;
+const GRN_BATCH_MAX = 30;
+const GRN_REASON_MAX = 200;
+const GRN_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const GRN_MRP = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const grnFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.grn") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const grnStores = (): Record<string, GrnStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(GRN_KEY) ?? "{}") as Record<string, GrnStore>;
+  } catch {
+    return {};
+  }
+};
+const grnStore = (t: MockTenant) => grnStores()[t.id] ?? { notes: [], counter: 0, keys: {} };
+const saveGrnStore = (t: MockTenant, store: GrnStore) => sessionStorage.setItem(GRN_KEY, JSON.stringify({ ...grnStores(), [t.id]: store }));
+const grnBranches = (t: MockTenant) => {
+  const own = teamBranches(t);
+  const base = own.length ? own : [{ id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true }];
+  return grnFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
+};
+const grnYear = (iso: string) => {
+  const y = Number(iso.slice(0, 4));
+  const start = Number(iso.slice(5, 7)) >= FY_START_MONTH ? y : y - 1;
+  return `${String(start).slice(-2)}-${String(start + 1).slice(-2)}`;
+};
+const grnMilli = (v: string | undefined) => {
+  const t = (v ?? "").trim();
+  if (!GRN_QTY.test(t)) return 0n;
+  const [whole = "0", frac = ""] = t.split(".");
+  return BigInt(whole) * 1000n + BigInt(frac.padEnd(3, "0"));
+};
+const grnQty = (m: bigint) => `${m / 1000n}.${String(m % 1000n).padStart(3, "0")}`;
+const grnMrp = (v: string) => {
+  const [whole = "0", frac = ""] = v.split(".");
+  return `${whole}.${frac.padEnd(4, "0")}`;
+};
+const grnTotal = (n: MockGrn, field: "receivedQty" | "damagedQty") => grnQty(n.lines.reduce((sum, l) => sum + grnMilli(l[field]), 0n));
+const grnSummary = (n: MockGrn) => ({ id: n.id, branchId: n.branchId, branchName: n.branchName, docNo: n.docNo, docDate: n.docDate, supplierId: n.supplierId, supplierName: n.supplierName, challanNo: n.challanNo, status: n.status, lineCount: n.lines.length, receivedQty: grnTotal(n, "receivedQty"), damagedQty: grnTotal(n, "damagedQty"), version: n.version });
+const grnDetail = (n: MockGrn) => ({
+  ...grnSummary(n),
+  supplier: { id: n.supplierId, code: n.supplierCode, name: n.supplierName },
+  challanDate: n.challanDate,
+  notes: n.notes,
+  lines: n.lines,
+  cancelledAt: n.cancelledAt,
+  cancelReason: n.cancelReason,
+  createdAt: n.createdAt,
+});
+const grnReply = (n: MockGrn, status = 200) => HttpResponse.json(grnDetail(n), { status, headers: { ETag: `"${n.version}"` } });
+const grnVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+type GrnLineBody = { itemId?: string; batchNo?: string; mfgDate?: string; expiryDate?: string; mrp?: string; receivedQty?: string; freeQty?: string; shortQty?: string; excessQty?: string; damagedQty?: string; notes?: string };
+const goodsReceiptHandlers = [
+  http.get(
+    `${API}/goods-receipts/options`,
+    withAuth(({ user, tenant }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
+      return HttpResponse.json({ branches: grnBranches(tenant), maxLines: GRN_MAX_LINES, notesMaxLength: GRN_NOTES_MAX, lineNotesMaxLength: GRN_LINE_NOTES_MAX, challanNoMaxLength: GRN_CHALLAN_MAX, batchNoMaxLength: GRN_BATCH_MAX, reasonMaxLength: GRN_REASON_MAX, statuses: ["DRAFT", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/goods-receipts`,
+    withAuth(({ user, tenant, request }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "CANCELLED"].includes(status)) return invalid("PURCHASE_GRN_STATUS_INVALID", "Status must be one of DRAFT, CANCELLED.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_GRN_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = grnStore(tenant)
+        .notes.filter((n) => (!status || n.status === status) && (!p.get("supplierId") || n.supplierId === p.get("supplierId")) && (!p.get("branchId") || n.branchId === p.get("branchId")) && (!q || `${n.docNo} ${n.challanNo ?? ""} ${n.supplierName}`.toLowerCase().includes(q)) && (!from || n.docDate >= from) && (!to || n.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(grnSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/goods-receipts/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.view")) return denied();
+      const n = grnStore(tenant).notes.find((x) => x.id === params.id);
+      return n ? grnReply(n) : problem(404, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/goods-receipts`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
+      const store = grnStore(tenant);
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; challanNo?: string; challanDate?: string; notes?: string; lines?: GrnLineBody[] };
+      const key = request.headers.get("Idempotency-Key");
+      const earlier = key ? store.notes.find((n) => n.id === store.keys[key]) : undefined;
+      if (earlier) {
+        if (earlier.supplierId !== b.supplierId || earlier.lines.length !== (b.lines ?? []).length) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request was already used for a different goods received note.");
+        return grnReply(earlier, 200);
+      }
+      const lines = b.lines ?? [];
+      const docDate = today();
+      if (lines.length === 0) return problem(400, "PURCHASE_GRN_LINES_REQUIRED", "Add at least one medicine to the goods received note.", { field: "lines" });
+      if (lines.length > GRN_MAX_LINES) return problem(400, "PURCHASE_GRN_TOO_MANY_LINES", `A goods received note can have at most ${GRN_MAX_LINES} lines. Split it into two notes.`, { field: "lines" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        const at = `lines[${i}]`;
+        const batch = (l.batchNo ?? "").trim();
+        if (!l.itemId) return problem(400, "PURCHASE_GRN_ITEM_REQUIRED", "Choose the medicine.", { field: `${at}.itemId` });
+        if (!batch || batch.length > GRN_BATCH_MAX) return problem(400, "PURCHASE_GRN_BATCH_INVALID", `Enter the batch number, up to ${GRN_BATCH_MAX} characters.`, { field: `${at}.batchNo` });
+        if (!l.expiryDate) return problem(400, "PURCHASE_GRN_EXPIRY_REQUIRED", "Enter the expiry date.", { field: `${at}.expiryDate` });
+        if (l.mfgDate && l.expiryDate <= l.mfgDate) return problem(400, "PURCHASE_GRN_EXPIRY_BEFORE_MFG", "The expiry date must be after the manufacturing date.", { field: `${at}.expiryDate` });
+        if (l.mfgDate && l.mfgDate > docDate) return problem(400, "PURCHASE_GRN_MFG_IN_FUTURE", "The manufacturing date can't be after today.", { field: `${at}.mfgDate` });
+        if (!GRN_MRP.test(l.mrp ?? "") || !/[1-9]/.test(l.mrp ?? "")) return problem(400, "PURCHASE_GRN_MRP_INVALID", "Enter an MRP above 0 and below 1000000, with up to 4 decimals.", { field: `${at}.mrp` });
+        for (const f of ["receivedQty", "freeQty", "shortQty", "excessQty", "damagedQty"] as const) {
+          const v = (l[f] ?? "").trim();
+          if (v !== "" && !GRN_QTY.test(v)) return problem(400, "PURCHASE_GRN_QTY_INVALID", "Enter a quantity of 0 or more and below 100000, with up to 3 decimals.", { field: `${at}.${f}` });
+        }
+        const received = grnMilli(l.receivedQty);
+        const damaged = grnMilli(l.damagedQty);
+        if (received + grnMilli(l.freeQty) + damaged <= 0n) return problem(422, "PURCHASE_GRN_NOTHING_RECEIVED", "Enter a received, free or damaged quantity above 0 for this medicine.", { field: `${at}.receivedQty` });
+        if (damaged > received) return problem(422, "PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED", "Damaged quantity can't be more than the quantity received.", { field: `${at}.damagedQty` });
+        if (grnMilli(l.shortQty) > 0n && grnMilli(l.excessQty) > 0n) return problem(422, "PURCHASE_GRN_SHORT_AND_EXCESS", "A medicine can be short or excess, not both. Clear one of them.", { field: `${at}.excessQty` });
+        if ((l.notes ?? "").trim().length > GRN_LINE_NOTES_MAX) return problem(400, "PURCHASE_GRN_NOTES_INVALID", `Notes can be up to ${GRN_LINE_NOTES_MAX} characters.`, { field: `${at}.notes` });
+        const dupKey = `${l.itemId}|${batch.toLowerCase()}|${l.expiryDate}`;
+        if (seen.has(dupKey)) return problem(422, "PURCHASE_GRN_DUPLICATE_BATCH", "This medicine with the same batch and expiry is already on the note. Add its quantities to that line instead.", { field: `${at}.batchNo` });
+        seen.add(dupKey);
+      }
+      if ((b.challanNo ?? "").trim().length > GRN_CHALLAN_MAX) return problem(400, "PURCHASE_GRN_CHALLAN_NO_INVALID", `The challan / bill number can be up to ${GRN_CHALLAN_MAX} characters.`, { field: "challanNo" });
+      if ((b.notes ?? "").trim().length > GRN_NOTES_MAX) return problem(400, "PURCHASE_GRN_NOTES_INVALID", `Notes can be up to ${GRN_NOTES_MAX} characters.`, { field: "notes" });
+      if (b.challanDate && b.challanDate > docDate) return problem(400, "PURCHASE_GRN_CHALLAN_DATE_INVALID", "The challan date can't be after today.", { field: "challanDate" });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (!supplier.active) return problem(422, "PURCHASE_GRN_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't receive goods from them.`);
+      const branches = grnBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "PURCHASE_GRN_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "PURCHASE_GRN_BRANCH_REQUIRED", "Choose the branch the goods arrived at.", { field: "branchId" });
+      const built: MockGrnLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "PURCHASE_GRN_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "PURCHASE_GRN_ITEM_INACTIVE", `${item.name} is not active, so it can't be received.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be received.`, { field });
+        built.push({
+          lineNo: i + 1,
+          itemId: item.id,
+          itemCode: item.code,
+          itemName: item.name,
+          batchNo: (l.batchNo ?? "").trim(),
+          mfgDate: l.mfgDate || undefined,
+          expiryDate: l.expiryDate ?? "",
+          expired: (l.expiryDate ?? "") < docDate,
+          mrp: grnMrp(l.mrp ?? "0"),
+          receivedQty: grnQty(grnMilli(l.receivedQty)),
+          freeQty: grnQty(grnMilli(l.freeQty)),
+          shortQty: grnQty(grnMilli(l.shortQty)),
+          excessQty: grnQty(grnMilli(l.excessQty)),
+          damagedQty: grnQty(grnMilli(l.damagedQty)),
+          notes: (l.notes ?? "").trim() || undefined,
+        });
+      }
+      if (grnFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Goods received note series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const note: MockGrn = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `${branch.code}/${grnYear(docDate)}/${String(counter).padStart(6, "0")}`,
+        docDate,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        challanNo: (b.challanNo ?? "").trim() || undefined,
+        challanDate: b.challanDate || undefined,
+        notes: (b.notes ?? "").trim() || undefined,
+        status: "DRAFT",
+        lines: built,
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveGrnStore(tenant, { notes: [...store.notes, note], counter, keys: key ? { ...store.keys, [key]: note.id } : store.keys });
+      return grnReply(note, 201);
+    }),
+  ),
+  http.post(
+    `${API}/goods-receipts/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
+      const store = grnStore(tenant);
+      const n = store.notes.find((x) => x.id === params.id);
+      if (!n) return problem(404, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist.");
+      const v = grnVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (grnFlag("conflict") || v !== n.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (n.status !== "DRAFT") return problem(409, "PURCHASE_GRN_NOT_CANCELLABLE", "This goods received note is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > GRN_REASON_MAX) return problem(400, "PURCHASE_GRN_REASON_INVALID", `Say why you are cancelling, in up to ${GRN_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockGrn = { ...n, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: n.version + 1 };
+      saveGrnStore(tenant, { ...store, notes: store.notes.map((x) => (x.id === n.id ? next : x)) });
+      return grnReply(next);
     }),
   ),
 ];
@@ -2601,9 +3477,17 @@ export const builtHandlers = [
   ...settingsHandlers,
   ...gstHandlers,
   ...supplierHandlers,
+  ...purchaseHandlers,
+  ...supplierPriceHandlers,
+  ...purchaseOrderHandlers,
+  ...purchaseInvoiceHandlers,
   ...customerHandlers,
+  ...stockHandlers,
   ...inventoryDashboardHandlers,
+  ...purchaseDashboardHandlers,
+  ...purchaseHistoryHandlers,
   ...scheduleHandlers,
+  ...goodsReceiptHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

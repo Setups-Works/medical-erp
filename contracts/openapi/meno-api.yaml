@@ -24,6 +24,8 @@ tags:
   name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -37,11 +39,28 @@ tags:
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: Headline purchase numbers for the purchase dashboard.
+  name: Purchase dashboard
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "A record of what arrived from a supplier: per medicine the batch,\
+    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
+    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
+    \ 4."
+  name: Goods received notes
+- description: "Orders placed with a supplier before the goods arrive. An order is\
+    \ not a tax document: it has a quantity and an expected rate per medicine and\
+    \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
+    \ with 4 decimals, quantities decimal text with 3."
+  name: Purchase orders
+- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
+    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
+    \ text with 4 decimals."
+  name: Purchase invoices
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -61,9 +80,14 @@ tags:
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
+- description: "The rate agreed with a supplier for each medicine, next to the last\
+    \ rate actually bought at."
+  name: Supplier prices
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
+- description: "Purchases from one supplier, by invoice and by item."
+  name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: Create a pharmacy business (tenant) and its owner account.
@@ -74,6 +98,8 @@ tags:
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "Purchases across all suppliers, by invoice and by item."
+  name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
   name: Units
 - description: Brand names with the company that makes and the company that sells
@@ -747,6 +773,7 @@ paths:
           - REJECT
           - MERGE
           - EXPORT
+          - DELETE
       - in: query
         name: entityType
         required: false
@@ -779,6 +806,11 @@ paths:
           - FILE
           - IMPORT_JOB
           - BULK_UPDATE_JOB
+          - SUPPLIER
+          - CUSTOMER
+          - SUPPLIER_PRICE
+          - GOODS_RECEIPT
+          - PURCHASE_ORDER
       - in: query
         name: entityId
         required: false
@@ -1104,7 +1136,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_1
+      operationId: options_3
       responses:
         "200":
           content:
@@ -1424,7 +1456,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list
+      operationId: list_2
       parameters:
       - in: query
         name: status
@@ -1473,7 +1505,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create
+      operationId: create_2
       requestBody:
         content:
           application/json:
@@ -1561,7 +1593,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -1979,10 +2011,13 @@ paths:
       - Customers
   /api/v1/dashboard/inventory:
     get:
-      description: "Tiles STOCK_VALUE, LOW_STOCK, NEAR_EXPIRY, EXPIRED, DEAD_STOCK\
-        \ and PENDING_GRNS. While the stock tables don't exist each tile has status\
-        \ NOT_AVAILABLE, a null value and a reason; value is a decimal string once\
-        \ a tile is real, never a number."
+      description: "Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch\
+        \ counts as text) are AVAILABLE with a value; a tenant with no stock shows\
+        \ 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost,\
+        \ else purchase rate); near expiry uses meno.inventory.near-expiry-days (default\
+        \ 90, to confirm). LOW_STOCK, DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE\
+        \ with a null value and a reason. value is always a decimal string, never\
+        \ a number."
       operationId: getInventoryDashboard
       responses:
         "200":
@@ -2000,6 +2035,29 @@ paths:
       summary: Inventory dashboard tiles
       tags:
       - Inventory dashboard
+  /api/v1/dashboard/purchase:
+    get:
+      description: "Tiles OPEN_POS, PENDING_GRNS, PAYABLES_DUE and PRICE_CHANGES.\
+        \ While purchase orders, goods received notes and supplier payments don't\
+        \ exist each tile has status NOT_AVAILABLE, a null value and a reason; value\
+        \ is a decimal string once a tile is real, never a number."
+      operationId: getPurchaseDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseDashboard"
+          description: The dashboard tiles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase dashboard tiles
+      tags:
+      - Purchase dashboard
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -2087,6 +2145,292 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/goods-receipts:
+    get:
+      description: "Notes of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
+        \ supplier challan / bill number or supplier name, 2+ characters), from /\
+        \ to (receipt date, inclusive). Needs purchase.grn.view."
+      operationId: list_1
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptPage"
+          description: One page of notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptPage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, PURCHASE_GRN_STATUS_INVALID, PURCHASE_GRN_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Goods received notes (page envelope)
+      tags:
+      - Goods received notes
+    post:
+      description: "Needs purchase.grn.manage. Takes the next number of the branch's\
+        \ Goods received note series for the financial year of today, in the same\
+        \ transaction. The receipt date is today. branchId may be left out when the\
+        \ person works at one branch only. Per line: batchNo (1 to 30 characters),\
+        \ expiryDate (after mfgDate when given), mrp (above 0), receivedQty (0 or\
+        \ more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something\
+        \ must have arrived (received + free + damaged above 0), damaged is at most\
+        \ received, and a line is short or excess, not both. Nothing is added to stock.\
+        \ Send an Idempotency-Key (UUID): repeating the request with the same key\
+        \ returns the same note (200) instead of a second one."
+      operationId: create_1
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "Field errors, PURCHASE_GRN_LINES_REQUIRED, PURCHASE_GRN_TOO_MANY_LINES,\
+            \ PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, PURCHASE_GRN_BATCH_INVALID,\
+            \ PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, PURCHASE_GRN_MFG_IN_FUTURE,\
+            \ PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID,\
+            \ PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Goods received note series\
+            \ for the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE,\
+            \ CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED,\
+            \ PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS,\
+            \ PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a goods received note (as a draft)
+      tags:
+      - Goods received notes
+  /api/v1/goods-receipts/options:
+    get:
+      description: "The branches the signed-in person may receive goods at, the limits\
+        \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
+      operationId: options_2
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the receive screen needs
+      tags:
+      - Goods received notes
+  /api/v1/goods-receipts/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to cancel. Each line
+        says whether its batch was already expired on the receipt date (expired).
+        Needs purchase.grn.view.
+      operationId: get_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: The note
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: PURCHASE_GRN_NOT_FOUND (also another tenant's note)
+      summary: One goods received note with its lines
+      tags:
+      - Goods received notes
+  /api/v1/goods-receipts/{id}/cancel:
+    post:
+      description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
+        = the version. The note stays on record and can't be changed again. Needs
+        purchase.grn.manage.
+      operationId: cancel_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "PURCHASE_GRN_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: PURCHASE_GRN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_GRN_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel a goods received note
+      tags:
+      - Goods received notes
   /api/v1/gst/registrations:
     get:
       description: "The primary company first. Each has its GSTIN (empty when not\
@@ -4217,7 +4561,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options
+      operationId: options_1
       responses:
         "200":
           content:
@@ -4403,6 +4747,434 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/purchase-invoices:
+    get:
+      description: "Invoices of every branch of the tenant, newest invoice date first.\
+        \ Drafts and reversed invoices are included (see status). Filters (all optional):\
+        \ status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our\
+        \ document number, the supplier's invoice number or the supplier's name, 2+\
+        \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
+        \ + IGST + cess. Needs purchase.invoice.view."
+      operationId: list_3
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseInvoicePage"
+          description: One page of invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseInvoicePage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, PURCHASE_INVOICE_STATUS_INVALID,\
+            \ PURCHASE_INVOICE_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase invoices (page envelope)
+      tags:
+      - Purchase invoices
+  /api/v1/purchase-orders:
+    get:
+      description: "Orders of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
+        \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
+        \ Needs purchase.order.view."
+      operationId: list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPage"
+          description: One page of orders
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, PURCHASE_ORDER_STATUS_INVALID,\
+            \ PURCHASE_ORDER_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase orders (page envelope)
+      tags:
+      - Purchase orders
+    post:
+      description: "Needs purchase.order.manage. Takes the next number of the branch's\
+        \ Purchase order series for the financial year of today, in the same transaction.\
+        \ The order date is today. branchId may be left out when the person works\
+        \ at one branch only. Quantity: above 0, below 100000, up to 3 decimals. Rate\
+        \ (expected rate before GST): 0 or more, below 1000000, up to 4 decimals;\
+        \ the screen defaults it from GET /api/v1/suppliers/{id}/prices (agreedRate)\
+        \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
+        \ the request with the same key returns the same order (200) instead of a\
+        \ second one."
+      operationId: create
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseOrderCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "Field errors, PURCHASE_ORDER_LINES_REQUIRED, PURCHASE_ORDER_TOO_MANY_LINES,\
+            \ PURCHASE_ORDER_QTY_INVALID, PURCHASE_ORDER_RATE_INVALID, PURCHASE_ORDER_EXPECTED_DATE_INVALID,\
+            \ PURCHASE_ORDER_BRANCH_REQUIRED, PURCHASE_ORDER_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_ORDER_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Purchase order series for\
+            \ the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_SUPPLIER_INACTIVE, PURCHASE_ORDER_ITEM_INACTIVE,\
+            \ CATALOG_ITEM_DISCONTINUED, PURCHASE_ORDER_DUPLICATE_ITEM, PURCHASE_ORDER_NO_BRANCH,\
+            \ PURCHASE_ORDER_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Create a purchase order (as a draft)
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/options:
+    get:
+      description: "The branches the signed-in person may order for, the limits (maximum\
+        \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
+      operationId: options
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the new-order screen needs
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to issue or cancel.
+        Needs purchase.order.view.
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: The order
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: PURCHASE_ORDER_NOT_FOUND (also another tenant's order)
+      summary: One purchase order with its lines
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}/cancel:
+    post:
+      description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
+        If-Match = the version. The order stays on record and can't be changed again.
+        Needs purchase.order.manage.
+      operationId: cancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseOrderCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: PURCHASE_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel an order
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}/issue:
+    post:
+      description: DRAFT to ISSUED (the order is ready to send to the supplier). If-Match
+        = the version. Needs purchase.order.manage. Sending it by email / WhatsApp
+        is not built.
+      operationId: issue
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: Issued; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: PURCHASE_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_DRAFT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: "PURCHASE_ORDER_NO_LINES, PURCHASE_ORDER_SUPPLIER_INACTIVE,\
+            \ PARTY_SUPPLIER_NOT_FOUND"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Issue a draft order
+      tags:
+      - Purchase orders
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -4455,6 +5227,301 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/reports/purchase:
+    get:
+      description: "Newest invoice date first. from / to are inclusive dates on the\
+        \ invoice date. status (POSTED or REVERSED) is omitted for both; drafts never\
+        \ show. q (2+ letters) matches the document number, the supplier's invoice\
+        \ number or the supplier name. totals cover the whole filtered set (not only\
+        \ the page) and count posted invoices only."
+      operationId: invoices
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportInvoicePage"
+          description: The totals and one page of invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportInvoicePage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_STATUS_INVALID, REPORTING_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase invoices of all suppliers (page envelope + totals)
+      tags:
+      - Purchase history
+  /api/v1/reports/purchase/items:
+    get:
+      description: "Posted invoices only (reversed are excluded), biggest taxable\
+        \ amount first, then name. amount is the sum of the lines' taxable values."
+      operationId: items_1
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportItemPage"
+          description: One page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportItemPage"
+          description: "REPORTING_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What was bought, medicine by medicine (page envelope)"
+      tags:
+      - Purchase history
+  /api/v1/reports/purchase/suppliers/{supplierId}/invoices:
+    get:
+      description: Newest invoice date first. from / to are inclusive dates on the
+        invoice date. status (POSTED or REVERSED) is omitted for both; drafts never
+        show. summary counts posted invoices in the date range only.
+      operationId: invoices_1
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: "The supplier, the summary and one page of invoices"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_STATUS_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierInvoicePage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: A supplier's purchase invoices (page envelope + totals)
+      tags:
+      - Purchase register
+  /api/v1/reports/purchase/suppliers/{supplierId}/items:
+    get:
+      description: "Posted invoices only, biggest taxable value first."
+      operationId: items
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: The supplier and one page of items
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: "REPORTING_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierItemPage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: "What was bought from a supplier, item by item (page envelope)"
+      tags:
+      - Purchase register
   /api/v1/salts:
     get:
       description: q finds names containing it (names starting with it first); active
@@ -4693,6 +5760,197 @@ paths:
       summary: Change some settings
       tags:
       - Settings
+  /api/v1/stock:
+    get:
+      description: "One line per medicine that has a batch, summed over its batches,\
+        \ by name. q searches name and code (2+ characters); branchId limits to one\
+        \ branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals\
+        \ cover the whole filtered set. Quantities and money are decimal text with\
+        \ 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm):\
+        \ each batch is valued at qty x its landed cost (falling back to its purchase\
+        \ rate), so each batch is valued at the cost it came in at (equals FIFO by\
+        \ batch); the weighted-average method (setting inventory.valuation) is not\
+        \ built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days\
+        \ (default 90) of the expiry date, which is the last day of the expiry month;\
+        \ EXPIRED means before today."
+      operationId: listStock
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: ALL
+          enum:
+          - ALL
+          - IN_STOCK
+          - NEAR_EXPIRY
+          - EXPIRED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: One page of stock lines and the totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock per medicine (page envelope with totals)
+      tags:
+      - Stock
+  /api/v1/stock/items/{itemId}/batches:
+    get:
+      description: "Batches with stock, earliest expiry first. includeEmpty=true also\
+        \ lists batches with nothing on hand. value = qty x landed cost (else purchase\
+        \ rate), null when neither is known (valuation rule unconfirmed). expiryState\
+        \ is EXPIRED, NEAR_EXPIRY or OK; daysToExpiry is negative once expired."
+      operationId: listBatches
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeEmpty
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatches"
+          description: The medicine and its batches
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatches"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatches"
+          description: "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine),\
+            \ INVENTORY_BRANCH_NOT_FOUND"
+      summary: Batch-wise stock of one medicine
+      tags:
+      - Stock
+  /api/v1/stock/items/{itemId}/movements:
+    get:
+      description: "Ledger rows of all its batches, latest first. qtyChange is signed\
+        \ decimal text (negative = stock out)."
+      operationId: listMovements
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementPage"
+          description: The medicine and one page of movements
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementPage"
+          description: "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine),\
+            \ INVENTORY_BRANCH_NOT_FOUND"
+      summary: Movement history of one medicine (page envelope)
+      tags:
+      - Stock
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -4914,6 +6172,182 @@ paths:
       summary: One supplier (Supplier details)
       tags:
       - Suppliers
+  /api/v1/suppliers/{supplierId}/prices:
+    get:
+      description: "Medicines that have an agreed rate with the supplier or were bought\
+        \ from it (posted purchases), by name. q searches name and code (2+ characters).\
+        \ Rates are decimal text."
+      operationId: listPrices
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPricePage"
+          description: The supplier and one page of prices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPricePage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPricePage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPricePage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: A supplier's price list (page envelope)
+      tags:
+      - Supplier prices
+  /api/v1/suppliers/{supplierId}/prices/{itemId}:
+    delete:
+      description: If-Match = its version.
+      operationId: removeAgreedRate
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_PRICE_NOT_FOUND"
+        "409":
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Remove the agreed rate of a medicine for a supplier
+      tags:
+      - Supplier prices
+    put:
+      description: "Creates the rate, or changes it when one exists (then If-Match\
+        \ = its version is required). Rate above 0 with up to 4 decimals, as text.\
+        \ Saving the same rate keeps the version."
+      operationId: setAgreedRate
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgreedRateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: "PURCHASE_RATE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: PURCHASE_ITEM_INACTIVE
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPrice"
+          description: COMMON_PRECONDITION_REQUIRED (a rate exists and no If-Match)
+      summary: Set the agreed rate of a medicine for a supplier
+      tags:
+      - Supplier prices
   /api/v1/tax-rates:
     get:
       description: "Newest start date first. active=true: in force today; active=false:\
@@ -5401,6 +6835,14 @@ components:
           type: string
         pin:
           type: string
+    AgreedRateRequest:
+      type: object
+      properties:
+        agreedRate:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
+      required:
+      - agreedRate
     AuditChoice:
       type: object
       properties:
@@ -6334,6 +7776,281 @@ components:
           format: date
       required:
       - goLiveDate
+    GoodsReceiptCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    GoodsReceiptCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        challanDate:
+          type: string
+          format: date
+          description: Not after today
+        challanNo:
+          type: string
+          description: The supplier's delivery challan or bill number
+          maxLength: 40
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - supplierId
+    GoodsReceiptDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        challanDate:
+          type: string
+          format: date
+        challanNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        damagedQty:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptLine"
+        notes:
+          type: string
+        receivedQty:
+          type: string
+        status:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/GoodsReceiptSupplier"
+        version:
+          type: integer
+          format: int64
+    GoodsReceiptLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        damagedQty:
+          type: string
+        excessQty:
+          type: string
+        expired:
+          type: boolean
+        expiryDate:
+          type: string
+          format: date
+        freeQty:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mfgDate:
+          type: string
+          format: date
+        mrp:
+          type: string
+        notes:
+          type: string
+        receivedQty:
+          type: string
+        shortQty:
+          type: string
+    GoodsReceiptLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 30
+          minLength: 1
+        damagedQty:
+          type: string
+          description: "Damaged pieces, part of receivedQty (at most receivedQty);\
+            \ 0 when left out"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        excessQty:
+          type: string
+          description: Quantity sent over what was agreed; 0 when left out; not together
+            with shortQty
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        expiryDate:
+          type: string
+          format: date
+          description: After mfgDate when that is given; a past date is recorded and
+            flagged expired
+        freeQty:
+          type: string
+          description: Free goods from the supplier; 0 when left out
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        mfgDate:
+          type: string
+          format: date
+          description: Not after today
+        mrp:
+          type: string
+          description: "Printed MRP, above 0, decimal text, e.g. \"125.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        receivedQty:
+          type: string
+          description: "Decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        shortQty:
+          type: string
+          description: Quantity the supplier did not send; 0 when left out; not together
+            with excessQty
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+      required:
+      - batchNo
+      - expiryDate
+      - itemId
+      - mrp
+      - receivedQty
+    GoodsReceiptOptions:
+      type: object
+      properties:
+        batchNoMaxLength:
+          type: integer
+          format: int32
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        challanNoMaxLength:
+          type: integer
+          format: int32
+        lineNotesMaxLength:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+    GoodsReceiptPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    GoodsReceiptSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        challanNo:
+          type: string
+        damagedQty:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        receivedQty:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    GoodsReceiptSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     GstRegistration:
       type: object
       properties:
@@ -7554,6 +9271,156 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StateInfo"
+    OrderDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        issuedAt:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLine"
+        notes:
+          type: string
+        status:
+          type: string
+        subtotal:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/OrderSupplier"
+        version:
+          type: integer
+          format: int64
+    OrderLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        rate:
+          type: string
+    OrderOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+    OrderPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OrderSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        subtotal:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    OrderSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PermissionCatalogue:
       type: object
       properties:
@@ -7661,6 +9528,18 @@ components:
       required:
       - changes
       - entity
+    PriceSupplier:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ProblemDetail:
       type: object
       properties:
@@ -7680,6 +9559,327 @@ components:
         type:
           type: string
           format: uri
+    PurchaseDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseTile"
+    PurchaseInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseInvoiceSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchaseInvoiceRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseInvoiceSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        discountTotal:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        taxTotal:
+          type: string
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PurchaseItemRow:
+      type: object
+      properties:
+        freeQty:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        qty:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PurchaseOrderCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    PurchaseOrderCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        expectedDate:
+          type: string
+          format: date
+          description: Not before today
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - supplierId
+    PurchaseOrderLineRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          description: "Expected rate before GST, decimal text, e.g. \"98.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+      - rate
+    PurchaseReportInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReportInvoiceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/PurchaseReportTotals"
+    PurchaseReportInvoiceRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseReportItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReportItemRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchaseReportItemRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        freeQty:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+    PurchaseReportTotals:
+      type: object
+      properties:
+        discount:
+          type: string
+        grandTotal:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseSummary:
+      type: object
+      properties:
+        discount:
+          type: string
+        grandTotal:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseSupplier:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PurchaseTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
     Readiness:
       type: object
       properties:
@@ -8298,6 +10498,169 @@ components:
           type: string
         status:
           type: string
+    StockBatch:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        id:
+          type: string
+          format: uuid
+        landedCost:
+          type: string
+        mfgDate:
+          type: string
+          format: date
+        mrp:
+          type: string
+        ptr:
+          type: string
+        purchaseRate:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
+    StockBatches:
+      type: object
+      properties:
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockBatch"
+        item:
+          $ref: "#/components/schemas/StockItem"
+    StockItem:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockLine:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        earliestExpiry:
+          type: string
+          format: date
+        hasExpired:
+          type: boolean
+        hasNearExpiry:
+          type: boolean
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        onHandQty:
+          type: string
+        stockValue:
+          type: string
+    StockMovement:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        movementType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        qtyChange:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+    StockMovementPage:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/StockItem"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMovement"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/StockTotals"
+    StockTotals:
+      type: object
+      properties:
+        itemCount:
+          type: integer
+          format: int64
+        totalQty:
+          type: string
+        totalValue:
+          type: string
     StorageCondition:
       type: object
       properties:
@@ -8384,6 +10747,50 @@ components:
         version:
           type: integer
           format: int64
+    SupplierInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseInvoiceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PurchaseSummary"
+        supplier:
+          $ref: "#/components/schemas/PurchaseSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SupplierItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItemRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/PurchaseSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     SupplierPage:
       type: object
       properties:
@@ -8397,6 +10804,52 @@ components:
         size:
           type: integer
           format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SupplierPrice:
+      type: object
+      properties:
+        agreedRate:
+          type: string
+        agreedUpdatedAt:
+          type: string
+          format: date-time
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastDate:
+          type: string
+          format: date
+        lastDocNo:
+          type: string
+        lastRate:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SupplierPricePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPrice"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/PriceSupplier"
         totalItems:
           type: integer
           format: int64

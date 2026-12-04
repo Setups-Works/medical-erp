@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
+import { DesktopBridge } from "@/components/DesktopBridge";
 import { env } from "@/config/env";
 
 function makeQueryClient() {
@@ -42,6 +43,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       {ready ? children : null}
+      <DesktopBridge />
       <Toaster position="bottom-right" toastOptions={{ className: "!bg-raised !text-ink !shadow-pop !rounded-tile !border-0 !font-sans" }} />
     </QueryClientProvider>
   );

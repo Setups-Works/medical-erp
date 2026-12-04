@@ -1,0 +1,37 @@
+import { app } from "electron";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** Used only when nothing is configured: a meno-api on this machine (developers). Never a hosted address. */
+export const DEFAULT_API_URL = "http://localhost:8080";
+
+/** Accepts an http(s) origin only; returns it without path or trailing slash, or null. */
+export function parseApiOrigin(value: unknown): string | null {
+  if (typeof value !== "string" || value.trim() === "") return null;
+  try {
+    const u = new URL(value.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where meno-api lives. Order: MENO_API_URL env, then `config.json` in the app's user-data folder
+ * (`{ "apiUrl": "https://…" }`, written by IT or the installer), then the local default. No secrets here.
+ */
+export function loadApiOrigin(): string {
+  const fromEnv = parseApiOrigin(process.env.MENO_API_URL);
+  if (fromEnv) return fromEnv;
+  const file = join(app.getPath("userData"), "config.json");
+  if (existsSync(file)) {
+    try {
+      const fromFile = parseApiOrigin((JSON.parse(readFileSync(file, "utf8")) as { apiUrl?: unknown }).apiUrl);
+      if (fromFile) return fromFile;
+    } catch {
+      /* unreadable config: fall through to the default rather than failing to start */
+    }
+  }
+  return DEFAULT_API_URL;
+}

@@ -86,6 +86,9 @@ export const keys = {
   // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
   inventory: {
     dashboard: ["inventory", "dashboard"] as const,
+    stock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "stock", filter, page] as const,
+    batches: (itemId: string) => ["inventory", "stock", "batches", itemId] as const,
+    movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
@@ -95,6 +98,31 @@ export const keys = {
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
+  },
+
+  // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh
+  reports: {
+    all: ["reports"] as const,
+    supplierPurchases: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "invoices", filter, page] as const,
+    supplierPurchaseItems: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "items", filter, page] as const,
+    // purchase history, all suppliers (RPT-03)
+    purchaseInvoices: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "invoices", filter, page] as const,
+    purchaseItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "items", filter, page] as const,
+  },
+
+  // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
+  purchase: {
+    dashboard: ["purchase", "dashboard"] as const,
+    supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
+    supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,
+    // purchase orders (purchase /api/v1/purchase-orders, PUR-01) — Meyyarivu
+    ordersAll: ["purchase", "orders"] as const,
+    orders: (filter: Record<string, string | undefined>, page: number) => ["purchase", "orders", "list", filter, page] as const,
+    order: (id: string) => ["purchase", "orders", "one", id] as const,
+    orderOptions: ["purchase", "orders", "options"] as const,
+    priceLookup: (supplierId: string) => ["purchase", "orders", "price-lookup", supplierId] as const,
+    // purchase invoices (purchase /api/v1/purchase-invoices, PUR-02) — Meyyarivu
+    invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
   },
 
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
@@ -118,5 +146,13 @@ export const keys = {
   platform: {
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
+  },
+
+  // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu
+  goodsReceipts: {
+    all: ["goods-receipts"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["goods-receipts", "list", filter, page] as const,
+    one: (id: string) => ["goods-receipts", "one", id] as const,
+    options: ["goods-receipts", "options"] as const,
   },
 };

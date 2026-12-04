@@ -95,14 +95,14 @@ class ImportItemsIntegrationTest {
         addItem(owner, null, "Existing Cream", "Tube", "1", null);
 
         // The type list: columns, limits, permission, and that this person may use it.
-        call(get(URL + "/types"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].type").value("items")).andExpect(jsonPath("$[0].label").value("Medicines"))
-                .andExpect(jsonPath("$[0].permission").value("catalog.item.manage"))
-                .andExpect(jsonPath("$[0].allowed").value(true)).andExpect(jsonPath("$[0].maxRows").value(20))
-                .andExpect(jsonPath("$[0].maxFileBytes").value(20000))
-                .andExpect(jsonPath("$[0].columns[0].key").value("name"))
-                .andExpect(jsonPath("$[0].columns[0].required").value(true))
-                .andExpect(jsonPath("$[0].columns[1].required").value(false));
+        call(get(URL + "/types"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[1].type").value("items")).andExpect(jsonPath("$[1].label").value("Medicines"))
+                .andExpect(jsonPath("$[1].permission").value("catalog.item.manage"))
+                .andExpect(jsonPath("$[1].allowed").value(true)).andExpect(jsonPath("$[1].maxRows").value(20))
+                .andExpect(jsonPath("$[1].maxFileBytes").value(20000))
+                .andExpect(jsonPath("$[1].columns[0].key").value("name"))
+                .andExpect(jsonPath("$[1].columns[0].required").value(true))
+                .andExpect(jsonPath("$[1].columns[1].required").value(false));
         String template = call(get(URL + "/types/items/template"), owner).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
                 .andReturn().getResponse().getContentAsString();
@@ -308,7 +308,7 @@ class ImportItemsIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("IMPORTS_FILE_EMPTY"));
         uploadRaw(owner, "items", "c.csv", "text/csv", "name,Medicine name\nA,B\n".getBytes(StandardCharsets.UTF_8))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("IMPORTS_COLUMN_DUPLICATED"));
-        uploadRaw(owner, "customers", "d.csv", "text/csv", "name\nA\n".getBytes(StandardCharsets.UTF_8))
+        uploadRaw(owner, "doctors", "d.csv", "text/csv", "name\nA\n".getBytes(StandardCharsets.UTF_8))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("IMPORTS_TYPE_UNKNOWN"));
         uploadRaw(owner, "Bad Type!", "d.csv", "text/csv", "name\nA\n".getBytes(StandardCharsets.UTF_8))
                 .andExpect(status().isBadRequest());

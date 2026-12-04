@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problem";
 import { UNIT_PAGE_SIZE, useUnits } from "../queries";
 import { MIN_SEARCH, searchTerm, unitDecimalText } from "../utils";
 import { UnitForm } from "./UnitForm";
+import { FormSheet } from "@/components/FormSheet";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 const STATUS_OPTIONS = [
@@ -78,7 +79,12 @@ export function UnitsScreen() {
         {tooShort && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       </div>
 
-      {adding && <UnitForm onDone={() => setAdding(false)} />}
+      <FormSheet open={adding} title="Add unit" onClose={() => setAdding(false)}>
+        <UnitForm onDone={() => setAdding(false)} />
+      </FormSheet>
+      <FormSheet open={editingId !== null} title="Edit unit" onClose={() => setEditingId(null)}>
+        {list.find((u) => u.id === editingId) && <UnitForm unit={list.find((u) => u.id === editingId)} onDone={() => setEditingId(null)} />}
+      </FormSheet>
 
       {units.isError ? (
         <Callout
@@ -99,7 +105,7 @@ export function UnitsScreen() {
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="unit-list">
           {list.map((u) => (
             <li key={u.id} className="px-4 py-3">
-              {editingId === u.id ? <UnitForm unit={u} onDone={() => setEditingId(null)} /> : <UnitRow unit={u} onEdit={() => setEditingId(u.id ?? null)} />}
+              <UnitRow unit={u} onEdit={() => setEditingId(u.id ?? null)} />
             </li>
           ))}
         </ul>
