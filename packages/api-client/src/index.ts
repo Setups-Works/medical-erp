@@ -130,6 +130,13 @@ export type Customer = S["CustomerSummary"];
 export type CustomerDetail = S["CustomerDetail"];
 export type InventoryDashboard = S["InventoryDashboard"];
 export type InventoryTile = S["InventoryTile"];
+// stock overview (RPT-04, INV-10)
+export type StockLine = S["StockLine"];
+export type StockPage = S["StockPage"];
+export type StockBatch = S["StockBatch"];
+export type StockBatches = S["StockBatches"];
+export type StockMovement = S["StockMovement"];
+export type StockMovementPage = S["StockMovementPage"];
 export type PurchaseDashboard = S["PurchaseDashboard"];
 export type PurchaseTile = S["PurchaseTile"];
 export type CustomerPage = S["CustomerPage"];

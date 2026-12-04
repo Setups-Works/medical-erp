@@ -1506,7 +1506,117 @@ const MOCK_SUPPLIERS: MockSupplier[] = [
 ];
 const MOCK_STATE_NAMES: Record<string, string> = { "27": "Maharashtra", "29": "Karnataka", "32": "Kerala", "33": "Tamil Nadu", "36": "Telangana" };
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// ---- inventory dashboard (DSH-04): every tile NOT_AVAILABLE with no value until the stock tables exist (reasons copied from the backend)
+// ---- stock (RPT-04, INV-10) and the inventory dashboard (DSH-04): clearly synthetic medicines and batches. Dates are
+// relative to today so the expiry states stay right. NEAR_EXPIRY_DAYS stands in for the tenant's near-expiry window.
+const NEAR_EXPIRY_DAYS = 90;
+type MockBatch = { id: string; batchNo: string; expiryInDays: number; qty: number; landedCost?: number; mrp: number; status?: string };
+type MockStockItem = { id: string; code: string; name: string; batches: MockBatch[] };
+const stockId = (n: number) => `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`;
+const MOCK_STOCK_ITEMS: MockStockItem[] = [
+  { id: stockId(1), code: "MED-001", name: "Paracetamol 500 mg Tablet", batches: [
+    { id: stockId(101), batchNo: "PCM-A1", expiryInDays: 400, qty: 120, landedCost: 1.5, mrp: 2.5 },
+    { id: stockId(102), batchNo: "PCM-B2", expiryInDays: 45, qty: 40, landedCost: 1.4, mrp: 2.5 },
+    { id: stockId(103), batchNo: "PCM-X0", expiryInDays: -10, qty: 15, landedCost: 1.2, mrp: 2.4 },
+    { id: stockId(104), batchNo: "PCM-Z9", expiryInDays: 200, qty: 0, landedCost: 1.3, mrp: 2.5 },
+  ] },
+  { id: stockId(2), code: "MED-002", name: "Amoxicillin 250 mg Capsule", batches: [{ id: stockId(201), batchNo: "AMX-01", expiryInDays: 300, qty: 60, mrp: 8 }] },
+  { id: stockId(3), code: "MED-003", name: "Cetirizine 10 mg Tablet", batches: [{ id: stockId(301), batchNo: "CET-77", expiryInDays: -30, qty: 30, landedCost: 0.9, mrp: 1.8 }] },
+  { id: stockId(4), code: "MED-004", name: "Sample Cough Syrup 100 ml", batches: [{ id: stockId(401), batchNo: "CSY-12", expiryInDays: 60, qty: 12.5, landedCost: 42.25, mrp: 65 }] },
+  { id: stockId(5), code: "MED-005", name: "Demo Vitamin D3 Capsule", batches: [{ id: stockId(501), batchNo: "VTD-05", expiryInDays: 500, qty: 200, landedCost: 6, mrp: 9.5 }] },
+];
+/** E2E only: sessionStorage "meno.mock.stock" = "empty" (nothing received yet), "many" (60 medicines, to test paging) or "error". */
+const stockMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.stock");
+  } catch {
+    return null;
+  }
+};
+const stockItems = (): MockStockItem[] => {
+  const mode = stockMode();
+  if (mode === "empty") return [];
+  if (mode === "many") {
+    const extra = Array.from({ length: 60 }, (_, i) => ({ id: stockId(1000 + i), code: `MED-${String(100 + i)}`, name: `Sample Medicine ${String(i + 1).padStart(2, "0")}`, batches: [{ id: stockId(5000 + i), batchNo: `SMP-${i + 1}`, expiryInDays: 365, qty: 10 + i, landedCost: 2, mrp: 3 }] }));
+    return extra;
+  }
+  return MOCK_STOCK_ITEMS;
+};
+const stockDay = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const expiryStateOf = (days: number) => (days < 0 ? "EXPIRED" : days <= NEAR_EXPIRY_DAYS ? "NEAR_EXPIRY" : "OK");
+const batchView = (b: MockBatch) => ({
+  id: b.id, branchId: "00000000-0000-4000-8000-00000000bb01", branchName: "Main shop", batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), mrp: money(b.mrp), ptr: money(b.mrp * 0.8), purchaseRate: b.landedCost === undefined ? undefined : money(b.landedCost),
+  landedCost: b.landedCost === undefined ? undefined : money(b.landedCost), qty: b.qty.toFixed(4), value: b.landedCost === undefined ? undefined : money(b.landedCost * b.qty), status: b.status ?? "ACTIVE", daysToExpiry: b.expiryInDays, expiryState: expiryStateOf(b.expiryInDays),
+});
+const stockLine = (i: MockStockItem) => {
+  const live = i.batches.filter((b) => b.qty > 0);
+  const costed = live.filter((b) => b.landedCost !== undefined);
+  return {
+    itemId: i.id, itemCode: i.code, itemName: i.name, onHandQty: live.reduce((n, b) => n + b.qty, 0).toFixed(4), batchCount: live.length,
+    stockValue: costed.length ? money(costed.reduce((n, b) => n + (b.landedCost ?? 0) * b.qty, 0)) : undefined,
+    earliestExpiry: live.length ? stockDay(Math.min(...live.map((b) => b.expiryInDays))) : undefined,
+    hasExpired: live.some((b) => b.expiryInDays < 0), hasNearExpiry: live.some((b) => b.expiryInDays >= 0 && b.expiryInDays <= NEAR_EXPIRY_DAYS),
+  };
+};
+/** Newest first. Every live batch got its stock by a purchase and has sold a little; the first medicine has many sales (to test paging). */
+const stockMovements = (i: MockStockItem) => {
+  const rows: { id: string; occurredAt: string; movementType: string; qtyChange: string; batchId: string; batchNo: string; branchId: string; sourceType?: string; sourceId?: string }[] = [];
+  const at = (n: number) => new Date(Date.UTC(2026, 10, 1) + n * 3_600_000).toISOString();
+  let n = 0;
+  for (const b of i.batches) {
+    const base = { batchId: b.id, batchNo: b.batchNo, branchId: "00000000-0000-4000-8000-00000000bb01" };
+    const many = i.id === stockId(1) && b.batchNo === "PCM-A1";
+    const sales = many ? 30 : 1;
+    const saleQty = many ? 1 : 5;
+    rows.push({ ...base, id: `${b.id}-p`, occurredAt: at(n++), movementType: "PURCHASE", qtyChange: (b.qty + sales * saleQty).toFixed(4), sourceType: "PURCHASE_INVOICE", sourceId: stockId(9000) });
+    for (let k = 0; k < sales; k++) rows.push({ ...base, id: `${b.id}-s${k}`, occurredAt: at(n++), movementType: "SALE", qtyChange: (-saleQty).toFixed(4), sourceType: "SALES_INVOICE", sourceId: stockId(9001) });
+  }
+  return rows.reverse();
+};
+const stockHandlers = [
+  http.get(
+    `${API}/stock`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const view = p.get("view") ?? "ALL";
+      const all = stockItems()
+        .map(stockLine)
+        .filter((l) => Number(l.onHandQty) > 0 && (!q || `${l.itemName} ${l.itemCode}`.toLowerCase().includes(q)) && (view === "ALL" || view === "IN_STOCK" || (view === "NEAR_EXPIRY" && l.hasNearExpiry) || (view === "EXPIRED" && l.hasExpired)))
+        .sort((a, b) => a.itemName.localeCompare(b.itemName));
+      const totals = { itemCount: all.length, totalQty: all.reduce((n, l) => n + Number(l.onHandQty), 0).toFixed(4), totalValue: money(all.reduce((n, l) => n + Number(l.stockValue ?? 0), 0)) };
+      return HttpResponse.json({ ...pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+    }),
+  ),
+  http.get(
+    `${API}/stock/items/:itemId/batches`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const item = stockItems().find((i) => i.id === String(params.itemId));
+      if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const includeEmpty = new URL(request.url).searchParams.get("includeEmpty") === "true";
+      return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, batches: item.batches.filter((b) => includeEmpty || b.qty > 0).sort((a, b) => a.expiryInDays - b.expiryInDays).map(batchView) });
+    }),
+  ),
+  http.get(
+    `${API}/stock/items/:itemId/movements`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const item = stockItems().find((i) => i.id === String(params.itemId));
+      if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, ...pageOf(stockMovements(item), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])) });
+    }),
+  ),
+];
 const inventoryDashboardHandlers = [
   http.get(
     `${API}/dashboard/inventory`,
@@ -1518,14 +1628,16 @@ const inventoryDashboardHandlers = [
       } catch {
         // no sessionStorage: behave normally
       }
+      const live = stockItems().flatMap((i) => i.batches).filter((b) => b.qty > 0);
+      const value = (key: string, v: string) => ({ key, status: "AVAILABLE", value: v });
       const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
       return HttpResponse.json({
         tiles: [
-          tile("STOCK_VALUE", "Needs batches and the stock ledger (not built yet)."),
-          tile("LOW_STOCK", "Needs the stock ledger and reorder levels (not built yet)."),
-          tile("NEAR_EXPIRY", "Needs batches (not built yet). The near-expiry window is to be confirmed."),
-          tile("EXPIRED", "Needs batches (not built yet)."),
-          tile("DEAD_STOCK", "Needs the stock ledger (not built yet). The no-movement days are to be confirmed."),
+          value("STOCK_VALUE", money(live.reduce((n, b) => n + (b.landedCost ?? 0) * b.qty, 0))),
+          tile("LOW_STOCK", "Needs reorder levels (not built yet)."),
+          value("NEAR_EXPIRY", String(live.filter((b) => expiryStateOf(b.expiryInDays) === "NEAR_EXPIRY").length)),
+          value("EXPIRED", String(live.filter((b) => b.expiryInDays < 0).length)),
+          tile("DEAD_STOCK", "Needs the sales history (not built yet). The no-movement days are to be confirmed."),
           tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
         ],
       });
@@ -3370,6 +3482,7 @@ export const builtHandlers = [
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,
   ...customerHandlers,
+  ...stockHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...purchaseHistoryHandlers,

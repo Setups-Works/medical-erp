@@ -33,7 +33,7 @@ Rules:
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
-| Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` |  |
+| Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  |  |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  |  |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  |  |

@@ -86,6 +86,9 @@ export const keys = {
   // inventory dashboard (inventory /api/v1/dashboard/inventory, DSH-04) — Meyyarivu
   inventory: {
     dashboard: ["inventory", "dashboard"] as const,
+    stock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "stock", filter, page] as const,
+    batches: (itemId: string) => ["inventory", "stock", "batches", itemId] as const,
+    movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya

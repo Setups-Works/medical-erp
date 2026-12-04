@@ -24,7 +24,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Purchase","label":"Purchase Import","route":"/purchase/import","edition":"B","features":["PUR-04"],"permission":"all","live":true},
   {"group":"Purchase","label":"Pending Purchases","route":"/purchase/pending","edition":"B","features":["PUR-13"],"permission":"all","live":true},
   {"group":"Purchase","label":"Purchase Verification","route":"/purchase/verification","edition":"B","features":["PUR-14"],"permission":"all","live":true},
-  {"group":"Inventory","label":"Stock Overview","route":"/inventory/stock","edition":"B","features":["RPT-04","INV-10","ANX-02"],"shortcut":"G K","also":["/inventory/fast-moving","/inventory/movements","/inventory/valuation"],"live":false},
+  {"group":"Inventory","label":"Stock Overview","route":"/inventory/stock","edition":"B","features":["RPT-04","INV-10","ANX-02"],"shortcut":"G K","permission":"inventory.stock.view","also":["/inventory/fast-moving","/inventory/movements","/inventory/valuation"],"live":true},
   {"group":"Inventory","label":"Batch Management","route":"/inventory/batches","edition":"B","features":["INV-01","INV-03"],"live":false},
   {"group":"Inventory","label":"Stock Transfers","route":"/inventory/transfers","edition":"B","features":["INV-08"],"live":false},
   {"group":"Inventory","label":"Stock Adjustments","route":"/inventory/adjustments","edition":"B","features":["INV-07","MKT-04"],"also":["/inventory/damaged"],"live":false},

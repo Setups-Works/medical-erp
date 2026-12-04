@@ -159,9 +159,9 @@ erDiagram
 - `hsn_tax_change(id, hsn_id, old_rate, new_rate, effective_from, applied_by, impact jsonb)` (GST-15)
 
 ### inventory
-- `batch(id, tenant_id, branch_id, item_id, batch_no, mfg_date, expiry_date, mrp, ptr, purchase_rate, landed_cost, unique(tenant_id, branch_id, item_id, batch_no, expiry_date, mrp))`
-- `inventory_movement(id, tenant_id, branch_id, batch_id, qty_change, movement_type[PURCHASE|SALE|SALES_RETURN|PURCHASE_RETURN|EXPIRY_RETURN|TRANSFER_OUT|TRANSFER_IN|ADJUSTMENT|OPENING|COUNT], source_type, source_id, source_line_id, occurred_at)` — **insert-only**
-- `stock_balance(batch_id PK, tenant_id, branch_id, qty, updated_at)` — derived; updated in the same tx as the movement
+- `batch(id, tenant_id, branch_id, item_id, batch_no, mfg_date, expiry_date, mrp, ptr, purchase_rate, landed_cost, status[ACTIVE|BLOCKED|RECALLED], audit cols, version, unique(tenant_id, branch_id, item_id, batch_no, expiry_date, mrp))` — **built** (V202612031900). `expiry_date` is the last day of the expiry month; `mrp` NOT NULL; CHECKs: expiry >= mfg when both set, prices >= 0 and < 1e10, status list; unique `(id, tenant_id, branch_id)` is the target of the composite FKs below
+- `inventory_movement(id, tenant_id, branch_id, batch_id, qty_change numeric(18,4), movement_type[PURCHASE|SALE|SALES_RETURN|PURCHASE_RETURN|EXPIRY_RETURN|TRANSFER_OUT|TRANSFER_IN|ADJUSTMENT|OPENING|COUNT], source_type, source_id, source_line_id, occurred_at, created_at, created_by)` — **insert-only, built** (V202612031900): a trigger rejects UPDATE, DELETE and TRUNCATE; CHECK `qty_change <> 0`; `source_type` and `source_id` are both set or both null; FK `(batch_id, tenant_id, branch_id)` to `batch`; no `updated_*` / `version` (a correction is a new row)
+- `stock_balance(batch_id PK, tenant_id, branch_id, qty numeric(18,4), audit cols, version)` — derived; updated in the same tx as the movement; **built** (V202612031900), CHECK `qty >= 0`, FK `(batch_id, tenant_id, branch_id)` to `batch`. Nothing writes these tables yet (GRN, sales and adjustments are later tasks); the stock overview and Inventory dashboard read them
 - `stock_transfer`, `stock_adjustment`, `stock_count` (+ lines)
 
 ### purchase / sales / returns (documents)

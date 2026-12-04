@@ -24,6 +24,8 @@ tags:
   name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -2009,10 +2011,13 @@ paths:
       - Customers
   /api/v1/dashboard/inventory:
     get:
-      description: "Tiles STOCK_VALUE, LOW_STOCK, NEAR_EXPIRY, EXPIRED, DEAD_STOCK\
-        \ and PENDING_GRNS. While the stock tables don't exist each tile has status\
-        \ NOT_AVAILABLE, a null value and a reason; value is a decimal string once\
-        \ a tile is real, never a number."
+      description: "Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch\
+        \ counts as text) are AVAILABLE with a value; a tenant with no stock shows\
+        \ 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost,\
+        \ else purchase rate); near expiry uses meno.inventory.near-expiry-days (default\
+        \ 90, to confirm). LOW_STOCK, DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE\
+        \ with a null value and a reason. value is always a decimal string, never\
+        \ a number."
       operationId: getInventoryDashboard
       responses:
         "200":
@@ -5755,6 +5760,197 @@ paths:
       summary: Change some settings
       tags:
       - Settings
+  /api/v1/stock:
+    get:
+      description: "One line per medicine that has a batch, summed over its batches,\
+        \ by name. q searches name and code (2+ characters); branchId limits to one\
+        \ branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals\
+        \ cover the whole filtered set. Quantities and money are decimal text with\
+        \ 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm):\
+        \ each batch is valued at qty x its landed cost (falling back to its purchase\
+        \ rate), so each batch is valued at the cost it came in at (equals FIFO by\
+        \ batch); the weighted-average method (setting inventory.valuation) is not\
+        \ built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days\
+        \ (default 90) of the expiry date, which is the last day of the expiry month;\
+        \ EXPIRED means before today."
+      operationId: listStock
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: ALL
+          enum:
+          - ALL
+          - IN_STOCK
+          - NEAR_EXPIRY
+          - EXPIRED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: One page of stock lines and the totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock per medicine (page envelope with totals)
+      tags:
+      - Stock
+  /api/v1/stock/items/{itemId}/batches:
+    get:
+      description: "Batches with stock, earliest expiry first. includeEmpty=true also\
+        \ lists batches with nothing on hand. value = qty x landed cost (else purchase\
+        \ rate), null when neither is known (valuation rule unconfirmed). expiryState\
+        \ is EXPIRED, NEAR_EXPIRY or OK; daysToExpiry is negative once expired."
+      operationId: listBatches
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeEmpty
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatches"
+          description: The medicine and its batches
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatches"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockBatches"
+          description: "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine),\
+            \ INVENTORY_BRANCH_NOT_FOUND"
+      summary: Batch-wise stock of one medicine
+      tags:
+      - Stock
+  /api/v1/stock/items/{itemId}/movements:
+    get:
+      description: "Ledger rows of all its batches, latest first. qtyChange is signed\
+        \ decimal text (negative = stock out)."
+      operationId: listMovements
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementPage"
+          description: The medicine and one page of movements
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementPage"
+          description: "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine),\
+            \ INVENTORY_BRANCH_NOT_FOUND"
+      summary: Movement history of one medicine (page envelope)
+      tags:
+      - Stock
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -10301,6 +10497,169 @@ components:
         route:
           type: string
         status:
+          type: string
+    StockBatch:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        id:
+          type: string
+          format: uuid
+        landedCost:
+          type: string
+        mfgDate:
+          type: string
+          format: date
+        mrp:
+          type: string
+        ptr:
+          type: string
+        purchaseRate:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
+    StockBatches:
+      type: object
+      properties:
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockBatch"
+        item:
+          $ref: "#/components/schemas/StockItem"
+    StockItem:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    StockLine:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        earliestExpiry:
+          type: string
+          format: date
+        hasExpired:
+          type: boolean
+        hasNearExpiry:
+          type: boolean
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        onHandQty:
+          type: string
+        stockValue:
+          type: string
+    StockMovement:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        movementType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        qtyChange:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+    StockMovementPage:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/StockItem"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMovement"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    StockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/StockTotals"
+    StockTotals:
+      type: object
+      properties:
+        itemCount:
+          type: integer
+          format: int64
+        totalQty:
+          type: string
+        totalValue:
           type: string
     StorageCondition:
       type: object
