@@ -4,6 +4,7 @@
  * now). Mode "missing" uses only the proposed ones.
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
+import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
 import { db, newId, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import {
@@ -1761,6 +1762,257 @@ const supplierPriceHandlers = [
     }),
   ),
 ];
+// ---- purchase invoices (PUR-02 list, read only): no invoice can exist until invoice entry is built, so the default answer is an
+// empty page. E2E only: sessionStorage "meno.mock.purchaseinvoices" = "sample" (three fake invoices, one per status) or "error" (500).
+const SAMPLE_INVOICES = [
+  { id: "00000000-0000-4000-8000-000000000e01", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900003", docDate: "2026-12-02", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-2201", supplierInvoiceDate: "2026-12-01", status: "DRAFT", taxableTotal: "1000.0000", taxTotal: "120.0000", discountTotal: "0.0000", grandTotal: "1120.0000", version: 0 },
+  { id: "00000000-0000-4000-8000-000000000e02", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900002", docDate: "2026-11-25", supplierId: "00000000-0000-4000-8000-000000000a02", supplierName: "Example Pharma Traders", supplierInvoiceNo: "EPT-0457", supplierInvoiceDate: "2026-11-24", status: "POSTED", taxableTotal: "12345.5000", taxTotal: "1481.4600", discountTotal: "100.0000", grandTotal: "13826.9600", version: 1 },
+  { id: "00000000-0000-4000-8000-000000000e03", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PI/26-27/900001", docDate: "2026-11-10", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierInvoiceNo: "SD-2188", supplierInvoiceDate: "2026-11-09", status: "REVERSED", taxableTotal: "250.0000", taxTotal: "30.0000", discountTotal: "0.0000", grandTotal: "280.0000", version: 2 },
+];
+const invoiceFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.purchaseinvoices") ?? "";
+  } catch {
+    return "";
+  }
+};
+const purchaseInvoiceHandlers = [
+  http.get(
+    `${API}/purchase-invoices`,
+    withAuth(({ user, request }) => {
+      if (invoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.invoice.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "POSTED", "REVERSED"].includes(status)) return invalid("PURCHASE_INVOICE_STATUS_INVALID", "Choose Draft, Posted or Reversed.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_INVOICE_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = (invoiceFlag() === "sample" ? SAMPLE_INVOICES : [])
+        .filter((i) => (!status || i.status === status) && (!p.get("supplierId") || i.supplierId === p.get("supplierId")) && (!p.get("branchId") || i.branchId === p.get("branchId")) && (!q || `${i.docNo} ${i.supplierInvoiceNo} ${i.supplierName}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+];
+// ---- purchase orders (PUR-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
+// "meno.mock.purchaseorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Purchase
+// order series), "branches" (the person works at two branches), "conflict" (the next issue / cancel answers 409, stale).
+type MockOrderLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; qty: string; rate: string; amount: string };
+type MockOrder = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; expectedDate?: string; status: "DRAFT" | "ISSUED" | "CANCELLED"; notes?: string; lines: MockOrderLine[]; subtotal: string; issuedAt?: string; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type OrderStore = { orders: MockOrder[]; counter: number; keys: Record<string, string> };
+const ORDER_KEY = "meno.mock-purchase-orders.v1";
+const ORDER_MAX_LINES = 200;
+const ORDER_NOTES_MAX = 500;
+const ORDER_REASON_MAX = 200;
+const ORDER_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const ORDER_RATE = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const orderFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.purchaseorders") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const orderStores = (): Record<string, OrderStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(ORDER_KEY) ?? "{}") as Record<string, OrderStore>;
+  } catch {
+    return {};
+  }
+};
+const orderStore = (t: MockTenant) => orderStores()[t.id] ?? { orders: [], counter: 0, keys: {} };
+const saveOrderStore = (t: MockTenant, store: OrderStore) => sessionStorage.setItem(ORDER_KEY, JSON.stringify({ ...orderStores(), [t.id]: store }));
+const orderBranches = (t: MockTenant) => {
+  const own = teamBranches(t);
+  const base = own.length ? own : [{ id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true }];
+  return orderFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
+};
+const orderYear = (iso: string) => {
+  const y = Number(iso.slice(0, 4));
+  const start = Number(iso.slice(5, 7)) >= FY_START_MONTH ? y : y - 1;
+  return `${String(start).slice(-2)}-${String(start + 1).slice(-2)}`;
+};
+// A stable sample order for layout and demos: answered by GET /purchase-orders/{id} (and issue / cancel) without being in the
+// list, so the empty list and the numbering the other tests expect are unchanged. It joins the store once someone changes it.
+const SAMPLE_ORDER_ID = "00000000-0000-4000-8000-000000000c01";
+const sampleOrder = (): MockOrder => ({
+  id: SAMPLE_ORDER_ID,
+  branchId: "00000000-0000-4000-8000-0000000000b1",
+  branchName: "Main shop",
+  docNo: "HO/26-27/900001",
+  docDate: "2026-11-20",
+  supplierId: "00000000-0000-4000-8000-000000000a01",
+  supplierName: "Sample Distributors",
+  supplierCode: "SUP-001",
+  expectedDate: "2026-11-27",
+  status: "DRAFT",
+  notes: "Sample order for the layout check.",
+  lines: [
+    { lineNo: 1, itemId: "00000000-0000-4000-8000-000000000d01", itemCode: "MED-0001", itemName: "Amoxycillin 500 Capsule", qty: "10.000", rate: "98.5000", amount: "985.0000" },
+    { lineNo: 2, itemId: "00000000-0000-4000-8000-000000000d02", itemCode: "MED-0002", itemName: "Paracetamol 650 Tablet", qty: "20.000", rate: "12.2500", amount: "245.0000" },
+  ],
+  subtotal: "1230.0000",
+  version: 0,
+  createdAt: "2026-11-20T09:30:00.000Z",
+});
+const findOrder = (store: OrderStore, id: string | readonly string[] | undefined) => store.orders.find((x) => x.id === id) ?? (id === SAMPLE_ORDER_ID ? sampleOrder() : undefined);
+const upsertOrder = (store: OrderStore, next: MockOrder): OrderStore => ({ ...store, orders: store.orders.some((x) => x.id === next.id) ? store.orders.map((x) => (x.id === next.id ? next : x)) : [...store.orders, next] });
+const orderSummary = (o: MockOrder) => ({ id: o.id, branchId: o.branchId, branchName: o.branchName, docNo: o.docNo, docDate: o.docDate, supplierId: o.supplierId, supplierName: o.supplierName, expectedDate: o.expectedDate, status: o.status, lineCount: o.lines.length, subtotal: o.subtotal, version: o.version });
+const orderDetail = (o: MockOrder) => ({
+  ...orderSummary(o),
+  supplier: { id: o.supplierId, code: o.supplierCode, name: o.supplierName },
+  lines: o.lines,
+  notes: o.notes,
+  issuedAt: o.issuedAt,
+  cancelledAt: o.cancelledAt,
+  cancelReason: o.cancelReason,
+  createdAt: o.createdAt,
+});
+const orderReply = (o: MockOrder, status = 200) => HttpResponse.json(orderDetail(o), { status, headers: { ETag: `"${o.version}"` } });
+const orderVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+const purchaseOrderHandlers = [
+  http.get(
+    `${API}/purchase-orders/options`,
+    withAuth(({ user, tenant }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: ["DRAFT", "ISSUED", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders`,
+    withAuth(({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "ISSUED", "CANCELLED"].includes(status)) return invalid("PURCHASE_ORDER_STATUS_INVALID", "Choose Draft, Issued or Cancelled.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = orderStore(tenant)
+        .orders.filter((o) => (!status || o.status === status) && (!p.get("supplierId") || o.supplierId === p.get("supplierId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.supplierName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(orderSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const o = findOrder(orderStore(tenant), params.id);
+      return o ? orderReply(o) : problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const key = request.headers.get("Idempotency-Key");
+      const replay = key ? store.orders.find((o) => o.id === store.keys[key]) : undefined;
+      if (replay) return orderReply(replay, 200);
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; rate?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "PURCHASE_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      if (lines.length > ORDER_MAX_LINES) return problem(400, "PURCHASE_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        if (!ORDER_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "PURCHASE_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (!ORDER_RATE.test(l.rate ?? "")) return problem(400, "PURCHASE_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        if (!l.itemId || seen.has(l.itemId)) return problem(422, "PURCHASE_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
+        seen.add(l.itemId);
+      }
+      const branches = orderBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "PURCHASE_ORDER_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "PURCHASE_ORDER_BRANCH_REQUIRED", "Choose the branch this order is for.", { field: "branchId" });
+      const docDate = today();
+      if (b.expectedDate && b.expectedDate < docDate) return problem(400, "PURCHASE_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
+      if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (!supplier.active) return problem(422, "PURCHASE_ORDER_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't order from them.`);
+      const built: MockOrderLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "PURCHASE_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "PURCHASE_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), amount: fixed(d(l.qty ?? "0").times(d(l.rate ?? "0")), 4) });
+      }
+      if (orderFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Purchase order series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const order: MockOrder = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `${branch.code}/${orderYear(docDate)}/${String(counter).padStart(6, "0")}`,
+        docDate,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        expectedDate: b.expectedDate || undefined,
+        status: "DRAFT",
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
+      return orderReply(order, 201);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders/:id/issue`,
+    withAuth(({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = findOrder(store, params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "PURCHASE_ORDER_NOT_DRAFT", `Only a draft order can be issued. This one is ${o.status.toLowerCase()}.`);
+      const next: MockOrder = { ...o, status: "ISSUED", issuedAt: new Date().toISOString(), version: o.version + 1 };
+      saveOrderStore(tenant, upsertOrder(store, next));
+      return orderReply(next);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = findOrder(store, params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status === "CANCELLED") return problem(409, "PURCHASE_ORDER_NOT_CANCELLABLE", "This order is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > ORDER_REASON_MAX) return problem(400, "PURCHASE_ORDER_REASON_INVALID", `Say why you are cancelling, in up to ${ORDER_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockOrder = { ...o, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: o.version + 1 };
+      saveOrderStore(tenant, upsertOrder(store, next));
+      return orderReply(next);
+    }),
+  ),
+];
 const unitHandlers = [
   http.get(
     `${API}/units`,
@@ -2545,6 +2797,235 @@ const bulkHandlers = [
   ),
 ];
 
+// ---- goods received notes (PUR-03): kept in sessionStorage per tenant so a reload keeps them. A note is a record only
+// (no stock, no batch). E2E only: sessionStorage "meno.mock.grn" (comma separated) = "error" (every call answers 500),
+// "noseries" (create answers 409, no Goods received note series), "branches" (the person works at two branches),
+// "conflict" (the next cancel answers 409, stale). Quantities are added as whole thousandths (BigInt), never as JS numbers.
+type MockGrnLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo: string; mfgDate?: string; expiryDate: string; expired: boolean; mrp: string; receivedQty: string; freeQty: string; shortQty: string; excessQty: string; damagedQty: string; notes?: string };
+type MockGrn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; challanNo?: string; challanDate?: string; notes?: string; status: "DRAFT" | "CANCELLED"; lines: MockGrnLine[]; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type GrnStore = { notes: MockGrn[]; counter: number; keys: Record<string, string> };
+const GRN_KEY = "meno.mock-goods-receipts.v1";
+const GRN_MAX_LINES = 200;
+const GRN_NOTES_MAX = 500;
+const GRN_LINE_NOTES_MAX = 200;
+const GRN_CHALLAN_MAX = 40;
+const GRN_BATCH_MAX = 30;
+const GRN_REASON_MAX = 200;
+const GRN_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const GRN_MRP = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const grnFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.grn") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const grnStores = (): Record<string, GrnStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(GRN_KEY) ?? "{}") as Record<string, GrnStore>;
+  } catch {
+    return {};
+  }
+};
+const grnStore = (t: MockTenant) => grnStores()[t.id] ?? { notes: [], counter: 0, keys: {} };
+const saveGrnStore = (t: MockTenant, store: GrnStore) => sessionStorage.setItem(GRN_KEY, JSON.stringify({ ...grnStores(), [t.id]: store }));
+const grnBranches = (t: MockTenant) => {
+  const own = teamBranches(t);
+  const base = own.length ? own : [{ id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true }];
+  return grnFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
+};
+const grnYear = (iso: string) => {
+  const y = Number(iso.slice(0, 4));
+  const start = Number(iso.slice(5, 7)) >= FY_START_MONTH ? y : y - 1;
+  return `${String(start).slice(-2)}-${String(start + 1).slice(-2)}`;
+};
+const grnMilli = (v: string | undefined) => {
+  const t = (v ?? "").trim();
+  if (!GRN_QTY.test(t)) return 0n;
+  const [whole = "0", frac = ""] = t.split(".");
+  return BigInt(whole) * 1000n + BigInt(frac.padEnd(3, "0"));
+};
+const grnQty = (m: bigint) => `${m / 1000n}.${String(m % 1000n).padStart(3, "0")}`;
+const grnMrp = (v: string) => {
+  const [whole = "0", frac = ""] = v.split(".");
+  return `${whole}.${frac.padEnd(4, "0")}`;
+};
+const grnTotal = (n: MockGrn, field: "receivedQty" | "damagedQty") => grnQty(n.lines.reduce((sum, l) => sum + grnMilli(l[field]), 0n));
+const grnSummary = (n: MockGrn) => ({ id: n.id, branchId: n.branchId, branchName: n.branchName, docNo: n.docNo, docDate: n.docDate, supplierId: n.supplierId, supplierName: n.supplierName, challanNo: n.challanNo, status: n.status, lineCount: n.lines.length, receivedQty: grnTotal(n, "receivedQty"), damagedQty: grnTotal(n, "damagedQty"), version: n.version });
+const grnDetail = (n: MockGrn) => ({
+  ...grnSummary(n),
+  supplier: { id: n.supplierId, code: n.supplierCode, name: n.supplierName },
+  challanDate: n.challanDate,
+  notes: n.notes,
+  lines: n.lines,
+  cancelledAt: n.cancelledAt,
+  cancelReason: n.cancelReason,
+  createdAt: n.createdAt,
+});
+const grnReply = (n: MockGrn, status = 200) => HttpResponse.json(grnDetail(n), { status, headers: { ETag: `"${n.version}"` } });
+const grnVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+type GrnLineBody = { itemId?: string; batchNo?: string; mfgDate?: string; expiryDate?: string; mrp?: string; receivedQty?: string; freeQty?: string; shortQty?: string; excessQty?: string; damagedQty?: string; notes?: string };
+const goodsReceiptHandlers = [
+  http.get(
+    `${API}/goods-receipts/options`,
+    withAuth(({ user, tenant }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
+      return HttpResponse.json({ branches: grnBranches(tenant), maxLines: GRN_MAX_LINES, notesMaxLength: GRN_NOTES_MAX, lineNotesMaxLength: GRN_LINE_NOTES_MAX, challanNoMaxLength: GRN_CHALLAN_MAX, batchNoMaxLength: GRN_BATCH_MAX, reasonMaxLength: GRN_REASON_MAX, statuses: ["DRAFT", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/goods-receipts`,
+    withAuth(({ user, tenant, request }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "CANCELLED"].includes(status)) return invalid("PURCHASE_GRN_STATUS_INVALID", "Status must be one of DRAFT, CANCELLED.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_GRN_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = grnStore(tenant)
+        .notes.filter((n) => (!status || n.status === status) && (!p.get("supplierId") || n.supplierId === p.get("supplierId")) && (!p.get("branchId") || n.branchId === p.get("branchId")) && (!q || `${n.docNo} ${n.challanNo ?? ""} ${n.supplierName}`.toLowerCase().includes(q)) && (!from || n.docDate >= from) && (!to || n.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(grnSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/goods-receipts/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.view")) return denied();
+      const n = grnStore(tenant).notes.find((x) => x.id === params.id);
+      return n ? grnReply(n) : problem(404, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/goods-receipts`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
+      const store = grnStore(tenant);
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; challanNo?: string; challanDate?: string; notes?: string; lines?: GrnLineBody[] };
+      const key = request.headers.get("Idempotency-Key");
+      const earlier = key ? store.notes.find((n) => n.id === store.keys[key]) : undefined;
+      if (earlier) {
+        if (earlier.supplierId !== b.supplierId || earlier.lines.length !== (b.lines ?? []).length) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request was already used for a different goods received note.");
+        return grnReply(earlier, 200);
+      }
+      const lines = b.lines ?? [];
+      const docDate = today();
+      if (lines.length === 0) return problem(400, "PURCHASE_GRN_LINES_REQUIRED", "Add at least one medicine to the goods received note.", { field: "lines" });
+      if (lines.length > GRN_MAX_LINES) return problem(400, "PURCHASE_GRN_TOO_MANY_LINES", `A goods received note can have at most ${GRN_MAX_LINES} lines. Split it into two notes.`, { field: "lines" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        const at = `lines[${i}]`;
+        const batch = (l.batchNo ?? "").trim();
+        if (!l.itemId) return problem(400, "PURCHASE_GRN_ITEM_REQUIRED", "Choose the medicine.", { field: `${at}.itemId` });
+        if (!batch || batch.length > GRN_BATCH_MAX) return problem(400, "PURCHASE_GRN_BATCH_INVALID", `Enter the batch number, up to ${GRN_BATCH_MAX} characters.`, { field: `${at}.batchNo` });
+        if (!l.expiryDate) return problem(400, "PURCHASE_GRN_EXPIRY_REQUIRED", "Enter the expiry date.", { field: `${at}.expiryDate` });
+        if (l.mfgDate && l.expiryDate <= l.mfgDate) return problem(400, "PURCHASE_GRN_EXPIRY_BEFORE_MFG", "The expiry date must be after the manufacturing date.", { field: `${at}.expiryDate` });
+        if (l.mfgDate && l.mfgDate > docDate) return problem(400, "PURCHASE_GRN_MFG_IN_FUTURE", "The manufacturing date can't be after today.", { field: `${at}.mfgDate` });
+        if (!GRN_MRP.test(l.mrp ?? "") || !/[1-9]/.test(l.mrp ?? "")) return problem(400, "PURCHASE_GRN_MRP_INVALID", "Enter an MRP above 0 and below 1000000, with up to 4 decimals.", { field: `${at}.mrp` });
+        for (const f of ["receivedQty", "freeQty", "shortQty", "excessQty", "damagedQty"] as const) {
+          const v = (l[f] ?? "").trim();
+          if (v !== "" && !GRN_QTY.test(v)) return problem(400, "PURCHASE_GRN_QTY_INVALID", "Enter a quantity of 0 or more and below 100000, with up to 3 decimals.", { field: `${at}.${f}` });
+        }
+        const received = grnMilli(l.receivedQty);
+        const damaged = grnMilli(l.damagedQty);
+        if (received + grnMilli(l.freeQty) + damaged <= 0n) return problem(422, "PURCHASE_GRN_NOTHING_RECEIVED", "Enter a received, free or damaged quantity above 0 for this medicine.", { field: `${at}.receivedQty` });
+        if (damaged > received) return problem(422, "PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED", "Damaged quantity can't be more than the quantity received.", { field: `${at}.damagedQty` });
+        if (grnMilli(l.shortQty) > 0n && grnMilli(l.excessQty) > 0n) return problem(422, "PURCHASE_GRN_SHORT_AND_EXCESS", "A medicine can be short or excess, not both. Clear one of them.", { field: `${at}.excessQty` });
+        if ((l.notes ?? "").trim().length > GRN_LINE_NOTES_MAX) return problem(400, "PURCHASE_GRN_NOTES_INVALID", `Notes can be up to ${GRN_LINE_NOTES_MAX} characters.`, { field: `${at}.notes` });
+        const dupKey = `${l.itemId}|${batch.toLowerCase()}|${l.expiryDate}`;
+        if (seen.has(dupKey)) return problem(422, "PURCHASE_GRN_DUPLICATE_BATCH", "This medicine with the same batch and expiry is already on the note. Add its quantities to that line instead.", { field: `${at}.batchNo` });
+        seen.add(dupKey);
+      }
+      if ((b.challanNo ?? "").trim().length > GRN_CHALLAN_MAX) return problem(400, "PURCHASE_GRN_CHALLAN_NO_INVALID", `The challan / bill number can be up to ${GRN_CHALLAN_MAX} characters.`, { field: "challanNo" });
+      if ((b.notes ?? "").trim().length > GRN_NOTES_MAX) return problem(400, "PURCHASE_GRN_NOTES_INVALID", `Notes can be up to ${GRN_NOTES_MAX} characters.`, { field: "notes" });
+      if (b.challanDate && b.challanDate > docDate) return problem(400, "PURCHASE_GRN_CHALLAN_DATE_INVALID", "The challan date can't be after today.", { field: "challanDate" });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (!supplier.active) return problem(422, "PURCHASE_GRN_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't receive goods from them.`);
+      const branches = grnBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "PURCHASE_GRN_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "PURCHASE_GRN_BRANCH_REQUIRED", "Choose the branch the goods arrived at.", { field: "branchId" });
+      const built: MockGrnLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "PURCHASE_GRN_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "PURCHASE_GRN_ITEM_INACTIVE", `${item.name} is not active, so it can't be received.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be received.`, { field });
+        built.push({
+          lineNo: i + 1,
+          itemId: item.id,
+          itemCode: item.code,
+          itemName: item.name,
+          batchNo: (l.batchNo ?? "").trim(),
+          mfgDate: l.mfgDate || undefined,
+          expiryDate: l.expiryDate ?? "",
+          expired: (l.expiryDate ?? "") < docDate,
+          mrp: grnMrp(l.mrp ?? "0"),
+          receivedQty: grnQty(grnMilli(l.receivedQty)),
+          freeQty: grnQty(grnMilli(l.freeQty)),
+          shortQty: grnQty(grnMilli(l.shortQty)),
+          excessQty: grnQty(grnMilli(l.excessQty)),
+          damagedQty: grnQty(grnMilli(l.damagedQty)),
+          notes: (l.notes ?? "").trim() || undefined,
+        });
+      }
+      if (grnFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Goods received note series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const note: MockGrn = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `${branch.code}/${grnYear(docDate)}/${String(counter).padStart(6, "0")}`,
+        docDate,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        challanNo: (b.challanNo ?? "").trim() || undefined,
+        challanDate: b.challanDate || undefined,
+        notes: (b.notes ?? "").trim() || undefined,
+        status: "DRAFT",
+        lines: built,
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveGrnStore(tenant, { notes: [...store.notes, note], counter, keys: key ? { ...store.keys, [key]: note.id } : store.keys });
+      return grnReply(note, 201);
+    }),
+  ),
+  http.post(
+    `${API}/goods-receipts/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
+      const store = grnStore(tenant);
+      const n = store.notes.find((x) => x.id === params.id);
+      if (!n) return problem(404, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist.");
+      const v = grnVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (grnFlag("conflict") || v !== n.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (n.status !== "DRAFT") return problem(409, "PURCHASE_GRN_NOT_CANCELLABLE", "This goods received note is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > GRN_REASON_MAX) return problem(400, "PURCHASE_GRN_REASON_INVALID", `Say why you are cancelling, in up to ${GRN_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockGrn = { ...n, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: n.version + 1 };
+      saveGrnStore(tenant, { ...store, notes: store.notes.map((x) => (x.id === n.id ? next : x)) });
+      return grnReply(next);
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   // ---------------------------------------------------------------- auth
@@ -2886,11 +3367,14 @@ export const builtHandlers = [
   ...supplierHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,
+  ...purchaseOrderHandlers,
+  ...purchaseInvoiceHandlers,
   ...customerHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
+  ...goodsReceiptHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))
