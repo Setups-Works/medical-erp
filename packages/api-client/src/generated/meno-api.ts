@@ -2265,6 +2265,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch-wise stock over all medicines (page envelope with totals)
+         * @description Batch stock (INV-01): one line per batch with its medicine and branch, earliest expiry first. q searches medicine name, code and batch no (2+ characters); branchId limits to one branch; status is ACTIVE, BLOCKED or RECALLED; view works per batch: ALL (also batches with nothing on hand), IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the whole filtered set. value = qty x landed cost (else purchase rate), null when neither is known (valuation rule unconfirmed). Quantities and money are decimal text with 4 decimals.
+         */
+        get: operations["listAllBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Branches for the stock filters
+         * @description The tenant's branches by name (id, code, name), for the branch filter of the stock screens.
+         */
+        get: operations["listBranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/items/{itemId}/batches": {
         parameters: {
             query?: never;
@@ -2654,6 +2694,51 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BatchStockLine: {
+            batchNo?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: int64 */
+            daysToExpiry?: number;
+            /** Format: date */
+            expiryDate?: string;
+            /** @enum {string} */
+            expiryState?: "EXPIRED" | "NEAR_EXPIRY" | "OK";
+            /** Format: uuid */
+            id?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            landedCost?: string;
+            /** Format: date */
+            mfgDate?: string;
+            mrp?: string;
+            ptr?: string;
+            purchaseRate?: string;
+            qty?: string;
+            status?: string;
+            value?: string;
+        };
+        BatchStockPage: {
+            items?: components["schemas"]["BatchStockLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["BatchStockTotals"];
+        };
+        BatchStockTotals: {
+            /** Format: int64 */
+            batchCount?: number;
+            totalQty?: string;
+            totalValue?: string;
         };
         Books: {
             /** Format: date */
@@ -4436,6 +4521,12 @@ export interface components {
         StockBatches: {
             batches?: components["schemas"]["StockBatch"][];
             item?: components["schemas"]["StockItem"];
+        };
+        StockBranch: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         StockItem: {
             code?: string;
@@ -10775,6 +10866,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPage"];
+                };
+            };
+        };
+    };
+    listAllBatches: {
+        parameters: {
+            query?: {
+                q?: string;
+                branchId?: string;
+                view?: "ALL" | "IN_STOCK" | "NEAR_EXPIRY" | "EXPIRED";
+                status?: "ACTIVE" | "BLOCKED" | "RECALLED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of batches and the totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchStockPage"];
+                };
+            };
+            /** @description INVENTORY_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchStockPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchStockPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchStockPage"];
+                };
+            };
+        };
+    };
+    listBranches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBranch"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockBranch"][];
                 };
             };
         };

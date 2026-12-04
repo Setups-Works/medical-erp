@@ -89,6 +89,8 @@ export const keys = {
     stock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "stock", filter, page] as const,
     batches: (itemId: string) => ["inventory", "stock", "batches", itemId] as const,
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
+    batchStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "batch-stock", filter, page] as const,
+    branches: ["inventory", "stock", "branches"] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
