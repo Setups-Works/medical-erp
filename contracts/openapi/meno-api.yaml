@@ -44,6 +44,12 @@ tags:
   name: Tax rates
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "A record of what arrived from a supplier: per medicine the batch,\
+    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
+    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
+    \ 4."
+  name: Goods received notes
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
@@ -799,6 +805,7 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - SUPPLIER_PRICE
+          - GOODS_RECEIPT
           - PURCHASE_ORDER
       - in: query
         name: entityId
@@ -1125,7 +1132,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -1445,7 +1452,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_1
+      operationId: list_2
       parameters:
       - in: query
         name: status
@@ -1494,7 +1501,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_1
+      operationId: create_2
       requestBody:
         content:
           application/json:
@@ -1582,7 +1589,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -2131,6 +2138,292 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/goods-receipts:
+    get:
+      description: "Notes of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
+        \ supplier challan / bill number or supplier name, 2+ characters), from /\
+        \ to (receipt date, inclusive). Needs purchase.grn.view."
+      operationId: list_1
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptPage"
+          description: One page of notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptPage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, PURCHASE_GRN_STATUS_INVALID, PURCHASE_GRN_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Goods received notes (page envelope)
+      tags:
+      - Goods received notes
+    post:
+      description: "Needs purchase.grn.manage. Takes the next number of the branch's\
+        \ Goods received note series for the financial year of today, in the same\
+        \ transaction. The receipt date is today. branchId may be left out when the\
+        \ person works at one branch only. Per line: batchNo (1 to 30 characters),\
+        \ expiryDate (after mfgDate when given), mrp (above 0), receivedQty (0 or\
+        \ more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something\
+        \ must have arrived (received + free + damaged above 0), damaged is at most\
+        \ received, and a line is short or excess, not both. Nothing is added to stock.\
+        \ Send an Idempotency-Key (UUID): repeating the request with the same key\
+        \ returns the same note (200) instead of a second one."
+      operationId: create_1
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "Field errors, PURCHASE_GRN_LINES_REQUIRED, PURCHASE_GRN_TOO_MANY_LINES,\
+            \ PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, PURCHASE_GRN_BATCH_INVALID,\
+            \ PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, PURCHASE_GRN_MFG_IN_FUTURE,\
+            \ PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID,\
+            \ PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Goods received note series\
+            \ for the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE,\
+            \ CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED,\
+            \ PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS,\
+            \ PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a goods received note (as a draft)
+      tags:
+      - Goods received notes
+  /api/v1/goods-receipts/options:
+    get:
+      description: "The branches the signed-in person may receive goods at, the limits\
+        \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
+      operationId: options_2
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the receive screen needs
+      tags:
+      - Goods received notes
+  /api/v1/goods-receipts/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to cancel. Each line
+        says whether its batch was already expired on the receipt date (expired).
+        Needs purchase.grn.view.
+      operationId: get_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: The note
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: PURCHASE_GRN_NOT_FOUND (also another tenant's note)
+      summary: One goods received note with its lines
+      tags:
+      - Goods received notes
+  /api/v1/goods-receipts/{id}/cancel:
+    post:
+      description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
+        = the version. The note stays on record and can't be changed again. Needs
+        purchase.grn.manage.
+      operationId: cancel_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "PURCHASE_GRN_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: PURCHASE_GRN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_GRN_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel a goods received note
+      tags:
+      - Goods received notes
   /api/v1/gst/registrations:
     get:
       description: "The primary company first. Each has its GSTIN (empty when not\
@@ -4455,7 +4748,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: status
@@ -7133,6 +7426,281 @@ components:
           format: date
       required:
       - goLiveDate
+    GoodsReceiptCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    GoodsReceiptCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        challanDate:
+          type: string
+          format: date
+          description: Not after today
+        challanNo:
+          type: string
+          description: The supplier's delivery challan or bill number
+          maxLength: 40
+          minLength: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - supplierId
+    GoodsReceiptDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        challanDate:
+          type: string
+          format: date
+        challanNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        damagedQty:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptLine"
+        notes:
+          type: string
+        receivedQty:
+          type: string
+        status:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/GoodsReceiptSupplier"
+        version:
+          type: integer
+          format: int64
+    GoodsReceiptLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        damagedQty:
+          type: string
+        excessQty:
+          type: string
+        expired:
+          type: boolean
+        expiryDate:
+          type: string
+          format: date
+        freeQty:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mfgDate:
+          type: string
+          format: date
+        mrp:
+          type: string
+        notes:
+          type: string
+        receivedQty:
+          type: string
+        shortQty:
+          type: string
+    GoodsReceiptLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 30
+          minLength: 1
+        damagedQty:
+          type: string
+          description: "Damaged pieces, part of receivedQty (at most receivedQty);\
+            \ 0 when left out"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        excessQty:
+          type: string
+          description: Quantity sent over what was agreed; 0 when left out; not together
+            with shortQty
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        expiryDate:
+          type: string
+          format: date
+          description: After mfgDate when that is given; a past date is recorded and
+            flagged expired
+        freeQty:
+          type: string
+          description: Free goods from the supplier; 0 when left out
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        mfgDate:
+          type: string
+          format: date
+          description: Not after today
+        mrp:
+          type: string
+          description: "Printed MRP, above 0, decimal text, e.g. \"125.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        receivedQty:
+          type: string
+          description: "Decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        shortQty:
+          type: string
+          description: Quantity the supplier did not send; 0 when left out; not together
+            with excessQty
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+      required:
+      - batchNo
+      - expiryDate
+      - itemId
+      - mrp
+      - receivedQty
+    GoodsReceiptOptions:
+      type: object
+      properties:
+        batchNoMaxLength:
+          type: integer
+          format: int32
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchOption"
+        challanNoMaxLength:
+          type: integer
+          format: int32
+        lineNotesMaxLength:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+    GoodsReceiptPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    GoodsReceiptSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        challanNo:
+          type: string
+        damagedQty:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        receivedQty:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    GoodsReceiptSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     GstRegistration:
       type: object
       properties:

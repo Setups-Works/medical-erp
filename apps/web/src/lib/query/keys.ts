@@ -141,4 +141,12 @@ export const keys = {
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
   },
+
+  // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu
+  goodsReceipts: {
+    all: ["goods-receipts"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["goods-receipts", "list", filter, page] as const,
+    one: (id: string) => ["goods-receipts", "one", id] as const,
+    options: ["goods-receipts", "options"] as const,
+  },
 };
