@@ -1,10 +1,14 @@
 package com.setupsworks.meno.modules.inventory.web;
 
+import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
 import com.setupsworks.meno.modules.inventory.domain.StockView;
 import com.setupsworks.meno.modules.inventory.service.StockService;
+import com.setupsworks.meno.modules.inventory.service.StockService.BatchStockPage;
 import com.setupsworks.meno.modules.inventory.service.StockService.StockBatches;
+import com.setupsworks.meno.modules.inventory.service.StockService.StockBranch;
 import com.setupsworks.meno.modules.inventory.service.StockService.StockMovementPage;
 import com.setupsworks.meno.modules.inventory.service.StockService.StockPage;
 
@@ -56,6 +60,35 @@ class StockController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.list(q, branchId, view, page, size);
+    }
+
+    @Operation(summary = "Batch-wise stock over all medicines (page envelope with totals)",
+            description = "Batch stock (INV-01): one line per batch with its medicine and branch, earliest expiry "
+                    + "first. q searches medicine name, code and batch no (2+ characters); branchId limits to one "
+                    + "branch; status is ACTIVE, BLOCKED or RECALLED; view works per batch: ALL (also batches with "
+                    + "nothing on hand), IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the whole "
+                    + "filtered set. value = qty x landed cost (else purchase rate), null when neither is known "
+                    + "(valuation rule unconfirmed). Quantities and money are decimal text with 4 decimals.")
+    @ApiResponse(responseCode = "200", description = "One page of batches and the totals")
+    @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @GetMapping("/batches")
+    BatchStockPage listAllBatches(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "ALL") StockView view,
+            @RequestParam(required = false) BatchStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.batchList(q, branchId, view, status, page, size);
+    }
+
+    @Operation(summary = "Branches for the stock filters",
+            description = "The tenant's branches by name (id, code, name), for the branch filter of the stock screens.")
+    @ApiResponse(responseCode = "200", description = "The branches")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/branches")
+    List<StockBranch> listBranches() {
+        return service.branches();
     }
 
     @Operation(summary = "Batch-wise stock of one medicine",

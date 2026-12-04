@@ -1509,7 +1509,11 @@ const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // ---- stock (RPT-04, INV-10) and the inventory dashboard (DSH-04): clearly synthetic medicines and batches. Dates are
 // relative to today so the expiry states stay right. NEAR_EXPIRY_DAYS stands in for the tenant's near-expiry window.
 const NEAR_EXPIRY_DAYS = 90;
-type MockBatch = { id: string; batchNo: string; expiryInDays: number; qty: number; landedCost?: number; mrp: number; status?: string };
+type MockBatch = { id: string; batchNo: string; expiryInDays: number; qty: number; landedCost?: number; mrp: number; status?: string; second?: boolean };
+const MOCK_STOCK_BRANCHES = [
+  { id: "00000000-0000-4000-8000-00000000bb01", code: "MAIN", name: "Main shop" },
+  { id: "00000000-0000-4000-8000-00000000bb02", code: "SEC", name: "Second shop" },
+];
 type MockStockItem = { id: string; code: string; name: string; batches: MockBatch[] };
 const stockId = (n: number) => `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`;
 const MOCK_STOCK_ITEMS: MockStockItem[] = [
@@ -1520,8 +1524,8 @@ const MOCK_STOCK_ITEMS: MockStockItem[] = [
     { id: stockId(104), batchNo: "PCM-Z9", expiryInDays: 200, qty: 0, landedCost: 1.3, mrp: 2.5 },
   ] },
   { id: stockId(2), code: "MED-002", name: "Amoxicillin 250 mg Capsule", batches: [{ id: stockId(201), batchNo: "AMX-01", expiryInDays: 300, qty: 60, mrp: 8 }] },
-  { id: stockId(3), code: "MED-003", name: "Cetirizine 10 mg Tablet", batches: [{ id: stockId(301), batchNo: "CET-77", expiryInDays: -30, qty: 30, landedCost: 0.9, mrp: 1.8 }] },
-  { id: stockId(4), code: "MED-004", name: "Sample Cough Syrup 100 ml", batches: [{ id: stockId(401), batchNo: "CSY-12", expiryInDays: 60, qty: 12.5, landedCost: 42.25, mrp: 65 }] },
+  { id: stockId(3), code: "MED-003", name: "Cetirizine 10 mg Tablet", batches: [{ id: stockId(301), batchNo: "CET-77", expiryInDays: -30, qty: 30, landedCost: 0.9, mrp: 1.8, second: true }] },
+  { id: stockId(4), code: "MED-004", name: "Sample Cough Syrup 100 ml", batches: [{ id: stockId(401), batchNo: "CSY-12", expiryInDays: 60, qty: 12.5, landedCost: 42.25, mrp: 65, status: "BLOCKED" }] },
   { id: stockId(5), code: "MED-005", name: "Demo Vitamin D3 Capsule", batches: [{ id: stockId(501), batchNo: "VTD-05", expiryInDays: 500, qty: 200, landedCost: 6, mrp: 9.5 }] },
 ];
 /** E2E only: sessionStorage "meno.mock.stock" = "empty" (nothing received yet), "many" (60 medicines, to test paging) or "error". */
@@ -1547,8 +1551,9 @@ const stockDay = (days: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const expiryStateOf = (days: number) => (days < 0 ? "EXPIRED" : days <= NEAR_EXPIRY_DAYS ? "NEAR_EXPIRY" : "OK");
+const branchOf = (b: MockBatch) => MOCK_STOCK_BRANCHES[b.second ? 1 : 0] ?? { id: "", name: "" };
 const batchView = (b: MockBatch) => ({
-  id: b.id, branchId: "00000000-0000-4000-8000-00000000bb01", branchName: "Main shop", batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), mrp: money(b.mrp), ptr: money(b.mrp * 0.8), purchaseRate: b.landedCost === undefined ? undefined : money(b.landedCost),
+  id: b.id, branchId: branchOf(b).id, branchName: branchOf(b).name, batchNo: b.batchNo, mfgDate: b.batchNo === "PCM-A1" ? stockDay(-60) : undefined, expiryDate: stockDay(b.expiryInDays), mrp: money(b.mrp), ptr: money(b.mrp * 0.8), purchaseRate: b.landedCost === undefined ? undefined : money(b.landedCost),
   landedCost: b.landedCost === undefined ? undefined : money(b.landedCost), qty: b.qty.toFixed(4), value: b.landedCost === undefined ? undefined : money(b.landedCost * b.qty), status: b.status ?? "ACTIVE", daysToExpiry: b.expiryInDays, expiryState: expiryStateOf(b.expiryInDays),
 });
 const stockLine = (i: MockStockItem) => {
@@ -1593,6 +1598,35 @@ const stockHandlers = [
       const totals = { itemCount: all.length, totalQty: all.reduce((n, l) => n + Number(l.onHandQty), 0).toFixed(4), totalValue: money(all.reduce((n, l) => n + Number(l.stockValue ?? 0), 0)) };
       return HttpResponse.json({ ...pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
     }),
+  ),
+  http.get(
+    `${API}/stock/batches`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const view = p.get("view") ?? "ALL";
+      const branchId = p.get("branchId");
+      if (branchId && !MOCK_STOCK_BRANCHES.some((b) => b.id === branchId)) return problem(404, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const status = p.get("status");
+      const all = stockItems()
+        .flatMap((i) => i.batches.map((b) => ({ i, b })))
+        .filter(({ i, b }) => {
+          const state = expiryStateOf(b.expiryInDays);
+          const inView = view === "ALL" || (b.qty > 0 && (view === "IN_STOCK" || state === view));
+          return inView && (!branchId || branchOf(b).id === branchId) && (!status || (b.status ?? "ACTIVE") === status) && (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q));
+        })
+        .sort((x, y) => x.b.expiryInDays - y.b.expiryInDays || x.i.name.localeCompare(y.i.name))
+        .map(({ i, b }) => ({ ...batchView(b), itemId: i.id, itemCode: i.code, itemName: i.name }));
+      const totals = { batchCount: all.length, totalQty: money(all.reduce((n, l) => n + Number(l.qty), 0)), totalValue: money(all.reduce((n, l) => n + Number(l.value ?? 0), 0)) };
+      return HttpResponse.json({ ...pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+    }),
+  ),
+  http.get(
+    `${API}/stock/branches`,
+    withAuth(({ user }) => (permissionsOf(user).includes("inventory.stock.view") ? HttpResponse.json(MOCK_STOCK_BRANCHES) : denied())),
   ),
   http.get(
     `${API}/stock/items/:itemId/batches`,

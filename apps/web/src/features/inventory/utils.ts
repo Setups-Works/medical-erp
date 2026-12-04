@@ -1,7 +1,7 @@
 import type { InventoryTile, StockLine } from "@meno/api-client";
 import { formatCount, formatMoney, type Tint } from "@meno/ui";
 import { MIN_SEARCH } from "@/features/catalog/utils";
-import type { StockView } from "./queries";
+import type { BatchStatus, StockView } from "./queries";
 
 /** Tile order and titles. Tiles the server doesn't send are not drawn; keys we don't know are shown after these, titled from the key. */
 export const TILE_TITLES: Record<string, string> = {
@@ -136,6 +136,31 @@ export function sourceLabel(type: string | null | undefined): string {
 }
 
 const BATCH_STATUS_WORDS: Record<string, string> = { ACTIVE: "Active", BLOCKED: "Blocked", RECALLED: "Recalled" };
+
+/** The status filter: any status, or one of the closed list of batch statuses (DATA_MODEL.md, ck_batch_status). */
+export const ANY = "ANY";
+export const BATCH_STATUS_FILTER_OPTIONS = [
+  { value: ANY, label: "Any status" },
+  ...Object.entries(BATCH_STATUS_WORDS).map(([value, label]) => ({ value, label })),
+];
+
+/** A status filter value as the API takes it; "ANY" or anything unknown means no filter. */
+export function parseBatchStatus(raw: string | null | undefined): BatchStatus | undefined {
+  return raw === "ACTIVE" || raw === "BLOCKED" || raw === "RECALLED" ? raw : undefined;
+}
+
+/** A blocked or recalled batch is flagged; an active one needs no badge. */
+export function batchStatusBadge(status: string | null | undefined): ExpiryTone {
+  if (!status || status === "ACTIVE") return null;
+  return { label: batchStatusLabel(status), tint: status === "RECALLED" ? "red" : "amber" };
+}
+
+/** The cost a batch is valued at, with where it came from: landed cost, else purchase rate, else none recorded. */
+export function batchCost(batch: { landedCost?: string | null; purchaseRate?: string | null }): { amount: string; basis: string } | null {
+  if (batch.landedCost?.trim()) return { amount: formatMoney(batch.landedCost), basis: "Landed cost" };
+  if (batch.purchaseRate?.trim()) return { amount: formatMoney(batch.purchaseRate), basis: "Purchase rate" };
+  return null;
+}
 
 /** A batch's status in words. */
 export function batchStatusLabel(status: string | null | undefined): string {
