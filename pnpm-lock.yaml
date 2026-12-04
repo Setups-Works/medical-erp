@@ -221,6 +221,9 @@ importers:
       '@meno/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@meno/billing-engine':
+        specifier: workspace:*
+        version: link:../../packages/billing-engine
       '@meno/ui':
         specifier: workspace:*
         version: link:../../packages/ui

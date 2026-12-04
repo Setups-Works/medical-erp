@@ -10,3 +10,4 @@ export * from "./numbering";
 export * from "./taxation";
 export * from "./settings";
 export * from "./purchase";
+export * from "./goodsReceipt";

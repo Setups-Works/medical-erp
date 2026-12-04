@@ -30,6 +30,36 @@ public interface PurchaseHistory {
 
     long countItems(UUID tenantId, UUID supplierId, LocalDate from, LocalDate to);
 
+    /**
+     * Tenant-wide register (all suppliers, all branches) for the Purchase history report. Every filter is optional.
+     * {@code status} null = POSTED and REVERSED; {@code q} (already trimmed, 2+ letters) matches the document number,
+     * the supplier's invoice number or the supplier name. Item-wise ignores {@code status} and {@code q}.
+     */
+    record RegisterFilter(UUID supplierId, UUID branchId, LocalDate from, LocalDate to, String status, String q) {
+    }
+
+    /** Posted invoices matching the filter; reversed are never counted (so a REVERSED filter sums to zero). */
+    Totals registerTotals(UUID tenantId, RegisterFilter filter);
+
+    long registerCount(UUID tenantId, RegisterFilter filter);
+
+    /** Newest invoice date first. */
+    List<RegisterRow> register(UUID tenantId, RegisterFilter filter, int offset, int limit);
+
+    /** Item-wise across suppliers, posted invoices only, biggest taxable amount first. */
+    List<ItemTotalRow> itemTotals(UUID tenantId, RegisterFilter filter, int offset, int limit);
+
+    long itemTotalsCount(UUID tenantId, RegisterFilter filter);
+
+    record RegisterRow(UUID id, String docNo, LocalDate docDate, UUID supplierId, String supplierName,
+            String supplierInvoiceNo, LocalDate supplierInvoiceDate, String status, String branchName, int lineCount,
+            BigDecimal taxable, BigDecimal tax, BigDecimal discount, BigDecimal grandTotal) {
+    }
+
+    record ItemTotalRow(UUID itemId, String itemCode, String itemName, BigDecimal qty, BigDecimal freeQty,
+            long invoiceCount, BigDecimal taxable) {
+    }
+
     record Totals(long invoiceCount, BigDecimal taxable, BigDecimal tax, BigDecimal discount, BigDecimal grandTotal) {
     }
 
