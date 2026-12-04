@@ -139,6 +139,9 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
 // so this block stays apart from the other purchase permissions.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view"];
 
+// free-quantity schemes (PRC-04, V202612041600): the owner only, as in the migration.
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "pricing.scheme.manage", "pricing.scheme.view"];
+
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
   { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
@@ -160,6 +163,7 @@ export const PERMISSION_MODULES = [
   { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
+  { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
   {
     code: "catalog",
