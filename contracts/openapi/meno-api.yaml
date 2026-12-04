@@ -96,6 +96,8 @@ tags:
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "Purchases across all suppliers, by invoice and by item."
+  name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
   name: Units
 - description: Brand names with the company that makes and the company that sells
@@ -5220,12 +5222,164 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/reports/purchase:
+    get:
+      description: "Newest invoice date first. from / to are inclusive dates on the\
+        \ invoice date. status (POSTED or REVERSED) is omitted for both; drafts never\
+        \ show. q (2+ letters) matches the document number, the supplier's invoice\
+        \ number or the supplier name. totals cover the whole filtered set (not only\
+        \ the page) and count posted invoices only."
+      operationId: invoices
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportInvoicePage"
+          description: The totals and one page of invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportInvoicePage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_STATUS_INVALID, REPORTING_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase invoices of all suppliers (page envelope + totals)
+      tags:
+      - Purchase history
+  /api/v1/reports/purchase/items:
+    get:
+      description: "Posted invoices only (reversed are excluded), biggest taxable\
+        \ amount first, then name. amount is the sum of the lines' taxable values."
+      operationId: items_1
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportItemPage"
+          description: One page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportItemPage"
+          description: "REPORTING_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What was bought, medicine by medicine (page envelope)"
+      tags:
+      - Purchase history
   /api/v1/reports/purchase/suppliers/{supplierId}/invoices:
     get:
       description: Newest invoice date first. from / to are inclusive dates on the
         invoice date. status (POSTED or REVERSED) is omitted for both; drafts never
         show. summary counts posted invoices in the date range only.
-      operationId: invoices
+      operationId: invoices_1
       parameters:
       - in: path
         name: supplierId
@@ -9382,6 +9536,115 @@ components:
       - itemId
       - qty
       - rate
+    PurchaseReportInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReportInvoiceRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/PurchaseReportTotals"
+    PurchaseReportInvoiceRow:
+      type: object
+      properties:
+        branchName:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    PurchaseReportItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReportItemRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchaseReportItemRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        freeQty:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+    PurchaseReportTotals:
+      type: object
+      properties:
+        discount:
+          type: string
+        grandTotal:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        tax:
+          type: string
+        taxable:
+          type: string
     PurchaseSummary:
       type: object
       properties:
