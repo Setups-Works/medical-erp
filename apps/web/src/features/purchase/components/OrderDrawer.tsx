@@ -1,13 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
 import type { PurchaseOrderDetail } from "@meno/api-client";
 import { problemMessage } from "@/lib/problem";
 import { useOrder } from "../queries";
-import { canCancel, canIssue, orderStatus } from "../utils";
+import { canCancel, canIssue, orderHref, orderStatus } from "../utils";
 
 /**
- * Read-only look at one order in the side drawer (no route: the full order page, PUR-13, is a different page): who and
+ * Read-only look at one order in the side drawer (the full order page, PUR-13, is linked from here): who and
  * where, the dates, the notes, every line with its amount and the subtotal, and, for people who can manage orders, Issue
  * and Cancel. Fetched only while open.
  */
@@ -34,6 +35,11 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
         <div className="flex flex-col gap-5" data-testid="po-drawer">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tint={status.tint}>{status.label}</Badge>
+            {o.id && (
+              <Link href={orderHref(o.id)} className="text-[13px] text-ink underline" data-testid="po-drawer-page-link">
+                Open the full page
+              </Link>
+            )}
             {canManage && (canIssue(o.status) || canCancel(o.status)) && (
               <span className="ml-auto flex gap-2">
                 {canIssue(o.status) && (

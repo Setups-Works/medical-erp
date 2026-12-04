@@ -33,6 +33,12 @@
   10. Viewing and managing are separate permissions but the default roles get both.
 - NOT built: editing a draft (lines or header), email / WhatsApp / print of the PO (PUR-01 second half), reorder suggestions and the short book (PUR-11, MKT-01), receiving against an order and tracking (PUR-13 / `/purchase/orders/[id]`), merge (PUR-19), approval or limits, a per-tenant "default PO series", a database trigger forbidding edits of a cancelled order (the service never does; add when edit-draft arrives), a CHECK that `subtotal` equals the sum of its lines (the service computes it in the same transaction).
 
+## Built so far (04-12-2026, Purchase invoices list, PUR-02, Hub BE #1108)
+- `GET /api/v1/purchase-invoices` (`PurchaseInvoiceController` -> `PurchaseInvoiceService` -> `PurchaseInvoiceStore` JDBC; status in `domain.PurchaseInvoiceStatus`), permission `purchase.invoice.view` (V202612031700: OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, ACCOUNTANT, as PAGES.md says OW BM IM AC; no schema change). Page envelope, newest first (`doc_date` desc, then id desc); filters `status` (DRAFT / POSTED / REVERSED, any case), `supplierId`, `branchId`, `q` (our document number, the supplier's invoice number or the supplier name, 2+ letters), `from` / `to` on `doc_date` (inclusive). Items: `id, branchId, branchName, docNo, docDate, supplierId, supplierName, supplierInvoiceNo, supplierInvoiceDate, status, taxableTotal, taxTotal (cgst + sgst + igst + cess), discountTotal, grandTotal` (money as 4-decimal text) and `version`. No totals block. A supplier or branch id of another tenant is just a filter that matches nothing.
+- Codes: PURCHASE_SEARCH_TOO_SHORT, PURCHASE_INVOICE_STATUS_INVALID (field `status`), PURCHASE_INVOICE_DATE_RANGE_INVALID (all 400), COMMON_PERMISSION_DENIED (403). Read only, so no audit.
+- **No invoice can exist until invoice entry lands, so the list is empty in practice** (only tests insert rows). NOT built: the entry form (PUR-02), invoice details (`GET /{id}`), post / reverse, import (PUR-04), batch and expiry handling, stock movements, duplicate supplier-invoice check on entry, a totals block.
+- Rules I set myself (mine, Prakalya to confirm): drafts ARE listed on this page (the supplier register hides them) and reversed invoices are listed with their status; invoices of every branch of the tenant show (no user-branch scoping of reads yet, as for purchase orders); the search also matches the supplier's invoice number.
+
 ## Purpose
 Purchase orders, purchase invoices, GRN, CSV import, posting and reversal.
 

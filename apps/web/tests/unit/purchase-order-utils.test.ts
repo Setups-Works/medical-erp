@@ -44,3 +44,21 @@ describe("purchase order utils", () => {
     expect(isNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING"))).toBe(true);
   });
 });
+
+describe("purchase order page helpers", () => {
+  it("builds the order page link with the id in the query", async () => {
+    const { orderHref } = await import("@/features/purchase/utils");
+    expect(orderHref("abc-1")).toBe("/purchase/orders/detail/?id=abc-1");
+  });
+
+  it("orders the timeline and leaves out steps with no time", async () => {
+    const { orderTimeline, formatStamp } = await import("@/features/purchase/utils");
+    expect(orderTimeline({ createdAt: "2026-12-01T10:00:00Z" }).map((s) => s.key)).toEqual(["created"]);
+    expect(orderTimeline({ createdAt: "a", issuedAt: "b", cancelledAt: "c" }).map((s) => s.key)).toEqual(["created", "issued", "cancelled"]);
+    expect(orderTimeline({ createdAt: "a", cancelledAt: "c" }).map((s) => s.key)).toEqual(["created", "cancelled"]);
+    expect(orderTimeline({})).toEqual([]);
+    expect(formatStamp(undefined)).toBe("");
+    expect(formatStamp("not a date")).toBe("");
+    expect(formatStamp("2026-12-04T09:05:00Z")).toMatch(/^04 Dec 2026, \d\d:\d\d$/);
+  });
+});

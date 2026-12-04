@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import type { PurchaseOrderSummary } from "@meno/api-client";
 import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { canCancel, canIssue, orderStatus } from "../utils";
+import { canCancel, canIssue, orderHref, orderStatus } from "../utils";
 
 type Props = {
   rows: PurchaseOrderSummary[];
@@ -37,10 +38,18 @@ export function OrdersList({ rows, loading, filtered, showBranch, canManage, onO
       </span>
     ) : null;
 
+  // The number opens the quick drawer; "Page" beside it goes to the full order page (PUR-13).
   const open = (r: PurchaseOrderSummary) => (
-    <Button variant="link" onClick={() => onOpen(r)} className="font-mono text-[13px] font-medium text-ink" data-testid="po-open" aria-label={`Open ${r.docNo}`}>
-      {r.docNo}
-    </Button>
+    <span className="inline-flex items-center gap-1">
+      <Button variant="link" onClick={() => onOpen(r)} className="font-mono text-[13px] font-medium text-ink" data-testid="po-open" aria-label={`Open ${r.docNo}`}>
+        {r.docNo}
+      </Button>
+      {r.id && (
+        <Link href={orderHref(r.id)} className="inline-flex h-6 items-center rounded-ctl px-1.5 text-[12.5px] text-ink-3 underline hover:text-ink pointer-coarse:h-9" aria-label={`Open the page of ${r.docNo}`} data-testid="po-page-link">
+          Page
+        </Link>
+      )}
+    </span>
   );
   const badge = (r: PurchaseOrderSummary) => {
     const s = orderStatus(r.status);

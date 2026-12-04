@@ -114,6 +114,7 @@ export type DiscountLimitRequest = S["DiscountLimitRequest"];
 export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
+export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
 export type SupplierPrice = S["SupplierPrice"];
 // purchase orders (PUR-01)
