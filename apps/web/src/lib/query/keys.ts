@@ -109,6 +109,12 @@ export const keys = {
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,
+    // purchase orders (purchase /api/v1/purchase-orders, PUR-01) — Meyyarivu
+    ordersAll: ["purchase", "orders"] as const,
+    orders: (filter: Record<string, string | undefined>, page: number) => ["purchase", "orders", "list", filter, page] as const,
+    order: (id: string) => ["purchase", "orders", "one", id] as const,
+    orderOptions: ["purchase", "orders", "options"] as const,
+    priceLookup: (supplierId: string) => ["purchase", "orders", "price-lookup", supplierId] as const,
   },
 
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh

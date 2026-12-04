@@ -70,7 +70,7 @@ public class PurchaseQueries {
                         as tax, i.grand_total
                   from purchase_invoice i
                   join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
-                 where """ + INVOICE_WHERE + " order by i.doc_date desc, i.id desc offset :offset limit :limit", p,
+                 where """ + " " + INVOICE_WHERE + " order by i.doc_date desc, i.id desc offset :offset limit :limit", p,
                 (rs, n) -> new PurchaseInvoiceRow(rs.getObject("id", UUID.class), rs.getString("doc_no"),
                         rs.getObject("doc_date", LocalDate.class), rs.getString("supplier_invoice_no"),
                         rs.getObject("supplier_invoice_date", LocalDate.class), rs.getString("status"),

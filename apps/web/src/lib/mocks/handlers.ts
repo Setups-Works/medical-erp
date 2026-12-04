@@ -4,6 +4,7 @@
  * now). Mode "missing" uses only the proposed ones.
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
+import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
 import { db, newId, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import {
@@ -1705,6 +1706,197 @@ const supplierPriceHandlers = [
     }),
   ),
 ];
+// ---- purchase orders (PUR-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
+// "meno.mock.purchaseorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Purchase
+// order series), "branches" (the person works at two branches), "conflict" (the next issue / cancel answers 409, stale).
+type MockOrderLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; qty: string; rate: string; amount: string };
+type MockOrder = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; expectedDate?: string; status: "DRAFT" | "ISSUED" | "CANCELLED"; notes?: string; lines: MockOrderLine[]; subtotal: string; issuedAt?: string; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type OrderStore = { orders: MockOrder[]; counter: number; keys: Record<string, string> };
+const ORDER_KEY = "meno.mock-purchase-orders.v1";
+const ORDER_MAX_LINES = 200;
+const ORDER_NOTES_MAX = 500;
+const ORDER_REASON_MAX = 200;
+const ORDER_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const ORDER_RATE = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
+const orderFlag = (name: string) => {
+  try {
+    return (sessionStorage.getItem("meno.mock.purchaseorders") ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const orderStores = (): Record<string, OrderStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(ORDER_KEY) ?? "{}") as Record<string, OrderStore>;
+  } catch {
+    return {};
+  }
+};
+const orderStore = (t: MockTenant) => orderStores()[t.id] ?? { orders: [], counter: 0, keys: {} };
+const saveOrderStore = (t: MockTenant, store: OrderStore) => sessionStorage.setItem(ORDER_KEY, JSON.stringify({ ...orderStores(), [t.id]: store }));
+const orderBranches = (t: MockTenant) => {
+  const own = teamBranches(t);
+  const base = own.length ? own : [{ id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true }];
+  return orderFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
+};
+const orderYear = (iso: string) => {
+  const y = Number(iso.slice(0, 4));
+  const start = Number(iso.slice(5, 7)) >= FY_START_MONTH ? y : y - 1;
+  return `${String(start).slice(-2)}-${String(start + 1).slice(-2)}`;
+};
+const orderSummary = (o: MockOrder) => ({ id: o.id, branchId: o.branchId, branchName: o.branchName, docNo: o.docNo, docDate: o.docDate, supplierId: o.supplierId, supplierName: o.supplierName, expectedDate: o.expectedDate, status: o.status, lineCount: o.lines.length, subtotal: o.subtotal, version: o.version });
+const orderDetail = (o: MockOrder) => ({
+  ...orderSummary(o),
+  supplier: { id: o.supplierId, code: o.supplierCode, name: o.supplierName },
+  lines: o.lines,
+  notes: o.notes,
+  issuedAt: o.issuedAt,
+  cancelledAt: o.cancelledAt,
+  cancelReason: o.cancelReason,
+  createdAt: o.createdAt,
+});
+const orderReply = (o: MockOrder, status = 200) => HttpResponse.json(orderDetail(o), { status, headers: { ETag: `"${o.version}"` } });
+const orderVersion = (request: Request) => {
+  const h = request.headers.get("If-Match");
+  return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
+};
+const purchaseOrderHandlers = [
+  http.get(
+    `${API}/purchase-orders/options`,
+    withAuth(({ user, tenant }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      return HttpResponse.json({ branches: orderBranches(tenant), maxLines: ORDER_MAX_LINES, notesMaxLength: ORDER_NOTES_MAX, reasonMaxLength: ORDER_REASON_MAX, statuses: ["DRAFT", "ISSUED", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders`,
+    withAuth(({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "ISSUED", "CANCELLED"].includes(status)) return invalid("PURCHASE_ORDER_STATUS_INVALID", "Choose Draft, Issued or Cancelled.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("PURCHASE_ORDER_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = orderStore(tenant)
+        .orders.filter((o) => (!status || o.status === status) && (!p.get("supplierId") || o.supplierId === p.get("supplierId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.supplierName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(orderSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const o = orderStore(tenant).orders.find((x) => x.id === params.id);
+      return o ? orderReply(o) : problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const key = request.headers.get("Idempotency-Key");
+      const replay = key ? store.orders.find((o) => o.id === store.keys[key]) : undefined;
+      if (replay) return orderReply(replay, 200);
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; rate?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "PURCHASE_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      if (lines.length > ORDER_MAX_LINES) return problem(400, "PURCHASE_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
+      const seen = new Set<string>();
+      for (const [i, l] of lines.entries()) {
+        if (!ORDER_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "PURCHASE_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (!ORDER_RATE.test(l.rate ?? "")) return problem(400, "PURCHASE_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        if (!l.itemId || seen.has(l.itemId)) return problem(422, "PURCHASE_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
+        seen.add(l.itemId);
+      }
+      const branches = orderBranches(tenant);
+      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+      if (b.branchId && !branch) return problem(400, "PURCHASE_ORDER_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+      if (!branch) return problem(400, "PURCHASE_ORDER_BRANCH_REQUIRED", "Choose the branch this order is for.", { field: "branchId" });
+      const docDate = today();
+      if (b.expectedDate && b.expectedDate < docDate) return problem(400, "PURCHASE_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
+      if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (!supplier.active) return problem(422, "PURCHASE_ORDER_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't order from them.`);
+      const built: MockOrderLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        const field = `lines[${i}].itemId`;
+        if (!item) return problem(404, "PURCHASE_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+        if (!item.active) return problem(422, "PURCHASE_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
+        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), amount: fixed(d(l.qty ?? "0").times(d(l.rate ?? "0")), 4) });
+      }
+      if (orderFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Purchase order series for this branch and financial year.");
+      const counter = store.counter + 1;
+      const order: MockOrder = {
+        id: newId(),
+        branchId: branch.id,
+        branchName: branch.name,
+        docNo: `${branch.code}/${orderYear(docDate)}/${String(counter).padStart(6, "0")}`,
+        docDate,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        expectedDate: b.expectedDate || undefined,
+        status: "DRAFT",
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: 0,
+        createdAt: new Date().toISOString(),
+      };
+      saveOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
+      return orderReply(order, 201);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders/:id/issue`,
+    withAuth(({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = store.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "PURCHASE_ORDER_NOT_DRAFT", `Only a draft order can be issued. This one is ${o.status.toLowerCase()}.`);
+      const next: MockOrder = { ...o, status: "ISSUED", issuedAt: new Date().toISOString(), version: o.version + 1 };
+      saveOrderStore(tenant, { ...store, orders: store.orders.map((x) => (x.id === o.id ? next : x)) });
+      return orderReply(next);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-orders/:id/cancel`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = store.orders.find((x) => x.id === params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status === "CANCELLED") return problem(409, "PURCHASE_ORDER_NOT_CANCELLABLE", "This order is already cancelled.");
+      const reason = String(((await request.json()) as { reason?: string }).reason ?? "").trim();
+      if (!reason || reason.length > ORDER_REASON_MAX) return problem(400, "PURCHASE_ORDER_REASON_INVALID", `Say why you are cancelling, in up to ${ORDER_REASON_MAX} characters.`, { field: "reason" });
+      const next: MockOrder = { ...o, status: "CANCELLED", cancelledAt: new Date().toISOString(), cancelReason: reason, version: o.version + 1 };
+      saveOrderStore(tenant, { ...store, orders: store.orders.map((x) => (x.id === o.id ? next : x)) });
+      return orderReply(next);
+    }),
+  ),
+];
 const unitHandlers = [
   http.get(
     `${API}/units`,
@@ -2830,6 +3022,7 @@ export const builtHandlers = [
   ...supplierHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,
+  ...purchaseOrderHandlers,
   ...customerHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,

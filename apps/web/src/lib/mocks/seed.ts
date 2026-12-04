@@ -117,6 +117,8 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "party.supplier.create",
     "party.supplier.view",
     "purchase.dashboard.view",
+    "purchase.order.manage",
+    "purchase.order.view",
     "purchase.supplierprice.manage",
     "purchase.supplierprice.view",
     "reporting.purchase.view",
@@ -127,7 +129,8 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.settings.manage",
     "tenancy.settings.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
+  INVENTORY_MANAGER: ["catalog.item.view", "inventory.dashboard.view", "party.supplier.view", "purchase.dashboard.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
 };
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
@@ -145,7 +148,7 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
-  { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
+  { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.order.manage", "Create, issue and cancel purchase orders"], ["purchase.order.view", "See purchase orders and their lines"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
   { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"]] },
