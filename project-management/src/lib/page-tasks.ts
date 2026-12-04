@@ -61,8 +61,12 @@ function description(p: PageDoc, side: Side) {
 
 /** Finds a page by exact route, exact name, or a unique partial name / route match (case-insensitive). */
 export async function findPages(query: string) {
-  const q = query.trim().toLowerCase().replace(/\s+page$/, "");
-  const pages = (await ProductItem.find({ kind: "page" }).sort({ order: 1 }).lean()) as unknown as PageDoc[];
+  // "<section>|<page>" picks one page when two sections list the same name and route.
+  const [groupPart, ...rest] = query.includes("|") ? query.split("|") : [null, query];
+  const group = groupPart?.trim().toLowerCase();
+  const q = rest.join("|").trim().toLowerCase().replace(/\s+page$/, "");
+  const all = (await ProductItem.find({ kind: "page" }).sort({ order: 1 }).lean()) as unknown as PageDoc[];
+  const pages = group ? all.filter((p) => p.group.toLowerCase().startsWith(group)) : all;
   const exact = pages.filter((p) => p.route.toLowerCase() === q || p.name.toLowerCase() === q || p.route.toLowerCase() === `/${q}`);
   if (exact.length) return exact;
   return pages.filter((p) => p.name.toLowerCase().includes(q) || p.route.toLowerCase().includes(q));

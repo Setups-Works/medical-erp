@@ -1,6 +1,6 @@
 # Module `catalog` — AGENTS.md
 
-**Owner:** Kamesh · **QA:** Ashok · **Phase:** P2 · **Features:** CAT-01…14
+**Owner:** Kamesh · **QA:** Ashok · **Phase:** P2 · **Features:** CAT-01…14, CAT-28
 
 ## Purpose
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
@@ -9,10 +9,10 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.findItem(id), search(q), itemSnapshot(id)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
-ItemChanged
+ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
 
 ## Allowed dependencies
 audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.isActiveState`, for a GSTIN's state code); taxation::api (planned)
@@ -149,7 +149,127 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   (pack / loose unit on Add medicine), enforcing `allowsDecimal` on quantities (purchase / sales, once items carry a unit), blocking
   deactivation of a unit in use (nothing uses one yet).
 
+## Built so far (P3, Medicine import, Hub BE #1080, 02-12-2026)
+- No table changes. `catalog` now depends on `imports::api` (one-way; `imports` knows nothing of medicines). Allowed dependencies: audit::api, tenancy::api, imports::api.
+- `ItemFieldRules` (domain): the single source of the medicine field limits, patterns and messages. The Edit medicine request and the import use it, so a value is accepted or
+  refused the same way in both, with the same messages.
+- `ItemCreateService` (+ `ItemStore.insert`): **the first way a medicine is added** (the Add medicine page doesn't exist yet and will call it). Code must be free (409
+  CATALOG_ITEM_CODE_TAKEN), stores the item (source MANUAL, active) and audits CREATE ITEM with its values. It does **no permission check** on purpose: the caller checked
+  `catalog.item.manage` (the Import centre does at upload and approve; the worker thread has no sign-in of its own).
+- `ItemImportHandler` (`type` = `items`, label Medicines, permission `catalog.item.manage`): columns name (the only required one), code, printName, brand, genericName, composition,
+  manufacturerName (column "Manufacturer"), dosageForm, packType, packQuantity, packLabel, schedule, rxRequired, hsnCode. Rules = the Edit form's (`ItemFieldRules` through Bean Validation,
+  schedule from the platform list, pack quantity above zero) plus the import's own, all **builder's choices, Prakalya to confirm**:
+  - ⚠ only the name is required (like the form); schedule and Rx stay empty until a pharmacist confirms (catalog rule 2 wants them before a sale; the import does not guess);
+  - ⚠ no unit or category column: the `item` table has no such fields yet (CAT-25); they join when the table does;
+  - ⚠ duplicate = same code (ignoring case) when the row has one, else same name (ignoring case and extra spaces) + pack type + pack quantity + pack label, against the pharmacy's medicines and
+    against earlier rows of the same file; there is no name rule on `item` itself, this is only what the import calls "the same medicine"; no update mode, a duplicate is an error row;
+  - ⚠ manufacturer: must already exist (name, any case) and be active, unlike Edit medicine which adds one on the fly; schedule must be on the list; nothing is created silently;
+  - ⚠ HSN: shape only (4 / 6 / 8 digits); whether it exists in the tax tables waits for the taxation lookup (`taxation.api` is empty);
+  - ⚠ Rx required accepts yes / no / true / false / y / n / 1 / 0 in any case; items are created active with source MANUAL (no import source value, so `ck_item_source` is untouched).
+
+## Built so far (P3, Master bulk update, Hub BE #1088, 03-12-2026)
+- `V202612031300__catalog_bulk_update_job.sql` (`bulk_update_job`, see DATA_MODEL.md) and `V202612031301__catalog_bulk_update_permissions.sql`: `catalog.bulk.update` (OWNER, INVENTORY_MANAGER:
+  preview, create, list, read) and `catalog.bulk.approve` (OWNER: approve, reject). Audit gained entity BULK_UPDATE_JOB, action REJECT and `AuditRecorder.recordAll` (one batched insert).
+- Code: `domain/BulkItemField` (the ONE allow-list: `hsnCode`, `brand`, `dosageForm`), `domain/BulkItemChanges` (1..3 fields, one new value each; values checked with the exact `ItemFieldRules.Fields`
+  constraints of the Edit medicine form, before trimming; blank / null clears, all three columns are nullable), `service/BulkUpdateService`, `service/BulkUpdateProperties`
+  (`meno.catalog.bulk-update.*`: `approval-threshold` 50, `max-rows` 5000, `batch-size` 500, `sample-size` 20, `job-prefix` BU, `job-digits` 6), `repository/BulkUpdateStore` (JDBC), `web/BulkUpdateController`.
+  The Medicine list's filter validation moved to `ItemListService.filter(...)`, shared with the list.
+- `POST /api/v1/bulk-updates/preview` `{entity:'ITEM', filter:{q,manufacturerId,dosageForm,schedule,status}, changes:{hsnCode?,brand?,dosageForm?}}` -> 200 `{affectedCount, unchangedCount, approvalRequired, threshold, maxRows, sample[first N by name: id,name,code,before,after]}`, writes nothing.
+  `POST /api/v1/bulk-updates` (same + `expectedCount` = the previewed affectedCount) -> 201 job (ETag = version): APPLIED at once when affectedCount <= threshold, else PENDING_APPROVAL (nothing changed).
+  `GET /api/v1/bulk-updates?status&page&size` (page envelope, newest first, default size 20, max 100), `GET /{id}`, `POST /{id}/approve` and `POST /{id}/reject` `{reason?}` (If-Match = job version; 428 without it).
+- Rules (mine, **Prakalya to confirm**):
+  1. Medicines only (`entity` must be ITEM, else 422 BULK_ENTITY_NOT_SUPPORTED); parties have no editable fields yet. Rack, category, discount caps, reorder levels, price list and salesman are not item columns yet, so they are not changeable.
+  2. Changeable: HSN code, brand, dosage form. Regulatory fields (schedule, Rx required, manufacturer, name, code) and `active` are NOT bulk-editable (422 BULK_FIELD_NOT_ALLOWED); change them on the Edit medicine page.
+  3. Filter = the Medicine list's (same 400s); status defaults to ACTIVE. More than `max-rows` matched medicines is 422 BULK_TOO_MANY.
+  4. `affectedCount` counts only medicines that would really change (`unchangedCount` already hold the value). 0 to change is 422 BULK_NOTHING_TO_CHANGE.
+  5. If the live count differs from `expectedCount` at create: 409 BULK_SELECTION_CHANGED, nothing written.
+  6. Above the threshold the job waits PENDING_APPROVAL. A DIFFERENT person with `catalog.bulk.approve` approves or rejects it (422 BULK_SELF_APPROVAL_NOT_ALLOWED for the creator). Approve re-checks the live count under row locks and applies everything in one transaction;
+     if the count changed it answers 409 BULK_SELECTION_CHANGED and the job STAYS pending (it can be rejected and started again; it is never set to FAILED). A tenant with a single owner therefore cannot approve a large job until a second person holds `catalog.bulk.approve`.
+  7. Applying is batched (`batch-size` medicines per UPDATE, rows locked first, ordered by name then id), each changed medicine gets version + 1 and `updated_by`; audit: one UPDATE ITEM entry per medicine with only the changed fields ("Bulk update BU-000012 changed HSN code of …") written in batches, plus job entries CREATE, APPROVE, REJECT (entity BULK_UPDATE_JOB).
+  8. Jobs are never deleted; APPLIED and REJECTED jobs never change (trigger). No `Idempotency-Key` yet (the platform has no idempotency filter outside sign-up); the `expectedCount` check and the job number make an accidental double click an error or a visible second job, not a silent double change.
+- Error codes (new): BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY (422), BULK_SELF_APPROVAL_NOT_ALLOWED (422), BULK_SELECTION_CHANGED, BULK_JOB_NOT_PENDING (409), BULK_JOB_NOT_FOUND (404, also another tenant's job); value errors are COMMON_VALIDATION_FAILED with `errors[].field` = `changes.<name>`.
+- Not built: parties, the page itself (frontend), CSV selection of medicines, undo of an applied job (make a new bulk update back), notification to approvers.
+
+## Built so far (P3, Discontinued items, Hub BE #1086, 03-12-2026)
+- `V202612031100__catalog_item_discontinuation.sql`: `item` gains `discontinued_at` (date), `discontinued_reason` (text) and `replacement_item_id`
+  with CHECKs and a same-tenant composite foreign key (see DATA_MODEL.md; it adds `unique (id, tenant_id)` named `uq_item_id_tenant`), plus the
+  permission `catalog.item.discontinue` for OWNER, INVENTORY_MANAGER and PHARMACIST (the page's roles OW IM PH). Reading the page's list needs the
+  existing `catalog.item.view`.
+- `GET /api/v1/items/discontinued?q&page&size` (page envelope; the flagged medicines: id, code, name, manufacturer, `active`, `discontinuedAt`,
+  `reason`, `replacement{id,name}`, `version`; newest date first, then name; q = the Medicine list's search, 2+ letters),
+  `PUT /api/v1/items/{id}/discontinuation` (`{ discontinuedAt, reason, replacementItemId? }`, sets or changes; `If-Match` = version; answers with the
+  medicine and its new ETag) and `POST /api/v1/items/{id}/resume` (clears the three values; `If-Match`). The Medicine list rows carry
+  `discontinued: boolean`; the medicine detail carries `discontinuedAt`, `discontinuedReason` and `replacement{id,name}`.
+  `ItemDiscontinuationService` + `DiscontinuationRules` (domain) + `ItemStore` / `ItemQueries` (JDBC).
+- Rules (mine, Prakalya to confirm): the date is required and not after today in India (IST; there is no per-tenant time zone setting yet,
+  so the server's UTC date is not used); the reason is required, 3 to 200 characters after trimming, free text; a replacement is optional and must be
+  another medicine of the same tenant that is active and not itself discontinued (422 CATALOG_ITEM_REPLACEMENT_INVALID, the same answer for
+  itself, inactive, discontinued, unknown and another tenant's); only an active medicine can be flagged (422 CATALOG_ITEM_DISCONTINUE_INACTIVE). A
+  discontinued medicine **stays active and visible** (it is a flag, not a deactivation); it keeps showing in the Medicine list and search with the
+  marker. A replacement is re-checked only when it changes, so an unchanged save never fails because the replacement went inactive later. Saving the
+  same values, or resuming a medicine already in use, writes no version and no audit entry. Audit: one UPDATE ITEM entry per set / change / resume
+  with the changed values before and after (replacement by name); no new audit action was needed. Not built: what happens to medicines whose
+  replacement is discontinued later (the replacement is shown as it was chosen), a "discontinued" filter on the Medicine list.
+- **Seam for later modules** (`catalog.api.CatalogFacade.isDiscontinued(itemId)`, tenant from the request, false for an unknown medicine): **purchase,
+  purchase order and sale MUST refuse a discontinued medicine** once they exist (error code `CATALOG_ITEM_DISCONTINUED`, BACKEND_IMPLEMENTATION.md);
+  nothing blocks yet because those modules do not exist. **Returns** are allowed or refused by a tenant setting that is not defined yet (CAT-28
+  "returns allowed per setting"): when the returns module is built, add the setting to `tenant_setting` and ask Prakalya for its default.
+
+## Built so far (P3, Item merge, Hub BE #1084, 03-12-2026)
+All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 exists in `docs/`).
+- `V202612031000__catalog_item_merge.sql`: `item` gains `merged_into_id`, `merged_at`, `merged_by`; `unique (id, tenant_id)`; composite FK
+  `(merged_into_id, tenant_id)` -> `item (id, tenant_id)` (same tenant by construction); CHECK `merged_into_id <> id`; CHECK a merged item has
+  `merged_at` and is inactive; permission `catalog.item.merge` (OWNER, INVENTORY_MANAGER; BRANCH_MANAGER can edit but not merge).
+- `POST /api/v1/items/merge` body `{keepId, mergeId, keepVersion, mergeVersion}` (`catalog.item.merge`) -> 200 `{item: <survivor ItemDetail>, mergedId}`, `ETag` = the
+  survivor's new version. `ItemMergeService` (one transaction, rows locked `for update` in id order so opposite merges can't deadlock), `ItemMergeRules`
+  (domain, pure). Not an `Idempotency-Key` endpoint: it is neither money nor stock, and a replay answers 409 (stale versions) / 422 (already merged).
+- Rules (checked in this order): keepId != mergeId (422 CATALOG_ITEM_MERGE_SAME); both exist in this tenant (404 CATALOG_ITEM_NOT_FOUND, also another tenant's); neither
+  already merged (422 CATALOG_ITEM_MERGE_ALREADY_MERGED); both active (422 CATALOG_ITEM_MERGE_INACTIVE); both versions current (409 COMMON_VERSION_CONFLICT); same
+  manufacturer (by id), dosage form (ignoring case and extra spaces) and schedule, unset only equals unset (422 CATALOG_ITEM_MERGE_MISMATCH, the message and one
+  `errors[]` entry per differing field: `manufacturer`, `dosageForm`, `schedule`, code `MERGE_MISMATCH`).
+- Effect: the merged-away item is **never deleted**: `is_active = false`, `merged_into_id` = survivor, `merged_at`, `merged_by`, version + 1; name, code and all other
+  values are untouched (history). The survivor's version also goes up (so a stale form of it can't be saved over the merge); its values are not changed (no field copying, no
+  summing; there is nothing to move yet). Final: no unmerge endpoint.
+- A merged item stays readable: `GET /api/v1/items/{id}` returns `mergedIntoId`, `mergedIntoName`, `mergedAt` (null otherwise). `PUT /api/v1/items/{id}` on it is
+  409 CATALOG_ITEM_MERGED (so it can't be edited or reactivated). Lists/export are unchanged: a merged item is just inactive (default list `ACTIVE` hides it, `INACTIVE` shows
+  it); the list rows don't carry the merge fields. The import's duplicate checks (`codeTaken`, `namePackTaken`) don't look at `is_active`, so a merged item's code and name stay
+  taken and a re-import can't resurrect it (checked, no change needed).
+- Audit: new `AuditAction.MERGE` ("Merged"); two `ITEM` entries, on the merged-away item (before `active true, mergedIntoId null`, after `active false, mergedIntoId <survivor>`) and on
+  the survivor (after `mergedFromId`). Both show in the medicine's history.
+- **For later modules (stock, batches, prices, purchase, sales, barcodes, substitutes):** nothing references `item` yet. When one does, it MUST listen to `ItemsMerged`
+  (`@TransactionalEventListener(phase = BEFORE_COMMIT)`, so it commits with the merge) and re-point its rows from `mergedId` to `keepId`, and must refuse to use an item with
+  `merged_into_id` set. Do not add the listener to `catalog`; each module owns its tables (`catalog` is not allowed to call them).
+- Not built: the Item merge screen (frontend), unmerge, merging medicines that differ (manufacturer / dosage form / schedule), copying data from the duplicate to the survivor.
+
+## Built so far (P3, Medicine export, Hub BE #1082, 03-12-2026)
+- `V202612030900__catalog_item_export.sql`: permission `catalog.item.export` ("Download the medicine list as a file"; OW IM, the page's roles
+  in PAGES.md; branch manager and pharmacist see the list but cannot take the whole master out as a file). No table changes.
+- `GET /api/v1/items/export?q&manufacturerId&dosageForm&schedule&status` (`ItemExportService`, called from `ItemController`): the same filters
+  and the same validation as the list (`ItemListService.filter`, so a file holds what the filtered list shows), no paging. `200 text/csv;charset=UTF-8`,
+  `Content-Disposition: attachment; filename="medicines-yyyyMMdd.csv"` (date = the India day for now, from the injected `Clock`; no tenant time-zone
+  setting exists yet), `Cache-Control: no-store`. Sorted by name then id (also with a search; the list's "starts with first" order is not used, so
+  batches never overlap). Rows are read `batch-size` at a time (`ItemQueries.exportBatch`) and written straight to the response in the request thread
+  (the tenant is a thread-local), so memory is one batch, not the list.
+- Cap: more than `meno.catalog.export.max-rows` (50,000) medicines is `422 CATALOG_EXPORT_TOO_LARGE` before the first byte, asking the person to narrow
+  the filters. Both limits are configuration (`ItemExportProperties`, `MENO_CATALOG_EXPORT_MAX_ROWS` / `_BATCH_SIZE`).
+- File format (`MedicineCsv`): UTF-8 **with** a byte-order mark (Excel opens it correctly and shows accented / Indic text instead of guessing a legacy code
+  page), RFC 4180 quoting, CRLF lines, and CSV-injection safety: a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (the same
+  rule as the import's error file; duplicated because modules may not use each other's domain classes). Excel `.xlsx` is **not built** (no new dependency;
+  Excel opens the CSV).
+- **Columns: the import's, defined once.** The Medicine import (PLT-16, `ItemImportHandler.columns()`) already exists, so the export takes its column list
+  and labels as they are: Medicine name, Code, Print name, Brand, Generic name, Composition, Manufacturer, Dosage form, Pack type, Pack quantity, Pack label,
+  Schedule, Rx required (Yes / No / empty), HSN code. The header row is the import's *labels*, which the import also matches, so a downloaded file can be
+  edited and imported again; adding a column to the import without a value for it in `ItemExportService.cells` fails loudly. Builder's choices, Prakalya
+  to confirm: (1) there is no "active" column, because the import has none and always creates active medicines (the status filter decides what the file
+  holds); (2) the file is CSV only; (3) an apostrophe-prefixed cell is the price of formula safety: a medicine name that really starts with `=`, `+`, `-`
+  or `@` is written with the apostrophe (re-importing it would keep it; rare, accepted).
+- Audit: an export hands out the whole master, so each download writes one entry, action `EXPORT` (new `AuditAction`, shown as "Downloaded"), entity
+  ITEM, summary "Downloaded the medicine list (n medicines)", the filters and row count as `after`. The count, size check and audit entry are one short
+  transaction that ends before the first byte; a refused (400 / 403 / 422) request writes nothing.
+- Not built: Excel (.xlsx), exporting other masters, a background job for very large files. The page (Hub FE) is pending.
+
 ## Error codes
+CATALOG_MANUFACTURER_UNKNOWN, CATALOG_RX_REQUIRED_INVALID, CATALOG_ITEM_DUPLICATE (import row errors only, see `modules/imports/AGENTS.md`),
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
 CATALOG_PACK_QUANTITY_INVALID (400), CATALOG_ITEM_NOT_FOUND (404, also another tenant's item), CATALOG_ITEM_CODE_TAKEN (409),
 CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID (400), CATALOG_CATEGORY_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND (404),
@@ -160,7 +280,10 @@ CATALOG_SALT_NAME_TAKEN, CATALOG_SALT_IN_ACTIVE_COMPOSITION, CATALOG_COMPOSITION
 CATALOG_MANUFACTURER_INACTIVE (400), CATALOG_BRAND_NOT_FOUND, CATALOG_MANUFACTURER_NOT_FOUND (404), CATALOG_BRAND_NAME_TAKEN (409),
 CATALOG_COMPANY_ROLE_REQUIRED, CATALOG_GSTIN_INVALID, CATALOG_GSTIN_STATE_UNKNOWN (400), CATALOG_MANUFACTURER_NAME_TAKEN,
 CATALOG_GSTIN_TAKEN, CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS (409), CATALOG_SCHEDULE_NOT_FOUND (404),
-CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409)
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409), BULK_* (see Master bulk update above)
+
+CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
+CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG_ITEM_REPLACEMENT_INVALID (422), CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422), CATALOG_EXPORT_TOO_LARGE (422)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.
@@ -168,3 +291,5 @@ CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKE
 3. Never hard-delete items with stock or history — deactivate.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+- `CatalogFacade.findItem(id)` (03-12-2026, for the supplier price list): the tenant's medicine as `ItemRef(id, name, active, discontinued)`, empty for an unknown id or another tenant's. No permission check: the caller checks its own.

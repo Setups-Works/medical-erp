@@ -12,7 +12,7 @@ test.describe("settings home", () => {
     await page.goto("/admin/");
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     const tiles = page.getByTestId("admin-tiles");
-    for (const name of ["Users", "Roles", "Permissions", "Number series", "GST configuration", "Audit log"]) {
+    for (const name of ["Users", "Roles", "Permissions", "Number series", "GST configuration", "Import centre", "Audit log"]) {
       await expect(tiles.getByRole("link", { name, exact: false }).filter({ has: page.getByText(name, { exact: true }) })).toBeVisible();
     }
     await expect(page.getByRole("navigation", { name: "Users and roles" })).toBeHidden();

@@ -15,6 +15,7 @@
   "dependencies": {
     "@hookform/resolvers": "5.2.1",
     "@meno/api-client": "workspace:*",
+    "@meno/billing-engine": "workspace:*",
     "@meno/ui": "workspace:*",
     "@meno/validation": "workspace:*",
     "@tanstack/react-query": "5.90.2",

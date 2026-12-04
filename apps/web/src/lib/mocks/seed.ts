@@ -95,7 +95,12 @@ export const ALL_ROLES = [
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
     "audit.log.view",
+    "catalog.bulk.approve",
+    "catalog.bulk.update",
+    "catalog.item.discontinue",
+    "catalog.item.export",
     "catalog.item.manage",
+    "catalog.item.merge",
     "catalog.item.view",
     "catalog.schedule.manage",
     "identity.invitation.manage",
@@ -104,10 +109,21 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "identity.role.view",
     "identity.user.manage",
     "identity.user.view",
+    "imports.job.manage",
+    "imports.job.view",
+    "inventory.dashboard.view",
+    "inventory.stock.view",
     "party.customer.create",
     "party.customer.view",
     "party.supplier.create",
     "party.supplier.view",
+    "purchase.dashboard.view",
+    "purchase.invoice.view",
+    "purchase.order.manage",
+    "purchase.order.view",
+    "purchase.supplierprice.manage",
+    "purchase.supplierprice.view",
+    "reporting.purchase.view",
     "taxation.settings.manage",
     "tenancy.numbering.manage",
     "tenancy.onboarding.manage",
@@ -115,8 +131,13 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.settings.manage",
     "tenancy.settings.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "party.customer.view", "party.supplier.view", "tenancy.settings.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "identity.user.view", "inventory.dashboard.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
+  INVENTORY_MANAGER: ["catalog.item.view", "inventory.dashboard.view", "inventory.stock.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
 };
+
+// goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
+// so this block stays apart from the other purchase permissions.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view"];
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
@@ -133,14 +154,23 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
+  { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.grn.manage", "Record and cancel goods received notes"], ["purchase.grn.view", "See goods received notes and their lines"], ["purchase.invoice.view", "See the list of purchase invoices"], ["purchase.order.manage", "Create, issue and cancel purchase orders"], ["purchase.order.view", "See purchase orders and their lines"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
+  { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
+  { code: "inventory", label: "Inventory", permissions: [["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
+  { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
   {
     code: "catalog",
     label: "Medicines",
     permissions: [
+      ["catalog.bulk.approve", "Approve or reject bulk updates started by someone else"],
+      ["catalog.bulk.update", "Preview and start bulk updates of medicines"],
+      ["catalog.item.discontinue", "Mark a medicine discontinued and put it back in use"],
+      ["catalog.item.export", "Download the medicine list as a file"],
       ["catalog.item.manage", "Change medicine details"],
+      ["catalog.item.merge", "Merge duplicate medicines into one"],
       ["catalog.item.view", "See the medicine list and medicine details"],
       ["catalog.schedule.manage", "See and record the rules of each drug schedule"],
     ],

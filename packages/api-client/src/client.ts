@@ -71,6 +71,9 @@ export function isApiError(e: unknown): e is ApiError {
 
 export type TokenResponse = Response<"/api/v1/auth/login", "post">;
 
+/** A file answer: the bytes and the raw Content-Disposition header (null when the server sent none). */
+export type DownloadedFile = { blob: Blob; contentDisposition: string | null };
+
 export type ApiClientConfig = {
   /** "" for same origin (Nginx in production, Next dev rewrites locally). */
   baseUrl: string;
@@ -92,6 +95,8 @@ type RequestOptions<O> = {
   query?: Record<string, string | number | boolean | undefined>;
   body?: RequestBody<O>;
   formData?: FormData;
+  /** "text" for endpoints that answer a file (CSV): the body comes back as a string instead of parsed JSON. */
+  responseType?: "text" | "file";
   idempotencyKey?: string;
   /** Optimistic concurrency: the version you loaded, sent as `If-Match: "3"` (API_GUIDELINES.md, ETag = version). */
   ifMatch?: number;
@@ -152,7 +157,10 @@ export function createApiClient(config: ApiClientConfig) {
       if (renewed) return send(method, path, opts, true);
     }
     if (res.status === 204 || (res.status === 202 && res.headers.get("content-length") === "0")) return undefined;
+    // A file keeps its bytes (and the server's file name) instead of becoming a string.
+    if (res.ok && opts.responseType === "file") return { blob: await res.blob(), contentDisposition: res.headers.get("content-disposition") } satisfies DownloadedFile;
     const text = await res.text();
+    if (res.ok && opts.responseType === "text") return text;
     const json: unknown = text ? safeJson(text) : undefined;
     if (!res.ok) throw new ApiError(res.status, (json && typeof json === "object" ? json : { title: res.statusText }) as Record<string, unknown>);
     return json;
@@ -187,6 +195,10 @@ export function createApiClient(config: ApiClientConfig) {
     },
     delete<P extends PathsWith<"delete">>(path: P, opts: RequestOptions<Operation<P, "delete">> = {}) {
       return send("delete", path as string, opts as RequestOptions<unknown>, false) as Promise<Response<P, "delete">>;
+    },
+    /** GET an endpoint that answers a file (CSV export): signed in like every call, errors are ApiErrors. */
+    download<P extends PathsWith<"get">>(path: P, opts: Omit<RequestOptions<Operation<P, "get">>, "responseType"> = {}) {
+      return send("get", path as string, { ...opts, responseType: "file" } as RequestOptions<unknown>, false) as Promise<DownloadedFile>;
     },
     refresh,
   };

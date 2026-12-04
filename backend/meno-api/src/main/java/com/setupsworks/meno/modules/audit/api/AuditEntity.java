@@ -27,7 +27,15 @@ public enum AuditEntity {
     UNIT("Unit"),
     NUMBER_SERIES("Number series"),
     TAX_RATE("Tax rate"),
-    HSN_TAX("HSN rate");
+    HSN_TAX("HSN rate"),
+    FILE("File"),
+    IMPORT_JOB("Data import"),
+    BULK_UPDATE_JOB("Bulk update"),
+    SUPPLIER("Supplier"),
+    CUSTOMER("Customer"),
+    SUPPLIER_PRICE("Supplier price"),
+    GOODS_RECEIPT("Goods received note"),
+    PURCHASE_ORDER("Purchase order");
 
     private final String label;
 

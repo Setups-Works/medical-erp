@@ -53,6 +53,10 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  inventory:
+    # Stock expiring within this many days is "near expiry" (CALCULATIONS.md section 18, default 90; a branch setting
+    # inventory.near_expiry_days will replace this). To be confirmed by the BA.
+    near-expiry-days: ${MENO_INVENTORY_NEAR_EXPIRY_DAYS:90}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}
@@ -108,6 +112,26 @@ meno:
     # Version of the terms + privacy (DPDP) notice shown on /signup; stored with every acceptance (Hub #868).
     terms-version: ${MENO_SIGNUP_TERMS_VERSION:draft-2026-11}
 
+  files:
+    # Files kept in the database (stored_file.content): at most 5 MB each until object storage replaces it. ⚠ Nitheesh to confirm.
+    max-inline-bytes: ${MENO_FILES_MAX_INLINE_BYTES:5242880}
+    # What an uploaded xlsx may inflate to when it is checked (stops zip bombs).
+    max-inflated-bytes: ${MENO_FILES_MAX_INFLATED_BYTES:52428800}
+  catalog:
+    # Medicine export (CAT-18). ⚠ Starting values, Prakalya to confirm. More rows than max-rows is refused (422
+    # CATALOG_EXPORT_TOO_LARGE: narrow the filters); the file is read from the database batch-size rows at a time.
+    export:
+      max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
+      batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+  imports:
+    # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
+    max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}
+    max-rows: ${MENO_IMPORT_MAX_ROWS:5000}
+    workers: ${MENO_IMPORT_WORKERS:2}
+    queue-capacity: ${MENO_IMPORT_QUEUE_CAPACITY:20}
+    # A job still running after this long (server restarted mid-way) is marked FAILED by the sweeper.
+    stale-after: ${MENO_IMPORT_STALE_AFTER:PT30M}
+    sweep-interval: ${MENO_IMPORT_SWEEP_INTERVAL:PT10M}
   audit:
     # Monthly audit_log partitions are created this many months ahead (0..36), at start-up and daily (cron, UTC).
     partitions:

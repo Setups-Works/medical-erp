@@ -5,12 +5,18 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService;
+import com.setupsworks.meno.modules.catalog.service.ItemExportService;
+import com.setupsworks.meno.modules.catalog.service.ItemExportService.Request;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemChange;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemFormOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService.ItemHistoryEntry;
+import com.setupsworks.meno.modules.catalog.service.ItemMergeService;
+import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeCommand;
+import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeResult;
 import com.setupsworks.meno.modules.catalog.service.ItemListService;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemListOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ItemPage;
@@ -18,9 +24,12 @@ import com.setupsworks.meno.modules.catalog.service.ItemListService.Query;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.StatusFilter;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -34,6 +43,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -53,16 +63,19 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Medicines", description = "The medicine master: list, search, filters, read and change one.")
 class ItemController {
 
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
-
     private final ItemListService service;
     private final ItemEditService edits;
     private final ItemHistoryService history;
+    private final ItemMergeService merges;
+    private final ItemExportService exports;
 
-    ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history) {
+    ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
+            ItemMergeService merges, ItemExportService exports) {
         this.service = service;
         this.edits = edits;
         this.history = history;
+        this.merges = merges;
+        this.exports = exports;
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")
@@ -88,6 +101,32 @@ class ItemController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
         return service.list(new Query(q, manufacturerId, dosageForm, schedule, status, page, size));
+    }
+
+    @Operation(summary = "Download the medicines as a CSV file (same columns as the medicine import)",
+            description = "The same filters as the list (q, manufacturerId, dosageForm, schedule, status; no paging). "
+                    + "UTF-8 with a byte-order mark so Excel opens it; the header row is the import's column labels; "
+                    + "sorted by name. A cell starting with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. "
+                    + "Needs catalog.item.export. Written while read, so a large file is not held in memory.")
+    @ApiResponse(responseCode = "200", description = "The file, filename medicines-yyyyMMdd.csv",
+            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "400", description = "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "422", description = "CATALOG_EXPORT_TOO_LARGE (narrow the filters)")
+    @GetMapping(path = "/export", produces = { "text/csv", MediaType.APPLICATION_JSON_VALUE })
+    void exportItems(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) UUID manufacturerId,
+            @RequestParam(required = false) @Size(max = 60) String dosageForm,
+            @RequestParam(required = false) @Size(max = 10) String schedule,
+            @RequestParam(defaultValue = "ACTIVE") StatusFilter status, HttpServletResponse response) {
+        // Written straight to the response in this request's thread (the tenant is a thread-local), after the
+        // service has checked permission, filters and size; so an error is still a normal Problem Details answer.
+        exports.export(new Request(q, manufacturerId, dosageForm, schedule, status), (filename, contentType) -> {
+            response.setContentType(contentType);
+            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"");
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            return response.getOutputStream();
+        });
     }
 
     @Operation(summary = "Lists for the medicine form: every active manufacturer, dosage forms in use, schedules")
@@ -143,6 +182,36 @@ class ItemController {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
     }
 
+    @Operation(summary = "Merge a duplicate medicine into another (final, no unmerge)",
+            description = "keepId survives, mergeId is made inactive and points at it; it stays readable but can't be "
+                    + "edited or reactivated. Both must be active, not merged before, and share manufacturer, "
+                    + "dosage form and schedule. keepVersion / mergeVersion are the versions you saw (ETag). "
+                    + "Needs catalog.item.merge. Audited on both medicines.")
+    @ApiResponse(responseCode = "200", description = "Merged; the surviving medicine (ETag = its new version) and "
+            + "the merged id")
+    @ApiResponse(responseCode = "400", description = "Field errors (ids and versions are required)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "422", description = "CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, "
+            + "CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (errors[] names each field)")
+    @PostMapping(path = "/merge", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<MergeResult> mergeItems(@Valid @RequestBody ItemMergeRequest r) {
+        MergeResult result = merges.merge(new MergeCommand(r.keepId(), r.mergeId(), r.keepVersion(),
+                r.mergeVersion()));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(result.item().version())).body(result);
+    }
+
+    /** Ids and the versions the person saw; messages match the Zod schema {@code itemMergeForm}. */
+    record ItemMergeRequest(
+            @NotNull(message = "Choose the medicine to keep.") UUID keepId,
+            @NotNull(message = "Choose the medicine to merge.") UUID mergeId,
+            @NotNull(message = "Reload the medicines and try again.")
+            @Min(value = 0, message = "Reload the medicines and try again.") Long keepVersion,
+            @NotNull(message = "Reload the medicines and try again.")
+            @Min(value = 0, message = "Reload the medicines and try again.") Long mergeVersion) {
+    }
+
     /** Trimmed, blank = not set. */
     private static String text(String s) {
         return s == null || s.isBlank() ? null : s.trim();
@@ -154,23 +223,21 @@ class ItemController {
      * 3 decimals (loose units). {@code schedule} is a code from the options, or blank while it isn't confirmed.
      */
     record ItemUpdateRequest(
-            @Size(max = 30) @Pattern(regexp = "\\s*([A-Za-z0-9/_-]{1,30})?\\s*",
-                    message = "Use letters, digits, / _ or - only.") String code,
-            @NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String name,
-            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String printName,
-            @Size(max = 120) @Pattern(regexp = NO_CONTROL) String brand,
-            @Size(max = 300) @Pattern(regexp = NO_CONTROL) String genericName,
-            @Size(max = 500) @Pattern(regexp = NO_CONTROL) String composition,
-            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String manufacturerName,
-            @Size(max = 60) @Pattern(regexp = NO_CONTROL) String dosageForm,
-            @Size(max = 40) @Pattern(regexp = NO_CONTROL) String packType,
-            @Pattern(regexp = "\\s*(\\d{1,11}(\\.\\d{1,3})?)?\\s*",
-                    message = "Enter a number like 10 or 2.5.") String packQuantity,
-            @Size(max = 120) @Pattern(regexp = NO_CONTROL) String packLabel,
-            @Size(max = 10) String schedule,
+            @Size(max = ItemFieldRules.CODE_MAX) @Pattern(regexp = ItemFieldRules.CODE,
+                    message = ItemFieldRules.CODE_MESSAGE) String code,
+            @NotBlank @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String name,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String printName,
+            @Size(max = ItemFieldRules.BRAND_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String brand,
+            @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
+            @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
+            @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
+            @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,
+            @Size(max = ItemFieldRules.PACK_LABEL_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packLabel,
+            @Size(max = ItemFieldRules.SCHEDULE_MAX) String schedule,
             Boolean rxRequired,
-            @Pattern(regexp = "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*",
-                    message = "HSN codes have 4, 6 or 8 digits.") String hsnCode,
+            @Pattern(regexp = ItemFieldRules.HSN, message = ItemFieldRules.HSN_MESSAGE) String hsnCode,
             @NotNull Boolean active) {
     }
 }

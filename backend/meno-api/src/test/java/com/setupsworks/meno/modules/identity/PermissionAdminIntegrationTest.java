@@ -83,8 +83,8 @@ class PermissionAdminIntegrationTest {
         call(get("/api/v1/admin/users"), ph, null).andExpect(status().isOk());
         call(get("/api/v1/admin/roles/PHARMACIST"), bearer, null)
                 .andExpect(jsonPath("$.customised").value(true))
-                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.view", "catalog.schedule.manage",
-                        "identity.user.view", "party.customer.view")));
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.schedule.manage",
+                        "identity.user.view", "inventory.stock.view", "party.customer.view")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)
                 .andExpect(status().isOk())

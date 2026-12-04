@@ -1,4 +1,4 @@
-export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
 
@@ -55,6 +55,10 @@ export type ItemSummary = S["ItemSummary"];
 export type ItemPage = S["ItemPage"];
 export type ItemListOptions = S["ItemListOptions"];
 export type ItemDetail = S["ItemDetail"];
+export type DiscontinuedItem = S["DiscontinuedItem"];
+export type DiscontinuedPage = S["DiscontinuedPage"];
+export type DiscontinueRequest = S["DiscontinueRequest"];
+export type ReplacementItem = S["ReplacementItem"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
 // categories, therapeutic classes and storage conditions (CAT-06)
@@ -109,10 +113,35 @@ export type DiscountLimitRequest = S["DiscountLimitRequest"];
 // suppliers (PTY-01)
 export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
+export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
+export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+export type PurchaseItemRow = S["PurchaseItemRow"];
+export type SupplierPrice = S["SupplierPrice"];
+// purchase orders (PUR-01)
+export type PurchaseOrderSummary = S["OrderSummary"];
+export type PurchaseOrderPage = S["OrderPage"];
+export type PurchaseOrderDetail = S["OrderDetail"];
+export type PurchaseOrderLine = S["OrderLine"];
+export type PurchaseOrderOptions = S["OrderOptions"];
+export type PurchaseOrderRequest = S["PurchaseOrderCreateRequest"];
 export type SupplierPage = S["SupplierPage"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];
 export type CustomerDetail = S["CustomerDetail"];
+export type InventoryDashboard = S["InventoryDashboard"];
+export type InventoryTile = S["InventoryTile"];
+// stock overview (RPT-04, INV-10)
+export type StockLine = S["StockLine"];
+export type StockPage = S["StockPage"];
+export type StockBatch = S["StockBatch"];
+export type StockBatches = S["StockBatches"];
+export type StockMovement = S["StockMovement"];
+export type StockMovementPage = S["StockMovementPage"];
+export type BatchStockLine = S["BatchStockLine"];
+export type BatchStockPage = S["BatchStockPage"];
+export type StockBranch = S["StockBranch"];
+export type PurchaseDashboard = S["PurchaseDashboard"];
+export type PurchaseTile = S["PurchaseTile"];
 export type CustomerPage = S["CustomerPage"];
 
 export type InvitationView = S["InvitationPreview"];
@@ -137,3 +166,24 @@ export type HsnRate = S["HsnRate"];
 export type HsnRatePage = S["HsnRatePage"];
 export type NewHsnRateRequest = S["NewHsnRateRequest"];
 export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];
+// import centre (imports, PLT-16 / ADM-06)
+export type ImportTypeView = S["ImportTypeView"];
+export type ImportColumn = S["ImportColumn"];
+export type ImportJobView = S["ImportJobView"];
+export type ImportJobPage = S["ImportJobPage"];
+export type ImportRowView = S["ImportRowView"];
+export type ImportRowPage = S["ImportRowPage"];
+export type ImportRowError = S["ImportRowError"];
+// purchase history report (reporting, RPT-03: all suppliers)
+export type PurchaseReportInvoicePage = S["PurchaseReportInvoicePage"];
+export type PurchaseReportInvoiceRow = S["PurchaseReportInvoiceRow"];
+export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
+export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
+export type PurchaseReportTotals = S["PurchaseReportTotals"];
+// goods received notes (PUR-03)
+export type GoodsReceiptSummary = S["GoodsReceiptSummary"];
+export type GoodsReceiptPage = S["GoodsReceiptPage"];
+export type GoodsReceiptDetail = S["GoodsReceiptDetail"];
+export type GoodsReceiptLine = S["GoodsReceiptLine"];
+export type GoodsReceiptOptions = S["GoodsReceiptOptions"];
+export type GoodsReceiptRequest = S["GoodsReceiptCreateRequest"];

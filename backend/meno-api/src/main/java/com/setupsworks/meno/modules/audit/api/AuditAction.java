@@ -20,7 +20,13 @@ public enum AuditAction {
     GRANT("Granted"),
     RESET("Reset to defaults"),
     SKIP("Skipped"),
-    GO_LIVE("Went live");
+    GO_LIVE("Went live"),
+    APPROVE("Approved"),
+    DISCARD("Discarded"),
+    REJECT("Rejected"),
+    MERGE("Merged"),
+    EXPORT("Downloaded"),
+    DELETE("Removed");
 
     private final String label;
 

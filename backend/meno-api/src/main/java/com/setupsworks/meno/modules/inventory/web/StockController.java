@@ -1,0 +1,122 @@
+package com.setupsworks.meno.modules.inventory.web;
+
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
+import com.setupsworks.meno.modules.inventory.domain.StockView;
+import com.setupsworks.meno.modules.inventory.service.StockService;
+import com.setupsworks.meno.modules.inventory.service.StockService.BatchStockPage;
+import com.setupsworks.meno.modules.inventory.service.StockService.StockBatches;
+import com.setupsworks.meno.modules.inventory.service.StockService.StockBranch;
+import com.setupsworks.meno.modules.inventory.service.StockService.StockMovementPage;
+import com.setupsworks.meno.modules.inventory.service.StockService.StockPage;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Stock overview (INV-10, RPT-04, {@code inventory.stock.view}). Permission is checked in the service. */
+// No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
+@RestController
+@RequestMapping(path = "/api/v1/stock", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Stock", description = "Current stock per medicine, its batches and its movement history.")
+class StockController {
+
+    private final StockService service;
+
+    StockController(StockService service) {
+        this.service = service;
+    }
+
+    @Operation(summary = "Stock per medicine (page envelope with totals)",
+            description = "One line per medicine that has a batch, summed over its batches, by name. q searches name "
+                    + "and code (2+ characters); branchId limits to one branch of the tenant; view is ALL, IN_STOCK, "
+                    + "NEAR_EXPIRY or EXPIRED. totals cover the whole filtered set. Quantities and money are decimal "
+                    + "text with 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm): each batch "
+                    + "is valued at qty x its landed cost (falling back to its purchase rate), so each batch is valued at "
+                    + "the cost it came in at (equals FIFO by batch); the weighted-average method (setting "
+                    + "inventory.valuation) is not built. NEAR EXPIRY (to confirm): within the configured "
+                    + "meno.inventory.near-expiry-days (default 90) of the expiry date, which is the last day of "
+                    + "the expiry month; EXPIRED means before today.")
+    @ApiResponse(responseCode = "200", description = "One page of stock lines and the totals")
+    @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @GetMapping
+    StockPage listStock(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "ALL") StockView view,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.list(q, branchId, view, page, size);
+    }
+
+    @Operation(summary = "Batch-wise stock over all medicines (page envelope with totals)",
+            description = "Batch stock (INV-01): one line per batch with its medicine and branch, earliest expiry "
+                    + "first. q searches medicine name, code and batch no (2+ characters); branchId limits to one "
+                    + "branch; status is ACTIVE, BLOCKED or RECALLED; view works per batch: ALL (also batches with "
+                    + "nothing on hand), IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the whole "
+                    + "filtered set. value = qty x landed cost (else purchase rate), null when neither is known "
+                    + "(valuation rule unconfirmed). Quantities and money are decimal text with 4 decimals.")
+    @ApiResponse(responseCode = "200", description = "One page of batches and the totals")
+    @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @GetMapping("/batches")
+    BatchStockPage listAllBatches(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "ALL") StockView view,
+            @RequestParam(required = false) BatchStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.batchList(q, branchId, view, status, page, size);
+    }
+
+    @Operation(summary = "Branches for the stock filters",
+            description = "The tenant's branches by name (id, code, name), for the branch filter of the stock screens.")
+    @ApiResponse(responseCode = "200", description = "The branches")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/branches")
+    List<StockBranch> listBranches() {
+        return service.branches();
+    }
+
+    @Operation(summary = "Batch-wise stock of one medicine",
+            description = "Batches with stock, earliest expiry first. includeEmpty=true also lists batches with "
+                    + "nothing on hand. value = qty x landed cost (else purchase rate), null when neither is known "
+                    + "(valuation rule unconfirmed). expiryState is EXPIRED, NEAR_EXPIRY or OK; daysToExpiry is "
+                    + "negative once expired.")
+    @ApiResponse(responseCode = "200", description = "The medicine and its batches")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine), "
+            + "INVENTORY_BRANCH_NOT_FOUND")
+    @GetMapping("/items/{itemId}/batches")
+    StockBatches listBatches(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
+            @RequestParam(defaultValue = "false") boolean includeEmpty) {
+        return service.batches(itemId, branchId, includeEmpty);
+    }
+
+    @Operation(summary = "Movement history of one medicine (page envelope)",
+            description = "Ledger rows of all its batches, latest first. qtyChange is signed decimal text "
+                    + "(negative = stock out).")
+    @ApiResponse(responseCode = "200", description = "The medicine and one page of movements")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine), "
+            + "INVENTORY_BRANCH_NOT_FOUND")
+    @GetMapping("/items/{itemId}/movements")
+    StockMovementPage listMovements(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.movements(itemId, branchId, page, size);
+    }
+}
