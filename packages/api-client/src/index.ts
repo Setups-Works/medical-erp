@@ -114,8 +114,16 @@ export type DiscountLimitRequest = S["DiscountLimitRequest"];
 export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
+export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
 export type SupplierPrice = S["SupplierPrice"];
+// purchase orders (PUR-01)
+export type PurchaseOrderSummary = S["OrderSummary"];
+export type PurchaseOrderPage = S["OrderPage"];
+export type PurchaseOrderDetail = S["OrderDetail"];
+export type PurchaseOrderLine = S["OrderLine"];
+export type PurchaseOrderOptions = S["OrderOptions"];
+export type PurchaseOrderRequest = S["PurchaseOrderCreateRequest"];
 export type SupplierPage = S["SupplierPage"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];

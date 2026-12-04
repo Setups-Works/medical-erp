@@ -55,6 +55,9 @@ audit::api (records set-up changes: business, company, licences, branches, books
 - Not built: device registry and device blocks for offline sync, creating default series at branch / FY creation, any consumer of the
   allocator (no documents exist yet), a per-document-type default prefix.
 
+## Built so far (03-12-2026, Purchase orders support, Hub BE #1102)
+- `V202612031600` adds the `document_type` option `PO` (Purchase order). `tenancy.api.FinancialYearLookup.forBranchOn(branchId, date)` -> the financial year of the branch's company that contains the date (id, start, end), for modules that number documents (purchase orders use it with `NumberSeriesFacade.next`). Still no default series is created for any document type.
+
 ## Built so far (P2, Settings home, Hub BE #1074, 02-12-2026)
 - `V202612021200__tenancy_settings_page.sql`: `setting_definition` gains `label`, `help`, `group_code` (the 5 existing keys backfilled); groups are the platform list `setting_group` (STOCK "Stock", PRICING "Pricing and rounding", PRINTING "Printing"), so labels and order are data. New settings: `stock.expiry_block_days` (INTEGER 0..365, default 0 = block only expired stock, INV-04) and `pricing.mrp_inclusive` (BOOLEAN, default true, CALCULATIONS.md §2); both defaults are ⚠ for Prakalya to confirm. Settings are ordered by `sort_order` inside their group.
 - Permissions `tenancy.settings.view` (OWNER, BRANCH_MANAGER, ADMIN) and `tenancy.settings.manage` (OWNER, ADMIN).
