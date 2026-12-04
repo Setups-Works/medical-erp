@@ -42,3 +42,24 @@ export const useStockMovements = (itemId: string, page: number, enabled: boolean
     enabled: Boolean(itemId) && enabled,
     placeholderData: keepPreviousData,
   });
+
+// ---------------------------------------------------------------- batch stock (inventory /api/v1/stock/batches, INV-01)
+
+export const BATCH_STOCK_PAGE_SIZE = 25;
+
+/** A batch's status as the API takes it (the closed list of DATA_MODEL.md). */
+export type BatchStatus = "ACTIVE" | "BLOCKED" | "RECALLED";
+export type BatchStockFilter = { q?: string; view?: StockView; branchId?: string; status?: BatchStatus };
+
+/** One page of batches over all medicines, earliest expiry first, with totals for the whole filter. */
+export function useBatchStock(filter: BatchStockFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.batchStock(filter, page),
+    queryFn: () => api.get("/api/v1/stock/batches", { query: { ...filter, page, size: BATCH_STOCK_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The tenant's branches for the branch filter (needs inventory.stock.view, like the stock itself). */
+export const useStockBranches = () =>
+  useQuery({ queryKey: keys.inventory.branches, queryFn: () => api.get("/api/v1/stock/branches"), staleTime: 5 * 60_000 });

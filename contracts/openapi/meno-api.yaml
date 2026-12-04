@@ -5844,6 +5844,121 @@ paths:
       summary: Stock per medicine (page envelope with totals)
       tags:
       - Stock
+  /api/v1/stock/batches:
+    get:
+      description: "Batch stock (INV-01): one line per batch with its medicine and\
+        \ branch, earliest expiry first. q searches medicine name, code and batch\
+        \ no (2+ characters); branchId limits to one branch; status is ACTIVE, BLOCKED\
+        \ or RECALLED; view works per batch: ALL (also batches with nothing on hand),\
+        \ IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the\
+        \ whole filtered set. value = qty x landed cost (else purchase rate), null\
+        \ when neither is known (valuation rule unconfirmed). Quantities and money\
+        \ are decimal text with 4 decimals."
+      operationId: listAllBatches
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: ALL
+          enum:
+          - ALL
+          - IN_STOCK
+          - NEAR_EXPIRY
+          - EXPIRED
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          - RECALLED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+          description: One page of batches and the totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batch-wise stock over all medicines (page envelope with totals)
+      tags:
+      - Stock
+  /api/v1/stock/branches:
+    get:
+      description: "The tenant's branches by name (id, code, name), for the branch\
+        \ filter of the stock screens."
+      operationId: listBranches
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StockBranch"
+          description: The branches
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StockBranch"
+          description: COMMON_PERMISSION_DENIED
+      summary: Branches for the stock filters
+      tags:
+      - Stock
   /api/v1/stock/items/{itemId}/batches:
     get:
       description: "Batches with stock, earliest expiry first. includeEmpty=true also\
@@ -6925,6 +7040,86 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    BatchStockLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        landedCost:
+          type: string
+        mfgDate:
+          type: string
+          format: date
+        mrp:
+          type: string
+        ptr:
+          type: string
+        purchaseRate:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
+    BatchStockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchStockLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/BatchStockTotals"
+    BatchStockTotals:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        totalQty:
+          type: string
+        totalValue:
           type: string
     Books:
       type: object
@@ -10549,6 +10744,16 @@ components:
             $ref: "#/components/schemas/StockBatch"
         item:
           $ref: "#/components/schemas/StockItem"
+    StockBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     StockItem:
       type: object
       properties:

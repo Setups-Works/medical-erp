@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  BATCH_STATUS_FILTER_OPTIONS,
+  batchCost,
+  batchStatusBadge,
+  parseBatchStatus,
   batchStatusLabel,
   batchValueText,
   daysToExpiryText,
@@ -142,5 +146,31 @@ describe("stock overview helpers", () => {
     expect(isSearchTooShort("p")).toBe(true);
     expect(isSearchTooShort("pa")).toBe(false);
     expect(isSearchTooShort("  ")).toBe(false);
+  });
+});
+
+describe("batch stock helpers", () => {
+  it("offers any status first, then the closed list of batch statuses", () => {
+    expect(BATCH_STATUS_FILTER_OPTIONS.map((o) => o.value)).toEqual(["ANY", "ACTIVE", "BLOCKED", "RECALLED"]);
+  });
+
+  it("parses a status filter, treating any or unknown as no filter", () => {
+    expect(parseBatchStatus("BLOCKED")).toBe("BLOCKED");
+    expect(parseBatchStatus("ANY")).toBeUndefined();
+    expect(parseBatchStatus("LOST")).toBeUndefined();
+    expect(parseBatchStatus(null)).toBeUndefined();
+  });
+
+  it("flags blocked and recalled batches, not active ones", () => {
+    expect(batchStatusBadge("ACTIVE")).toBeNull();
+    expect(batchStatusBadge(undefined)).toBeNull();
+    expect(batchStatusBadge("BLOCKED")).toEqual({ label: "Blocked", tint: "amber" });
+    expect(batchStatusBadge("RECALLED")).toEqual({ label: "Recalled", tint: "red" });
+  });
+
+  it("takes the landed cost, else the purchase rate, else says none", () => {
+    expect(batchCost({ landedCost: "8.0000", purchaseRate: "9.0000" })).toEqual({ amount: "₹8.00", basis: "Landed cost" });
+    expect(batchCost({ landedCost: null, purchaseRate: "5.5000" })).toEqual({ amount: "₹5.50", basis: "Purchase rate" });
+    expect(batchCost({ landedCost: " ", purchaseRate: undefined })).toBeNull();
   });
 });

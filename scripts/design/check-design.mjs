@@ -54,9 +54,11 @@ let problems = 0;
 for (const t of targets) {
   const abs = join(ROOT, t);
   for (const file of files(abs)) {
-    const rel = relative(ROOT, file);
+    // Forward slashes so SKIP_FILES also match on Windows, where relative() returns backslashes.
+    const rel = relative(ROOT, file).replaceAll("\\", "/");
     if (SKIP_FILES.some((r) => r.test(rel))) continue;
-    const lines = readFileSync(file, "utf8").split("\n");
+    // \r?\n: a CRLF checkout must not leave "\r" on each line (it would match the \s in the rules).
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
     lines.forEach((line, i) => {
       if (line.includes("design-ok:")) return;
       // Skip comment-only lines: docs may mention the rules they follow.
