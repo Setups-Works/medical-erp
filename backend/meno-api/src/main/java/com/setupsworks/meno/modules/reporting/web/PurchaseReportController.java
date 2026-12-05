@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.reporting.service.PurchaseReportService;
 import com.setupsworks.meno.modules.reporting.service.PurchaseReportService.ReportInvoicePage;
 import com.setupsworks.meno.modules.reporting.service.PurchaseReportService.ReportItemPage;
+import com.setupsworks.meno.modules.reporting.service.PurchaseReportService.ReportSupplierPage;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -70,5 +71,20 @@ class PurchaseReportController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
         return service.items(supplierId, branchId, from, to, page, size);
+    }
+
+    @Operation(summary = "What was bought, supplier by supplier (page envelope)",
+            description = "Posted invoices only (reversed are excluded), biggest grand total first, then name. "
+                    + "One row per supplier with invoice count, taxable, GST, grand total and last invoice date.")
+    @ApiResponse(responseCode = "200", description = "One page of suppliers")
+    @ApiResponse(responseCode = "400", description = "REPORTING_RANGE_INVALID, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/suppliers")
+    ReportSupplierPage suppliers(@RequestParam(required = false) UUID branchId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
+        return service.suppliers(branchId, from, to, page, size);
     }
 }

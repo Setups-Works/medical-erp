@@ -50,3 +50,13 @@ export function usePurchaseHistoryItems(filter: Pick<PurchaseHistoryFilter, "fro
     placeholderData: keepPreviousData,
   });
 }
+
+/** One page of what was bought, supplier by supplier (posted invoices only). */
+export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, "from" | "to">, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.purchaseSuppliers(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/suppliers", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}

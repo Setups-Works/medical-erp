@@ -82,6 +82,16 @@ class PurchaseReportServiceTest {
         assertThat(page.totalPages()).isEqualTo(1);
     }
 
+    @Test
+    void supplierWiseIsEmptyPastTheEndAndRejectsABadRange() {
+        Mockito.when(history.supplierTotalsCount(Mockito.eq(tenant), Mockito.any())).thenReturn(3L);
+        var page = asTenant(() -> service.suppliers(null, null, null, 5, 25));
+        assertThat(page.items()).isEqualTo(List.of());
+        assertThat(page.totalItems()).isEqualTo(3);
+        assertThat(code(() -> service.suppliers(null, java.time.LocalDate.parse("2026-06-01"),
+                java.time.LocalDate.parse("2026-05-01"), 0, 25))).isEqualTo("REPORTING_RANGE_INVALID");
+    }
+
     private String code(Runnable call) {
         Throwable t = org.assertj.core.api.Assertions.catchThrowable(() -> asTenant(() -> {
             call.run();

@@ -1835,6 +1835,31 @@ const purchaseHistoryHandlers = [
       return HttpResponse.json(pageOf(rows, p));
     }),
   ),
+  http.get(
+    `${API}/reports/purchase/suppliers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const mode = purchaseHistoryMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const posted = (mode === "sample" ? MOCK_HISTORY : []).filter((i) => i.status === "POSTED" && (!from || i.docDate >= from) && (!to || i.docDate <= to));
+      const by = new Map<string, { supplierId: string; supplierName: string; invoiceCount: number; taxable: number; tax: number; grandTotal: number; lastPurchaseDate: string }>();
+      for (const i of posted) {
+        const r = by.get(i.supplierId) ?? { supplierId: i.supplierId, supplierName: i.supplierName, invoiceCount: 0, taxable: 0, tax: 0, grandTotal: 0, lastPurchaseDate: i.docDate };
+        r.invoiceCount += 1;
+        r.taxable += Number(i.taxable);
+        r.tax += Number(i.tax);
+        r.grandTotal += Number(i.grandTotal);
+        if (i.docDate > r.lastPurchaseDate) r.lastPurchaseDate = i.docDate;
+        by.set(i.supplierId, r);
+      }
+      const rows = [...by.values()].sort((a, b) => b.grandTotal - a.grandTotal).map((r) => ({ ...r, taxable: money(r.taxable), tax: money(r.tax), grandTotal: money(r.grandTotal) }));
+      return HttpResponse.json(pageOf(rows, p));
+    }),
+  ),
 ];
 // ---- supplier price list (PTY-11): synthetic agreed rates and last purchase rates for the first supplier; edits live in memory
 type MockPrice = { rate: string; version: number };

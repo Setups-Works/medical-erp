@@ -56,6 +56,16 @@ public class PurchaseReportService {
             long invoiceCount, String amount) {
     }
 
+    @Schema(name = "PurchaseReportSupplierRow")
+    public record ReportSupplierRow(UUID supplierId, String supplierName, long invoiceCount, String taxable,
+            String tax, String grandTotal, LocalDate lastPurchaseDate) {
+    }
+
+    @Schema(name = "PurchaseReportSupplierPage")
+    public record ReportSupplierPage(List<ReportSupplierRow> items, int page, int size, long totalItems,
+            int totalPages) {
+    }
+
     @Schema(name = "PurchaseReportInvoicePage")
     public record ReportInvoicePage(ReportTotals totals, List<ReportInvoiceRow> items, int page, int size,
             long totalItems, int totalPages) {
@@ -95,6 +105,22 @@ public class PurchaseReportService {
                 : history.itemTotals(tenantId, filter, (int) offset, size).stream().map(PurchaseReportService::row)
                         .toList();
         return new ReportItemPage(rows, page, size, total, pages(total, size));
+    }
+
+    @Transactional(readOnly = true)
+    public ReportSupplierPage suppliers(UUID branchId, LocalDate from, LocalDate to, int page, int size) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        checkRange(from, to);
+        RegisterFilter filter = new RegisterFilter(null, branchId, from, to, null, null);
+        long total = history.supplierTotalsCount(tenantId, filter);
+        long offset = (long) page * size;
+        List<ReportSupplierRow> rows = offset >= total ? List.of()
+                : history.supplierTotals(tenantId, filter, (int) offset, size).stream()
+                        .map(r -> new ReportSupplierRow(r.supplierId(), r.supplierName(), r.invoiceCount(),
+                                money(r.taxable()), money(r.tax()), money(r.grandTotal()), r.lastPurchaseDate()))
+                        .toList();
+        return new ReportSupplierPage(rows, page, size, total, pages(total, size));
     }
 
     private static ReportInvoiceRow row(PurchaseHistory.RegisterRow r) {
