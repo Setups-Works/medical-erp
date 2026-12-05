@@ -80,4 +80,16 @@ class PurchaseHistoryService implements PurchaseHistory {
     public long itemTotalsCount(UUID tenantId, RegisterFilter filter) {
         return queries.itemTotalsCount(tenantId, filter);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SupplierTotalRow> supplierTotals(UUID tenantId, RegisterFilter filter, int offset, int limit) {
+        return queries.supplierTotals(tenantId, filter, offset, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long supplierTotalsCount(UUID tenantId, RegisterFilter filter) {
+        return queries.supplierTotalsCount(tenantId, filter);
+    }
 }

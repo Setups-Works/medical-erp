@@ -51,6 +51,15 @@ public interface PurchaseHistory {
 
     long itemTotalsCount(UUID tenantId, RegisterFilter filter);
 
+    /** Supplier-wise across suppliers, posted invoices only, biggest grand total first. */
+    List<SupplierTotalRow> supplierTotals(UUID tenantId, RegisterFilter filter, int offset, int limit);
+
+    long supplierTotalsCount(UUID tenantId, RegisterFilter filter);
+
+    record SupplierTotalRow(UUID supplierId, String supplierName, long invoiceCount, BigDecimal taxable,
+            BigDecimal tax, BigDecimal grandTotal, LocalDate lastPurchaseDate) {
+    }
+
     record RegisterRow(UUID id, String docNo, LocalDate docDate, UUID supplierId, String supplierName,
             String supplierInvoiceNo, LocalDate supplierInvoiceDate, String status, String branchName, int lineCount,
             BigDecimal taxable, BigDecimal tax, BigDecimal discount, BigDecimal grandTotal) {

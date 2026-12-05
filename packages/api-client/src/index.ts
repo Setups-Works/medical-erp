@@ -181,6 +181,8 @@ export type PurchaseReportInvoicePage = S["PurchaseReportInvoicePage"];
 export type PurchaseReportInvoiceRow = S["PurchaseReportInvoiceRow"];
 export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
 export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
+export type PurchaseReportSupplierPage = S["PurchaseReportSupplierPage"];
+export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
 export type PurchaseReportTotals = S["PurchaseReportTotals"];
 // goods received notes (PUR-03)
 export type GoodsReceiptSummary = S["GoodsReceiptSummary"];

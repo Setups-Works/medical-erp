@@ -2165,6 +2165,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/purchase/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was bought, supplier by supplier (page envelope)
+         * @description Posted invoices only (reversed are excluded), biggest grand total first, then name. One row per supplier with invoice count, taxable, GST, grand total and last invoice date.
+         */
+        get: operations["suppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/purchase/suppliers/{supplierId}/invoices": {
         parameters: {
             query?: never;
@@ -4262,6 +4282,29 @@ export interface components {
             itemId?: string;
             itemName?: string;
             qty?: string;
+        };
+        PurchaseReportSupplierPage: {
+            items?: components["schemas"]["PurchaseReportSupplierRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PurchaseReportSupplierRow: {
+            grandTotal?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            /** Format: date */
+            lastPurchaseDate?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            tax?: string;
+            taxable?: string;
         };
         PurchaseReportTotals: {
             discount?: string;
@@ -10766,6 +10809,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseReportItemPage"];
+                };
+            };
+        };
+    };
+    suppliers: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of suppliers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportSupplierPage"];
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportSupplierPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReportSupplierPage"];
                 };
             };
         };

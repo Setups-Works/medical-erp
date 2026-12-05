@@ -2,6 +2,9 @@
 
 **Owner:** Nitheesh · **QA:** Ashok · **Phase:** P3+ · **Features:** RPT-01…12
 
+## Built so far (05-12-2026, Purchase report supplier-wise, RPT-03, Hub BE #1130)
+- `GET /api/v1/reports/purchase/suppliers?branchId&from&to&page&size` (`PurchaseReportController.suppliers`, `PurchaseReportService.suppliers`): one row per supplier from POSTED invoices only (`supplierId`, `supplierName`, `invoiceCount`, `taxable`, `tax`, `grandTotal`, `lastPurchaseDate`), biggest grand total first then name. Same permission `reporting.purchase.view`, same `REPORTING_RANGE_INVALID`; reads through `purchase::api` (`PurchaseHistory.supplierTotals*`). No schema change. Rules mine (Prakalya to confirm): reversed and drafts excluded, all branches unless `branchId` is given.
+
 ## Built so far (04-12-2026, Purchase history, RPT-03, Hub BE #1118)
 - `GET /api/v1/reports/purchase?supplierId&branchId&from&to&status&q&page&size` (`PurchaseReportController`, `PurchaseReportService`): every supplier's POSTED and REVERSED invoices, newest invoice date first, page envelope plus `totals` (`invoiceCount`, `taxable`, `tax`, `discount`, `grandTotal`, decimal text 4 dp) over the whole filtered set, not the page. `q` (2+ letters) matches document no, supplier invoice no or supplier name. `GET /api/v1/reports/purchase/items?supplierId&branchId&from&to&page&size`: per medicine `qty`, `freeQty`, `invoiceCount`, `amount` (sum of taxable line values), biggest amount first then name. Permission `reporting.purchase.view` (OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, ACCOUNTANT). Reads only through `purchase::api` (`PurchaseHistory.register*` / `itemTotals*`). Nested schemas are named `PurchaseReport...`.
 - Codes: REPORTING_RANGE_INVALID, REPORTING_STATUS_INVALID, REPORTING_SEARCH_TOO_SHORT (all 400). An unknown or another tenant's supplier / branch id is not an error: the result is simply empty (tenant filter and RLS).

@@ -5610,6 +5610,70 @@ paths:
       summary: "What was bought, medicine by medicine (page envelope)"
       tags:
       - Purchase history
+  /api/v1/reports/purchase/suppliers:
+    get:
+      description: "Posted invoices only (reversed are excluded), biggest grand total\
+        \ first, then name. One row per supplier with invoice count, taxable, GST,\
+        \ grand total and last invoice date."
+      operationId: suppliers
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportSupplierPage"
+          description: One page of suppliers
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportSupplierPage"
+          description: "REPORTING_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseReportSupplierPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What was bought, supplier by supplier (page envelope)"
+      tags:
+      - Purchase history
   /api/v1/reports/purchase/suppliers/{supplierId}/invoices:
     get:
       description: Newest invoice date first. from / to are inclusive dates on the
@@ -10384,6 +10448,45 @@ components:
         itemName:
           type: string
         qty:
+          type: string
+    PurchaseReportSupplierPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReportSupplierRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PurchaseReportSupplierRow:
+      type: object
+      properties:
+        grandTotal:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        lastPurchaseDate:
+          type: string
+          format: date
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        tax:
+          type: string
+        taxable:
           type: string
     PurchaseReportTotals:
       type: object

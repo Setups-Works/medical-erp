@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.ItemTotalRow;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.PurchaseInvoiceRow;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.RegisterFilter;
+import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.SupplierTotalRow;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.RegisterRow;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.PurchaseItemRow;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.Totals;
@@ -219,6 +220,39 @@ public class PurchaseQueries {
                 (rs, n) -> new ItemTotalRow(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
                         rs.getBigDecimal("qty"), rs.getBigDecimal("free_qty"), rs.getLong("invoices"),
                         rs.getBigDecimal("taxable")));
+    }
+
+    // ------------------------------------------------------------ tenant-wide supplier-wise (posted only)
+
+    private static final String ALL_SUPPLIER_FROM = """
+              from purchase_invoice i
+              join party s on s.id = i.party_id and s.tenant_id = i.tenant_id
+             where i.tenant_id = :tenantId and i.status = 'POSTED'
+               and (cast(:supplierId as uuid) is null or i.party_id = :supplierId)
+               and (cast(:branchId as uuid) is null or i.branch_id = :branchId)
+               and (cast(:from as date) is null or i.doc_date >= :from)
+               and (cast(:to as date) is null or i.doc_date <= :to)""";
+
+    public long supplierTotalsCount(UUID tenantId, RegisterFilter f) {
+        Long n = jdbc.queryForObject("select count(distinct i.party_id) " + ALL_SUPPLIER_FROM,
+                registerParams(tenantId, f), Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** Biggest grand total first, then name; ties by id so pages never overlap. */
+    public List<SupplierTotalRow> supplierTotals(UUID tenantId, RegisterFilter f, int offset, int limit) {
+        MapSqlParameterSource p = registerParams(tenantId, f).addValue("offset", offset).addValue("limit", limit);
+        return jdbc.query("""
+                select s.id, s.name, count(*) as invoices, sum(i.taxable_total) as taxable,
+                       sum(""" + TAX + """
+                       ) as tax, sum(i.grand_total) as grand, max(i.doc_date) as last_date
+                """ + ALL_SUPPLIER_FROM + """
+
+                 group by s.id, s.name
+                 order by sum(i.grand_total) desc, lower(s.name), s.id offset :offset limit :limit""", p,
+                (rs, n) -> new SupplierTotalRow(rs.getObject("id", UUID.class), rs.getString("name"),
+                        rs.getLong("invoices"), rs.getBigDecimal("taxable"), rs.getBigDecimal("tax"),
+                        rs.getBigDecimal("grand"), rs.getObject("last_date", LocalDate.class)));
     }
 
     private static MapSqlParameterSource params(UUID tenantId, UUID supplierId, LocalDate from, LocalDate to) {
