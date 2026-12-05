@@ -3323,6 +3323,112 @@ const schemeHandlers = [
   ),
 ];
 
+// GST rate changes (GST-15, /gst/rate-changes). Same rules as RateChangeService: a date of today or later, 1 to 200
+// HSNs each once, a rate valid on that date; per HSN CHANGE / NEW / SAME / LATER_RATE, only the first two apply.
+type MockChangeLine = { hsn: string; status: string; oldRate?: string; oldCess?: string; medicineCount: number; batchCount: number; stockQty: string; stockValue: string; openOrderCount: number };
+type MockRateChange = { id: string; effectiveFrom: string; taxRateId: string; rate: string; cess: string; hsnCount: number; notes?: string; createdAt: string; createdByName: string; lines: MockChangeLine[] };
+const mockRateChanges: MockRateChange[] = [];
+/** Synthetic impact per HSN (the mock medicines carry no HSN): codes starting 1234 touch some stock, others none. */
+const mockImpact = (hsn: string) =>
+  hsn.startsWith("1234") ? { medicineCount: 3, batchCount: 2, stockQty: "120.0000", stockValue: "1500.5000", openOrderCount: 1 } : { medicineCount: 0, batchCount: 0, stockQty: "0.0000", stockValue: "0.0000", openOrderCount: 0 };
+/** E2E only: sessionStorage "meno.mock.rateChanges" = "error" fails the history list. */
+const rateChangeMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.rateChanges");
+  } catch {
+    return null;
+  }
+};
+function checkRateChange(b: Record<string, unknown>) {
+  const hsns = Array.isArray(b.hsns) ? (b.hsns as unknown[]).map((h) => String(h).trim()) : [];
+  if (hsns.length < 1 || hsns.length > 200) return problem(400, "COMMON_VALIDATION_FAILED", "Choose 1 to 200 HSN codes.", { errors: [{ field: "hsns", message: "Choose 1 to 200 HSN codes." }] });
+  const bad = hsns.find((h) => !/^[0-9]{4}([0-9]{2}){0,2}$/.test(h));
+  if (bad) return problem(400, "COMMON_VALIDATION_FAILED", "Enter a 4, 6 or 8 digit HSN code.", { errors: [{ field: "hsns[0]", message: "Enter a 4, 6 or 8 digit HSN code." }] });
+  const dup = hsns.find((h, i) => hsns.indexOf(h) !== i);
+  if (dup) return fieldProblem(400, "TAX_CHANGE_HSN_DUPLICATE", `HSN ${dup} is in the list twice. Keep it once.`, "hsns");
+  const from = String(b.effectiveFrom ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return invalid("COMMON_VALIDATION_FAILED", "Pick a date.");
+  if (from < localToday()) return fieldProblem(400, "TAX_CHANGE_DATE_PAST", "The change date can't be in the past.", "effectiveFrom");
+  const rate = mockTaxRates.find((r) => r.id === b.taxRateId);
+  if (!rate) return fieldProblem(400, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.", "taxRateId");
+  if (from < rate.validFrom || (rate.validTo && from > rate.validTo)) return fieldProblem(409, "TAX_RATE_PERIOD_MISMATCH", `This rate applies from ${rate.validFrom}${rate.validTo ? ` to ${rate.validTo}` : ""}. Pick a change date inside that period.`, "effectiveFrom");
+  const lines = hsns.map((hsn) => {
+    const current = mockHsnRates.find((h) => h.hsn === hsn && h.validFrom <= from && (!h.validTo || h.validTo >= from));
+    const currentRate = current && mockTaxRates.find((r) => r.id === current.taxRateId);
+    const later = mockHsnRates.some((h) => h.hsn === hsn && h.validFrom >= from);
+    const status = later ? "LATER_RATE" : !currentRate ? "NEW" : currentRate.rate === rate.rate && currentRate.cess === rate.cess ? "SAME" : "CHANGE";
+    return { line: { hsn, status, oldRate: currentRate?.rate, oldCess: currentRate?.cess, ...mockImpact(hsn) } as MockChangeLine, current };
+  });
+  return { hsns, from, rate, lines };
+}
+const sumLines = (lines: MockChangeLine[]) => ({
+  medicineCount: lines.reduce((n, l) => n + l.medicineCount, 0),
+  batchCount: lines.reduce((n, l) => n + l.batchCount, 0),
+  stockQty: d(lines.reduce((n, l) => n + Number(l.stockQty), 0)).toFixed(4),
+  stockValue: d(lines.reduce((n, l) => n + Number(l.stockValue), 0)).toFixed(4),
+  openOrderCount: lines.reduce((n, l) => n + l.openOrderCount, 0),
+});
+const rateChangeHandlers = [
+  http.get(
+    `${API}/gst/rate-changes`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      if (rateChangeMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const hsn = p.get("hsn");
+      const all = mockRateChanges
+        .filter((c) => !hsn || c.lines.some((l) => l.hsn.includes(hsn)))
+        .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.id.localeCompare(a.id))
+        .map(({ lines: _lines, ...summary }) => summary);
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.post(
+    `${API}/gst/rate-changes/preview`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const c = checkRateChange((await request.json()) as Record<string, unknown>);
+      if (c instanceof Response) return c;
+      const lines = c.lines.map((l) => l.line);
+      return HttpResponse.json({ effectiveFrom: c.from, taxRateId: c.rate.id, rate: c.rate.rate, cess: c.rate.cess, applicable: lines.every((l) => l.status === "CHANGE" || l.status === "NEW"), lines, totals: sumLines(lines) });
+    }),
+  ),
+  http.get(
+    `${API}/gst/rate-changes/:id`,
+    withAuth(({ user, params }) => {
+      if (!canTax(user)) return denied();
+      const c = mockRateChanges.find((x) => x.id === params.id);
+      return c ? HttpResponse.json({ ...c, totals: sumLines(c.lines) }) : problem(404, "TAX_CHANGE_NOT_FOUND", "This GST rate change doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/gst/rate-changes`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const b = (await request.json()) as Record<string, unknown>;
+      const c = checkRateChange(b);
+      if (c instanceof Response) return c;
+      const refused = c.lines.filter((l) => l.line.status !== "CHANGE" && l.line.status !== "NEW").map((l) => l.line.hsn);
+      if (refused.length) return problem(409, "TAX_CHANGE_NOT_APPLICABLE", `Some HSN codes can't take this change: ${refused.join(", ")}. Remove them, or end their later rate first.`, { hsns: refused });
+      const at = new Date().toISOString();
+      const dayBefore = (() => {
+        const t = new Date(`${c.from}T00:00:00`);
+        t.setDate(t.getDate() - 1);
+        return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+      })();
+      for (const { line, current } of c.lines) {
+        if (current) Object.assign(current, { validTo: dayBefore, version: current.version + 1, updatedAt: at });
+        mockHsnRates.push({ id: newId(), hsn: line.hsn, taxRateId: c.rate.id, validFrom: c.from, updatedAt: at, version: 0 });
+      }
+      const notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim() : undefined;
+      const lines = c.lines.map((l) => l.line).sort((x, y) => x.hsn.localeCompare(y.hsn));
+      const saved: MockRateChange = { id: newId(), effectiveFrom: c.from, taxRateId: c.rate.id, rate: c.rate.rate, cess: c.rate.cess, hsnCount: lines.length, notes, createdAt: at, createdByName: user.fullName ?? "Owner", lines };
+      mockRateChanges.push(saved);
+      return HttpResponse.json({ ...saved, totals: sumLines(lines) }, { status: 201 });
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   // ---------------------------------------------------------------- auth
@@ -3661,6 +3767,7 @@ export const builtHandlers = [
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...gstHandlers,
+  ...rateChangeHandlers, // /gst/rate-changes/preview is registered before /gst/rate-changes/:id
   ...supplierHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,

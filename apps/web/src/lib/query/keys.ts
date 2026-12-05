@@ -54,6 +54,10 @@ export const keys = {
     taxRateChoices: ["gst", "tax-rates", "choices"] as const,
     hsnRates: ["gst", "hsn-rates"] as const,
     hsnRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "hsn-rates", "list", filter, page] as const,
+    // GST rate changes (/api/v1/gst/rate-changes, GST-15)
+    rateChanges: ["gst", "rate-changes"] as const,
+    rateChangeList: (filter: Record<string, string | undefined>, page: number) => ["gst", "rate-changes", "list", filter, page] as const,
+    rateChange: (id: string) => ["gst", "rate-changes", "detail", id] as const,
   },
 
   // reference lookups (PLT-22, ADR-0021) — Nitheesh

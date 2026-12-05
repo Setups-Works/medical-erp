@@ -166,6 +166,13 @@ export type NewTaxRateRequest = S["NewTaxRateRequest"];
 export type TaxRateEndDateRequest = S["TaxRateEndDateRequest"];
 export type HsnRate = S["HsnRate"];
 export type HsnRatePage = S["HsnRatePage"];
+export type RateChange = S["RateChange"];
+export type RateChangeLine = S["RateChangeLine"];
+export type RateChangePage = S["RateChangePage"];
+export type RateChangePreview = S["RateChangePreview"];
+export type RateChangeRequest = S["RateChangeRequest"];
+export type RateChangeSummary = S["RateChangeSummary"];
+export type RateChangeTotals = S["RateChangeTotals"];
 export type NewHsnRateRequest = S["NewHsnRateRequest"];
 export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];
 // import centre (imports, PLT-16 / ADM-06)
