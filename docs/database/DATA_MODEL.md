@@ -205,7 +205,8 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 ### platform
 - `audit_log(id, tenant_id, user_id null, action, entity_type, entity_id null, summary, before jsonb null, after jsonb null, ip null, at)` — built (V202611291200, audit module): PK `(id, at)`, partitioned by month on `at` (+ default partition; `audit_log_ensure_months(n)`, V202611301800, `SECURITY DEFINER`, keeps months created ahead, called by the app daily), RLS, insert-only trigger, CHECK upper-snake `action` / `entity_type` and JSON objects; indexes `(tenant_id, at desc, id desc)`, `(tenant_id, user_id, at desc)`, `(tenant_id, entity_type, entity_id, at desc)`; before / after masked by the app (audit rule 2). Permission `audit.log.view` (module `audit`)
 - `idempotency_record(tenant_id, key, request_hash, response jsonb, created_at)` — TTL 7 days (online), permanent link for offline docs
-- `device(id, tenant_id, branch_id, name, status, registered_by, last_sync_at)`, `sync_conflict(...)`
+- `device(id, tenant_id, branch_id → branch, name varchar(60), status ACTIVE|RETIRED, registered_by, last_sync_at null, audit cols, version)` — built (V202612052100, sync module, AUT-11): composite FK `(branch_id, tenant_id)`, CHECKs on name (1–60, trimmed, no control characters) and status, unique `(tenant_id, branch_id, lower(name))` among ACTIVE rows (a retired name can be reused), RLS; never deleted (retire / bring back); permissions `sync.device.view` / `sync.device.manage` (OWNER, BRANCH_MANAGER, ADMIN) in new module `sync`; the migration also opens the onboarding step `DEVICES`. Not built: per-plan device limit (needs PLT-14), counters, printer profiles, `last_sync_at` writer (no sync yet), `sync_conflict`
+- `sync_conflict(...)` — not built
 - `event_publication` (Spring Modulith registry)
 
 ### subscription (licensing, `docs/architecture/LICENSING.md`, ADR-0015)

@@ -145,6 +145,11 @@ class OnboardingFlowIntegrationTest {
         call(post("/api/v1/onboarding/steps/TEAM/skip"), owner, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.steps[?(@.code == 'TEAM')].status").value("SKIPPED"));
 
+        // The optional Devices step (open since V202612052100) comes next; skipping it is allowed.
+        call(get("/api/v1/onboarding"), owner, null).andExpect(jsonPath("$.nextStep").value("DEVICES"));
+        call(post("/api/v1/onboarding/steps/DEVICES/skip"), owner, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[?(@.code == 'DEVICES')].status").value("SKIPPED"));
+
         // Every step done, but the owner's email is not confirmed yet -> not ready.
         call(get("/api/v1/onboarding"), owner, null).andExpect(jsonPath("$.nextStep").value("GO_LIVE"));
         call(get("/api/v1/onboarding/go-live"), owner, null)

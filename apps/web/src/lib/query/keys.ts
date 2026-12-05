@@ -15,6 +15,12 @@ export const keys = {
     readiness: ["onboarding", "go-live"] as const,
   },
 
+  // devices (sync /api/v1/sync/devices, AUT-11) — Nitheesh
+  devices: {
+    options: ["devices", "options"] as const,
+    list: ["devices", "list"] as const,
+  },
+
   // team (identity invitations) — Nitheesh
   team: {
     options: ["team", "options"] as const,
