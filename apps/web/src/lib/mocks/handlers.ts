@@ -3172,6 +3172,132 @@ const goodsReceiptHandlers = [
   ),
 ];
 
+// Free-quantity schemes (PRC-04, /wholesale/free-quantity). Same rules as FreeQtySchemeService: quantities above 0 and
+// below 100000 with up to 3 decimals, no two active schemes of one medicine overlapping in use and dates.
+type MockScheme = { id: string; itemId: string; appliesTo: "SALE" | "PURCHASE" | "BOTH"; buyQty: string; freeQty: string; validFrom: string; validTo?: string; active: boolean; notes?: string; updatedAt: string; version: number };
+const SCHEME_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const schemeDay = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const qty3 = (t: string) => Number(t).toFixed(3);
+let schemeState: MockScheme[] | null = null;
+/** E2E only: sessionStorage "meno.mock.schemes" = "empty" (none yet) or "error". */
+const schemeMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.schemes");
+  } catch {
+    return null;
+  }
+};
+const mockSchemes = (): MockScheme[] => {
+  if (schemeMode() === "empty") return [];
+  const items = mockItems();
+  const at = new Date().toISOString();
+  return (schemeState ??= [
+    { id: "00000000-0000-7000-8000-5c4e00000001", itemId: items[0]!.id, appliesTo: "SALE", buyQty: "10.000", freeQty: "1.000", validFrom: schemeDay(-30), active: true, notes: "Distributor offer", updatedAt: at, version: 0 },
+    { id: "00000000-0000-7000-8000-5c4e00000002", itemId: items[1]!.id, appliesTo: "PURCHASE", buyQty: "20.000", freeQty: "2.000", validFrom: schemeDay(10), validTo: schemeDay(40), active: true, updatedAt: at, version: 0 },
+    { id: "00000000-0000-7000-8000-5c4e00000003", itemId: items[2]!.id, appliesTo: "BOTH", buyQty: "5.000", freeQty: "0.500", validFrom: schemeDay(-90), validTo: schemeDay(-10), active: true, updatedAt: at, version: 0 },
+    { id: "00000000-0000-7000-8000-5c4e00000004", itemId: items[3]!.id, appliesTo: "SALE", buyQty: "12.000", freeQty: "1.000", validFrom: schemeDay(-5), active: false, updatedAt: at, version: 1 },
+  ]);
+};
+const schemeStateOf = (s: MockScheme) => {
+  const today = schemeDay(0);
+  if (!s.active) return "OFF";
+  if (s.validFrom > today) return "UPCOMING";
+  return s.validTo && s.validTo < today ? "ENDED" : "CURRENT";
+};
+const schemeView = (s: MockScheme) => {
+  const item = mockItems().find((i) => i.id === s.itemId);
+  return { ...s, itemCode: item?.code, itemName: item?.name ?? "", state: schemeStateOf(s) };
+};
+const usesOverlap = (a: string, b: string) => a === "BOTH" || b === "BOTH" || a === b;
+const schemeOverlap = (s: Omit<MockScheme, "id" | "updatedAt" | "version">, exceptId?: string) =>
+  s.active &&
+  mockSchemes().find(
+    (o) => o.id !== exceptId && o.active && o.itemId === s.itemId && usesOverlap(o.appliesTo, s.appliesTo) && (!o.validTo || s.validFrom <= o.validTo) && (!s.validTo || o.validFrom <= s.validTo),
+  );
+/** The body's field rules, as the API checks them; null when it is fine. */
+function schemeFieldProblem(b: Record<string, unknown>) {
+  const field = (name: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field: name, message }] });
+  const qtyMessage = "Enter a quantity above 0 and below 100000, with up to 3 decimals.";
+  for (const f of ["buyQty", "freeQty"]) {
+    const v = String(b[f] ?? "").trim();
+    if (!SCHEME_QTY.test(v)) return field(f, qtyMessage);
+    if (Number(v) <= 0) return problem(400, "PRICING_QTY_INVALID", qtyMessage, { errors: [{ field: f, message: qtyMessage }] });
+  }
+  if (!["SALE", "PURCHASE", "BOTH"].includes(String(b.appliesTo))) return field("appliesTo", "Choose where the scheme is used.");
+  if (typeof b.validFrom !== "string" || !b.validFrom) return field("validFrom", "Pick the first day.");
+  if (b.validTo && String(b.validTo) < b.validFrom) return problem(400, "PRICING_DATES_INVALID", "The last day can't be before the first day.");
+  if (b.notes && String(b.notes).length > 200) return field("notes", "Keep notes to 200 characters.");
+  return null;
+}
+const schemeHandlers = [
+  http.get(
+    `${API}/free-qty-schemes`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      if (schemeMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("PRICING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const use = p.get("use");
+      const state = p.get("state");
+      const all = mockSchemes()
+        .map(schemeView)
+        .filter((s) => (!q || `${s.itemName} ${s.itemCode ?? ""}`.toLowerCase().includes(q)) && (!use || s.appliesTo === use || (use !== "BOTH" && s.appliesTo === "BOTH")) && (!state || s.state === state))
+        .sort((a, b) => a.itemName.localeCompare(b.itemName) || b.validFrom.localeCompare(a.validFrom));
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.get(
+    `${API}/free-qty-schemes/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      const s = mockSchemes().find((x) => x.id === params.id);
+      return s ? HttpResponse.json(schemeView(s), { headers: { ETag: `"${s.version}"` } }) : problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/free-qty-schemes`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const b = (await request.json()) as Record<string, unknown>;
+      const item = mockItems().find((i) => i.id === b.itemId);
+      if (!item) return problem(404, "PRICING_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const bad = schemeFieldProblem(b);
+      if (bad) return bad;
+      if (!item.active) return problem(422, "PRICING_ITEM_INACTIVE", "This medicine is inactive. Make it active first.");
+      const next = { itemId: item.id, appliesTo: b.appliesTo as MockScheme["appliesTo"], buyQty: qty3(String(b.buyQty)), freeQty: qty3(String(b.freeQty)), validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: true, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = schemeOverlap(next);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "This medicine already has an active scheme for these dates. Change or switch off that one first.", { otherSchemeId: other.id });
+      const s: MockScheme = { ...next, id: newId(), updatedAt: new Date().toISOString(), version: 0 };
+      mockSchemes().push(s);
+      return HttpResponse.json(schemeView(s), { status: 201, headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/free-qty-schemes/:id`,
+    withAuth(async ({ user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const s = mockSchemes().find((x) => x.id === params.id);
+      if (!s) return problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== s.version) return conflict();
+      const b = (await request.json()) as Record<string, unknown>;
+      const bad = schemeFieldProblem(b);
+      if (bad) return bad;
+      const next = { itemId: s.itemId, appliesTo: b.appliesTo as MockScheme["appliesTo"], buyQty: qty3(String(b.buyQty)), freeQty: qty3(String(b.freeQty)), validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: b.active !== false, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = schemeOverlap(next, s.id);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "This medicine already has an active scheme for these dates. Change or switch off that one first.", { otherSchemeId: other.id });
+      const same = (Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === s[k]);
+      if (!same) Object.assign(s, next, { updatedAt: new Date().toISOString(), version: s.version + 1 });
+      return HttpResponse.json(schemeView(s), { headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   // ---------------------------------------------------------------- auth
@@ -3522,6 +3648,7 @@ export const builtHandlers = [
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
+  ...schemeHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

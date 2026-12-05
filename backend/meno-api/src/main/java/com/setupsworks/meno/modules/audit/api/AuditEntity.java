@@ -35,7 +35,8 @@ public enum AuditEntity {
     CUSTOMER("Customer"),
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
-    PURCHASE_ORDER("Purchase order");
+    PURCHASE_ORDER("Purchase order"),
+    FREE_QTY_SCHEME("Free-quantity scheme");
 
     private final String label;
 

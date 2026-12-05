@@ -44,6 +44,8 @@ tags:
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
+- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
+  name: Free-quantity schemes
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
 - description: "A record of what arrived from a supplier: per medicine the batch,\
@@ -811,6 +813,7 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - FREE_QTY_SCHEME
       - in: query
         name: entityId
         required: false
@@ -1456,7 +1459,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: status
@@ -1505,7 +1508,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_2
+      operationId: create_3
       requestBody:
         content:
           application/json:
@@ -1593,7 +1596,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -2145,6 +2148,234 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/free-qty-schemes:
+    get:
+      description: "By medicine name, newest start first. q searches medicine name\
+        \ and code (2+ characters); use = SALE lists sale and both-ways schemes, PURCHASE\
+        \ purchase and both-ways, BOTH only both-ways; state = CURRENT, UPCOMING,\
+        \ ENDED or OFF (today is the Asia/Kolkata day). RULES (the builder's, Prakalya\
+        \ to confirm): quantities above 0 and below 100000 with up to 3 decimals;\
+        \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
+        \ no two active schemes of one medicine may overlap in use and dates. Quantities\
+        \ are decimal text."
+      operationId: list_2
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: use
+        required: false
+        schema:
+          type: string
+          enum:
+          - SALE
+          - PURCHASE
+          - BOTH
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+          enum:
+          - CURRENT
+          - UPCOMING
+          - ENDED
+          - "OFF"
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtySchemePage"
+          description: One page of schemes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtySchemePage"
+          description: "PRICING_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtySchemePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Free-quantity schemes (page envelope)
+      tags:
+      - Free-quantity schemes
+    post:
+      description: "The medicine must be active. RULES (the builder's, Prakalya to\
+        \ confirm): quantities above 0 and below 100000 with up to 3 decimals; free\
+        \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
+        \ active schemes of one medicine may overlap in use and dates. Quantities\
+        \ are decimal text."
+      operationId: create_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FreeQtySchemeCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: Added; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: "PRICING_QTY_INVALID, PRICING_DATES_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: PRICING_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: PRICING_SCHEME_OVERLAP
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: PRICING_ITEM_INACTIVE
+      summary: Add a free-quantity scheme
+      tags:
+      - Free-quantity schemes
+  /api/v1/free-qty-schemes/{id}:
+    get:
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: The scheme; ETag = the version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: PRICING_SCHEME_NOT_FOUND (also another tenant's scheme)
+      summary: One free-quantity scheme
+      tags:
+      - Free-quantity schemes
+    put:
+      description: "If-Match = its version. The medicine can't change (add another\
+        \ scheme instead). Saving the same values keeps the version. RULES (the builder's,\
+        \ Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals;\
+        \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
+        \ no two active schemes of one medicine may overlap in use and dates. Quantities\
+        \ are decimal text."
+      operationId: update
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FreeQtySchemeUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: "PRICING_QTY_INVALID, PRICING_DATES_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: PRICING_SCHEME_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: "COMMON_VERSION_CONFLICT, PRICING_SCHEME_OVERLAP"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeQtyScheme"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Change, switch off or switch on a free-quantity scheme"
+      tags:
+      - Free-quantity schemes
   /api/v1/goods-receipts:
     get:
       description: "Notes of every branch of the tenant, newest first. Filters (all\
@@ -2337,7 +2568,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -4755,7 +4986,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -5022,7 +5253,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -7963,6 +8194,138 @@ components:
           minLength: 0
       required:
       - email
+    FreeQtyScheme:
+      type: object
+      properties:
+        active:
+          type: boolean
+        appliesTo:
+          type: string
+          enum:
+          - SALE
+          - PURCHASE
+          - BOTH
+        buyQty:
+          type: string
+        freeQty:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        notes:
+          type: string
+        state:
+          type: string
+          enum:
+          - CURRENT
+          - UPCOMING
+          - ENDED
+          - "OFF"
+        updatedAt:
+          type: string
+          format: date-time
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    FreeQtySchemeCreateRequest:
+      type: object
+      properties:
+        appliesTo:
+          type: string
+          enum:
+          - SALE
+          - PURCHASE
+          - BOTH
+        buyQty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        freeQty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - appliesTo
+      - buyQty
+      - freeQty
+      - itemId
+      - validFrom
+    FreeQtySchemePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FreeQtyScheme"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    FreeQtySchemeUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        appliesTo:
+          type: string
+          enum:
+          - SALE
+          - PURCHASE
+          - BOTH
+        buyQty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        freeQty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - active
+      - appliesTo
+      - buyQty
+      - freeQty
+      - validFrom
     GoLiveRequest:
       type: object
       properties:

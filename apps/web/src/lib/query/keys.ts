@@ -93,6 +93,12 @@ export const keys = {
     branches: ["inventory", "stock", "branches"] as const,
   },
 
+  // free-quantity schemes (pricing /api/v1/free-qty-schemes, PRC-04)
+  pricing: {
+    schemesAll: ["pricing", "free-qty-schemes"] as const,
+    schemes: (filter: Record<string, string | undefined>, page: number) => ["pricing", "free-qty-schemes", filter, page] as const,
+  },
+
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,
