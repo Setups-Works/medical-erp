@@ -28,6 +28,7 @@ public enum AuditEntity {
     NUMBER_SERIES("Number series"),
     TAX_RATE("Tax rate"),
     HSN_TAX("HSN rate"),
+    GST_RATE_CHANGE("GST rate change"),
     FILE("File"),
     IMPORT_JOB("Data import"),
     BULK_UPDATE_JOB("Bulk update"),
