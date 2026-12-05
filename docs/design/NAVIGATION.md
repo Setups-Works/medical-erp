@@ -37,6 +37,9 @@ Rules:
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  | `inventory.adjustment.view` |
 | Inventory | Expiry Management | /inventory/expiry | B | INV-04, INV-05, RPT-05 |  | `G X` | `inventory.stock.view` |
 | Inventory | Rack Management | /inventory/racks | B | CAT-07 |  |  | `catalog.rack.view` |
+| Inventory | Low Stock | /inventory/low-stock | B | INV-06 |  |  | `inventory.lowstock.view` |
+| Inventory | Stock Valuation | /inventory/valuation | B | INV-10 |  |  | `inventory.valuation.view` |
+| Inventory | Stock Reconciliation | /inventory/reconciliation | B | INV-12 |  |  | `inventory.reconciliation.view` |
 | Inventory | Reorder Management | /inventory/reorder | B | CAT-08, PUR-11, MKT-01 |  |  |  |
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  |  |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |

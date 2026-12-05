@@ -198,7 +198,7 @@ public class StockService {
         }
     }
 
-    private static String search(String q) {
+    static String search(String q) {
         String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
         if (search != null && search.isEmpty()) {
             return null;
@@ -210,7 +210,7 @@ public class StockService {
         return search;
     }
 
-    private static int pages(long total, int size) {
+    static int pages(long total, int size) {
         return (int) ((total + size - 1) / size);
     }
 }

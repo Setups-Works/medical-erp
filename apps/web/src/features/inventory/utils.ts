@@ -50,16 +50,19 @@ export function tileView(tile: InventoryTile): TileView {
 /** Tiles whose value is a money amount; the others the dashboard shows today are counts of batches. */
 const MONEY_TILES = new Set(["STOCK_VALUE"]);
 const BATCH_COUNT_TILES = new Set(["NEAR_EXPIRY", "EXPIRED"]);
+/** Low stock counts medicines (per branch) at or below their reorder level, out of stock included. */
+const REORDER_COUNT_TILES = new Set(["LOW_STOCK"]);
 
 /** A tile's value in words: money as rupees, a batch count with Indian digit grouping, anything else as the server sent it. */
 export function tileText(key: string | undefined, value: string): string {
   if (key && MONEY_TILES.has(key)) return formatMoney(value);
-  if (key && BATCH_COUNT_TILES.has(key) && /^\d+$/.test(value.trim())) return formatCount(Number(value.trim()));
+  if (key && (BATCH_COUNT_TILES.has(key) || REORDER_COUNT_TILES.has(key)) && /^\d+$/.test(value.trim())) return formatCount(Number(value.trim()));
   return value;
 }
 
 /** The small word under a count tile ("batches"; "1 batch" when it is one); none for money. */
 export function tileUnit(key: string | undefined, value: string): string | undefined {
+  if (key && REORDER_COUNT_TILES.has(key)) return value.trim() === "1" ? "medicine at or below its reorder level" : "medicines at or below their reorder level";
   if (!key || !BATCH_COUNT_TILES.has(key)) return undefined;
   return value.trim() === "1" ? "batch" : "batches";
 }
@@ -71,6 +74,9 @@ export function tileStockHref(key: string | undefined): string | undefined {
   if (key === "EXPIRED") return `${STOCK_HREF}?view=EXPIRED`;
   return undefined;
 }
+
+/** Where the Low stock tile leads, for people who may see that page. */
+export const tileLowStockHref = (key: string | undefined): string | undefined => (key === "LOW_STOCK" ? LOW_STOCK_HREF : undefined);
 
 // ---------------------------------------------------------------- stock overview
 
@@ -348,3 +354,125 @@ export const rackToForm = (r: { branchId?: string; code?: string; name?: string;
 
 /** The note is optional: an empty box is sent as no note. */
 export const noteOrUndefined = (note: string) => (note.trim() ? note.trim() : undefined);
+
+// ---------------------------------------------------------------- low stock and reorder levels (INV-06)
+
+export const LOW_STOCK_HREF = "/inventory/low-stock/";
+export const LOWSTOCK_VIEW = "inventory.lowstock.view";
+export const REORDER_MANAGE = "inventory.reorder.manage";
+export const LOW_STOCK_NOT_BUILT = "Ordering from these suggestions is not built yet. Purchase from low stock comes later, so for now this page tells you what to buy.";
+export const SUGGESTION_NOTE = "The suggested order is the maximum minus what is on hand; with no maximum it is the reorder quantity (rule to be confirmed).";
+
+export const LOW_VIEW_OPTIONS = [
+  { value: "LOW", label: "Low + out" },
+  { value: "OUT", label: "Out of stock" },
+  { value: "ALL", label: "All" },
+] as const;
+
+/** A state in words and colour; the colour is never the only signal. */
+export function lowStateBadge(state: string | null | undefined): { label: string; tint: Tint } {
+  if (state === "OUT") return { label: "Out of stock", tint: "red" };
+  if (state === "LOW") return { label: "Low", tint: "amber" };
+  if (state === "OK") return { label: "Enough", tint: "green" };
+  return { label: words(state, "Unknown"), tint: "slate" };
+}
+
+/** The suggested order, or the honest words when the level gives no basis for one. */
+export const suggestedText = (qty: string | null | undefined) => (qty?.trim() ? formatQty(qty) : "No suggestion");
+
+/** A level's quantity for an optional column: "Not set" for none. */
+export const optionalQtyText = (qty: string | null | undefined) => (qty?.trim() ? formatQty(qty) : "Not set");
+
+/** "10.5000" -> "10.5", "10.0000" -> "10", for editing in a box (no grouping commas); text work only. */
+export function plainQty(qty: string | null | undefined): string {
+  const t = (qty ?? "").trim();
+  return t.includes(".") ? t.replace(/0+$/, "").replace(/\.$/, "") : t;
+}
+
+/** Blank boxes are sent as nothing. */
+export const qtyOrUndefined = (text: string) => (text.trim() ? text.trim() : undefined);
+
+export const emptyLevelForm = { itemId: "", branchId: "", minQty: "", maxQty: "", reorderQty: "" };
+
+export const levelToForm = (l: { itemId?: string; branchId?: string; minQty?: string; maxQty?: string; reorderQty?: string }) => ({
+  itemId: l.itemId ?? "",
+  branchId: l.branchId ?? "",
+  minQty: plainQty(l.minQty),
+  maxQty: plainQty(l.maxQty),
+  reorderQty: plainQty(l.reorderQty),
+});
+
+/** Which form box an API refusal belongs under. */
+export const REORDER_API_FIELDS = {
+  INVENTORY_REORDER_MAX_BELOW_MIN: "maxQty",
+  INVENTORY_REORDER_QTY_INVALID: "reorderQty",
+  INVENTORY_ITEM_NOT_FOUND: "itemId",
+  INVENTORY_BRANCH_NOT_FOUND: "branchId",
+} as const;
+
+// ---------------------------------------------------------------- stock valuation (INV-10)
+
+export const VALUATION_HREF = "/inventory/valuation/";
+export const VALUATION_VIEW = "inventory.valuation.view";
+export const VALUATION_METHOD_NOTE = "Valued at each batch’s landed cost, rule to be confirmed. FIFO and weighted average are not built.";
+
+export const GROUP_OPTIONS = [
+  { value: "BRANCH", label: "Branch" },
+  { value: "MEDICINE", label: "Medicine" },
+] as const;
+
+export const groupHeader = (groupBy: string) => (groupBy === "MEDICINE" ? "Medicine" : "Branch");
+
+/** "3 batches have no cost recorded and count as 0." / "1 batch has …"; nothing when none. */
+export function missingCostText(n: number | null | undefined): string {
+  if (!n || n <= 0) return "";
+  return n === 1 ? "1 batch has no cost recorded and counts as 0." : `${formatCount(n)} batches have no cost recorded and count as 0.`;
+}
+
+/** "1 batch" / "12 batches". */
+export const batchesText = (n: number | null | undefined) => `${formatCount(n ?? 0)} ${n === 1 ? "batch" : "batches"}`;
+
+// ---------------------------------------------------------------- stock reconciliation (INV-12)
+
+export const RECONCILIATION_HREF = "/inventory/reconciliation/";
+export const RECONCILIATION_VIEW = "inventory.reconciliation.view";
+export const RECONCILIATION_RUN = "inventory.reconciliation.run";
+export const RECONCILIATION_NOTES = [
+  "This compares each batch’s stock balance with its ledger of movements. Counting the shelf against the system needs stock count, which is not built yet.",
+  "It only reports: it never changes a balance. A check also runs by itself every night.",
+];
+
+export const DRIFT_VIEW_OPTIONS = [
+  { value: "DRIFT", label: "Differences" },
+  { value: "ALL", label: "All batches" },
+] as const;
+
+/** The signed difference (balance minus ledger) in words; nothing when they agree. */
+export function driftWords(difference: string | null | undefined): string {
+  const t = (difference ?? "").trim();
+  if (!t || !/[1-9]/.test(t)) return "Matches the ledger";
+  return t.startsWith("-") ? "System shows less than the ledger" : "System shows more than the ledger";
+}
+
+/** True when the difference is not zero. */
+export const hasDrift = (difference: string | null | undefined) => /[1-9]/.test((difference ?? "").trim());
+
+/** The callout line for the summary: before any check, no drift, or "N batches differ". */
+export function driftHeadline(driftCount: number | null | undefined): string {
+  const n = driftCount ?? 0;
+  if (n === 0) return "No drift: every batch balance matches its ledger.";
+  return n === 1 ? "1 batch differs from its ledger." : `${formatCount(n)} batches differ from their ledger.`;
+}
+
+/** A run's status in words and colour. */
+export function runStatus(status: string | null | undefined): { label: string; tint: Tint } {
+  if (status === "CLEAN") return { label: "No drift", tint: "green" };
+  if (status === "DRIFT") return { label: "Drift found", tint: "red" };
+  return { label: words(status, "Unknown"), tint: "slate" };
+}
+
+/** Who or what ran a check: "Nightly check" or "Run by Asha". */
+export function runTrigger(trigger: string | null | undefined, by: string | null | undefined): string {
+  if (trigger === "SCHEDULED") return "Nightly check";
+  return by?.trim() ? `Run by ${by.trim()}` : "Run by a person";
+}

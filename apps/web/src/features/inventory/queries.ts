@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NewAdjustmentRequest, NewRackRequest, RackUpdateRequest } from "@meno/api-client";
+import type { NewAdjustmentRequest, NewRackRequest, RackUpdateRequest, ReorderLevelRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -172,5 +172,109 @@ export function useUpdateRack() {
   return useMutation({
     mutationFn: ({ id, body, version }: { id: string; body: RackUpdateRequest; version: number }) => api.put("/api/v1/racks/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- low stock and reorder levels (INV-06)
+
+export const LOW_STOCK_PAGE_SIZE = 25;
+export const LEVEL_PAGE_SIZE = 25;
+
+/** What the Low stock list can show, as the API takes it: low and out, out only, or every medicine with a level. */
+export type LowStockView = "LOW" | "OUT" | "ALL";
+export type LowStockFilter = { q?: string; view?: LowStockView; branchId?: string };
+export type LevelFilter = { q?: string; branchId?: string };
+
+/** One page of reorder candidates with the summary of every level (Low, Out, Levels set). */
+export function useLowStock(filter: LowStockFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.lowStock(filter, page),
+    queryFn: () => api.get("/api/v1/stock/low-stock", { query: { ...filter, page, size: LOW_STOCK_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The reorder levels that are set. `enabled` keeps the second tab from loading until it is opened. */
+export function useReorderLevels(filter: LevelFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.inventory.reorderLevels(filter, page),
+    queryFn: () => api.get("/api/v1/stock/reorder-levels", { query: { ...filter, page, size: LEVEL_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** A level changes both lists, the summary and the dashboard's Low stock tile, so everything under inventory reloads. */
+function useLevelReload() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ["inventory"] });
+}
+
+/** Create (no `version`: the API answers 201) or change (`version` = If-Match: 200). The whole level is sent every time. */
+export function useSaveReorderLevel() {
+  const done = useLevelReload();
+  return useMutation({
+    mutationFn: ({ itemId, body, version }: { itemId: string; body: ReorderLevelRequest; version?: number }) =>
+      api.put("/api/v1/stock/reorder-levels/{itemId}", { params: { itemId }, body, ifMatch: version }),
+    onSuccess: done,
+    // After a 409 the lists reload too, so the next try carries the current version.
+    onError: done,
+  });
+}
+
+export function useRemoveReorderLevel() {
+  const done = useLevelReload();
+  return useMutation({
+    mutationFn: ({ itemId, branchId, version }: { itemId: string; branchId: string; version: number }) =>
+      api.delete("/api/v1/stock/reorder-levels/{itemId}", { params: { itemId }, query: { branchId }, ifMatch: version }),
+    onSuccess: done,
+    onError: done,
+  });
+}
+
+// ---------------------------------------------------------------- stock valuation (INV-10)
+
+export const VALUATION_PAGE_SIZE = 25;
+
+/** "BRANCH" or "MEDICINE", as the API takes it. */
+export type ValuationGroupBy = "BRANCH" | "MEDICINE";
+export type ValuationFilter = { asOn?: string; groupBy: ValuationGroupBy; q?: string };
+
+/** One page of value groups as on a date, with totals for the whole filter. */
+export function useValuation(filter: ValuationFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.inventory.valuation(filter, page),
+    queryFn: () => api.get("/api/v1/stock/valuation", { query: { ...filter, page, size: VALUATION_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+// ---------------------------------------------------------------- stock reconciliation (INV-12)
+
+export const DRIFT_PAGE_SIZE = 25;
+export const RUN_PAGE_SIZE = 10;
+
+export type DriftView = "DRIFT" | "ALL";
+
+/** One page of batches whose balance differs from the ledger (or every batch checked), with the summary and last run. */
+export function useReconciliation(view: DriftView, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.reconciliation({ view }, page),
+    queryFn: () => api.get("/api/v1/stock/reconciliation", { query: { view, page, size: DRIFT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The recent checks, newest first. */
+export const useReconciliationRuns = () =>
+  useQuery({ queryKey: keys.inventory.reconciliationRuns(0), queryFn: () => api.get("/api/v1/stock/reconciliation/runs", { query: { page: 0, size: RUN_PAGE_SIZE } }) });
+
+/** Runs the check now. It changes no stock and takes no Idempotency-Key; the list, the summary and the runs reload. */
+export function useRunReconciliation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post("/api/v1/stock/reconciliation/runs"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inventory", "reconciliation"] }),
   });
 }

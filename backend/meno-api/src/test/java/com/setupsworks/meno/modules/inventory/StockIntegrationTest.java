@@ -260,7 +260,9 @@ class StockIntegrationTest {
                 .andExpect(jsonPath("$.tiles[0].status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.tiles[0].value").value("108.3333"))
                 .andExpect(jsonPath("$.tiles[0].reason").doesNotExist())
-                .andExpect(jsonPath("$.tiles[1].status").value("NOT_AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[1].key").value("LOW_STOCK")) // real since INV-06; no levels set here
+                .andExpect(jsonPath("$.tiles[1].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[1].value").value("0"))
                 .andExpect(jsonPath("$.tiles[2].key").value("NEAR_EXPIRY"))
                 .andExpect(jsonPath("$.tiles[2].value").value("1"))
                 .andExpect(jsonPath("$.tiles[3].key").value("EXPIRED"))

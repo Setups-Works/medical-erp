@@ -35,7 +35,9 @@ public enum AuditEntity {
     CUSTOMER("Customer"),
     SUPPLIER_PRICE("Supplier price"),
     RACK("Rack"),
-    STOCK_ADJUSTMENT("Stock adjustment");
+    STOCK_ADJUSTMENT("Stock adjustment"),
+    ITEM_BRANCH_SETTING("Reorder level"),
+    STOCK_RECONCILIATION("Stock reconciliation");
 
     private final String label;
 
