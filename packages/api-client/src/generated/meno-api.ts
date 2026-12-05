@@ -2285,6 +2285,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock movements of a period (page of ledger rows with a summary)
+         * @description from / to (yyyy-MM-dd) are Asia/Kolkata pharmacy days, both included. With neither, the period is the last 30 days (configurable) ending today; with one, the other is derived. from after to, or a period longer than meno.inventory.movement-max-range-days (default 366), is 400 INVENTORY_DATE_RANGE_INVALID. type is one of the movement types sent back in `types` (otherwise 400 INVENTORY_MOVEMENT_TYPE_INVALID); direction IN / OUT / ALL (default) filters by the sign of the quantity; itemId limits to one medicine; q (2+ characters) searches medicine name, code and batch number; branchId limits to one branch. Newest first. qtyChange is signed 4-decimal text; summary covers the whole filtered set (outQty is positive, netQty = inQty - outQty). sourceNo is the document number when the source is a stock adjustment, else null (builder's rules, Prakalya to confirm).
+         */
+        get: operations["movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/reconciliation": {
         parameters: {
             query?: never;
@@ -3765,6 +3785,52 @@ export interface components {
             item?: components["schemas"]["ItemDetail"];
             /** Format: uuid */
             mergedId?: string;
+        };
+        MovementEntry: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: uuid */
+            id?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            movementType?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            qtyChange?: string;
+            /** Format: uuid */
+            sourceId?: string;
+            sourceNo?: string;
+            sourceType?: string;
+        };
+        MovementPage: {
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["MovementEntry"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["MovementSummary"];
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            types?: string[];
+        };
+        MovementSummary: {
+            inQty?: string;
+            /** Format: int64 */
+            movementCount?: number;
+            netQty?: string;
+            outQty?: string;
         };
         NewAdjustmentRequest: {
             lines: components["schemas"]["NewStockAdjustmentLine"][];
@@ -10995,6 +11061,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LowStockPage"];
+                };
+            };
+        };
+    };
+    movements: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                type?: string;
+                direction?: "IN" | "OUT" | "ALL";
+                itemId?: string;
+                q?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of movements, the period, the types and the summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementPage"];
+                };
+            };
+            /** @description INVENTORY_DATE_RANGE_INVALID, INVENTORY_MOVEMENT_TYPE_INVALID, INVENTORY_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementPage"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementPage"];
                 };
             };
         };

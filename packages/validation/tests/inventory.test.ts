@@ -116,3 +116,38 @@ describe("valuationFilter", () => {
     expect(filter.safeParse({ asOn: "05/12/2026" }).success).toBe(false);
   });
 });
+
+import { MOVEMENT_DATE_MESSAGE, MOVEMENT_FUTURE_MESSAGE, MOVEMENT_RANGE_MESSAGE, MOVEMENT_SEARCH_MESSAGE, movementFilter } from "../src/inventory";
+
+describe("movementFilter", () => {
+  const filter = movementFilter("2026-12-05");
+  const issues = (v: unknown) => {
+    const r = filter.safeParse(v);
+    return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}:${i.message}`);
+  };
+  it("takes blank dates (the server's default period) and a blank search", () => {
+    expect(issues({ from: "", to: "", q: "" })).toEqual([]);
+    expect(issues({ from: " ", to: "", q: "  " })).toEqual([]);
+  });
+  it("accepts a period of one day, today as the last day, and one end alone", () => {
+    expect(issues({ from: "2026-12-05", to: "2026-12-05", q: "" })).toEqual([]);
+    expect(issues({ from: "2026-11-06", to: "2026-12-05", q: "" })).toEqual([]);
+    expect(issues({ from: "2026-11-06", to: "", q: "" })).toEqual([]);
+    expect(issues({ from: "", to: "2026-11-06", q: "" })).toEqual([]);
+  });
+  it("refuses from after to, with the API's words", () => {
+    expect(issues({ from: "2026-12-05", to: "2026-12-04", q: "" })).toEqual([`from:${MOVEMENT_RANGE_MESSAGE}`]);
+  });
+  it("refuses a future day on either end", () => {
+    expect(issues({ from: "", to: "2026-12-06", q: "" })).toEqual([`to:${MOVEMENT_FUTURE_MESSAGE}`]);
+    expect(issues({ from: "2026-12-06", to: "", q: "" })).toEqual([`from:${MOVEMENT_FUTURE_MESSAGE}`]);
+  });
+  it("refuses a malformed date", () => {
+    expect(issues({ from: "05/12/2026", to: "", q: "" })).toEqual([`from:${MOVEMENT_DATE_MESSAGE}`]);
+    expect(issues({ from: "", to: "2026-12-5", q: "" })).toEqual([`to:${MOVEMENT_DATE_MESSAGE}`]);
+  });
+  it("a search is blank or 2 letters or more", () => {
+    expect(issues({ from: "", to: "", q: "a" })).toEqual([`q:${MOVEMENT_SEARCH_MESSAGE}`]);
+    expect(issues({ from: "", to: "", q: "am" })).toEqual([]);
+  });
+});

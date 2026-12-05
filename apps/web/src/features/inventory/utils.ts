@@ -476,3 +476,37 @@ export function runTrigger(trigger: string | null | undefined, by: string | null
   if (trigger === "SCHEDULED") return "Nightly check";
   return by?.trim() ? `Run by ${by.trim()}` : "Run by a person";
 }
+
+// ---------------------------------------------------------------- stock movement history (INV-02 / RPT-04)
+
+export const MOVEMENTS_HREF = "/inventory/movements/";
+export const MOVEMENT_PERMISSION = "inventory.stock.view";
+/** Not a movement type: the choice that sends no `type`. The API's own types are upper case words, so this never clashes. */
+export const ALL_TYPES = "ALL";
+export const MOVEMENT_EMPTY = "No stock movements in this period. Movements appear when stock is received, sold, adjusted or counted.";
+export const MOVEMENT_EMPTY_FILTERED = "No stock movements match these filters.";
+
+export const DIRECTION_OPTIONS = [
+  { value: "ALL", label: "All" },
+  { value: "IN", label: "Inward" },
+  { value: "OUT", label: "Outward" },
+] as const;
+
+/** The type choices: "All types" then each type the API listed, in words (a type we have no words for reads from its key). */
+export const movementTypeOptions = (types: readonly string[] | undefined) => [{ value: ALL_TYPES, label: "All types" }, ...(types ?? []).map((t) => ({ value: t, label: movementLabel(t) }))];
+
+/** "In" or "Out" from the sign, so the direction is a word and not only a colour. */
+export const directionWord = (qty: string | null | undefined): "In" | "Out" => (isStockOut(qty) ? "Out" : "In");
+
+/** The net quantity of the period with a sign ("+24", "−2", "0"); text work only. */
+export function netText(qty: string | null | undefined): string {
+  const text = formatQty(qty);
+  if (!text || text === "0") return "0";
+  return text.startsWith("−") ? text : `+${text}`;
+}
+
+/** Where a movement came from, in words: "Stock adjustment ADJ/26-27/000001", "Purchase invoice", or nothing for none. */
+export function movementSourceText(m: { sourceType?: string; sourceNo?: string }): string {
+  const label = sourceLabel(m.sourceType);
+  return [label, m.sourceNo?.trim()].filter(Boolean).join(" ");
+}

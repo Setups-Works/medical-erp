@@ -89,6 +89,7 @@ export const keys = {
     stock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "stock", filter, page] as const,
     batches: (itemId: string) => ["inventory", "stock", "batches", itemId] as const,
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
+    ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
     adjustmentList: (filter: Record<string, string | undefined>, page: number) => ["inventory", "adjustments", "list", filter, page] as const,

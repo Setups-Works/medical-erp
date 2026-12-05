@@ -112,6 +112,37 @@ final class LedgerFixture {
                 qtyChange, OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC)));
     }
 
+    /** A movement of a given type, optionally pointing at a source document (both source values or neither). */
+    void movement(SignedUp who, UUID branch, UUID batch, String qtyChange, Instant occurredAt, String type,
+            String sourceType, UUID sourceId) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into inventory_movement (id, tenant_id, branch_id, batch_id, qty_change, movement_type,
+                                                occurred_at, source_type, source_id, created_at)
+                values (?, ?, ?, ?, ?::numeric, ?, ?, ?, ?, now())""", Uuids.v7(), who.tenantId(), branch, batch,
+                qtyChange, type, OffsetDateTime.ofInstant(occurredAt, ZoneOffset.UTC), sourceType, sourceId));
+    }
+
+    /** An approved stock adjustment document (only its number matters to the movement history). */
+    UUID adjustment(SignedUp who, UUID branch, String docNo) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            UUID company = jdbc.queryForObject("select company_id from branch where id = ?", UUID.class, branch);
+            UUID fy = Uuids.v7();
+            jdbc.update("""
+                    insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date,
+                                                created_at, updated_at)
+                    values (?, ?, ?, ?, ?, ?, now(), now())""", fy, who.tenantId(), company, TODAY.minusDays(100),
+                    TODAY.plusDays(200), TODAY.minusDays(100));
+            jdbc.update("""
+                    insert into stock_adjustment (id, tenant_id, branch_id, fy_id, doc_no, status, reason_code, note,
+                                                  decided_by, decided_at, created_at, created_by, updated_at)
+                    values (?, ?, ?, ?, ?, 'APPROVED', 'CORRECTION', 'Synthetic adjustment', ?, now(), now(), ?, now())""",
+                    id, who.tenantId(), branch, fy, docNo, Uuids.v7(), who.userId());
+            return null;
+        });
+        return id;
+    }
+
     /** A batch whose balance and ledger agree: one OPENING movement and a matching balance. */
     UUID stocked(SignedUp who, UUID branch, UUID item, String batchNo, String qty, String landed) {
         UUID id = batch(who, branch, item, batchNo, landed, null);

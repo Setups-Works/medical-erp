@@ -52,7 +52,7 @@ class StockAdjustmentServiceTest {
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final AuditPeople people = mock(AuditPeople.class);
     private final StockAdjustmentService service = new StockAdjustmentService(store,
-            new InventoryLimitsProperties(List.of(30, 60, 90), 100), numbers, permissions, audit, people, CLOCK);
+            new InventoryLimitsProperties(List.of(30, 60, 90), 100, 366, 30), numbers, permissions, audit, people, CLOCK);
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID maker = UUID.randomUUID();
