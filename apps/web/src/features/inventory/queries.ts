@@ -15,7 +15,7 @@ export const MOVEMENT_PAGE_SIZE = 25;
 
 /** What the stock list can show, as the API takes it. */
 export type StockView = "ALL" | "IN_STOCK" | "NEAR_EXPIRY" | "EXPIRED";
-export type StockFilter = { q?: string; view?: StockView };
+export type StockFilter = { q?: string; view?: StockView; branchId?: string };
 
 /** One page of medicines with stock on hand, totals for the whole filter. The previous page stays while the next loads. */
 export function useStock(filter: StockFilter, page: number) {
