@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MENO — Pharmacy Management, Simplified · Pitch deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+/* Tokens mirror packages/ui/src/tokens/tokens.css ("paper and ink", MENO green accent) */
+:root{
+  --paper:#ffffff; --side:#f7f7f7; --raised:#ffffff; --sunken:#f0f0f0;
+  --ink:#242424; --ink-2:#5c5c5c; --ink-3:#707070; --ink-4:#8f8f8f;
+  --line:#ebebeb; --line-2:#dedede;
+  --accent:#0b6e5f; --accent-wash:color-mix(in srgb,var(--accent) 8%,transparent); --accent-line:color-mix(in srgb,var(--accent) 30%,transparent);
+  --critical:#bc2a41; --success:#2d8659; --warning:#c2923a; --coral:#dd7b5e; --data:#2f7ab0;
+  --ease:cubic-bezier(.2,.7,.2,1);
+}
+html.dark{
+  --paper:#191919; --side:#202020; --raised:#232323; --sunken:#2b2b2b;
+  --ink:#ebebeb; --ink-2:#b3b3b3; --ink-3:#8a8a8a; --ink-4:#737373;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.13);
+  --accent:#3fb39d;
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-snap-type:y mandatory;scroll-behavior:smooth;background:var(--paper)}
+body{font-family:Geist,system-ui,sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.5}
+.brand{font-family:"Instrument Serif",serif;font-weight:400;letter-spacing:-.01em}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+
+section{min-height:100vh;min-height:100dvh;scroll-snap-align:start;display:flex;align-items:center;padding:clamp(72px,9vh,110px) clamp(20px,6vw,96px);position:relative;border-bottom:1px solid var(--line)}
+.wrap{max-width:1180px;width:100%;margin:0 auto}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:18px;display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--accent)}
+h1,h2{font-weight:600;letter-spacing:-.022em;line-height:1.06}
+h1{font-size:clamp(44px,8vw,104px)}
+h2{font-size:clamp(30px,4.6vw,58px);max-width:18ch}
+h2 em,h1 em{font-style:normal;color:var(--accent)}
+.lede{font-size:clamp(16px,1.6vw,20px);color:var(--ink-2);max-width:56ch;margin-top:22px}
+.grid{display:grid;gap:16px;margin-top:44px}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--raised);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:24px;transition:box-shadow .3s,transform .4s var(--ease)}
+.card:hover{box-shadow:inset 0 0 0 1px var(--accent-line);transform:translateY(-3px)}
+.card h3{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:14px 0 6px}
+.card p{font-size:14px;color:var(--ink-2)}
+.ico{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;background:var(--accent-wash);color:var(--accent)}
+.ico svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;background:var(--sunken);color:var(--ink-2)}
+.b-h{background:color-mix(in srgb,var(--data) 14%,transparent);color:var(--data)}
+.b-ok{background:color-mix(in srgb,var(--success) 14%,transparent);color:var(--success)}
+.b-warn{background:color-mix(in srgb,var(--warning) 18%,transparent);color:var(--warning)}
+.b-crit{background:color-mix(in srgb,var(--critical) 14%,transparent);color:var(--critical)}
+
+/* reveal on scroll */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:calc(var(--i,0)*90ms)}
+.in .rv{opacity:1;transform:none}
+.rv-l{transform:translateX(-36px)}.rv-r{transform:translateX(36px)}
+.in .rv-l,.in .rv-r{transform:none}
+
+/* chrome */
+#bar{position:fixed;top:0;left:0;height:2px;width:0;background:var(--accent);z-index:50}
+header.top{position:fixed;top:0;left:0;right:0;z-index:40;display:flex;justify-content:space-between;align-items:center;padding:16px clamp(20px,6vw,96px);pointer-events:none}
+header.top>*{pointer-events:auto}
+.logo{font-size:26px}
+.logo i{font-style:normal;color:var(--accent)}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl button{font:500 12px Geist;border:0;cursor:pointer;color:var(--ink);background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-2);border-radius:8px;height:32px;padding:0 12px}
+.ctl button:hover{background:var(--side)}
+#count{font-size:12px;color:var(--ink-3);min-width:46px;text-align:right}
+nav.dots{position:fixed;right:clamp(8px,1.6vw,22px);top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:10px}
+nav.dots a{width:7px;height:7px;border-radius:50%;background:var(--line-2);display:block;transition:.3s var(--ease)}
+nav.dots a.on{background:var(--accent);height:22px;border-radius:4px}
+
+/* 1 cover */
+#s1{background:var(--paper)}
+.cover-mark{font-size:clamp(90px,17vw,240px);line-height:.9;color:var(--ink)}
+.cover-mark span{color:var(--accent)}
+.tag{margin-top:26px;font-size:clamp(18px,2.4vw,28px);color:var(--ink-2);letter-spacing:-.01em}
+.scrollhint{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;gap:8px}
+.scrollhint i{width:1px;height:34px;background:var(--line-2);position:relative;overflow:hidden}
+.scrollhint i::after{content:"";position:absolute;left:0;top:-14px;width:1px;height:14px;background:var(--accent);animation:drip 1.8s infinite var(--ease)}
+@keyframes drip{to{top:34px}}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:34px}
+.pill{font-size:13px;padding:6px 14px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+.pill.on{background:var(--ink);color:var(--paper);box-shadow:none}
+
+/* 2 problem */
+.big{font-size:clamp(54px,9vw,120px);font-weight:600;letter-spacing:-.04em;line-height:1;color:var(--ink)}
+.prob{border-top:1px solid var(--line);padding:18px 0;display:flex;gap:18px;align-items:baseline}
+.prob b{font-weight:500;min-width:30px;color:var(--critical);font-size:13px}
+.prob span{color:var(--ink-2);font-size:16px}
+
+/* 3 editions */
+.ed{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:16px;align-items:stretch;margin-top:44px}
+.ed .core{background:var(--accent);color:#fff;box-shadow:none}
+.ed .core p,.ed .core h3{color:#fff}.ed .core p{opacity:.85}
+.ed ul{list-style:none;padding:0;margin-top:14px;display:grid;gap:8px;font-size:14px}
+.ed li{display:flex;gap:8px;align-items:center}
+.ed li::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.6}
+
+/* 4 offline flow */
+.flow{display:grid;grid-template-columns:1fr 90px 1fr 90px 1fr;align-items:center;margin-top:48px}
+.node{text-align:center}
+.node .card{padding:22px 14px}
+.node .mono{font-size:12px;color:var(--ink-3)}
+.wire{height:2px;background:var(--line-2);position:relative;overflow:visible}
+.wire i{position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pkt 2.4s infinite var(--ease)}
+.wire i:nth-child(2){animation-delay:.8s}.wire i:nth-child(3){animation-delay:1.6s}
+@keyframes pkt{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 8px);opacity:0}}
+.net{display:inline-flex;gap:8px;align-items:center;font-size:12px;margin-top:10px}
+.net i{width:8px;height:8px;border-radius:50%;background:var(--success);animation:blink 3.6s infinite}
+@keyframes blink{0%,40%{background:var(--success)}50%,90%{background:var(--warning)}100%{background:var(--success)}}
+
+/* 5 POS */
+.pos{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-top:40px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{background:var(--side);text-align:left;font-weight:500;font-size:12px;color:var(--ink-3);padding:9px 12px}
+.tbl td{padding:11px 12px;border-top:1px solid var(--line)}
+.tbl .r{text-align:right}
+.tbl tr.line{opacity:0;transform:translateX(-12px);transition:.5s var(--ease)}
+.tbl tr.line.show{opacity:1;transform:none}
+.scan{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-3)}
+.caret{display:inline-block;width:1px;height:15px;background:var(--accent);animation:cr 1s steps(1) infinite;vertical-align:-3px}
+@keyframes cr{50%{opacity:0}}
+.total{font-size:clamp(40px,5vw,60px);font-weight:600;letter-spacing:-.03em}
+.keys{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+.keys kbd{font:500 12px "Geist Mono",monospace;padding:4px 8px;border-radius:6px;background:var(--side);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+
+/* 6 ledger */
+.ledger{margin-top:40px}
+.mv{display:grid;grid-template-columns:90px 1fr 90px 90px;gap:12px;padding:12px 18px;border-top:1px solid var(--line);font-size:13.5px;align-items:center}
+.mv:first-child{border-top:0;background:var(--side);font-size:12px;color:var(--ink-3)}
+.mv .pos{color:var(--success)}.mv .neg{color:var(--critical)}
+.mv.row{opacity:0;transform:translateY(10px);transition:.5s var(--ease)}
+.in .mv.row{opacity:1;transform:none;transition-delay:calc(var(--i)*160ms + 300ms)}
+
+/* 7 numbers */
+.kpi .num{font-size:clamp(40px,5vw,64px);font-weight:600;letter-spacing:-.035em;color:var(--accent);line-height:1}
+.kpi p{margin-top:10px;font-size:14px;color:var(--ink-2)}
+
+/* 8 dashboard */
+.dash{margin-top:40px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.spark{display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:20px}
+.spark i{flex:1;background:var(--accent-line);border-radius:3px 3px 0 0;height:0;transition:height 1s var(--ease);transition-delay:calc(var(--i)*70ms)}
+.in .spark i{height:var(--h)}
+.spark i:last-child{background:var(--accent)}
+.alert{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:13.5px}
+.alert:first-of-type{border-top:0}
+
+/* 9 architecture */
+.stack{margin-top:40px;display:grid;gap:10px}
+.layer{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;padding:16px 20px}
+.layer b{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
+.layer span{font-size:14.5px;color:var(--ink-2)}
+
+/* 10 roadmap */
+.road{margin-top:54px;position:relative;display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.road::before{content:"";position:absolute;top:9px;left:0;height:2px;width:0;background:var(--accent);transition:width 2.2s var(--ease) .3s}
+.in .road::before{width:100%}
+.road::after{content:"";position:absolute;top:9px;left:0;right:0;height:2px;background:var(--line-2);z-index:-1}
+.ph{padding-top:30px;position:relative}
+.ph::before{content:"";position:absolute;top:3px;left:0;width:14px;height:14px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 2px var(--line-2)}
+.ph.done::before{background:var(--accent);box-shadow:none}
+.ph.star::before{box-shadow:inset 0 0 0 2px var(--accent)}
+.ph b{display:block;font-size:13px;font-weight:600}
+.ph small{display:block;font-size:12px;color:var(--ink-3);margin-top:2px}
+.ph em{font-style:normal;font-size:11px;color:var(--accent);font-weight:600;display:block;margin-top:8px}
+
+/* 12 close */
+.cta{display:inline-flex;margin-top:34px;height:44px;align-items:center;padding:0 22px;border-radius:8px;background:var(--ink);color:var(--paper);font-weight:500;font-size:14px;text-decoration:none}
+.note{font-size:12px;color:var(--ink-4);margin-top:36px;max-width:70ch}
+
+@media(max-width:900px){
+  .g3,.g4,.ed,.dash{grid-template-columns:1fr 1fr}
+  .flow{grid-template-columns:1fr;gap:10px}.wire{width:2px;height:40px;margin:auto}
+  @keyframes pkt{0%{top:0;opacity:0}15%,85%{opacity:1}100%{top:calc(100% - 8px);opacity:0}}
+  .wire i{left:-3px;animation-name:pktv}
+  @keyframes pktv{0%{top:0;opacity:0}15%,85%{opacity:1}100%{top:calc(100% - 8px);opacity:0}}
+  .pos{grid-template-columns:1fr}
+  .road{grid-template-columns:1fr 1fr;row-gap:28px}.road::before,.road::after{display:none}
+  nav.dots{display:none}
+}
+@media(max-width:560px){.g2,.g3,.g4,.ed,.dash{grid-template-columns:1fr}.layer{grid-template-columns:1fr;gap:4px}.mv{grid-template-columns:70px 1fr 70px}.mv>:nth-child(4){display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rv,.tbl tr.line,.mv.row{opacity:1;transform:none;transition:none}.spark i{height:var(--h);transition:none}*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<header class="top">
+  <div class="logo brand">Meno<i>.</i></div>
+  <div class="ctl"><span id="count" class="mono">01 / 12</span><button id="theme" aria-label="Toggle dark mode">Dark</button></div>
+</header>
+<nav class="dots" id="dots" aria-label="Slides"></nav>
+
+<!-- 1 COVER -->
+<section id="s1"><div class="wrap">
+  <div class="eyebrow rv">Pitch deck · 2026</div>
+  <div class="cover-mark brand rv" style="--i:1">Meno<span>.</span></div>
+  <p class="tag rv" style="--i:2">Pharmacy management, simplified.</p>
+  <div class="pills rv" style="--i:3"><span class="pill on">Retail</span><span class="pill on">Wholesale</span><span class="pill">Offline-first</span><span class="pill">GST-ready</span><span class="pill">Multi-branch</span></div>
+  <p class="note rv" style="--i:4">By Setups Works</p>
+</div>
+<div class="scrollhint">Scroll or press ↓<i></i></div></section>
+
+<!-- 2 PROBLEM -->
+<section id="s2"><div class="wrap">
+  <div class="eyebrow rv">The problem</div>
+  <div class="big rv" style="--i:1">Pharmacies run on<br><span style="color:var(--critical)">old software.</span></div>
+  <div style="max-width:720px;margin-top:40px">
+    <div class="prob rv" style="--i:2"><b>01</b><span>Single-PC desktop tools with no real multi-branch view.</span></div>
+    <div class="prob rv" style="--i:3"><b>02</b><span>Weak expiry control, so stock is written off instead of returned.</span></div>
+    <div class="prob rv" style="--i:4"><b>03</b><span>Manual Schedule H1 registers and painful GST returns.</span></div>
+    <div class="prob rv" style="--i:5"><b>04</b><span>Cloud tools exist, but they stop when the internet drops at a counter with a queue.</span></div>
+  </div>
+</div></section>
+
+<!-- 3 SOLUTION -->
+<section id="s3"><div class="wrap">
+  <div class="eyebrow rv">The solution</div>
+  <h2 class="rv" style="--i:1">One platform. <em>Two editions.</em></h2>
+  <p class="lede rv" style="--i:2">Retail counters and wholesale distributors share one core: masters, batch-wise stock, GST, accounting, reports and administration.</p>
+  <div class="ed">
+    <div class="card rv rv-l" style="--i:3"><span class="badge b-ok">Retail</span><h3>Medical shops</h3><p>Counter billing built for speed.</p>
+      <ul><li>Keyboard-first POS</li><li>Barcode and batch picking</li><li>Returns and H1 register</li></ul></div>
+    <div class="card core rv" style="--i:4"><h3 class="brand" style="font-size:30px;font-weight:400">Shared core</h3><p>Built once, used by both.</p>
+      <ul><li>Masters and batch-wise inventory</li><li>Purchase, GST, accounting</li><li>Reports, roles, audit trail</li></ul></div>
+    <div class="card rv rv-r" style="--i:5"><span class="badge b-h">Wholesale</span><h3>Distributors</h3><p>Sell to retailers on credit.</p>
+      <ul><li>Orders, schemes, price lists</li><li>Credit control and collections</li><li>E-invoice and e-way bill</li></ul></div>
+  </div>
+</div></section>
+
+<!-- 4 OFFLINE -->
+<section id="s4"><div class="wrap">
+  <div class="eyebrow rv">Offline-first</div>
+  <h2 class="rv" style="--i:1">The counter <em>never stops.</em></h2>
+  <p class="lede rv" style="--i:2">The desktop app bills against a local database. When the connection returns, documents sync safely and exactly once.</p>
+  <div class="flow">
+    <div class="node rv rv-l" style="--i:3"><div class="card"><div class="ico" style="margin:0 auto"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>Desktop counter</h3><p>Local SQLite · printers · scanners</p><div class="net"><i></i><span class="mono">online or offline</span></div></div></div>
+    <div class="wire"><i></i><i></i><i></i></div>
+    <div class="node rv" style="--i:4"><div class="card"><div class="ico" style="margin:0 auto"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4"/></svg></div><h3>Sync engine</h3><p>Client UUIDs · idempotency keys</p><div class="mono" style="margin-top:8px">replay = same result</div></div></div>
+    <div class="wire"><i></i><i></i><i></i></div>
+    <div class="node rv rv-r" style="--i:5"><div class="card"><div class="ico" style="margin:0 auto"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></div><h3>Cloud API</h3><p>PostgreSQL · one source of truth</p></div></div>
+  </div>
+</div></section>
+
+<!-- 5 POS -->
+<section id="s5"><div class="wrap">
+  <div class="eyebrow rv">Retail POS</div>
+  <h2 class="rv" style="--i:1">A five-line bill in <em>under 20 seconds.</em></h2>
+  <div class="pos">
+    <div class="card rv rv-l" style="--i:2;padding:0;overflow:hidden">
+      <div class="scan mono"><span>Scan or type</span><span class="caret"></span></div>
+      <table class="tbl" id="posTbl"><thead><tr><th>Item</th><th>Batch</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead><tbody>
+        <tr class="line"><td>Paracetamol 500 mg <span class="badge">Strip</span></td><td class="mono">PX2401</td><td class="r mono">2</td><td class="r mono" data-v="38.00">38.00</td></tr>
+        <tr class="line"><td>Azithromycin 500 mg <span class="badge b-h">H</span></td><td class="mono">AZ9912</td><td class="r mono">1</td><td class="r mono" data-v="118.50">118.50</td></tr>
+        <tr class="line"><td>Cetirizine 10 mg</td><td class="mono">CT0207</td><td class="r mono">1</td><td class="r mono" data-v="24.00">24.00</td></tr>
+        <tr class="line"><td>ORS Powder <span class="badge b-warn">Exp 03/27</span></td><td class="mono">OR7741</td><td class="r mono">3</td><td class="r mono" data-v="66.00">66.00</td></tr>
+        <tr class="line"><td>Vitamin D3 60K <span class="badge">Cap</span></td><td class="mono">VD3308</td><td class="r mono">1</td><td class="r mono" data-v="42.50">42.50</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card rv rv-r" style="--i:3;display:flex;flex-direction:column;justify-content:space-between">
+      <div><span class="badge b-ok">Sample bill</span><div class="mono" style="font-size:12px;color:var(--ink-3);margin-top:20px">Total payable</div>
+      <div class="total mono">₹<span id="posTotal">0.00</span></div></div>
+      <div><p style="font-size:14px;color:var(--ink-2)">Right batch picked first-expiry-first-out. Schedule drugs flagged at the line.</p>
+      <div class="keys"><kbd>F2 Item</kbd><kbd>F4 Customer</kbd><kbd>F8 Hold</kbd><kbd>F10 Pay</kbd></div></div>
+    </div>
+  </div>
+  <p class="note rv" style="--i:4">Illustrative figures. Pilot target: operator bills a 5-line prescription in under 20 seconds.</p>
+</div></section>
+
+<!-- 6 LEDGER -->
+<section id="s6"><div class="wrap">
+  <div class="eyebrow rv">Stock and money integrity</div>
+  <h2 class="rv" style="--i:1">Stock is a <em>ledger,</em> not a number.</h2>
+  <p class="lede rv" style="--i:2">Every change is a movement row written in the same transaction as the invoice. Posted documents are never edited. They are reversed.</p>
+  <div class="card ledger" style="padding:0;overflow:hidden">
+    <div class="mv"><span>Date</span><span>Document</span><span>Batch</span><span style="text-align:right">Qty</span></div>
+    <div class="mv row" style="--i:0"><span class="mono">02 Dec</span><span>Purchase PUR/26-27/000041</span><span class="mono">PX2401</span><span class="mono pos" style="text-align:right">+500</span></div>
+    <div class="mv row" style="--i:1"><span class="mono">03 Dec</span><span>Sale INV/26-27/000123</span><span class="mono">PX2401</span><span class="mono neg" style="text-align:right">−2</span></div>
+    <div class="mv row" style="--i:2"><span class="mono">03 Dec</span><span>Sale return CN/26-27/000007</span><span class="mono">PX2401</span><span class="mono pos" style="text-align:right">+1</span></div>
+    <div class="mv row" style="--i:3"><span class="mono">04 Dec</span><span>Expiry return to supplier</span><span class="mono">OR7741</span><span class="mono neg" style="text-align:right">−40</span></div>
+  </div>
+  <div class="grid g3" style="margin-top:20px">
+    <div class="card rv" style="--i:4"><h3 style="margin-top:0">Exact money</h3><p>Decimal maths end to end. No floats anywhere near tax or totals.</p></div>
+    <div class="card rv" style="--i:5"><h3 style="margin-top:0">Immutable documents</h3><p>Prices, taxes and party details are snapshotted onto each invoice.</p></div>
+    <div class="card rv" style="--i:6"><h3 style="margin-top:0">Audited writes</h3><p>Who, when, branch, before and after, for every posted document.</p></div>
+  </div>
+</div></section>
+
+<!-- 7 COMPLIANCE -->
+<section id="s7"><div class="wrap">
+  <div class="eyebrow rv">Compliance built in</div>
+  <h2 class="rv" style="--i:1">Ready for the <em>auditor</em> and the inspector.</h2>
+  <div class="grid g4">
+    <div class="card rv" style="--i:2"><div class="ico"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg></div><h3>GST ready</h3><p>Prepare, validate and export returns data and e-invoice. No claim of direct filing.</p></div>
+    <div class="card rv" style="--i:3"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Schedule H / H1 / X</h3><p>Flagged at the line, with an H1 register built from bills.</p></div>
+    <div class="card rv" style="--i:4"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3>Expiry control</h3><p>Near-expiry alerts with return-to-supplier workflow before the loss.</p></div>
+    <div class="card rv" style="--i:5"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 4v16"/></svg></div><h3>Tally export</h3><p>Clean ledgers and vouchers your accountant can import.</p></div>
+  </div>
+  <p class="note rv" style="--i:6">MENO helps with compliance; it does not replace the pharmacist's legal responsibility.</p>
+</div></section>
+
+<!-- 8 OWNER -->
+<section id="s8"><div class="wrap">
+  <div class="eyebrow rv">For the owner</div>
+  <h2 class="rv" style="--i:1">Every branch. <em>One screen.</em></h2>
+  <div class="dash">
+    <div class="card rv" style="--i:2;grid-column:span 2"><div style="display:flex;justify-content:space-between"><div><div class="mono" style="font-size:12px;color:var(--ink-3)">Today's sales · all branches</div><div class="total mono" style="margin-top:6px">₹<span data-count="184250">0</span></div></div><span class="badge b-ok">+12% vs last week</span></div>
+      <div class="spark"><i style="--h:42%;--i:0"></i><i style="--h:55%;--i:1"></i><i style="--h:48%;--i:2"></i><i style="--h:66%;--i:3"></i><i style="--h:60%;--i:4"></i><i style="--h:74%;--i:5"></i><i style="--h:70%;--i:6"></i><i style="--h:88%;--i:7"></i><i style="--h:80%;--i:8"></i><i style="--h:100%;--i:9"></i></div></div>
+    <div class="card rv" style="--i:3"><div class="mono" style="font-size:12px;color:var(--ink-3);margin-bottom:10px">Needs attention</div>
+      <div class="alert"><span>Near expiry · 14 batches</span><span class="badge b-warn">Amber</span></div>
+      <div class="alert"><span>Low stock · 9 items</span><span class="badge b-warn">Amber</span></div>
+      <div class="alert"><span>Overdue &gt; 90 days</span><span class="badge b-crit">Red</span></div>
+      <div class="alert"><span>Branches synced</span><span class="badge b-ok">3 / 3</span></div></div>
+  </div>
+  <p class="note rv" style="--i:4">Illustrative figures for design purposes.</p>
+</div></section>
+
+<!-- 9 ARCHITECTURE -->
+<section id="s9"><div class="wrap">
+  <div class="eyebrow rv">Built to last</div>
+  <h2 class="rv" style="--i:1">Enterprise-grade, <em>from day one.</em></h2>
+  <div class="stack">
+    <div class="card layer rv" style="--i:2"><b>Clients</b><span>Next.js web app · Electron desktop with offline SQLite · Expo mobile (later)</span></div>
+    <div class="card layer rv" style="--i:3"><b>Backend</b><span>Java 21 · Spring Boot modular monolith · one deployable, strict module boundaries</span></div>
+    <div class="card layer rv" style="--i:4"><b>Data</b><span>PostgreSQL 17 with row-level security · Redis · S3-compatible object storage</span></div>
+    <div class="card layer rv" style="--i:5"><b>Tenancy</b><span>Tenant from the token, never the request. Cross-tenant tests on every endpoint.</span></div>
+    <div class="card layer rv" style="--i:6"><b>Contracts</b><span>OpenAPI-generated client · shared GST test vectors keep Java and TypeScript maths identical</span></div>
+  </div>
+</div></section>
+
+<!-- 10 ROADMAP -->
+<section id="s10"><div class="wrap">
+  <div class="eyebrow rv">Roadmap</div>
+  <h2 class="rv" style="--i:1">Pilot-ready in about <em>seven months.</em></h2>
+  <div class="road">
+    <div class="ph done rv" style="--i:1"><b>P0 Foundation</b><small>Nov 2026</small><em>Now</em></div>
+    <div class="ph rv" style="--i:2"><b>P1 Platform</b><small>Dec – Jan</small></div>
+    <div class="ph rv" style="--i:3"><b>P2 Masters</b><small>Jan 2027</small></div>
+    <div class="ph rv" style="--i:4"><b>P3 Purchase and stock</b><small>Feb – Mar</small></div>
+    <div class="ph star rv" style="--i:5"><b>P4 Retail POS</b><small>Mar – Apr</small><em>Retail MVP</em></div>
+    <div class="ph star rv" style="--i:6"><b>P5 Wholesale and offline</b><small>Apr – Jun</small><em>Pilot-ready</em></div>
+    <div class="ph rv" style="--i:7"><b>P6 Pilot and GST</b><small>Jun – Jul</small><em>3 pharmacies</em></div>
+    <div class="ph rv" style="--i:8"><b>P7 Growth</b><small>Aug 2027 →</small><em>Mobile, AI</em></div>
+  </div>
+  <p class="note rv" style="--i:9">Planning targets, not promises. Phases end when exit criteria are met, not when the calendar says so. Scope is cut before quality.</p>
+</div></section>
+
+<!-- 11 TARGETS -->
+<section id="s11"><div class="wrap">
+  <div class="eyebrow rv">Pilot success targets</div>
+  <h2 class="rv" style="--i:1">What <em>"working"</em> means.</h2>
+  <div class="grid g4">
+    <div class="card kpi rv" style="--i:2"><div class="num mono">&lt;<span data-count="20">0</span>s</div><p>to bill a 5-line prescription by a trained operator</p></div>
+    <div class="card kpi rv" style="--i:3"><div class="num mono"><span data-count="0">0</span></div><p>stock or GST discrepancies found in the pilot audit</p></div>
+    <div class="card kpi rv" style="--i:4"><div class="num mono"><span data-count="0">0</span></div><p>cross-tenant data incidents</p></div>
+    <div class="card kpi rv" style="--i:5"><div class="num mono"><span data-count="3">0</span></div><p>pilot pharmacies (2 retail, 1 wholesale) live daily for a month</p></div>
+  </div>
+</div></section>
+
+<!-- 12 CLOSE -->
+<section id="s12"><div class="wrap">
+  <div class="eyebrow rv">Let's build it</div>
+  <h1 class="rv" style="--i:1">Billing and stock,<br><em>always right.</em></h1>
+  <p class="lede rv" style="--i:2">MENO gives every pharmacy a counter that never stops, an owner who always knows, and books that always balance.</p>
+  <a class="cta rv" style="--i:3" href="#s1">Back to start ↑</a>
+  <p class="brand rv" style="--i:4;font-size:34px;margin-top:56px">Meno<span style="color:var(--accent)">.</span> <span style="font-family:Geist;font-size:13px;color:var(--ink-3)">by Setups Works</span></p>
+</div></section>
+
+<script>
+const secs=[...document.querySelectorAll('section')];
+const dots=document.getElementById('dots'), count=document.getElementById('count'), bar=document.getElementById('bar');
+secs.forEach((s,i)=>{const a=document.createElement('a');a.href='#'+s.id;a.setAttribute('aria-label','Slide '+(i+1));dots.append(a)});
+const fmt=n=>String(n).padStart(2,'0');
+function countUp(el){const t=+el.dataset.count;if(!t){return}const d=1400,t0=performance.now();
+  (function f(n){const p=Math.min((n-t0)/d,1),v=Math.round(t*(1-Math.pow(1-p,3)));el.textContent=t>=1000?v.toLocaleString('en-IN'):v;if(p<1)requestAnimationFrame(f)})(t0)}
+function runPOS(){const rows=[...document.querySelectorAll('#posTbl tr.line')];let total=0;const out=document.getElementById('posTotal');
+  rows.forEach((r,i)=>setTimeout(()=>{r.classList.add('show');total+=parseFloat(r.querySelector('[data-v]').dataset.v);out.textContent=total.toFixed(2)},600+i*650))}
+const done=new Set();
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting)return;
+  const s=e.target;s.classList.add('in');
+  const i=secs.indexOf(s);
+  [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===i));
+  count.textContent=fmt(i+1)+' / '+fmt(secs.length);
+  if(!done.has(s.id)){done.add(s.id);s.querySelectorAll('[data-count]').forEach(countUp);if(s.id==='s5')runPOS()}
+}),{threshold:.55});
+secs.forEach(s=>io.observe(s));
+addEventListener('scroll',()=>{bar.style.width=(scrollY/(document.documentElement.scrollHeight-innerHeight)*100)+'%'},{passive:true});
+addEventListener('keydown',e=>{
+  const cur=[...dots.children].findIndex(d=>d.classList.contains('on'));
+  const go=i=>secs[Math.max(0,Math.min(secs.length-1,i))].scrollIntoView({behavior:'smooth'});
+  if(['ArrowDown','PageDown',' ','ArrowRight'].includes(e.key)){e.preventDefault();go(cur+1)}
+  if(['ArrowUp','PageUp','ArrowLeft'].includes(e.key)){e.preventDefault();go(cur-1)}
+  if(e.key==='Home')go(0);if(e.key==='End')go(secs.length-1);
+});
+const tb=document.getElementById('theme');
+tb.onclick=()=>{const d=document.documentElement.classList.toggle('dark');tb.textContent=d?'Light':'Dark'};
+</script>
+</body>
+</html>
