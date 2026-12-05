@@ -43,6 +43,7 @@ tests/e2e/                                      Playwright (Ashok; devs add happ
 | `/invite?token=` + mobile OTP on `/verify` | `features/auth` | **proposed** (`contracts/openapi/proposed/auth.yaml`), local MSW until built |
 | `/onboarding` + `business` `pharmacy` `licences` `branches` `books` `configuration` `go-live` | `features/onboarding` | real meno-api (`/api/v1/onboarding/*`, `/gstin-verifications/{gstin}`) |
 | `/onboarding/team` `data` `devices` `plan` `practice` `license` `help` | `LaterStep` ("Coming in Pn", skip if optional) | checklist `available: false` |
+| `/admin/imports/templates` | `features/admin/imports` | `/api/v1/imports/templates`, `/templates/{code}/download`, `/templates/{code}/validate`, `/jobs/{jobId}/failed-rows` (PLT-32) |
 
 - `/invite` uses `?token=` (not `/invite/[token]`): a static export can't pre-render unknown tokens.
 - Session: access token in memory only (`lib/session.ts`); `meno_refresh` HttpOnly cookie restores it on reload via `/auth/refresh` (single-flight in `@meno/api-client`). Dev proxies `/api` to `MENO_API_ORIGIN` so the cookie is same-origin.

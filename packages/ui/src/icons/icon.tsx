@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -9,7 +10,9 @@ import {
   CircleDashed,
   CreditCard,
   Database,
+  Download,
   FileBadge,
+  FileSpreadsheet,
   KeyRound,
   LifeBuoy,
   Loader2,
@@ -19,6 +22,7 @@ import {
   Moon,
   Phone,
   Printer,
+  RefreshCw,
   Rocket,
   ScanLine,
   Search,
@@ -38,6 +42,7 @@ import { cn } from "../cn";
 
 /** Every icon used in the apps, by name. lucide only (DESIGN_LANGUAGE §10). Add names here when you need one. */
 const ICONS = {
+  "alert-triangle": AlertTriangle,
   "arrow-left": ArrowLeft,
   "arrow-right": ArrowRight,
   books: BookOpen,
@@ -48,6 +53,8 @@ const ICONS = {
   "circle-dashed": CircleDashed,
   "credit-card": CreditCard,
   database: Database,
+  download: Download,
+  "file-spreadsheet": FileSpreadsheet,
   licence: FileBadge,
   key: KeyRound,
   help: LifeBuoy,
@@ -58,6 +65,7 @@ const ICONS = {
   moon: Moon,
   phone: Phone,
   printer: Printer,
+  refresh: RefreshCw,
   rocket: Rocket,
   scan: ScanLine,
   search: Search,

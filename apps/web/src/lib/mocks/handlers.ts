@@ -5,7 +5,8 @@
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { checkGstin, financialYearEnd } from "@meno/validation";
-import { db, newId, type MockTenant, type MockUser } from "./db";
+import { db, newId, type MockImportJob, type MockTenant, type MockUser } from "./db";
+import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   BUSINESS_TYPE_LICENCES,
   FY_START_MONTH,
@@ -399,6 +400,121 @@ export const builtHandlers = [
       tenant.goLiveDate = date;
       db.save();
       return HttpResponse.json(readiness(tenant, owner(tenant)));
+    }),
+  ),
+
+  // ---------------------------------------------------------------- imports (PLT-32)
+  http.get(
+    `${API}/imports/templates`,
+    withAuth(({ tenant }) => {
+      const jobs = (db.get().importJobs ?? [])
+        .filter((j) => j.tenantId === tenant.id)
+        .map((j) => ({
+          jobId: j.jobId,
+          templateCode: j.templateCode,
+          fileName: j.fileName,
+          totalRows: j.totalRows,
+          validRows: j.validRows,
+          failedRows: j.failedRows,
+          createdAt: j.createdAt,
+        }));
+      return HttpResponse.json({ templates: MOCK_IMPORT_TEMPLATES, recentJobs: jobs });
+    }),
+  ),
+  http.get(
+    `${API}/imports/templates/:code/download`,
+    withAuth(({ params }) => {
+      const code = String(params.code ?? "").toUpperCase();
+      const tpl = MOCK_IMPORT_TEMPLATES.find((t) => t.code === code);
+      if (!tpl) return problem(404, "TENANCY_IMPORT_TEMPLATE_UNKNOWN", "Unknown import template.");
+      return new HttpResponse(mockXlsxBytes(tpl.fileName ?? code), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `attachment; filename="${tpl.fileName}"`,
+        },
+      });
+    }),
+  ),
+  http.post(
+    `${API}/imports/templates/:code/validate`,
+    withAuth(async ({ tenant, params, request }) => {
+      const code = String(params.code ?? "").toUpperCase();
+      const tpl = MOCK_IMPORT_TEMPLATES.find((t) => t.code === code);
+      if (!tpl) return problem(404, "TENANCY_IMPORT_TEMPLATE_UNKNOWN", "Unknown import template.");
+      const formData = await request.formData();
+      const file = formData.get("file");
+      if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".xlsx")) {
+        return invalid("TENANCY_IMPORT_FILE_INVALID", "Upload a valid .xlsx Excel workbook generated from a MENO import template.");
+      }
+      const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      if (head.length < 2 || head[0] !== 0x50 || head[1] !== 0x4b) {
+        return invalid("TENANCY_IMPORT_FILE_INVALID", "Upload a valid .xlsx Excel workbook generated from a MENO import template.");
+      }
+
+      const allValid = file.name.toLowerCase().includes("valid");
+      const cols = tpl.columns ?? [];
+      const errors = allValid
+        ? []
+        : [
+            {
+              rowNumber: 3,
+              columnKey: cols[0]?.key ?? "name",
+              columnLabel: cols[0]?.label ?? "Name",
+              value: "",
+              code: "IMPORT_REQUIRED",
+              message: `${cols[0]?.label ?? "Field"} is required.`,
+            },
+            {
+              rowNumber: 4,
+              columnKey: cols[Math.min(2, cols.length - 1)]?.key ?? "code",
+              columnLabel: cols[Math.min(2, cols.length - 1)]?.label ?? "Code",
+              value: "BAD",
+              code: "IMPORT_INVALID_VALUE",
+              message: "Check format against the column hint and tooltip.",
+            },
+          ];
+
+      const job: MockImportJob = {
+        jobId: newId(),
+        tenantId: tenant.id,
+        templateCode: code,
+        fileName: file.name,
+        totalRows: 3,
+        validRows: allValid ? 3 : 1,
+        failedRows: allValid ? 0 : 2,
+        createdAt: new Date().toISOString(),
+        errors,
+      };
+      db.get().importJobs = [job, ...(db.get().importJobs ?? [])].slice(0, 20);
+      db.save();
+
+      return HttpResponse.json({
+        jobId: job.jobId,
+        templateCode: job.templateCode,
+        fileName: job.fileName,
+        totalRows: job.totalRows,
+        validRows: job.validRows,
+        failedRows: job.failedRows,
+        failedRowsDownloadAvailable: job.failedRows > 0,
+        errors: job.errors,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/imports/jobs/:jobId/failed-rows`,
+    withAuth(({ tenant, params }) => {
+      const job = (db.get().importJobs ?? []).find((j) => j.jobId === params.jobId && j.tenantId === tenant.id);
+      if (!job) return problem(404, "TENANCY_IMPORT_JOB_NOT_FOUND", "Import validation job not found.");
+      if (job.failedRows === 0) return problem(409, "TENANCY_IMPORT_NO_FAILED_ROWS", "Every row in this upload is valid — there are no failed rows to download.");
+      const outName = `meno-${job.templateCode.toLowerCase().replace(/_/g, "-")}-failed-rows.xlsx`;
+      return new HttpResponse(mockXlsxBytes(outName), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `attachment; filename="${outName}"`,
+        },
+      });
     }),
   ),
 ];

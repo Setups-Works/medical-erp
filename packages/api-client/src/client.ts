@@ -147,6 +147,41 @@ export function createApiClient(config: ApiClientConfig) {
     return json;
   }
 
+  async function downloadFile(path: string, opts: RequestOptions<unknown>, retried: boolean): Promise<{ blob: Blob; filename: string | null }> {
+    const headers = new Headers({ Accept: "*/*" });
+    const token = config.getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    const branch = config.getBranchId?.();
+    if (branch) headers.set("X-Branch-Id", branch);
+
+    let res: globalThis.Response;
+    try {
+      res = await doFetch(buildUrl(path, opts.params as Record<string, unknown> | undefined, opts.query), {
+        method: "GET",
+        headers,
+        credentials: "include",
+        signal: opts.signal,
+      });
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      throw new ApiError(0, { title: "Network error" });
+    }
+
+    if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
+      const renewed = await refresh();
+      if (renewed) return downloadFile(path, opts, true);
+    }
+    if (!res.ok) {
+      const text = await res.text();
+      const json: unknown = text ? safeJson(text) : undefined;
+      throw new ApiError(res.status, (json && typeof json === "object" ? json : { title: res.statusText }) as Record<string, unknown>);
+    }
+    const cd = res.headers.get("content-disposition") ?? "";
+    const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
+    const filename = match ? decodeURIComponent(match[1] ?? match[2] ?? "") : null;
+    return { blob: await res.blob(), filename };
+  }
+
   /** Single-flight: parallel 401s share one refresh call (a second call would trip reuse detection). */
   function refresh(): Promise<TokenResponse | null> {
     refreshing ??= (async () => {
@@ -176,6 +211,9 @@ export function createApiClient(config: ApiClientConfig) {
     },
     delete<P extends PathsWith<"delete">>(path: P, opts: RequestOptions<Operation<P, "delete">> = {}) {
       return send("delete", path as string, opts as RequestOptions<unknown>, false) as Promise<Response<P, "delete">>;
+    },
+    download<P extends PathsWith<"get">>(path: P, opts: RequestOptions<Operation<P, "get">> = {}) {
+      return downloadFile(path as string, opts as RequestOptions<unknown>, false);
     },
     refresh,
   };

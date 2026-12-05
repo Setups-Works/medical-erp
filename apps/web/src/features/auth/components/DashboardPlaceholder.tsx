@@ -30,6 +30,10 @@ export function DashboardPlaceholder() {
             <Icon name="check-circle" />
             Set-up checklist
           </Link>
+          <Link href="/admin/imports/templates/" className="inline-flex h-8 items-center gap-1.5 rounded-ctl px-3 text-[13px] text-ink shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover">
+            <Icon name="file-spreadsheet" />
+            Import templates
+          </Link>
           <Button variant="ghost" onClick={() => logout.mutate(undefined, toLogin)} data-testid="sign-out">
             <Icon name="log-out" />
             Sign out

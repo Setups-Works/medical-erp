@@ -27,6 +27,13 @@ export type Readiness = S["Readiness"];
 export type ReadinessCheck = S["Check"];
 export type GstinView = S["GstinView"];
 export type ResetPasswordRequest = S["ResetPasswordRequest"];
+export type ImportTemplatesOverview = S["TemplatesOverview"];
+export type ImportTemplateView = S["TemplateView"];
+export type ImportColumnView = S["ColumnView"];
+export type ImportLookupEntry = S["LookupEntry"];
+export type ImportRecentJobView = S["RecentJobView"];
+export type ImportValidationResult = S["ValidationResultView"];
+export type ImportRowError = S["RowError"];
 
 // Proposed (contracts/openapi/proposed/auth.yaml), served by MSW until built.
 type P = Proposed["schemas"];

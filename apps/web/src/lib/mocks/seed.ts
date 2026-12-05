@@ -28,6 +28,17 @@ export const LISTS = {
   registration_type: list([["REGULAR", "Regular"], ["COMPOSITION", "Composition"], ["UNREGISTERED", "Not registered"]]),
   negative_stock_policy: list([["BLOCK", "Block the sale"], ["WARN", "Warn and allow"]]),
   paper_size: list([["THERMAL_2IN", "Thermal 2 inch"], ["THERMAL_3IN", "Thermal 3 inch"], ["A5", "A5"], ["A4", "A4"], ["DOT_MATRIX", "Dot-matrix"]]),
+  import_gst_registration_type: list([["REGULAR", "Regular"], ["COMPOSITION", "Composition"], ["UNREGISTERED", "Unregistered"], ["SEZ", "SEZ"], ["OVERSEAS", "Overseas"]]),
+  drug_schedule: list([["OTC", "OTC (No Rx)"], ["H", "Schedule H"], ["H1", "Schedule H1"], ["X", "Schedule X"], ["G", "Schedule G"], ["NDPS", "NDPS"]]),
+  product_department: list([["PHARMA", "Pharma"], ["OTC", "OTC"], ["SURGICAL", "Surgical"], ["FMCG", "FMCG"], ["COSMETICS", "Cosmetics"], ["AYURVEDA", "Ayurveda"], ["VETERINARY", "Veterinary"]]),
+  product_nature: list([["FINISHED_GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]]),
+  product_unit: list([["STRIP", "Strip"], ["BOX", "Box"], ["BOTTLE", "Bottle"], ["VIAL", "Vial"], ["TUBE", "Tube"], ["SACHET", "Sachet"], ["TABLET", "Tablet"], ["CAPSULE", "Capsule"], ["PCS", "Pieces"]]),
+  vendor_type: list([["MANUFACTURER", "Manufacturer"], ["DISTRIBUTOR", "Distributor"], ["STOCKIST", "Stockist"], ["CNF_AGENT", "C&F agent"], ["SUPER_STOCKIST", "Super stockist"], ["OTHER", "Other"]]),
+  customer_type: list([["RETAIL", "Retail (person)"], ["RETAILER", "Retailer (pharmacy)"], ["HOSPITAL", "Hospital"], ["CLINIC", "Clinic"], ["INSTITUTION", "Institution"], ["DOCTOR", "Doctor"]]),
+  msme_category: list([["NOT_APPLICABLE", "Not applicable"], ["MICRO", "Micro"], ["SMALL", "Small"], ["MEDIUM", "Medium"]]),
+  rate_tax_mode: list([["EXCLUSIVE", "Exclusive of GST"], ["INCLUSIVE", "Inclusive of GST"]]),
+  opening_side: list([["DR", "Debit (Dr)"], ["CR", "Credit (Cr)"]]),
+  yes_no: list([["YES", "Yes"], ["NO", "No"]]),
 };
 
 export const GSTIN_REQUIRED: Record<string, boolean> = { REGULAR: true, COMPOSITION: true, UNREGISTERED: false };

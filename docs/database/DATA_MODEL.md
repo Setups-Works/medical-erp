@@ -74,6 +74,7 @@ erDiagram
 - `tenant_setting(tenant_id, key → setting_definition, value, version)`, `onboarding_progress(tenant_id, step → onboarding_step, status[DONE|SKIPPED])` — built (V202611262300)
 - Seeded platform tables (no RLS): `lookup_option(list_code, code, label, sort_order, active)`, `business_type_licence`, `registration_type_rule`, `setting_definition(key, value_type[BOOLEAN|INTEGER|LIST], list_code, default_value, min, max)`, `onboarding_step(code, sort_order, required, available, phase, route)`
 - **RLS built** (V202611262100): policy `tenant_isolation` = `tenant_id = app_current_tenant() or app_rls_bypass()` on every tenant table above and in identity / auth
+- `import_template_job(id, tenant_id, template_code[ITEMS|SUPPLIERS|CUSTOMERS|OPENING_STOCK], file_name, total_rows, valid_rows, failed_rows, errors_json jsonb, failed_rows_json jsonb, version)` — built (V202612051500, PLT-32), RLS enabled; dropdown options seeded in `lookup_option`
 - `number_series(id, tenant_id, branch_id, doc_type, fy_id, device_id null, prefix, next_value)` — row-locked on use
 
 ### identity / auth (built P1, 26-11-2026)

@@ -261,6 +261,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/jobs/{jobId}/failed-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an Excel (.xlsx) workbook containing only the failed rows from a validation job */
+        get: operations["downloadFailedRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/templates/{code}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an Excel (.xlsx) import template */
+        get: operations["downloadTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/templates/{code}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors */
+        post: operations["validateUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding": {
         parameters: {
             query?: never;
@@ -542,6 +610,17 @@ export interface components {
             nextStep?: string;
             steps?: components["schemas"]["StepStatus"][];
         };
+        ColumnView: {
+            defaultValue?: string;
+            hint?: string;
+            key?: string;
+            label?: string;
+            listCode?: string;
+            options?: components["schemas"]["LookupEntry"][];
+            required?: boolean;
+            tooltip?: string;
+            type?: string;
+        };
         CompanyRequest: {
             addressLine1: string;
             addressLine2?: string;
@@ -610,6 +689,10 @@ export interface components {
             number?: string;
             /** Format: date */
             validTo?: string;
+        };
+        LookupEntry: {
+            code?: string;
+            label?: string;
         };
         LicenceRequest: {
             number: string;
@@ -684,6 +767,29 @@ export interface components {
             live?: boolean;
             ready?: boolean;
         };
+        RecentJobView: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            failedRows?: number;
+            fileName?: string;
+            /** Format: uuid */
+            jobId?: string;
+            templateCode?: string;
+            /** Format: int32 */
+            totalRows?: number;
+            /** Format: int32 */
+            validRows?: number;
+        };
+        RowError: {
+            code?: string;
+            columnKey?: string;
+            columnLabel?: string;
+            message?: string;
+            /** Format: int32 */
+            rowNumber?: number;
+            value?: string;
+        };
         ResetPasswordRequest: {
             password: string;
             token: string;
@@ -728,6 +834,19 @@ export interface components {
             route?: string;
             status?: string;
         };
+        TemplateView: {
+            code?: string;
+            columns?: components["schemas"]["ColumnView"][];
+            description?: string;
+            fileName?: string;
+            name?: string;
+            phase?: string;
+            sheetName?: string;
+        };
+        TemplatesOverview: {
+            recentJobs?: components["schemas"]["RecentJobView"][];
+            templates?: components["schemas"]["TemplateView"][];
+        };
         TokenResponse: {
             accessToken?: string;
             /** Format: int64 */
@@ -743,6 +862,20 @@ export interface components {
             roles?: string[];
             /** Format: uuid */
             tenantId?: string;
+        };
+        ValidationResultView: {
+            errors?: components["schemas"]["RowError"][];
+            /** Format: int32 */
+            failedRows?: number;
+            failedRowsDownloadAvailable?: boolean;
+            fileName?: string;
+            /** Format: uuid */
+            jobId?: string;
+            templateCode?: string;
+            /** Format: int32 */
+            totalRows?: number;
+            /** Format: int32 */
+            validRows?: number;
         };
         VerifyRequest: {
             token: string;
@@ -1229,6 +1362,144 @@ export interface operations {
             };
             /** @description PARTY_GSTIN_SERVICE_UNAVAILABLE (also when no provider is set) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    downloadFailedRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel .xlsx workbook of failed rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description TENANCY_IMPORT_JOB_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description TENANCY_IMPORT_NO_FAILED_ROWS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Templates and recent validation jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatesOverview"];
+                };
+            };
+        };
+    };
+    downloadTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel .xlsx template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description TENANCY_IMPORT_TEMPLATE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    validateUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Row-level validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationResultView"];
+                };
+            };
+            /** @description TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description TENANCY_IMPORT_TEMPLATE_UNKNOWN */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

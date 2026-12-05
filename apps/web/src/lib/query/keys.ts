@@ -14,4 +14,10 @@ export const keys = {
     step: (step: string) => ["onboarding", "step", step] as const,
     readiness: ["onboarding", "go-live"] as const,
   },
+
+  // imports — Nitheesh
+  imports: {
+    all: ["imports"] as const,
+    templates: ["imports", "templates"] as const,
+  },
 };
