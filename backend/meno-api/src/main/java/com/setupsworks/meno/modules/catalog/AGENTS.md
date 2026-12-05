@@ -9,7 +9,7 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.isDiscontinued(id) (built, CAT-28); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
 ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)

@@ -85,6 +85,8 @@ tags:
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
+- description: GST field checks of invoices and the masters they depend on.
+  name: Invoice validation
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
@@ -2683,6 +2685,138 @@ paths:
       summary: GST registrations of the business
       tags:
       - GST registrations
+  /api/v1/gst/validation/invoices:
+    get:
+      description: "Invoices dated from..to (at most 366 days, at most 2000 invoices).\
+        \ status = DRAFT, POSTED or REVERSED (none = draft and posted). outcome =\
+        \ ERRORS, WARNINGS (warnings only) or CLEAN. Problems first. The summary covers\
+        \ every invoice in the range, whatever the outcome filter."
+      operationId: listInvoiceChecks
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: outcome
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckPage"
+          description: One page of checked invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckPage"
+          description: "TAX_VALIDATION_RANGE_INVALID, TAX_VALIDATION_STATUS_INVALID,\
+            \ TAX_VALIDATION_OUTCOME_INVALID, TAX_VALIDATION_TOO_MANY, COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Check purchase invoices (page envelope + summary)
+      tags:
+      - Invoice validation
+  /api/v1/gst/validation/invoices/{id}:
+    get:
+      description: Its issues and every line with the rate the HSN masters give on
+        the supplier's invoice date.
+      operationId: getInvoiceCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckDetail"
+          description: The invoice's check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckDetail"
+          description: TAX_VALIDATION_INVOICE_NOT_FOUND (also another tenant's invoice)
+      summary: Check one purchase invoice
+      tags:
+      - Invoice validation
+  /api/v1/gst/validation/masters:
+    get:
+      description: "Active medicines without an HSN (first 100 and the count), HSN\
+        \ codes in use with no GST rate today, and active parties whose GSTIN fails\
+        \ the check character or disagrees with their state."
+      operationId: getMastersCheck
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MastersCheck"
+          description: The masters check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MastersCheck"
+          description: COMMON_PERMISSION_DENIED
+      summary: Check the masters invoices depend on
+      tags:
+      - Invoice validation
   /api/v1/gstin-verifications/{gstin}:
     get:
       description: "Format, state, PAN and check character are checked first; only\
@@ -9092,6 +9226,106 @@ components:
       - invitedByName
       - minPasswordLength
       - roleName
+    InvoiceCheck:
+      type: object
+      properties:
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        errorCount:
+          type: integer
+          format: int64
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueView"
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierGstin:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        supplyType:
+          type: string
+        taxTotal:
+          type: string
+        taxableTotal:
+          type: string
+        warningCount:
+          type: integer
+          format: int64
+    InvoiceCheckDetail:
+      type: object
+      properties:
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        igstTotal:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/InvoiceCheck"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineCheck"
+        roundOff:
+          type: string
+        sgstTotal:
+          type: string
+    InvoiceCheckPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceCheck"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/Summary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    IssueView:
+      type: object
+      properties:
+        code:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        message:
+          type: string
+        severity:
+          type: string
     ItemDetail:
       type: object
       properties:
@@ -9369,6 +9603,14 @@ components:
       required:
       - active
       - name
+    ItemWithoutHsn:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     LicenceEntry:
       type: object
       properties:
@@ -9442,6 +9684,35 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LineCheck:
+      type: object
+      properties:
+        cgst:
+          type: string
+        expectedRate:
+          type: string
+        gstRate:
+          type: string
+        hsn:
+          type: string
+        igst:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        rateHsn:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
     LoginRequest:
       type: object
       properties:
@@ -9575,6 +9846,27 @@ components:
       - manufacturer
       - marketer
       - name
+    MastersCheck:
+      type: object
+      properties:
+        checkedOn:
+          type: string
+          format: date
+        itemsWithoutHsn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemWithoutHsn"
+        itemsWithoutHsnCount:
+          type: integer
+          format: int64
+        partyIssues:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyIssue"
+        unratedHsns:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnratedHsn"
     MeResponse:
       type: object
       properties:
@@ -10042,6 +10334,26 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    PartyIssue:
+      type: object
+      properties:
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issue:
+          type: string
+        message:
+          type: string
+        name:
+          type: string
+        partyType:
+          type: string
+        stateCode:
           type: string
     PermissionCatalogue:
       type: object
@@ -11384,6 +11696,21 @@ components:
           type: string
         label:
           type: string
+    Summary:
+      type: object
+      properties:
+        checked:
+          type: integer
+          format: int64
+        clean:
+          type: integer
+          format: int64
+        warningsOnly:
+          type: integer
+          format: int64
+        withErrors:
+          type: integer
+          format: int64
     SupplierDetail:
       type: object
       properties:
@@ -11783,6 +12110,14 @@ components:
       - allowsDecimal
       - code
       - name
+    UnratedHsn:
+      type: object
+      properties:
+        hsn:
+          type: string
+        itemCount:
+          type: integer
+          format: int64
     UploadForm:
       type: object
       properties:
