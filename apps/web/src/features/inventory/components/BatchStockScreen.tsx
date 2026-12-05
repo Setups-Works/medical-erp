@@ -113,8 +113,8 @@ export function BatchStockScreen() {
     <DataList
       items={batches.data?.items ?? []}
       getKey={(b) => b.id ?? ""}
-      columns={COLUMNS}
-      stacked={stacked}
+      columns={BATCH_COLUMNS}
+      stacked={batchStacked}
       onSelect={(b) => setSelected({ itemId: b.itemId, itemName: b.itemName, itemCode: b.itemCode })}
       loading={batches.isPending}
       emptyTitle={filtered ? "No batches match." : "No batches yet. Batches appear here once purchases are received."}
@@ -183,7 +183,7 @@ function CostCell({ batch }: { batch: BatchStockLine }) {
   );
 }
 
-const COLUMNS: DataColumn<BatchStockLine>[] = [
+export const BATCH_COLUMNS: DataColumn<BatchStockLine>[] = [
   { id: "batch", header: "Batch", track: "minmax(0,1.1fr)", cell: (b) => <BatchCell batch={b} /> },
   {
     id: "item",
@@ -207,7 +207,7 @@ const COLUMNS: DataColumn<BatchStockLine>[] = [
   { id: "value", header: "Value", track: "120px", className: "text-right tabular-nums", cell: (b) => <span className={b.value ? undefined : "text-ink-3"}>{batchValueText(b.value)}</span> },
 ];
 
-function stacked(b: BatchStockLine) {
+export function batchStacked(b: BatchStockLine) {
   const cost = batchCost(b);
   const status = batchStatusBadge(b.status);
   const expiry = expiryBadge(b.expiryState);
