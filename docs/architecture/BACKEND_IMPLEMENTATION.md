@@ -170,7 +170,8 @@ Each block: **owns** (tables) · **endpoints** · **use cases** · **rules → e
 ### 6.16 `subscription`, `notification`, `files`, `reporting`, `fieldsales`
 - `subscription`: plans, licences, `EntitlementGuard` (LICENSING.md, ADR-0015).
 - `notification`: templates, channels (WhatsApp / SMS DLT IDs / email), consent and opt-out (R-25), owner digest.
-- `files`: private storage, AV scan, signed URLs, patient-data vault bucket (SEC-17).
+- `files`: private storage, AV scan, signed URLs, patient-data vault bucket (SEC-17). Built so far: `FileStore.put/get` with the bytes in `stored_file` (≤ 5 MB) and content sniffing for CSV / XLSX (Import centre).
+- `imports` (PLT-16 / ADM-06): generic import jobs (upload → dry run → review → approve → commit, error file, re-run); each owning module adds an `ImportHandler`. See `modules/imports/AGENTS.md`.
 - `reporting`: read-only SQL views; exports as jobs; never writes.
 - `fieldsales`: routes, beats, targets, collections (P6).
 
@@ -181,6 +182,7 @@ Each block: **owns** (tables) · **endpoints** · **use cases** · **rules → e
 | `COMMON_VALIDATION` | 400 | Field errors from Bean Validation |
 | `COMMON_IDEMPOTENCY_MISMATCH` | 422 | Same key, different body |
 | `COMMON_VERSION_CONFLICT` | 409 | Stale `If-Match` |
+| `COMMON_PRECONDITION_REQUIRED` / `COMMON_IF_MATCH_INVALID` | 428 / 400 | Update sent without `If-Match`, or one that isn't a version (`common.web.Versions`) |
 | `ACCOUNTING_PERIOD_LOCKED` | 422 | Date in a locked period |
 | `LICENSE_EXPIRED` / `LICENSE_LIMIT_REACHED` | 402 / 422 | Entitlement |
 | `PARTY_INVALID_GSTIN` / `PARTY_LICENCE_EXPIRED` | 422 | Party rules |

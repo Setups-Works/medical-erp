@@ -71,6 +71,9 @@ export function isApiError(e: unknown): e is ApiError {
 
 export type TokenResponse = Response<"/api/v1/auth/login", "post">;
 
+/** A file answer: the bytes and the raw Content-Disposition header (null when the server sent none). */
+export type DownloadedFile = { blob: Blob; contentDisposition: string | null };
+
 export type ApiClientConfig = {
   /** "" for same origin (Nginx in production, Next dev rewrites locally). */
   baseUrl: string;
@@ -79,6 +82,12 @@ export type ApiClientConfig = {
   onSession: (tokens: TokenResponse | null) => void;
   getBranchId?: () => string | null;
   fetch?: typeof fetch;
+  /**
+   * false for the platform (MENO staff) client: its tokens have no refresh cookie, and a tenant refresh must never
+   * swap a tenant token into it (ADR-0020). A 401 then calls onUnauthorized instead.
+   */
+  refreshOnUnauthorized?: boolean;
+  onUnauthorized?: () => void;
 };
 
 type RequestOptions<O> = {
@@ -86,7 +95,11 @@ type RequestOptions<O> = {
   query?: Record<string, string | number | boolean | undefined>;
   body?: RequestBody<O>;
   formData?: FormData;
+  /** "text" for endpoints that answer a file (CSV): the body comes back as a string instead of parsed JSON. */
+  responseType?: "text" | "file";
   idempotencyKey?: string;
+  /** Optimistic concurrency: the version you loaded, sent as `If-Match: "3"` (API_GUIDELINES.md, ETag = version). */
+  ifMatch?: number;
   signal?: AbortSignal;
 };
 
@@ -114,6 +127,7 @@ export function createApiClient(config: ApiClientConfig) {
     const branch = config.getBranchId?.();
     if (branch) headers.set("X-Branch-Id", branch);
     if (opts.idempotencyKey) headers.set("Idempotency-Key", opts.idempotencyKey);
+    if (opts.ifMatch !== undefined) headers.set("If-Match", `"${opts.ifMatch}"`);
     let body: BodyInit | undefined;
     if (opts.formData) body = opts.formData;
     else if (opts.body !== undefined) {
@@ -136,50 +150,20 @@ export function createApiClient(config: ApiClientConfig) {
       throw new ApiError(0, { title: "Network error" });
     }
 
-    if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
+    if (res.status === 401 && token && config.refreshOnUnauthorized === false) {
+      config.onUnauthorized?.();
+    } else if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
       const renewed = await refresh();
       if (renewed) return send(method, path, opts, true);
     }
     if (res.status === 204 || (res.status === 202 && res.headers.get("content-length") === "0")) return undefined;
+    // A file keeps its bytes (and the server's file name) instead of becoming a string.
+    if (res.ok && opts.responseType === "file") return { blob: await res.blob(), contentDisposition: res.headers.get("content-disposition") } satisfies DownloadedFile;
     const text = await res.text();
+    if (res.ok && opts.responseType === "text") return text;
     const json: unknown = text ? safeJson(text) : undefined;
     if (!res.ok) throw new ApiError(res.status, (json && typeof json === "object" ? json : { title: res.statusText }) as Record<string, unknown>);
     return json;
-  }
-
-  async function downloadFile(path: string, opts: RequestOptions<unknown>, retried: boolean): Promise<{ blob: Blob; filename: string | null }> {
-    const headers = new Headers({ Accept: "*/*" });
-    const token = config.getAccessToken();
-    if (token) headers.set("Authorization", `Bearer ${token}`);
-    const branch = config.getBranchId?.();
-    if (branch) headers.set("X-Branch-Id", branch);
-
-    let res: globalThis.Response;
-    try {
-      res = await doFetch(buildUrl(path, opts.params as Record<string, unknown> | undefined, opts.query), {
-        method: "GET",
-        headers,
-        credentials: "include",
-        signal: opts.signal,
-      });
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") throw e;
-      throw new ApiError(0, { title: "Network error" });
-    }
-
-    if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
-      const renewed = await refresh();
-      if (renewed) return downloadFile(path, opts, true);
-    }
-    if (!res.ok) {
-      const text = await res.text();
-      const json: unknown = text ? safeJson(text) : undefined;
-      throw new ApiError(res.status, (json && typeof json === "object" ? json : { title: res.statusText }) as Record<string, unknown>);
-    }
-    const cd = res.headers.get("content-disposition") ?? "";
-    const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
-    const filename = match ? decodeURIComponent(match[1] ?? match[2] ?? "") : null;
-    return { blob: await res.blob(), filename };
   }
 
   /** Single-flight: parallel 401s share one refresh call (a second call would trip reuse detection). */
@@ -212,8 +196,9 @@ export function createApiClient(config: ApiClientConfig) {
     delete<P extends PathsWith<"delete">>(path: P, opts: RequestOptions<Operation<P, "delete">> = {}) {
       return send("delete", path as string, opts as RequestOptions<unknown>, false) as Promise<Response<P, "delete">>;
     },
-    download<P extends PathsWith<"get">>(path: P, opts: RequestOptions<Operation<P, "get">> = {}) {
-      return downloadFile(path as string, opts as RequestOptions<unknown>, false);
+    /** GET an endpoint that answers a file (CSV export): signed in like every call, errors are ApiErrors. */
+    download<P extends PathsWith<"get">>(path: P, opts: Omit<RequestOptions<Operation<P, "get">>, "responseType"> = {}) {
+      return send("get", path as string, { ...opts, responseType: "file" } as RequestOptions<unknown>, false) as Promise<DownloadedFile>;
     },
     refresh,
   };

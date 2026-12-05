@@ -9,6 +9,11 @@ server:
   shutdown: graceful
 
 spring:
+  servlet:
+    multipart:
+      # Reference lists (PLT-22) are 20-60 MB CSVs; nothing else uploads yet. Nginx / App Service must allow the same.
+      max-file-size: ${MENO_MAX_UPLOAD_SIZE:100MB}
+      max-request-size: ${MENO_MAX_UPLOAD_SIZE:100MB}
   mail:
     # Any SMTP relay (Mailpit locally on 1025). Empty host = emails are logged, not sent.
     host: ${MENO_MAIL_HOST:}
@@ -18,6 +23,8 @@ spring:
     properties:
       mail.smtp.auth: ${MENO_MAIL_AUTH:true}
       mail.smtp.starttls.enable: ${MENO_MAIL_STARTTLS:true}
+      # Implicit TLS for port 465 (e.g. Hostinger): MENO_MAIL_SSL=true and MENO_MAIL_STARTTLS=false.
+      mail.smtp.ssl.enable: ${MENO_MAIL_SSL:false}
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
@@ -46,6 +53,23 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  inventory:
+    # Stock expiring within this many days is "near expiry" (CALCULATIONS.md section 18, default 90; a branch setting
+    # inventory.near_expiry_days will replace this). To be confirmed by the BA.
+    near-expiry-days: ${MENO_INVENTORY_NEAR_EXPIRY_DAYS:90}
+    # Windows (days left) of the Expiry dashboard, FEATURES.md INV-05 says 30 / 60 / 90; the API sends them to the UI.
+    expiry-windows-days: ${MENO_INVENTORY_EXPIRY_WINDOWS_DAYS:30,60,90}
+    # Most lines one stock adjustment may carry (builder's choice, to confirm).
+    adjustment-max-lines: ${MENO_INVENTORY_ADJUSTMENT_MAX_LINES:100}
+    # Stock movement history (INV-02): longest period one request may cover, and the default period (days ending today).
+    # Builder's choice, to be confirmed by the BA.
+    movement-max-range-days: ${MENO_INVENTORY_MOVEMENT_MAX_RANGE_DAYS:366}
+    movement-default-days: ${MENO_INVENTORY_MOVEMENT_DEFAULT_DAYS:30}
+    # Nightly ledger-vs-balance check (INV-12). Cron in the zone below; the job covers every active tenant.
+    reconciliation:
+      enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}
+      cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
+      zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}
@@ -73,6 +97,15 @@ meno:
       resend-cooldown: ${MENO_VERIFICATION_RESEND_COOLDOWN:PT60S}
       # Trailing slash: the web app is a static export with trailingSlash (apps/web/next.config.ts).
       email-link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/verify/?token=
+      # Mobile OTP (ONBOARDING.md step 2): 6 digits, 5 min, 3 tries, resend after 30 s.
+      sms-ttl: ${MENO_SMS_OTP_TTL:PT5M}
+      sms-resend-cooldown: ${MENO_SMS_OTP_RESEND_COOLDOWN:PT30S}
+      sms-max-attempts: ${MENO_SMS_OTP_MAX_ATTEMPTS:3}
+    # Staff invitations (AUT-09 Team step). ⚠ 7-day link lifetime is a starting value to confirm.
+    invitation:
+      ttl: ${MENO_INVITATION_TTL:P7D}
+      resend-cooldown: ${MENO_INVITATION_RESEND_COOLDOWN:PT60S}
+      link-base: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}/invite/?token=
     bootstrap:
       tenant-name: ${MENO_BOOTSTRAP_TENANT:}
       full-name: ${MENO_BOOTSTRAP_NAME:Owner}
@@ -81,6 +114,10 @@ meno:
 
   mail:
     from: ${MENO_MAIL_FROM:MENO <no-reply@meno.local>}
+  sms:
+    # none (default): SMS off, mobile OTP answers 503 NOTIFICATION_CHANNEL_DISABLED. log: local dev only (prints the
+    # message). A real provider is chosen under INT-02 (P5).
+    provider: ${MENO_SMS_PROVIDER:none}
   signup:
     # false closes public sign-up (POST /api/v1/auth/signup answers IDENTITY_SIGNUP_CLOSED).
     enabled: ${MENO_SIGNUP_ENABLED:true}
@@ -88,9 +125,46 @@ meno:
     # Version of the terms + privacy (DPDP) notice shown on /signup; stored with every acceptance (Hub #868).
     terms-version: ${MENO_SIGNUP_TERMS_VERSION:draft-2026-11}
 
+  files:
+    # Files kept in the database (stored_file.content): at most 5 MB each until object storage replaces it. ⚠ Nitheesh to confirm.
+    max-inline-bytes: ${MENO_FILES_MAX_INLINE_BYTES:5242880}
+    # What an uploaded xlsx may inflate to when it is checked (stops zip bombs).
+    max-inflated-bytes: ${MENO_FILES_MAX_INFLATED_BYTES:52428800}
+  catalog:
+    # Medicine export (CAT-18). ⚠ Starting values, Prakalya to confirm. More rows than max-rows is refused (422
+    # CATALOG_EXPORT_TOO_LARGE: narrow the filters); the file is read from the database batch-size rows at a time.
+    export:
+      max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
+      batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+  imports:
+    # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
+    max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}
+    max-rows: ${MENO_IMPORT_MAX_ROWS:5000}
+    workers: ${MENO_IMPORT_WORKERS:2}
+    queue-capacity: ${MENO_IMPORT_QUEUE_CAPACITY:20}
+    # A job still running after this long (server restarted mid-way) is marked FAILED by the sweeper.
+    stale-after: ${MENO_IMPORT_STALE_AFTER:PT30M}
+    sweep-interval: ${MENO_IMPORT_SWEEP_INTERVAL:PT10M}
+  audit:
+    # Monthly audit_log partitions are created this many months ahead (0..36), at start-up and daily (cron, UTC).
+    partitions:
+      enabled: ${MENO_AUDIT_PARTITIONS_ENABLED:true}
+      months-ahead: ${MENO_AUDIT_PARTITIONS_MONTHS_AHEAD:12}
+      cron: ${MENO_AUDIT_PARTITIONS_CRON:0 30 2 * * *}
   onboarding:
     financial-year-start-month: ${MENO_FY_START_MONTH:4}
     go-live-max-days-ahead: ${MENO_GO_LIVE_MAX_DAYS_AHEAD:7}
+  # MENO staff realm (ADR-0020) and reference data imports (PLT-22). Starting values.
+  platform:
+    access-token-ttl: ${MENO_PLATFORM_ACCESS_TTL:PT1H}
+    max-failed-attempts: ${MENO_PLATFORM_MAX_FAILED_ATTEMPTS:5}
+    lock-duration: ${MENO_PLATFORM_LOCK_DURATION:PT30M}
+    min-password-length: ${MENO_PLATFORM_MIN_PASSWORD_LENGTH:12}
+    min-retained-ratio: ${MENO_REFERENCE_MIN_RETAINED_RATIO:0.5}
+    bootstrap:
+      email: ${MENO_PLATFORM_BOOTSTRAP_EMAIL:}
+      full-name: ${MENO_PLATFORM_BOOTSTRAP_NAME:MENO Admin}
+      password: ${MENO_PLATFORM_BOOTSTRAP_PASSWORD:}
   integrations:
     gstin:
       # GST verification provider: none (default; manual entry) | gstverify (candidate, R-31 not decided ⚠).
@@ -98,6 +172,11 @@ meno:
       base-url: ${MENO_GSTIN_BASE_URL:https://api.gstverify.dubey.app}
       api-key: ${MENO_GSTIN_API_KEY:}
       timeout: ${MENO_GSTIN_TIMEOUT:PT8S}
+    pincode:
+      # Online PIN directory for PINs missing from MENO's own list (ADR-0021): postalpincode (default) | none.
+      provider: ${MENO_PINCODE_PROVIDER:postalpincode}
+      base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
+      timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
   party:
     gstin:
       cache-ttl: ${MENO_GSTIN_CACHE_TTL:PT24H}
@@ -106,12 +185,17 @@ meno:
     enabled: ${MENO_RATE_LIMIT_ENABLED:true}
     rules:
       login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
+      platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
       refresh: { method: POST, path: /api/v1/auth/refresh, capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
       signup: { method: POST, path: /api/v1/auth/signup, capacity: "${MENO_RATE_LIMIT_SIGNUP:5}", window: PT10M }
       verify-email: { method: POST, path: /api/v1/auth/verify-email, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
       password-forgot: { method: POST, path: /api/v1/auth/password/forgot, capacity: "${MENO_RATE_LIMIT_PASSWORD_FORGOT:5}", window: PT15M }
       password-reset: { method: POST, path: /api/v1/auth/password/reset, capacity: "${MENO_RATE_LIMIT_PASSWORD_RESET:10}", window: PT15M }
       verify-email-resend: { method: POST, path: /api/v1/auth/verify-email/resend, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
+      verify-mobile: { method: POST, path: /api/v1/auth/verify-mobile, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
+      verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
+      invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
+      invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
 
 springdoc:
   # Off unless asked for: local and staging set MENO_API_DOCS_ENABLED=true, production leaves it false.

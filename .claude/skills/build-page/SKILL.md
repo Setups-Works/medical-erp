@@ -1,0 +1,20 @@
+---
+name: build-page
+description: Build a MENO page end to end (every feature, validation, SQL if needed, backend, frontend, one PR) and hand it to review so the merge ticks the Hub. Use when the developer says "build / create / make the <X> page", names a route from docs/product/PAGES.md (e.g. /masters/items/[id]), pastes a page row from MENO Hub → Pages (name, route, feature IDs like CAT-20, BE ready / FE ready / Start page), or asks to start a page from Hub → Pages.
+---
+
+# Build a page
+
+Follow `docs/team/BUILD_A_PAGE.md` exactly. In short:
+
+1. A pasted Hub row: take the **route** from it (e.g. `/masters/items/[id]`). From `project-management/`: `npm run agent-task -- start-page "<route>"`. Taken by someone else → tell the developer who has it and suggest `next`. `.env.local` / `HUB_AGENT_AS` missing → stop and tell the developer.
+2. Read every file under **READ BEFORE CODING** in the brief, the folder `AGENTS.md` of every folder you will touch, and the code under **WHAT EXISTS**.
+3. `git switch develop && git pull && git switch -c feature/<BE#>-<page-name>`.
+4. Build **everything on the brief's DONE WHEN list**: every feature on the page; every field rule in Zod + Bean Validation + service + DB constraint; SQL (only if the data model changes) → backend (module rules, audit, cross-tenant integration test, OpenAPI + `packages/api-client` regenerated) → frontend (`apps/web`, `packages/ui`, TanStack Query, real API, keyboard, 1280 / 375, Light / Dark) → docs. Use the backend-engineer / frontend-engineer sub-agents for their halves if helpful.
+5. `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav` must pass.
+6. Commit (Conventional Commits), push, open **one PR into `develop`** containing `Hub tasks: #<BE#> #<FE#>` and the DONE WHEN list ticked. **No AI attribution.**
+7. `npm run agent-task -- finish-page "<route>" "what changed · PR link · how verified"` (add `--partial` if a later-phase feature on the page is not built). Then stop.
+
+Don't tick BE ready / FE ready / features or move cards to Done yourself: Nitheesh's merge does it through CI (`hub-on-merge.yml`).
+
+Missing business / tax rule: `npm run agent-task -- comment <n> "@prakalya …"` and stop. Never invent rules.

@@ -4,7 +4,7 @@
  */
 type Licence = { number: string; validTo?: string };
 
-export type MockImportJob = {
+export type MockTemplateImportJob = {
   jobId: string;
   tenantId: string;
   templateCode: string;
@@ -28,8 +28,26 @@ export type MockTenant = {
   books?: { financialYearStart: string; financialYearEnd: string; booksStartDate: string; label: string };
   settings: Record<string, string>;
   progress: Record<string, "DONE" | "SKIPPED">;
+  invitations?: MockInvitation[];
+  /** The tenant's own roles (PLT-07). */
+  customRoles?: { code: string; label: string; description?: string; version: number; archived?: boolean }[];
+  /** role_override: the tenant's own permission list per role, with its version. */
+  rolePermissions?: Record<string, { codes: string[]; version: number }>;
   live: boolean;
   goLiveDate?: string;
+};
+
+export type MockInvitation = {
+  id: string;
+  fullName: string;
+  email?: string;
+  mobile?: string;
+  roleCode: string;
+  branchIds: string[];
+  status: "PENDING" | "ACCEPTED" | "REVOKED";
+  sentAt: string;
+  expiresAt: string;
+  sendCount: number;
 };
 
 export type MockUser = {
@@ -40,6 +58,11 @@ export type MockUser = {
   fullName: string;
   mobile: string;
   roles: string[];
+  /** user_branch; absent for every-branch roles (owner). */
+  branchIds?: string[];
+  disabled?: boolean;
+  version?: number;
+  createdAt?: string;
   emailVerified: boolean;
   mobileVerified: boolean;
 };
@@ -51,7 +74,7 @@ type State = {
   sessionUserId: string | null;
   idempotency: Record<string, string>;
   usedInvites: string[];
-  importJobs: MockImportJob[];
+  importJobs: MockTemplateImportJob[];
 };
 
 const KEY = "meno.mock-db.v1";

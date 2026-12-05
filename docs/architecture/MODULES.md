@@ -9,14 +9,16 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | Module | Owns (tables, roughly) | Base-plan names merged in | Public API (examples) | Publishes events | Allowed deps | Phase |
 |---|---|---|---|---|---|---|
 | `auth` | refresh_token, login_attempt, password_reset, device | auth | `AuthFacade.currentUser()`; built: login, refresh, logout, sign-up, verify, forgot / reset password | `UserLoggedIn` | identity, notification (reset email) | 1 |
-| `tenancy` | tenant, state, company, licence, branch, financial_year, number_series, tenant_setting, onboarding_progress (+ seeded lookup_option, setting_definition, onboarding_step) | company, branch | `TenantFacade`, `GoLiveCheck` SPI (`TenantContext` lives in shared `security`), `BranchFacade` later | `TenantWentLive`, `BranchCreated` | — | 1 |
-| `identity` | app_user, role, permission, role_permission, user_branch, consent, verification | users, roles | `SignupFacade`, `EmailVerification`, `CredentialCheck` (`PermissionChecker` lives in shared `security`) | `UserInvited` | tenancy, notification (EmailSender for one-time links) | 1 |
+| `tenancy` | tenant, state, company, licence, branch, financial_year, number_series, tenant_setting, onboarding_progress (+ seeded lookup_option, setting_definition, onboarding_step) | company, branch | `TenantFacade`, `GoLiveCheck` SPI, `BranchDirectory`, `SettingsFacade`, `LookupLists` (`TenantContext` lives in shared `security`), `BranchFacade` later | `TenantWentLive`, `BranchCreated` | — | 1 |
+| `identity` | app_user, user_role, user_branch, role, permission, permission_module, role_permission, role_override, invitation, invitation_branch, consent, verification | users, roles | `SignupFacade`, `EmailVerification`, `MobileVerification`, `CredentialCheck`, `LoginAccount`, `PasswordAccounts`, `InvitationAcceptance` (`PermissionChecker` lives in shared `security`) | — (later `UserInvited`, `RoleChanged`) | tenancy, notification (EmailSender / SmsSender for one-time links), audit | 1 |
 | `subscription` | plan, license, license_event, license_activation_attempt, usage (LICENSING.md) | subscription, licensing | `EntitlementGuard.requireEdition/Feature/Capacity/Writable`, `EditionGuard.require(WHOLESALE)` | `LicenseActivated`, `LicenseChanged`, `PlanChanged` | tenancy | 5 |
-| `audit` | audit_log | audit | `AuditRecorder` | — | — | 1 |
+| `platform` | platform_user, platform_permission, reference_dataset(+_load), ref_pincode, ref_ifsc | — (new, ADR-0020) | `ReferenceLookup.pincode/ifsc`; built: staff login, `/api/v1/platform/reference-data`, `/api/v1/reference/*` | — | — | 2 |
+| `audit` | audit_log (monthly partitions kept ahead by `AuditPartitionJob`) | audit | `AuditRecorder`, `AuditPeople` SPI | — | — | 1 |
 | `notification` | notification, template, channel_config | notifications | `Notifier.send(...)` | — | tenancy | 4 |
-| `files` | stored_file | — | `FileStore.put/get` (signed URLs) | — | — | 2 |
+| `files` | stored_file | — | `FileStore.put/get` (built; signed URLs come with object storage), `FileKind`; content sniffing (CSV / XLSX) | — | audit | 2 |
+| `imports` | import_job, import_row | — (new, PLT-16 / ADM-06) | `ImportHandler` SPI (one bean per import type, implemented by the module that owns the data: `items` in `catalog`); built: `/api/v1/imports` (upload → dry run → review → approve → commit, error file, re-run, discard) | — | files, audit | 3 |
 | `sync` | device_registration, sync_batch, sync_conflict | — | `/api/v1/sync/*` | `OfflineInvoiceAccepted` | sales, inventory, catalog, party | 5 |
-| `catalog` | item (medicine), manufacturer, salt/composition, category, unit, hsn, barcode, rack_location, substitute | medicine, categories | `CatalogFacade.findItem` | `ItemChanged` | taxation | 2 |
+| `catalog` | item (medicine), manufacturer, salt/composition, category, unit, hsn, barcode, rack_location, substitute | medicine, categories | `CatalogFacade.findItem` | `ItemChanged` | audit, tenancy, imports (the `items` import handler), taxation | 2 |
 | `party` | party (supplier/customer/retailer), party_gst, party_contact, credit_terms | suppliers, customers | `PartyFacade.creditStatus`; built: `/api/v1/gstin-verifications/{gstin}` | `PartyChanged` | tenancy, integrations | 2 |
 | `pricing` | price_list, price_list_item, scheme, discount_rule | pricing | `PricingEngine.price(lines)` | — | catalog, party | 3 |
 | `purchase` | purchase_order, purchase_invoice(+lines), grn, import_job | purchase | `PurchaseFacade` | `PurchasePosted` | catalog, party, pricing, taxation, inventory, files | 3 |
@@ -26,7 +28,7 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | `compliance` | schedule_register_entry, prescription, doctor, banned_drug | — (new) | `ComplianceGuard.checkSale` | — | catalog, files | 4 |
 | `payment` | payment, receipt, allocation, payment_mode | payments | `PaymentFacade` | `PaymentRecorded` | party | 4 |
 | `accounting` | ledger_account, voucher, voucher_entry, expense, day_close | accounting | `LedgerFacade.balance` | — | party | 5 |
-| `taxation` | tax_rate, hsn_tax, einvoice_request, gstr_export | taxation | `GstCalculator`, `EInvoiceService` | — | — | 3 |
+| `taxation` | tax_rate, hsn_tax, einvoice_request, gstr_export | taxation | `GstCalculator`, `EInvoiceService` | — | catalog, party, purchase (read-only, invoice validation GST-11) | 3 |
 | `reporting` | read models / SQL views only | reports | `/api/v1/reports/*` | — | everything (read-only) | 3+ |
 | `assistant` | ai_setting, ai_conversation, ai_message, ai_usage_daily, ai_document(+chunk, pgvector) | — (new, P7) | `/api/v1/assistant/*`, `AssistantTool` registry (AI_ASSISTANT.md) | — | tenancy, identity, audit, subscription, integrations, files, and the `api` packages of sales, inventory, pricing, catalog, reporting (read-only) | 7 |
 | `fieldsales` | route, beat, salesman, visit, collection | — (new) | — | — | sales, party, payment | 6 |

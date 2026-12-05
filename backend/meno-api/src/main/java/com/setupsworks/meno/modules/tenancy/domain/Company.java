@@ -113,6 +113,10 @@ public class Company extends TenantAudited {
         return id;
     }
 
+    public boolean isPrimary() {
+        return primary;
+    }
+
     public String getStateCode() {
         return stateCode;
     }

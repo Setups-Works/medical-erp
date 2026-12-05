@@ -1,0 +1,62 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { Paths } from "@meno/api-client";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+// ---------------------------------------------------------------- audit report (audit /api/v1/audit-events)
+
+/** Filters as the API takes them (generated from the spec); undefined means "any". `to` is exclusive. */
+export type AuditFilter = Omit<NonNullable<Paths["/api/v1/audit-events"]["get"]["parameters"]["query"]>, "page" | "size">;
+
+export const AUDIT_PAGE_SIZE = 50;
+
+/** People, kinds of record and actions for the filter bar; they change rarely. */
+export const useAuditOptions = () => useQuery({ queryKey: keys.audit.options, queryFn: () => api.get("/api/v1/audit-events/options"), staleTime: 5 * 60_000 });
+
+/** One page of entries, newest first. The previous page stays on screen while the next loads. */
+export function useAuditEvents(filter: AuditFilter, page: number) {
+  return useQuery({
+    queryKey: keys.audit.list(filter, page),
+    queryFn: () => api.get("/api/v1/audit-events", { query: { ...filter, page, size: AUDIT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- purchase history, all suppliers (reporting, RPT-03)
+
+export const PURCHASE_HISTORY_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type PurchaseHistoryFilter = { q?: string; status?: "POSTED" | "REVERSED"; from?: string; to?: string };
+
+/** One page of purchase invoices with the totals of the whole filtered set. The previous page stays while the next loads. */
+export function usePurchaseHistory(filter: PurchaseHistoryFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports.purchaseInvoices(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of what was bought, medicine by medicine (posted invoices only). */
+export function usePurchaseHistoryItems(filter: Pick<PurchaseHistoryFilter, "from" | "to">, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.purchaseItems(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/items", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of what was bought, supplier by supplier (posted invoices only). */
+export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, "from" | "to">, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.purchaseSuppliers(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/suppliers", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}

@@ -9,6 +9,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.tenancy.domain.ImportTemplateJob;
 import com.setupsworks.meno.modules.tenancy.domain.ImportTemplateJob.RowError;
 import com.setupsworks.meno.modules.tenancy.domain.ReferenceData;
@@ -102,9 +106,11 @@ public class ImportTemplatesService {
     private final StateRepository states;
     private final ImportTemplateJobRepository jobs;
     private final Clock clock;
+    private final AuditRecorder audit;
 
     ImportTemplatesService(LookupOptionRepository lookupOptions, StateRepository states,
-            ImportTemplateJobRepository jobs, Clock clock) {
+            ImportTemplateJobRepository jobs, Clock clock, AuditRecorder audit) {
+        this.audit = audit;
         this.lookupOptions = lookupOptions;
         this.states = states;
         this.jobs = jobs;
@@ -113,7 +119,7 @@ public class ImportTemplatesService {
 
     @Transactional(readOnly = true)
     public TemplatesOverview overview() {
-        UUID tenantId = TenantContext.requireTenant();
+        UUID tenantId = TenantContext.requireTenantId();
         Map<String, List<LookupEntry>> lookups = loadLookups();
         List<TemplateView> templates = ImportTemplateCatalog.all().stream()
                 .map(spec -> toView(spec, lookups))
@@ -155,7 +161,7 @@ public class ImportTemplatesService {
         Map<String, List<LookupEntry>> lookups = loadLookups();
         ValidationOutcome outcome = ImportWorkbookEngine.validateWorkbook(spec, lookups, bytes);
 
-        UUID tenantId = TenantContext.requireTenant();
+        UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         String originalName = sanitizeFilename(file.getOriginalFilename(), fileNameFor(spec, false));
 
@@ -163,6 +169,8 @@ public class ImportTemplatesService {
                 tenantId, userId, clock.instant(), spec.code(), originalName,
                 outcome.totalRows(), outcome.validRows(), outcome.errors(), outcome.failedRows());
         jobs.save(job);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.IMPORT_TEMPLATE_JOB, job.getId(),
+                "Checked " + originalName + " against the " + spec.code() + " template"));
 
         return new ValidationResultView(
                 job.getId(),
@@ -177,7 +185,7 @@ public class ImportTemplatesService {
 
     @Transactional(readOnly = true)
     public DownloadedWorkbook downloadFailedRows(UUID jobId) {
-        UUID tenantId = TenantContext.requireTenant();
+        UUID tenantId = TenantContext.requireTenantId();
         ImportTemplateJob job = jobs.findByIdAndTenantId(jobId, tenantId)
                 .orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "TENANCY_IMPORT_JOB_NOT_FOUND",
                         "Import validation job not found."));

@@ -1,7 +1,6 @@
-export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { ApiError, createApiClient, isApiError, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/meno-api";
-import type { components as Proposed } from "./generated/proposed";
 
 /** Schema aliases so features never hand-write request or response types (AGENTS.md rule 9). */
 type S = Built["schemas"];
@@ -33,9 +32,219 @@ export type ImportColumnView = S["ColumnView"];
 export type ImportLookupEntry = S["LookupEntry"];
 export type ImportRecentJobView = S["RecentJobView"];
 export type ImportValidationResult = S["ValidationResultView"];
-export type ImportRowError = S["RowError"];
+export type ImportTemplateRowError = S["RowError"];
+export type TeamOptions = S["TeamOptions"];
+export type TeamRoleOption = S["RoleOption"];
+export type TeamBranchOption = S["BranchOption"];
+export type TeamInvitation = S["TeamInvitation"];
+export type TeamInvitationPage = S["TeamInvitationPage"];
+export type TeamInvitationRequest = S["TeamInvitationRequest"];
+export type StaffUser = S["StaffUser"];
+export type StaffUserPage = S["StaffUserPage"];
+export type UserAdminOptions = S["UserAdminOptions"];
+export type UserRoleOption = S["UserRoleOption"];
+export type UserAccessRequest = S["UserAccessRequest"];
+export type RoleSummary = S["RoleSummary"];
+export type RoleDetail = S["RoleDetail"];
+export type NewRoleRequest = S["NewRoleRequest"];
+export type RenameRoleRequest = S["RenameRoleRequest"];
+export type RolePermissionsRequest = S["RolePermissionsRequest"];
+export type PermissionCatalogue = S["PermissionCatalogue"];
+export type PermissionModule = S["PermissionModule"];
+export type PermissionEntry = S["PermissionEntry"];
+export type RoleColumn = S["RoleColumn"];
+// audit report (PLT-12)
+export type AuditEntry = S["AuditEntry"];
+export type AuditEntryPage = S["AuditEntryPage"];
+export type AuditOptions = S["AuditOptions"];
+// medicine master (CAT-01)
+export type ItemSummary = S["ItemSummary"];
+export type ItemPage = S["ItemPage"];
+export type ItemListOptions = S["ItemListOptions"];
+export type ItemDetail = S["ItemDetail"];
+export type DiscontinuedItem = S["DiscontinuedItem"];
+export type DiscontinuedPage = S["DiscontinuedPage"];
+export type DiscontinueRequest = S["DiscontinueRequest"];
+export type ReplacementItem = S["ReplacementItem"];
+export type ItemFormOptions = S["ItemFormOptions"];
+export type ItemUpdateRequest = S["ItemUpdateRequest"];
+// categories, therapeutic classes and storage conditions (CAT-06)
+export type Category = S["Category"];
+export type NewCategoryRequest = S["NewCategoryRequest"];
+export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
+export type StorageCondition = S["StorageCondition"];
+export type StorageConditionRequest = S["StorageConditionRequest"];
+// drug classification (CAT-03)
+export type DrugSchedule = S["DrugSchedule"];
+export type DrugScheduleList = S["DrugScheduleList"];
+export type ScheduleRuleRequest = S["ScheduleRuleRequest"];
+// manufacturer / marketer master (CAT-16)
+export type Manufacturer = S["Manufacturer"];
+export type ManufacturerPage = S["ManufacturerPage"];
+export type ManufacturerRequest = S["ManufacturerRequest"];
+// brand master (CAT-16)
+export type Brand = S["Brand"];
+export type BrandPage = S["BrandPage"];
+export type BrandOptions = S["BrandOptions"];
+export type NewBrandRequest = S["NewBrandRequest"];
+export type BrandUpdateRequest = S["BrandUpdateRequest"];
+// generic / salt master and compositions (CAT-15)
+export type Salt = S["Salt"];
+export type SaltPage = S["SaltPage"];
+export type SaltOptions = S["SaltOptions"];
+export type NewSaltRequest = S["NewSaltRequest"];
+export type SaltUpdateRequest = S["SaltUpdateRequest"];
+export type Composition = S["Composition"];
+export type CompositionLine = S["CompositionLine"];
+export type CompositionPage = S["CompositionPage"];
+export type NewCompositionRequest = S["NewCompositionRequest"];
+export type CompositionLineRequest = S["CompositionLineRequest"];
+// unit master (CAT-17)
+export type Unit = S["Unit"];
+export type UnitPage = S["UnitPage"];
+export type NewUnitRequest = S["NewUnitRequest"];
+export type UnitUpdateRequest = S["UnitUpdateRequest"];
+// number series (PLT-05)
+export type NumberSeries = S["NumberSeries"];
+export type NumberSeriesPage = S["NumberSeriesPage"];
+export type NumberSeriesOptions = S["NumberSeriesOptions"];
+export type NewNumberSeriesRequest = S["NewNumberSeriesRequest"];
+export type NumberSeriesUpdateRequest = S["NumberSeriesUpdateRequest"];
+// settings home (PLT-13): business settings and role discount limits
+export type SettingsPage = S["SettingsPage"];
+export type SettingGroup = S["SettingGroup"];
+export type SettingItem = S["SettingItem"];
+export type SaveSettingsRequest = S["SaveSettingsRequest"];
+export type RoleDiscountLimit = S["RoleDiscountLimit"];
+export type DiscountLimitRequest = S["DiscountLimitRequest"];
+// suppliers (PTY-01)
+export type Supplier = S["SupplierSummary"];
+export type SupplierDetail = S["SupplierDetail"];
+export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
+export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+export type PurchaseItemRow = S["PurchaseItemRow"];
+export type SupplierPrice = S["SupplierPrice"];
+// purchase orders (PUR-01)
+export type PurchaseOrderSummary = S["OrderSummary"];
+export type PurchaseOrderPage = S["OrderPage"];
+export type PurchaseOrderDetail = S["OrderDetail"];
+export type PurchaseOrderLine = S["OrderLine"];
+export type PurchaseOrderOptions = S["OrderOptions"];
+export type PurchaseOrderRequest = S["PurchaseOrderCreateRequest"];
+export type SupplierPage = S["SupplierPage"];
+// customers and retailers (PTY-02, PTY-03)
+export type Customer = S["CustomerSummary"];
+export type CustomerDetail = S["CustomerDetail"];
+export type InventoryDashboard = S["InventoryDashboard"];
+export type InventoryTile = S["InventoryTile"];
+// stock overview (RPT-04, INV-10)
+export type StockLine = S["StockLine"];
+export type StockPage = S["StockPage"];
+export type StockBatch = S["StockBatch"];
+export type StockBatches = S["StockBatches"];
+export type StockMovement = S["StockMovement"];
+export type StockMovementPage = S["StockMovementPage"];
+export type FreeQtyScheme = S["FreeQtyScheme"];
+export type FreeQtySchemePage = S["FreeQtySchemePage"];
+export type BatchStockLine = S["BatchStockLine"];
+export type BatchStockPage = S["BatchStockPage"];
+export type StockBranch = S["StockBranch"];
+export type MovementPage = S["MovementPage"];
+export type MovementEntry = S["MovementEntry"];
+export type MovementSummary = S["MovementSummary"];
+export type PurchaseDashboard = S["PurchaseDashboard"];
+export type PurchaseTile = S["PurchaseTile"];
+export type CustomerPage = S["CustomerPage"];
 
-// Proposed (contracts/openapi/proposed/auth.yaml), served by MSW until built.
-type P = Proposed["schemas"];
-export type InvitationView = P["InvitationView"];
-export type AcceptInvitationRequest = P["AcceptInvitationRequest"];
+export type InvitationView = S["InvitationPreview"];
+export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
+// platform (MENO staff realm, ADR-0020) and reference data (PLT-22)
+export type PlatformSession = S["PlatformSession"];
+export type PlatformStaff = S["PlatformStaff"];
+export type PlatformLoginRequest = S["PlatformLoginRequest"];
+export type ReferenceDataset = S["ReferenceDataset"];
+export type ReferenceLoad = S["ReferenceLoad"];
+export type ReferenceProblem = S["ReferenceProblem"];
+export type PincodeInfo = S["PincodeInfo"];
+export type IfscInfo = S["IfscInfo"];
+// GST configuration (GST-09): tax rates, HSN rates, registrations
+export type GstRegistration = S["GstRegistration"];
+export type GstRegistrationList = S["GstRegistrationList"];
+export type TaxRate = S["TaxRate"];
+export type TaxRatePage = S["TaxRatePage"];
+export type NewTaxRateRequest = S["NewTaxRateRequest"];
+export type TaxRateEndDateRequest = S["TaxRateEndDateRequest"];
+export type HsnRate = S["HsnRate"];
+export type HsnRatePage = S["HsnRatePage"];
+export type RateChange = S["RateChange"];
+export type RateChangeLine = S["RateChangeLine"];
+export type RateChangePage = S["RateChangePage"];
+export type RateChangePreview = S["RateChangePreview"];
+export type RateChangeRequest = S["RateChangeRequest"];
+export type RateChangeSummary = S["RateChangeSummary"];
+export type RateChangeTotals = S["RateChangeTotals"];
+export type NewHsnRateRequest = S["NewHsnRateRequest"];
+export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];
+// import centre (imports, PLT-16 / ADM-06)
+export type ImportTypeView = S["ImportTypeView"];
+export type ImportColumn = S["ImportColumn"];
+export type ImportJobView = S["ImportJobView"];
+export type ImportJobPage = S["ImportJobPage"];
+export type ImportRowView = S["ImportRowView"];
+export type ImportRowPage = S["ImportRowPage"];
+export type ImportRowError = S["ImportRowError"];
+// purchase history report (reporting, RPT-03: all suppliers)
+export type PurchaseReportInvoicePage = S["PurchaseReportInvoicePage"];
+export type PurchaseReportInvoiceRow = S["PurchaseReportInvoiceRow"];
+export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
+export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
+export type PurchaseReportSupplierPage = S["PurchaseReportSupplierPage"];
+export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
+// invoice validation (GST-11)
+export type InvoiceCheck = S["InvoiceCheck"];
+export type InvoiceCheckPage = S["InvoiceCheckPage"];
+export type InvoiceCheckDetail = S["InvoiceCheckDetail"];
+export type IssueView = S["IssueView"];
+export type LineCheck = S["LineCheck"];
+export type MastersCheck = S["MastersCheck"];
+export type PartyIssue = S["PartyIssue"];
+export type PurchaseReportTotals = S["PurchaseReportTotals"];
+// goods received notes (PUR-03)
+export type GoodsReceiptSummary = S["GoodsReceiptSummary"];
+export type GoodsReceiptPage = S["GoodsReceiptPage"];
+export type GoodsReceiptDetail = S["GoodsReceiptDetail"];
+export type GoodsReceiptLine = S["GoodsReceiptLine"];
+export type GoodsReceiptOptions = S["GoodsReceiptOptions"];
+export type GoodsReceiptRequest = S["GoodsReceiptCreateRequest"];
+// racks (CAT-07), expiry dashboard (INV-05) and stock adjustments (INV-07)
+export type Rack = S["Rack"];
+export type RackPage = S["RackPage"];
+export type NewRackRequest = S["NewRackRequest"];
+export type RackUpdateRequest = S["RackUpdateRequest"];
+export type ExpiryPage = S["ExpiryPage"];
+export type ExpiryBatch = S["ExpiryBatch"];
+export type ExpirySummary = S["ExpirySummary"];
+export type ExpiryAction = S["ExpiryAction"];
+export type AdjustmentPage = S["AdjustmentPage"];
+// low stock + reorder levels (INV-06), stock valuation (INV-10), stock reconciliation (INV-12)
+export type LowStockPage = S["LowStockPage"];
+export type LowStockLine = S["LowStockLine"];
+export type LowStockSummary = S["LowStockSummary"];
+export type ReorderLevel = S["ReorderLevel"];
+export type ReorderLevelPage = S["ReorderLevelPage"];
+export type ReorderLevelRequest = S["ReorderLevelRequest"];
+export type ValuationPage = S["ValuationPage"];
+export type ValuationLine = S["ValuationLine"];
+export type ValuationTotals = S["ValuationTotals"];
+export type ReconciliationPage = S["ReconciliationPage"];
+export type ReconciliationSummary = S["ReconciliationSummary"];
+export type DriftLine = S["DriftLine"];
+export type ReconciliationRun = S["ReconciliationRun"];
+export type ReconciliationRunPage = S["ReconciliationRunPage"];
+export type AdjustmentSummary = S["AdjustmentSummary"];
+export type AdjustmentView = S["AdjustmentView"];
+export type AdjustmentLine = S["LineView"];
+export type NewAdjustmentRequest = S["NewAdjustmentRequest"];
+export type AdjustmentReason = S["ReasonView"];
+export type PickableBatch = S["PickableBatch"];
+export type PickableBatchPage = S["PickableBatchPage"];

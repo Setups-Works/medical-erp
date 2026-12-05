@@ -15,8 +15,13 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.common.gst.Gstin;
 import com.setupsworks.meno.modules.tenancy.api.GoLiveCheck;
+import com.setupsworks.meno.modules.tenancy.api.OnboardingSteps;
 import com.setupsworks.meno.modules.tenancy.api.TenantWentLive;
 import com.setupsworks.meno.modules.tenancy.domain.Branch;
 import com.setupsworks.meno.modules.tenancy.domain.Company;
@@ -51,7 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
  * After go-live the steps are read-only here; later changes go through Settings (with audit).
  */
 @Service
-public class OnboardingService {
+public class OnboardingService implements OnboardingSteps {
 
     public static final String DONE = "DONE";
     public static final String SKIPPED = "SKIPPED";
@@ -72,6 +77,8 @@ public class OnboardingService {
     private final List<GoLiveCheck> goLiveChecks;
     private final ApplicationEventPublisher events;
     private final OnboardingProperties properties;
+    private final AuditRecorder audit;
+    private final TenantSettingsService tenantSettings;
     private final Clock clock;
 
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
@@ -80,7 +87,10 @@ public class OnboardingService {
             BusinessTypeLicenceRepository businessTypeLicences, RegistrationTypeRuleRepository registrationTypes,
             SettingDefinitionRepository settingDefinitions, OnboardingStepRepository steps,
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
-            OnboardingProperties properties, Clock clock) {
+            OnboardingProperties properties, AuditRecorder audit, TenantSettingsService tenantSettings,
+            Clock clock) {
+        this.audit = audit;
+        this.tenantSettings = tenantSettings;
         this.tenants = tenants;
         this.companies = companies;
         this.licences = licences;
@@ -162,7 +172,20 @@ public class OnboardingService {
             throw new MenoException(HttpStatus.CONFLICT, "TENANCY_STEP_REQUIRED", "This step can't be skipped.");
         }
         mark(tenantId, step, SKIPPED);
+        audit.record(AuditEvent.of(AuditAction.SKIP, AuditEntity.ONBOARDING, step, "Skipped the set-up step " + step));
         return checklist();
+    }
+
+    /** A step whose data another module owns (Team → identity invitations) is done once that data is saved. */
+    @Override
+    @Transactional
+    public void markDone(UUID tenantId, String step) {
+        if (!steps.existsById(step)) {
+            throw new IllegalArgumentException("Unknown onboarding step " + step);
+        }
+        if (!tenant(tenantId).isLive()) {
+            mark(tenantId, step, DONE);
+        }
     }
 
     // ---------------------------------------------------------------- business profile (AUT-05)
@@ -180,7 +203,10 @@ public class OnboardingService {
         requireOption("catalogue_size", profile.catalogueSize(), "catalogueSize");
         requireOption("current_software", profile.currentSoftware(), "currentSoftware");
         requireOption("language", profile.language(), "language");
+        Tenant.BusinessProfile before = tenant.businessProfile();
         tenant.updateBusinessProfile(profile, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BUSINESS, tenant.getId(),
+                "Saved the business profile").before(before).after(tenant.businessProfile()));
         mark(tenant.getId(), "BUSINESS", DONE);
         return tenant.businessProfile();
     }
@@ -221,11 +247,14 @@ public class OnboardingService {
         }
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
-        Company company = companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId())
-                .orElseGet(() -> Company.primary(tenant.getId(), by, now));
+        Optional<Company> found = companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId());
+        Company.Details before = found.map(Company::details).orElse(null);
+        Company company = found.orElseGet(() -> Company.primary(tenant.getId(), by, now));
         company.update(d);
         company.touched(by, now);
         companies.save(company);
+        audit.record(AuditEvent.of(before == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.COMPANY,
+                company.getId(), "Saved company details for " + d.legalName()).before(before).after(d));
         mark(tenant.getId(), "COMPANY", DONE);
         return company.details();
     }
@@ -280,6 +309,7 @@ public class OnboardingService {
         }
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
+        Licences before = licences();
         Map<Licence.Kind, Licence> existing = licences
                 .findByTenantIdAndCompanyIdAndBranchIdIsNull(tenant.getId(), company.getId()).stream()
                 .collect(Collectors.toMap(Licence::getKind, Function.identity()));
@@ -302,7 +332,10 @@ public class OnboardingService {
         company.setPharmacist(input.pharmacistName(), input.pharmacistRegNo(), input.pharmacistCouncilState());
         company.touched(by, now);
         mark(tenant.getId(), "LICENCES", DONE);
-        return licences();
+        Licences after = licences();
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.LICENCE, company.getId(),
+                "Saved licences and pharmacist details").before(before).after(after));
+        return after;
     }
 
     // ---------------------------------------------------------------- branches (PLT-03, step 6)
@@ -344,6 +377,8 @@ public class OnboardingService {
         Branch b = Branch.of(tenant.getId(), company.getId(), first, TenantContext.userId().orElse(null), now);
         b.update(d);
         branches.save(b);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BRANCH, b.getId(), "Added branch " + d.name())
+                .after(d));
         mark(tenant.getId(), "BRANCHES", DONE);
         return new BranchView(b.getId(), b.isHeadOffice(), b.details());
     }
@@ -353,6 +388,8 @@ public class OnboardingService {
         Tenant tenant = editableTenant();
         Branch b = branches.findByIdAndTenantId(id, tenant.getId()).orElseThrow(OnboardingService::branchNotFound);
         checkBranch(tenant.getId(), companyOrStepOrder(tenant.getId()), d, b);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BRANCH, b.getId(), "Changed branch " + d.name())
+                .before(b.details()).after(d));
         b.update(d);
         b.touched(TenantContext.userId().orElse(null), clock.instant());
         return new BranchView(b.getId(), b.isHeadOffice(), b.details());
@@ -400,11 +437,17 @@ public class OnboardingService {
         UUID by = TenantContext.userId().orElse(null);
         FinancialYear fy = financialYears.findFirstByTenantIdAndCompanyIdOrderByStartDateDesc(tenant.getId(),
                 company.getId()).orElseGet(() -> FinancialYear.open(tenant.getId(), company.getId(), by, now));
+        Books before = fy.getStartDate() == null ? null
+                : toBooks(fy.getStartDate(), fy.getEndDate(), fy.getBooksStartDate());
         fy.update(start, end, booksStart);
         fy.touched(by, now);
         financialYears.save(fy);
         mark(tenant.getId(), "BOOKS", DONE);
-        return toBooks(start, end, booksStart);
+        Books after = toBooks(start, end, booksStart);
+        audit.record(AuditEvent.of(before == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.BOOKS,
+                company.getId(), "Set the books to start on " + booksStart + " (" + after.label() + ")")
+                .before(before).after(after));
+        return after;
     }
 
     private static Books toBooks(LocalDate start, LocalDate end, LocalDate booksStart) {
@@ -417,29 +460,16 @@ public class OnboardingService {
 
     @Transactional(readOnly = true)
     public Map<String, String> configuration() {
-        UUID tenantId = TenantContext.requireTenantId();
-        Map<String, String> values = new LinkedHashMap<>();
-        settingDefinitions.findAllByOrderBySortOrderAsc().forEach(d -> values.put(d.getKey(), d.getDefaultValue()));
-        settings.findByTenantId(tenantId).forEach(s -> values.put(s.getKey(), s.getValue()));
-        return values;
+        return tenantSettings.all();
     }
 
     @Transactional
     public Map<String, String> saveConfiguration(Map<String, String> input) {
         Tenant tenant = editableTenant();
-        Map<String, ReferenceData.SettingDefinition> defs = settingDefinitions.findAllByOrderBySortOrderAsc().stream()
-                .collect(Collectors.toMap(ReferenceData.SettingDefinition::getKey, Function.identity()));
-        for (var e : input.entrySet()) {
-            ReferenceData.SettingDefinition def = defs.get(e.getKey());
-            if (def == null) {
-                throw invalid("TENANCY_SETTING_UNKNOWN", "Unknown setting " + e.getKey() + ".");
-            }
-            if (!validSetting(def, e.getValue())) {
-                throw invalid("TENANCY_SETTING_INVALID", "Invalid value for " + e.getKey() + ".");
-            }
-        }
+        Map<String, ReferenceData.SettingDefinition> defs = tenantSettings.requireValid(input);
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
+        Map<String, String> before = configuration();
         Map<String, TenantRows.TenantSetting> existing = settings.findByTenantId(tenant.getId()).stream()
                 .collect(Collectors.toMap(TenantRows.TenantSetting::getKey, Function.identity()));
         // Every definition gets a row: unsent keys keep their current value or the default.
@@ -451,27 +481,21 @@ public class OnboardingService {
             settings.save(row);
         }
         mark(tenant.getId(), "CONFIGURATION", DONE);
-        return configuration();
-    }
-
-    private boolean validSetting(ReferenceData.SettingDefinition def, String value) {
-        if (value == null) {
-            return false;
-        }
-        return switch (def.getValueType()) {
-            case "BOOLEAN" -> value.equals("true") || value.equals("false");
-            case "INTEGER" -> {
-                try {
-                    int v = Integer.parseInt(value);
-                    yield (def.getMinValue() == null || v >= def.getMinValue())
-                            && (def.getMaxValue() == null || v <= def.getMaxValue());
-                } catch (NumberFormatException e) {
-                    yield false;
-                }
+        Map<String, String> after = configuration();
+        Map<String, String> changedBefore = new LinkedHashMap<>();
+        Map<String, String> changedAfter = new LinkedHashMap<>();
+        after.forEach((k, v) -> {
+            if (!java.util.Objects.equals(before.get(k), v)) {
+                changedBefore.put(k, before.get(k));
+                changedAfter.put(k, v);
             }
-            case "LIST" -> options.existsByListCodeAndCodeAndActiveTrue(def.getListCode(), value);
-            default -> false;
-        };
+        });
+        if (!changedAfter.isEmpty()) {
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SETTINGS, null,
+                    "Changed " + changedAfter.size() + (changedAfter.size() == 1 ? " setting" : " settings"))
+                    .before(changedBefore).after(changedAfter));
+        }
+        return after;
     }
 
     // ---------------------------------------------------------------- go-live (AUT-13)
@@ -527,6 +551,8 @@ public class OnboardingService {
                     + " and " + readiness.latestDate() + ".");
         }
         tenant.goLive(date, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.GO_LIVE, AuditEntity.BUSINESS, tenant.getId(),
+                "Went live on " + date).after(Map.of("goLiveDate", date.toString())));
         events.publishEvent(new TenantWentLive(tenant.getId(), date));
         return readiness();
     }

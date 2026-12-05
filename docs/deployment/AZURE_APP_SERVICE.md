@@ -5,11 +5,13 @@ Owner: Jeeva. Approver: Nitheesh. Decision: [ADR-0018](../decisions/0018-azure-a
 ```mermaid
 flowchart LR
     pr[Pull request] -->|CI: Backend verify + API image scan| review[Review + merge]
-    review -->|push to develop| stg[GitHub Environment staging] --> appS["App Service (B1, Java 21)<br/>https://meno-api-staging.azurewebsites.net"]
-    review -->|push to main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://meno-api-productionuction.azurewebsites.net"]
+    review -->|manual: Run workflow on develop| stg[GitHub Environment staging] --> appS["App Service (B1, Java 21)<br/>https://meno-api-staging.azurewebsites.net"]
+    review -->|manual: Run workflow on main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://meno-api-productionuction.azurewebsites.net"]
     appS --> pg[("PostgreSQL Flexible B1ms<br/>meno_staging · meno_prod")]
     appP --> pg
 ```
+
+Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Actions → Deploy API → Run workflow** on `develop` or `main` when you want a release. Each boot takes several minutes on the shared B1 plan, so staging has `WEBSITES_CONTAINER_START_TIME_LIMIT=1800` (the default is 600 s).
 
 | Branch | GitHub Environment | App Service | URL | Swagger |
 |---|---|---|---|---|
@@ -92,6 +94,8 @@ Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **
 | `MENO_COOKIE_SECURE` | `true` | `true` | no |
 | `MENO_API_DOCS_ENABLED` | `true` | `false` | no |
 | `MENO_BOOTSTRAP_TENANT` / `_EMAIL` / `_PASSWORD` | first start only, then delete | first start only, then delete | password yes |
+| `MENO_PLATFORM_BOOTSTRAP_EMAIL` / `_NAME` / `_PASSWORD` | first MENO staff admin (ADR-0020): created on a start while `platform_user` is empty; password ≥ 12 characters or the API won't start; delete the password once signed in | same | password yes |
+| `MENO_PINCODE_PROVIDER` | `postalpincode` (default; online lookup for PINs missing from the list, ADR-0021) | `postalpincode` | no |
 
 Generate keys (once per environment, never commit them):
 

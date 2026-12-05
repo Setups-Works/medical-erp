@@ -39,6 +39,32 @@ export function formatMoney(amount: string | null | undefined): string {
   return `${negative ? "−" : ""}₹${grouped}.${cents}`;
 }
 
+/** A count with Indian digit grouping (1,54,823). Whole numbers only: counts of rows, items, people. */
+export function formatCount(n: number | null | undefined): string {
+  const v = Math.trunc(n ?? 0);
+  const sign = v < 0 ? "−" : "";
+  return sign + groupIndian(String(Math.abs(v)));
+}
+
+/** 12_400_000 → "11.8 MB" (1024-based, one decimal). Display only. */
+export function formatFileSize(bytes: number | null | undefined): string {
+  const b = bytes ?? 0;
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** "1 April 2026": dates said in words where a mistake is costly (financial year, go-live). Accepts yyyy-MM-dd. */
+export function formatDateLong(value: string | null | undefined): string {
+  if (!value) return "";
+  return format(parseISO(value), "d MMMM yyyy");
+}
+
+/** Today as yyyy-MM-dd in a given IANA time zone (e.g. the tenant's), whatever the browser's zone is. */
+export function isoDateInZone(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
 function addOne(digits: string): string {
   const arr = digits.split("");
   let i = arr.length - 1;

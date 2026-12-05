@@ -1,0 +1,177 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { isApiError, type CustomerDetail } from "@meno/api-client";
+import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
+import { usePermissions } from "@/hooks/usePermissions";
+import { problemMessage } from "@/lib/problem";
+import { useCustomer } from "../queries";
+import { creditDaysText, partyTypeLabel, stateText } from "../utils";
+
+const LIST = "/masters/customers/";
+
+/** What the API can't hold yet; they arrive with the Add customer page (PTY-02). */
+const NOT_BUILT = ["Address", "Age and gender", "Allergies note", "Retailer drug licences", "Credit limit, price list and route", "Sales history and outstanding"];
+
+/**
+ * Customer details (/masters/customers/[id], PTY-02), served at /masters/customers/detail?id= because the static export
+ * can't pre-render ids (ADR-0003). Read-only profile and business details; address, age, gender, allergies, licences, credit limit
+ * and sales history need the Add customer page and later modules, so a "Not built yet" block says so instead of inventing them.
+ * Needs party.customer.view; the API checks every call. Esc goes back to the list.
+ */
+export function CustomerDetailsScreen() {
+  const id = useSearchParams().get("id") ?? "";
+  const router = useRouter();
+  const permissions = usePermissions();
+  const customer = useCustomer(id);
+  const denied = (!permissions.isPending && !permissions.isError && !permissions.has("party.customer.view")) || (customer.isError && isApiError(customer.error) && customer.error.status === 403);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) router.push(LIST);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
+  const data = customer.data;
+  const header = (
+    <PageHeader
+      eyebrow={
+        <>
+          Masters /{" "}
+          <Link href={LIST} className="hover:text-ink" data-testid="customer-back">
+            Customers
+          </Link>
+        </>
+      }
+      title={
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {data?.name ?? "Customer details"}
+          {data && !data.active && <Badge tint="slate">Inactive</Badge>}
+        </span>
+      }
+      description="Profile and business details."
+      className="mb-0"
+    />
+  );
+
+  if (denied) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Callout tone="warning">You don&rsquo;t have permission to see customers. Ask the business owner if you need it.</Callout>
+      </div>
+    );
+  }
+  if (!id) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Callout tone="warning">
+          Pick a customer from the <Link href={LIST} className="underline">list</Link> to see its details.
+        </Callout>
+      </div>
+    );
+  }
+  if (customer.isError) {
+    const notFound = isApiError(customer.error) && (customer.error.status === 404 || customer.error.status === 400);
+    return (
+      <div className="flex flex-col gap-4" data-testid={notFound ? "customer-not-found" : undefined}>
+        {header}
+        <Callout
+          tone="critical"
+          action={
+            notFound ? (
+              <Link href={LIST} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+                Back to customers
+              </Link>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => void customer.refetch()}>
+                Try again
+              </Button>
+            )
+          }
+        >
+          {notFound ? "This customer doesn't exist. It may have been removed, or the link is wrong." : problemMessage(customer.error, "Couldn't load this customer.")}
+        </Callout>
+      </div>
+    );
+  }
+  if (customer.isPending || !data) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+        {header}
+        <Skeleton className="h-48" />
+        <Skeleton className="h-32" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="customer-details">
+      {header}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Profile customer={data} />
+        <Business customer={data} />
+      </div>
+      <NotBuilt />
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[12px] text-ink-3">{label}</dt>
+      <dd className="mt-0.5 break-words text-[13.5px] text-ink">{children || <span className="text-ink-4">—</span>}</dd>
+    </div>
+  );
+}
+
+function Profile({ customer }: { customer: CustomerDetail }) {
+  return (
+    <Card className="flex flex-col gap-4">
+      <h2 className="text-[13.5px] font-medium text-ink">Profile</h2>
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2" data-testid="customer-profile">
+        <Fact label="Name">{customer.name}</Fact>
+        <Fact label="Print name">{customer.printName}</Fact>
+        <Fact label="Code">{customer.code && <span className="font-mono">{customer.code}</span>}</Fact>
+        <Fact label="GSTIN">{customer.gstin && <span className="font-mono">{customer.gstin}</span>}</Fact>
+        <Fact label="State">{stateText(customer)}</Fact>
+        <Fact label="Type">{partyTypeLabel(customer.type ?? "CUSTOMER")}</Fact>
+        <Fact label="Phone">{customer.phone}</Fact>
+      </dl>
+    </Card>
+  );
+}
+
+function Business({ customer }: { customer: CustomerDetail }) {
+  return (
+    <Card className="flex flex-col gap-4">
+      <h2 className="text-[13.5px] font-medium text-ink">Business</h2>
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2" data-testid="customer-business">
+        <Fact label="Credit days">{creditDaysText(customer)}</Fact>
+        <Fact label="Status">{customer.active ? "Active" : "Inactive"}</Fact>
+        <Fact label="Added">{customer.createdAt ? formatDate(customer.createdAt) : ""}</Fact>
+        <Fact label="Last updated">{customer.updatedAt ? formatDate(customer.updatedAt) : ""}</Fact>
+      </dl>
+    </Card>
+  );
+}
+
+function NotBuilt() {
+  return (
+    <Card className="flex flex-col gap-2" data-testid="customer-not-built">
+      <h2 className="text-[13.5px] font-medium text-ink">Not built yet</h2>
+      <ul className="list-disc pl-5 text-[13px] text-ink-2">
+        {NOT_BUILT.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+      <p className="text-[13px] text-ink-3">These arrive with the Add customer page.</p>
+    </Card>
+  );
+}

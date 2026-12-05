@@ -90,3 +90,17 @@
     background: color-mix(in srgb, var(--data) 22%, transparent);
   }
 }
+
+/* Motion (DESIGN_LANGUAGE: quick and quiet). Drawer slides from the right, the dimmed paper fades; both are skipped
+   for people who ask for reduced motion. Radix waits for the closing animation before unmounting. */
+@keyframes meno-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes meno-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes meno-slide-in-right { from { transform: translateX(32px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes meno-slide-out-right { from { transform: translateX(0); opacity: 1; } to { transform: translateX(32px); opacity: 0; } }
+.meno-overlay[data-state="open"] { animation: meno-fade-in 180ms var(--ease-out) both; }
+.meno-overlay[data-state="closed"] { animation: meno-fade-out 140ms var(--ease) both; }
+.meno-sheet[data-state="open"] { animation: meno-slide-in-right 240ms var(--ease-out) both; }
+.meno-sheet[data-state="closed"] { animation: meno-slide-out-right 160ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .meno-overlay, .meno-sheet { animation: none !important; }
+}

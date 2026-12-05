@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { SignupOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, ChoiceCards, Field, FieldGroup, Input, PasswordInput, Select, Skeleton } from "@meno/ui";
+import { Button, Callout, Checkbox, ChoiceCards, Field, Input, PasswordInput, Progress, Select, Skeleton, cn } from "@meno/ui";
 import { signupForm, toSignupRequest, type SignupForm, type SignupValues } from "@meno/validation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -50,11 +50,20 @@ export function SignupScreen() {
   );
 }
 
+/** Fields on each step, in order. A step can only be left when these validate. */
+const STEPS = [
+  { title: "About you", fields: ["ownerName", "mobile", "email", "password"] },
+  { title: "Your business", fields: ["businessName", "stateCode"] },
+  { title: "Get started", fields: ["startWith", "partnerCode", "acceptTerms"] },
+] as const satisfies readonly { title: string; fields: readonly (keyof SignupForm)[] }[];
+const LAST = STEPS.length - 1;
+
 function SignupFormView({ options }: { options: SignupOptions }) {
   const router = useRouter();
   const signup = useSignup();
   const idem = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
   const schema = useMemo(() => signupForm(options.minPasswordLength), [options.minPasswordLength]);
   const form = useForm<SignupForm, unknown, SignupValues>({
     resolver: zodResolver(schema),
@@ -64,83 +73,137 @@ function SignupFormView({ options }: { options: SignupOptions }) {
   const stateOptions = options.states.map((s) => ({ value: s.code, label: s.name }));
   const startOptions = options.startOptions.map((code) => ({ value: code, ...startOption(code) }));
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    setFormError(null);
-    try {
-      await signup.mutateAsync({ body: toSignupRequest(values, options.termsVersion), idempotencyKey: idem.get() });
-    } catch (e) {
-      setFormError(applyApiError(e, form.setError, CODE_FIELDS));
-      return;
-    }
-    idem.reset();
-    router.replace("/verify/");
-  });
+  /** Opens the first step that still has an error (after the server or the schema rejected the form). */
+  const showFirstError = () => {
+    const i = STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).error));
+    if (i >= 0) setStep(i);
+  };
+
+  const next = async () => {
+    if (await form.trigger([...STEPS[step]!.fields])) setStep((s) => Math.min(LAST, s + 1));
+  };
+
+  const submit = form.handleSubmit(
+    async (values) => {
+      setFormError(null);
+      try {
+        await signup.mutateAsync({ body: toSignupRequest(values, options.termsVersion), idempotencyKey: idem.get() });
+      } catch (e) {
+        setFormError(applyApiError(e, form.setError, CODE_FIELDS));
+        showFirstError();
+        return;
+      }
+      idem.reset();
+      router.replace("/verify/");
+    },
+    () => showFirstError(),
+  );
+
+  // Enter on a middle step goes to the next step instead of submitting early.
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (step < LAST) void next();
+    else void submit();
+  };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-7" data-testid="signup-form">
-      {formError && <Callout tone="critical">{formError}</Callout>}
-      <FieldGroup title="About you">
-        <Field label="Your name" error={errors.ownerName?.message} required>
-          <Input autoComplete="name" autoFocus {...form.register("ownerName")} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Mobile" error={errors.mobile?.message} hint="We'll send a code to confirm it." required>
-            <Input prefix="+91" type="tel" inputMode="numeric" autoComplete="tel-national" {...form.register("mobile")} />
-          </Field>
-          <Field label="Email" error={errors.email?.message} hint="You'll sign in with this." required>
-            <Input type="email" inputMode="email" autoComplete="email" {...form.register("email")} />
-          </Field>
-        </div>
-        <Field label="Password" error={errors.password?.message} hint={`At least ${options.minPasswordLength} characters.`} required>
-          <PasswordInput autoComplete="new-password" {...form.register("password")} />
-        </Field>
-        <PasswordMeter password={form.watch("password")} minLength={options.minPasswordLength} />
-      </FieldGroup>
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6" data-testid="signup-form">
+      <nav aria-label="Sign-up progress" className="flex flex-col gap-2.5">
+        <ol className="flex gap-3">
+          {STEPS.map((s, i) => (
+            <li key={s.title} aria-current={i === step ? "step" : undefined} className={cn("flex flex-1 items-center gap-2 text-[12.5px]", i === step ? "font-medium text-ink" : i < step ? "text-ink-2" : "text-ink-4")}>
+              <span className={cn("grid size-5 shrink-0 place-items-center rounded-pill text-[11px]", i <= step ? "bg-accent text-paper" : "shadow-[inset_0_0_0_1px_var(--line-2)]")}>{i < step ? "✓" : i + 1}</span>
+              <span className="truncate">{s.title}</span>
+            </li>
+          ))}
+        </ol>
+        <Progress value={step + 1} max={STEPS.length} label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]!.title}`} />
+      </nav>
 
-      <FieldGroup title="Your business" description="The legal name is filled from your GSTIN in the next steps.">
-        <div className="grid gap-4 sm:grid-cols-2">
+      {formError && <Callout tone="critical">{formError}</Callout>}
+
+      {step === 0 && (
+        <div className="flex flex-col gap-4">
+          <Field label="Your name" error={errors.ownerName?.message} required>
+            <Input autoComplete="name" autoFocus {...form.register("ownerName")} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Mobile" error={errors.mobile?.message} hint="We'll send a code to confirm it." required>
+              <Input prefix="+91" type="tel" inputMode="numeric" autoComplete="tel-national" {...form.register("mobile")} />
+            </Field>
+            <Field label="Email" error={errors.email?.message} hint="You'll sign in with this." required>
+              <Input type="email" inputMode="email" autoComplete="email" {...form.register("email")} />
+            </Field>
+          </div>
+          <Field label="Password" error={errors.password?.message} hint={`At least ${options.minPasswordLength} characters.`} required>
+            <PasswordInput autoComplete="new-password" {...form.register("password")} />
+          </Field>
+          <PasswordMeter password={form.watch("password")} minLength={options.minPasswordLength} />
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="flex flex-col gap-4">
+          <p className="text-[13.5px] text-ink-3">The legal name is filled from your GSTIN in the next steps.</p>
           <Field label="Business name" error={errors.businessName?.message} required>
-            <Input autoComplete="organization" {...form.register("businessName")} />
+            <Input autoComplete="organization" autoFocus {...form.register("businessName")} />
           </Field>
           <Field label="State" error={errors.stateCode?.message} required>
             <Controller control={form.control} name="stateCode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={stateOptions} placeholder="Choose your state" />} />
           </Field>
         </div>
-      </FieldGroup>
+      )}
 
-      <FieldGroup title="How would you like to start?">
-        <Controller
-          control={form.control}
-          name="startWith"
-          render={({ field }) => <ChoiceCards ref={field.ref} value={field.value} onValueChange={field.onChange} options={startOptions} columns={startOptions.length >= 3 ? 3 : 2} aria-label="How would you like to start?" />}
-        />
-        {errors.startWith?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.startWith.message}</p>}
-        <Field label="Partner code" error={errors.partnerCode?.message} hint="If an implementation partner referred you." optional>
-          <Input autoCapitalize="characters" {...form.register("partnerCode")} className="sm:max-w-[240px]" />
-        </Field>
-      </FieldGroup>
+      {step === 2 && (
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            <p className="text-[13px] font-medium text-ink">How would you like to start?</p>
+            <Controller
+              control={form.control}
+              name="startWith"
+              render={({ field }) => <ChoiceCards ref={field.ref} value={field.value} onValueChange={field.onChange} options={startOptions} columns={startOptions.length >= 3 ? 3 : 2} aria-label="How would you like to start?" />}
+            />
+            {errors.startWith?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.startWith.message}</p>}
+          </div>
+          <Field label="Partner code" error={errors.partnerCode?.message} hint="If an implementation partner referred you." optional>
+            <Input autoCapitalize="characters" {...form.register("partnerCode")} className="sm:max-w-[240px]" />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <label className="flex items-start gap-2.5 text-[13.5px] text-ink-2">
+              <Checkbox className="mt-0.5" {...form.register("acceptTerms")} aria-invalid={errors.acceptTerms ? true : undefined} />
+              <span>
+                I accept the MENO terms of service and privacy notice <span className="text-ink-4">(version {options.termsVersion})</span>. My details are used to run my account, as the DPDP Act 2023 requires.
+              </span>
+            </label>
+            {errors.acceptTerms?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.acceptTerms.message}</p>}
+          </div>
+        </div>
+      )}
 
       {/* Bot trap (ONBOARDING.md anti-abuse): hidden from people and screen readers; bots fill it. */}
       <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
         <label>
           Website
-          <input tabIndex={-1} autoComplete="off" {...form.register("website")} />
+          <input tabIndex={-1} autoComplete="off" {...form.register("website")} /> {/* design-ok: hidden honeypot field for bots, never shown */}
         </label>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-start gap-2.5 text-[13.5px] text-ink-2">
-          <Checkbox className="mt-0.5" {...form.register("acceptTerms")} aria-invalid={errors.acceptTerms ? true : undefined} />
-          <span>
-            I accept the MENO terms of service and privacy notice <span className="text-ink-4">(version {options.termsVersion})</span>. My details are used to run my account, as the DPDP Act 2023 requires.
-          </span>
-        </label>
-        {errors.acceptTerms?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.acceptTerms.message}</p>}
+      <div className="flex gap-3">
+        {step > 0 && (
+          <Button type="button" variant="outline" size="lg" onClick={() => setStep((s) => s - 1)} data-testid="signup-back">
+            Back
+          </Button>
+        )}
+        {step < LAST ? (
+          <Button type="submit" size="lg" className="flex-1" data-testid="signup-next">
+            Continue
+          </Button>
+        ) : (
+          <Button type="submit" size="lg" className="flex-1" loading={isSubmitting} data-testid="signup-submit">
+            Create account
+          </Button>
+        )}
       </div>
-
-      <Button type="submit" size="lg" loading={isSubmitting} data-testid="signup-submit">
-        Create account
-      </Button>
     </form>
   );
 }

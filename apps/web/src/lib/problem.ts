@@ -1,12 +1,13 @@
 /**
  * Problem Details → what the person sees. meno-api `detail` texts are written for users (MenoException messages),
- * so they are shown as they are; raw codes never are (DESIGN_LANGUAGE §10). Spring's own validation errors have
- * no `code`, so they fall back to a generic sentence.
+ * so they are shown as they are; raw codes never are (DESIGN_LANGUAGE §10). Validation failures
+ * (COMMON_VALIDATION_FAILED) carry `errors[]` for the fields and get a friendly sentence for the form.
  */
 import { isApiError, type ApiError } from "@meno/api-client";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 
 const FALLBACK: Record<string, string> = {
+  COMMON_VALIDATION_FAILED: "Some details need a fix. Check the highlighted fields.",
   NETWORK_ERROR: "Can't reach MENO. Check the internet connection and try again.",
   HTTP_400: "Some details need a fix. Check the highlighted fields.",
   HTTP_401: "Your session has ended. Please sign in again.",
@@ -18,7 +19,7 @@ const FALLBACK: Record<string, string> = {
 
 export function problemMessage(error: unknown, fallback = "Couldn't save. Try again."): string {
   if (!isApiError(error)) return fallback;
-  if (error.code && !error.code.startsWith("HTTP_") && error.code !== "NETWORK_ERROR" && error.detail) return error.detail;
+  if (error.code && !(error.code in FALLBACK) && !error.code.startsWith("HTTP_") && error.detail) return error.detail;
   return FALLBACK[error.code] ?? (error.status >= 500 ? FALLBACK.HTTP_500! : error.detail && error.status < 500 ? error.detail : fallback);
 }
 

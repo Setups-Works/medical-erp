@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ImportValidationResult } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { fileNameFromDisposition } from "@/features/catalog/utils";
 
 export function useImportTemplates() {
   return useQuery({
@@ -28,8 +29,9 @@ export function useDownloadImportTemplate() {
   return useMutation({
     mutationFn: async ({ code, fallbackName }: { code: string; fallbackName: string }) => {
       const res = await api.download("/api/v1/imports/templates/{code}/download", { params: { code } });
-      triggerBlobDownload(res.blob, res.filename ?? fallbackName);
-      return res.filename ?? fallbackName;
+      const name = fileNameFromDisposition(res.contentDisposition, fallbackName);
+      triggerBlobDownload(res.blob, name);
+      return name;
     },
   });
 }
@@ -50,8 +52,9 @@ export function useDownloadFailedRows() {
   return useMutation({
     mutationFn: async ({ jobId, fallbackName }: { jobId: string; fallbackName: string }) => {
       const res = await api.download("/api/v1/imports/jobs/{jobId}/failed-rows", { params: { jobId } });
-      triggerBlobDownload(res.blob, res.filename ?? fallbackName);
-      return res.filename ?? fallbackName;
+      const name = fileNameFromDisposition(res.contentDisposition, fallbackName);
+      triggerBlobDownload(res.blob, name);
+      return name;
     },
   });
 }

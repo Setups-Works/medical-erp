@@ -55,13 +55,14 @@ Rules:
 - **MUST NOT** write business numbers in code (`if (gstRate == 12)`, `days < 90`, `amount > 50000`). Read them from configuration through a typed facade (`SettingsFacade`, `TaxRateRepository`, `ApprovalPolicy`).
 - **MUST NOT** branch on role names (`if (role == "PHARMACIST")`). Check **permissions** (`permissionChecker.require("sales.discount.override")`).
 - **MUST NOT** hard-code option lists in the UI (states, units, payment modes, schedules). Load them from the API (cached with TanStack Query).
+- Backend: tenant settings through `tenancy.api.SettingsFacade`, platform option lists through `tenancy.api.LookupLists`. How to add a setting or a list: `backend/meno-api/.../modules/tenancy/AGENTS.md` ("Settings and option lists").
 - Enums in code are allowed only for **closed, structural** sets that never change per tenant (document status `DRAFT/POSTED/REVERSED`, movement type). Everything business-variable is data.
 - Effective-dated configuration: rates and statutory values have `valid_from` / `valid_to`. Documents use the value valid **on the document date**, and snapshot it on the document.
 - Seed data (default roles, states, HSN sample rates) lives in Flyway seed migrations, clearly marked, and can be changed per tenant where appropriate.
 
 ## 4. Field validation catalogue (minimum)
 
-Prakalya maintains the full catalogue in the FRS; these are the baseline rules every implementation uses (backend annotations + Zod).
+Prakalya maintains the full catalogue in [FRS-validation-catalogue.md](../business-requirements/frs/FRS-validation-catalogue.md); these are the baseline rules every implementation uses (backend annotations + Zod).
 
 | Field | Rule |
 |---|---|
@@ -70,7 +71,7 @@ Prakalya maintains the full catalogue in the FRS; these are the baseline rules e
 | Drug licence no. | Required for pharmacies/retailers/suppliers per edition; free text with trimmed length 3–40; expiry date required and in the future for active use ⚠ format per state |
 | Phone (India) | 10 digits starting 6–9 (store E.164 `+91…`) |
 | Email | RFC-compliant, lower-cased, max 254 |
-| PIN code | 6 digits, not starting with 0; must exist in the PIN directory (PLT-22), which fills state, district and city |
+| PIN code | 6 digits, not starting with 0; must exist in the PIN directory (PLT-22), which fills state, district and city. Looked up in MENO's list, then India Post's online directory (ADR-0021). In forms today an unknown PIN shows "We don't know this PIN" and the person types city and district (saving is not blocked) |
 | IFSC | `^[A-Z]{4}0[A-Z0-9]{6}$`; must exist in the IFSC directory (PLT-22) |
 | Bank account no. | 9–18 digits, entered twice to confirm; stored encrypted, shown as last 4 |
 | Udyam (MSME) no. | `^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$` |

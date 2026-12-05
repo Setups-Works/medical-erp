@@ -1,0 +1,9 @@
+#!/bin/sh
+# Design-language guard (docs/design/DESIGN_LANGUAGE.md §13): runs only when UI source is staged.
+# Enabled by `pnpm install` (the "prepare" script sets core.hooksPath). Emergency skip: git commit --no-verify.
+if git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(apps/web/src|packages/ui/src)/'; then
+  node scripts/design/check-design.mjs || {
+    echo "Fix the design problems above (or add 'design-ok: <reason>' on a real exception), then commit again." >&2
+    exit 1
+  }
+fi

@@ -1,0 +1,79 @@
+{
+  "name": "desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MENO desktop shell (Electron): runs the apps/web static build.",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:web": "pnpm --filter web build",
+    "start": "pnpm build && electron .",
+    "dev": "node scripts/dev.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "pack": "pnpm build:web && pnpm build && electron-builder --dir",
+    "dist": "pnpm build:web && pnpm build && electron-builder --publish never",
+    "icons": "electron scripts/make-icons.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.6",
+    "electron": "38.2.0",
+    "typescript": "5.9.2",
+    "vitest": "^2.1.0",
+    "electron-builder": "26.18.0"
+  },
+  "author": "Setups Works",
+  "homepage": "https://github.com/Setups-Works/medical-erp",
+  "dependencies": {
+    "electron-updater": "6.6.2"
+  },
+  "build": {
+    "appId": "com.setupsworks.meno",
+    "productName": "MENO",
+    "copyright": "Setups Works",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources/icons"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/out",
+        "to": "web"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Setups-Works",
+        "repo": "medical-erp",
+        "releaseType": "release"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.business",
+      "icon": "resources/icons/icon.icns",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "MENO ${version}"
+    },
+    "win": {
+      "icon": "resources/icons/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

@@ -1,0 +1,56 @@
+package com.setupsworks.meno.modules.catalog.service;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
+import com.setupsworks.meno.modules.catalog.repository.ItemHsnQueries;
+import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * What other modules ask the catalog. No permission check on purpose: the calling module checked its own permission
+ * (a sale is allowed by {@code sales.*}, not by seeing the medicine master); the tenant comes from the request.
+ */
+@Service
+@Transactional(readOnly = true)
+class CatalogFacadeService implements CatalogFacade {
+
+    private final ItemStore store;
+    private final ItemHsnQueries hsn;
+
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn) {
+        this.store = store;
+        this.hsn = hsn;
+    }
+
+    @Override
+    public boolean isDiscontinued(UUID itemId) {
+        return store.isDiscontinued(TenantContext.requireTenantId(), itemId);
+    }
+
+    @Override
+    public Optional<ItemRef> findItem(UUID itemId) {
+        return store.candidate(TenantContext.requireTenantId(), itemId)
+                .map(c -> new ItemRef(c.id(), c.name(), c.active(), c.discontinued()));
+    }
+
+    @Override
+    public List<HsnUse> hsnInUse() {
+        return hsn.inUse(TenantContext.requireTenantId());
+    }
+
+    @Override
+    public List<ItemRef> itemsWithoutHsn(int limit) {
+        return hsn.withoutHsn(TenantContext.requireTenantId(), limit);
+    }
+
+    @Override
+    public long countItemsWithoutHsn() {
+        return hsn.countWithoutHsn(TenantContext.requireTenantId());
+    }
+}

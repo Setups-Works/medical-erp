@@ -66,7 +66,7 @@ export const STEPS = [
   { code: "BRANCHES", required: true, available: true, phase: "P2", route: "/onboarding/branches" },
   { code: "BOOKS", required: true, available: true, phase: "P2", route: "/onboarding/books" },
   { code: "CONFIGURATION", required: true, available: true, phase: "P2", route: "/onboarding/configuration" },
-  { code: "TEAM", required: false, available: false, phase: "P2", route: "/onboarding/team" },
+  { code: "TEAM", required: false, available: true, phase: "P2", route: "/onboarding/team" },
   { code: "DATA", required: false, available: false, phase: "P3", route: "/onboarding/data" },
   { code: "DEVICES", required: false, available: false, phase: "P4", route: "/onboarding/devices" },
   { code: "PLAN", required: false, available: false, phase: "P5", route: "/onboarding/plan" },
@@ -83,3 +83,132 @@ export const START_OPTIONS = ["TRIAL", "DEMO", "LICENSE_KEY"];
 export const MOCK_OTP = "123456";
 export const MOCK_INVITE_TOKEN = "demo-invite";
 export const MOCK_RESET_TOKEN = "demo-reset";
+
+/** Invitable roles (meno-api `role` table, V202611271200). */
+export const INVITABLE_ROLES = [
+  { code: "BRANCH_MANAGER", label: "Branch manager" },
+  { code: "PHARMACIST", label: "Pharmacist" },
+  { code: "BILLING_OPERATOR", label: "Billing operator" },
+  { code: "INVENTORY_MANAGER", label: "Inventory manager" },
+  { code: "ACCOUNTANT", label: "Accountant" },
+];
+export const INVITATION_VALID_DAYS = 7;
+
+/** Every role (meno-api `role` table): assignable = invitable; allBranches from role.all_branches (V202611271500). */
+export const ALL_ROLES = [
+  { code: "OWNER", label: "Business owner", assignable: false, allBranches: true },
+  { code: "ADMIN", label: "Administrator", assignable: false, allBranches: false },
+  ...INVITABLE_ROLES.map((r) => ({ ...r, assignable: true, allBranches: false })),
+  { code: "CASHIER", label: "Cashier", assignable: false, allBranches: false },
+];
+
+/** role_permission seed as far as the built pages need it (identity + tenancy migrations). */
+export const ROLE_PERMISSIONS: Record<string, string[]> = {
+  OWNER: [
+    "audit.log.view",
+    "catalog.bulk.approve",
+    "catalog.bulk.update",
+    "catalog.rack.manage",
+    "catalog.rack.view",
+    "catalog.item.discontinue",
+    "catalog.item.export",
+    "catalog.item.manage",
+    "catalog.item.merge",
+    "catalog.item.view",
+    "catalog.schedule.manage",
+    "identity.invitation.manage",
+    "identity.invitation.view",
+    "identity.role.manage",
+    "identity.role.view",
+    "identity.user.manage",
+    "identity.user.view",
+    "imports.job.manage",
+    "imports.job.view",
+    "inventory.adjustment.approve",
+    "inventory.adjustment.create",
+    "inventory.adjustment.view",
+    "inventory.dashboard.view",
+    "inventory.lowstock.view",
+    "inventory.reconciliation.run",
+    "inventory.reconciliation.view",
+    "inventory.reorder.manage",
+    "inventory.stock.view",
+    "inventory.valuation.view",
+    "party.customer.create",
+    "party.customer.view",
+    "party.supplier.create",
+    "party.supplier.view",
+    "purchase.dashboard.view",
+    "purchase.invoice.view",
+    "purchase.order.manage",
+    "purchase.order.view",
+    "purchase.supplierprice.manage",
+    "purchase.supplierprice.view",
+    "reporting.purchase.view",
+    "taxation.settings.manage",
+    "tenancy.numbering.manage",
+    "tenancy.onboarding.manage",
+    "tenancy.onboarding.view",
+    "tenancy.settings.manage",
+    "tenancy.settings.view",
+  ],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
+  INVENTORY_MANAGER: ["catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
+};
+
+// goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
+// so this block stays apart from the other purchase permissions.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view"];
+
+// free-quantity schemes (PRC-04, V202612041600): the owner only, as in the migration.
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "pricing.scheme.manage", "pricing.scheme.view"];
+
+/** permission + permission_module seeds (V202611262101 … V202611301200). */
+export const PERMISSION_MODULES = [
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
+  {
+    code: "identity",
+    label: "Users and roles",
+    permissions: [
+      ["identity.invitation.manage", "Invite staff, resend and revoke invitations"],
+      ["identity.invitation.view", "See staff invitations and the roles and branches they can carry"],
+      ["identity.role.manage", "Create, rename and archive roles and change their permissions"],
+      ["identity.role.view", "See roles and the permissions each one carries"],
+      ["identity.user.manage", "Change a person's roles and branches, deactivate and reactivate accounts"],
+      ["identity.user.view", "See staff accounts, their roles and branches"],
+    ],
+  },
+  { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.grn.manage", "Record and cancel goods received notes"], ["purchase.grn.view", "See goods received notes and their lines"], ["purchase.invoice.view", "See the list of purchase invoices"], ["purchase.order.manage", "Create, issue and cancel purchase orders"], ["purchase.order.view", "See purchase orders and their lines"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
+  { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
+  { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
+  { code: "inventory", label: "Inventory", permissions: [["inventory.adjustment.approve", "Approve or reject stock adjustments made by someone else"], ["inventory.adjustment.create", "Record a stock adjustment and cancel your own"], ["inventory.adjustment.view", "See stock adjustments"], ["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.lowstock.view", "See medicines at or below their reorder level"], ["inventory.reconciliation.run", "Run the stock ledger check now"], ["inventory.reconciliation.view", "See stock ledger drift and past reconciliation runs"], ["inventory.reorder.manage", "Set and remove reorder levels"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"], ["inventory.valuation.view", "See stock value as on a date"]] },
+  { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
+  { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
+  { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
+  { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
+  {
+    code: "catalog",
+    label: "Medicines",
+    permissions: [
+      ["catalog.bulk.approve", "Approve or reject bulk updates started by someone else"],
+      ["catalog.bulk.update", "Preview and start bulk updates of medicines"],
+      ["catalog.item.discontinue", "Mark a medicine discontinued and put it back in use"],
+      ["catalog.item.export", "Download the medicine list as a file"],
+      ["catalog.item.manage", "Change medicine details"],
+      ["catalog.item.merge", "Merge duplicate medicines into one"],
+      ["catalog.item.view", "See the medicine list and medicine details"],
+      ["catalog.rack.manage", "Add, change and deactivate rack locations"],
+      ["catalog.rack.view", "See rack, shelf and bin locations"],
+      ["catalog.schedule.manage", "See and record the rules of each drug schedule"],
+    ],
+  },
+] as const;
+
+export const ROLE_DESCRIPTIONS: Record<string, string> = {
+  OWNER: "Runs the business. Has every permission and sees every branch.",
+  BRANCH_MANAGER: "Runs their branches: sales, stock, approvals and staff.",
+  PHARMACIST: "Prescriptions, medicine search, billing and registers.",
+  BILLING_OPERATOR: "Counter billing, invoices, customers and returns within limits.",
+  INVENTORY_MANAGER: "Purchases, GRN, batches, expiry, stock audit and transfers.",
+  ACCOUNTANT: "Ledgers, receipts, payments, expenses, GST and financial reports.",
+};

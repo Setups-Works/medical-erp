@@ -17,9 +17,11 @@ export async function signUpThroughForm(page: Page, owner = OWNER) {
   await page.getByLabel("Mobile").fill(owner.mobile);
   await page.getByLabel("Email").fill(owner.email);
   await page.getByLabel(/^Password/).fill(owner.password);
+  await page.getByTestId("signup-next").click();
   await page.getByLabel("Business name").fill(owner.business);
   await page.getByRole("combobox", { name: "State" }).click();
   await page.getByRole("option", { name: owner.state }).click();
+  await page.getByTestId("signup-next").click();
   await page.getByRole("radio").first().click();
   await page.getByRole("checkbox").check();
   await page.getByTestId("signup-submit").click();
@@ -31,4 +33,10 @@ export async function signIn(page: Page, identifier: string, password = OWNER.pa
   await page.getByTestId("login-identifier").fill(identifier);
   await page.getByTestId("login-password").fill(password);
   await page.getByTestId("login-password").press("Enter");
+}
+
+/** Sign out from the app shell's user menu (top bar). `everywhere` = "Sign out of all devices". */
+export async function signOut(page: Page, everywhere = false) {
+  await page.getByTestId("user-menu").click();
+  await page.getByTestId(everywhere ? "sign-out-all" : "sign-out").click();
 }

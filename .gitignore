@@ -46,3 +46,6 @@ infrastructure/docker/data/
 .vercel/
 .vercel
 .env*
+
+# Personal Claude Code settings (permissions), never shared
+.claude/settings.local.json

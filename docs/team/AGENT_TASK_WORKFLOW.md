@@ -3,7 +3,7 @@
 How an AI agent picks up a MENO Hub task **by its number**, works it, and hands it to review. Read this together with [AI_WORKFLOW.md](AI_WORKFLOW.md) (how to prompt and review agents) and [WORKFLOW.md](WORKFLOW.md) (branches, PRs).
 
 ```
-To do ──start──▶ In progress ──review──▶ In review ──(Nitheesh, in the hub)──▶ Done
+To do ──start──▶ In progress ──review──▶ In review ──(Nitheesh merges the PR → CI "Hub on merge")──▶ Done
  (you)            (agent works,           (agent comments summary,
                    ticks checklist,         @nitheesh is notified)
                    comments)
@@ -15,7 +15,9 @@ To do ──start──▶ In progress ──review──▶ In review ──(Ni
 | AI agent | `start` → work → `check` items → `comment` progress → `review` |
 | Nitheesh | Reviews the PR and the card, then moves it to **Done** in the hub (or back to In progress with a comment) |
 
-**Agents never move a task to Done.** The script has no `done` command on purpose.
+**Agents never move a task to Done.** The script has no `done` command on purpose. Put `Hub tasks: #<n>` in the PR description: when Nitheesh merges it, `.github/workflows/hub-on-merge.yml` moves the card (only if it is In review) to Done.
+
+**Building a page?** Say "build the <X> page" to your agent: it runs `npm run agent-task -- start-page "<X>"` (creates the page's BE + FE tasks for you, moves them to In progress, prints a brief) and follows [BUILD_A_PAGE.md](BUILD_A_PAGE.md): SQL + backend + frontend on one branch, one PR. Nitheesh reviews and merges.
 
 ## One-time setup (each developer)
 
@@ -26,7 +28,7 @@ MONGODB_URI=<hub database, ask Nitheesh>
 HUB_AGENT_AS=<your hub first name or email>
 ```
 
-The agent acts **as you**: its moves and comments show under your name in the hub, and it can only work tasks assigned to you. Changes reach everyone's open hub tab live.
+The agent acts **as you**: its moves and comments show under your name in the hub, and it can only work tasks assigned to you. Pages are the exception: any developer may take any free page with `start-page` (first come, first served, in phase order). Changes reach everyone's open hub tab live.
 
 ## Commands
 
@@ -38,7 +40,16 @@ Run from `project-management/`. `<n>` is the task number shown on the card (`449
 | `npm run agent-task -- start <n>` | Moves the task from Backlog / To do to **In progress** and comments "Started (AI agent)." |
 | `npm run agent-task -- check <n> 1 3 4` | Ticks checklist items by number (`all` ticks every item). |
 | `npm run agent-task -- comment <n> "text"` | Adds a comment. `@name` mentions notify that person. |
+| `npm run agent-task -- page "<name or route>"` | Prints a page's brief: features, docs to read, existing code, its BE / FE tasks. Read-only. |
+| `npm run agent-task -- start-page "<name or route>"` | Takes a page: creates / links its BE + FE tasks for you, moves both to **In progress**, prints the brief. |
+| `npm run agent-task -- next [Pn]` | **Board-wise:** your open work, then every free page from the current phase (or `Pn`) on, in order, with the **NEXT →** page marked, then your other tasks. ⚠ unconfirmed rules and later-phase features flagged. Read-only. |
+| `npm run agent-task -- phase [Pn]` | A phase's exit criteria, features Done, pages Completed, open pages by owner, open features and what each waits on. Read-only. |
+| `npm run agent-task -- feature <ID>` | Where a feature lives: its card, the pages that list it, and which are left before it ticks. Read-only. |
 | `npm run agent-task -- review <n> "summary"` | Moves **In progress → In review** and posts the summary with `@nitheesh`. Refuses while checklist items are open unless you add `--allow-open`. |
+| `npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]` | Page built and PR open: ticks both checklists, both page cards → In review, Nitheesh notified. |
+| `npm run agent-task -- merged <n…> --pr <url>` | **Run by CI on merge** (Nitheesh only by hand). Page cards: BE + FE ready, page Completed, finished features → Done, cards → Done (`--partial` pages stay open). Other tasks → Done. Only cards In review. |
+| `npm run agent-task -- complete-page "<page>"` | **Nitheesh only, by hand.** BE + FE ready, both page cards → Done, page Completed, then its features whose pages are all Completed → Done. |
+| `npm run agent-task -- sync-features` | **Nitheesh only.** Every feature whose pages are all Completed → Done (Hub → Features). Safe to re-run. |
 
 ## Steps for the agent
 
@@ -69,7 +80,7 @@ npm run agent-task -- review 512 "Party master API + migration. PR: https://gith
 
 ## For Nitheesh (review)
 
-Open the card from the notification. Check the PR, the ticked checklist and the summary. Then either move it to **Done** in the hub, or move it back to **In progress** with a comment saying what to fix. A task is Done only when its PR is merged.
+Open the card from the notification. Check the PR, the ticked checklist and the summary. Then either merge the PR (CI moves the card to **Done**), or move it back to **In progress** with a comment saying what to fix. A task is Done only when its PR is merged.
 
 ## Rules
 

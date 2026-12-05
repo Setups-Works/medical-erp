@@ -1,0 +1,57 @@
+package com.setupsworks.meno.modules.audit.api;
+
+/**
+ * The kind of record an audit entry is about. Stored by name in {@code audit_log.entity_type}; the label is what the
+ * Audit report shows. Add a value when a module audits a new kind of record; never rename one.
+ */
+public enum AuditEntity {
+    USER("Person"),
+    ROLE("Role"),
+    PERMISSION("Permission"),
+    INVITATION("Invitation"),
+    BUSINESS("Business"),
+    COMPANY("Company"),
+    LICENCE("Licences"),
+    BRANCH("Branch"),
+    BOOKS("Books"),
+    SETTINGS("Settings"),
+    ONBOARDING("Set-up"),
+    ITEM("Medicine"),
+    MANUFACTURER("Manufacturer"),
+    ITEM_CATEGORY("Medicine category"),
+    STORAGE_CONDITION("Storage condition"),
+    SALT("Salt"),
+    COMPOSITION("Composition"),
+    BRAND("Brand"),
+    SCHEDULE_RULE("Schedule rule"),
+    UNIT("Unit"),
+    NUMBER_SERIES("Number series"),
+    TAX_RATE("Tax rate"),
+    HSN_TAX("HSN rate"),
+    GST_RATE_CHANGE("GST rate change"),
+    FILE("File"),
+    IMPORT_JOB("Data import"),
+    BULK_UPDATE_JOB("Bulk update"),
+    SUPPLIER("Supplier"),
+    CUSTOMER("Customer"),
+    SUPPLIER_PRICE("Supplier price"),
+    GOODS_RECEIPT("Goods received note"),
+    PURCHASE_ORDER("Purchase order"),
+    FREE_QTY_SCHEME("Free-quantity scheme"),
+
+    RACK("Rack"),
+    STOCK_ADJUSTMENT("Stock adjustment"),
+    ITEM_BRANCH_SETTING("Reorder level"),
+    STOCK_RECONCILIATION("Stock reconciliation"),
+    IMPORT_TEMPLATE_JOB("Import template check");
+
+    private final String label;
+
+    AuditEntity(String label) {
+        this.label = label;
+    }
+
+    public String label() {
+        return label;
+    }
+}

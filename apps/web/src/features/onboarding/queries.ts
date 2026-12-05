@@ -79,3 +79,7 @@ export function useGoLive() {
 export function useGstinLookup() {
   return useMutation({ mutationFn: (gstin: string) => api.get("/api/v1/gstin-verifications/{gstin}", { params: { gstin } }) });
 }
+
+// ---------------------------------------------------------------- team step (identity /api/v1/team, AUT-09)
+// Shared with /admin/users, so they live in features/users.
+export { useInvitationAction, useInvitations, useInviteStaff, useTeamOptions } from "@/features/users/queries";
