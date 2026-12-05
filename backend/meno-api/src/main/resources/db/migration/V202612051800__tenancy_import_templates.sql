@@ -9,18 +9,13 @@ insert into role_permission (role, permission_code) values
     ('OWNER', 'imports.template.view'),
     ('OWNER', 'imports.template.validate');
 
+-- drug_schedule already exists (V202611301000: OTC G H H1 X NDPS), so it is not inserted again.
 insert into lookup_option (list_code, code, label, sort_order) values
     ('import_gst_registration_type', 'REGULAR', 'Regular', 1),
     ('import_gst_registration_type', 'COMPOSITION', 'Composition', 2),
     ('import_gst_registration_type', 'UNREGISTERED', 'Unregistered', 3),
     ('import_gst_registration_type', 'SEZ', 'SEZ', 4),
     ('import_gst_registration_type', 'OVERSEAS', 'Overseas', 5),
-    ('drug_schedule', 'OTC', 'OTC (No Rx)', 1),
-    ('drug_schedule', 'H', 'Schedule H', 2),
-    ('drug_schedule', 'H1', 'Schedule H1', 3),
-    ('drug_schedule', 'X', 'Schedule X', 4),
-    ('drug_schedule', 'G', 'Schedule G', 5),
-    ('drug_schedule', 'NDPS', 'NDPS', 6),
     ('product_department', 'PHARMA', 'Pharma', 1),
     ('product_department', 'OTC', 'OTC', 2),
     ('product_department', 'SURGICAL', 'Surgical', 3),
