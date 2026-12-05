@@ -23,8 +23,10 @@ const VALUATION_NOTE = "Valued at each batch’s landed cost (rule to be confirm
  */
 export function StockOverviewScreen() {
   const permissions = usePermissions();
-  const initialView = parseStockView(useSearchParams().get("view"));
-  const [search, setSearch] = useState("");
+  const params = useSearchParams();
+  const initialView = parseStockView(params.get("view"));
+  // ?q= comes from the Expiry dashboard's medicine links.
+  const [search, setSearch] = useState(() => params.get("q") ?? "");
   const q = searchTerm(useDebouncedValue(search));
   const [view, setView] = useState<StockView>(initialView);
   const [page, setPage] = useState(0);

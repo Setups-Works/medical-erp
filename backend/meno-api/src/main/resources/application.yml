@@ -57,6 +57,10 @@ meno:
     # Stock expiring within this many days is "near expiry" (CALCULATIONS.md section 18, default 90; a branch setting
     # inventory.near_expiry_days will replace this). To be confirmed by the BA.
     near-expiry-days: ${MENO_INVENTORY_NEAR_EXPIRY_DAYS:90}
+    # Windows (days left) of the Expiry dashboard, FEATURES.md INV-05 says 30 / 60 / 90; the API sends them to the UI.
+    expiry-windows-days: ${MENO_INVENTORY_EXPIRY_WINDOWS_DAYS:30,60,90}
+    # Most lines one stock adjustment may carry (builder's choice, to confirm).
+    adjustment-max-lines: ${MENO_INVENTORY_ADJUSTMENT_MAX_LINES:100}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}

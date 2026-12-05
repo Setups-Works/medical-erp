@@ -12,6 +12,8 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Record, approve, reject and cancel manual stock changes."
+  name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -53,6 +55,8 @@ tags:
 - description: The most discount each role may give. A role without a limit has no
     role-level cap.
   name: Role discount limits
+- description: Batches with stock that are expired or about to expire.
+  name: Expiry dashboard
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
 - description: Headline stock numbers for the inventory dashboard.
@@ -83,6 +87,8 @@ tags:
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
   name: Units
 - description: Brand names with the company that makes and the company that sells
@@ -754,6 +760,7 @@ paths:
           - APPROVE
           - DISCARD
           - REJECT
+          - CANCEL
           - MERGE
           - EXPORT
           - DELETE
@@ -792,6 +799,8 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - SUPPLIER_PRICE
+          - RACK
+          - STOCK_ADJUSTMENT
       - in: query
         name: entityId
         required: false
@@ -1609,7 +1618,7 @@ paths:
       description: "A different person than its creator, with catalog.bulk.approve.\
         \ The live count is checked again, then the medicines are changed in one transaction.\
         \ If-Match: the job's version."
-      operationId: approve_1
+      operationId: approve_2
       parameters:
       - in: path
         name: id
@@ -1673,7 +1682,7 @@ paths:
     post:
       description: Same rules as approve. Nothing is changed. The reason (up to 200
         characters) is optional.
-      operationId: reject
+      operationId: reject_1
       parameters:
       - in: path
         name: id
@@ -2555,7 +2564,7 @@ paths:
       description: "If-Match: the job's version. Runs in the background in one transaction;\
         \ poll GET /{id} until COMPLETED. Approving a job that is already COMMITTING\
         \ or COMPLETED returns it again and creates nothing twice."
-      operationId: approve
+      operationId: approve_1
       parameters:
       - in: path
         name: id
@@ -4442,6 +4451,177 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/racks:
+    get:
+      description: branchId limits to one branch; q finds codes and names containing
+        it (those starting with it first); active = true / false filters. Assigning
+        medicines to racks is NOT built yet (it needs the per-branch medicine settings).
+      operationId: listRacks
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPage"
+          description: One page of racks
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPage"
+          description: CATALOG_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Racks by code or name (page envelope)
+      tags:
+      - Racks
+    post:
+      description: The code is stored upper-case and must be free in that branch whatever
+        the case.
+      operationId: createRack
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewRackRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: CATALOG_BRANCH_NOT_FOUND (also another tenant's branch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: CATALOG_RACK_CODE_TAKEN
+      summary: Add a rack to a branch
+      tags:
+      - Racks
+  /api/v1/racks/{id}:
+    put:
+      description: "If-Match: its version. The branch cannot change. Saving without\
+        \ changes keeps the version. Never deleted: make it inactive."
+      operationId: updateRack
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RackUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: CATALOG_RACK_NOT_FOUND (also another tenant's rack)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: "CATALOG_RACK_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a rack (whole set of values)
+      tags:
+      - Racks
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -4959,6 +5139,561 @@ paths:
       summary: Stock per medicine (page envelope with totals)
       tags:
       - Stock
+  /api/v1/stock-adjustment-reasons:
+    get:
+      description: "The active reasons in display order (seeded: DAMAGE, THEFT, SAMPLE,\
+        \ CORRECTION); the UI shows this list and never hard-codes it. direction is\
+        \ ANY, DECREASE or INCREASE: a line under a DECREASE reason must remove stock,\
+        \ under INCREASE add it (builder's rule). Needs inventory.adjustment.view\
+        \ OR inventory.adjustment.create."
+      operationId: listReasons
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasonPage"
+          description: The reasons
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasonPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Reasons for a stock adjustment
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments:
+    get:
+      description: "Newest first. status is PENDING_APPROVAL, APPROVED, REJECTED or\
+        \ CANCELLED; q searches the number and the note (2+ characters); from / to\
+        \ (yyyy-MM-dd, inclusive, Asia/Kolkata days) filter on the day it was written."
+      operationId: listAdjustments
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: One page of adjustments
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, INVENTORY_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock adjustments (page envelope)
+      tags:
+      - Stock adjustments
+    post:
+      description: "Idempotency-Key (8-64 of letters, digits . _ : -) makes a retry\
+        \ return the original document (status 201 with Idempotent-Replayed: true);\
+        \ the same key with different content is 409 INVENTORY_IDEMPOTENCY_KEY_REUSED.\
+        \ qtyChange is signed decimal text: negative takes stock out, positive puts\
+        \ it in. One branch per adjustment (the branch of its batches), one line per\
+        \ batch, at most meno.inventory.adjustment-max-lines lines (default 100).\
+        \ The document number comes from the branch's ADJ number series for the current\
+        \ financial year. RULES (builder's, Prakalya to confirm): a line must fit\
+        \ the reason's direction; stock is added only to an ACTIVE batch that has\
+        \ not expired; a decrease cannot take a batch below zero."
+      operationId: createAdjustment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewAdjustmentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Recorded as PENDING_APPROVAL; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "INVENTORY_NEGATIVE_NOT_ALLOWED, INVENTORY_IDEMPOTENCY_KEY_REUSED,\
+            \ INVENTORY_FINANCIAL_YEAR_NOT_OPEN, TENANCY_NUMBER_SERIES_MISSING / _INACTIVE\
+            \ / _EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "INVENTORY_ADJUSTMENT_REASON_UNKNOWN, INVENTORY_ADJUSTMENT_MIXED_BRANCHES,\
+            \ INVENTORY_ADJUSTMENT_DUPLICATE_BATCH, INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH,\
+            \ INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED"
+      summary: Record a stock adjustment (waits for approval; stock does not change
+        yet)
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}:
+    get:
+      description: "ETag = its version (send it back in If-Match to approve, reject\
+        \ or cancel). qtyBefore / qtyAfter on a line are set once it is approved."
+      operationId: getAdjustment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: The adjustment
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+      summary: One stock adjustment with its lines
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}/approve:
+    post:
+      description: "Needs inventory.adjustment.approve and must be a DIFFERENT person\
+        \ from the one who wrote it (403 INVENTORY_ADJUSTMENT_SELF_APPROVAL). If-Match:\
+        \ its version. In one transaction every line becomes an ADJUSTMENT movement\
+        \ and moves the batch balance; if a decrease no longer fits (stock changed\
+        \ since) nothing changes and the answer is 409 INVENTORY_NEGATIVE_NOT_ALLOWED.\
+        \ The body is optional: decisionNote (3-200 characters)."
+      operationId: approve
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentApproval"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Approved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_PERMISSION_DENIED, INVENTORY_ADJUSTMENT_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING,\
+            \ INVENTORY_NEGATIVE_NOT_ALLOWED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED (the batch expired
+            or was blocked since)
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Approve a pending adjustment (moves the stock)
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}/cancel:
+    post:
+      description: "Needs inventory.adjustment.create and only the person who wrote\
+        \ it may cancel. If-Match: its version."
+      operationId: cancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Cancelled; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_PERMISSION_DENIED, INVENTORY_ADJUSTMENT_CREATOR_ONLY"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel your own pending adjustment (stock does not change)
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}/reject:
+    post:
+      description: "Needs inventory.adjustment.approve and must be a DIFFERENT person\
+        \ from the one who wrote it. If-Match: its version. decisionNote (3-200 characters)\
+        \ is required."
+      operationId: reject
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentRejection"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Rejected; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_PERMISSION_DENIED, INVENTORY_ADJUSTMENT_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reject a pending adjustment (stock does not change)
+      tags:
+      - Stock adjustments
+  /api/v1/stock/batches:
+    get:
+      description: "Every batch of the tenant, with or without stock, by medicine\
+        \ name then expiry. q searches medicine name, code and batch number (2+ characters);\
+        \ branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create.\
+        \ qty is decimal text with 4 decimals."
+      operationId: pickBatches
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: One page of batches
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batches to pick from when writing a stock adjustment (page envelope)
+      tags:
+      - Stock
+  /api/v1/stock/expiry:
+    get:
+      description: "window is one of the configured windows (meno.inventory.expiry-windows-days,\
+        \ default 30, 60, 90; sent back in 'windows' so the UI never hard-codes them)\
+        \ or EXPIRED; default is the smallest window. A window of N days lists batches\
+        \ with stock and 0 to N days left, so it is CUMULATIVE (60 includes the 30\
+        \ batches). EXPIRED lists batches with stock whose expiry date is before today\
+        \ (Asia/Kolkata calendar day). Earliest expiry first. q searches medicine\
+        \ name, code and batch number (2+ characters); branchId limits to one branch.\
+        \ summary has one entry per window and EXPIRED (batch count, quantity, value)\
+        \ for the same branch and search filters. Quantities and money are decimal\
+        \ text with 4 decimals; value = qty x landed cost (else purchase rate), null\
+        \ when neither is known (unconfirmed valuation rule). actions lists RETURN_TO_SUPPLIER,\
+        \ DISCOUNT and TRANSFER, all available=false with the reason: the modules\
+        \ they need are not built. These rules are the builder's, Prakalya to confirm."
+      operationId: listExpiry
+      parameters:
+      - in: query
+        name: window
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: "One page of batches, the windows, the summary and the actions"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: "INVENTORY_EXPIRY_WINDOW_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batches expiring soon or already expired (page envelope with a tab
+        summary)
+      tags:
+      - Expiry dashboard
   /api/v1/stock/items/{itemId}/batches:
     get:
       description: "Batches with stock, earliest expiry first. includeEmpty=true also\
@@ -5950,6 +6685,128 @@ components:
           type: string
         pin:
           type: string
+    AdjustmentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdjustmentSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AdjustmentSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int64
+        note:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    AdjustmentView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          format: uuid
+        decidedByName:
+          type: string
+        decisionNote:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineView"
+        note:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     AgreedRateRequest:
       type: object
       properties:
@@ -6849,6 +7706,97 @@ components:
         unclassifiedItemCount:
           type: integer
           format: int64
+    ExpiryAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+        reason:
+          type: string
+    ExpiryBatch:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        landedCost:
+          type: string
+        mrp:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
+    ExpiryPage:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpiryAction"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpiryBatch"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpirySummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        window:
+          type: string
+        windows:
+          type: array
+          items:
+            type: integer
+            format: int32
+    ExpirySummary:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        value:
+          type: string
+        window:
+          type: string
     FilterRequest:
       type: object
       properties:
@@ -7660,6 +8608,38 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LineView:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qtyAfter:
+          type: string
+        qtyBefore:
+          type: string
+        qtyChange:
+          type: string
     LoginRequest:
       type: object
       properties:
@@ -7820,6 +8800,27 @@ components:
         mergedId:
           type: string
           format: uuid
+    NewAdjustmentRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewStockAdjustmentLine"
+          minItems: 1
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        reasonCode:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9_]{1,20}"
+      required:
+      - lines
+      - note
+      - reasonCode
     NewBrandRequest:
       type: object
       properties:
@@ -7916,6 +8917,30 @@ components:
       - fyId
       - padding
       - prefix
+    NewRackRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,20}\\s*"
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - branchId
+      - code
+      - name
     NewRoleRequest:
       type: object
       properties:
@@ -7945,6 +8970,18 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - name
+    NewStockAdjustmentLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qtyChange:
+          type: string
+          pattern: "-?[0-9]{1,14}(\\.[0-9]{1,4})?"
+      required:
+      - batchId
+      - qtyChange
     NewTaxRateRequest:
       type: object
       properties:
@@ -8144,6 +9181,63 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PermissionEntry"
+    PickableBatch:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        mrp:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+    PickableBatchPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PickableBatch"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     PincodeInfo:
       type: object
       properties:
@@ -8350,6 +9444,73 @@ components:
           type: string
         value:
           type: string
+    Rack:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        note:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    RackPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rack"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RackUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,20}\\s*"
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - code
+      - name
     Readiness:
       type: object
       properties:
@@ -8370,6 +9531,37 @@ components:
           type: boolean
         ready:
           type: boolean
+    ReasonPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReasonView:
+      type: object
+      properties:
+        code:
+          type: string
+        direction:
+          type: string
+        label:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
     ReferenceDataset:
       type: object
       properties:
@@ -8968,6 +10160,24 @@ components:
           type: string
         status:
           type: string
+    StockAdjustmentApproval:
+      type: object
+      properties:
+        decisionNote:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+    StockAdjustmentRejection:
+      type: object
+      properties:
+        decisionNote:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - decisionNote
     StockBatch:
       type: object
       properties:

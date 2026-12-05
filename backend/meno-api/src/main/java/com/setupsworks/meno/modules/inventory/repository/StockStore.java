@@ -42,6 +42,11 @@ public class StockStore {
             BigDecimal qty, String status) {
     }
 
+    /** A batch for the adjustment form's picker: any batch, with or without stock. */
+    public record PickRow(UUID batchId, UUID itemId, String itemCode, String itemName, String batchNo, UUID branchId,
+            String branchName, LocalDate expiryDate, BigDecimal mrp, BigDecimal qty, String status) {
+    }
+
     public record MovementRow(UUID id, Instant occurredAt, String movementType, BigDecimal qtyChange, UUID batchId,
             String batchNo, UUID branchId, String sourceType, UUID sourceId) {
     }
@@ -50,9 +55,9 @@ public class StockStore {
     public record Figures(BigDecimal stockValue, long nearExpiryBatches, long expiredBatches) {
     }
 
-    private static final String VALUE = "round(coalesce(s.qty, 0) * coalesce(b.landed_cost, b.purchase_rate, 0), 4)";
+    static final String VALUE = "round(coalesce(s.qty, 0) * coalesce(b.landed_cost, b.purchase_rate, 0), 4)";
 
-    private static final String BATCHES_WITH_STOCK = "coalesce(s.qty, 0) > 0";
+    static final String BATCHES_WITH_STOCK = "coalesce(s.qty, 0) > 0";
 
     private static final String EXPIRED = BATCHES_WITH_STOCK + " and b.expiry_date < :today";
 
@@ -137,6 +142,41 @@ public class StockStore {
                         rs.getObject("mfg_date", LocalDate.class), rs.getObject("expiry_date", LocalDate.class),
                         rs.getBigDecimal("mrp"), rs.getBigDecimal("ptr"), rs.getBigDecimal("purchase_rate"),
                         rs.getBigDecimal("landed_cost"), rs.getBigDecimal("qty"), rs.getString("status")));
+    }
+
+    private static final String PICK_FROM = """
+              from batch b
+              join item m on m.tenant_id = b.tenant_id and m.id = b.item_id
+              join branch br on br.tenant_id = b.tenant_id and br.id = b.branch_id
+              left join stock_balance s on s.tenant_id = b.tenant_id and s.batch_id = b.id
+             where b.tenant_id = :tenantId""";
+
+    private static String pickFilters(UUID branchId, String search) {
+        return (branchId == null ? "" : " and b.branch_id = :branchId")
+                + (search == null ? "" : " and (lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern "
+                        + "escape '\\' or lower(b.batch_no) like :pattern escape '\\')");
+    }
+
+    public long countPickable(UUID tenantId, UUID branchId, String search) {
+        MapSqlParameterSource p = scope(tenantId, branchId, search, LocalDate.EPOCH, LocalDate.EPOCH);
+        Long n = jdbc.queryForObject("select count(*)" + PICK_FROM + pickFilters(branchId, search), p, Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** By medicine name, then earliest expiry; ties by id so pages never overlap. */
+    public List<PickRow> pickable(UUID tenantId, UUID branchId, String search, int offset, int limit) {
+        MapSqlParameterSource p = scope(tenantId, branchId, search, LocalDate.EPOCH, LocalDate.EPOCH)
+                .addValue("offset", offset).addValue("limit", limit);
+        return jdbc.query("""
+                select b.id, b.item_id, m.code, m.name, b.batch_no, b.branch_id, br.name as branch_name,
+                       b.expiry_date, b.mrp, coalesce(s.qty, 0) as qty, b.status"""
+                + PICK_FROM + pickFilters(branchId, search)
+                + " order by lower(m.name), b.expiry_date, lower(b.batch_no), b.id offset :offset limit :limit", p,
+                (rs, n) -> new PickRow(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
+                        rs.getString("code"), rs.getString("name"), rs.getString("batch_no"),
+                        rs.getObject("branch_id", UUID.class), rs.getString("branch_name"),
+                        rs.getObject("expiry_date", LocalDate.class), rs.getBigDecimal("mrp"),
+                        rs.getBigDecimal("qty"), rs.getString("status")));
     }
 
     public long countMovements(UUID tenantId, UUID itemId, UUID branchId) {

@@ -89,6 +89,13 @@ export const keys = {
     stock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "stock", filter, page] as const,
     batches: (itemId: string) => ["inventory", "stock", "batches", itemId] as const,
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
+    expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
+    adjustments: ["inventory", "adjustments"] as const,
+    adjustmentList: (filter: Record<string, string | undefined>, page: number) => ["inventory", "adjustments", "list", filter, page] as const,
+    adjustment: (id: string) => ["inventory", "adjustments", "detail", id] as const,
+    adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
+    pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
+    racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya

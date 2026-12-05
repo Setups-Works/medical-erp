@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.inventory.domain.StockView;
 import com.setupsworks.meno.modules.inventory.service.StockService;
 import com.setupsworks.meno.modules.inventory.service.StockService.StockBatches;
+import com.setupsworks.meno.modules.inventory.service.StockService.PickableBatchPage;
 import com.setupsworks.meno.modules.inventory.service.StockService.StockMovementPage;
 import com.setupsworks.meno.modules.inventory.service.StockService.StockPage;
 
@@ -71,6 +72,21 @@ class StockController {
     StockBatches listBatches(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "false") boolean includeEmpty) {
         return service.batches(itemId, branchId, includeEmpty);
+    }
+
+    @Operation(summary = "Batches to pick from when writing a stock adjustment (page envelope)",
+            description = "Every batch of the tenant, with or without stock, by medicine name then expiry. q searches "
+                    + "medicine name, code and batch number (2+ characters); branchId limits to one branch. Needs "
+                    + "inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.")
+    @ApiResponse(responseCode = "200", description = "One page of batches")
+    @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @GetMapping("/batches")
+    PickableBatchPage pickBatches(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.pickBatches(q, branchId, page, size);
     }
 
     @Operation(summary = "Movement history of one medicine (page envelope)",

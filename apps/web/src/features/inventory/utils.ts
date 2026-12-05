@@ -179,3 +179,172 @@ function words(key: string | null | undefined, fallback: string): string {
   const w = (key ?? "").replaceAll("_", " ").toLowerCase().trim();
   return w ? w.charAt(0).toUpperCase() + w.slice(1) : fallback;
 }
+
+// ---------------------------------------------------------------- expiry dashboard (INV-05)
+
+export const EXPIRY_HREF = "/inventory/expiry/";
+export const EXPIRY_PERMISSION = "inventory.stock.view";
+export const EXPIRED_WINDOW = "EXPIRED";
+
+/** A tab's name from the API's window key: "30" -> "Next 30 days", "EXPIRED" -> "Expired". The numbers come from the API. */
+export function windowLabel(window: string | null | undefined): string {
+  if (window === EXPIRED_WINDOW) return "Expired";
+  return window && /^\d+$/.test(window) ? `Next ${window} days` : words(window, "Window");
+}
+
+/** The tab order: the API's windows as sent (ascending), then Expired. */
+export function windowKeys(windows: readonly number[] | null | undefined): string[] {
+  return [...(windows ?? []).map(String), EXPIRED_WINDOW];
+}
+
+/** A window is cumulative (60 includes the 30 batches); say so under the tabs for any window but Expired. */
+export function windowNote(window: string | null | undefined): string {
+  if (window === EXPIRED_WINDOW) return "Batches that still have stock but are past their expiry date.";
+  return `Batches with stock that expire within ${window ?? ""} days, the sooner windows included.`;
+}
+
+/** The count on a tab: "12" (never "0 batches" in a tab, just the number). */
+export const countText = (n: number | null | undefined) => formatCount(n ?? 0);
+
+/** "Expired" / "Expires today" / "Expires in 12 days" for a row's badge text; the colour comes from expiryBadge. */
+export function expiryStateWords(days: number | null | undefined): string {
+  if (days === null || days === undefined) return "No expiry";
+  if (days < 0) return "Expired";
+  if (days === 0) return "Expires today";
+  return `Expires in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Tone of a batch row by its days left: red once expired, amber when it is within the window. */
+export const expiryRowTone = (days: number | null | undefined): ExpiryTone =>
+  days === null || days === undefined ? null : days < 0 ? { label: "Expired", tint: "red" } : { label: expiryStateWords(days), tint: "amber" };
+
+const ACTION_LABELS: Record<string, string> = { RETURN_TO_SUPPLIER: "Return to supplier", DISCOUNT: "Discount", TRANSFER: "Transfer" };
+
+/** An action key in words; a key we don't know reads from the key. */
+export const actionLabel = (key: string | null | undefined) => ACTION_LABELS[key ?? ""] ?? words(key, "Action");
+
+/** A link to the Stock overview for a medicine: the overview's search takes the medicine's name. */
+export const stockSearchHref = (itemCode: string | null | undefined) => `${STOCK_HREF}?q=${encodeURIComponent(itemCode ?? "")}`;
+
+// ---------------------------------------------------------------- quantities (exact: scaled whole numbers, never JS floats)
+
+const QTY_SCALE = 4;
+
+/** A decimal text ("12.5", "-3", "10.0000") as a whole number of 1/10 000 units, or null when it isn't a plain decimal. */
+export function qtyUnits(text: string | null | undefined): bigint | null {
+  const m = /^(-?)(\d{1,14})(?:\.(\d{1,4}))?$/.exec((text ?? "").trim());
+  if (!m) return null;
+  const [, sign, whole = "0", frac = ""] = m;
+  const units = BigInt(whole + frac.padEnd(QTY_SCALE, "0"));
+  return sign ? -units : units;
+}
+
+/** True when a decrease (negative change) is bigger than what is on hand. A change that can't be read is not flagged here (the schema says so). */
+export function exceedsOnHand(change: string, onHand: string | null | undefined): boolean {
+  const c = qtyUnits(change);
+  const h = qtyUnits(onHand);
+  return c !== null && h !== null && c < 0n && -c > h;
+}
+
+/** Does the sign of the change fit the reason's direction (ANY / DECREASE / INCREASE)? Unreadable or zero changes pass (other rules catch them). */
+export function fitsDirection(direction: string | null | undefined, change: string): boolean {
+  const c = qtyUnits(change);
+  if (c === null || c === 0n) return true;
+  if (direction === "DECREASE") return c < 0n;
+  if (direction === "INCREASE") return c > 0n;
+  return true;
+}
+
+/** The hint under the quantity box for a reason's direction. */
+export function directionHint(direction: string | null | undefined): string {
+  if (direction === "DECREASE") return "This reason takes stock out: enter a negative number, like -3.";
+  if (direction === "INCREASE") return "This reason adds stock: enter a positive number, like 5.";
+  return "Enter a negative number to take stock out (-3) or a positive one to add stock (5).";
+}
+
+// ---------------------------------------------------------------- stock adjustments (INV-07)
+
+export const ADJUSTMENTS_HREF = "/inventory/adjustments/";
+export const NEW_ADJUSTMENT_HREF = "/inventory/adjustments/new/";
+export const ADJUSTMENT_VIEW = "inventory.adjustment.view";
+export const ADJUSTMENT_CREATE = "inventory.adjustment.create";
+export const ADJUSTMENT_APPROVE = "inventory.adjustment.approve";
+export const RULE_SOMEONE_ELSE = "Someone else must approve it. Stock changes only when they do.";
+
+export const ADJUSTMENT_STATUS_OPTIONS = [
+  { value: "ALL", label: "All" },
+  { value: "PENDING_APPROVAL", label: "Waiting for approval" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "CANCELLED", label: "Cancelled" },
+] as const;
+
+const STATUS: Record<string, { label: string; tint: Tint }> = {
+  PENDING_APPROVAL: { label: "Waiting for approval", tint: "amber" },
+  APPROVED: { label: "Approved", tint: "green" },
+  REJECTED: { label: "Rejected", tint: "red" },
+  CANCELLED: { label: "Cancelled", tint: "slate" },
+};
+
+/** A status in words and colour; an unknown one reads from its key. */
+export const adjustmentStatus = (status: string | null | undefined): { label: string; tint: Tint } => STATUS[status ?? ""] ?? { label: words(status, "Unknown"), tint: "slate" };
+
+/** One medicine batch as a picker row reads: "Paracetamol 500 mg Tablet · PCM-A1 · 120 on hand". */
+export const batchLine = (b: { itemName?: string; batchNo?: string; qty?: string }) => `${b.itemName ?? ""} · ${b.batchNo ?? ""} · ${formatQty(b.qty) || "0"} on hand`;
+
+/** Friendly words for the API's adjustment problems. Anything else shows the API's own sentence (problemMessage). */
+export function adjustmentProblem(code: string | undefined, detail: string | undefined): string | undefined {
+  switch (code) {
+    case "TENANCY_NUMBER_SERIES_MISSING":
+      return "No adjustment number series is set up for this branch. Ask the owner to add one in Number series.";
+    case "INVENTORY_ADJUSTMENT_SELF_APPROVAL":
+      return "You wrote this adjustment, so someone else has to decide it.";
+    case "INVENTORY_ADJUSTMENT_NOT_PENDING":
+      return "This adjustment was already decided or cancelled. Reload to see where it stands.";
+    case "INVENTORY_ADJUSTMENT_CREATOR_ONLY":
+      return "Only the person who wrote this adjustment can cancel it.";
+    case "INVENTORY_FINANCIAL_YEAR_NOT_OPEN":
+      return "No financial year is open for this branch today. Ask the owner to open one.";
+    case "INVENTORY_ADJUSTMENT_MIXED_BRANCHES":
+      return "One adjustment can cover only one branch. Remove the batches of the other branch.";
+    case "INVENTORY_ADJUSTMENT_DUPLICATE_BATCH":
+      return "Each batch can appear once. Combine the changes into one line.";
+    case "INVENTORY_NEGATIVE_NOT_ALLOWED":
+    case "INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED":
+    case "INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH":
+    case "INVENTORY_ADJUSTMENT_REASON_UNKNOWN":
+      return detail?.trim() || undefined; // these name the batch or the reason in the API's own sentence
+    default:
+      return undefined;
+  }
+}
+
+// ---------------------------------------------------------------- racks (CAT-07)
+
+export const RACKS_HREF = "/inventory/racks/";
+export const RACK_VIEW = "catalog.rack.view";
+export const RACK_MANAGE = "catalog.rack.manage";
+export const RACK_NOT_BUILT = "Putting medicines on racks is not built yet. For now this list only records the places in each branch.";
+
+export type BranchChoice = { id: string; name: string };
+
+/** The branches a rack can go to: the branch list when the person may see it, plus any branch that already has racks, by name. */
+export function branchChoices(listed: readonly { id?: string; name?: string }[] | undefined, racks: readonly { branchId?: string; branchName?: string }[]): BranchChoice[] {
+  const byId = new Map<string, string>();
+  for (const b of listed ?? []) if (b.id) byId.set(b.id, b.name ?? "");
+  for (const r of racks) if (r.branchId && !byId.has(r.branchId)) byId.set(r.branchId, r.branchName ?? "");
+  return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export const emptyRackForm = { branchId: "", code: "", name: "", note: "", active: true };
+
+export const rackToForm = (r: { branchId?: string; code?: string; name?: string; note?: string; active?: boolean }) => ({
+  branchId: r.branchId ?? "",
+  code: r.code ?? "",
+  name: r.name ?? "",
+  note: r.note ?? "",
+  active: r.active ?? true,
+});
+
+/** The note is optional: an empty box is sent as no note. */
+export const noteOrUndefined = (note: string) => (note.trim() ? note.trim() : undefined);
