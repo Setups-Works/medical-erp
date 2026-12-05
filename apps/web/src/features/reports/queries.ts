@@ -23,3 +23,40 @@ export function useAuditEvents(filter: AuditFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- purchase history, all suppliers (reporting, RPT-03)
+
+export const PURCHASE_HISTORY_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type PurchaseHistoryFilter = { q?: string; status?: "POSTED" | "REVERSED"; from?: string; to?: string };
+
+/** One page of purchase invoices with the totals of the whole filtered set. The previous page stays while the next loads. */
+export function usePurchaseHistory(filter: PurchaseHistoryFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports.purchaseInvoices(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of what was bought, medicine by medicine (posted invoices only). */
+export function usePurchaseHistoryItems(filter: Pick<PurchaseHistoryFilter, "from" | "to">, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.purchaseItems(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/items", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of what was bought, supplier by supplier (posted invoices only). */
+export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, "from" | "to">, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.purchaseSuppliers(filter, page),
+    queryFn: () => api.get("/api/v1/reports/purchase/suppliers", { query: { ...filter, page, size: PURCHASE_HISTORY_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}

@@ -57,3 +57,62 @@ export type HsnRateValues = z.output<typeof hsnRateForm>;
 /** The only change a saved rate or HSN rate allows: its end date. The page checks it against the row's own start. */
 export const endDateForm = z.object({ validTo: isoDate });
 export type EndDateForm = z.input<typeof endDateForm>;
+
+// ---------------------------------------------------------------- GST rate changes (GST-15)
+
+/** Same limits and messages as RateChangeController / RateChangeRules in meno-api (V202612051000). */
+export const RATE_CHANGE_MAX_HSNS = 200;
+export const RATE_CHANGE_NOTES_MAX = 200;
+const HSN_COUNT_MESSAGE = "Choose 1 to 200 HSN codes.";
+
+/** HSN codes typed or pasted as one text: commas, spaces or new lines between them. */
+export function parseHsnList(text: string): string[] {
+  return text.split(/[\s,;]+/).map((v) => v.trim()).filter(Boolean);
+}
+
+/**
+ * A bulk rate change: the HSN codes, the new rate (one of the business's own), the first day it applies and notes.
+ * The change date must be today or later (builder's rule, R-50 not confirmed); the API checks it against the
+ * business's day, and whether each HSN can take the change.
+ */
+export const rateChangeForm = z
+  .object({
+    hsnText: z.string(),
+    taxRateId: z.string().min(1, "Choose the new tax rate."),
+    effectiveFrom: isoDate,
+    notes: z.string().trim().max(RATE_CHANGE_NOTES_MAX, "Keep notes to 200 characters."),
+  })
+  .superRefine((v, ctx) => {
+    const hsns = parseHsnList(v.hsnText);
+    if (hsns.length < 1 || hsns.length > RATE_CHANGE_MAX_HSNS) {
+      ctx.addIssue({ code: "custom", path: ["hsnText"], message: HSN_COUNT_MESSAGE });
+      return;
+    }
+    const bad = hsns.find((h) => !HSN_PATTERN.test(h));
+    if (bad) {
+      ctx.addIssue({ code: "custom", path: ["hsnText"], message: `${bad}: ${HSN_MESSAGE}` });
+      return;
+    }
+    const seen = new Set<string>();
+    const dup = hsns.find((h) => (seen.has(h) ? true : (seen.add(h), false)));
+    if (dup) ctx.addIssue({ code: "custom", path: ["hsnText"], message: `HSN ${dup} is in the list twice. Keep it once.` });
+  })
+  .transform((v) => ({ hsns: parseHsnList(v.hsnText), taxRateId: v.taxRateId, effectiveFrom: v.effectiveFrom, notes: v.notes }));
+export type RateChangeForm = z.input<typeof rateChangeForm>;
+export type RateChangeValues = z.output<typeof rateChangeForm>;
+
+// ---------------------------------------------------------------- invoice validation (/gst/validation, GST-11)
+
+/** Longest range one check covers; the API refuses more (TAX_VALIDATION_RANGE_INVALID). A technical bound, not a tax rule. */
+export const VALIDATION_MAX_DAYS = 366;
+
+const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+
+/** The dates the invoice check covers: both required, To on or after From, at most {@link VALIDATION_MAX_DAYS} days. */
+export const validationRangeForm = z
+  .object({ from: isoDate, to: isoDate })
+  .superRefine((v, ctx) => {
+    if (v.to < v.from) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["to"], message: "To must be on or after From." });
+    else if (dayNumber(v.to) - dayNumber(v.from) >= VALIDATION_MAX_DAYS) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["to"], message: `Choose at most ${VALIDATION_MAX_DAYS} days.` });
+  });
+export type ValidationRangeForm = z.input<typeof validationRangeForm>;

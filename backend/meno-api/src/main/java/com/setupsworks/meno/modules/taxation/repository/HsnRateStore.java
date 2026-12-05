@@ -115,4 +115,13 @@ public class HsnRateStore {
                         .addValue("to", to == null ? null : Date.valueOf(to)).addValue("now", Timestamp.from(now))
                         .addValue("userId", userId));
     }
+
+    /** Every mapping row (any period) of these HSN codes, with its rate and cess (GST-11 invoice checks). */
+    public List<Row> forHsns(UUID tenantId, List<String> hsns) {
+        if (hsns.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(SELECT + " and h.hsn = any (string_to_array(:hsns, ','))",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("hsns", String.join(",", hsns)), ROW);
+    }
 }

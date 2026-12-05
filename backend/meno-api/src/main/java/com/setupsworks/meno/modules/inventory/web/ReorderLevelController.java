@@ -115,7 +115,7 @@ class ReorderLevelController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Limits follow item_branch_setting (V202612032300); the cross-field rules are checked in the service. */
+    /** Limits follow item_branch_setting (V202612051400); the cross-field rules are checked in the service. */
     @Schema(name = "ReorderLevelRequest")
     record ReorderLevelRequest(
             @NotNull UUID branchId,

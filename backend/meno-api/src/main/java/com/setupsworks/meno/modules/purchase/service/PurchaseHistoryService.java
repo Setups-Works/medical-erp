@@ -50,4 +50,46 @@ class PurchaseHistoryService implements PurchaseHistory {
     public long countItems(UUID tenantId, UUID supplierId, LocalDate from, LocalDate to) {
         return queries.countItems(tenantId, supplierId, from, to);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Totals registerTotals(UUID tenantId, RegisterFilter filter) {
+        return queries.registerTotals(tenantId, filter);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long registerCount(UUID tenantId, RegisterFilter filter) {
+        return queries.registerCount(tenantId, filter);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RegisterRow> register(UUID tenantId, RegisterFilter filter, int offset, int limit) {
+        return queries.register(tenantId, filter, offset, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ItemTotalRow> itemTotals(UUID tenantId, RegisterFilter filter, int offset, int limit) {
+        return queries.itemTotals(tenantId, filter, offset, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long itemTotalsCount(UUID tenantId, RegisterFilter filter) {
+        return queries.itemTotalsCount(tenantId, filter);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SupplierTotalRow> supplierTotals(UUID tenantId, RegisterFilter filter, int offset, int limit) {
+        return queries.supplierTotals(tenantId, filter, offset, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long supplierTotalsCount(UUID tenantId, RegisterFilter filter) {
+        return queries.supplierTotalsCount(tenantId, filter);
+    }
 }

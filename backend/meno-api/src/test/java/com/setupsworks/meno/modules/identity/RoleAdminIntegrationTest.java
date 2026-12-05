@@ -78,12 +78,11 @@ class RoleAdminIntegrationTest {
                 .andExpect(jsonPath("$[0].code").value("OWNER"))
                 .andExpect(jsonPath("$[0].locked").value(true))
                 .andExpect(jsonPath("$[0].activeUsers").value(1))
-                // Branch manager defaults: identity.user.view (V202611271500), catalog.item.view (V202611301000) and
+                // Branch manager defaults (12), purchase.invoice.view (V202612031700): purchase.order.view / .manage (V202612031600), party.* and reporting.purchase.view,
+                // identity.user.view (V202611271500), catalog.item.view (V202611301000) and
                 // catalog.item.manage (V202611301200), tenancy.settings.view (V202612021200) and
-                // inventory.dashboard.view (V202612021400), reporting.purchase.view and purchase.dashboard.view (V202612031500), inventory.stock.view (V202612031900),
-                // catalog.rack.view, inventory.adjustment.view / create / approve (V202612032200), inventory.lowstock.view and
-                // inventory.reconciliation.view (V202612032500).
-                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(16))
+                // catalog.rack.view and inventory.adjustment.view / create / approve (stock adjustments), inventory.dashboard.view (V202612021400), reporting.purchase.view, purchase.dashboard.view (V202612031500), purchase.order.view / .manage (V202612031600), purchase.grn.view / .manage (V202612031800), inventory.stock.view (V202612031900), inventory.lowstock.view and inventory.reconciliation.view (V202612051600).
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(21))
                 .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].custom").value(false));
 
         call(get("/api/v1/admin/permissions"), bearer, null)
@@ -101,8 +100,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(jsonPath("$.custom").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
                         "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve",
-                        "inventory.adjustment.create", "inventory.adjustment.view",
-                        "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view")))
+                        "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.grn.manage", "purchase.grn.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view")))
                 .andExpect(jsonPath("$.permissionsVersion").value(1))
                 .andReturn().getResponse().getContentAsString();
         String code = JsonPath.read(json, "$.code");
@@ -152,8 +150,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(jsonPath("$.customised").value(false))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
                         "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve",
-                        "inventory.adjustment.create", "inventory.adjustment.view",
-                        "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "reporting.purchase.view", "tenancy.settings.view")));
+                        "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.grn.manage", "purchase.grn.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view")));
         call(get("/api/v1/admin/users"), bm, null).andExpect(status().isOk());
         call(post("/api/v1/admin/roles/" + code + "/reset"), bearer, null)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDENTITY_ROLE_NOT_EDITABLE"));

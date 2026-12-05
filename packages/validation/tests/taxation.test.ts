@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endDateForm, hsnRateForm, taxRateForm } from "../src/taxation";
+import { endDateForm, hsnRateForm, parseHsnList, rateChangeForm, taxRateForm } from "../src/taxation";
 
 // Placeholder numbers only: these tests check the shape rules, not any statutory rate.
 const rate = { rate: "7.5", cess: "", validFrom: "2026-01-01" };
@@ -71,5 +71,26 @@ describe("endDateForm", () => {
     expect(endDateForm.safeParse({ validTo: "2026-12-31" }).success).toBe(true);
     expect(endDateForm.safeParse({ validTo: "" }).error?.issues[0]?.message).toBe("Pick a date.");
     expect(endDateForm.safeParse({}).success).toBe(false);
+  });
+});
+
+describe("rateChangeForm (GST-15)", () => {
+  const base = { hsnText: "3004, 300490\n3003", taxRateId: "r1", effectiveFrom: "2026-12-20", notes: "  As notified " };
+
+  it("reads a pasted list of HSN codes", () => {
+    expect(parseHsnList(" 3004,300490 ;\n 3003  ")).toEqual(["3004", "300490", "3003"]);
+    const v = rateChangeForm.parse(base);
+    expect(v).toEqual({ hsns: ["3004", "300490", "3003"], taxRateId: "r1", effectiveFrom: "2026-12-20", notes: "As notified" });
+  });
+
+  it("refuses an empty, bad, duplicated or too long list, and a missing rate or date", () => {
+    const issue = (over: Partial<typeof base>) => rateChangeForm.safeParse({ ...base, ...over }).error?.issues[0]?.message;
+    expect(issue({ hsnText: "  " })).toBe("Choose 1 to 200 HSN codes.");
+    expect(issue({ hsnText: "3004 300" })).toBe("300: Enter a 4, 6 or 8 digit HSN code.");
+    expect(issue({ hsnText: "3004 3003 3004" })).toBe("HSN 3004 is in the list twice. Keep it once.");
+    expect(issue({ hsnText: Array.from({ length: 201 }, (_, i) => String(10000000 + i)).join(" ") })).toBe("Choose 1 to 200 HSN codes.");
+    expect(issue({ taxRateId: "" })).toBe("Choose the new tax rate.");
+    expect(issue({ effectiveFrom: "" })).toBe("Pick a date.");
+    expect(issue({ notes: "x".repeat(201) })).toBe("Keep notes to 200 characters.");
   });
 });

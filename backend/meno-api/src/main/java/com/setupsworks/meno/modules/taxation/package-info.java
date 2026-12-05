@@ -1,6 +1,7 @@
 /**
- * GST configuration today: the tenant's tax rates and HSN rates (GST-09). Calculation, e-invoice and GSTR exports come later.
- * Depends on tenancy (registrations list) and audit (every write is recorded).
+ * GST configuration today: the tenant's tax rates and HSN rates (GST-09) and invoice validation (GST-11). Calculation,
+ * e-invoice and GSTR exports come later. Depends on tenancy (registrations list), audit (every write is recorded) and,
+ * read-only for the invoice checks, purchase (invoice facts), catalog (medicine HSN) and party (GSTINs).
  */
-@org.springframework.modulith.ApplicationModule(id = "taxation", allowedDependencies = { "audit::api", "tenancy::api" })
+@org.springframework.modulith.ApplicationModule(id = "taxation", allowedDependencies = { "audit::api", "catalog::api", "party::api", "purchase::api", "tenancy::api" })
 package com.setupsworks.meno.modules.taxation;

@@ -98,7 +98,7 @@ class RackController {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(rack.version())).body(rack);
     }
 
-    /** Limits follow rack (V202612032000): code 1-20, name 1-80, note up to 200, no control characters. */
+    /** Limits follow rack (V202612051100): code 1-20, name 1-80, note up to 200, no control characters. */
     record NewRackRequest(
             @NotNull UUID branchId,
             @NotBlank @Pattern(regexp = CODE, message = CODE_MESSAGE) String code,

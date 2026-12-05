@@ -9,10 +9,10 @@ import { MOVEMENT_PAGE_SIZE, useStockBatches, useStockMovements } from "../queri
 import { batchStatusLabel, batchValueText, daysToExpiryText, expiryBadge, formatQty, isStockOut, movementLabel, signedQty, sourceLabel } from "../utils";
 
 /**
- * The drawer of one medicine on the Stock overview: its batches (with expiry state in words, value or "No cost recorded")
+ * The drawer of one medicine on the Stock overview and Batch stock: its batches (with expiry state in words, value or "No cost recorded")
  * and its movement history, newest first, paged. Both load only while the drawer is open. Esc and the x close it.
  */
-export function StockItemSheet({ item, onClose }: { item: StockLine | null; onClose: () => void }) {
+export function StockItemSheet({ item, onClose }: { item: Pick<StockLine, "itemId" | "itemName" | "itemCode"> | null; onClose: () => void }) {
   return (
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()} title={item?.itemName ?? "Medicine"} description={item?.itemCode}>
       {item && <SheetBody itemId={item.itemId ?? ""} />}

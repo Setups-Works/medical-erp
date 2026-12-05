@@ -211,6 +211,85 @@ class StockIntegrationTest {
     }
 
     @Test
+    void batchStockListsEveryBatchEarliestExpiryFirstWithFiltersAndTotals() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "batchstock", "items-terms");
+        Stock s = stock(owner);
+        String url = BASE + "/batches";
+
+        // Every batch, also ZINC-1 with nothing on hand; earliest expiry first.
+        call(get(url), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(5))
+                .andExpect(jsonPath("$.totals.batchCount").value(5))
+                .andExpect(jsonPath("$.totals.totalValue").value("108.3333"))
+                .andExpect(jsonPath("$.totals.totalQty").value("19.0000"))
+                .andExpect(jsonPath("$.items[0].batchNo").value("AMX-EXP"))
+                .andExpect(jsonPath("$.items[0].id").value(s.amoxExpired().toString()))
+                .andExpect(jsonPath("$.items[0].itemId").value(s.amox().toString()))
+                .andExpect(jsonPath("$.items[0].itemName").value("Amoxicillin 250"))
+                .andExpect(jsonPath("$.items[0].itemCode").value("AMX250"))
+                .andExpect(jsonPath("$.items[0].branchId").value(s.shop().branch2().toString()))
+                .andExpect(jsonPath("$.items[0].branchName").value("Second shop"))
+                .andExpect(jsonPath("$.items[0].expiryState").value("EXPIRED"))
+                .andExpect(jsonPath("$.items[0].daysToExpiry").value(-5))
+                .andExpect(jsonPath("$.items[0].qty").value("2.0000"))
+                .andExpect(jsonPath("$.items[0].value").value("5.0000"))
+                .andExpect(jsonPath("$.items[1].batchNo").value("AMX-NEAR"))
+                .andExpect(jsonPath("$.items[1].expiryState").value("NEAR_EXPIRY"))
+                .andExpect(jsonPath("$.items[1].landedCost").doesNotExist())
+                .andExpect(jsonPath("$.items[1].value").value("20.0000"))
+                .andExpect(jsonPath("$.items[2].batchNo").value("ZINC-1"))
+                .andExpect(jsonPath("$.items[2].qty").value("0.0000"))
+                .andExpect(jsonPath("$.items[3].batchNo").value("AMX-FRESH"))
+                .andExpect(jsonPath("$.items[3].mfgDate").value(TODAY.minusDays(60).toString()))
+                .andExpect(jsonPath("$.items[3].mrp").value("20.0000"))
+                .andExpect(jsonPath("$.items[3].ptr").value("11.0000"))
+                .andExpect(jsonPath("$.items[3].landedCost").value("8.0000"))
+                .andExpect(jsonPath("$.items[3].purchaseRate").value("9.0000"))
+                .andExpect(jsonPath("$.items[3].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.items[4].batchNo").value("PARA-1"))
+                .andExpect(jsonPath("$.items[4].itemCode").doesNotExist());
+
+        call(get(url + "?view=IN_STOCK"), owner).andExpect(jsonPath("$.totalItems").value(4));
+        call(get(url + "?view=NEAR_EXPIRY"), owner).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].batchNo").value("AMX-NEAR"));
+        call(get(url + "?view=EXPIRED"), owner).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.totals.totalValue").value("5.0000"));
+        call(get(url + "?branchId=" + s.shop().branch2()), owner).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].batchNo").value("AMX-EXP"));
+        // Search by medicine name, code or batch no.
+        call(get(url + "?q=para"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(url + "?q=amx250"), owner).andExpect(jsonPath("$.totalItems").value(3));
+        call(get(url + "?q=zinc-1"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(url + "?q=%25%25"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(url + "?q=a"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVENTORY_SEARCH_TOO_SHORT"));
+        // Status filter: block one batch.
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update batch set status = 'BLOCKED' where id = ?", s.paraBatch()));
+        call(get(url + "?status=BLOCKED"), owner).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("BLOCKED"));
+        call(get(url + "?status=ACTIVE"), owner).andExpect(jsonPath("$.totalItems").value(4));
+        call(get(url + "?status=LOST"), owner).andExpect(status().isBadRequest());
+        // Paging: totals still cover the whole set.
+        call(get(url + "?size=2&page=1"), owner).andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].batchNo").value("ZINC-1"))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.totals.totalValue").value("108.3333"));
+        call(get(url + "?page=9"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        call(get(url + "?size=101"), owner).andExpect(status().isBadRequest());
+        call(get(url + "?view=BOGUS"), owner).andExpect(status().isBadRequest());
+        call(get(url + "?branchId=" + UUID.randomUUID()), owner).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INVENTORY_BRANCH_NOT_FOUND"));
+
+        // The branch filter source lists the tenant's branches by name.
+        call(get(BASE + "/branches"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Main shop"))
+                .andExpect(jsonPath("$[0].code").value("MAIN"))
+                .andExpect(jsonPath("$[1].id").value(s.shop().branch2().toString()));
+    }
+
+    @Test
     void movementsLatestFirstWithPaging() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "stockmoves", "items-terms");
         Stock s = stock(owner);
@@ -331,10 +410,12 @@ class StockIntegrationTest {
                     .andExpect(jsonPath("$.totalItems").value(3));
             mvc.perform(get(BASE + "/items/" + sa.amox() + "/batches").header("Authorization", bearer))
                     .andExpect(status().isOk());
+            mvc.perform(get(BASE + "/batches").header("Authorization", bearer)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalItems").value(5));
         }
         String billing = staffBearer(a, "BILLING_OPERATOR");
         for (String url : new String[] { BASE, BASE + "/items/" + sa.amox() + "/batches",
-                BASE + "/items/" + sa.amox() + "/movements" }) {
+                BASE + "/items/" + sa.amox() + "/movements", BASE + "/batches", BASE + "/branches" }) {
             mvc.perform(get(url).header("Authorization", billing)).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
             mvc.perform(get(url)).andExpect(status().isUnauthorized());
@@ -351,6 +432,15 @@ class StockIntegrationTest {
                 .andExpect(jsonPath("$.code").value("INVENTORY_BRANCH_NOT_FOUND"));
         call(get(BASE + "/items/" + sb.amox() + "/batches?branchId=" + sa.shop().branch()), b)
                 .andExpect(status().isNotFound());
+        // Batch stock and the branch list show B's own only; A's branch is not found.
+        call(get(BASE + "/batches"), b).andExpect(jsonPath("$.totalItems").value(5))
+                .andExpect(jsonPath("$.items[0].id").value(sb.amoxExpired().toString()));
+        call(get(BASE + "/batches?branchId=" + sa.shop().branch()), b).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INVENTORY_BRANCH_NOT_FOUND"));
+        call(get(BASE + "/batches?q=amx-fresh"), b).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(sb.amoxFresh().toString()));
+        call(get(BASE + "/branches"), b).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(sb.shop().branch().toString()));
         // Searching for A's medicine by name finds B's own only.
         call(get(BASE + "?q=paracetamol"), b).andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].itemId").value(sb.para().toString()));
