@@ -1253,6 +1253,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/jobs/{jobId}/failed-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an Excel (.xlsx) workbook containing only the failed rows from a validation job */
+        get: operations["downloadFailedRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/templates/{code}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an Excel (.xlsx) import template */
+        get: operations["downloadTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/templates/{code}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors */
+        post: operations["validateUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports": {
         parameters: {
             query?: never;
@@ -3560,6 +3628,17 @@ export interface components {
             nextStep?: string;
             steps?: components["schemas"]["StepStatus"][];
         };
+        ColumnView: {
+            defaultValue?: string;
+            hint?: string;
+            key?: string;
+            label?: string;
+            listCode?: string;
+            options?: components["schemas"]["LookupEntry"][];
+            required?: boolean;
+            tooltip?: string;
+            type?: string;
+        };
         CompanyRequest: {
             addressLine1: string;
             addressLine2?: string;
@@ -4488,6 +4567,10 @@ export interface components {
             identifier: string;
             password: string;
         };
+        LookupEntry: {
+            code?: string;
+            label?: string;
+        };
         LookupItem: {
             code?: string;
             label?: string;
@@ -5341,6 +5424,20 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number;
         };
+        RecentJobView: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            failedRows?: number;
+            fileName?: string;
+            /** Format: uuid */
+            jobId?: string;
+            templateCode?: string;
+            /** Format: int32 */
+            totalRows?: number;
+            /** Format: int32 */
+            validRows?: number;
+        };
         ReconciliationPage: {
             items?: components["schemas"]["DriftLine"][];
             /** Format: int32 */
@@ -5563,6 +5660,15 @@ export interface components {
         RoleView: {
             code?: string;
             label?: string;
+        };
+        RowError: {
+            code?: string;
+            columnKey?: string;
+            columnLabel?: string;
+            message?: string;
+            /** Format: int32 */
+            rowNumber?: number;
+            value?: string;
         };
         Salt: {
             active?: boolean;
@@ -6036,6 +6142,19 @@ export interface components {
             roles?: components["schemas"]["RoleOption"][];
             smsAvailable?: boolean;
         };
+        TemplateView: {
+            code?: string;
+            columns?: components["schemas"]["ColumnView"][];
+            description?: string;
+            fileName?: string;
+            name?: string;
+            phase?: string;
+            sheetName?: string;
+        };
+        TemplatesOverview: {
+            recentJobs?: components["schemas"]["RecentJobView"][];
+            templates?: components["schemas"]["TemplateView"][];
+        };
         TokenResponse: {
             accessToken?: string;
             /** Format: int64 */
@@ -6108,6 +6227,20 @@ export interface components {
             roles?: string[];
             /** Format: uuid */
             tenantId?: string;
+        };
+        ValidationResultView: {
+            errors?: components["schemas"]["RowError"][];
+            /** Format: int32 */
+            failedRows?: number;
+            failedRowsDownloadAvailable?: boolean;
+            fileName?: string;
+            /** Format: uuid */
+            jobId?: string;
+            templateCode?: string;
+            /** Format: int32 */
+            totalRows?: number;
+            /** Format: int32 */
+            validRows?: number;
         };
         ValuationLine: {
             /** Format: int64 */
@@ -6874,7 +7007,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -9434,6 +9567,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HsnRate"];
+                };
+            };
+        };
+    };
+    downloadFailedRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel .xlsx workbook of failed rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description TENANCY_IMPORT_JOB_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description TENANCY_IMPORT_NO_FAILED_ROWS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    downloadTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excel .xlsx template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description TENANCY_IMPORT_TEMPLATE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    validateUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Row-level validation report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationResultView"];
+                };
+            };
+            /** @description TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description TENANCY_IMPORT_TEMPLATE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Templates and recent validation jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatesOverview"];
                 };
             };
         };

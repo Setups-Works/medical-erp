@@ -135,6 +135,8 @@ tags:
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
+- description: Download smart Excel templates, dry-run validate uploads, and export failed rows.
+  name: Import templates
 paths:
   /api/v1/admin/permissions:
     get:
@@ -841,6 +843,7 @@ paths:
           - STOCK_ADJUSTMENT
           - ITEM_BRANCH_SETTING
           - STOCK_RECONCILIATION
+          - IMPORT_TEMPLATE_JOB
       - in: query
         name: entityId
         required: false
@@ -3227,6 +3230,121 @@ paths:
       summary: Set the end date of an HSN rate
       tags:
       - HSN rates
+  /api/v1/imports/jobs/{jobId}/failed-rows:
+    get:
+      operationId: downloadFailedRows
+      parameters:
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx workbook of failed rows
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_JOB_NOT_FOUND
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_NO_FAILED_ROWS
+      summary: Download an Excel (.xlsx) workbook containing only the failed rows from a validation job
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/download:
+    get:
+      operationId: downloadTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx template
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Download an Excel (.xlsx) import template
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/validate:
+    post:
+      operationId: validateUpload
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: Row-level validation report
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors
+      tags:
+      - Import templates
+  /api/v1/imports/templates:
+    get:
+      operationId: listTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesOverview"
+          description: Templates and recent validation jobs
+      summary: "List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs"
+      tags:
+      - Import templates
   /api/v1/imports:
     get:
       operationId: listJobs
@@ -9617,6 +9735,29 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepStatus"
+    ColumnView:
+      type: object
+      properties:
+        defaultValue:
+          type: string
+        hint:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        listCode:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupEntry"
+        required:
+          type: boolean
+        tooltip:
+          type: string
+        type:
+          type: string
     CompanyRequest:
       type: object
       properties:
@@ -11530,6 +11671,13 @@ components:
       required:
       - identifier
       - password
+    LookupEntry:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LookupItem:
       type: object
       properties:
@@ -13195,6 +13343,28 @@ components:
         sortOrder:
           type: integer
           format: int32
+    RecentJobView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        failedRows:
+          type: integer
+          format: int32
+        fileName:
+          type: string
+        jobId:
+          type: string
+          format: uuid
+        templateCode:
+          type: string
+        totalRows:
+          type: integer
+          format: int32
+        validRows:
+          type: integer
+          format: int32
     ReconciliationPage:
       type: object
       properties:
@@ -13613,6 +13783,22 @@ components:
         code:
           type: string
         label:
+          type: string
+    RowError:
+      type: object
+      properties:
+        code:
+          type: string
+        columnKey:
+          type: string
+        columnLabel:
+          type: string
+        message:
+          type: string
+        rowNumber:
+          type: integer
+          format: int32
+        value:
           type: string
     Salt:
       type: object
@@ -14526,6 +14712,36 @@ components:
             $ref: "#/components/schemas/RoleOption"
         smsAvailable:
           type: boolean
+    TemplateView:
+      type: object
+      properties:
+        code:
+          type: string
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnView"
+        description:
+          type: string
+        fileName:
+          type: string
+        name:
+          type: string
+        phase:
+          type: string
+        sheetName:
+          type: string
+    TemplatesOverview:
+      type: object
+      properties:
+        recentJobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentJobView"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateView"
     TokenResponse:
       type: object
       properties:
@@ -14684,6 +14900,31 @@ components:
         tenantId:
           type: string
           format: uuid
+    ValidationResultView:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowError"
+        failedRows:
+          type: integer
+          format: int32
+        failedRowsDownloadAvailable:
+          type: boolean
+        fileName:
+          type: string
+        jobId:
+          type: string
+          format: uuid
+        templateCode:
+          type: string
+        totalRows:
+          type: integer
+          format: int32
+        validRows:
+          type: integer
+          format: int32
     ValuationLine:
       type: object
       properties:

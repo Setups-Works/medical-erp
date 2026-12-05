@@ -169,6 +169,7 @@ export const keys = {
   // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh
   imports: {
     all: ["imports"] as const,
+    templates: ["imports", "templates"] as const,
     types: ["imports", "types"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["imports", "list", filter, page] as const,
     job: (id: string) => ["imports", "job", id] as const,

@@ -4,6 +4,18 @@
  */
 type Licence = { number: string; validTo?: string };
 
+export type MockTemplateImportJob = {
+  jobId: string;
+  tenantId: string;
+  templateCode: string;
+  fileName: string;
+  totalRows: number;
+  validRows: number;
+  failedRows: number;
+  createdAt: string;
+  errors: { rowNumber: number; columnKey: string; columnLabel: string; value: string; code: string; message: string }[];
+};
+
 export type MockTenant = {
   id: string;
   name: string;
@@ -62,12 +74,13 @@ type State = {
   sessionUserId: string | null;
   idempotency: Record<string, string>;
   usedInvites: string[];
+  importJobs: MockTemplateImportJob[];
 };
 
 const KEY = "meno.mock-db.v1";
 
 function empty(): State {
-  return { users: [], tenants: {}, sessionUserId: null, idempotency: {}, usedInvites: [] };
+  return { users: [], tenants: {}, sessionUserId: null, idempotency: {}, usedInvites: [], importJobs: [] };
 }
 
 function load(): State {
