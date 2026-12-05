@@ -3323,6 +3323,75 @@ const schemeHandlers = [
   ),
 ];
 
+// ---- Invoice validation (GST-11): synthetic checked purchase invoices, dated today so the default range shows them.
+// Amounts and rates are placeholders; the issues are what InvoiceGstCheck would say about these numbers.
+type MockIssue = { code: string; severity: "ERROR" | "WARNING"; lineNo?: number; message: string };
+type MockInvoiceCheck = { id: string; docNo: string; status: string; supplierName: string; supplierGstin?: string; supplyType: string; taxable: string; cgst: string; sgst: string; igst: string; grand: string; tax: string; hsn?: string; rate: string; expected?: string; issues: MockIssue[] };
+const MOCK_INVOICE_CHECKS: MockInvoiceCheck[] = [
+  { id: "00000000-0000-4000-8000-000000000f01", docNo: "PI/26-27/000001", status: "POSTED", supplierName: "Sample Distributors", supplierGstin: "33AAAAA1111A1Z3", supplyType: "INTRA_STATE", taxable: "1000.0000", cgst: "11.2500", sgst: "11.2500", igst: "0.0000", grand: "1022.5000", tax: "22.5000",  hsn: "1234", rate: "2.25", expected: "2.25", issues: [] },
+  { id: "00000000-0000-4000-8000-000000000f02", docNo: "PI/26-27/000002", status: "DRAFT", supplierName: "Outstate Pharma", supplierGstin: "29BBBBB2222B1ZD", supplyType: "INTER_STATE", taxable: "1000.0000", cgst: "11.2500", sgst: "11.2500", igst: "0.0000", grand: "1022.5000", tax: "22.5000",  hsn: "1234", rate: "2.25", expected: "2.25", issues: [{ code: "WRONG_TAX_TYPE", severity: "ERROR", lineNo: 1, message: "Line 1 (Sample Syrup): the supplier is in another state, so the tax is IGST, not CGST + SGST." }] },
+  { id: "00000000-0000-4000-8000-000000000f03", docNo: "PI/26-27/000003", status: "DRAFT", supplierName: "Sample Distributors", supplierGstin: "33AAAAA1111A1Z3", supplyType: "INTRA_STATE", taxable: "500.0000", cgst: "5.6300", sgst: "5.6300", igst: "0.0000", grand: "511.2600", tax: "11.2600",  hsn: "1234", rate: "2.25", expected: "6.75", issues: [{ code: "RATE_MISMATCH", severity: "ERROR", lineNo: 1, message: "Line 1 (Sample Cream): charged 2.25% but HSN 1234 is 6.75% on this date." }, { code: "ROUND_OFF_LIMIT", severity: "ERROR", message: "Round-off 0.74 is more than 0.50." }] },
+  { id: "00000000-0000-4000-8000-000000000f04", docNo: "PI/26-27/000004", status: "POSTED", supplierName: "Local Wholesaler", supplyType: "INTRA_STATE", taxable: "200.0000", cgst: "2.2500", sgst: "2.2500", igst: "0.0000", grand: "204.5000", tax: "4.5000",  hsn: "1234", rate: "2.25", expected: "2.25", issues: [{ code: "UNREGISTERED_SUPPLIER_TAX", severity: "WARNING", message: "The supplier has no GSTIN but GST is charged. Add the GSTIN or check the bill." }] },
+];
+const errorsOf = (c: MockInvoiceCheck) => c.issues.filter((i) => i.severity === "ERROR").length;
+const warningsOf = (c: MockInvoiceCheck) => c.issues.filter((i) => i.severity === "WARNING").length;
+const outcomeOf = (c: MockInvoiceCheck) => (errorsOf(c) > 0 ? "ERRORS" : warningsOf(c) > 0 ? "WARNINGS" : "CLEAN");
+const invoiceCheckView = (c: MockInvoiceCheck, day: string) => ({
+  id: c.id, docNo: c.docNo, docDate: day, supplierInvoiceNo: `S-${c.docNo.slice(-3)}`, supplierInvoiceDate: day, status: c.status, branchName: "Head office",
+  supplierId: newId(), supplierName: c.supplierName, supplierGstin: c.supplierGstin, supplyType: c.supplyType, lineCount: 1, taxableTotal: c.taxable,
+  taxTotal: c.tax, grandTotal: c.grand, errorCount: errorsOf(c), warningCount: warningsOf(c), issues: c.issues,
+});
+const validationHandlers = [
+  http.get(
+    `${API}/gst/validation/invoices`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from") ?? "";
+      const to = p.get("to") ?? "";
+      if (!from || !to) return invalid("COMMON_VALIDATION_FAILED", "Pick the dates.");
+      if (to < from) return fieldProblem(400, "TAX_VALIDATION_RANGE_INVALID", "The end date can't be before the start date.", "to");
+      if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return fieldProblem(400, "TAX_VALIDATION_RANGE_INVALID", "Choose at most 366 days.", "to");
+      const status = p.get("status")?.toUpperCase();
+      if (status && !["DRAFT", "POSTED", "REVERSED"].includes(status)) return fieldProblem(400, "TAX_VALIDATION_STATUS_INVALID", "Choose draft, posted or reversed.", "status");
+      const outcome = p.get("outcome")?.toUpperCase();
+      if (outcome && !["ERRORS", "WARNINGS", "CLEAN"].includes(outcome)) return fieldProblem(400, "TAX_VALIDATION_OUTCOME_INVALID", "Choose errors, warnings or clean.", "outcome");
+      const day = localToday();
+      const inRange = day >= from && day <= to ? MOCK_INVOICE_CHECKS.filter((c) => (status ? c.status === status : c.status !== "REVERSED")) : [];
+      const shown = inRange.filter((c) => !outcome || outcomeOf(c) === outcome).sort((a, b) => errorsOf(b) - errorsOf(a) || warningsOf(b) - warningsOf(a) || b.docNo.localeCompare(a.docNo));
+      const withErrors = inRange.filter((c) => errorsOf(c) > 0).length;
+      const warningsOnly = inRange.filter((c) => outcomeOf(c) === "WARNINGS").length;
+      return HttpResponse.json({ ...pageOf(shown.map((c) => invoiceCheckView(c, day)), p), summary: { checked: inRange.length, withErrors, warningsOnly, clean: inRange.length - withErrors - warningsOnly } });
+    }),
+  ),
+  http.get(
+    `${API}/gst/validation/invoices/:id`,
+    withAuth(({ user, params }) => {
+      if (!canTax(user)) return denied();
+      const c = MOCK_INVOICE_CHECKS.find((x) => x.id === params.id);
+      if (!c) return problem(404, "TAX_VALIDATION_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      const line = { lineNo: 1, itemId: newId(), itemName: "Sample Syrup", hsn: c.hsn, taxable: c.taxable, gstRate: c.rate, expectedRate: c.expected, rateHsn: c.expected ? c.hsn : undefined, cgst: c.cgst, sgst: c.sgst, igst: c.igst, lineTotal: c.grand };
+      return HttpResponse.json({ invoice: invoiceCheckView(c, localToday()), cgstTotal: c.cgst, sgstTotal: c.sgst, igstTotal: c.igst, cessTotal: "0.0000", roundOff: "0.0000", lines: [line] });
+    }),
+  ),
+  http.get(
+    `${API}/gst/validation/masters`,
+    withAuth(({ user }) => {
+      if (!canTax(user)) return denied();
+      return HttpResponse.json({
+        checkedOn: localToday(),
+        itemsWithoutHsnCount: 2,
+        itemsWithoutHsn: [
+          { id: "00000000-0000-4000-8000-000000000f11", name: "Sample Lotion" },
+          { id: "00000000-0000-4000-8000-000000000f12", name: "Sample Tablet" },
+        ],
+        unratedHsns: [{ hsn: "3401", itemCount: 3 }],
+        partyIssues: [{ id: "00000000-0000-4000-8000-000000000f21", partyType: "SUPPLIER", code: "SUP-9", name: "Mismatch Traders", gstin: "29BBBBB2222B1ZD", stateCode: "33", issue: "STATE_MISMATCH", message: "The GSTIN starts with 29 but the state is 33." }],
+      });
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   // ---------------------------------------------------------------- auth
@@ -3661,6 +3730,7 @@ export const builtHandlers = [
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...gstHandlers,
+  ...validationHandlers,
   ...supplierHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,

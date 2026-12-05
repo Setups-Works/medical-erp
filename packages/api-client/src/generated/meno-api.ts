@@ -1065,6 +1065,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gst/validation/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check purchase invoices (page envelope + summary)
+         * @description Invoices dated from..to (at most 366 days, at most 2000 invoices). status = DRAFT, POSTED or REVERSED (none = draft and posted). outcome = ERRORS, WARNINGS (warnings only) or CLEAN. Problems first. The summary covers every invoice in the range, whatever the outcome filter.
+         */
+        get: operations["listInvoiceChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/validation/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check one purchase invoice
+         * @description Its issues and every line with the rate the HSN masters give on the supplier's invoice date.
+         */
+        get: operations["getInvoiceCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/validation/masters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check the masters invoices depend on
+         * @description Active medicines without an HSN (first 100 and the count), HSN codes in use with no GST rate today, and active parties whose GSTIN fails the check character or disagrees with their state.
+         */
+        get: operations["getMastersCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gstin-verifications/{gstin}": {
         parameters: {
             query?: never;
@@ -3622,6 +3682,61 @@ export interface components {
             minPasswordLength: number;
             roleName: string;
         };
+        InvoiceCheck: {
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: int64 */
+            errorCount?: number;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            issues?: components["schemas"]["IssueView"][];
+            /** Format: int32 */
+            lineCount?: number;
+            status?: string;
+            supplierGstin?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: date */
+            supplierInvoiceDate?: string;
+            supplierInvoiceNo?: string;
+            supplierName?: string;
+            supplyType?: string;
+            taxTotal?: string;
+            taxableTotal?: string;
+            /** Format: int64 */
+            warningCount?: number;
+        };
+        InvoiceCheckDetail: {
+            cessTotal?: string;
+            cgstTotal?: string;
+            igstTotal?: string;
+            invoice?: components["schemas"]["InvoiceCheck"];
+            lines?: components["schemas"]["LineCheck"][];
+            roundOff?: string;
+            sgstTotal?: string;
+        };
+        InvoiceCheckPage: {
+            items?: components["schemas"]["InvoiceCheck"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["Summary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        IssueView: {
+            code?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            message?: string;
+            severity?: string;
+        };
         ItemDetail: {
             active?: boolean;
             brand?: string;
@@ -3749,6 +3864,11 @@ export interface components {
             rxRequired?: boolean;
             schedule?: string;
         };
+        ItemWithoutHsn: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         LicenceEntry: {
             number?: string;
             /** Format: date */
@@ -3776,6 +3896,22 @@ export interface components {
             pharmacistCouncilState: string;
             pharmacistName: string;
             pharmacistRegNo: string;
+        };
+        LineCheck: {
+            cgst?: string;
+            expectedRate?: string;
+            gstRate?: string;
+            hsn?: string;
+            igst?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            lineTotal?: string;
+            rateHsn?: string;
+            sgst?: string;
+            taxable?: string;
         };
         LoginRequest: {
             /** @example owner@example.com or 9876543210 */
@@ -3839,6 +3975,15 @@ export interface components {
             marketer: boolean;
             name: string;
             phone?: string;
+        };
+        MastersCheck: {
+            /** Format: date */
+            checkedOn?: string;
+            itemsWithoutHsn?: components["schemas"]["ItemWithoutHsn"][];
+            /** Format: int64 */
+            itemsWithoutHsnCount?: number;
+            partyIssues?: components["schemas"]["PartyIssue"][];
+            unratedHsns?: components["schemas"]["UnratedHsn"][];
         };
         MeResponse: {
             email?: string;
@@ -4063,6 +4208,17 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PartyIssue: {
+            code?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            issue?: string;
+            message?: string;
+            name?: string;
+            partyType?: string;
+            stateCode?: string;
         };
         PermissionCatalogue: {
             modules?: components["schemas"]["PermissionModule"][];
@@ -4766,6 +4922,16 @@ export interface components {
             code?: string;
             label?: string;
         };
+        Summary: {
+            /** Format: int64 */
+            checked?: number;
+            /** Format: int64 */
+            clean?: number;
+            /** Format: int64 */
+            warningsOnly?: number;
+            /** Format: int64 */
+            withErrors?: number;
+        };
         SupplierDetail: {
             active?: boolean;
             code?: string;
@@ -4976,6 +5142,11 @@ export interface components {
             allowsDecimal: boolean;
             code: string;
             name: string;
+        };
+        UnratedHsn: {
+            hsn?: string;
+            /** Format: int64 */
+            itemCount?: number;
         };
         UploadForm: {
             /**
@@ -7783,6 +7954,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GstRegistrationList"];
+                };
+            };
+        };
+    };
+    listInvoiceChecks: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                status?: string;
+                branchId?: string;
+                outcome?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of checked invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckPage"];
+                };
+            };
+            /** @description TAX_VALIDATION_RANGE_INVALID, TAX_VALIDATION_STATUS_INVALID, TAX_VALIDATION_OUTCOME_INVALID, TAX_VALIDATION_TOO_MANY, COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckPage"];
+                };
+            };
+        };
+    };
+    getInvoiceCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice's check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckDetail"];
+                };
+            };
+            /** @description TAX_VALIDATION_INVOICE_NOT_FOUND (also another tenant's invoice) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCheckDetail"];
+                };
+            };
+        };
+    };
+    getMastersCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The masters check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MastersCheck"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MastersCheck"];
                 };
             };
         };

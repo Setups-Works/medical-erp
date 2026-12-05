@@ -109,6 +109,14 @@ export const keys = {
   },
 
   // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh
+  // invoice validation (taxation /api/v1/gst/validation, GST-11)
+  gstValidation: {
+    all: ["gst-validation"] as const,
+    invoices: (filter: Record<string, string | undefined>, page: number) => ["gst-validation", "invoices", filter, page] as const,
+    invoice: (id: string) => ["gst-validation", "invoice", id] as const,
+    masters: ["gst-validation", "masters"] as const,
+  },
+
   reports: {
     all: ["reports"] as const,
     supplierPurchases: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "invoices", filter, page] as const,

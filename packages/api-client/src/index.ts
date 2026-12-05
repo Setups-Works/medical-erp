@@ -183,6 +183,14 @@ export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
 export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
 export type PurchaseReportSupplierPage = S["PurchaseReportSupplierPage"];
 export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
+// invoice validation (GST-11)
+export type InvoiceCheck = S["InvoiceCheck"];
+export type InvoiceCheckPage = S["InvoiceCheckPage"];
+export type InvoiceCheckDetail = S["InvoiceCheckDetail"];
+export type IssueView = S["IssueView"];
+export type LineCheck = S["LineCheck"];
+export type MastersCheck = S["MastersCheck"];
+export type PartyIssue = S["PartyIssue"];
 export type PurchaseReportTotals = S["PurchaseReportTotals"];
 // goods received notes (PUR-03)
 export type GoodsReceiptSummary = S["GoodsReceiptSummary"];
