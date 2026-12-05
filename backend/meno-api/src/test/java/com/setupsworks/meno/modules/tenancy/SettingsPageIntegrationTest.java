@@ -80,10 +80,12 @@ class SettingsPageIntegrationTest {
                 .andExpect(jsonPath("$.groups[0].label").value("Stock"))
                 .andExpect(jsonPath("$.groups[1].label").value("Pricing and rounding"))
                 .andExpect(jsonPath("$.groups[0].settings[*].key").value(contains("stock.negative_policy",
-                        "stock.fefo_default", "stock.near_expiry_days", "stock.expiry_block_days")))
+                        "stock.fefo_default", "stock.near_expiry_days", "stock.expiry_block_days", "stock.low_stock_alerts")))
                 .andExpect(jsonPath("$.groups[1].settings[*].key").value(contains("pricing.round_grand_total",
-                        "pricing.mrp_inclusive")))
-                .andExpect(jsonPath("$.groups[2].settings[0].key").value("invoice.paper_size"))
+                        "pricing.mrp_inclusive", "pricing.loose_sale", "pricing.max_discount_percent")))
+                .andExpect(jsonPath("$.groups[2].settings[*].key").value(contains("invoice.paper_size",
+                        "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id",
+                        "invoice.declaration")))
                 .andExpect(jsonPath("$.groups[0].settings[0].label").value("Negative stock"))
                 .andExpect(jsonPath("$.groups[0].settings[0].type").value("LIST"))
                 .andExpect(jsonPath("$.groups[0].settings[0].listCode").value("negative_stock_policy"))
@@ -169,6 +171,46 @@ class SettingsPageIntegrationTest {
         call(put("/api/v1/onboarding/configuration"), owner.bearer(),
                 "{\"settings\":{\"stock.expiry_block_days\":\"999\"}}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TENANCY_SETTING_INVALID"));
+    }
+
+    @Test
+    void textSettingsAreLimitedAndTheUpiIdIsChecked() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "settxt", "settings-terms");
+        call(get(URL), owner.bearer(), null)
+                .andExpect(jsonPath("$.groups[2].settings[4].key").value("invoice.upi_id"))
+                .andExpect(jsonPath("$.groups[2].settings[4].type").value("TEXT"))
+                .andExpect(jsonPath("$.groups[2].settings[4].max").value(100))
+                .andExpect(jsonPath("$.groups[2].settings[4].pattern").isNotEmpty())
+                .andExpect(jsonPath("$.groups[2].settings[4].value").value(""));
+        // Onboarding's step saves the same keys through the same rule.
+        call(put("/api/v1/onboarding/configuration"), owner.bearer(),
+                "{\"settings\":{\"invoice.upi_id\":\"shop@okbank\",\"invoice.terms\":\"Goods once sold are not taken back.\","
+                        + "\"pricing.max_discount_percent\":\"15\",\"pricing.loose_sale\":\"false\"}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['invoice.upi_id']").value("shop@okbank"))
+                .andExpect(jsonPath("$['pricing.loose_sale']").value("false"));
+        // Not a UPI ID, too long, padded with spaces, a control character, a cap above 100: each rejected with its key.
+        for (String bad : new String[] {"{\"invoice.upi_id\":\"not a upi id\"}",
+                "{\"invoice.header_lines\":\"" + "x".repeat(201) + "\"}", "{\"invoice.terms\":\" padded \"}",
+                "{\"invoice.declaration\":\"a\\u0007b\"}", "{\"pricing.max_discount_percent\":\"101\"}"}) {
+            call(put(URL).header("If-Match", "\"" + settingsVersion(owner) + "\""), owner.bearer(),
+                    "{\"values\":" + bad + "}")
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TENANCY_SETTING_INVALID"));
+        }
+        // Clearing a text is allowed (that part of the bill is left out).
+        call(put(URL).header("If-Match", "\"" + settingsVersion(owner) + "\""), owner.bearer(),
+                "{\"values\":{\"invoice.upi_id\":\"\"}}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.groups[2].settings[4].value").value(""));
+        // Another business never sees these values.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "settxt2", "settings-terms");
+        call(get("/api/v1/onboarding/configuration"), other.bearer(), null)
+                .andExpect(jsonPath("$['invoice.terms']").value(""))
+                .andExpect(jsonPath("$['pricing.loose_sale']").value("true"));
+    }
+
+    private long settingsVersion(SignedUp who) throws Exception {
+        String body = call(get(URL), who.bearer(), null).andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.parse(body).read("$.version", Long.class);
     }
 
     @Test

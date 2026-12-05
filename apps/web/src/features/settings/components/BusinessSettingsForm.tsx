@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { isApiError, type SettingItem, type SettingsPage } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, Field, Input, Select } from "@meno/ui";
+import { Button, Callout, Card, Checkbox, Field, Input, Select, Textarea } from "@meno/ui";
 import { settingFieldName, settingsForm } from "@meno/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSaveSettings } from "../queries";
@@ -42,6 +42,18 @@ function SettingControl({ item, form, readOnly }: { item: SettingItem; form: Ret
     return (
       <Field label={item.label ?? ""} hint={item.help} error={error}>
         <Controller control={form.control} name={name} render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={options} disabled={readOnly} />} />
+      </Field>
+    );
+  }
+  if (item.type === "TEXT") {
+    const long = (item.max ?? 0) > 100;
+    return (
+      <Field label={item.label ?? ""} hint={item.help} error={error}>
+        {long ? (
+          <Textarea rows={3} maxLength={item.max ?? undefined} disabled={readOnly} data-testid={`setting-${item.key}`} {...form.register(name)} />
+        ) : (
+          <Input maxLength={item.max ?? undefined} disabled={readOnly} data-testid={`setting-${item.key}`} {...form.register(name)} />
+        )}
       </Field>
     );
   }

@@ -25,6 +25,7 @@ import {
   ROLE_DESCRIPTIONS,
   ROLE_PERMISSIONS,
   SETTINGS,
+  settingOk,
   START_OPTIONS,
   STATES,
   STEPS,
@@ -2917,7 +2918,8 @@ const SETTING_DEFS = [
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
-].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string });
+  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
+].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string; pattern?: string });
 /** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
 const settingsVersion: Record<string, number> = {};
 const settingValue = (t: MockTenant, d: (typeof SETTING_DEFS)[number]) => t.settings[d.key] ?? d.defaultValue;
@@ -2927,7 +2929,7 @@ function settingsPage(t: MockTenant) {
     groups: SETTING_GROUPS.map(([code, label]) => ({
       code,
       label,
-      settings: SETTING_DEFS.filter((d) => d.group === code).map((d) => ({ key: d.key, label: d.label, help: d.help, type: d.type, listCode: d.listCode, options: d.listCode ? (LISTS[d.listCode as keyof typeof LISTS] ?? []) : [], defaultValue: d.defaultValue, min: d.min, max: d.max, value: settingValue(t, d) })),
+      settings: SETTING_DEFS.filter((d) => d.group === code).map((d) => ({ key: d.key, label: d.label, help: d.help, type: d.type, listCode: d.listCode, options: d.listCode ? (LISTS[d.listCode as keyof typeof LISTS] ?? []) : [], defaultValue: d.defaultValue, min: d.min, max: d.max, pattern: d.pattern, value: settingValue(t, d) })),
     })),
   };
 }
@@ -2942,10 +2944,7 @@ const settingsHandlers = [
       for (const [k, v] of Object.entries(values)) {
         const d = SETTING_DEFS.find((x) => x.key === k);
         if (!d) return problem(400, "TENANCY_SETTING_UNKNOWN", `Unknown setting ${k}.`, { field: k });
-        const ok =
-          d.type === "BOOLEAN" ? v === "true" || v === "false"
-          : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
-          : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
+        const ok = settingOk(d, v);
         if (!ok) return problem(400, "TENANCY_SETTING_INVALID", `Invalid value for ${d.label}.`, { field: k });
       }
       if (ifMatchOf(request) !== (settingsVersion[tenant.id] ?? 0)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed the settings just now. Reload to see the latest and try again.");
@@ -4440,11 +4439,7 @@ export const builtHandlers = [
       for (const [k, v] of Object.entries(settings)) {
         const d = SETTINGS.find((x) => x.key === k);
         if (!d) return invalid("TENANCY_SETTING_UNKNOWN", `Unknown setting ${k}.`);
-        const ok =
-          d.type === "BOOLEAN" ? v === "true" || v === "false"
-          : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
-          : d.type === "LIST" ? (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v)
-          : true;
+        const ok = settingOk(d, v);
         if (!ok) return invalid("TENANCY_SETTING_INVALID", `Invalid value for ${k}.`);
       }
       tenant.settings = { ...tenant.settings, ...settings };

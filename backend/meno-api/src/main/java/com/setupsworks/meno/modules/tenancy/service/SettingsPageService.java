@@ -66,7 +66,7 @@ public class SettingsPageService {
 
     /** One setting as the screen needs it. {@code value} is the tenant's own value or the default, as text. */
     public record SettingItem(String key, String label, String help, String type, String listCode,
-            List<LookupItem> options, String defaultValue, Integer min, Integer max, String value) {
+            List<LookupItem> options, String defaultValue, Integer min, Integer max, String value, String pattern) {
     }
 
     public record SettingGroup(String code, String label, List<SettingItem> settings) {
@@ -126,7 +126,8 @@ public class SettingsPageService {
                     : optionLists.computeIfAbsent(d.getListCode(), lookups::options);
             byGroup.computeIfAbsent(d.getGroupCode(), g -> new ArrayList<>())
                     .add(new SettingItem(d.getKey(), d.getLabel(), d.getHelp(), d.getValueType(), d.getListCode(),
-                            options, d.getDefaultValue(), d.getMinValue(), d.getMaxValue(), values.get(d.getKey())));
+                            options, d.getDefaultValue(), d.getMinValue(), d.getMaxValue(), values.get(d.getKey()),
+                            d.getPattern()));
         });
         List<SettingGroup> groups = new ArrayList<>();
         for (LookupItem g : lookups.options(GROUP_LIST)) {

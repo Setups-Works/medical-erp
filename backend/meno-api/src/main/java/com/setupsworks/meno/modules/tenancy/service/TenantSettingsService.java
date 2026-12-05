@@ -30,6 +30,7 @@ public class TenantSettingsService implements SettingsFacade, LookupLists {
     static final String BOOLEAN = "BOOLEAN";
     static final String INTEGER = "INTEGER";
     static final String LIST = "LIST";
+    static final String TEXT = "TEXT";
 
     private final SettingDefinitionRepository definitions;
     private final TenantSettingRepository settings;
@@ -60,6 +61,12 @@ public class TenantSettingsService implements SettingsFacade, LookupLists {
     @Transactional(readOnly = true)
     public String option(String key) {
         return read(key, LIST);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String text(String key) {
+        return read(key, TEXT);
     }
 
     /** Every setting of the current tenant (its value or the default), in definition order. */
@@ -95,6 +102,10 @@ public class TenantSettingsService implements SettingsFacade, LookupLists {
                 }
             }
             case LIST -> contains(def.getListCode(), value);
+            // Empty is allowed (that part of the bill is left out); no line breaks beyond \n, no control characters.
+            case TEXT -> value.length() <= def.getMaxValue() && value.equals(value.strip())
+                    && value.chars().noneMatch(c -> Character.isISOControl(c) && c != '\n')
+                    && (value.isEmpty() || def.getPattern() == null || value.matches(def.getPattern()));
             default -> false;
         };
     }
