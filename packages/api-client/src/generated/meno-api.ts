@@ -1045,6 +1045,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gst/rate-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GST rate changes applied so far (page envelope)
+         * @description Newest change date first. hsn = 2 to 8 digits: changes that touched an HSN containing them.
+         */
+        get: operations["listRateChanges"];
+        put?: never;
+        /**
+         * Apply a GST rate change
+         * @description Ends each HSN's rate the day before and adds the new one, in one transaction, and saves the report. A replay finds the HSNs already at the new rate (409). RULES (the builder's; R-50 is CA to confirm): the change date is today (Asia/Kolkata) or later; 1 to 200 HSN codes, each once; the rate is one of the business's own, valid on that date. Per HSN: CHANGE (its rate ends the day before), NEW (no rate yet), SAME (already this rate) or LATER_RATE (a rate starts on or after the date); only CHANGE and NEW can be applied. The impact counts active medicines whose HSN begins with the code, their stock on hand at cost and open (draft or issued) purchase orders; nothing is re-priced and no MRP changes. Amounts are decimal text.
+         */
+        post: operations["applyRateChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/rate-changes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a GST rate change
+         * @description Saves nothing. RULES (the builder's; R-50 is CA to confirm): the change date is today (Asia/Kolkata) or later; 1 to 200 HSN codes, each once; the rate is one of the business's own, valid on that date. Per HSN: CHANGE (its rate ends the day before), NEW (no rate yet), SAME (already this rate) or LATER_RATE (a rate starts on or after the date); only CHANGE and NEW can be applied. The impact counts active medicines whose HSN begins with the code, their stock on hand at cost and open (draft or issued) purchase orders; nothing is re-priced and no MRP changes. Amounts are decimal text.
+         */
+        post: operations["previewRateChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/rate-changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One GST rate change with its before / after report
+         * @description The figures are as they were when the change was applied.
+         */
+        get: operations["getRateChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gst/registrations": {
         parameters: {
             query?: never;
@@ -4492,6 +4556,93 @@ export interface components {
             status?: string;
             value?: string;
         };
+        RateChange: {
+            cess?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdByName?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            /** Format: int32 */
+            hsnCount?: number;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["RateChangeLine"][];
+            notes?: string;
+            rate?: string;
+            /** Format: uuid */
+            taxRateId?: string;
+            totals?: components["schemas"]["RateChangeTotals"];
+        };
+        RateChangeLine: {
+            /** Format: int64 */
+            batchCount?: number;
+            hsn?: string;
+            /** Format: int64 */
+            medicineCount?: number;
+            oldCess?: string;
+            oldRate?: string;
+            /** Format: int64 */
+            openOrderCount?: number;
+            /** @enum {string} */
+            status?: "CHANGE" | "NEW" | "SAME" | "LATER_RATE";
+            stockQty?: string;
+            stockValue?: string;
+        };
+        RateChangePage: {
+            items?: components["schemas"]["RateChangeSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RateChangePreview: {
+            applicable?: boolean;
+            cess?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            lines?: components["schemas"]["RateChangeLine"][];
+            rate?: string;
+            /** Format: uuid */
+            taxRateId?: string;
+            totals?: components["schemas"]["RateChangeTotals"];
+        };
+        RateChangeRequest: {
+            /** Format: date */
+            effectiveFrom: string;
+            hsns: string[];
+            notes?: string;
+            /** Format: uuid */
+            taxRateId: string;
+        };
+        RateChangeSummary: {
+            cess?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdByName?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            /** Format: int32 */
+            hsnCount?: number;
+            /** Format: uuid */
+            id?: string;
+            notes?: string;
+            rate?: string;
+        };
+        RateChangeTotals: {
+            /** Format: int64 */
+            batchCount?: number;
+            /** Format: int64 */
+            medicineCount?: number;
+            /** Format: int64 */
+            openOrderCount?: number;
+            stockQty?: string;
+            stockValue?: string;
+        };
         Readiness: {
             checks?: components["schemas"]["Check"][];
             /** Format: date */
@@ -5910,7 +6061,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -7925,6 +8076,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
+                };
+            };
+        };
+    };
+    listRateChanges: {
+        parameters: {
+            query?: {
+                hsn?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChangePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChangePage"];
+                };
+            };
+        };
+    };
+    applyRateChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Applied; the saved change */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TAX_CHANGE_HSN_DUPLICATE, TAX_CHANGE_DATE_PAST, TAX_RATE_NOT_FOUND */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+            /** @description TAX_CHANGE_NOT_APPLICABLE (property hsns), TAX_RATE_PERIOD_MISMATCH, TAX_HSN_OVERLAP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+        };
+    };
+    previewRateChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Each HSN's status and impact, and the totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChangePreview"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TAX_CHANGE_HSN_DUPLICATE, TAX_CHANGE_DATE_PAST, TAX_RATE_NOT_FOUND */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChangePreview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChangePreview"];
+                };
+            };
+            /** @description TAX_RATE_PERIOD_MISMATCH */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChangePreview"];
+                };
+            };
+        };
+    };
+    getRateChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change and its lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
+                };
+            };
+            /** @description TAX_CHANGE_NOT_FOUND (also another tenant's change) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateChange"];
                 };
             };
         };
