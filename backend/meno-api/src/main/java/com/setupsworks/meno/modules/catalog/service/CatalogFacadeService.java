@@ -1,9 +1,11 @@
 package com.setupsworks.meno.modules.catalog.service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
+import com.setupsworks.meno.modules.catalog.repository.ItemHsnQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -19,9 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 class CatalogFacadeService implements CatalogFacade {
 
     private final ItemStore store;
+    private final ItemHsnQueries hsn;
 
-    CatalogFacadeService(ItemStore store) {
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn) {
         this.store = store;
+        this.hsn = hsn;
     }
 
     @Override
@@ -33,5 +37,20 @@ class CatalogFacadeService implements CatalogFacade {
     public Optional<ItemRef> findItem(UUID itemId) {
         return store.candidate(TenantContext.requireTenantId(), itemId)
                 .map(c -> new ItemRef(c.id(), c.name(), c.active(), c.discontinued()));
+    }
+
+    @Override
+    public List<HsnUse> hsnInUse() {
+        return hsn.inUse(TenantContext.requireTenantId());
+    }
+
+    @Override
+    public List<ItemRef> itemsWithoutHsn(int limit) {
+        return hsn.withoutHsn(TenantContext.requireTenantId(), limit);
+    }
+
+    @Override
+    public long countItemsWithoutHsn() {
+        return hsn.countWithoutHsn(TenantContext.requireTenantId());
     }
 }

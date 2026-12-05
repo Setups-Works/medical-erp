@@ -34,6 +34,11 @@ public final class StockRules {
         return LocalDate.now(clock.withZone(BUSINESS_ZONE));
     }
 
+    /** The first instant of a pharmacy calendar day, for filtering timestamps by date. */
+    public static java.time.Instant startOfDay(LocalDate day) {
+        return day.atStartOfDay(BUSINESS_ZONE).toInstant();
+    }
+
     public static long daysToExpiry(LocalDate expiryDate, LocalDate today) {
         return ChronoUnit.DAYS.between(today, expiryDate);
     }

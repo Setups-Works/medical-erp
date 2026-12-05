@@ -28,7 +28,7 @@ MONGODB_URI=<hub database, ask Nitheesh>
 HUB_AGENT_AS=<your hub first name or email>
 ```
 
-The agent acts **as you**: its moves and comments show under your name in the hub, and it can only work tasks assigned to you. Pages are the exception: any developer may take any free page with `start-page` (first come, first served, in phase order). Changes reach everyone's open hub tab live.
+The agent acts **as you**: its moves and comments show under your name in the hub, and it can start any not-yet-started task (taking it over) but only work tasks assigned to you. Pages are the exception: any developer may take any free page with `start-page` (first come, first served, in phase order). Changes reach everyone's open hub tab live.
 
 ## Commands
 
@@ -84,7 +84,7 @@ Open the card from the notification. Check the PR, the ticked checklist and the 
 
 ## Rules
 
-- Only work tasks assigned to you; the script refuses others. Ask Nitheesh to reassign.
+- `start` takes any task that is still in Backlog / To do and assigns it to you; every other command works only on tasks assigned to you (so once started, it is yours).
 - One task in progress at a time (the script warns if you already have one).
 - Never paste secrets, passwords, connection strings or real patient/customer data into comments.
 - Checklist ticks are permanent progress: after a tick, `npm run seed` no longer regenerates that card's checklist.

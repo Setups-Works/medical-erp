@@ -445,7 +445,15 @@ async function main() {
 
   switch (cmd) {
     case "start": {
-      mustOwn(t, me);
+      // Anyone may take any task that has not started yet (the team shares pages); it is assigned to them from here on.
+      if (!t.assignees.map(String).includes(String(me._id))) {
+        if (!STARTABLE.includes(t.column)) mustOwn(t, me);
+        const names = (await User.find({ _id: { $in: t.assignees } }).select("name").lean()).map((u) => u.name);
+        t.assignees = [me._id] as never;
+        await t.save();
+        await logActivity({ boardId: String(t.boardId), taskId: String(t._id), actor: String(me._id), action: "took the task", detail: tag(t) });
+        await addComment(t, me, names.length ? `Taken over from ${names.join(", ")}.` : "Taken (it had no assignee).");
+      }
       if (!STARTABLE.includes(t.column)) stop(`${tag(t)} is in "${await columnName(t, t.column)}"; only Backlog / To do tasks can be started.`);
       const open = await Task.find({ assignees: me._id, column: "in_progress", archived: false, _id: { $ne: t._id } }).select("number title").lean();
       if (open.length) console.warn(`Note: ${me.name} already has in progress: ${open.map((o) => `#${o.number}`).join(", ")}. Finish one step before the next.`);

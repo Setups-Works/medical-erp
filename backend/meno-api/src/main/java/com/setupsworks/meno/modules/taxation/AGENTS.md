@@ -93,4 +93,32 @@ for Prakalya are on Hub #1128.** Builder's rules, in `domain/RateChangeRules` an
 - **Not built:** re-pricing drafts and open orders on the change date; MRP relabel prompts (the report counts batches in stock
   "to check labels"); cancelling a change before its date (apply a later change instead); back-dated changes.
 
+## Invoice validation (/gst/validation, GST-11)
+
+- Read-only, so no table, migration or audit entry. `InvoiceValidationService` + `InvoiceValidationController`
+  (`/api/v1/gst/validation`), permission `taxation.settings.manage`; another tenant's invoice id is 404
+  `TAX_VALIDATION_INVOICE_NOT_FOUND`.
+  - `GET /invoices?from&to&status&branchId&outcome&page&size`: purchase invoices dated from..to (both required, at most 366 days,
+    at most 2000 invoices: `TAX_VALIDATION_RANGE_INVALID`, `TAX_VALIDATION_TOO_MANY`); `status` DRAFT / POSTED / REVERSED (none =
+    draft + posted, `TAX_VALIDATION_STATUS_INVALID`); `outcome` ERRORS / WARNINGS (warnings only) / CLEAN
+    (`TAX_VALIDATION_OUTCOME_INVALID`). Problems first, then newest; `summary` covers every invoice in the range.
+  - `GET /invoices/{id}`: one invoice's check plus each line with the rate the HSN masters give (`expectedRate`, `rateHsn`).
+  - `GET /masters`: active medicines without HSN (first 100 + count), HSN codes in use with no rate today, active parties whose
+    GSTIN fails the check character or disagrees with their state.
+  - Money is decimal text at 4 dp, percentages text at 2 dp.
+- Reads other modules only through their `api`: `purchase.api.PurchaseGstFacts`, `catalog.api.CatalogFacade.hsnInUse /
+  itemsWithoutHsn`, `party.api.PartyGstinFacts` (package-info allows them; none of them depends on taxation).
+- The checks are `domain/InvoiceGstCheck` (pure). Issue codes: SUPPLIER_GSTIN_INVALID, SUPPLIER_STATE_MISMATCH,
+  SUPPLIER_STATE_MISSING, UNREGISTERED_SUPPLIER_TAX (warning), NO_LINES (warning), WRONG_TAX_TYPE, CGST_SGST_SPLIT, HSN_MISSING,
+  HSN_NO_RATE, RATE_MISMATCH, TAX_AMOUNT, LINE_TOTAL, HEADER_TOTALS, ROUND_OFF_LIMIT, GRAND_TOTAL; masters: GSTIN_INVALID,
+  STATE_MISSING, STATE_MISMATCH.
+- Sources: VALIDATION_AND_BUSINESS_RULES.md §5 (GST row), CALCULATIONS.md §3 (tax per line at 2 dp, round-off within 0.50) and §4
+  (same state as the place of supply = CGST + SGST, else IGST). The place of supply is the branch's state; the supplier's state is
+  its GSTIN's first two digits, else the party's state. The rate applies on the supplier's invoice date.
+- Builder's choices, on Hub #1142 for Prakalya to confirm: 0.01 rupee tolerance on line tax, the CGST / SGST split and totals (the
+  odd-paisa rule is still VERIFY); an HSN is covered by a rate row for the same code or its first 6 or 4 digits, longest wins; an
+  unregistered supplier charging GST is a warning; grand total = taxable + taxes + cess + round-off. Not checked: the 4 / 6 digit HSN
+  turnover rule (open CA question), cess per line (lines have none), reverse charge and composition suppliers, sales invoices (no
+  sales module yet), e-invoice fields.
+
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.inventory.domain.StockRules;
+import com.setupsworks.meno.modules.inventory.repository.ReorderStore;
 import com.setupsworks.meno.modules.inventory.repository.StockStore;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
@@ -15,8 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Inventory dashboard (/dashboard/inventory, DSH-04). STOCK_VALUE, NEAR_EXPIRY and EXPIRED are real, read from the
- * stock ledger tables over all the tenant's branches (a tenant with no stock honestly shows 0). LOW_STOCK needs
- * reorder levels, DEAD_STOCK needs sales history and PENDING_GRNS needs goods receipts, none of which exist, so they
+ * stock ledger tables over all the tenant's branches (a tenant with no stock honestly shows 0). LOW_STOCK counts the medicines
+ * (per branch) with a reorder level whose stock is at or below it, nothing on hand included (a tenant that has set no
+ * levels honestly shows 0), DEAD_STOCK needs sales history and PENDING_GRNS needs goods receipts, none of which exist, so they
  * stay {@code NOT_AVAILABLE} with no value. The tiles are built in one place ({@link #tiles}). The near-expiry window
  * is configuration ({@link InventoryProperties}); stock value uses the unconfirmed batch-cost rule of
  * {@link StockRules}. The dead-stock days are not a confirmed rule yet, so no threshold exists here.
@@ -32,13 +34,15 @@ public class InventoryDashboardService {
 
     private final PermissionChecker permissions;
     private final StockStore store;
+    private final ReorderStore reorder;
     private final InventoryProperties properties;
     private final Clock clock;
 
-    InventoryDashboardService(PermissionChecker permissions, StockStore store, InventoryProperties properties,
-            Clock clock) {
+    InventoryDashboardService(PermissionChecker permissions, StockStore store, ReorderStore reorder,
+            InventoryProperties properties, Clock clock) {
         this.permissions = permissions;
         this.store = store;
+        this.reorder = reorder;
         this.properties = properties;
         this.clock = clock;
     }
@@ -61,13 +65,13 @@ public class InventoryDashboardService {
         LocalDate today = StockRules.today(clock);
         StockStore.Figures figures = store.figures(tenantId, today,
                 StockRules.nearExpiryLimit(today, properties.nearExpiryDays()));
-        return new InventoryDashboard(tiles(figures));
+        return new InventoryDashboard(tiles(figures, reorder.needingReorder(tenantId)));
     }
 
-    private static List<InventoryTile> tiles(StockStore.Figures f) {
+    private static List<InventoryTile> tiles(StockStore.Figures f, long needingReorder) {
         return List.of(
                 available("STOCK_VALUE", StockRules.text(f.stockValue())),
-                unavailable("LOW_STOCK", "Needs reorder levels per medicine (not built yet)."),
+                available("LOW_STOCK", Long.toString(needingReorder)),
                 available("NEAR_EXPIRY", Long.toString(f.nearExpiryBatches())),
                 available("EXPIRED", Long.toString(f.expiredBatches())),
                 unavailable("DEAD_STOCK",

@@ -6,10 +6,10 @@
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
 
 ## Owns tables
-item, manufacturer, composition, item_composition, hsn, category, unit, barcode, item_branch_setting, substitute_group, banned_drug
+item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.isDiscontinued(id) (built, CAT-28); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
 ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
@@ -268,6 +268,14 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
   transaction that ends before the first byte; a refused (400 / 403 / 422) request writes nothing.
 - Not built: Excel (.xlsx), exporting other masters, a background job for very large files. The page (Hub FE) is pending.
 
+## Built so far (P3, Rack management, Hub BE #1136, 05-12-2026)
+- `V202612051100__catalog_rack.sql`: `rack(id, tenant_id, branch_id, code, name, shelf_note, is_active, audit cols, version)`; code stored upper-case (`^[A-Z0-9/-]{1,20}$`), name 1-80, note 0-200 (blank = none, no control characters, no padding), `unique (tenant_id, branch_id, code)`, composite FK to `branch (id, tenant_id)`, RLS, `(tenant_id, branch_id, is_active)` index. Code: `RackStore` (JDBC, reads `branch` for name and existence like inventory does), `RackService`, `RackController`.
+- Permissions (`V202612051300`, builder's choice, Prakalya to confirm): `catalog.rack.view` OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, PHARMACIST; `catalog.rack.manage` OWNER, INVENTORY_MANAGER.
+- `GET /api/v1/racks?branchId&q&active&page&size` (page envelope, default size 50, max 200; q over code and name, those starting with it first; sorted by branch name then code), `POST /api/v1/racks` (body `branchId, code, name, note?`; 201 + ETag), `PUT /api/v1/racks/{id}` (whole set: `code, name, note?, active`; `If-Match`; the branch never changes; an unchanged save keeps the version and writes no audit). A rack is never deleted, only made inactive (`active: false`); there are no separate activate / deactivate endpoints. Audited as `RACK` (CREATE, UPDATE with only the changed values).
+- Error codes: `CATALOG_RACK_NOT_FOUND` (404, also another tenant's rack), `CATALOG_BRANCH_NOT_FOUND` (404, also another tenant's branch), `CATALOG_RACK_CODE_TAKEN` (409, code unique per branch in any case), plus `COMMON_VERSION_CONFLICT` (409), `COMMON_PRECONDITION_REQUIRED` (428), `COMMON_IF_MATCH_INVALID` (400).
+- **Not built (said honestly):** putting a medicine on a rack. It needs `item_branch_setting` (with `rack_location`), which does not exist, so there is no rack column on a medicine, no "medicines on this rack" count and no rack filter on stock. The Bulk update page still cannot change a rack for the same reason.
+- Rules chosen by the builder, NOT confirmed (Prakalya to confirm): the code format (letters, digits, hyphen, slash, up to 20), the name and note limits, one code per branch, a rack can't change branch, inactive racks stay listed (filter `active`), who may view / manage.
+
 ## Error codes
 CATALOG_MANUFACTURER_UNKNOWN, CATALOG_RX_REQUIRED_INVALID, CATALOG_ITEM_DUPLICATE (import row errors only, see `modules/imports/AGENTS.md`),
 CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_INACTIVE, CATALOG_ITEM_BANNED, CATALOG_SEARCH_TOO_SHORT (400), CATALOG_SCHEDULE_UNKNOWN (400),
@@ -284,6 +292,7 @@ CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKE
 
 CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
 CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG_ITEM_REPLACEMENT_INVALID (422), CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422), CATALOG_EXPORT_TOO_LARGE (422)
+CATALOG_RACK_NOT_FOUND, CATALOG_BRANCH_NOT_FOUND (404), CATALOG_RACK_CODE_TAKEN (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

@@ -15,8 +15,9 @@ import {
   CreditCard,
   Database,
   Download,
-  FileText,
   FileBadge,
+  FileSpreadsheet,
+  FileText,
   HeartHandshake,
   KeyRound,
   Landmark,
@@ -58,6 +59,7 @@ import { cn } from "../cn";
 
 /** Every icon used in the apps, by name. lucide only (DESIGN_LANGUAGE §10). Add names here when you need one. */
 const ICONS = {
+  "alert-triangle": AlertTriangle,
   alert: AlertTriangle,
   "arrow-left": ArrowLeft,
   "arrow-right": ArrowRight,
@@ -74,6 +76,7 @@ const ICONS = {
   "credit-card": CreditCard,
   database: Database,
   download: Download,
+  "file-spreadsheet": FileSpreadsheet,
   file: FileText,
   licence: FileBadge,
   "heart-handshake": HeartHandshake,

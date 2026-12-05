@@ -78,6 +78,15 @@ public class StockService {
     public record StockBatches(StockItem item, List<StockBatch> batches) {
     }
 
+    /** A batch for the adjustment form's picker; {@code expiryState} is as in {@link StockBatch}. */
+    public record PickableBatch(UUID batchId, UUID itemId, String itemCode, String itemName, String batchNo,
+            UUID branchId, String branchName, LocalDate expiryDate, long daysToExpiry, ExpiryState expiryState,
+            String mrp, String qty, String status) {
+    }
+
+    public record PickableBatchPage(List<PickableBatch> items, int page, int size, long totalItems, int totalPages) {
+    }
+
     public record StockMovement(UUID id, Instant occurredAt, String movementType, String qtyChange, UUID batchId,
             String batchNo, UUID branchId, String sourceType, UUID sourceId) {
     }
@@ -164,6 +173,33 @@ public class StockService {
         return new StockBatches(item, batches);
     }
 
+    /**
+     * Batches (with or without stock) to pick from when writing an adjustment. Either {@code inventory.stock.view} or
+     * {@code inventory.adjustment.create} is enough, because the person who writes an adjustment must be able to find
+     * the batch even without the right to browse stock.
+     */
+    @Transactional(readOnly = true)
+    public PickableBatchPage pickBatches(String q, UUID branchId, int page, int size) {
+        if (!permissions.has(VIEW) && !permissions.has(StockAdjustmentService.CREATE)) {
+            permissions.require(VIEW); // answers 403 COMMON_PERMISSION_DENIED
+        }
+        UUID tenantId = TenantContext.requireTenantId();
+        String search = search(q);
+        checkBranch(tenantId, branchId);
+        LocalDate today = StockRules.today(clock);
+        long total = store.countPickable(tenantId, branchId, search);
+        long offset = (long) page * size;
+        List<PickableBatch> rows = offset >= total ? List.of()
+                : store.pickable(tenantId, branchId, search, (int) offset, size).stream()
+                        .map(r -> new PickableBatch(r.batchId(), r.itemId(), r.itemCode(), r.itemName(), r.batchNo(),
+                                r.branchId(), r.branchName(), r.expiryDate(),
+                                StockRules.daysToExpiry(r.expiryDate(), today),
+                                StockRules.expiryState(r.expiryDate(), today, properties.nearExpiryDays()),
+                                StockRules.text(r.mrp()), StockRules.text(r.qty()), r.status()))
+                        .toList();
+        return new PickableBatchPage(rows, page, size, total, pages(total, size));
+    }
+
     @Transactional(readOnly = true)
     public StockMovementPage movements(UUID itemId, UUID branchId, int page, int size) {
         permissions.require(VIEW);
@@ -223,7 +259,7 @@ public class StockService {
         }
     }
 
-    private static String search(String q) {
+    static String search(String q) {
         String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
         if (search != null && search.isEmpty()) {
             return null;
@@ -235,7 +271,7 @@ public class StockService {
         return search;
     }
 
-    private static int pages(long total, int size) {
+    static int pages(long total, int size) {
         return (int) ((total + size - 1) / size);
     }
 }

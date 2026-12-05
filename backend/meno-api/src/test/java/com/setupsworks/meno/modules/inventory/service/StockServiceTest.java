@@ -170,4 +170,19 @@ class StockServiceTest {
                 new BigDecimal("12"), null, purchase == null ? null : new BigDecimal(purchase),
                 landed == null ? null : new BigDecimal(landed), new BigDecimal(qty), "ACTIVE");
     }
+
+    @Test
+    void theBatchPickerNeedsEitherTheStockViewOrTheAdjustmentCreatePermission() {
+        when(permissions.has("inventory.stock.view")).thenReturn(false);
+        when(permissions.has("inventory.adjustment.create")).thenReturn(true);
+        when(store.countPickable(any(), any(), any())).thenReturn(0L);
+        assertThat(TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.pickBatches(null, null, 0, 25)).items()).isEmpty();
+        verify(permissions, never()).require(any());
+
+        when(permissions.has("inventory.adjustment.create")).thenReturn(false);
+        org.mockito.Mockito.doThrow(new MenoException(org.springframework.http.HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
+                .when(permissions).require("inventory.stock.view");
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.pickBatches(null, null, 0, 25)))
+                .isInstanceOfSatisfying(MenoException.class, e -> assertThat(e.code()).isEqualTo("COMMON_PERMISSION_DENIED"));
+    }
 }

@@ -12,8 +12,14 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Record, approve, reject and cancel manual stock changes."
+  name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: Medicines at or below their reorder level.
+  name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
     \ financial year (GST Rule 46: at most 16 characters)."
   name: Number series
@@ -63,6 +69,8 @@ tags:
     \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
     \ text with 4 decimals."
   name: Purchase invoices
+- description: "Ledger against balance per batch, and the runs that checked it."
+  name: Stock reconciliation
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -70,6 +78,8 @@ tags:
 - description: The most discount each role may give. A role without a limit has no
     role-level cap.
   name: Role discount limits
+- description: Batches with stock that are expired or about to expire.
+  name: Expiry dashboard
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
 - description: Headline stock numbers for the inventory dashboard.
@@ -85,9 +95,13 @@ tags:
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
+- description: "Minimum, maximum and reorder quantity per medicine and branch."
+  name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
+- description: GST field checks of invoices and the masters they depend on.
+  name: Invoice validation
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
@@ -103,6 +117,8 @@ tags:
   name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -110,6 +126,8 @@ tags:
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
+- description: "The movement ledger of a period, newest first."
+  name: Stock movements
 - description: "The supplier master: list and search."
   name: Suppliers
 - description: Forgot and reset password with a single-use emailed link.
@@ -117,6 +135,8 @@ tags:
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
+- description: Download smart Excel templates, dry-run validate uploads, and export failed rows.
+  name: Import templates
 paths:
   /api/v1/admin/permissions:
     get:
@@ -776,6 +796,7 @@ paths:
           - APPROVE
           - DISCARD
           - REJECT
+          - CANCEL
           - MERGE
           - EXPORT
           - DELETE
@@ -818,6 +839,11 @@ paths:
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - FREE_QTY_SCHEME
+          - RACK
+          - STOCK_ADJUSTMENT
+          - ITEM_BRANCH_SETTING
+          - STOCK_RECONCILIATION
+          - IMPORT_TEMPLATE_JOB
       - in: query
         name: entityId
         required: false
@@ -1635,7 +1661,7 @@ paths:
       description: "A different person than its creator, with catalog.bulk.approve.\
         \ The live count is checked again, then the medicines are changed in one transaction.\
         \ If-Match: the job's version."
-      operationId: approve_1
+      operationId: approve_2
       parameters:
       - in: path
         name: id
@@ -1699,7 +1725,7 @@ paths:
     post:
       description: Same rules as approve. Nothing is changed. The reason (up to 200
         characters) is optional.
-      operationId: reject
+      operationId: reject_1
       parameters:
       - in: path
         name: id
@@ -2607,7 +2633,7 @@ paths:
       description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The note stays on record and can't be changed again. Needs
         purchase.grn.manage.
-      operationId: cancel_1
+      operationId: cancel_2
       parameters:
       - in: path
         name: id
@@ -2859,6 +2885,138 @@ paths:
       summary: GST registrations of the business
       tags:
       - GST registrations
+  /api/v1/gst/validation/invoices:
+    get:
+      description: "Invoices dated from..to (at most 366 days, at most 2000 invoices).\
+        \ status = DRAFT, POSTED or REVERSED (none = draft and posted). outcome =\
+        \ ERRORS, WARNINGS (warnings only) or CLEAN. Problems first. The summary covers\
+        \ every invoice in the range, whatever the outcome filter."
+      operationId: listInvoiceChecks
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: outcome
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckPage"
+          description: One page of checked invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckPage"
+          description: "TAX_VALIDATION_RANGE_INVALID, TAX_VALIDATION_STATUS_INVALID,\
+            \ TAX_VALIDATION_OUTCOME_INVALID, TAX_VALIDATION_TOO_MANY, COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Check purchase invoices (page envelope + summary)
+      tags:
+      - Invoice validation
+  /api/v1/gst/validation/invoices/{id}:
+    get:
+      description: Its issues and every line with the rate the HSN masters give on
+        the supplier's invoice date.
+      operationId: getInvoiceCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckDetail"
+          description: The invoice's check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCheckDetail"
+          description: TAX_VALIDATION_INVOICE_NOT_FOUND (also another tenant's invoice)
+      summary: Check one purchase invoice
+      tags:
+      - Invoice validation
+  /api/v1/gst/validation/masters:
+    get:
+      description: "Active medicines without an HSN (first 100 and the count), HSN\
+        \ codes in use with no GST rate today, and active parties whose GSTIN fails\
+        \ the check character or disagrees with their state."
+      operationId: getMastersCheck
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MastersCheck"
+          description: The masters check
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MastersCheck"
+          description: COMMON_PERMISSION_DENIED
+      summary: Check the masters invoices depend on
+      tags:
+      - Invoice validation
   /api/v1/gstin-verifications/{gstin}:
     get:
       description: "Format, state, PAN and check character are checked first; only\
@@ -3072,6 +3230,121 @@ paths:
       summary: Set the end date of an HSN rate
       tags:
       - HSN rates
+  /api/v1/imports/jobs/{jobId}/failed-rows:
+    get:
+      operationId: downloadFailedRows
+      parameters:
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx workbook of failed rows
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_JOB_NOT_FOUND
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_NO_FAILED_ROWS
+      summary: Download an Excel (.xlsx) workbook containing only the failed rows from a validation job
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/download:
+    get:
+      operationId: downloadTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx template
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Download an Excel (.xlsx) import template
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/validate:
+    post:
+      operationId: validateUpload
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: Row-level validation report
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors
+      tags:
+      - Import templates
+  /api/v1/imports/templates:
+    get:
+      operationId: listTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesOverview"
+          description: Templates and recent validation jobs
+      summary: "List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs"
+      tags:
+      - Import templates
   /api/v1/imports:
     get:
       operationId: listJobs
@@ -3267,7 +3540,7 @@ paths:
       description: "If-Match: the job's version. Runs in the background in one transaction;\
         \ poll GET /{id} until COMPLETED. Approving a job that is already COMMITTING\
         \ or COMPLETED returns it again and creates nothing twice."
-      operationId: approve
+      operationId: approve_1
       parameters:
       - in: path
         name: id
@@ -5464,7 +5737,7 @@ paths:
       description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
         If-Match = the version. The order stays on record and can't be changed again.
         Needs purchase.order.manage.
-      operationId: cancel
+      operationId: cancel_1
       parameters:
       - in: path
         name: id
@@ -5582,6 +5855,177 @@ paths:
       summary: Issue a draft order
       tags:
       - Purchase orders
+  /api/v1/racks:
+    get:
+      description: branchId limits to one branch; q finds codes and names containing
+        it (those starting with it first); active = true / false filters. Assigning
+        medicines to racks is NOT built yet (it needs the per-branch medicine settings).
+      operationId: listRacks
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPage"
+          description: One page of racks
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPage"
+          description: CATALOG_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Racks by code or name (page envelope)
+      tags:
+      - Racks
+    post:
+      description: The code is stored upper-case and must be free in that branch whatever
+        the case.
+      operationId: createRack
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewRackRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: CATALOG_BRANCH_NOT_FOUND (also another tenant's branch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: CATALOG_RACK_CODE_TAKEN
+      summary: Add a rack to a branch
+      tags:
+      - Racks
+  /api/v1/racks/{id}:
+    put:
+      description: "If-Match: its version. The branch cannot change. Saving without\
+        \ changes keeps the version. Never deleted: make it inactive."
+      operationId: updateRack
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RackUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: CATALOG_RACK_NOT_FOUND (also another tenant's rack)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: "CATALOG_RACK_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rack"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a rack (whole set of values)
+      tags:
+      - Racks
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -6315,6 +6759,411 @@ paths:
       summary: Stock per medicine (page envelope with totals)
       tags:
       - Stock
+  /api/v1/stock-adjustment-reasons:
+    get:
+      description: "The active reasons in display order (seeded: DAMAGE, THEFT, SAMPLE,\
+        \ CORRECTION); the UI shows this list and never hard-codes it. direction is\
+        \ ANY, DECREASE or INCREASE: a line under a DECREASE reason must remove stock,\
+        \ under INCREASE add it (builder's rule). Needs inventory.adjustment.view\
+        \ OR inventory.adjustment.create."
+      operationId: listReasons
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasonPage"
+          description: The reasons
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasonPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Reasons for a stock adjustment
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments:
+    get:
+      description: "Newest first. status is PENDING_APPROVAL, APPROVED, REJECTED or\
+        \ CANCELLED; q searches the number and the note (2+ characters); from / to\
+        \ (yyyy-MM-dd, inclusive, Asia/Kolkata days) filter on the day it was written."
+      operationId: listAdjustments
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: One page of adjustments
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, INVENTORY_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock adjustments (page envelope)
+      tags:
+      - Stock adjustments
+    post:
+      description: "Idempotency-Key (8-64 of letters, digits . _ : -) makes a retry\
+        \ return the original document (status 201 with Idempotent-Replayed: true);\
+        \ the same key with different content is 409 INVENTORY_IDEMPOTENCY_KEY_REUSED.\
+        \ qtyChange is signed decimal text: negative takes stock out, positive puts\
+        \ it in. One branch per adjustment (the branch of its batches), one line per\
+        \ batch, at most meno.inventory.adjustment-max-lines lines (default 100).\
+        \ The document number comes from the branch's ADJ number series for the current\
+        \ financial year. RULES (builder's, Prakalya to confirm): a line must fit\
+        \ the reason's direction; stock is added only to an ACTIVE batch that has\
+        \ not expired; a decrease cannot take a batch below zero."
+      operationId: createAdjustment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewAdjustmentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Recorded as PENDING_APPROVAL; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "INVENTORY_NEGATIVE_NOT_ALLOWED, INVENTORY_IDEMPOTENCY_KEY_REUSED,\
+            \ INVENTORY_FINANCIAL_YEAR_NOT_OPEN, TENANCY_NUMBER_SERIES_MISSING / _INACTIVE\
+            \ / _EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "INVENTORY_ADJUSTMENT_REASON_UNKNOWN, INVENTORY_ADJUSTMENT_MIXED_BRANCHES,\
+            \ INVENTORY_ADJUSTMENT_DUPLICATE_BATCH, INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH,\
+            \ INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED"
+      summary: Record a stock adjustment (waits for approval; stock does not change
+        yet)
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}:
+    get:
+      description: "ETag = its version (send it back in If-Match to approve, reject\
+        \ or cancel). qtyBefore / qtyAfter on a line are set once it is approved."
+      operationId: getAdjustment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: The adjustment
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+      summary: One stock adjustment with its lines
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}/approve:
+    post:
+      description: "Needs inventory.adjustment.approve and must be a DIFFERENT person\
+        \ from the one who wrote it (403 INVENTORY_ADJUSTMENT_SELF_APPROVAL). If-Match:\
+        \ its version. In one transaction every line becomes an ADJUSTMENT movement\
+        \ and moves the batch balance; if a decrease no longer fits (stock changed\
+        \ since) nothing changes and the answer is 409 INVENTORY_NEGATIVE_NOT_ALLOWED.\
+        \ The body is optional: decisionNote (3-200 characters)."
+      operationId: approve
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentApproval"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Approved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_PERMISSION_DENIED, INVENTORY_ADJUSTMENT_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING,\
+            \ INVENTORY_NEGATIVE_NOT_ALLOWED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED (the batch expired
+            or was blocked since)
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Approve a pending adjustment (moves the stock)
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}/cancel:
+    post:
+      description: "Needs inventory.adjustment.create and only the person who wrote\
+        \ it may cancel. If-Match: its version."
+      operationId: cancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Cancelled; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_PERMISSION_DENIED, INVENTORY_ADJUSTMENT_CREATOR_ONLY"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel your own pending adjustment (stock does not change)
+      tags:
+      - Stock adjustments
+  /api/v1/stock-adjustments/{id}/reject:
+    post:
+      description: "Needs inventory.adjustment.approve and must be a DIFFERENT person\
+        \ from the one who wrote it. If-Match: its version. decisionNote (3-200 characters)\
+        \ is required."
+      operationId: reject
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StockAdjustmentRejection"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Rejected; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_PERMISSION_DENIED, INVENTORY_ADJUSTMENT_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdjustmentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reject a pending adjustment (stock does not change)
+      tags:
+      - Stock adjustments
   /api/v1/stock/batches:
     get:
       description: "Batch stock (INV-01): one line per batch with its medicine and\
@@ -6405,6 +7254,72 @@ paths:
       summary: Batch-wise stock over all medicines (page envelope with totals)
       tags:
       - Stock
+  /api/v1/stock/batches/pick:
+    get:
+      description: "Every batch of the tenant, with or without stock, by medicine\
+        \ name then expiry. q searches medicine name, code and batch number (2+ characters);\
+        \ branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create.\
+        \ qty is decimal text with 4 decimals."
+      operationId: pickBatches
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: One page of batches
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickableBatchPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batches to pick from when writing a stock adjustment (page envelope)
+      tags:
+      - Stock
   /api/v1/stock/branches:
     get:
       description: "The tenant's branches by name (id, code, name), for the branch\
@@ -6430,6 +7345,90 @@ paths:
       summary: Branches for the stock filters
       tags:
       - Stock
+  /api/v1/stock/expiry:
+    get:
+      description: "window is one of the configured windows (meno.inventory.expiry-windows-days,\
+        \ default 30, 60, 90; sent back in 'windows' so the UI never hard-codes them)\
+        \ or EXPIRED; default is the smallest window. A window of N days lists batches\
+        \ with stock and 0 to N days left, so it is CUMULATIVE (60 includes the 30\
+        \ batches). EXPIRED lists batches with stock whose expiry date is before today\
+        \ (Asia/Kolkata calendar day). Earliest expiry first. q searches medicine\
+        \ name, code and batch number (2+ characters); branchId limits to one branch.\
+        \ summary has one entry per window and EXPIRED (batch count, quantity, value)\
+        \ for the same branch and search filters. Quantities and money are decimal\
+        \ text with 4 decimals; value = qty x landed cost (else purchase rate), null\
+        \ when neither is known (unconfirmed valuation rule). actions lists RETURN_TO_SUPPLIER,\
+        \ DISCOUNT and TRANSFER, all available=false with the reason: the modules\
+        \ they need are not built. These rules are the builder's, Prakalya to confirm."
+      operationId: listExpiry
+      parameters:
+      - in: query
+        name: window
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: "One page of batches, the windows, the summary and the actions"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: "INVENTORY_EXPIRY_WINDOW_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batches expiring soon or already expired (page envelope with a tab
+        summary)
+      tags:
+      - Expiry dashboard
   /api/v1/stock/items/{itemId}/batches:
     get:
       description: "Batches with stock, earliest expiry first. includeEmpty=true also\
@@ -6537,6 +7536,614 @@ paths:
       summary: Movement history of one medicine (page envelope)
       tags:
       - Stock
+  /api/v1/stock/low-stock:
+    get:
+      description: "One row per (branch, medicine) that HAS a reorder level (set with\
+        \ PUT /api/v1/stock/reorder-levels/{itemId}); medicines with no level never\
+        \ appear. onHandQty = the sum of the medicine's batch balances in that branch,\
+        \ 0 with no batches. state: OUT = nothing on hand, LOW = more than 0 and at\
+        \ most minQty, OK = above minQty (only with view=ALL). view: LOW (default)\
+        \ = low and out, OUT = out only, ALL = every medicine with a level. Emptiest\
+        \ first (out of stock, then by name). q searches name and code (2+ characters);\
+        \ branchId limits to one branch. summary counts every level matching q and\
+        \ branchId whatever the view. suggestedOrderQty (unconfirmed, the builder's\
+        \ rule, Prakalya to confirm; null for OK rows): max(0, maxQty - onHandQty)\
+        \ when a maximum is set (CALCULATIONS.md section 17; on order and reserved\
+        \ are not built), else reorderQty, else null. Quantities are 4-decimal text."
+      operationId: listLowStock
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: LOW
+          enum:
+          - LOW
+          - OUT
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: One page of reorder candidates and the summary
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Medicines at or below their reorder level (page envelope with a summary)
+      tags:
+      - Low stock
+  /api/v1/stock/movements:
+    get:
+      description: "from / to (yyyy-MM-dd) are Asia/Kolkata pharmacy days, both included.\
+        \ With neither, the period is the last 30 days (configurable) ending today;\
+        \ with one, the other is derived. from after to, or a period longer than meno.inventory.movement-max-range-days\
+        \ (default 366), is 400 INVENTORY_DATE_RANGE_INVALID. type is one of the movement\
+        \ types sent back in `types` (otherwise 400 INVENTORY_MOVEMENT_TYPE_INVALID);\
+        \ direction IN / OUT / ALL (default) filters by the sign of the quantity;\
+        \ itemId limits to one medicine; q (2+ characters) searches medicine name,\
+        \ code and batch number; branchId limits to one branch. Newest first. qtyChange\
+        \ is signed 4-decimal text; summary covers the whole filtered set (outQty\
+        \ is positive, netQty = inQty - outQty). sourceNo is the document number when\
+        \ the source is a stock adjustment, else null (builder's rules, Prakalya to\
+        \ confirm)."
+      operationId: movements
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: direction
+        required: false
+        schema:
+          type: string
+          default: ALL
+          enum:
+          - IN
+          - OUT
+          - ALL
+      - in: query
+        name: itemId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovementPage"
+          description: "One page of movements, the period, the types and the summary"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovementPage"
+          description: "INVENTORY_DATE_RANGE_INVALID, INVENTORY_MOVEMENT_TYPE_INVALID,\
+            \ INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovementPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovementPage"
+          description: "INVENTORY_ITEM_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND (also\
+            \ another tenant's)"
+      summary: Stock movements of a period (page of ledger rows with a summary)
+      tags:
+      - Stock movements
+  /api/v1/stock/reconciliation:
+    get:
+      description: "Needs inventory.reconciliation.view. Computed live, per batch:\
+        \ balanceQty = stock_balance (0 with no row), ledgerQty = the sum of the batch's\
+        \ movements, difference = balanceQty - ledgerQty (signed). view DRIFT (default)\
+        \ lists only batches where they differ, ALL every batch checked; branchId\
+        \ limits to one branch. summary = batchesChecked and driftCount of the filter\
+        \ plus lastRunAt / lastRunStatus (CLEAN or DRIFT) of the latest recorded run\
+        \ of the tenant (null until one exists). Reconciliation only reports: it never\
+        \ repairs a balance. Actual (counted) vs system stock needs the stock count\
+        \ (INV-09), which is not built. Quantities are 4-decimal text."
+      operationId: reconciliation
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: DRIFT
+          enum:
+          - DRIFT
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: One page of batches and the summary
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batches whose balance differs from their ledger (page envelope with
+        a summary)
+      tags:
+      - Stock reconciliation
+  /api/v1/stock/reconciliation/runs:
+    get:
+      description: "Needs inventory.reconciliation.view. trigger MANUAL (a person\
+        \ ran it, requestedBy set) or SCHEDULED (the nightly job); status CLEAN or\
+        \ DRIFT; driftCount of batchesChecked."
+      operationId: listRuns
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRunPage"
+          description: One page of runs
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRunPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Past reconciliation runs (page envelope, newest first)"
+      tags:
+      - Stock reconciliation
+    post:
+      description: "Needs inventory.reconciliation.run. Checks every batch of the\
+        \ tenant (all branches), records the run (MANUAL, with the person) and audits\
+        \ it. It changes no stock and fixes nothing, so it takes no Idempotency-Key:\
+        \ running twice just records two runs. The nightly job (cron meno.inventory.reconciliation.cron,\
+        \ default 02:30 Asia/Kolkata) records SCHEDULED runs and publishes the StockReconciliationFailed\
+        \ event on drift; no alert consumer exists yet."
+      operationId: runNow
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRun"
+          description: The recorded run
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRun"
+          description: COMMON_PERMISSION_DENIED
+      summary: Run the ledger check now
+      tags:
+      - Stock reconciliation
+  /api/v1/stock/reorder-levels:
+    get:
+      description: By medicine name then branch. q searches name and code (2+ characters);
+        branchId limits to one branch. Needs inventory.lowstock.view or inventory.reorder.manage.
+        Each item's version is the If-Match for changing or removing it. Quantities
+        are 4-decimal text.
+      operationId: listLevels
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: One page of levels
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Reorder levels that are set (page envelope)
+      tags:
+      - Reorder levels
+  /api/v1/stock/reorder-levels/{itemId}:
+    delete:
+      description: Needs inventory.reorder.manage and If-Match = the level's version.
+        The medicine then no longer appears on the Low stock page for that branch.
+        The removal is audited.
+      operationId: removeLevel
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "INVENTORY_REORDER_LEVEL_NOT_FOUND, INVENTORY_ITEM_NOT_FOUND,\
+            \ INVENTORY_BRANCH_NOT_FOUND (also another tenant's)"
+        "409":
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Remove the reorder level of a medicine at a branch
+      tags:
+      - Reorder levels
+    put:
+      description: "Needs inventory.reorder.manage. The whole level is sent every\
+        \ time. minQty is required (0 or more); maxQty, when sent, must not be below\
+        \ minQty; reorderQty, when sent, must be more than 0. Creating (no level yet)\
+        \ needs no If-Match and answers 201; changing an existing level needs If-Match\
+        \ = its version (428 without it, 409 when stale or when the level was removed)\
+        \ and answers 200; sending the same values changes nothing. The branch and\
+        \ the medicine must be your own. The ETag of the answer is the new version."
+      operationId: saveLevel
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderLevelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: Changed (or unchanged); ETag = its version
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: Created; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: "Field errors (COMMON_VALIDATION_FAILED), COMMON_IF_MATCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: "INVENTORY_ITEM_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND (also\
+            \ another tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: "INVENTORY_REORDER_MAX_BELOW_MIN, INVENTORY_REORDER_QTY_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: COMMON_PRECONDITION_REQUIRED (the level exists and no If-Match)
+      summary: Set the reorder level of a medicine at a branch (create or change)
+      tags:
+      - Reorder levels
+  /api/v1/stock/valuation:
+    get:
+      description: "asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID).\
+        \ The quantity of a batch on that date is the sum of its ledger movements\
+        \ up to the end of that day (Asia/Kolkata); batches with nothing on hand then,\
+        \ or created later, are left out. Each batch is valued at qty x its landed\
+        \ cost (falling back to its purchase rate), rounded to 4 decimals; free goods\
+        \ are already inside the landed cost. A batch with neither cost is valued\
+        \ 0 and counted in missingCostBatches, so the total is flagged as incomplete.\
+        \ method is always BATCH_COST (unconfirmed, the builder's rule, Prakalya to\
+        \ confirm: FIFO / weighted average are not built). groupBy BRANCH (default)\
+        \ or MEDICINE; q searches medicine name and code (2+ characters); branchId\
+        \ limits to one branch. totals cover the whole filtered set. Quantities and\
+        \ money are 4-decimal text."
+      operationId: valuation
+      parameters:
+      - in: query
+        name: asOn
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: groupBy
+        required: false
+        schema:
+          type: string
+          default: BRANCH
+          enum:
+          - BRANCH
+          - MEDICINE
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: One page of groups and the totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: "INVENTORY_AS_ON_DATE_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock value as on a date (page of groups with totals)
+      tags:
+      - Stock valuation
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -7421,6 +9028,128 @@ components:
           type: string
         pin:
           type: string
+    AdjustmentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdjustmentSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    AdjustmentSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int64
+        note:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    AdjustmentView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          format: uuid
+        decidedByName:
+          type: string
+        decisionNote:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineView"
+        note:
+          type: string
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_APPROVAL
+          - APPROVED
+          - REJECTED
+          - CANCELLED
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     AgreedRateRequest:
       type: object
       properties:
@@ -8006,6 +9735,29 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepStatus"
+    ColumnView:
+      type: object
+      properties:
+        defaultValue:
+          type: string
+        hint:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        listCode:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupEntry"
+        required:
+          type: boolean
+        tooltip:
+          type: string
+        type:
+          type: string
     CompanyRequest:
       type: object
       properties:
@@ -8365,6 +10117,32 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    DriftLine:
+      type: object
+      properties:
+        balanceQty:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        difference:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        ledgerQty:
+          type: string
     DrugSchedule:
       type: object
       properties:
@@ -8400,6 +10178,97 @@ components:
         unclassifiedItemCount:
           type: integer
           format: int64
+    ExpiryAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+        reason:
+          type: string
+    ExpiryBatch:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        landedCost:
+          type: string
+        mrp:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
+    ExpiryPage:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpiryAction"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpiryBatch"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpirySummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        window:
+          type: string
+        windows:
+          type: array
+          items:
+            type: integer
+            format: int32
+    ExpirySummary:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        value:
+          type: string
+        window:
+          type: string
     FilterRequest:
       type: object
       properties:
@@ -9268,6 +11137,106 @@ components:
       - invitedByName
       - minPasswordLength
       - roleName
+    InvoiceCheck:
+      type: object
+      properties:
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        errorCount:
+          type: integer
+          format: int64
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssueView"
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierGstin:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        supplyType:
+          type: string
+        taxTotal:
+          type: string
+        taxableTotal:
+          type: string
+        warningCount:
+          type: integer
+          format: int64
+    InvoiceCheckDetail:
+      type: object
+      properties:
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        igstTotal:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/InvoiceCheck"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineCheck"
+        roundOff:
+          type: string
+        sgstTotal:
+          type: string
+    InvoiceCheckPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceCheck"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/Summary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    IssueView:
+      type: object
+      properties:
+        code:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        message:
+          type: string
+        severity:
+          type: string
     ItemDetail:
       type: object
       properties:
@@ -9545,6 +11514,14 @@ components:
       required:
       - active
       - name
+    ItemWithoutHsn:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     LicenceEntry:
       type: object
       properties:
@@ -9618,6 +11595,67 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LineCheck:
+      type: object
+      properties:
+        cgst:
+          type: string
+        expectedRate:
+          type: string
+        gstRate:
+          type: string
+        hsn:
+          type: string
+        igst:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        rateHsn:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    LineView:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qtyAfter:
+          type: string
+        qtyBefore:
+          type: string
+        qtyChange:
+          type: string
     LoginRequest:
       type: object
       properties:
@@ -9633,6 +11671,13 @@ components:
       required:
       - identifier
       - password
+    LookupEntry:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LookupItem:
       type: object
       properties:
@@ -9640,6 +11685,70 @@ components:
           type: string
         label:
           type: string
+    LowStockLine:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        onHandQty:
+          type: string
+        reorderQty:
+          type: string
+        state:
+          type: string
+          enum:
+          - OUT
+          - LOW
+          - OK
+        suggestedOrderQty:
+          type: string
+    LowStockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LowStockLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/LowStockSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    LowStockSummary:
+      type: object
+      properties:
+        levelsSetCount:
+          type: integer
+          format: int64
+        lowCount:
+          type: integer
+          format: int64
+        outCount:
+          type: integer
+          format: int64
     MakerOption:
       type: object
       properties:
@@ -9751,6 +11860,27 @@ components:
       - manufacturer
       - marketer
       - name
+    MastersCheck:
+      type: object
+      properties:
+        checkedOn:
+          type: string
+          format: date
+        itemsWithoutHsn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemWithoutHsn"
+        itemsWithoutHsnCount:
+          type: integer
+          format: int64
+        partyIssues:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyIssue"
+        unratedHsns:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnratedHsn"
     MeResponse:
       type: object
       properties:
@@ -9778,6 +11908,107 @@ components:
         mergedId:
           type: string
           format: uuid
+    MovementEntry:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        movementType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        qtyChange:
+          type: string
+        sourceId:
+          type: string
+          format: uuid
+        sourceNo:
+          type: string
+        sourceType:
+          type: string
+    MovementPage:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MovementEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/MovementSummary"
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        types:
+          type: array
+          items:
+            type: string
+    MovementSummary:
+      type: object
+      properties:
+        inQty:
+          type: string
+        movementCount:
+          type: integer
+          format: int64
+        netQty:
+          type: string
+        outQty:
+          type: string
+    NewAdjustmentRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewStockAdjustmentLine"
+          minItems: 1
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        reasonCode:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9_]{1,20}"
+      required:
+      - lines
+      - note
+      - reasonCode
     NewBrandRequest:
       type: object
       properties:
@@ -9874,6 +12105,30 @@ components:
       - fyId
       - padding
       - prefix
+    NewRackRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,20}\\s*"
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - branchId
+      - code
+      - name
     NewRoleRequest:
       type: object
       properties:
@@ -9903,6 +12158,18 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - name
+    NewStockAdjustmentLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qtyChange:
+          type: string
+          pattern: "-?[0-9]{1,14}(\\.[0-9]{1,4})?"
+      required:
+      - batchId
+      - qtyChange
     NewTaxRateRequest:
       type: object
       properties:
@@ -10219,6 +12486,26 @@ components:
           format: uuid
         name:
           type: string
+    PartyIssue:
+      type: object
+      properties:
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        issue:
+          type: string
+        message:
+          type: string
+        name:
+          type: string
+        partyType:
+          type: string
+        stateCode:
+          type: string
     PermissionCatalogue:
       type: object
       properties:
@@ -10252,6 +12539,63 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PermissionEntry"
+    PickableBatch:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        mrp:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+    PickableBatchPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PickableBatch"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     PincodeInfo:
       type: object
       properties:
@@ -10717,6 +13061,73 @@ components:
           type: string
         value:
           type: string
+    Rack:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        note:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    RackPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Rack"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RackUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/-]{1,20}\\s*"
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - code
+      - name
     RateChange:
       type: object
       properties:
@@ -10901,6 +13312,140 @@ components:
           type: boolean
         ready:
           type: boolean
+    ReasonPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReasonView:
+      type: object
+      properties:
+        code:
+          type: string
+        direction:
+          type: string
+        label:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+    RecentJobView:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        failedRows:
+          type: integer
+          format: int32
+        fileName:
+          type: string
+        jobId:
+          type: string
+          format: uuid
+        templateCode:
+          type: string
+        totalRows:
+          type: integer
+          format: int32
+        validRows:
+          type: integer
+          format: int32
+    ReconciliationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DriftLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/ReconciliationSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReconciliationRun:
+      type: object
+      properties:
+        batchesChecked:
+          type: integer
+          format: int32
+        driftCount:
+          type: integer
+          format: int32
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+        requestedByName:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        trigger:
+          type: string
+    ReconciliationRunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconciliationRun"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReconciliationSummary:
+      type: object
+      properties:
+        batchesChecked:
+          type: integer
+          format: int64
+        driftCount:
+          type: integer
+          format: int64
+        lastRunAt:
+          type: string
+          format: date-time
+        lastRunStatus:
+          type: string
     ReferenceDataset:
       type: object
       properties:
@@ -11040,6 +13585,73 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    ReorderLevel:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        reorderQty:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    ReorderLevelPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderLevel"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReorderLevelRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        maxQty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        minQty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        reorderQty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+      required:
+      - branchId
+      - minQty
     ReplacementItem:
       type: object
       properties:
@@ -11171,6 +13783,22 @@ components:
         code:
           type: string
         label:
+          type: string
+    RowError:
+      type: object
+      properties:
+        code:
+          type: string
+        columnKey:
+          type: string
+        columnLabel:
+          type: string
+        message:
+          type: string
+        rowNumber:
+          type: integer
+          format: int32
+        value:
           type: string
     Salt:
       type: object
@@ -11499,6 +14127,24 @@ components:
           type: string
         status:
           type: string
+    StockAdjustmentApproval:
+      type: object
+      properties:
+        decisionNote:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+    StockAdjustmentRejection:
+      type: object
+      properties:
+        decisionNote:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - decisionNote
     StockBatch:
       type: object
       properties:
@@ -11724,6 +14370,21 @@ components:
           type: string
         label:
           type: string
+    Summary:
+      type: object
+      properties:
+        checked:
+          type: integer
+          format: int64
+        clean:
+          type: integer
+          format: int64
+        warningsOnly:
+          type: integer
+          format: int64
+        withErrors:
+          type: integer
+          format: int64
     SupplierDetail:
       type: object
       properties:
@@ -12051,6 +14712,36 @@ components:
             $ref: "#/components/schemas/RoleOption"
         smsAvailable:
           type: boolean
+    TemplateView:
+      type: object
+      properties:
+        code:
+          type: string
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColumnView"
+        description:
+          type: string
+        fileName:
+          type: string
+        name:
+          type: string
+        phase:
+          type: string
+        sheetName:
+          type: string
+    TemplatesOverview:
+      type: object
+      properties:
+        recentJobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentJobView"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateView"
     TokenResponse:
       type: object
       properties:
@@ -12123,6 +14814,14 @@ components:
       - allowsDecimal
       - code
       - name
+    UnratedHsn:
+      type: object
+      properties:
+        hsn:
+          type: string
+        itemCount:
+          type: integer
+          format: int64
     UploadForm:
       type: object
       properties:
@@ -12201,6 +14900,92 @@ components:
         tenantId:
           type: string
           format: uuid
+    ValidationResultView:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowError"
+        failedRows:
+          type: integer
+          format: int32
+        failedRowsDownloadAvailable:
+          type: boolean
+        fileName:
+          type: string
+        jobId:
+          type: string
+          format: uuid
+        templateCode:
+          type: string
+        totalRows:
+          type: integer
+          format: int32
+        validRows:
+          type: integer
+          format: int32
+    ValuationLine:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        key:
+          type: string
+        label:
+          type: string
+        missingCostBatches:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        value:
+          type: string
+    ValuationPage:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        groupBy:
+          type: string
+          enum:
+          - BRANCH
+          - MEDICINE
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValuationLine"
+        method:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/ValuationTotals"
+    ValuationTotals:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        missingCostBatches:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        value:
+          type: string
     VerifyMobileRequest:
       type: object
       properties:

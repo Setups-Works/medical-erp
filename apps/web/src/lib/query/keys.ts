@@ -95,6 +95,19 @@ export const keys = {
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
     batchStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "batch-stock", filter, page] as const,
     branches: ["inventory", "stock", "branches"] as const,
+    ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
+    expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
+    adjustments: ["inventory", "adjustments"] as const,
+    adjustmentList: (filter: Record<string, string | undefined>, page: number) => ["inventory", "adjustments", "list", filter, page] as const,
+    adjustment: (id: string) => ["inventory", "adjustments", "detail", id] as const,
+    adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
+    pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
+    racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
+    lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
+    reorderLevels: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "levels", filter, page] as const,
+    valuation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "valuation", filter, page] as const,
+    reconciliation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "reconciliation", "list", filter, page] as const,
+    reconciliationRuns: (page: number) => ["inventory", "reconciliation", "runs", page] as const,
   },
 
   // free-quantity schemes (pricing /api/v1/free-qty-schemes, PRC-04)
@@ -113,6 +126,14 @@ export const keys = {
   },
 
   // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh
+  // invoice validation (taxation /api/v1/gst/validation, GST-11)
+  gstValidation: {
+    all: ["gst-validation"] as const,
+    invoices: (filter: Record<string, string | undefined>, page: number) => ["gst-validation", "invoices", filter, page] as const,
+    invoice: (id: string) => ["gst-validation", "invoice", id] as const,
+    masters: ["gst-validation", "masters"] as const,
+  },
+
   reports: {
     all: ["reports"] as const,
     supplierPurchases: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "invoices", filter, page] as const,
@@ -148,6 +169,7 @@ export const keys = {
   // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh
   imports: {
     all: ["imports"] as const,
+    templates: ["imports", "templates"] as const,
     types: ["imports", "types"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["imports", "list", filter, page] as const,
     job: (id: string) => ["imports", "job", id] as const,

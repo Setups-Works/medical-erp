@@ -100,3 +100,19 @@ export const rateChangeForm = z
   .transform((v) => ({ hsns: parseHsnList(v.hsnText), taxRateId: v.taxRateId, effectiveFrom: v.effectiveFrom, notes: v.notes }));
 export type RateChangeForm = z.input<typeof rateChangeForm>;
 export type RateChangeValues = z.output<typeof rateChangeForm>;
+
+// ---------------------------------------------------------------- invoice validation (/gst/validation, GST-11)
+
+/** Longest range one check covers; the API refuses more (TAX_VALIDATION_RANGE_INVALID). A technical bound, not a tax rule. */
+export const VALIDATION_MAX_DAYS = 366;
+
+const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+
+/** The dates the invoice check covers: both required, To on or after From, at most {@link VALIDATION_MAX_DAYS} days. */
+export const validationRangeForm = z
+  .object({ from: isoDate, to: isoDate })
+  .superRefine((v, ctx) => {
+    if (v.to < v.from) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["to"], message: "To must be on or after From." });
+    else if (dayNumber(v.to) - dayNumber(v.from) >= VALIDATION_MAX_DAYS) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["to"], message: `Choose at most ${VALIDATION_MAX_DAYS} days.` });
+  });
+export type ValidationRangeForm = z.input<typeof validationRangeForm>;
