@@ -11,6 +11,7 @@ import { Hero } from "@/components/Hero";
 import { OfflineDemo } from "@/components/OfflineDemo";
 import { PilotCard } from "@/components/PilotCard";
 import { PosDemo } from "@/components/PosDemo";
+import { StatsStrip } from "@/components/StatsStrip";
 import { Principles } from "@/components/Principles";
 import { faqs } from "@/content/site";
 
@@ -19,6 +20,14 @@ export default function HomePage() {
     <>
       <Hero />
       <CapabilityMarquee />
+
+      <section className="sec center" style={{ borderTop: "none" }}>
+        <div className="wrap">
+          <Eyebrow>By the numbers</Eyebrow>
+          <h2 className="h2">Scoped end to end before the first line ships</h2>
+          <StatsStrip />
+        </div>
+      </section>
 
       <section className="sec center" id="try" style={{ borderTop: "none" }}>
         <div className="wrap">
@@ -48,6 +57,18 @@ export default function HomePage() {
             <Link href="/offline/" className="link-arrow">
               → How offline billing works
             </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="sec sec--tint center">
+        <div className="wrap">
+          <Eyebrow>More to try</Eyebrow>
+          <h2 className="h2">See the dashboard, the expiry map and how we compare</h2>
+          <div className="hero__ctas" style={{ marginTop: 32 }}>
+            <Link href="/demo/" className="btn btn--sun">Open the live demos</Link>
+            <Link href="/compare/" className="btn btn--ghost btn--lg">Compare with others</Link>
+            <Link href="/roadmap/" className="btn btn--ghost btn--lg">See the roadmap</Link>
           </div>
         </div>
       </section>

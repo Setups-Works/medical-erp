@@ -1835,6 +1835,31 @@ const purchaseHistoryHandlers = [
       return HttpResponse.json(pageOf(rows, p));
     }),
   ),
+  http.get(
+    `${API}/reports/purchase/suppliers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.purchase.view")) return denied();
+      const mode = purchaseHistoryMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const posted = (mode === "sample" ? MOCK_HISTORY : []).filter((i) => i.status === "POSTED" && (!from || i.docDate >= from) && (!to || i.docDate <= to));
+      const by = new Map<string, { supplierId: string; supplierName: string; invoiceCount: number; taxable: number; tax: number; grandTotal: number; lastPurchaseDate: string }>();
+      for (const i of posted) {
+        const r = by.get(i.supplierId) ?? { supplierId: i.supplierId, supplierName: i.supplierName, invoiceCount: 0, taxable: 0, tax: 0, grandTotal: 0, lastPurchaseDate: i.docDate };
+        r.invoiceCount += 1;
+        r.taxable += Number(i.taxable);
+        r.tax += Number(i.tax);
+        r.grandTotal += Number(i.grandTotal);
+        if (i.docDate > r.lastPurchaseDate) r.lastPurchaseDate = i.docDate;
+        by.set(i.supplierId, r);
+      }
+      const rows = [...by.values()].sort((a, b) => b.grandTotal - a.grandTotal).map((r) => ({ ...r, taxable: money(r.taxable), tax: money(r.tax), grandTotal: money(r.grandTotal) }));
+      return HttpResponse.json(pageOf(rows, p));
+    }),
+  ),
 ];
 // ---- supplier price list (PTY-11): synthetic agreed rates and last purchase rates for the first supplier; edits live in memory
 type MockPrice = { rate: string; version: number };
@@ -3172,6 +3197,238 @@ const goodsReceiptHandlers = [
   ),
 ];
 
+// Free-quantity schemes (PRC-04, /wholesale/free-quantity). Same rules as FreeQtySchemeService: quantities above 0 and
+// below 100000 with up to 3 decimals, no two active schemes of one medicine overlapping in use and dates.
+type MockScheme = { id: string; itemId: string; appliesTo: "SALE" | "PURCHASE" | "BOTH"; buyQty: string; freeQty: string; validFrom: string; validTo?: string; active: boolean; notes?: string; updatedAt: string; version: number };
+const SCHEME_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
+const schemeDay = (offset: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const qty3 = (t: string) => Number(t).toFixed(3);
+let schemeState: MockScheme[] | null = null;
+/** E2E only: sessionStorage "meno.mock.schemes" = "empty" (none yet) or "error". */
+const schemeMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.schemes");
+  } catch {
+    return null;
+  }
+};
+const mockSchemes = (): MockScheme[] => {
+  if (schemeMode() === "empty") return [];
+  const items = mockItems();
+  const at = new Date().toISOString();
+  return (schemeState ??= [
+    { id: "00000000-0000-7000-8000-5c4e00000001", itemId: items[0]!.id, appliesTo: "SALE", buyQty: "10.000", freeQty: "1.000", validFrom: schemeDay(-30), active: true, notes: "Distributor offer", updatedAt: at, version: 0 },
+    { id: "00000000-0000-7000-8000-5c4e00000002", itemId: items[1]!.id, appliesTo: "PURCHASE", buyQty: "20.000", freeQty: "2.000", validFrom: schemeDay(10), validTo: schemeDay(40), active: true, updatedAt: at, version: 0 },
+    { id: "00000000-0000-7000-8000-5c4e00000003", itemId: items[2]!.id, appliesTo: "BOTH", buyQty: "5.000", freeQty: "0.500", validFrom: schemeDay(-90), validTo: schemeDay(-10), active: true, updatedAt: at, version: 0 },
+    { id: "00000000-0000-7000-8000-5c4e00000004", itemId: items[3]!.id, appliesTo: "SALE", buyQty: "12.000", freeQty: "1.000", validFrom: schemeDay(-5), active: false, updatedAt: at, version: 1 },
+  ]);
+};
+const schemeStateOf = (s: MockScheme) => {
+  const today = schemeDay(0);
+  if (!s.active) return "OFF";
+  if (s.validFrom > today) return "UPCOMING";
+  return s.validTo && s.validTo < today ? "ENDED" : "CURRENT";
+};
+const schemeView = (s: MockScheme) => {
+  const item = mockItems().find((i) => i.id === s.itemId);
+  return { ...s, itemCode: item?.code, itemName: item?.name ?? "", state: schemeStateOf(s) };
+};
+const usesOverlap = (a: string, b: string) => a === "BOTH" || b === "BOTH" || a === b;
+const schemeOverlap = (s: Omit<MockScheme, "id" | "updatedAt" | "version">, exceptId?: string) =>
+  s.active &&
+  mockSchemes().find(
+    (o) => o.id !== exceptId && o.active && o.itemId === s.itemId && usesOverlap(o.appliesTo, s.appliesTo) && (!o.validTo || s.validFrom <= o.validTo) && (!s.validTo || o.validFrom <= s.validTo),
+  );
+/** The body's field rules, as the API checks them; null when it is fine. */
+function schemeFieldProblem(b: Record<string, unknown>) {
+  const field = (name: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field: name, message }] });
+  const qtyMessage = "Enter a quantity above 0 and below 100000, with up to 3 decimals.";
+  for (const f of ["buyQty", "freeQty"]) {
+    const v = String(b[f] ?? "").trim();
+    if (!SCHEME_QTY.test(v)) return field(f, qtyMessage);
+    if (Number(v) <= 0) return problem(400, "PRICING_QTY_INVALID", qtyMessage, { errors: [{ field: f, message: qtyMessage }] });
+  }
+  if (!["SALE", "PURCHASE", "BOTH"].includes(String(b.appliesTo))) return field("appliesTo", "Choose where the scheme is used.");
+  if (typeof b.validFrom !== "string" || !b.validFrom) return field("validFrom", "Pick the first day.");
+  if (b.validTo && String(b.validTo) < b.validFrom) return problem(400, "PRICING_DATES_INVALID", "The last day can't be before the first day.");
+  if (b.notes && String(b.notes).length > 200) return field("notes", "Keep notes to 200 characters.");
+  return null;
+}
+const schemeHandlers = [
+  http.get(
+    `${API}/free-qty-schemes`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      if (schemeMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("PRICING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const use = p.get("use");
+      const state = p.get("state");
+      const all = mockSchemes()
+        .map(schemeView)
+        .filter((s) => (!q || `${s.itemName} ${s.itemCode ?? ""}`.toLowerCase().includes(q)) && (!use || s.appliesTo === use || (use !== "BOTH" && s.appliesTo === "BOTH")) && (!state || s.state === state))
+        .sort((a, b) => a.itemName.localeCompare(b.itemName) || b.validFrom.localeCompare(a.validFrom));
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.get(
+    `${API}/free-qty-schemes/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      const s = mockSchemes().find((x) => x.id === params.id);
+      return s ? HttpResponse.json(schemeView(s), { headers: { ETag: `"${s.version}"` } }) : problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/free-qty-schemes`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const b = (await request.json()) as Record<string, unknown>;
+      const item = mockItems().find((i) => i.id === b.itemId);
+      if (!item) return problem(404, "PRICING_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const bad = schemeFieldProblem(b);
+      if (bad) return bad;
+      if (!item.active) return problem(422, "PRICING_ITEM_INACTIVE", "This medicine is inactive. Make it active first.");
+      const next = { itemId: item.id, appliesTo: b.appliesTo as MockScheme["appliesTo"], buyQty: qty3(String(b.buyQty)), freeQty: qty3(String(b.freeQty)), validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: true, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = schemeOverlap(next);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "This medicine already has an active scheme for these dates. Change or switch off that one first.", { otherSchemeId: other.id });
+      const s: MockScheme = { ...next, id: newId(), updatedAt: new Date().toISOString(), version: 0 };
+      mockSchemes().push(s);
+      return HttpResponse.json(schemeView(s), { status: 201, headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/free-qty-schemes/:id`,
+    withAuth(async ({ user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const s = mockSchemes().find((x) => x.id === params.id);
+      if (!s) return problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== s.version) return conflict();
+      const b = (await request.json()) as Record<string, unknown>;
+      const bad = schemeFieldProblem(b);
+      if (bad) return bad;
+      const next = { itemId: s.itemId, appliesTo: b.appliesTo as MockScheme["appliesTo"], buyQty: qty3(String(b.buyQty)), freeQty: qty3(String(b.freeQty)), validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: b.active !== false, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = schemeOverlap(next, s.id);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "This medicine already has an active scheme for these dates. Change or switch off that one first.", { otherSchemeId: other.id });
+      const same = (Object.keys(next) as (keyof typeof next)[]).every((k) => next[k] === s[k]);
+      if (!same) Object.assign(s, next, { updatedAt: new Date().toISOString(), version: s.version + 1 });
+      return HttpResponse.json(schemeView(s), { headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+];
+
+// GST rate changes (GST-15, /gst/rate-changes). Same rules as RateChangeService: a date of today or later, 1 to 200
+// HSNs each once, a rate valid on that date; per HSN CHANGE / NEW / SAME / LATER_RATE, only the first two apply.
+type MockChangeLine = { hsn: string; status: string; oldRate?: string; oldCess?: string; medicineCount: number; batchCount: number; stockQty: string; stockValue: string; openOrderCount: number };
+type MockRateChange = { id: string; effectiveFrom: string; taxRateId: string; rate: string; cess: string; hsnCount: number; notes?: string; createdAt: string; createdByName: string; lines: MockChangeLine[] };
+const mockRateChanges: MockRateChange[] = [];
+/** Synthetic impact per HSN (the mock medicines carry no HSN): codes starting 1234 touch some stock, others none. */
+const mockImpact = (hsn: string) =>
+  hsn.startsWith("1234") ? { medicineCount: 3, batchCount: 2, stockQty: "120.0000", stockValue: "1500.5000", openOrderCount: 1 } : { medicineCount: 0, batchCount: 0, stockQty: "0.0000", stockValue: "0.0000", openOrderCount: 0 };
+/** E2E only: sessionStorage "meno.mock.rateChanges" = "error" fails the history list. */
+const rateChangeMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.rateChanges");
+  } catch {
+    return null;
+  }
+};
+function checkRateChange(b: Record<string, unknown>) {
+  const hsns = Array.isArray(b.hsns) ? (b.hsns as unknown[]).map((h) => String(h).trim()) : [];
+  if (hsns.length < 1 || hsns.length > 200) return problem(400, "COMMON_VALIDATION_FAILED", "Choose 1 to 200 HSN codes.", { errors: [{ field: "hsns", message: "Choose 1 to 200 HSN codes." }] });
+  const bad = hsns.find((h) => !/^[0-9]{4}([0-9]{2}){0,2}$/.test(h));
+  if (bad) return problem(400, "COMMON_VALIDATION_FAILED", "Enter a 4, 6 or 8 digit HSN code.", { errors: [{ field: "hsns[0]", message: "Enter a 4, 6 or 8 digit HSN code." }] });
+  const dup = hsns.find((h, i) => hsns.indexOf(h) !== i);
+  if (dup) return fieldProblem(400, "TAX_CHANGE_HSN_DUPLICATE", `HSN ${dup} is in the list twice. Keep it once.`, "hsns");
+  const from = String(b.effectiveFrom ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return invalid("COMMON_VALIDATION_FAILED", "Pick a date.");
+  if (from < localToday()) return fieldProblem(400, "TAX_CHANGE_DATE_PAST", "The change date can't be in the past.", "effectiveFrom");
+  const rate = mockTaxRates.find((r) => r.id === b.taxRateId);
+  if (!rate) return fieldProblem(400, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.", "taxRateId");
+  if (from < rate.validFrom || (rate.validTo && from > rate.validTo)) return fieldProblem(409, "TAX_RATE_PERIOD_MISMATCH", `This rate applies from ${rate.validFrom}${rate.validTo ? ` to ${rate.validTo}` : ""}. Pick a change date inside that period.`, "effectiveFrom");
+  const lines = hsns.map((hsn) => {
+    const current = mockHsnRates.find((h) => h.hsn === hsn && h.validFrom <= from && (!h.validTo || h.validTo >= from));
+    const currentRate = current && mockTaxRates.find((r) => r.id === current.taxRateId);
+    const later = mockHsnRates.some((h) => h.hsn === hsn && h.validFrom >= from);
+    const status = later ? "LATER_RATE" : !currentRate ? "NEW" : currentRate.rate === rate.rate && currentRate.cess === rate.cess ? "SAME" : "CHANGE";
+    return { line: { hsn, status, oldRate: currentRate?.rate, oldCess: currentRate?.cess, ...mockImpact(hsn) } as MockChangeLine, current };
+  });
+  return { hsns, from, rate, lines };
+}
+const sumLines = (lines: MockChangeLine[]) => ({
+  medicineCount: lines.reduce((n, l) => n + l.medicineCount, 0),
+  batchCount: lines.reduce((n, l) => n + l.batchCount, 0),
+  stockQty: d(lines.reduce((n, l) => n + Number(l.stockQty), 0)).toFixed(4),
+  stockValue: d(lines.reduce((n, l) => n + Number(l.stockValue), 0)).toFixed(4),
+  openOrderCount: lines.reduce((n, l) => n + l.openOrderCount, 0),
+});
+const rateChangeHandlers = [
+  http.get(
+    `${API}/gst/rate-changes`,
+    withAuth(({ user, request }) => {
+      if (!canTax(user)) return denied();
+      if (rateChangeMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const hsn = p.get("hsn");
+      const all = mockRateChanges
+        .filter((c) => !hsn || c.lines.some((l) => l.hsn.includes(hsn)))
+        .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.id.localeCompare(a.id))
+        .map(({ lines: _lines, ...summary }) => summary);
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.post(
+    `${API}/gst/rate-changes/preview`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const c = checkRateChange((await request.json()) as Record<string, unknown>);
+      if (c instanceof Response) return c;
+      const lines = c.lines.map((l) => l.line);
+      return HttpResponse.json({ effectiveFrom: c.from, taxRateId: c.rate.id, rate: c.rate.rate, cess: c.rate.cess, applicable: lines.every((l) => l.status === "CHANGE" || l.status === "NEW"), lines, totals: sumLines(lines) });
+    }),
+  ),
+  http.get(
+    `${API}/gst/rate-changes/:id`,
+    withAuth(({ user, params }) => {
+      if (!canTax(user)) return denied();
+      const c = mockRateChanges.find((x) => x.id === params.id);
+      return c ? HttpResponse.json({ ...c, totals: sumLines(c.lines) }) : problem(404, "TAX_CHANGE_NOT_FOUND", "This GST rate change doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/gst/rate-changes`,
+    withAuth(async ({ user, request }) => {
+      if (!canTax(user)) return denied();
+      const b = (await request.json()) as Record<string, unknown>;
+      const c = checkRateChange(b);
+      if (c instanceof Response) return c;
+      const refused = c.lines.filter((l) => l.line.status !== "CHANGE" && l.line.status !== "NEW").map((l) => l.line.hsn);
+      if (refused.length) return problem(409, "TAX_CHANGE_NOT_APPLICABLE", `Some HSN codes can't take this change: ${refused.join(", ")}. Remove them, or end their later rate first.`, { hsns: refused });
+      const at = new Date().toISOString();
+      const dayBefore = (() => {
+        const t = new Date(`${c.from}T00:00:00`);
+        t.setDate(t.getDate() - 1);
+        return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+      })();
+      for (const { line, current } of c.lines) {
+        if (current) Object.assign(current, { validTo: dayBefore, version: current.version + 1, updatedAt: at });
+        mockHsnRates.push({ id: newId(), hsn: line.hsn, taxRateId: c.rate.id, validFrom: c.from, updatedAt: at, version: 0 });
+      }
+      const notes = typeof b.notes === "string" && b.notes.trim() ? b.notes.trim() : undefined;
+      const lines = c.lines.map((l) => l.line).sort((x, y) => x.hsn.localeCompare(y.hsn));
+      const saved: MockRateChange = { id: newId(), effectiveFrom: c.from, taxRateId: c.rate.id, rate: c.rate.rate, cess: c.rate.cess, hsnCount: lines.length, notes, createdAt: at, createdByName: user.fullName ?? "Owner", lines };
+      mockRateChanges.push(saved);
+      return HttpResponse.json({ ...saved, totals: sumLines(lines) }, { status: 201 });
+    }),
+  ),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   // ---------------------------------------------------------------- auth
@@ -3510,6 +3767,7 @@ export const builtHandlers = [
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...gstHandlers,
+  ...rateChangeHandlers, // /gst/rate-changes/preview is registered before /gst/rate-changes/:id
   ...supplierHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,
@@ -3522,6 +3780,7 @@ export const builtHandlers = [
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
+  ...schemeHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))

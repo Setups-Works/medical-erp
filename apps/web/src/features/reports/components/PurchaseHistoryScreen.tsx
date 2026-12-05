@@ -1,20 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isApiError, type PurchaseReportInvoiceRow, type PurchaseReportItemRow } from "@meno/api-client";
+import { isApiError, type PurchaseReportInvoiceRow, type PurchaseReportItemRow, type PurchaseReportSupplierRow } from "@meno/api-client";
 import { Badge, Button, Callout, DataList, DataTable, DatePicker, Field, FilterBar, Icon, Input, Pagination, ReportPage, Segmented, formatCount, formatDate, formatMoney, type DataColumn, type TableColumn } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { isHistoryFilterProblem, showBranchColumn, type HistoryStatus, type HistoryView } from "../purchaseHistoryUtils";
-import { PURCHASE_HISTORY_PAGE_SIZE, usePurchaseHistory, usePurchaseHistoryItems, type PurchaseHistoryFilter } from "../queries";
+import { PURCHASE_HISTORY_PAGE_SIZE, usePurchaseHistory, usePurchaseHistoryItems, usePurchaseHistorySuppliers, type PurchaseHistoryFilter } from "../queries";
 
 const PERMISSION = "reporting.purchase.view";
 
 const VIEW_OPTIONS = [
   { value: "INVOICES", label: "Invoices" },
   { value: "ITEMS", label: "By medicine" },
+  { value: "SUPPLIERS", label: "By supplier" },
 ] as const;
 const STATUS_OPTIONS = [
   { value: "ALL", label: "All" },
@@ -59,6 +60,15 @@ const ITEM_COLUMNS: TableColumn<PurchaseReportItemRow>[] = [
   { key: "free", header: "Free", numeric: true, cell: (r) => r.freeQty },
   { key: "invoices", header: "Invoices", numeric: true, cell: (r) => r.invoiceCount },
   { key: "amount", header: "Amount", numeric: true, cell: (r) => formatMoney(r.amount) },
+];
+
+const SUPPLIER_COLUMNS: TableColumn<PurchaseReportSupplierRow>[] = [
+  { key: "supplier", header: "Supplier", cell: (r) => r.supplierName },
+  { key: "invoices", header: "Invoices", numeric: true, cell: (r) => r.invoiceCount },
+  { key: "taxable", header: "Taxable", numeric: true, cell: (r) => formatMoney(r.taxable) },
+  { key: "tax", header: "GST", numeric: true, cell: (r) => formatMoney(r.tax) },
+  { key: "total", header: "Total", numeric: true, cell: (r) => formatMoney(r.grandTotal) },
+  { key: "last", header: "Last purchase", cell: (r) => (r.lastPurchaseDate ? formatDate(r.lastPurchaseDate) : "") },
 ];
 
 /** Two lines per invoice on a phone: who and what state, then the numbers. */
@@ -111,7 +121,8 @@ export function PurchaseHistoryScreen() {
   const rangeBad = Boolean(from && to && from > to);
   const invoices = usePurchaseHistory(rangeBad ? {} : filter, page, view === "INVOICES" && !rangeBad);
   const items = usePurchaseHistoryItems(rangeBad ? {} : range, page, view === "ITEMS" && !rangeBad);
-  const active = view === "INVOICES" ? invoices : items;
+  const suppliers = usePurchaseHistorySuppliers(rangeBad ? {} : range, page, view === "SUPPLIERS" && !rangeBad);
+  const active = view === "INVOICES" ? invoices : view === "ITEMS" ? items : suppliers;
   const denied = (!permissions.isPending && !permissions.isError && !permissions.has(PERMISSION)) || (active.isError && isApiError(active.error) && active.error.status === 403);
 
   useEffect(() => setPage(0), [view, q, status, from, to]);
@@ -198,6 +209,16 @@ export function PurchaseHistoryScreen() {
       emptyTitle={emptyInvoices}
       data-testid="purchase-invoices"
     />
+  ) : view === "SUPPLIERS" ? (
+    <DataTable
+      label="Purchases by supplier"
+      rows={rangeBad ? [] : (suppliers.data?.items ?? [])}
+      getKey={(r) => r.supplierId ?? r.supplierName ?? ""}
+      columns={SUPPLIER_COLUMNS}
+      loading={!rangeBad && suppliers.isPending}
+      emptyTitle={from || to ? "No purchases match." : "Nothing has been bought yet. Purchase invoices are not built yet."}
+      data-testid="purchase-suppliers"
+    />
   ) : (
     <DataTable
       label="Purchases by medicine"
@@ -213,10 +234,10 @@ export function PurchaseHistoryScreen() {
   return (
     <ReportPage
       {...header}
-      description="Everything you bought from your suppliers: by invoice, or medicine by medicine."
+      description="Everything you bought from your suppliers: by invoice, medicine by medicine, or supplier by supplier."
       filters={filters}
       figures={figures}
-      footer={<Pagination page={page} size={PURCHASE_HISTORY_PAGE_SIZE} totalItems={rangeBad ? 0 : (active.data?.totalItems ?? 0)} totalPages={rangeBad ? 0 : (active.data?.totalPages ?? 0)} onPageChange={setPage} busy={active.isFetching} noun={view === "INVOICES" ? "invoices" : "medicines"} />}
+      footer={<Pagination page={page} size={PURCHASE_HISTORY_PAGE_SIZE} totalItems={rangeBad ? 0 : (active.data?.totalItems ?? 0)} totalPages={rangeBad ? 0 : (active.data?.totalPages ?? 0)} onPageChange={setPage} busy={active.isFetching} noun={view === "INVOICES" ? "invoices" : view === "ITEMS" ? "medicines" : "suppliers"} />}
     >
       {body}
     </ReportPage>

@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MENO — Pharmacy management, simplified</title>
+<meta name="description" content="Billing, batch-wise stock, GST data and accounts for medical shops and distributors in India. The counter keeps billing offline.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Built in the manner of the Naazhi public site: white canvas, ink text, one green accent with a pale tint,
+   hairline rings instead of shadows, a serif line with an italic green tail, one idea per section.
+   Green is the MENO accent from packages/ui tokens. */
+:root{
+  --paper:#fff;--side:#f7f7f5;--raised:#fff;--sunken:#f0efea;
+  --ink:#242424;--ink-2:#5c5c5c;--ink-3:#707070;--ink-4:#8f8f8f;
+  --line:#ebebeb;--line-2:#dedede;
+  --g:#0b6e5f;--g-2:#095a4e;--g-bg:#e4f1ee;--g-line:rgba(11,110,95,.16);
+  --cream:#f6f4ea;--sand:#f1ede0;--mist:#e9eff3;
+  --crit:#bc2a41;--ok:#2d8659;--warn:#b07d1f;--blue:#2f7ab0;
+  --dark:#1b1d1c;--on-dark:#f4f3ee;
+  --ease:cubic-bezier(.16,1,.3,1);--gut:clamp(20px,4vw,56px);--cont:1200px;
+}
+*{box-sizing:border-box;margin:0}
+.posg>*,.two>*,.story>*,.faqg>*,.cta>*{min-width:0}
+html{scroll-behavior:smooth;background:var(--paper)}
+body{font-family:Geist,system-ui,sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.55;overflow-x:hidden}
+a{color:inherit;text-decoration:none}button,input,select{font-family:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.wrap{max-width:var(--cont);margin:0 auto;padding:0 var(--gut);width:100%}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sec{position:relative;padding:clamp(64px,9vw,128px) 0;scroll-margin-top:72px}
+.soft{background:color-mix(in srgb,var(--g-bg) 40%,transparent);border-block:1px solid var(--g-line)}
+.ink{background:var(--dark);color:var(--on-dark)}
+
+/* type */
+.kicker{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--g)}
+.ink .kicker{color:rgba(244,243,238,.7)}
+.hd{font-family:"Instrument Serif",Georgia,serif;font-weight:400;text-wrap:balance;letter-spacing:-.03em;line-height:1.04}
+.hd.display{font-size:clamp(46px,7.4vw,98px);line-height:1}
+.hd.h2{font-size:clamp(34px,4.8vw,64px)}
+.hd .q{font-style:italic;color:var(--g)}.ink .hd .q{color:rgba(244,243,238,.62)}
+.hd .w{display:inline-block;overflow:hidden;vertical-align:top;padding:.12em .14em;margin:-.12em -.14em}
+.hd .wi{display:inline-block;transform:translateY(118%) rotate(3deg);transition:transform 1.1s var(--ease);transition-delay:calc(var(--n)*45ms)}
+.hd.in .wi{transform:none}
+.lead{font-size:clamp(17px,1.6vw,20px);line-height:1.6;color:var(--ink-2);max-width:60ch;text-wrap:pretty}
+.ink .lead{color:rgba(244,243,238,.7)}
+.head{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;margin-bottom:clamp(36px,5vw,64px)}
+.head .hd{max-width:18ch}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:calc(var(--i,0)*90ms)}
+.rv.in{opacity:1;transform:none}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:10px;border:0;cursor:pointer;font:500 15px Geist;white-space:nowrap;transition:background .2s,transform .2s var(--ease),box-shadow .2s}
+.btn.p{background:var(--ink);color:#fff}.btn.p:hover{background:#000;transform:translateY(-1px)}
+.btn.s{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}.btn.s:hover{background:var(--side)}
+.btn.g{background:var(--g);color:#fff}.btn.g:hover{background:var(--g-2)}
+.btn.sm{height:36px;padding:0 14px;font-size:14px}
+.btn.lt{background:var(--on-dark);color:var(--dark)}.btn.lt:hover{background:#fff}
+.btn.ol{background:transparent;color:var(--on-dark);box-shadow:inset 0 0 0 1px rgba(244,243,238,.3)}.btn.ol:hover{background:rgba(244,243,238,.08)}
+.tlink{font-weight:500;color:var(--g);display:inline-flex;gap:6px}.tlink::after{content:"→";transition:transform .25s var(--ease)}.tlink:hover::after{transform:translateX(4px)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:500;background:rgba(36,36,36,.06);color:var(--ink-2);white-space:nowrap}
+.chip.g{background:var(--g-bg);color:var(--g)}.chip.r{background:#f8e4e8;color:var(--crit)}.chip.a{background:#f7edd6;color:var(--warn)}.chip.b{background:#e3eef6;color:var(--blue)}.chip.d{background:var(--ink);color:#fff}
+.ring{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);border-radius:20px}
+kbd{font:500 12px "Geist Mono",monospace;padding:2px 7px;border-radius:6px;background:var(--side);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+
+/* header: one slim frosted bar */
+header.bar{position:fixed;top:0;left:0;right:0;z-index:70;height:60px}
+header.bar::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.78);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);box-shadow:0 1px 0 var(--line)}
+header.bar .wrap{position:relative;display:flex;align-items:center;justify-content:space-between;height:100%}
+.lock{display:inline-flex;align-items:center;gap:9px}.lock b{font-family:"Instrument Serif";font-weight:400;font-size:25px;letter-spacing:-.02em}
+.nav{display:flex;gap:4px;font-size:14px;color:var(--ink-2)}.nav a{padding:8px 12px;border-radius:8px;transition:.2s}.nav a:hover{background:rgba(36,36,36,.05);color:var(--ink)}
+.hr{display:flex;gap:8px}
+#prog{position:fixed;top:0;left:0;height:2px;width:0;background:var(--g);z-index:90}
+
+/* hero */
+.hero{position:relative;overflow:hidden;padding:clamp(96px,12vh,128px) 0 0}
+.glow{position:absolute;top:44%;left:50%;width:min(1100px,120vw);height:min(620px,70vw);transform:translateX(-50%);border-radius:50%;background:var(--g-bg);filter:blur(80px);opacity:0;animation:fin 1.8s var(--ease) .1s forwards}
+@keyframes fin{to{opacity:.9}}
+.dots{position:absolute;inset:0 0 auto 0;height:100%;background-image:radial-gradient(var(--line-2) 1px,transparent 1px);background-size:26px 26px;-webkit-mask-image:radial-gradient(ellipse 60% 45% at 50% 28%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 60% 45% at 50% 28%,#000 30%,transparent 75%);opacity:.55}
+.hero .in{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center}
+.hero .hd{max-width:12ch;margin-top:16px}
+.hero .lead{margin-top:22px}
+.hero .acts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:30px}
+.hero .fine{margin-top:16px;font-size:13px;color:var(--ink-4);max-width:56ch}
+.fan{position:relative;margin-top:clamp(40px,6vw,80px);width:100%;max-width:1040px;display:flex;align-items:flex-end;justify-content:center;gap:1.4%;-webkit-mask-image:linear-gradient(to bottom,#000 58%,transparent 99%);mask-image:linear-gradient(to bottom,#000 58%,transparent 99%);height:clamp(300px,42vw,520px);overflow:hidden}
+.dv{position:relative;opacity:0}
+.dv>.in2{animation:drift 3.6s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateY(-10px)}}
+.dv.mid{width:56%;z-index:2;animation:midin 1.2s var(--ease) .5s forwards;transform:translateY(calc(var(--sp,0)*-50px))}
+.dv.lf{width:25%;animation:lfin 1.4s var(--ease) 1s forwards;--r:-5deg}
+.dv.rt{width:25%;animation:rtin 1.4s var(--ease) 1s forwards;--r:5deg}
+@keyframes midin{from{opacity:0;transform:translateY(120px) scale(.94)}to{opacity:1;transform:translateY(calc(var(--sp,0)*-50px))}}
+@keyframes lfin{from{opacity:0;transform:translate(60%,70px)}to{opacity:1;transform:translate(calc(var(--sp,0)*-14%),calc(var(--sp,0)*40px)) rotate(calc(-5deg - var(--sp,0)*6deg))}}
+@keyframes rtin{from{opacity:0;transform:translate(-60%,70px)}to{opacity:1;transform:translate(calc(var(--sp,0)*14%),calc(var(--sp,0)*40px)) rotate(calc(5deg + var(--sp,0)*6deg))}}
+.dv.lf,.dv.rt{align-self:flex-end;margin-bottom:-4%}
+.dv.lf{transform:translate(calc(var(--sp,0)*-14%),calc(var(--sp,0)*40px)) rotate(calc(-5deg - var(--sp,0)*6deg))}
+.dv.rt{transform:translate(calc(var(--sp,0)*14%),calc(var(--sp,0)*40px)) rotate(calc(5deg + var(--sp,0)*6deg))}
+
+/* product windows (drawn in HTML, sample data) */
+.win{background:var(--raised);border-radius:16px;box-shadow:inset 0 0 0 1px var(--line-2),0 30px 60px -34px rgba(36,36,36,.35);overflow:hidden;text-align:left;font-size:13px}
+.tb{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--side)}.tb i{width:9px;height:9px;border-radius:50%;background:var(--line-2)}.tb span{margin-left:8px;font-size:11.5px;color:var(--ink-4)}
+.wb{padding:14px 16px;display:grid;gap:10px}
+.scanr{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:9px;background:var(--side);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-3);font-size:12.5px}
+.caret{display:inline-block;width:1px;height:13px;background:var(--g);animation:bl 1s steps(1) infinite;vertical-align:-2px}@keyframes bl{50%{opacity:0}}
+.ln{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px}.ln:last-of-type{border:0}
+.ln small{display:block;color:var(--ink-4);font-size:11px}
+.tot{display:flex;justify-content:space-between;align-items:end;padding-top:4px}.tot b{font-family:"Instrument Serif";font-weight:400;font-size:34px;letter-spacing:-.03em;line-height:1}
+.pl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px}.pl:last-child{border:0}
+.mb{display:flex;align-items:flex-end;gap:4px;height:70px}.mb i{flex:1;background:var(--g-bg);border-radius:3px 3px 0 0}.mb i:last-child{background:var(--g)}
+
+/* marquee */
+.tick{border-block:1px solid var(--line);overflow:hidden;padding:18px 0;white-space:nowrap;background:var(--side)}
+.tick .t{display:inline-flex;animation:mq 46s linear infinite}.tick:hover .t{animation-play-state:paused}
+.tick span{display:inline-flex;align-items:center;gap:36px;padding-right:36px;font-size:15px;color:var(--ink-2)}.tick span::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--g)}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+/* story: sticky device, chapters scroll */
+.story{display:grid;grid-template-columns:1fr 1.05fr;gap:clamp(28px,6vw,96px);align-items:start}
+.chs{display:grid}
+.ch{min-height:78vh;display:flex;flex-direction:column;justify-content:center;gap:16px;opacity:.28;transition:opacity .6s var(--ease)}
+.ch.on{opacity:1}.ch .n{font-family:"Geist Mono";font-size:13px;color:var(--ink-4)}
+.ch .lead{max-width:44ch}
+.sticky{position:sticky;top:90px;height:calc(100vh - 130px);display:grid;place-items:center}
+.stage{width:100%;height:min(600px,100%);border-radius:32px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px var(--g-line);transition:background .9s var(--ease);display:grid;place-items:center;padding:clamp(16px,3vw,40px)}
+.stage[data-t="0"]{background:linear-gradient(150deg,#e8f2ef,#f6f4ea)}.stage[data-t="1"]{background:linear-gradient(150deg,#f6f4ea,#f1e9d6)}.stage[data-t="2"]{background:linear-gradient(150deg,#e9eff3,#eaf2ef)}.stage[data-t="3"]{background:linear-gradient(150deg,#eaf2ef,#e6efe9)}
+.pane{position:absolute;inset:clamp(16px,3vw,40px);display:grid;place-items:center;opacity:0;transform:translateY(34px) scale(.96);transition:.8s var(--ease);pointer-events:none}
+.pane.on{opacity:1;transform:none;pointer-events:auto}.pane .win{width:min(480px,100%)}
+.heat{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}.heat i{aspect-ratio:1;border-radius:4px}
+
+/* offline demo */
+.two{display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(24px,5vw,72px);align-items:center}
+.panel{padding:26px}
+.tgl{width:56px;height:32px;border-radius:99px;border:0;background:var(--g);position:relative;cursor:pointer;transition:.3s;flex:none}
+.tgl::after{content:"";position:absolute;top:4px;left:28px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.35s var(--ease);box-shadow:0 1px 4px rgba(0,0,0,.25)}.tgl.off{background:var(--ink-4)}.tgl.off::after{left:4px}
+.queue{display:grid;gap:8px;max-height:236px;overflow:auto;margin-top:16px}
+.qi{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:var(--side);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;animation:sl .5s var(--ease)}
+@keyframes sl{from{opacity:0;transform:translateX(-14px)}}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stat3>div{padding:12px 14px;border-radius:12px;background:var(--side);box-shadow:inset 0 0 0 1px var(--line)}.stat3 small{font-size:12px;color:var(--ink-4);display:block}.stat3 b{font-family:"Instrument Serif";font-weight:400;font-size:30px;letter-spacing:-.02em;line-height:1.1}
+.empty{padding:22px;text-align:center;color:var(--ink-4);font-size:14px}
+
+/* carousel */
+.rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px var(--gut) 26px;scrollbar-width:none;margin-inline:calc(var(--gut)*-1)}.rail::-webkit-scrollbar{display:none}
+.cap{flex:0 0 min(380px,84vw);scroll-snap-align:start;border-radius:28px;padding:28px;min-height:420px;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 0 0 1px var(--line);position:relative;overflow:hidden;transition:transform .5s var(--ease)}
+.cap:hover{transform:translateY(-4px)}
+.cap.c1{background:linear-gradient(165deg,#eaf3f0,#fff 70%)}.cap.c2{background:linear-gradient(165deg,#f6f4ea,#fff 70%)}.cap.c3{background:linear-gradient(165deg,#e9eff3,#fff 70%)}.cap.c4{background:linear-gradient(165deg,#f1ede0,#fff 70%)}
+.cap h3{font-family:"Instrument Serif";font-weight:400;font-size:32px;letter-spacing:-.025em;line-height:1.05}.cap p{font-size:15px;color:var(--ink-2)}
+.cap .pv{margin-top:auto}
+.cbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+.dotsn{display:flex;gap:8px}.dotsn i{width:7px;height:7px;border-radius:50%;background:var(--line-2);transition:.3s}.dotsn i.on{background:var(--g);width:22px;border-radius:4px}
+.arrs{display:flex;gap:8px}.arr{width:42px;height:42px;border-radius:50%;border:0;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-2);cursor:pointer;font-size:16px;transition:.2s}.arr:hover{background:var(--side)}
+
+/* try it */
+.posg{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;margin-top:8px;text-align:left}
+.prods{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-content:start}
+.prod{text-align:left;border:0;cursor:pointer;color:var(--ink);padding:16px;border-radius:14px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);transition:.25s var(--ease);position:relative}
+.prod:hover{box-shadow:inset 0 0 0 1px var(--g);transform:translateY(-2px)}.prod:active{transform:scale(.98)}
+.prod b{display:block;font-size:14.5px;font-weight:500;padding-right:22px}.prod small{font-size:13px;color:var(--ink-4)}.prod kbd{position:absolute;top:12px;right:12px}
+.bill{padding:22px}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}.tbl th{font-size:12px;font-weight:500;color:var(--ink-4);text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.tbl td{padding:11px 4px;border-bottom:1px solid var(--line)}.tbl .r{text-align:right}.tbl tr.l2{animation:sl .45s var(--ease)}
+.qty button{width:24px;height:24px;border:0;border-radius:7px;background:var(--sunken);cursor:pointer;font-weight:600;color:var(--ink)}
+.sum{display:flex;justify-content:space-between;color:var(--ink-3);font-size:14px;padding:3px 0}
+.total{font-family:"Instrument Serif";font-size:clamp(46px,5.4vw,68px);letter-spacing:-.04em;line-height:1}
+.msg{margin-top:12px;padding:12px 14px;border-radius:12px;font-size:14px;display:none}.msg.show{display:block;animation:sl .4s var(--ease)}.msg.ok{background:var(--g-bg);color:var(--g)}.msg.rx{background:#f7edd6;color:#7a5712}
+.rxf{display:none;gap:8px;margin-top:10px;flex-wrap:wrap}.rxf.show{display:flex}
+.inp{font:400 15px Geist;height:42px;padding:0 13px;border-radius:10px;border:0;box-shadow:inset 0 0 0 1px var(--line-2);background:var(--raised);color:var(--ink);flex:1 1 130px;min-width:0}.inp:focus{box-shadow:inset 0 0 0 2px var(--blue);outline:none}
+.fn{font-size:13px;color:var(--ink-4);margin-top:12px}
+
+/* dashboard */
+.seg{display:inline-flex;background:var(--sunken);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}.seg button{border:0;background:none;font:500 13.5px Geist;padding:7px 14px;border-radius:8px;cursor:pointer;color:var(--ink-3);transition:.2s}.seg button.on{background:var(--raised);color:var(--ink);box-shadow:0 0 0 1px var(--line-2)}
+.dtop{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}.kpis>div{padding:16px;border-radius:14px;background:var(--side);box-shadow:inset 0 0 0 1px var(--line)}.kpis small{font-size:12.5px;color:var(--ink-4)}.kpis b{display:block;font-family:"Instrument Serif";font-weight:400;font-size:clamp(28px,3.2vw,42px);letter-spacing:-.03em;line-height:1.1}
+.chart{display:flex;align-items:flex-end;gap:5px;height:240px;margin-top:24px;position:relative}.chart i{flex:1;min-width:3px;background:var(--g-bg);border-radius:6px 6px 2px 2px;transition:height .9s var(--ease),background .2s;cursor:pointer}.chart i:hover,.chart i.pk{background:var(--g)}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
+.xl{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-4);margin-top:8px}
+
+/* compare */
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:22px}
+.fc{border:0;cursor:pointer;font:500 13.5px Geist;padding:7px 15px;border-radius:99px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2);transition:.2s}.fc:hover{box-shadow:inset 0 0 0 1px var(--ink)}.fc.on{background:var(--ink);color:#fff;box-shadow:none}
+.cwrap{overflow-x:auto}.cmp{width:100%;min-width:800px;border-collapse:collapse;font-size:14.5px;text-align:center}
+.cmp th,.cmp td{padding:14px 16px;border-bottom:1px solid var(--line);transition:background .2s}.cmp tr:last-child td{border:0}
+.cmp thead th{font-weight:500;font-size:13px;color:var(--ink-3);cursor:pointer;background:var(--side);white-space:nowrap}
+.cmp th:first-child,.cmp td:first-child{text-align:left;min-width:240px}.cmp td:first-child{color:var(--ink)}
+.cmp .me{background:color-mix(in srgb,var(--g-bg) 55%,transparent)}.cmp thead th.me{color:var(--g);font-weight:600;background:var(--g-bg)}
+.cmp .hl{background:var(--sunken)}.cmp .me.hl{background:#cfe4df}
+.y{color:var(--g);font-weight:700}.n{color:var(--line-2)}
+.cvs{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}.cv{padding:14px 16px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);background:var(--raised)}.cv small{font-size:12.5px;color:var(--ink-4);display:block}.cv b{font-family:"Instrument Serif";font-weight:400;font-size:30px;letter-spacing:-.02em}.cv.me{background:var(--g-bg);box-shadow:inset 0 0 0 1px var(--g-line)}
+.bar2{height:4px;border-radius:2px;background:var(--sunken);overflow:hidden;margin-top:6px}.bar2 i{display:block;height:100%;background:var(--g);transition:width .8s var(--ease)}
+
+/* principles */
+.pr{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--line)}
+.pi{padding:28px 24px 8px 0}.pi b{display:block;font-family:"Instrument Serif";font-weight:400;font-size:clamp(28px,2.8vw,38px);letter-spacing:-.025em;line-height:1.08;margin-bottom:10px}.pi p{font-size:15px;color:var(--ink-2);max-width:30ch}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-radius:20px;overflow:hidden;margin-top:48px;box-shadow:inset 0 0 0 1px var(--line)}
+.nm{background:var(--paper);padding:26px 24px}.nm .v{font-family:"Instrument Serif";font-size:clamp(44px,5vw,68px);letter-spacing:-.04em;line-height:1}.nm p{font-size:14px;color:var(--ink-3);margin-top:8px;max-width:22ch}
+
+/* roadmap */
+.rm{display:grid;gap:0;max-width:880px;margin:0 auto}
+.rr{display:grid;grid-template-columns:70px 1fr auto;gap:18px;align-items:baseline;padding:22px 0;border-top:1px solid var(--line)}.rr:last-child{border-bottom:1px solid var(--line)}
+.rr .id{font-family:"Instrument Serif";font-size:34px;color:var(--g);letter-spacing:-.03em;line-height:1}.rr h3{font-size:18px;font-weight:500}.rr p{font-size:14.5px;color:var(--ink-3);margin-top:2px}
+.rr.now{background:linear-gradient(90deg,var(--g-bg),transparent);margin-inline:-18px;padding-inline:18px;border-radius:14px;border-top-color:transparent}
+
+/* faq */
+.faqg{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(28px,5vw,72px);align-items:start}
+.faqg .l{position:sticky;top:110px;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+details{border-bottom:1px solid var(--line)}details:first-child{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:22px 0;font-size:18px;font-weight:500;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:20px}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:24px;line-height:1;color:var(--g);transition:transform .3s var(--ease);font-weight:400}details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 24px;color:var(--ink-2);max-width:60ch}
+
+/* cta panel */
+.cta{border-radius:clamp(28px,4vw,48px);background:var(--dark);color:var(--on-dark);padding:clamp(44px,7vw,96px) clamp(22px,5vw,72px);display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(24px,5vw,64px);align-items:center;overflow:hidden;position:relative}
+.cta::after{content:"";position:absolute;right:-10%;top:-30%;width:60%;height:140%;background:radial-gradient(closest-side,rgba(11,110,95,.45),transparent);pointer-events:none}
+.cta>*{position:relative;z-index:1}
+.cta .hd{max-width:12ch;margin-top:14px}.cta .lead{margin-top:18px}
+.form{display:grid;gap:10px;grid-template-columns:1fr 1fr}.form .full{grid-column:1/-1}
+.form .inp{background:rgba(244,243,238,.08);color:var(--on-dark);box-shadow:inset 0 0 0 1px rgba(244,243,238,.2)}.form .inp::placeholder{color:rgba(244,243,238,.55)}.form .inp:focus{box-shadow:inset 0 0 0 2px var(--on-dark)}.form select.inp option{color:#1b1d1c}
+.form small{grid-column:1/-1;font-size:12.5px;color:rgba(244,243,238,.55)}
+
+footer{padding:56px 0 40px;font-size:14px;color:var(--ink-3)}
+.fg{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:32px}.fg h4{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-4);margin-bottom:12px;font-weight:600}.fg a{display:block;padding:4px 0;color:var(--ink-2)}.fg a:hover{color:var(--g)}
+.fl{margin-top:36px;padding-top:20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,140px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;transition:.4s var(--ease);z-index:100;max-width:92vw}.toast.show{transform:translate(-50%,0)}
+
+@media(max-width:980px){
+  .nav{display:none}
+  .story{grid-template-columns:1fr}.sticky{position:sticky;top:60px;height:44vh;order:-1;z-index:2;background:var(--paper)}.stage{height:100%}.ch{min-height:62vh}.pane .win{transform:scale(.8)}
+  .two,.posg,.faqg,.cta{grid-template-columns:1fr}.faqg .l{position:static}
+  .kpis,.cvs,.pr,.nums,.fg{grid-template-columns:1fr 1fr}.dv.lf,.dv.rt{display:none}.dv.mid{width:92%}
+}
+@media(max-width:560px){.kpis,.cvs,.pr,.nums,.fg,.prods,.form,.stat3{grid-template-columns:1fr}.rr{grid-template-columns:54px 1fr}.rr .chip{grid-column:2}.hr .btn.s{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}.rv,.dv,.glow{opacity:1;transform:none}.hd .wi{transform:none}.dv.lf,.dv.rt{transform:none}}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<header class="bar"><div class="wrap">
+  <a class="lock" href="#top" aria-label="MENO home"><svg width="28" height="28" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="#0b6e5f"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><b>Meno</b></a>
+  <nav class="nav" aria-label="Main"><a href="#story">Product</a><a href="#offline">Offline</a><a href="#features">Features</a><a href="#compare">Compare</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav>
+  <div class="hr"><a class="btn s sm" href="#faq">Sign in</a><a class="btn p sm" href="#pilot">Book a demo</a></div></div></header>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero"><div class="glow" aria-hidden="true"></div><div class="dots" aria-hidden="true"></div>
+  <div class="wrap in">
+    <p class="kicker rv">Pharmacy software for India · Retail and wholesale</p>
+    <h1 class="hd display" data-hd>The internet can drop. <span class="q">The counter shouldn’t.</span></h1>
+    <p class="lead rv" style="--i:2">Billing, batch-wise stock, GST data and accounts for medical shops and distributors. The counter keeps billing offline, and syncs when the connection is back.</p>
+    <div class="acts rv" style="--i:3"><a class="btn p" href="#pilot">Book a demo →</a><a class="btn s" href="#try">Try the billing screen</a></div>
+    <p class="fine rv" style="--i:4">MENO is in its foundation phase and the pilot starts in 2027. Everything on this page runs on sample data.</p>
+    <div class="fan" id="fan" role="img" aria-label="MENO’s counter billing screen, flanked by a near-expiry list and a day summary. Drawn with sample data.">
+      <div class="dv lf"><div class="in2" id="mL"></div></div><div class="dv mid"><div class="in2" id="mM"></div></div><div class="dv rt"><div class="in2" id="mR"></div></div></div>
+  </div></section>
+
+<div class="tick" aria-label="What MENO connects to"><div class="t" id="tk"></div></div>
+
+<!-- STORY -->
+<section class="sec" id="story"><div class="wrap">
+  <div class="head"><p class="kicker rv">One platform</p><h2 class="hd h2" data-hd>Four jobs, <span class="q">done properly.</span></h2><p class="lead rv" style="--i:2">A pharmacy is a counter, a shelf, a set of books and an owner who wants to know how the day went. MENO covers all four with one set of records.</p></div>
+  <div class="story">
+    <div class="chs" id="chs">
+      <article class="ch on" data-i="0"><span class="n">01 · The counter</span><h3 class="hd h2" data-hd>Five lines, <span class="q">twenty seconds.</span></h3><p class="lead">Search by name, salt or barcode. The earliest-expiry batch is picked for you, a Schedule H1 medicine asks for the prescription first, and F10 saves and prints. Twenty seconds for a five-line bill is the target we’ll test against in the pilot.</p></article>
+      <article class="ch" data-i="1"><span class="n">02 · The shelf</span><h3 class="hd h2" data-hd>Every strip, <span class="q">every batch.</span></h3><p class="lead">Stock only changes through a movement: a purchase, a sale, a return, a transfer. So every number on screen can be explained, and near-expiry batches show up while you can still send them back.</p></article>
+      <article class="ch" data-i="2"><span class="n">03 · The books</span><h3 class="hd h2" data-hd>GST data that’s <span class="q">ready, not filed.</span></h3><p class="lead">Tax is worked out in whole paise and checked before export. MENO prepares GSTR-1 and GSTR-3B data for you or your CA to upload. It doesn’t file for you, and it doesn’t replace the pharmacist’s responsibility.</p></article>
+      <article class="ch" data-i="3"><span class="n">04 · The owner</span><h3 class="hd h2" data-hd>The whole day, <span class="q">on one screen.</span></h3><p class="lead">Sales, cash, margin and what’s overdue across every branch, from any browser. Each change to a bill or a master is recorded: who made it, when, and what it was before.</p></article>
+    </div>
+    <div class="sticky"><div class="stage" id="stage" data-t="0">
+      <div class="pane on" id="p0"></div><div class="pane" id="p1"></div><div class="pane" id="p2"></div><div class="pane" id="p3"></div></div></div>
+  </div></div></section>
+
+<!-- OFFLINE -->
+<section class="sec soft" id="offline"><div class="wrap">
+  <div class="two">
+    <div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start"><p class="kicker rv">Offline billing</p><h2 class="hd h2" data-hd>Pull the plug. <span class="q">Keep billing.</span></h2>
+      <p class="lead rv" style="--i:2">Each bill is saved on the counter PC with its own ID. When the connection returns, every bill syncs once. Never twice, even if the network flickers.</p>
+      <p class="lead rv" style="--i:3;font-size:16px">Offline billing is part of the desktop app, planned for phase 5.</p></div>
+    <div class="ring panel rv" style="--i:2"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b style="font-weight:500">Internet</b><div id="netTxt" style="font-size:14px;color:var(--g)">Online · syncing live</div></div><button class="tgl" id="net" aria-label="Toggle internet"></button></div>
+      <button class="btn g" id="mk" style="width:100%;margin-top:18px">+ Create a bill at the counter</button>
+      <div class="stat3"><div><small>Created</small><b class="mono" id="oC">0</b></div><div><small>Waiting</small><b class="mono" id="oP">0</b></div><div><small>Synced</small><b class="mono" id="oS">0</b></div></div>
+      <div class="queue" id="queue"><div class="empty">No bills yet. Create one, then switch the internet off.</div></div></div></div></div></section>
+
+<!-- FEATURES CAROUSEL -->
+<section class="sec" id="features"><div class="wrap">
+  <div class="head"><p class="kicker rv">What’s planned</p><h2 class="hd h2" data-hd>Built from the <span class="q">counter outward.</span></h2><p class="lead rv" style="--i:2">Nothing here is shipped yet. Each card shows the phase it’s planned for.</p></div>
+  <div class="rail" id="rail">
+    <article class="cap c1"><span class="chip g" style="align-self:start">Planned · P4</span><h3>Counter billing</h3><p>Keyboard-first and barcode-first. Loose-strip sales, held bills, UPI, cash and credit in one bill, thermal and A4 printing.</p><div class="pv win"><div class="wb"><div class="ln"><span>Cetirizine 10 mg<small>Strip · B CT0207</small></span><span class="mono">1</span><b class="mono">₹25.20</b></div><div class="ln"><span>ORS Powder<small>Sachet · B OR7741</small></span><span class="mono">3</span><b class="mono">₹66.00</b></div></div></div></article>
+    <article class="cap c2"><span class="chip g" style="align-self:start">Planned · P3</span><h3>Batch and expiry</h3><p>MRP, purchase rate and expiry tracked per batch. Earliest expiry first, and expired stock can’t be billed.</p><div class="pv win"><div class="wb"><div class="pl"><span>Cefixime 200 · CF2291</span><span class="chip a">60 days</span></div><div class="pl"><span>Pantoprazole 40 · PT0817</span><span class="chip r">Expired</span></div></div></div></article>
+    <article class="cap c3"><span class="chip g" style="align-self:start">Planned · P3</span><h3>Purchase entry</h3><p>Import your distributor’s CSV once. MENO remembers how their item codes map to yours, with schemes and free quantity handled.</p><div class="pv win"><div class="wb"><div class="pl"><span>Scheme 10 + 1</span><span class="chip g">Applied</span></div><div class="pl"><span>Item mapping</span><span class="chip">Remembered</span></div></div></div></article>
+    <article class="cap c4"><span class="chip">Planned</span><h3>Schedule H1 register</h3><p>Built from your sales, with the doctor and prescription number captured at the line. Printable and exportable.</p><div class="pv win"><div class="wb"><div class="pl"><span>Azithromycin 500 mg</span><span class="chip d">H1</span></div><div class="pl"><span>Dr. A. Rao · Rx R-7721</span><span class="chip g">Captured</span></div></div></div></article>
+    <article class="cap c1"><span class="chip g" style="align-self:start">Planned · P5 – P6</span><h3>Wholesale and GST</h3><p>Orders, price lists, schemes and credit limits per retailer. e-Invoice and e-way bill, and GSTR-1 and 3B data prepared for export.</p><div class="pv win"><div class="wb"><div class="pl"><span>Credit used · Kaveri Medicals</span><b class="mono">₹42,300 / 60k</b></div><div class="pl"><span>GSTR-1 · November</span><span class="chip g">Validated</span></div></div></div></article>
+    <article class="cap c2"><span class="chip g" style="align-self:start">Planned · P2</span><h3>Branches and audit</h3><p>Companies, branches and roles built from permissions. Every change to a master or a posted document is recorded.</p><div class="pv win"><div class="wb"><div class="pl"><span>Station Road</span><span class="chip g">Synced</span></div><div class="pl"><span>Price edited by Meera</span><span class="chip">Today 10:42</span></div></div></div></article>
+  </div>
+  <div class="cbar"><div class="dotsn" id="dn"></div><div class="arrs"><button class="arr" id="pv" aria-label="Previous">←</button><button class="arr" id="nx" aria-label="Next">→</button></div></div>
+</div></section>
+
+<!-- TRY -->
+<section class="sec soft" id="try"><div class="wrap">
+  <div class="head"><p class="kicker rv">Try it</p><h2 class="hd h2" data-hd>Bill a prescription. <span class="q">Right here.</span></h2><p class="lead rv" style="--i:2">Click a medicine or press 1 to 6. Add Azithromycin, a Schedule H1 medicine, and the bill asks for the prescription before it saves.</p></div>
+  <div class="posg">
+    <div class="rv"><div class="prods" id="prods"></div><p class="fn">Sample products and tax rates, for illustration only. They aren’t rate advice.</p></div>
+    <div class="ring bill rv" style="--i:2"><table class="tbl"><thead><tr><th>Item</th><th>Qty</th><th class="r">Amount</th></tr></thead><tbody id="cart"></tbody></table><div class="empty" id="empty">Nothing on the bill yet.</div>
+      <div style="margin-top:12px"><div class="sum"><span>Subtotal</span><span class="mono" id="sSub">₹0.00</span></div><div class="sum"><span>Tax</span><span class="mono" id="sTax">₹0.00</span></div><div class="sum"><span>Round-off</span><span class="mono" id="sRnd">₹0.00</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-top:10px"><div class="total mono" id="sTot">₹0</div><div style="display:flex;gap:8px"><button class="btn s" id="clr">Clear</button><button class="btn p" id="payBtn">Save and print <kbd style="background:rgba(255,255,255,.16);color:#fff;box-shadow:none">F10</kbd></button></div></div>
+        <div class="rxf" id="rxf"><input class="inp" id="rxD" placeholder="Doctor’s name"><input class="inp" id="rxN" placeholder="Prescription number"><button class="btn g" id="rxOk">Confirm</button></div>
+        <div class="msg rx" id="rxMsg"></div><div class="msg ok" id="okMsg"></div></div></div>
+  </div></div></section>
+
+<!-- DASHBOARD -->
+<section class="sec" id="dash"><div class="wrap">
+  <div class="head"><p class="kicker rv">For the owner</p><h2 class="hd h2" data-hd>Know the day, <span class="q">wherever you are.</span></h2><p class="lead rv" style="--i:2">Switch branch or range and hover the bars. This is generated sample data with invented branch names.</p></div>
+  <div class="ring rv" style="padding:clamp(18px,3vw,32px)"><div class="dtop"><div class="seg" id="brSeg"></div><div class="seg" id="rgSeg"><button data-r="d" class="on">Today</button><button data-r="w">7 days</button><button data-r="m">30 days</button></div></div>
+    <div class="kpis"><div><small>Sales</small><b class="mono" id="kS">₹0</b></div><div><small>Bills</small><b class="mono" id="kB">0</b></div><div><small>Average bill</small><b class="mono" id="kA">₹0</b></div><div><small>Gross margin</small><b class="mono" id="kM">0%</b></div></div>
+    <div class="chart" id="chart"><div class="tip" id="tip"></div></div><div class="xl" id="xl"></div></div></div></section>
+
+<!-- TRUST -->
+<section class="sec soft" id="trust"><div class="wrap">
+  <div class="head"><p class="kicker rv">What we won’t compromise</p><h2 class="hd h2" data-hd>Built so the numbers <span class="q">always hold.</span></h2></div>
+  <div class="pr">
+    <div class="pi rv"><b>A posted bill is final.</b><p>It’s never edited or deleted. A mistake is reversed with a credit note, so the trail stays clean.</p></div>
+    <div class="pi rv" style="--i:1"><b>Stock has a ledger.</b><p>Every sale, purchase, return and transfer writes a movement. Quantity is never typed over.</p></div>
+    <div class="pi rv" style="--i:2"><b>Money is exact.</b><p>Tax and discounts are computed in whole paise, the same way online and offline.</p></div>
+    <div class="pi rv" style="--i:3"><b>Your data stays yours.</b><p>Each business is separated by the database itself, and each change is recorded.</p></div>
+  </div>
+  <div class="nums">
+    <div class="nm"><div class="v mono"><span data-c="489">0</span></div><p>planned features, each with an ID and a phase</p></div>
+    <div class="nm"><div class="v mono"><span data-c="5">0</span></div><p>other pharmacy products read feature by feature</p></div>
+    <div class="nm"><div class="v mono">&lt;<span data-c="20">0</span>s</div><p>target for a five-line bill, tested in the pilot</p></div>
+    <div class="nm"><div class="v mono"><span data-c="0">0</span></div><p>stock or GST discrepancies allowed in the pilot audit</p></div>
+  </div></div></section>
+
+<!-- COMPARE -->
+<section class="sec" id="compare"><div class="wrap">
+  <div class="head"><p class="kicker rv">Compare</p><h2 class="hd h2" data-hd>Next to the others, <span class="q">honestly.</span></h2><p class="lead rv" style="--i:2">We read the public pages of five pharmacy products and listed what each advertises. A dash means we didn’t find it there, not that it doesn’t exist. MENO’s column is what we’ve planned, not what ships today.</p></div>
+  <div class="chips" id="cchips"></div><div class="cvs" id="cvs"></div>
+  <div class="ring cwrap rv"><table class="cmp" id="cmp"></table></div>
+  <p class="fn" style="max-width:84ch;margin-inline:auto;text-align:center;margin-top:18px">Vendor claims aren’t verified. Product names belong to their owners. Where MENO aims to differ: offline billing with safe sync, one GST engine on the server and the counter, ledger-based stock, database-level tenant isolation, and tax rates held as dated settings, not code.</p></div></section>
+
+<!-- ROADMAP -->
+<section class="sec soft" id="roadmap"><div class="wrap">
+  <div class="head"><p class="kicker rv">Roadmap</p><h2 class="hd h2" data-hd>From foundation <span class="q">to pilot.</span></h2><p class="lead rv" style="--i:2">About seven months to a pilot-ready build. Dates are planning targets. A phase ends when its exit criteria are met, not when the calendar says so.</p></div>
+  <div class="rm" id="rm"></div></div></section>
+
+<!-- FAQ -->
+<section class="sec" id="faq"><div class="wrap"><div class="faqg">
+  <div class="l"><p class="kicker rv">FAQ</p><h2 class="hd h2" data-hd>Good <span class="q">questions.</span></h2><p class="lead rv" style="--i:2">Including the ones where the honest answer is “not yet”.</p><a class="btn p rv" style="--i:3" href="#pilot">Book a demo →</a></div>
+  <div id="faqL"></div></div></div></section>
+
+<!-- CTA -->
+<section class="sec" id="pilot" style="padding-top:0"><div class="wrap"><div class="cta">
+  <div><p class="kicker">Pilot program</p><h2 class="hd h2" data-hd>Run the whole shop <span class="q">from one place.</span></h2><p class="lead">We’re choosing two retail shops and one wholesale distributor for the pilot. Tell us about your pharmacy and we’ll write back. Pricing isn’t published yet.</p></div>
+  <form class="form" id="pf"><input class="inp" id="pn" placeholder="Your name" required aria-label="Your name"><input class="inp" id="pp" placeholder="Pharmacy name" required aria-label="Pharmacy name"><input class="inp full" id="pc" placeholder="Phone or email" required aria-label="Phone or email"><select class="inp full" id="pe" aria-label="Edition"><option>Retail</option><option>Wholesale</option><option>Both</option></select><button class="btn lt full" type="submit">Request a demo</button><small>This opens your email app with the details filled in. Nothing is stored on this page.</small></form></div></div></section>
+</main>
+
+<footer><div class="wrap"><div class="fg"><div><a class="lock" href="#top"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="#0b6e5f"/><path d="M13 7.5v11M7.5 13h11" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><b style="color:var(--ink)">Meno</b></a><p style="max-width:30ch;margin-top:10px">Pharmacy management, simplified. Retail and wholesale on one platform.</p></div>
+  <div><h4>Product</h4><a href="#story">Overview</a><a href="#offline">Offline billing</a><a href="#features">Features</a><a href="#try">Try it</a></div><div><h4>Company</h4><a href="#compare">Compare</a><a href="#roadmap">Roadmap</a><a href="#pilot">Pilot program</a></div><div><h4>Help</h4><a href="#faq">FAQ</a><a href="#pilot">Contact</a></div></div>
+  <div class="fl"><span>Backed by Setups Works. © 2026</span><span>MENO prepares and exports GST data. It doesn’t file returns, and it doesn’t replace the pharmacist’s legal responsibility.</span></div></div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const money=p=>'₹'+(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const rng=seed=>{let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296)};
+function tween(el,to,fmt=v=>Math.round(v).toLocaleString('en-IN'),d=1000){const from=el._v||0;el._v=to;const t0=performance.now();(function f(n){const p=Math.min((n-t0)/d,1),e=1-Math.pow(1-p,3);el.textContent=fmt(from+(to-from)*e);if(p<1)requestAnimationFrame(f)})(t0)}
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),3400)};
+
+/* headings: words rise out of a mask, line by line in spirit (Naazhi manner) */
+$$('[data-hd]').forEach(h=>{let n=0;const walk=el=>[...el.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(/^\s+$/.test(t))f.append(t);else{const w=document.createElement('span');w.className='w';const i=document.createElement('span');i.className='wi';i.textContent=t;i.style.setProperty('--n',n++);w.append(i);f.append(w)}});c.replaceWith(f)}else if(c.nodeType===1&&!c.classList.contains('w'))walk(c)});walk(h)});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');io.unobserve(e.target);$$('[data-c]',e.target).forEach(c=>tween(c,+c.dataset.c,undefined,1400))}),{threshold:.2,rootMargin:'0px 0px -6% 0px'});
+$$('.rv,[data-hd],.nm').forEach(e=>io.observe(e));
+setTimeout(()=>$('.hero [data-hd]').classList.add('in'),120);
+
+/* product windows (drawn in HTML, sample data) */
+const POS=`<div class="win"><div class="tb"><i></i><i></i><i></i><span>Billing · Counter 1</span></div><div class="wb">
+ <div class="scanr"><span>Scan or type to search<span class="caret"></span></span><span class="chip a">Offline · 3 waiting</span></div>
+ <div><div class="ln"><span>Paracetamol 500 mg<small>Strip of 10 · batch PX2401 · exp 08/27</small></span><span class="mono">2</span><b class="mono">₹46.20</b></div>
+ <div class="ln"><span>Azithromycin 500 mg <span class="chip d">H1</span><small>Strip of 3 · batch AZ9912 · exp 05/27</small></span><span class="mono">1</span><b class="mono">₹124.43</b></div>
+ <div class="ln"><span>ORS Powder<small>Sachet · batch OR7741 · exp 03/27</small></span><span class="mono">3</span><b class="mono">₹66.00</b></div></div>
+ <div class="tot"><div><small style="color:var(--ink-4)">Total payable</small><br><b class="mono">₹237</b></div><span class="chip d">Save and print · F10</span></div></div></div>`;
+const EXP=`<div class="win"><div class="tb"><i></i><i></i><i></i><span>Near expiry · 60 days</span></div><div class="wb"><div class="pl"><span>Cefixime 200<small style="display:block;color:var(--ink-4);font-size:11px">CF2291</small></span><span class="chip a">18 strips</span></div><div class="pl"><span>Pantoprazole 40<small style="display:block;color:var(--ink-4);font-size:11px">PT0817</small></span><span class="chip r">6 strips</span></div><div class="pl"><span>Metformin 500<small style="display:block;color:var(--ink-4);font-size:11px">MF5521</small></span><span class="chip a">32 strips</span></div><span class="chip g" style="align-self:start">Return to supplier</span></div></div>`;
+const DAY=`<div class="win"><div class="tb"><i></i><i></i><i></i><span>Today · all branches</span></div><div class="wb"><div><small style="color:var(--ink-4)">Sales</small><div class="mono" style="font-family:'Instrument Serif';font-size:34px;letter-spacing:-.03em;line-height:1.1">₹1,84,250</div></div><div class="mb">${[38,52,44,63,58,71,66,84,77,95].map(h=>`<i style="height:${h}%"></i>`).join('')}</div><div class="pl"><span>Counters synced</span><span class="chip g">3 / 3</span></div></div></div>`;
+$('#mL').innerHTML=EXP;$('#mM').innerHTML=POS;$('#mR').innerHTML=DAY;
+
+/* story panes */
+{const r=rng(11);const heat=Array.from({length:60},()=>{const m=Math.round(-1+r()*r()*24+(r()>.92?-2:0));return `<i style="background:${m<=0?'var(--crit)':m<=3?'var(--warn)':m<=6?'#dd9b78':`color-mix(in srgb,var(--g) ${Math.max(22,100-m*3)}%,#fff)`}"></i>`}).join('');
+ $('#p0').innerHTML=POS;
+ $('#p1').innerHTML=`<div class="win"><div class="tb"><i></i><i></i><i></i><span>Stock · 60 batches</span></div><div class="wb"><div class="heat">${heat}</div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip r">Expired</span><span class="chip a">≤ 3 months</span><span class="chip">≤ 6 months</span><span class="chip g">Healthy</span></div><div class="pl"><span>Purchase PUR/26-27/000041 · PX2401</span><b class="mono" style="color:var(--g)">+500</b></div><div class="pl"><span>Sale INV/26-27/000123 · PX2401</span><b class="mono" style="color:var(--crit)">−2</b></div></div></div>`;
+ $('#p2').innerHTML=`<div class="win"><div class="tb"><i></i><i></i><i></i><span>GSTR-1 · November</span></div><div class="wb"><div class="pl"><span>Sales invoices</span><b class="mono">214</b></div><div class="pl"><span>Sale returns</span><b class="mono">9</b></div><div class="pl"><span>GSTIN format on 3 parties</span><span class="chip g">Checked</span></div><div class="pl"><span>HSN and tax splits</span><span class="chip g">Valid</span></div><div class="pl"><span>Export</span><span class="chip">You or your CA files</span></div></div></div>`;
+ $('#p3').innerHTML=DAY.replace('Today · all branches','Owner · all branches').replace('<div class="pl"><span>Counters synced</span><span class="chip g">3 / 3</span></div>','<div class="pl"><span>Near expiry</span><span class="chip a">14 batches</span></div><div class="pl"><span>Overdue 90+ days</span><span class="chip r">5 parties</span></div>')}
+
+/* ticker */
+{const w=['Barcode scanners','Thermal printers','A4 and A5 printing','UPI QR','WhatsApp and SMS bills','Excel and CSV import','Distributor purchase files','GSTR-1 and 3B export','e-Invoice','e-Way bill','Tally export','Bank statements'];$('#tk').innerHTML=[0,1].map(()=>w.map(x=>`<span>${x}</span>`).join('')).join('')}
+
+/* scroll: hero fan, story, progress */
+const fan=$('#fan'),chEls=$$('.ch'),panes=$$('.pane'),stage=$('#stage');let act=-1;
+function setStory(i){if(i===act)return;act=i;chEls.forEach((c,k)=>c.classList.toggle('on',k===i));panes.forEach((p,k)=>p.classList.toggle('on',k===i));stage.dataset.t=i}
+const sio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)setStory(+e.target.dataset.i)}),{rootMargin:'-45% 0px -45% 0px'});chEls.forEach(c=>sio.observe(c));
+function onScroll(){const y=scrollY,H=innerHeight;$('#prog').style.width=(y/(document.documentElement.scrollHeight-H)*100)+'%';fan.style.setProperty('--sp',Math.min(1,y/(H*.8)))}
+addEventListener('scroll',()=>requestAnimationFrame(onScroll),{passive:true});onScroll();
+
+/* offline */
+{let online=true,c=0,qn=[];const q=$('#queue'),uid=()=>Math.random().toString(16).slice(2,8);
+ const ui=()=>{const w=qn.filter(x=>!x.s).length;$('#oC').textContent=c;$('#oP').textContent=w;$('#oS').textContent=qn.length-w;const t=$('#netTxt');t.textContent=online?'Online · syncing live':`Offline · ${w} bill${w===1?'':'s'} saved on this PC`;t.style.color=online?'var(--g)':'var(--warn)';$('#net').classList.toggle('off',!online)};
+ const row=x=>`<div class="qi" id="q${x.id}"><span><b style="font-weight:500">Bill ${x.n}</b> <span class="mono" style="color:var(--ink-4);font-size:12px">${x.id}</span></span><span class="chip ${x.s?'g':''}">${x.s?'Synced':'Waiting'}</span></div>`;
+ const sync=(x,d)=>setTimeout(()=>{x.s=true;const e=$('#q'+x.id);if(e){const p=e.querySelector('.chip');p.className='chip g';p.textContent='Synced'}ui()},d);
+ $('#mk').onclick=()=>{if(!c)q.innerHTML='';c++;const x={n:c,id:uid(),s:false};qn.unshift(x);q.insertAdjacentHTML('afterbegin',row(x));if(online)sync(x,900);ui()};
+ $('#net').onclick=()=>{online=!online;if(online)qn.filter(x=>!x.s).reverse().forEach((x,i)=>sync(x,500+i*450));ui()};ui()}
+
+/* carousel */
+{const rail=$('#rail'),caps=$$('.cap',rail);$('#dn').innerHTML=caps.map(()=>'<i></i>').join('');const dn=$$('#dn i');
+ const upd=()=>{const w=caps[0].offsetWidth+16,i=Math.round(rail.scrollLeft/w);dn.forEach((d,k)=>d.classList.toggle('on',k===i))};
+ rail.addEventListener('scroll',()=>requestAnimationFrame(upd),{passive:true});upd();
+ $('#nx').onclick=()=>rail.scrollBy({left:caps[0].offsetWidth+16,behavior:'smooth'});$('#pv').onclick=()=>rail.scrollBy({left:-(caps[0].offsetWidth+16),behavior:'smooth'})}
+
+/* POS (whole paise, H1 gate) */
+const P=[['Paracetamol 500 mg','Strip of 10',2200,5,0],['Azithromycin 500 mg','Schedule H1 · strip of 3',11850,5,1],['Cetirizine 10 mg','Strip of 10',2400,5,0],['ORS Powder','Sachet',2200,0,0],['Vitamin D3 60K','Capsule',4250,5,0],['Hand sanitiser 100 ml','Non-pharma',9900,18,0]];
+const cart={};let rxOK=false;
+$('#prods').innerHTML=P.map((p,i)=>`<button class="prod" data-i="${i}"><kbd>${i+1}</kbd><b>${p[0]}</b><small>${p[1]} · <span class="mono">${money(p[2])}</span></small></button>`).join('');
+const hasH1=()=>Object.entries(cart).some(([i,q])=>q>0&&P[i][4]);
+function render(){let sub=0,tax=0;const rows=Object.entries(cart).filter(([,q])=>q>0);
+ $('#cart').innerHTML=rows.map(([i,q])=>{const p=P[i],a=p[2]*q,t=Math.round(a*p[3]/100);sub+=a;tax+=t;return `<tr class="l2" data-k="${i}"><td>${p[0]}${p[4]?' <span class="chip d">H1</span>':''}</td><td class="qty"><button data-d="-1" aria-label="Fewer">−</button> <span class="mono">${q}</span> <button data-d="1" aria-label="More">+</button></td><td class="r mono">${money(a+t)}</td></tr>`}).join('');
+ $('#empty').style.display=rows.length?'none':'block';const raw=sub+tax,tot=Math.round(raw/100)*100,rnd=tot-raw;
+ $('#sSub').textContent=money(sub);$('#sTax').textContent=money(tax);$('#sRnd').textContent=(rnd<0?'−':'')+money(Math.abs(rnd));tween($('#sTot'),tot/100,v=>'₹'+Math.round(v).toLocaleString('en-IN'),450);
+ if(!hasH1()){rxOK=false;$('#rxf').classList.remove('show');$('#rxMsg').classList.remove('show')}$('#okMsg').classList.remove('show')}
+const add=(i,d=1)=>{cart[i]=Math.max(0,(cart[i]||0)+d);render()};
+$('#prods').onclick=e=>{const b=e.target.closest('.prod');if(b)add(+b.dataset.i)};
+$('#cart').onclick=e=>{const b=e.target.closest('button');if(b)add(+b.closest('tr').dataset.k,+b.dataset.d)};
+$('#clr').onclick=()=>{Object.keys(cart).forEach(k=>delete cart[k]);render()};
+function pay(){if(!Object.values(cart).some(q=>q>0))return;
+ if(hasH1()&&!rxOK){$('#rxf').classList.add('show');const m=$('#rxMsg');m.textContent='This bill has a Schedule H1 medicine. Enter the doctor and the prescription number to continue.';m.classList.add('show');return}
+ const n=100+Math.floor(Math.random()*900),o=$('#okMsg');o.textContent=`Saved as INV/26-27/000${n}${hasH1()?', with an H1 register entry':''}. Stock is updated and the bill is locked.`;
+ Object.keys(cart).forEach(k=>delete cart[k]);render();o.classList.add('show');rxOK=false}
+$('#payBtn').onclick=pay;
+$('#rxOk').onclick=()=>{if(!$('#rxD').value.trim()||!$('#rxN').value.trim()){toast('Both the doctor’s name and the prescription number are needed.');return}rxOK=true;$('#rxf').classList.remove('show');$('#rxMsg').classList.remove('show');toast('Prescription captured. Save the bill again.')};
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const r=$('#try').getBoundingClientRect();if(r.top>innerHeight*.6||r.bottom<innerHeight*.4)return;if(e.key>='1'&&e.key<='6')add(+e.key-1);if(e.key==='F10'){e.preventDefault();pay()}});render();
+
+/* dashboard */
+{const BR=['All branches','Main Street','Station Road','Market Yard'],R={d:['h',12,'8 am','8 pm'],w:['d',7,'6 days ago','Today'],m:['d',30,'30 days ago','Today']};let br=0,rg='d';
+ $('#brSeg').innerHTML=BR.map((b,i)=>`<button data-b="${i}"${i?'':' class="on"'}>${b}</button>`).join('');const chart=$('#chart'),tip=$('#tip');
+ function draw(){const [u,n,l0,l1]=R[rg],r=rng(br*97+n*13+7),sc=br?.36:1,base=rg==='d'?15000:rg==='w'?172000:168000;
+  const vals=Array.from({length:n},(_,i)=>Math.round(base*sc*(.55+.9*r())*(rg==='d'?(1+.5*Math.sin(i/n*Math.PI)):1)));const tot=vals.reduce((a,b)=>a+b,0),bills=Math.round(tot/446),mx=Math.max(...vals);
+  tween($('#kS'),tot,inr);tween($('#kB'),bills);tween($('#kA'),tot/bills,inr);tween($('#kM'),18+br*1.3+(rg==='m'?1.4:0),v=>v.toFixed(1)+'%');
+  chart.querySelectorAll('i').forEach(e=>e.remove());
+  vals.forEach((v,i)=>{const e=document.createElement('i');e.style.height='0%';if(v===mx)e.classList.add('pk');
+   e.onmouseenter=()=>{tip.textContent=(u==='h'?`${(8+i)%12||12} ${8+i<12?'am':'pm'}`:`Day ${i+1}`)+' · '+inr(v);tip.style.left=e.offsetLeft+e.offsetWidth/2+'px';tip.style.top=(chart.clientHeight-e.offsetHeight)+'px';tip.style.opacity=1};e.onmouseleave=()=>tip.style.opacity=0;chart.append(e);requestAnimationFrame(()=>requestAnimationFrame(()=>e.style.height=(v/mx*100)+'%'))});
+  $('#xl').innerHTML=`<span>${l0}</span><span>${l1}</span>`}
+ $('#brSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;br=+b.dataset.b;$$('#brSeg button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+ $('#rgSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;rg=b.dataset.r;$$('#rgSeg button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+ new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){draw();o.disconnect()}},{threshold:.2}).observe($('#chart'))}
+
+/* compare — from the internal competitor audit (24 Nov 2026): 1 = advertised on pages read, 0 = not found */
+{const PR=['Marg','Vyapar','eVitalRx','GoFrugal','Varthagam'];
+ const rows=[['Batch, expiry, FEFO, near-expiry','Stock','11111'],['Loose or strip sale','Stock','01010'],['Schedule H, H1 and NDPS registers','Compliance','11011'],['Estimate, challan, proforma','Billing','11000'],['Offer engine','Billing','11111'],['Multi-firm billing at one counter','Billing','11011'],['Auto bank reconciliation','Finance','10111'],['GSTR, e-invoice and e-way bill','Finance','11111'],['Tally export','Finance','11100'],['Sales-rep app and collections','Wholesale','10011'],['Retailer ordering portal','Wholesale','10011'],['Warehouse picking by scan','Wholesale','00111'],['Head-office central masters','Platform','00111'],['Roles, approvals, audit log, MFA','Platform','11111'],['Custom fields','Platform','01000'],['Owner app and phone queries','Platform','10111']];
+ const cats=['All','Billing','Stock','Finance','Wholesale','Platform','Compliance'];let cc='All',hl=-1;
+ $('#cchips').innerHTML=cats.map(c=>`<button class="fc${c==='All'?' on':''}" data-c="${c}">${c}</button>`).join('');
+ function draw(){const vis=rows.filter(r=>cc==='All'||r[1]===cc),t=vis.length||1;
+  $('#cvs').innerHTML=PR.map((p,i)=>{const n=vis.filter(r=>r[2][i]==='1').length;return `<div class="cv"><small>${p}</small><b class="mono">${n}<span style="font-size:14px;color:var(--ink-4)">/${vis.length}</span></b><div class="bar2"><i style="width:${n/t*100}%"></i></div></div>`}).join('')+`<div class="cv me"><small>MENO · planned</small><b class="mono">${vis.length}<span style="font-size:14px;color:var(--ink-4)">/${vis.length}</span></b><div class="bar2"><i style="width:100%"></i></div></div>`;
+  $('#cmp').innerHTML=`<thead><tr><th>Capability</th>${PR.map((p,i)=>`<th data-h="${i}" class="${hl===i?'hl':''}">${p}</th>`).join('')}<th class="me${hl===5?' hl':''}" data-h="5">MENO</th></tr></thead><tbody>`+vis.map(r=>`<tr><td>${r[0]}</td>${[...r[2]].map((v,i)=>`<td class="${hl===i?'hl':''}">${v==='1'?'<span class="y" aria-label="Advertised">✓</span>':'<span class="n" aria-label="Not found">—</span>'}</td>`).join('')}<td class="me${hl===5?' hl':''}"><span class="chip g">Planned</span></td></tr>`).join('')+'</tbody>'}
+ $('#cchips').onclick=e=>{const b=e.target.closest('.fc');if(!b)return;cc=b.dataset.c;$$('#cchips .fc').forEach(x=>x.classList.toggle('on',x===b));draw()};
+ $('#cmp').onclick=e=>{const h=e.target.closest('th[data-h]');if(!h)return;hl=hl===+h.dataset.h?-1:+h.dataset.h;draw()};draw()}
+
+/* roadmap (docs/planning/PHASES.md) */
+$('#rm').innerHTML=[['P0','Foundation','Docs, design and repository ready.','Nov 2026',1],['P1','Platform core','Sign-in, tenants, roles and a staging environment.','Dec – Jan'],['P2','Masters','Companies, branches, medicines, parties.','Jan 2027'],['P3','Purchase and inventory','Purchases create correct, batch-wise stock.','Feb – Mar'],['P4','Retail billing and returns','The retail MVP, on web and desktop.','Mar – Apr'],['P5','Wholesale, finance and offline','Wholesale MVP and offline billing. Pilot-ready.','Apr – Jun'],['P6','Pilot and GST returns','Three pilot pharmacies and GST exports.','Jun – Jul'],['P7','Growth','Owner app, field sales and an assistant.','Aug 2027 on']].map((r,i)=>`<div class="rr rv${r[4]?' now':''}" style="--i:${i%3}"><span class="id">${r[0]}</span><div><h3>${r[1]}</h3><p>${r[2]}</p></div><span class="chip ${r[4]?'g':''}">${r[3]}${r[4]?' · now':''}</span></div>`).join('');$$('#rm .rv').forEach(e=>io.observe(e));
+
+/* faq */
+$('#faqL').innerHTML=[['What is MENO?','Pharmacy management software for India. A Retail edition covers medical shops and a Wholesale edition covers distributors, and both share medicine masters, batch-wise stock, GST data, accounting and reports.'],['Is it available today?','No. MENO is in its foundation phase and the pilot is planned for mid-2027. Everything on this page is either a demo on sample data or marked as planned.'],['Does billing work without internet?','That’s the design. The desktop app saves each bill on the counter PC with its own ID and syncs it once when the connection returns. It’s planned for phase 5.'],['Does MENO file my GST returns?','No. It prepares and validates the data and exports GSTR-1 and GSTR-3B for you or your CA to upload. Filing stays with you.'],['How does it handle Schedule H, H1 and X medicines?','Each medicine carries its schedule, the bill asks for prescription details where the rules need them, and the H1 register is built from sales. The pharmacist’s legal responsibility stays with the pharmacist.'],['Can I bring my data from other software?','That’s planned. Items, opening stock, customers, suppliers and outstanding come in from Excel or CSV, and distributor purchase files can be imported with item mapping.'],['Is there a mobile app?','An owner app and a field-sales app are planned for a later phase. The web app works in any browser, and the desktop app runs the counters.'],['What will it cost?','Pricing isn’t published yet. Pilot pharmacies get early access while plans are finalised.']].map((x,i)=>`<details${i===0?' open':''}><summary>${x[0]}</summary><p>${x[1]}</p></details>`).join('');
+
+/* pilot form -> mailto; nothing is stored */
+$('#pf').onsubmit=e=>{e.preventDefault();const body=`Name: ${$('#pn').value}\nPharmacy: ${$('#pp').value}\nContact: ${$('#pc').value}\nEdition: ${$('#pe').value}`;location.href='mailto:hello@example.com?subject='+encodeURIComponent('MENO demo request')+'&body='+encodeURIComponent(body);toast('Opening your email app. The address is a placeholder until launch.')};
+</script>
+</body>
+</html>

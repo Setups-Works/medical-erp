@@ -195,6 +195,45 @@ class PurchaseReportIntegrationTest {
     }
 
     @Test
+    void supplierWiseFromPostedInvoicesOnly() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "prepsupp", "items-terms");
+        Books books = books(owner);
+        UUID alpha = party(owner, "SUPPLIER", "Alpha Distributors");
+        UUID beta = party(owner, "SUPPLIER", "Beta Pharma");
+        UUID item = item(owner, "Amoxicillin 250");
+        invoice(owner, books, alpha, "PI/1", "2026-04-10", "POSTED", "1000.0000", "50.0000", "1050.0000", item,
+                "10", "100", "1000", "50");
+        invoice(owner, books, alpha, "PI/2", "2026-05-20", "POSTED", "100.0000", "5.0000", "105.0000", item,
+                "1", "100", "100", "5");
+        invoice(owner, books, beta, "PI/3", "2026-05-21", "POSTED", "300.0000", "15.0000", "315.0000", item,
+                "3", "100", "300", "15");
+        invoice(owner, books, beta, "PI/4", "2026-06-01", "REVERSED", "9999.0000", "0.0000", "9999.0000", item,
+                "9", "100", "9999", "0");
+        invoice(owner, books, beta, "PI/5", "2026-06-02", "DRAFT", "8888.0000", "0.0000", "8888.0000", item,
+                "8", "100", "8888", "0");
+
+        call(get(BASE + "/suppliers"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.items[0].supplierName").value("Alpha Distributors"))
+                .andExpect(jsonPath("$.items[0].invoiceCount").value(2))
+                .andExpect(jsonPath("$.items[0].taxable").value("1100.0000"))
+                .andExpect(jsonPath("$.items[0].tax").value("55.0000"))
+                .andExpect(jsonPath("$.items[0].grandTotal").value("1155.0000"))
+                .andExpect(jsonPath("$.items[0].lastPurchaseDate").value("2026-05-20"))
+                .andExpect(jsonPath("$.items[1].supplierName").value("Beta Pharma"))
+                .andExpect(jsonPath("$.items[1].grandTotal").value("315.0000"));
+        call(get(BASE + "/suppliers?from=2026-05-21&to=2026-05-31"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].supplierName").value("Beta Pharma"));
+        call(get(BASE + "/suppliers?size=1&page=1"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items[0].supplierName").value("Beta Pharma"));
+        call(get(BASE + "/suppliers?from=2026-06-01&to=2026-05-01"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REPORTING_RANGE_INVALID"));
+        call(get(BASE + "/suppliers?size=201"), owner).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void anotherTenantSeesNothingAndPermissionsApply() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "prepa", "items-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "prepb", "items-terms");
@@ -211,9 +250,11 @@ class PurchaseReportIntegrationTest {
                 .andExpect(jsonPath("$.totalItems").value(0)).andExpect(jsonPath("$.totals.grandTotal").value("0.0000"));
         call(get(BASE + "?q=Tenant"), b).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
         call(get(BASE + "/items"), b).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "/suppliers"), b).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "/suppliers"), a).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
         call(get(BASE), a).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1));
 
-        for (String path : new String[] { BASE, BASE + "/items" }) {
+        for (String path : new String[] { BASE, BASE + "/items", BASE + "/suppliers" }) {
             for (String role : new String[] { "BRANCH_MANAGER", "INVENTORY_MANAGER", "ACCOUNTANT" }) {
                 mvc.perform(get(path).header("Authorization", staffBearer(a, role))).andExpect(status().isOk());
             }

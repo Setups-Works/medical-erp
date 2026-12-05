@@ -1,6 +1,6 @@
 import type { PurchaseReportInvoiceRow } from "@meno/api-client";
 
-export type HistoryView = "INVOICES" | "ITEMS";
+export type HistoryView = "INVOICES" | "ITEMS" | "SUPPLIERS";
 export type HistoryStatus = "ALL" | "POSTED" | "REVERSED";
 
 /** The Branch column only helps when the page holds invoices from more than one branch. */
