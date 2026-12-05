@@ -4863,12 +4863,16 @@ export interface components {
         };
         SettingInfo: {
             defaultValue?: string;
+            groupCode?: string;
+            help?: string;
             key?: string;
+            label?: string;
             listCode?: string;
             /** Format: int32 */
             max?: number;
             /** Format: int32 */
             min?: number;
+            pattern?: string;
             type?: string;
         };
         SettingItem: {
@@ -4882,6 +4886,7 @@ export interface components {
             /** Format: int32 */
             min?: number;
             options?: components["schemas"]["LookupItem"][];
+            pattern?: string;
             type?: string;
             value?: string;
         };

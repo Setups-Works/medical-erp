@@ -120,6 +120,7 @@ public final class ReferenceData {
         private String help;
         @Column(name = "group_code")
         private String groupCode;
+        private String pattern;
 
         protected SettingDefinition() {
         }
@@ -134,6 +135,11 @@ public final class ReferenceData {
 
         public String getGroupCode() {
             return groupCode;
+        }
+
+        /** Regular expression a non-empty TEXT value must match; null = any text up to the limit. */
+        public String getPattern() {
+            return pattern;
         }
 
         public String getKey() {

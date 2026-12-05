@@ -68,8 +68,8 @@ class SettingsController {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(page.version())).body(page);
     }
 
-    /** Keys and values are checked against their definition by the service; here only the shape. */
+    /** Keys and values are checked against their definition by the service (a text setting is up to 1000 characters); here only the shape. */
     record SaveSettingsRequest(
-            @NotNull @Size(max = 100) Map<@NotBlank @Size(max = 100) String, @NotNull @Size(max = 100) String> values) {
+            @NotNull @Size(max = 100) Map<@NotBlank @Size(max = 100) String, @NotNull @Size(max = 1000) String> values) {
     }
 }

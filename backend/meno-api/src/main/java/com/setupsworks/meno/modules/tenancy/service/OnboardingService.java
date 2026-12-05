@@ -115,7 +115,8 @@ public class OnboardingService implements OnboardingSteps {
     public record Option(String code, String label) {
     }
 
-    public record SettingInfo(String key, String type, String listCode, String defaultValue, Integer min, Integer max) {
+    public record SettingInfo(String key, String type, String listCode, String defaultValue, Integer min, Integer max,
+            String label, String help, String groupCode, String pattern) {
     }
 
     public record StateInfo(String code, String name) {
@@ -132,7 +133,7 @@ public class OnboardingService implements OnboardingSteps {
                 lists.computeIfAbsent(o.getListCode(), k -> new ArrayList<>()).add(new Option(o.getCode(), o.getLabel())));
         List<SettingInfo> defs = settingDefinitions.findAllByOrderBySortOrderAsc().stream()
                 .map(d -> new SettingInfo(d.getKey(), d.getValueType(), d.getListCode(), d.getDefaultValue(),
-                        d.getMinValue(), d.getMaxValue()))
+                        d.getMinValue(), d.getMaxValue(), d.getLabel(), d.getHelp(), d.getGroupCode(), d.getPattern()))
                 .toList();
         List<StateInfo> states = tenantService.activeStates().stream()
                 .map(s -> new StateInfo(s.code(), s.name())).toList();

@@ -27,6 +27,7 @@ export const LISTS = {
   language: list([["EN", "English"]]),
   registration_type: list([["REGULAR", "Regular"], ["COMPOSITION", "Composition"], ["UNREGISTERED", "Not registered"]]),
   negative_stock_policy: list([["BLOCK", "Block the sale"], ["WARN", "Warn and allow"]]),
+  setting_group: list([["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"]]),
   paper_size: list([["THERMAL_2IN", "Thermal 2 inch"], ["THERMAL_3IN", "Thermal 3 inch"], ["A5", "A5"], ["A4", "A4"], ["DOT_MATRIX", "Dot-matrix"]]),
 };
 
@@ -40,13 +41,31 @@ export const BUSINESS_TYPE_LICENCES: Record<string, string[]> = {
   CHAIN: ["DRUG_RETAIL"],
 };
 
-export const SETTINGS = [
-  { key: "stock.negative_policy", type: "LIST", listCode: "negative_stock_policy", defaultValue: "BLOCK" },
-  { key: "stock.fefo_default", type: "BOOLEAN", defaultValue: "true" },
-  { key: "stock.near_expiry_days", type: "INTEGER", defaultValue: "90", min: 1, max: 365 },
-  { key: "pricing.round_grand_total", type: "BOOLEAN", defaultValue: "true" },
-  { key: "invoice.paper_size", type: "LIST", listCode: "paper_size", defaultValue: "A4" },
+/** Same data the API serves from setting_definition (label, help, group, type, limits, pattern); a TEXT setting's max is its longest length. */
+export const SETTINGS: { key: string; type: string; listCode?: string; defaultValue: string; min?: number; max?: number; pattern?: string; label: string; help: string; groupCode: string }[] = [
+  { key: "stock.negative_policy", type: "LIST", listCode: "negative_stock_policy", defaultValue: "BLOCK", label: "Negative stock", help: "What happens when a sale needs more than the stock on hand.", groupCode: "STOCK" },
+  { key: "stock.fefo_default", type: "BOOLEAN", defaultValue: "true", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another.", groupCode: "STOCK" },
+  { key: "stock.near_expiry_days", type: "INTEGER", defaultValue: "90", min: 1, max: 365, label: "Near-expiry warning (days)", help: "Stock expiring within this many days is flagged as near expiry.", groupCode: "STOCK" },
+  { key: "stock.expiry_block_days", type: "INTEGER", defaultValue: "0", min: 0, max: 365, label: "Stop selling this many days before expiry", help: "Billing refuses a batch this many days before it expires. 0 blocks only stock that has already expired.", groupCode: "STOCK" },
+  { key: "stock.low_stock_alerts", type: "BOOLEAN", defaultValue: "true", label: "Low-stock alerts", help: "Tell me when an item falls to its reorder level.", groupCode: "STOCK" },
+  { key: "pricing.round_grand_total", type: "BOOLEAN", defaultValue: "true", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line.", groupCode: "PRICING" },
+  { key: "pricing.mrp_inclusive", type: "BOOLEAN", defaultValue: "true", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", groupCode: "PRICING" },
+  { key: "pricing.loose_sale", type: "BOOLEAN", defaultValue: "true", label: "Allow loose sale", help: "Sell part of a strip or pack (loose tablets, millilitres).", groupCode: "PRICING" },
+  { key: "pricing.max_discount_percent", type: "INTEGER", defaultValue: "100", min: 0, max: 100, label: "Highest discount on a bill (%)", help: "No bill discount can go above this. 100 means no cap. A role's own limit can be lower.", groupCode: "PRICING" },
+  { key: "invoice.paper_size", type: "LIST", listCode: "paper_size", defaultValue: "A4", label: "Print format (paper size)", help: "The paper the invoice prints on by default.", groupCode: "PRINTING" },
+  { key: "invoice.header_lines", type: "TEXT", defaultValue: "", max: 200, label: "Bill header lines", help: "Printed under the shop name, for example a tagline or phone number.", groupCode: "PRINTING" },
+  { key: "invoice.terms", type: "TEXT", defaultValue: "", max: 500, label: "Terms and conditions", help: "Printed at the foot of the bill.", groupCode: "PRINTING" },
+  { key: "invoice.bank_details", type: "TEXT", defaultValue: "", max: 300, label: "Bank details", help: "Printed on wholesale invoices so customers know where to pay.", groupCode: "PRINTING" },
+  { key: "invoice.upi_id", type: "TEXT", defaultValue: "", max: 100, pattern: "^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z]{2,64}$", label: "UPI ID", help: "Shown on the bill as a UPI QR code, for example shop@bank.", groupCode: "PRINTING" },
+  { key: "invoice.declaration", type: "TEXT", defaultValue: "", max: 300, label: "Declaration", help: "A line of text printed above the signature.", groupCode: "PRINTING" },
 ];
+
+/** The API's rule for one value: type, limits, option, and for TEXT the length, no spaces at the ends, no control characters, the pattern. */
+export const settingOk = (d: { type: string; listCode?: string; min?: number; max?: number; pattern?: string }, v: string): boolean =>
+  d.type === "BOOLEAN" ? v === "true" || v === "false"
+  : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
+  : d.type === "TEXT" ? v.length <= (d.max ?? 1000) && v === v.trim() && !/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/.test(v) && (v === "" || !d.pattern || new RegExp(d.pattern).test(v))
+  : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
 
 export const STEPS = [
   { code: "BUSINESS", required: true, available: true, phase: "P2", route: "/onboarding/business" },

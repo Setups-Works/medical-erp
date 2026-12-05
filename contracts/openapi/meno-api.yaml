@@ -11621,7 +11621,13 @@ components:
       properties:
         defaultValue:
           type: string
+        groupCode:
+          type: string
+        help:
+          type: string
         key:
+          type: string
+        label:
           type: string
         listCode:
           type: string
@@ -11631,6 +11637,8 @@ components:
         min:
           type: integer
           format: int32
+        pattern:
+          type: string
         type:
           type: string
     SettingItem:
@@ -11656,6 +11664,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LookupItem"
+        pattern:
+          type: string
         type:
           type: string
         value:
