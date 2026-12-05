@@ -90,3 +90,55 @@ export const approveForm = z.object({
     .refine((v) => v === "" || (v.length >= ADJUSTMENT_NOTE_MIN && v.length <= ADJUSTMENT_NOTE_MAX), NOTE_MESSAGE),
 });
 export type ApproveForm = z.input<typeof approveForm>;
+
+// ---------------------------------------------------------------- reorder levels (INV-06)
+
+/** Same pattern and message as ReorderLevelController / ReorderRules: a plain non-negative number, up to 4 decimals. */
+export const REORDER_QTY_PATTERN = /^[0-9]{1,14}(\.[0-9]{1,4})?$/;
+export const REORDER_QTY_MESSAGE = "Use a number with up to 4 decimals, like 10 or 2.5.";
+export const REORDER_MAX_BELOW_MIN_MESSAGE = "The maximum can't be lower than the minimum.";
+export const REORDER_QTY_POSITIVE_MESSAGE = "The reorder quantity must be more than zero.";
+
+/** Whole units of 1/10 000 for an already pattern-checked quantity: exact (bigint), never a JS float. */
+const units = (v: string): bigint => {
+  const [whole = "0", frac = ""] = v.trim().split(".");
+  return BigInt(whole + frac.padEnd(4, "0"));
+};
+
+const qtyText = z.string().trim().refine((v) => REORDER_QTY_PATTERN.test(v), REORDER_QTY_MESSAGE);
+/** An optional quantity: an empty box means "not set". */
+const optionalQty = z.string().trim().refine((v) => v === "" || REORDER_QTY_PATTERN.test(v), REORDER_QTY_MESSAGE);
+
+export const reorderLevelForm = z
+  .object({
+    itemId: z.string().min(1, "Choose the medicine."),
+    branchId: z.string().min(1, "Choose the branch."),
+    minQty: qtyText,
+    maxQty: optionalQty,
+    reorderQty: optionalQty,
+  })
+  .superRefine((v, ctx) => {
+    if (REORDER_QTY_PATTERN.test(v.minQty) && v.maxQty !== "" && REORDER_QTY_PATTERN.test(v.maxQty) && units(v.maxQty) < units(v.minQty)) {
+      ctx.addIssue({ code: "custom", path: ["maxQty"], message: REORDER_MAX_BELOW_MIN_MESSAGE });
+    }
+    if (v.reorderQty !== "" && REORDER_QTY_PATTERN.test(v.reorderQty) && units(v.reorderQty) === 0n) {
+      ctx.addIssue({ code: "custom", path: ["reorderQty"], message: REORDER_QTY_POSITIVE_MESSAGE });
+    }
+  });
+export type ReorderLevelForm = z.input<typeof reorderLevelForm>;
+export type ReorderLevelValues = z.output<typeof reorderLevelForm>;
+
+// ---------------------------------------------------------------- stock valuation filter (INV-10)
+
+export const VALUATION_DATE_MESSAGE = "Pick today or an earlier date: stock can't be valued in the future.";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The "as on" date of the valuation: a yyyy-MM-dd day that is not after `today` (the business day, passed in so tests are exact). */
+export const valuationFilter = (today: string) =>
+  z.object({
+    asOn: z
+      .string()
+      .trim()
+      .refine((v) => ISO_DATE.test(v), "Pick a date.")
+      .refine((v) => !ISO_DATE.test(v) || v <= today, VALUATION_DATE_MESSAGE),
+  });

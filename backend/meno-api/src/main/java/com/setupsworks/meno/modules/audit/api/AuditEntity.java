@@ -40,7 +40,9 @@ public enum AuditEntity {
     FREE_QTY_SCHEME("Free-quantity scheme"),
 
     RACK("Rack"),
-    STOCK_ADJUSTMENT("Stock adjustment");
+    STOCK_ADJUSTMENT("Stock adjustment"),
+    ITEM_BRANCH_SETTING("Reorder level"),
+    STOCK_RECONCILIATION("Stock reconciliation");
 
     private final String label;
 

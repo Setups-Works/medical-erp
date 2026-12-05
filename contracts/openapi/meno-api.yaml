@@ -16,6 +16,10 @@ tags:
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: Medicines at or below their reorder level.
+  name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
     \ financial year (GST Rule 46: at most 16 characters)."
   name: Number series
@@ -65,6 +69,8 @@ tags:
     \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
     \ text with 4 decimals."
   name: Purchase invoices
+- description: "Ledger against balance per batch, and the runs that checked it."
+  name: Stock reconciliation
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -89,6 +95,8 @@ tags:
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
+- description: "Minimum, maximum and reorder quantity per medicine and branch."
+  name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -829,6 +837,8 @@ paths:
           - FREE_QTY_SCHEME
           - RACK
           - STOCK_ADJUSTMENT
+          - ITEM_BRANCH_SETTING
+          - STOCK_RECONCILIATION
       - in: query
         name: entityId
         required: false
@@ -7406,6 +7416,503 @@ paths:
       summary: Movement history of one medicine (page envelope)
       tags:
       - Stock
+  /api/v1/stock/low-stock:
+    get:
+      description: "One row per (branch, medicine) that HAS a reorder level (set with\
+        \ PUT /api/v1/stock/reorder-levels/{itemId}); medicines with no level never\
+        \ appear. onHandQty = the sum of the medicine's batch balances in that branch,\
+        \ 0 with no batches. state: OUT = nothing on hand, LOW = more than 0 and at\
+        \ most minQty, OK = above minQty (only with view=ALL). view: LOW (default)\
+        \ = low and out, OUT = out only, ALL = every medicine with a level. Emptiest\
+        \ first (out of stock, then by name). q searches name and code (2+ characters);\
+        \ branchId limits to one branch. summary counts every level matching q and\
+        \ branchId whatever the view. suggestedOrderQty (unconfirmed, the builder's\
+        \ rule, Prakalya to confirm; null for OK rows): max(0, maxQty - onHandQty)\
+        \ when a maximum is set (CALCULATIONS.md section 17; on order and reserved\
+        \ are not built), else reorderQty, else null. Quantities are 4-decimal text."
+      operationId: listLowStock
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: LOW
+          enum:
+          - LOW
+          - OUT
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: One page of reorder candidates and the summary
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Medicines at or below their reorder level (page envelope with a summary)
+      tags:
+      - Low stock
+  /api/v1/stock/reconciliation:
+    get:
+      description: "Needs inventory.reconciliation.view. Computed live, per batch:\
+        \ balanceQty = stock_balance (0 with no row), ledgerQty = the sum of the batch's\
+        \ movements, difference = balanceQty - ledgerQty (signed). view DRIFT (default)\
+        \ lists only batches where they differ, ALL every batch checked; branchId\
+        \ limits to one branch. summary = batchesChecked and driftCount of the filter\
+        \ plus lastRunAt / lastRunStatus (CLEAN or DRIFT) of the latest recorded run\
+        \ of the tenant (null until one exists). Reconciliation only reports: it never\
+        \ repairs a balance. Actual (counted) vs system stock needs the stock count\
+        \ (INV-09), which is not built. Quantities are 4-decimal text."
+      operationId: reconciliation
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: DRIFT
+          enum:
+          - DRIFT
+          - ALL
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: One page of batches and the summary
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Batches whose balance differs from their ledger (page envelope with
+        a summary)
+      tags:
+      - Stock reconciliation
+  /api/v1/stock/reconciliation/runs:
+    get:
+      description: "Needs inventory.reconciliation.view. trigger MANUAL (a person\
+        \ ran it, requestedBy set) or SCHEDULED (the nightly job); status CLEAN or\
+        \ DRIFT; driftCount of batchesChecked."
+      operationId: listRuns
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRunPage"
+          description: One page of runs
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRunPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Past reconciliation runs (page envelope, newest first)"
+      tags:
+      - Stock reconciliation
+    post:
+      description: "Needs inventory.reconciliation.run. Checks every batch of the\
+        \ tenant (all branches), records the run (MANUAL, with the person) and audits\
+        \ it. It changes no stock and fixes nothing, so it takes no Idempotency-Key:\
+        \ running twice just records two runs. The nightly job (cron meno.inventory.reconciliation.cron,\
+        \ default 02:30 Asia/Kolkata) records SCHEDULED runs and publishes the StockReconciliationFailed\
+        \ event on drift; no alert consumer exists yet."
+      operationId: runNow
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRun"
+          description: The recorded run
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconciliationRun"
+          description: COMMON_PERMISSION_DENIED
+      summary: Run the ledger check now
+      tags:
+      - Stock reconciliation
+  /api/v1/stock/reorder-levels:
+    get:
+      description: By medicine name then branch. q searches name and code (2+ characters);
+        branchId limits to one branch. Needs inventory.lowstock.view or inventory.reorder.manage.
+        Each item's version is the If-Match for changing or removing it. Quantities
+        are 4-decimal text.
+      operationId: listLevels
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: One page of levels
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevelPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Reorder levels that are set (page envelope)
+      tags:
+      - Reorder levels
+  /api/v1/stock/reorder-levels/{itemId}:
+    delete:
+      description: Needs inventory.reorder.manage and If-Match = the level's version.
+        The medicine then no longer appears on the Low stock page for that branch.
+        The removal is audited.
+      operationId: removeLevel
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "INVENTORY_REORDER_LEVEL_NOT_FOUND, INVENTORY_ITEM_NOT_FOUND,\
+            \ INVENTORY_BRANCH_NOT_FOUND (also another tenant's)"
+        "409":
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Remove the reorder level of a medicine at a branch
+      tags:
+      - Reorder levels
+    put:
+      description: "Needs inventory.reorder.manage. The whole level is sent every\
+        \ time. minQty is required (0 or more); maxQty, when sent, must not be below\
+        \ minQty; reorderQty, when sent, must be more than 0. Creating (no level yet)\
+        \ needs no If-Match and answers 201; changing an existing level needs If-Match\
+        \ = its version (428 without it, 409 when stale or when the level was removed)\
+        \ and answers 200; sending the same values changes nothing. The branch and\
+        \ the medicine must be your own. The ETag of the answer is the new version."
+      operationId: saveLevel
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderLevelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: Changed (or unchanged); ETag = its version
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: Created; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: "Field errors (COMMON_VALIDATION_FAILED), COMMON_IF_MATCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: "INVENTORY_ITEM_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND (also\
+            \ another tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: "INVENTORY_REORDER_MAX_BELOW_MIN, INVENTORY_REORDER_QTY_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderLevel"
+          description: COMMON_PRECONDITION_REQUIRED (the level exists and no If-Match)
+      summary: Set the reorder level of a medicine at a branch (create or change)
+      tags:
+      - Reorder levels
+  /api/v1/stock/valuation:
+    get:
+      description: "asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID).\
+        \ The quantity of a batch on that date is the sum of its ledger movements\
+        \ up to the end of that day (Asia/Kolkata); batches with nothing on hand then,\
+        \ or created later, are left out. Each batch is valued at qty x its landed\
+        \ cost (falling back to its purchase rate), rounded to 4 decimals; free goods\
+        \ are already inside the landed cost. A batch with neither cost is valued\
+        \ 0 and counted in missingCostBatches, so the total is flagged as incomplete.\
+        \ method is always BATCH_COST (unconfirmed, the builder's rule, Prakalya to\
+        \ confirm: FIFO / weighted average are not built). groupBy BRANCH (default)\
+        \ or MEDICINE; q searches medicine name and code (2+ characters); branchId\
+        \ limits to one branch. totals cover the whole filtered set. Quantities and\
+        \ money are 4-decimal text."
+      operationId: valuation
+      parameters:
+      - in: query
+        name: asOn
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: groupBy
+        required: false
+        schema:
+          type: string
+          default: BRANCH
+          enum:
+          - BRANCH
+          - MEDICINE
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: One page of groups and the totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: "INVENTORY_AS_ON_DATE_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock value as on a date (page of groups with totals)
+      tags:
+      - Stock valuation
   /api/v1/storage-conditions:
     get:
       description: active = true / false filters by status.
@@ -9356,6 +9863,32 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    DriftLine:
+      type: object
+      properties:
+        balanceQty:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        difference:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        ledgerQty:
+          type: string
     DrugSchedule:
       type: object
       properties:
@@ -10891,6 +11424,70 @@ components:
           type: string
         label:
           type: string
+    LowStockLine:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        onHandQty:
+          type: string
+        reorderQty:
+          type: string
+        state:
+          type: string
+          enum:
+          - OUT
+          - LOW
+          - OK
+        suggestedOrderQty:
+          type: string
+    LowStockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LowStockLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/LowStockSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    LowStockSummary:
+      type: object
+      properties:
+        levelsSetCount:
+          type: integer
+          format: int64
+        lowCount:
+          type: integer
+          format: int64
+        outCount:
+          type: integer
+          format: int64
     MakerOption:
       type: object
       properties:
@@ -12405,6 +13002,87 @@ components:
         sortOrder:
           type: integer
           format: int32
+    ReconciliationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DriftLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/ReconciliationSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReconciliationRun:
+      type: object
+      properties:
+        batchesChecked:
+          type: integer
+          format: int32
+        driftCount:
+          type: integer
+          format: int32
+        finishedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+        requestedByName:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        trigger:
+          type: string
+    ReconciliationRunPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconciliationRun"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReconciliationSummary:
+      type: object
+      properties:
+        batchesChecked:
+          type: integer
+          format: int64
+        driftCount:
+          type: integer
+          format: int64
+        lastRunAt:
+          type: string
+          format: date-time
+        lastRunStatus:
+          type: string
     ReferenceDataset:
       type: object
       properties:
@@ -12544,6 +13222,73 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    ReorderLevel:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        reorderQty:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    ReorderLevelPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderLevel"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReorderLevelRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        maxQty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        minQty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        reorderQty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+      required:
+      - branchId
+      - minQty
     ReplacementItem:
       type: object
       properties:
@@ -13746,6 +14491,67 @@ components:
         tenantId:
           type: string
           format: uuid
+    ValuationLine:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        key:
+          type: string
+        label:
+          type: string
+        missingCostBatches:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        value:
+          type: string
+    ValuationPage:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        groupBy:
+          type: string
+          enum:
+          - BRANCH
+          - MEDICINE
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValuationLine"
+        method:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/ValuationTotals"
+    ValuationTotals:
+      type: object
+      properties:
+        batchCount:
+          type: integer
+          format: int64
+        missingCostBatches:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        value:
+          type: string
     VerifyMobileRequest:
       type: object
       properties:

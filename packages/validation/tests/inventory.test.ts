@@ -67,3 +67,52 @@ describe("decision notes", () => {
     expect(approveForm.safeParse({ decisionNote: "ok" }).success).toBe(false);
   });
 });
+
+import { REORDER_MAX_BELOW_MIN_MESSAGE, REORDER_QTY_MESSAGE, REORDER_QTY_POSITIVE_MESSAGE, VALUATION_DATE_MESSAGE, reorderLevelForm, valuationFilter } from "../src/inventory";
+
+const level = { itemId: "i1", branchId: "b1", minQty: "10", maxQty: "", reorderQty: "" };
+const messages = (v: unknown) => {
+  const r = reorderLevelForm.safeParse(v);
+  return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}:${i.message}`);
+};
+
+describe("reorderLevelForm", () => {
+  it("takes a minimum alone and trims the boxes", () => {
+    const r = reorderLevelForm.parse({ ...level, minQty: " 0 " });
+    expect(r.minQty).toBe("0");
+    expect(r.maxQty).toBe("");
+  });
+  it("needs the medicine, the branch and a minimum", () => {
+    expect(messages({ ...level, itemId: "" })).toEqual(["itemId:Choose the medicine."]);
+    expect(messages({ ...level, branchId: "" })).toEqual(["branchId:Choose the branch."]);
+    expect(messages({ ...level, minQty: "" })).toEqual([`minQty:${REORDER_QTY_MESSAGE}`]);
+  });
+  it("refuses signs, letters and more than 4 decimals, with the API's words", () => {
+    for (const minQty of ["-1", "abc", "1.23456", "1e3", "1,5"]) expect(messages({ ...level, minQty }), minQty).toEqual([`minQty:${REORDER_QTY_MESSAGE}`]);
+    expect(messages({ ...level, maxQty: "x" })).toEqual([`maxQty:${REORDER_QTY_MESSAGE}`]);
+  });
+  it("the maximum may equal the minimum but not be below it (exact, no float)", () => {
+    expect(messages({ ...level, minQty: "0.3", maxQty: "0.3000" })).toEqual([]);
+    expect(messages({ ...level, minQty: "0.1000", maxQty: "0.0999" })).toEqual([`maxQty:${REORDER_MAX_BELOW_MIN_MESSAGE}`]);
+    expect(messages({ ...level, minQty: "10", maxQty: "9" })).toEqual([`maxQty:${REORDER_MAX_BELOW_MIN_MESSAGE}`]);
+  });
+  it("the reorder quantity, when given, is more than zero", () => {
+    expect(messages({ ...level, reorderQty: "0" })).toEqual([`reorderQty:${REORDER_QTY_POSITIVE_MESSAGE}`]);
+    expect(messages({ ...level, reorderQty: "0.0000" })).toEqual([`reorderQty:${REORDER_QTY_POSITIVE_MESSAGE}`]);
+    expect(messages({ ...level, reorderQty: "0.0001" })).toEqual([]);
+  });
+});
+
+describe("valuationFilter", () => {
+  const filter = valuationFilter("2026-12-05");
+  it("accepts today and earlier days", () => {
+    expect(filter.safeParse({ asOn: "2026-12-05" }).success).toBe(true);
+    expect(filter.safeParse({ asOn: "2026-04-01" }).success).toBe(true);
+  });
+  it("refuses a future day with the API's words, and a blank or malformed date", () => {
+    const r = filter.safeParse({ asOn: "2026-12-06" });
+    expect(r.success ? "" : r.error.issues[0]?.message).toBe(VALUATION_DATE_MESSAGE);
+    expect(filter.safeParse({ asOn: "" }).success).toBe(false);
+    expect(filter.safeParse({ asOn: "05/12/2026" }).success).toBe(false);
+  });
+});

@@ -31,7 +31,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Inventory dashboard (/dashboard/inventory, DSH-04) on PostgreSQL 17. A tenant with no stock gets genuine zeros for the
- * three stock tiles (the tables exist now) and honest NOT_AVAILABLE for the three that need data that doesn't exist.
+ * three stock tiles (the tables exist now), a genuine 0 for LOW_STOCK (no levels set) and honest NOT_AVAILABLE for the two
+ * that need data that doesn't exist.
  * Tiles with data are covered in StockIntegrationTest. Synthetic data only.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -59,7 +60,7 @@ class InventoryDashboardIntegrationTest {
     EmailSender emailSender;
 
     @Test
-    void ownerSeesZeroStockAndThreeNotAvailableTiles() throws Exception {
+    void ownerSeesZeroStockAndTwoNotAvailableTiles() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "invdashowner", "items-terms");
 
         mvc.perform(get(URL).header("Authorization", owner.bearer())).andExpect(status().isOk())
@@ -69,9 +70,9 @@ class InventoryDashboardIntegrationTest {
                 .andExpect(jsonPath("$.tiles[0].value").value("0.0000"))
                 .andExpect(jsonPath("$.tiles[0].reason").doesNotExist())
                 .andExpect(jsonPath("$.tiles[1].key").value("LOW_STOCK"))
-                .andExpect(jsonPath("$.tiles[1].status").value("NOT_AVAILABLE"))
-                .andExpect(jsonPath("$.tiles[1].value").doesNotExist())
-                .andExpect(jsonPath("$.tiles[1].reason").value("Needs reorder levels per medicine (not built yet)."))
+                .andExpect(jsonPath("$.tiles[1].status").value("AVAILABLE")) // no levels set: a true 0
+                .andExpect(jsonPath("$.tiles[1].value").value("0"))
+                .andExpect(jsonPath("$.tiles[1].reason").doesNotExist())
                 .andExpect(jsonPath("$.tiles[2].key").value("NEAR_EXPIRY"))
                 .andExpect(jsonPath("$.tiles[2].status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.tiles[2].value").value("0"))

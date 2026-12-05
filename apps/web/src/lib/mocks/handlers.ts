@@ -1668,7 +1668,7 @@ const inventoryDashboardHandlers = [
       return HttpResponse.json({
         tiles: [
           value("STOCK_VALUE", money(live.reduce((n, b) => n + (b.landedCost ?? 0) * b.qty, 0))),
-          tile("LOW_STOCK", "Needs reorder levels (not built yet)."),
+          value("LOW_STOCK", String(lowStockLines().filter((l) => l.state !== "OK").length)),
           value("NEAR_EXPIRY", String(live.filter((b) => expiryStateOf(b.expiryInDays) === "NEAR_EXPIRY").length)),
           value("EXPIRED", String(live.filter((b) => b.expiryInDays < 0).length)),
           tile("DEAD_STOCK", "Needs the sales history (not built yet). The no-movement days are to be confirmed."),
@@ -2015,6 +2015,238 @@ const rackHandlers = [
       const same = (["code", "name", "note", "active"] as const).every((k) => checked[k] === rack[k]);
       if (!same) Object.assign(rack, checked, { updatedAt: new Date().toISOString(), version: rack.version + 1 });
       return HttpResponse.json(rackView(rack), { headers: { ETag: `"${rack.version}"` } });
+    }),
+  ),
+];
+
+// ---- low stock + reorder levels (INV-06), stock valuation (INV-10), stock reconciliation (INV-12): synthetic, over the stock above.
+// E2E / dev switches, sessionStorage (comma separated): "meno.mock.lowstock" = "empty" (no levels set) / "many" (60 more levels, to test paging) /
+// "conflict" (changing or removing a level answers a version conflict) / "error"; "meno.mock.valuation" = "empty" (no stock) / "many" (60 medicines) /
+// "error"; "meno.mock.reconciliation" = "clean" (no drift) / "empty" (no batches, no runs) / "many" (60 batches differ) / "error" / "run-error" (Run check fails).
+type MockLevel = { id: string; itemId: string; branchId: string; minQty: string; maxQty?: string; reorderQty?: string; updatedAt: string; version: number };
+const levelId = (n: number) => `00000000-0000-4000-8000-0000000e${String(n).padStart(4, "0")}`;
+const levelAt = (n: number) => new Date(Date.UTC(2026, 10, 25) + n * 3_600_000).toISOString();
+const mockLevels: MockLevel[] = [
+  { id: levelId(1), itemId: stockId(1), branchId: MOCK_BRANCH_MAIN, minQty: "200.0000", maxQty: "500.0000", updatedAt: levelAt(1), version: 0 },
+  { id: levelId(2), itemId: stockId(2), branchId: MOCK_BRANCH_MAIN, minQty: "100.0000", reorderQty: "50.0000", updatedAt: levelAt(2), version: 0 },
+  { id: levelId(3), itemId: stockId(3), branchId: MOCK_BRANCH_MAIN, minQty: "20.0000", updatedAt: levelAt(3), version: 0 },
+  { id: levelId(4), itemId: stockId(4), branchId: MOCK_BRANCH_MAIN, minQty: "10.0000", maxQty: "40.0000", updatedAt: levelAt(4), version: 0 },
+  { id: levelId(5), itemId: stockId(5), branchId: MOCK_BRANCH_ANNA, minQty: "50.0000", updatedAt: levelAt(5), version: 0 },
+  { id: levelId(6), itemId: stockId(1), branchId: MOCK_BRANCH_ANNA, minQty: "20.0000", maxQty: "100.0000", updatedAt: levelAt(6), version: 0 },
+  { id: levelId(7), itemId: stockId(4), branchId: MOCK_BRANCH_ANNA, minQty: "5.0000", updatedAt: levelAt(7), version: 0 },
+];
+const canLevel = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "inventory.reorder.manage" : "inventory.lowstock.view") || (!manage && permissionsOf(u).includes("inventory.reorder.manage"));
+const itemInfo = (itemId: string): { code: string; name: string } | undefined => {
+  const s = MOCK_STOCK_ITEMS.find((i) => i.id === itemId);
+  if (s) return { code: s.code, name: s.name };
+  const c = mockItems().find((i) => i.id === itemId);
+  return c ? { code: c.code ?? "", name: c.name } : undefined;
+};
+const allLevels = (): MockLevel[] => {
+  if (mockSwitch("meno.mock.lowstock", "empty")) return [];
+  const extra: MockLevel[] = mockSwitch("meno.mock.lowstock", "many") ? Array.from({ length: 60 }, (_, n) => ({ id: levelId(100 + n), itemId: stockId(3000 + n), branchId: MOCK_BRANCH_MAIN, minQty: "10.0000", reorderQty: "20.0000", updatedAt: levelAt(100 + n), version: 0 })) : [];
+  return [...mockLevels, ...extra];
+};
+const levelItem = (l: MockLevel) => itemInfo(l.itemId) ?? { code: `MED-${l.itemId.slice(-4)}`, name: `Sample Level ${l.itemId.slice(-4)}` };
+const levelView = (l: MockLevel) => ({ id: l.id, itemId: l.itemId, itemCode: levelItem(l).code, itemName: levelItem(l).name, branchId: l.branchId, branchName: MOCK_BRANCH_NAMES[l.branchId], minQty: l.minQty, maxQty: l.maxQty, reorderQty: l.reorderQty, updatedAt: l.updatedAt, version: l.version });
+const onHandAt = (itemId: string, branchId: string) => stockItems().find((i) => i.id === itemId)?.batches.filter((b) => batchBranch(b.id) === branchId).reduce((n, b) => n + b.qty, 0) ?? 0;
+/** The Low stock rows (OUT first, then by name) with the API's state and suggested order rules. */
+function lowStockLines() {
+  return allLevels()
+    .map((l) => {
+      const onHand = onHandAt(l.itemId, l.branchId);
+      const min = Number(l.minQty);
+      const state = onHand <= 0 ? "OUT" : onHand <= min ? "LOW" : "OK";
+      const suggested = state === "OK" ? undefined : l.maxQty ? Math.max(0, Number(l.maxQty) - onHand).toFixed(4) : l.reorderQty;
+      return { itemId: l.itemId, itemCode: levelItem(l).code, itemName: levelItem(l).name, branchId: l.branchId, branchName: MOCK_BRANCH_NAMES[l.branchId], onHandQty: onHand.toFixed(4), minQty: l.minQty, maxQty: l.maxQty, reorderQty: l.reorderQty, suggestedOrderQty: suggested, state };
+    })
+    .sort((a, b) => Number(b.state === "OUT") - Number(a.state === "OUT") || a.itemName.localeCompare(b.itemName));
+}
+const levelMsg = "Use a number with up to 4 decimals, like 10 or 2.5.";
+const lowStockHandlers = [
+  http.get(
+    `${API}/stock/low-stock`,
+    withAuth(({ user, request }) => {
+      if (!canLevel(user)) return denied();
+      if (mockSwitch("meno.mock.lowstock", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const branchId = p.get("branchId");
+      if (branchId && !MOCK_BRANCH_NAMES[branchId]) return problem(404, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const view = p.get("view") ?? "LOW";
+      const matching = lowStockLines().filter((l) => (!q || `${l.itemName} ${l.itemCode}`.toLowerCase().includes(q)) && (!branchId || l.branchId === branchId));
+      const shown = matching.filter((l) => (view === "ALL" ? true : view === "OUT" ? l.state === "OUT" : l.state !== "OK"));
+      const summary = { lowCount: matching.filter((l) => l.state === "LOW").length, outCount: matching.filter((l) => l.state === "OUT").length, levelsSetCount: matching.length };
+      return HttpResponse.json({ ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary });
+    }),
+  ),
+  http.get(
+    `${API}/stock/reorder-levels`,
+    withAuth(({ user, request }) => {
+      if (!canLevel(user)) return denied();
+      if (mockSwitch("meno.mock.lowstock", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const branchId = p.get("branchId");
+      const rows = allLevels()
+        .map(levelView)
+        .filter((l) => (!q || `${l.itemName} ${l.itemCode}`.toLowerCase().includes(q)) && (!branchId || l.branchId === branchId))
+        .sort((a, b) => a.itemName.localeCompare(b.itemName) || (a.branchName ?? "").localeCompare(b.branchName ?? ""));
+      return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.put(
+    `${API}/stock/reorder-levels/:itemId`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canLevel(user, true)) return denied();
+      const b = await body(request);
+      const itemId = String(params.itemId);
+      const branchId = str(b.branchId) ?? "";
+      const qty = (v: unknown) => (typeof v === "string" && /^[0-9]{1,14}(\.[0-9]{1,4})?$/.test(v.trim()) ? Number(v.trim()).toFixed(4) : null);
+      const min = qty(b.minQty);
+      if (min === null) return adjField("minQty", levelMsg);
+      const max = b.maxQty == null ? undefined : qty(b.maxQty);
+      if (max === null) return adjField("maxQty", levelMsg);
+      const reorder = b.reorderQty == null ? undefined : qty(b.reorderQty);
+      if (reorder === null) return adjField("reorderQty", levelMsg);
+      if (!MOCK_BRANCH_NAMES[branchId]) return problem(404, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!itemInfo(itemId)) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (max !== undefined && Number(max) < Number(min)) return problem(422, "INVENTORY_REORDER_MAX_BELOW_MIN", "The maximum can't be lower than the minimum.");
+      if (reorder !== undefined && Number(reorder) <= 0) return problem(422, "INVENTORY_REORDER_QTY_INVALID", "The reorder quantity must be more than zero.");
+      const existing = mockLevels.find((l) => l.itemId === itemId && l.branchId === branchId);
+      if (!existing) {
+        if (request.headers.get("If-Match")) return conflict();
+        const level: MockLevel = { id: newId(), itemId, branchId, minQty: min, maxQty: max, reorderQty: reorder, updatedAt: new Date().toISOString(), version: 0 };
+        mockLevels.push(level);
+        return HttpResponse.json(levelView(level), { status: 201, headers: { ETag: '"0"' } });
+      }
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (mockSwitch("meno.mock.lowstock", "conflict") || ifMatchOf(request) !== existing.version) return conflict();
+      if (existing.minQty !== min || existing.maxQty !== max || existing.reorderQty !== reorder) Object.assign(existing, { minQty: min, maxQty: max, reorderQty: reorder, updatedAt: new Date().toISOString(), version: existing.version + 1 });
+      return HttpResponse.json(levelView(existing), { headers: { ETag: `"${existing.version}"` } });
+    }),
+  ),
+  http.delete(
+    `${API}/stock/reorder-levels/:itemId`,
+    withAuth(({ user, params, request }) => {
+      if (!canLevel(user, true)) return denied();
+      const branchId = new URL(request.url).searchParams.get("branchId") ?? "";
+      if (!MOCK_BRANCH_NAMES[branchId]) return problem(404, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const at = mockLevels.findIndex((l) => l.itemId === String(params.itemId) && l.branchId === branchId);
+      if (at < 0) return problem(404, "INVENTORY_REORDER_LEVEL_NOT_FOUND", "This medicine has no reorder level at this branch.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (mockSwitch("meno.mock.lowstock", "conflict") || ifMatchOf(request) !== mockLevels[at]!.version) return conflict();
+      mockLevels.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
+// stock valuation: a batch is valued at qty x landed cost; one with no cost counts as 0 and is flagged. A day more than 30 days back
+// has no stock in the mock ("created later"), so a past date gives a different (empty) answer.
+const valuationItems = (): MockStockItem[] => {
+  if (mockSwitch("meno.mock.valuation", "empty")) return [];
+  if (mockSwitch("meno.mock.valuation", "many")) return Array.from({ length: 60 }, (_, i) => ({ id: stockId(4000 + i), code: `MED-${300 + i}`, name: `Valued Sample ${String(i + 1).padStart(2, "0")}`, batches: [{ id: stockId(7000 + i), batchNo: `VAL-${i + 1}`, expiryInDays: 365, qty: 10 + i, landedCost: 2, mrp: 3 }] }));
+  return stockItems();
+};
+const valuationHandlers = [
+  http.get(
+    `${API}/stock/valuation`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.valuation.view")) return denied();
+      if (mockSwitch("meno.mock.valuation", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const todayIso = stockDay(0);
+      const asOn = p.get("asOn") ?? todayIso;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(asOn)) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: [{ field: "asOn", message: "Use a date like 2026-12-05." }] });
+      if (asOn > todayIso) return problem(400, "INVENTORY_AS_ON_DATE_INVALID", "Pick today or an earlier date: stock can't be valued in the future.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const groupBy = p.get("groupBy") === "MEDICINE" ? "MEDICINE" : "BRANCH";
+      const branchId = p.get("branchId");
+      const cutoff = stockDay(-30);
+      const batches = asOn < cutoff ? [] : valuationItems().flatMap((i) => i.batches.filter((b) => b.qty > 0 && (!q || `${i.name} ${i.code}`.toLowerCase().includes(q))).map((b) => ({ i, b, branch: batchBranch(b.id) }))).filter((x) => !branchId || x.branch === branchId);
+      const groupsMap = new Map<string, { key: string; label: string; qty: number; value: number; batchCount: number; missingCostBatches: number }>();
+      for (const { i, b, branch } of batches) {
+        const key = groupBy === "BRANCH" ? branch : i.id;
+        const g = groupsMap.get(key) ?? { key, label: groupBy === "BRANCH" ? MOCK_BRANCH_NAMES[branch]! : i.name, qty: 0, value: 0, batchCount: 0, missingCostBatches: 0 };
+        g.qty += b.qty;
+        g.value += (b.landedCost ?? 0) * b.qty;
+        g.batchCount += 1;
+        if (b.landedCost === undefined) g.missingCostBatches += 1;
+        groupsMap.set(key, g);
+      }
+      const groups = [...groupsMap.values()].sort((a, b) => a.label.localeCompare(b.label)).map((g) => ({ ...g, qty: g.qty.toFixed(4), value: money(g.value) }));
+      const totals = {
+        qty: batches.reduce((n, x) => n + x.b.qty, 0).toFixed(4),
+        value: money(batches.reduce((n, x) => n + (x.b.landedCost ?? 0) * x.b.qty, 0)),
+        batchCount: batches.length,
+        missingCostBatches: batches.filter((x) => x.b.landedCost === undefined).length,
+      };
+      const { items, ...paging } = pageOf(groups, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]]));
+      return HttpResponse.json({ asOn, method: "BATCH_COST", groupBy, groups: items, ...paging, totals });
+    }),
+  ),
+];
+
+// stock reconciliation: the balance of PCM-B2 is 2 above its ledger and CET-77's is 3 below (seeded), the rest agree.
+type MockRun = { id: string; trigger: "MANUAL" | "SCHEDULED"; status: "CLEAN" | "DRIFT"; batchesChecked: number; driftCount: number; startedAt: string; finishedAt: string; requestedBy?: string; requestedByName?: string };
+const runAt = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
+const mockRuns: MockRun[] = [
+  { id: "00000000-0000-4000-8000-0000000f0002", trigger: "SCHEDULED", status: "DRIFT", batchesChecked: 8, driftCount: 2, startedAt: runAt(20), finishedAt: runAt(20) },
+  { id: "00000000-0000-4000-8000-0000000f0001", trigger: "SCHEDULED", status: "CLEAN", batchesChecked: 8, driftCount: 0, startedAt: runAt(44), finishedAt: runAt(44) },
+];
+const reconBatches = () => {
+  if (mockSwitch("meno.mock.reconciliation", "empty")) return [];
+  if (mockSwitch("meno.mock.reconciliation", "many")) return Array.from({ length: 60 }, (_, n) => ({ batchId: stockId(8000 + n), itemId: stockId(3500 + n), itemCode: `MED-${400 + n}`, itemName: `Drift Sample ${String(n + 1).padStart(2, "0")}`, batchNo: `DRF-${n + 1}`, branchId: MOCK_BRANCH_MAIN, balanceQty: 20, ledgerQty: 19 }));
+  const clean = mockSwitch("meno.mock.reconciliation", "clean");
+  return MOCK_STOCK_ITEMS.flatMap((i) =>
+    i.batches.map((b) => {
+      const drift = clean ? 0 : b.batchNo === "PCM-B2" ? 2 : b.batchNo === "CET-77" ? -3 : 0;
+      return { batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, batchNo: b.batchNo, branchId: batchBranch(b.id), balanceQty: b.qty, ledgerQty: b.qty - drift };
+    }),
+  );
+};
+const driftLine = (r: ReturnType<typeof reconBatches>[number]) => ({ batchId: r.batchId, itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, batchNo: r.batchNo, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], balanceQty: r.balanceQty.toFixed(4), ledgerQty: r.ledgerQty.toFixed(4), difference: (r.balanceQty - r.ledgerQty).toFixed(4) });
+const canRecon = (u: MockUser, run = false) => permissionsOf(u).includes(run ? "inventory.reconciliation.run" : "inventory.reconciliation.view");
+const reconRuns = () => (mockSwitch("meno.mock.reconciliation", "empty") ? [] : mockRuns);
+const reconciliationHandlers = [
+  http.get(
+    `${API}/stock/reconciliation`,
+    withAuth(({ user, request }) => {
+      if (!canRecon(user)) return denied();
+      if (mockSwitch("meno.mock.reconciliation", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const view = p.get("view") ?? "DRIFT";
+      const all = reconBatches().map(driftLine);
+      const drift = all.filter((l) => Number(l.difference) !== 0);
+      const last = reconRuns()[0];
+      const shown = (view === "ALL" ? all : drift).sort((a, b) => a.itemName.localeCompare(b.itemName) || a.batchNo.localeCompare(b.batchNo));
+      return HttpResponse.json({ ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary: { batchesChecked: all.length, driftCount: drift.length, lastRunAt: last?.startedAt, lastRunStatus: last?.status } });
+    }),
+  ),
+  http.get(
+    `${API}/stock/reconciliation/runs`,
+    withAuth(({ user, request }) => {
+      if (!canRecon(user)) return denied();
+      if (mockSwitch("meno.mock.reconciliation", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json(pageOf([...reconRuns()], new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "10"]])));
+    }),
+  ),
+  http.post(
+    `${API}/stock/reconciliation/runs`,
+    withAuth(({ user }) => {
+      if (!canRecon(user, true)) return denied();
+      if (mockSwitch("meno.mock.reconciliation", "run-error")) return problem(500, "HTTP_500", "Server error.");
+      const all = reconBatches().map(driftLine);
+      const driftCount = all.filter((l) => Number(l.difference) !== 0).length;
+      const now = new Date().toISOString();
+      const run: MockRun = { id: newId(), trigger: "MANUAL", status: driftCount === 0 ? "CLEAN" : "DRIFT", batchesChecked: all.length, driftCount, startedAt: now, finishedAt: now, requestedBy: user.id, requestedByName: user.fullName };
+      mockRuns.unshift(run);
+      return HttpResponse.json(run, { status: 201 });
     }),
   ),
 ];
@@ -4189,6 +4421,9 @@ export const builtHandlers = [
   ...expiryHandlers,
   ...adjustmentHandlers,
   ...rackHandlers,
+  ...lowStockHandlers,
+  ...valuationHandlers,
+  ...reconciliationHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...purchaseHistoryHandlers,

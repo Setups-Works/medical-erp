@@ -85,7 +85,7 @@ class PermissionAdminIntegrationTest {
                 .andExpect(jsonPath("$.customised").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.rack.view",
                         "catalog.schedule.manage", "identity.user.view", "inventory.adjustment.create",
-                        "inventory.adjustment.view", "inventory.stock.view", "party.customer.view")));
+                        "inventory.adjustment.view", "inventory.lowstock.view", "inventory.stock.view", "party.customer.view")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)
                 .andExpect(status().isOk())
