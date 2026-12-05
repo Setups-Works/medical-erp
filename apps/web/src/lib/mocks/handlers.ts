@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
-import { db, newId, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, newId, type MockDevice, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -182,6 +182,62 @@ const teamHandlers = [
       i.status = "REVOKED";
       db.save();
       return HttpResponse.json(invitationView(tenant, i));
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- devices (sync DeviceController, AUT-11)
+const canDevices = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`sync.device.${p}`);
+function deviceView(t: MockTenant, x: MockDevice) {
+  const branch = teamBranches(t).find((b) => b.id === x.branchId);
+  return { id: x.id, branchId: x.branchId, branchName: branch?.name ?? "", name: x.name, active: x.active, lastSyncAt: x.lastSyncAt, registeredAt: x.registeredAt, version: x.version };
+}
+const nameTaken = (t: MockTenant, branchId: string, name: string, exceptId?: string) =>
+  (t.devices ?? []).some((x) => x.active && x.branchId === branchId && x.id !== exceptId && x.name.toLowerCase() === name.toLowerCase());
+const NAME_TAKEN = () => problem(409, "SYNC_DEVICE_NAME_TAKEN", "Another active device at this branch already has this name.", { field: "name" });
+
+const deviceHandlers = [
+  http.get(`${API}/sync/devices/options`, withAuth(({ tenant, user }) => (canDevices(user, "view") ? HttpResponse.json({ branches: teamBranches(tenant) }) : denied()))),
+  http.get(
+    `${API}/sync/devices`,
+    withAuth(({ tenant, user }) => {
+      if (!canDevices(user, "view")) return denied();
+      const items = [...(tenant.devices ?? [])].reverse().map((x) => deviceView(tenant, x));
+      return HttpResponse.json({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+    }),
+  ),
+  http.post(
+    `${API}/sync/devices`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const branchId = String(b.branchId ?? "");
+      if (!tenant.branches.some((x) => x.id === branchId)) return problem(400, "SYNC_DEVICE_BRANCH_INVALID", "Choose one of your branches.", { field: "branchId" });
+      if (nameTaken(tenant, branchId, name)) return NAME_TAKEN();
+      const row: MockDevice = { id: newId(), branchId, name, active: true, registeredAt: new Date().toISOString(), version: 0 };
+      (tenant.devices ??= []).push(row);
+      if (!tenant.live) mark(tenant, "DEVICES");
+      db.save();
+      return HttpResponse.json(deviceView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/devices/:id`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.devices ?? []).find((d) => d.id === params.id);
+      if (!x) return problem(404, "SYNC_DEVICE_NOT_FOUND", "Device not found.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== x.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const active = b.active === true;
+      if (active && nameTaken(tenant, x.branchId, name, x.id)) return NAME_TAKEN();
+      if (x.name !== name || x.active !== active) Object.assign(x, { name, active, version: x.version + 1 });
+      db.save();
+      return HttpResponse.json(deviceView(tenant, x), { headers: { ETag: `"${x.version}"` } });
     }),
   ),
 ];
@@ -4591,6 +4647,7 @@ export const builtHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
   ...teamHandlers,
+  ...deviceHandlers,
   ...userHandlers,
   ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,

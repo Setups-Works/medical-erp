@@ -29,6 +29,7 @@ export type MockTenant = {
   settings: Record<string, string>;
   progress: Record<string, "DONE" | "SKIPPED">;
   invitations?: MockInvitation[];
+  devices?: MockDevice[];
   /** The tenant's own roles (PLT-07). */
   customRoles?: { code: string; label: string; description?: string; version: number; archived?: boolean }[];
   /** role_override: the tenant's own permission list per role, with its version. */
@@ -36,6 +37,8 @@ export type MockTenant = {
   live: boolean;
   goLiveDate?: string;
 };
+
+export type MockDevice = { id: string; branchId: string; name: string; active: boolean; lastSyncAt?: string; registeredAt: string; version: number };
 
 export type MockInvitation = {
   id: string;

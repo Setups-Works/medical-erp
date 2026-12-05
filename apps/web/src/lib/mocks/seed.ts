@@ -87,7 +87,7 @@ export const STEPS = [
   { code: "CONFIGURATION", required: true, available: true, phase: "P2", route: "/onboarding/configuration" },
   { code: "TEAM", required: false, available: true, phase: "P2", route: "/onboarding/team" },
   { code: "DATA", required: false, available: false, phase: "P3", route: "/onboarding/data" },
-  { code: "DEVICES", required: false, available: false, phase: "P4", route: "/onboarding/devices" },
+  { code: "DEVICES", required: false, available: true, phase: "P4", route: "/onboarding/devices" },
   { code: "PLAN", required: false, available: false, phase: "P5", route: "/onboarding/plan" },
   { code: "PRACTICE", required: false, available: false, phase: "P4", route: "/onboarding/practice" },
 ];
@@ -179,6 +179,9 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
 // so this block stays apart from the other purchase permissions.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "purchase.grn.manage", "purchase.grn.view"];
 
+// devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];
+
 // free-quantity schemes (PRC-04, V202612041600): the owner only, as in the migration.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "pricing.scheme.manage", "pricing.scheme.view"];
 
@@ -204,6 +207,7 @@ export const PERMISSION_MODULES = [
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
+  { code: "sync", label: "Devices and sync", permissions: [["sync.device.manage", "Register, rename and retire devices"], ["sync.device.view", "See the registered devices"]] },
   { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
   {
     code: "catalog",

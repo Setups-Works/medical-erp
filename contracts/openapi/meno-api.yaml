@@ -12,12 +12,63 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: "Download smart Excel templates, dry-run validate uploads, and export\
+    \ failed rows."
+  name: Import templates
+- description: "Upload a CSV or Excel file, check it without writing anything, review\
+    \ the errors, approve, and see every import as a job."
+  name: Data import
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
+- description: "Who changed what and when: the append-only audit trail."
+  name: Audit
+- description: "The business's own GST rates (rate and cess percentages) with the\
+    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
+  name: Tax rates
+- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
+  name: Free-quantity schemes
+- description: "A record of what arrived from a supplier: per medicine the batch,\
+    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
+    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
+    \ 4."
+  name: Goods received notes
+- description: "Ledger against balance per batch, and the runs that checked it."
+  name: Stock reconciliation
+- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
+    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
+    \ text with 4 decimals."
+  name: Purchase invoices
+- description: "The companies that make or sell medicines: GSTIN and contact details."
+  name: Manufacturers
+- description: Headline stock numbers for the inventory dashboard.
+  name: Inventory dashboard
+- description: "The generic / salt master: active ingredients by name."
+  name: Salts
+- description: "Change the GST rate of several HSN codes from one date, with an impact\
+    \ report."
+  name: GST rate changes
+- description: GST field checks of invoices and the masters they depend on.
+  name: Invoice validation
+- description: Create a pharmacy business (tenant) and its owner account.
+  name: Sign-up
+- description: Confirm the owner's email (one-time link) and mobile (SMS code).
+  name: Verification
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
+- description: Forgot and reset password with a single-use emailed link.
+  name: Password
+- description: "The business's stock, pricing and printing settings, grouped for the\
+    \ Settings page. Labels, help, limits and options come from data."
+  name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
-- description: "Value of the stock as on a date, by branch or by medicine."
-  name: Stock valuation
+- description: Register a computer or counter to a branch; rename or retire it.
+  name: Devices
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -25,13 +76,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
-- description: "Upload a CSV or Excel file, check it without writing anything, review\
-    \ the errors, approve, and see every import as a job."
-  name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
-- description: "Current stock per medicine, its batches and its movement history."
-  name: Stock
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -39,38 +85,19 @@ tags:
 - description: "The business's GST registrations (its companies), read-only. They\
     \ are changed in company set-up, not here."
   name: GST registrations
-- description: "Who changed what and when: the append-only audit trail."
-  name: Audit
 - description: "The customer and retailer master: list and search."
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
 - description: Headline purchase numbers for the purchase dashboard.
   name: Purchase dashboard
-- description: "The business's own GST rates (rate and cess percentages) with the\
-    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
-  name: Tax rates
-- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
-  name: Free-quantity schemes
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
-- description: "A record of what arrived from a supplier: per medicine the batch,\
-    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
-    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
-    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
-    \ 4."
-  name: Goods received notes
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
     \ with 4 decimals, quantities decimal text with 3."
   name: Purchase orders
-- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
-    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
-    \ text with 4 decimals."
-  name: Purchase invoices
-- description: "Ledger against balance per batch, and the runs that checked it."
-  name: Stock reconciliation
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -80,28 +107,17 @@ tags:
   name: Role discount limits
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
-- description: "The companies that make or sell medicines: GSTIN and contact details."
-  name: Manufacturers
-- description: Headline stock numbers for the inventory dashboard.
-  name: Inventory dashboard
-- description: "The generic / salt master: active ingredients by name."
-  name: Salts
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: Open a staff invitation link and join the business.
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
-- description: "Change the GST rate of several HSN codes from one date, with an impact\
-    \ report."
-  name: GST rate changes
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
-- description: GST field checks of invoices and the masters they depend on.
-  name: Invoice validation
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
@@ -109,16 +125,10 @@ tags:
   name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
-- description: Create a pharmacy business (tenant) and its owner account.
-  name: Sign-up
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
-- description: Confirm the owner's email (one-time link) and mobile (SMS code).
-  name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -130,13 +140,6 @@ tags:
   name: Stock movements
 - description: "The supplier master: list and search."
   name: Suppliers
-- description: Forgot and reset password with a single-use emailed link.
-  name: Password
-- description: "The business's stock, pricing and printing settings, grouped for the\
-    \ Settings page. Labels, help, limits and options come from data."
-  name: Settings
-- description: Download smart Excel templates, dry-run validate uploads, and export failed rows.
-  name: Import templates
 paths:
   /api/v1/admin/permissions:
     get:
@@ -844,6 +847,7 @@ paths:
           - ITEM_BRANCH_SETTING
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
+          - DEVICE
       - in: query
         name: entityId
         required: false
@@ -3230,121 +3234,6 @@ paths:
       summary: Set the end date of an HSN rate
       tags:
       - HSN rates
-  /api/v1/imports/jobs/{jobId}/failed-rows:
-    get:
-      operationId: downloadFailedRows
-      parameters:
-      - in: path
-        name: jobId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-          description: Excel .xlsx workbook of failed rows
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_JOB_NOT_FOUND
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_NO_FAILED_ROWS
-      summary: Download an Excel (.xlsx) workbook containing only the failed rows from a validation job
-      tags:
-      - Import templates
-  /api/v1/imports/templates/{code}/download:
-    get:
-      operationId: downloadTemplate
-      parameters:
-      - in: path
-        name: code
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-          description: Excel .xlsx template
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
-      summary: Download an Excel (.xlsx) import template
-      tags:
-      - Import templates
-  /api/v1/imports/templates/{code}/validate:
-    post:
-      operationId: validateUpload
-      parameters:
-      - in: path
-        name: code
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-              required:
-              - file
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationResultView"
-          description: Row-level validation report
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
-      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors
-      tags:
-      - Import templates
-  /api/v1/imports/templates:
-    get:
-      operationId: listTemplates
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TemplatesOverview"
-          description: Templates and recent validation jobs
-      summary: "List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs"
-      tags:
-      - Import templates
   /api/v1/imports:
     get:
       operationId: listJobs
@@ -3443,6 +3332,126 @@ paths:
       summary: "Upload a file (multipart: type + file); it is checked in the background"
       tags:
       - Data import
+  /api/v1/imports/jobs/{jobId}/failed-rows:
+    get:
+      operationId: downloadFailedRows
+      parameters:
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx workbook of failed rows
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_JOB_NOT_FOUND
+        "409":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_NO_FAILED_ROWS
+      summary: Download an Excel (.xlsx) workbook containing only the failed rows
+        from a validation job
+      tags:
+      - Import templates
+  /api/v1/imports/templates:
+    get:
+      operationId: listTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesOverview"
+          description: Templates and recent validation jobs
+      summary: "List import templates (columns, hints, tooltips, defaults, dropdown\
+        \ options) and recent jobs"
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/download:
+    get:
+      operationId: downloadTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx template
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Download an Excel (.xlsx) import template
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/validate:
+    post:
+      operationId: validateUpload
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: Row-level validation report
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered
+        errors
+      tags:
+      - Import templates
   /api/v1/imports/types:
     get:
       operationId: listTypes
@@ -8541,6 +8550,151 @@ paths:
       summary: Set the agreed rate of a medicine for a supplier
       tags:
       - Supplier prices
+  /api/v1/sync/devices:
+    get:
+      operationId: listDevices
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevicePage"
+          description: OK
+      summary: "Devices, newest first (page envelope)"
+      tags:
+      - Devices
+    post:
+      description: "Marks the onboarding Devices step done. The name is unique among\
+        \ the branch's active devices, ignoring case."
+      operationId: registerDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Registered; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_DEVICE_NAME_TAKEN
+      summary: Register a device
+      tags:
+      - Devices
+  /api/v1/sync/devices/options:
+    get:
+      operationId: deviceOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceOptions"
+          description: OK
+      summary: "The tenant's branches, to pick where a device is registered"
+      tags:
+      - Devices
+  /api/v1/sync/devices/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. A retired device\
+        \ is never deleted; make it active again to reuse it."
+      operationId: updateDevice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_DEVICE_NOT_FOUND (also another tenant's device)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: "SYNC_DEVICE_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename or retire a device (whole set of values)
+      tags:
+      - Devices
   /api/v1/tax-rates:
     get:
       description: "Newest start date first. active=true: in force today; active=false:\
@@ -10049,6 +10203,95 @@ components:
           type: string
         tradeName:
           type: string
+    DeviceBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    DeviceOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceBranchOption"
+    DevicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DeviceRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+      required:
+      - branchId
+      - name
+    DeviceUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+      required:
+      - active
+      - name
+    DeviceView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lastSyncAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        registeredAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     DiscontinueRequest:
       type: object
       properties:
