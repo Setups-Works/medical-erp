@@ -2191,6 +2191,93 @@ const valuationHandlers = [
   ),
 ];
 
+// stock movement history (INV-02 / RPT-04): a synthetic ledger over the stock above, dated relative to today so the default
+// period always has rows. "meno.mock.movements" (comma separated) = "empty" (no movements) / "many" (60 more sales, to test paging) / "error".
+// The mock keeps the API's rules: period in whole days both ends included, from <= to, at most 366 days, type from the list, search 2+.
+const MOVEMENT_TYPES = ["PURCHASE", "SALE", "SALES_RETURN", "PURCHASE_RETURN", "EXPIRY_RETURN", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "OPENING", "COUNT"];
+const MOVEMENT_MAX_DAYS = 366;
+const MOVEMENT_DEFAULT_DAYS = 30;
+type MockLedgerRow = { id: string; occurredAt: string; day: string; movementType: string; qty: number; batchId: string; batchNo: string; itemId: string; itemCode: string; itemName: string; branchId: string; sourceType?: string; sourceNo?: string };
+const ledgerAt = (daysAgo: number, hour: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  d.setHours(hour, 0, 0, 0);
+  return { occurredAt: d.toISOString(), day: stockDay(-daysAgo) };
+};
+const ledgerRows = (): MockLedgerRow[] => {
+  if (mockSwitch("meno.mock.movements", "empty")) return [];
+  const rows: MockLedgerRow[] = [];
+  let n = 0;
+  const add = (i: MockStockItem, b: MockBatch, daysAgo: number, hour: number, movementType: string, qty: number, source?: { sourceType: string; sourceNo?: string }) =>
+    rows.push({ id: `${b.id}-m${n++}`, ...ledgerAt(daysAgo, hour), movementType, qty, batchId: b.id, batchNo: b.batchNo, itemId: i.id, itemCode: i.code, itemName: i.name, branchId: batchBranch(b.id), ...source });
+  for (const i of MOCK_STOCK_ITEMS) {
+    for (const b of i.batches) {
+      const many = i.id === stockId(1) && b.batchNo === "PCM-A1";
+      add(i, b, 20, 10, "PURCHASE", b.qty + (many ? 30 : 5), { sourceType: "PURCHASE_INVOICE" });
+      if (many) for (let k = 0; k < 30; k++) add(i, b, 1 + (k % 15), 11 + (k % 6), "SALE", -1, { sourceType: "SALES_INVOICE" });
+      else add(i, b, 6, 15, "SALE", -5, { sourceType: "SALES_INVOICE" });
+    }
+  }
+  const pcmB2 = MOCK_STOCK_ITEMS[0]!.batches[1]!;
+  add(MOCK_STOCK_ITEMS[0]!, pcmB2, 3, 9, "ADJUSTMENT", -2, { sourceType: "STOCK_ADJUSTMENT", sourceNo: "ADJ/26-27/000001" });
+  add(MOCK_STOCK_ITEMS[1]!, MOCK_STOCK_ITEMS[1]!.batches[0]!, 45, 12, "OPENING", 40); // outside the default period
+  add(MOCK_STOCK_ITEMS[3]!, MOCK_STOCK_ITEMS[3]!.batches[0]!, 0, 8, "COUNT", 1.5);
+  if (mockSwitch("meno.mock.movements", "many")) {
+    const item = MOCK_STOCK_ITEMS[4]!;
+    for (let k = 0; k < 60; k++) add(item, item.batches[0]!, k % 25, 12 + (k % 5), "SALE", -1, { sourceType: "SALES_INVOICE" });
+  }
+  return rows.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.id.localeCompare(a.id));
+};
+const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+const movementHandlers = [
+  http.get(
+    `${API}/stock/movements`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (mockSwitch("meno.mock.movements", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const iso = /^\d{4}-\d{2}-\d{2}$/;
+      const rawFrom = p.get("from");
+      const rawTo = p.get("to");
+      for (const [field, v] of [["from", rawFrom], ["to", rawTo]] as const) {
+        if (v && !iso.test(v)) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: [{ field, message: "Use a date like 2026-12-05." }] });
+      }
+      const to = rawTo || stockDay(0);
+      const from = rawFrom || stockDay(dayNumber(to) - dayNumber(stockDay(0)) - (MOVEMENT_DEFAULT_DAYS - 1));
+      if (from > to) return invalid("INVENTORY_DATE_RANGE_INVALID", "The 'from' date must not be after the 'to' date.");
+      if (dayNumber(to) - dayNumber(from) + 1 > MOVEMENT_MAX_DAYS) return invalid("INVENTORY_DATE_RANGE_INVALID", `Pick a period of at most ${MOVEMENT_MAX_DAYS} days.`);
+      const type = (p.get("type") ?? "").trim();
+      if (type && !MOVEMENT_TYPES.includes(type)) return invalid("INVENTORY_MOVEMENT_TYPE_INVALID", "Pick a movement type from the list.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const itemId = p.get("itemId");
+      if (itemId && !MOCK_STOCK_ITEMS.some((i) => i.id === itemId)) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const branchId = p.get("branchId");
+      if (branchId && !MOCK_BRANCH_NAMES[branchId]) return problem(404, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const direction = p.get("direction") ?? "ALL";
+      const all = ledgerRows().filter(
+        (r) =>
+          r.day >= from && r.day <= to &&
+          (!type || r.movementType === type) &&
+          (direction === "ALL" || (direction === "IN" ? r.qty > 0 : r.qty < 0)) &&
+          (!itemId || r.itemId === itemId) &&
+          (!branchId || r.branchId === branchId) &&
+          (!q || `${r.itemName} ${r.itemCode} ${r.batchNo}`.toLowerCase().includes(q)),
+      );
+      const inQty = all.filter((r) => r.qty > 0).reduce((n, r) => n + r.qty, 0);
+      const outQty = -all.filter((r) => r.qty < 0).reduce((n, r) => n + r.qty, 0);
+      const items = all.map((r) => ({ id: r.id, occurredAt: r.occurredAt, movementType: r.movementType, qtyChange: r.qty.toFixed(4), batchId: r.batchId, batchNo: r.batchNo, itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], sourceType: r.sourceType, sourceId: r.sourceType ? stockId(9000) : undefined, sourceNo: r.sourceNo }));
+      return HttpResponse.json({
+        from,
+        to,
+        types: MOVEMENT_TYPES,
+        ...pageOf(items, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])),
+        summary: { inQty: inQty.toFixed(4), outQty: outQty.toFixed(4), netQty: (inQty - outQty).toFixed(4), movementCount: all.length },
+      });
+    }),
+  ),
+];
+
 // stock reconciliation: the balance of PCM-B2 is 2 above its ledger and CET-77's is 3 below (seeded), the rest agree.
 type MockRun = { id: string; trigger: "MANUAL" | "SCHEDULED"; status: "CLEAN" | "DRIFT"; batchesChecked: number; driftCount: number; startedAt: string; finishedAt: string; requestedBy?: string; requestedByName?: string };
 const runAt = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
@@ -4423,6 +4510,7 @@ export const builtHandlers = [
   ...rackHandlers,
   ...lowStockHandlers,
   ...valuationHandlers,
+  ...movementHandlers,
   ...reconciliationHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,

@@ -61,6 +61,23 @@ export function useBatchStock(filter: BatchStockFilter, page: number) {
   });
 }
 
+// ---------------------------------------------------------------- stock movement history (INV-02 / RPT-04)
+
+export const LEDGER_PAGE_SIZE = 25;
+
+/** `from` / `to` are yyyy-MM-dd or left out (the API then picks its default period); `type` is one of the API's `types`. */
+export type LedgerDirection = "IN" | "OUT";
+export type LedgerFilter = { from?: string; to?: string; type?: string; direction?: LedgerDirection; q?: string };
+
+/** One page of the movement ledger for a period (newest first) with the whole-set summary and the allowed types. */
+export function useStockLedger(filter: LedgerFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.inventory.ledger(filter, page),
+    queryFn: () => api.get("/api/v1/stock/movements", { query: { ...filter, page, size: LEDGER_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
 
 // ---------------------------------------------------------------- expiry dashboard (INV-05)
 

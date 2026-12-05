@@ -40,7 +40,7 @@ class ExpiryDashboardServiceTest {
     private final UUID tenant = UUID.randomUUID();
 
     private ExpiryDashboardService service(List<Integer> windows) {
-        return new ExpiryDashboardService(store, stockStore, new InventoryLimitsProperties(windows, 100), permissions, CLOCK);
+        return new ExpiryDashboardService(store, stockStore, new InventoryLimitsProperties(windows, 100, 366, 30), permissions, CLOCK);
     }
 
     private void stubSummary(int windows) {

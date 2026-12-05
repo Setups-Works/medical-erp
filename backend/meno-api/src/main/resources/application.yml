@@ -61,6 +61,10 @@ meno:
     expiry-windows-days: ${MENO_INVENTORY_EXPIRY_WINDOWS_DAYS:30,60,90}
     # Most lines one stock adjustment may carry (builder's choice, to confirm).
     adjustment-max-lines: ${MENO_INVENTORY_ADJUSTMENT_MAX_LINES:100}
+    # Stock movement history (INV-02): longest period one request may cover, and the default period (days ending today).
+    # Builder's choice, to be confirmed by the BA.
+    movement-max-range-days: ${MENO_INVENTORY_MOVEMENT_MAX_RANGE_DAYS:366}
+    movement-default-days: ${MENO_INVENTORY_MOVEMENT_DEFAULT_DAYS:30}
     # Nightly ledger-vs-balance check (INV-12). Cron in the zone below; the job covers every active tenant.
     reconciliation:
       enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}

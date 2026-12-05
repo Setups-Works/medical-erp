@@ -142,3 +142,38 @@ export const valuationFilter = (today: string) =>
       .refine((v) => ISO_DATE.test(v), "Pick a date.")
       .refine((v) => !ISO_DATE.test(v) || v <= today, VALUATION_DATE_MESSAGE),
   });
+
+// ---------------------------------------------------------------- stock movement filter (INV-02 / RPT-04)
+
+/** The API's own words for a period the wrong way round (INVENTORY_DATE_RANGE_INVALID). */
+export const MOVEMENT_RANGE_MESSAGE = "The 'from' date must not be after the 'to' date.";
+export const MOVEMENT_FUTURE_MESSAGE = "Pick today or an earlier date.";
+export const MOVEMENT_DATE_MESSAGE = "Pick a date.";
+export const MOVEMENT_SEARCH_MESSAGE = "Type at least 2 letters to search.";
+
+/** A blank date means "let the server choose its default period"; a typed one must be a real yyyy-MM-dd day. */
+const movementDay = (today: string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => v === "" || ISO_DATE.test(v), MOVEMENT_DATE_MESSAGE)
+    .refine((v) => !ISO_DATE.test(v) || v <= today, MOVEMENT_FUTURE_MESSAGE);
+
+/**
+ * The stock movement filter: dates are blank or a day that is not after `today` (the business day, passed in so tests are
+ * exact), `from` may not be after `to`, and a search is blank or 2+ characters. The longest period is a server setting,
+ * so it is not repeated here: the API's INVENTORY_DATE_RANGE_INVALID message (it names the limit) is shown instead.
+ */
+export const movementFilter = (today: string) =>
+  z
+    .object({
+      from: movementDay(today),
+      to: movementDay(today),
+      q: z.string().trim().refine((v) => v === "" || v.length >= 2, MOVEMENT_SEARCH_MESSAGE),
+    })
+    .superRefine((v, ctx) => {
+      if (ISO_DATE.test(v.from) && ISO_DATE.test(v.to) && v.from > v.to) {
+        ctx.addIssue({ code: "custom", path: ["from"], message: MOVEMENT_RANGE_MESSAGE });
+      }
+    });
+export type MovementFilterValues = z.input<ReturnType<typeof movementFilter>>;
