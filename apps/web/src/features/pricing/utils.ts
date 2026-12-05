@@ -40,7 +40,12 @@ export function parseState(raw: string | null | undefined): SchemeState | undefi
 /** "10.000" -> "10", "0.500" -> "0.5": text work only, no arithmetic. */
 export function qtyText(qty: string | null | undefined): string {
   if (!qty) return "";
-  return qty.includes(".") ? qty.replace(/0+$/, "").replace(/\.$/, "") : qty;
+  if (!qty.includes(".")) return qty;
+  // A loop, not /0+$/: that regex backtracks badly on long runs of zeros (CodeQL js/polynomial-redos).
+  let end = qty.length;
+  while (end > 0 && qty[end - 1] === "0") end--;
+  if (end > 0 && qty[end - 1] === ".") end--;
+  return qty.slice(0, end);
 }
 
 /** "Buy 10, get 1 free". */
