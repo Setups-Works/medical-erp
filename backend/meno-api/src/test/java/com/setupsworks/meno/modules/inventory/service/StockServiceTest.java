@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
 import com.setupsworks.meno.modules.inventory.domain.ExpiryState;
 import com.setupsworks.meno.modules.inventory.domain.StockView;
 import com.setupsworks.meno.modules.inventory.repository.StockStore;
@@ -112,6 +113,56 @@ class StockServiceTest {
         assertThat(result.batches()).extracting(b -> b.daysToExpiry()).containsExactly(-2L, 90L, 91L);
         // landed cost wins over purchase rate; purchase rate is the fallback; no cost = no value
         assertThat(result.batches()).extracting(b -> b.value()).containsExactly("20.0000", "22.5000", null);
+    }
+
+    @Test
+    void batchListChecksPermissionSearchAndBranchBeforeReading() {
+        UUID branch = UUID.randomUUID();
+        when(store.branchExists(tenant, branch)).thenReturn(false);
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
+                () -> service.batchList("x", null, StockView.ALL, null, 0, 25)))
+                .isInstanceOfSatisfying(MenoException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVENTORY_SEARCH_TOO_SHORT"));
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
+                () -> service.batchList(null, branch, StockView.ALL, BatchStatus.ACTIVE, 0, 25)))
+                .isInstanceOfSatisfying(MenoException.class,
+                        e -> assertThat(e.code()).isEqualTo("INVENTORY_BRANCH_NOT_FOUND"));
+        verify(permissions, org.mockito.Mockito.times(2)).require("inventory.stock.view");
+        verify(store, never()).batchTotals(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void batchListMapsValueAndExpiryAndSkipsAPagePastTheEnd() {
+        LocalDate today = LocalDate.of(2026, 12, 4);
+        when(store.batchTotals(eq(tenant), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new StockStore.BatchTotals(new BigDecimal("20"), new BigDecimal("11"), 2));
+        when(store.batchPage(eq(tenant), any(), eq("para"), eq(StockView.IN_STOCK), eq(BatchStatus.ACTIVE), eq(today),
+                eq(today.plusDays(90)), eq(0), eq(25))).thenReturn(List.of(
+                        batchStock("A", today.minusDays(1), "10", "2", null),
+                        batchStock("B", today.plusDays(200), "1", null, null)));
+
+        var page = TenantContext.callAs(tenant, UUID.randomUUID(),
+                () -> service.batchList("  para ", null, StockView.IN_STOCK, BatchStatus.ACTIVE, 0, 25));
+
+        assertThat(page.items()).extracting(b -> b.expiryState()).containsExactly(ExpiryState.EXPIRED, ExpiryState.OK);
+        assertThat(page.items()).extracting(b -> b.value()).containsExactly("20.0000", null);
+        assertThat(page.items().get(0).qty()).isEqualTo("10.0000");
+        assertThat(page.items().get(0).itemName()).isEqualTo("Paracetamol");
+        assertThat(page.totals().batchCount()).isEqualTo(2);
+        assertThat(page.totals().totalValue()).isEqualTo("20.0000");
+
+        var past = TenantContext.callAs(tenant, UUID.randomUUID(),
+                () -> service.batchList(null, null, StockView.ALL, null, 3, 25));
+        assertThat(past.items()).isEmpty();
+        assertThat(past.totalPages()).isEqualTo(1);
+    }
+
+    private static StockStore.BatchStockRow batchStock(String no, LocalDate expiry, String qty, String landed,
+            String purchase) {
+        return new StockStore.BatchStockRow(UUID.randomUUID(), UUID.randomUUID(), "P1", "Paracetamol",
+                UUID.randomUUID(), "Main", no, null, expiry, new BigDecimal("12"), null,
+                purchase == null ? null : new BigDecimal(purchase), landed == null ? null : new BigDecimal(landed),
+                new BigDecimal(qty), "ACTIVE");
     }
 
     private static StockStore.BatchRow batch(String no, LocalDate expiry, String qty, String landed, String purchase) {

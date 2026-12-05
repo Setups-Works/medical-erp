@@ -19,6 +19,10 @@ scroll-in fade + 12px rise (400ms, 60ms stagger), accordion gallery that opens o
 
 `/` · `/features` · `/retail` · `/wholesale` · `/offline` · `/security` · `/pricing` · `/pilot` · `/about` ·
 `/contact` · `/faq` · `/privacy` · `/terms` (drafts, marked pending legal review) · 404 · `sitemap.xml`.
+Added: `/solutions` (roles) · `/gst` (GST + compliance, month-end stepper) · `/integrations` · `/demo` (POS, offline,
+dashboard, expiry heatmap, keyboard, time-saved calculator, all on sample data) · `/compare` (from
+`docs/product/research/COMPETITOR_AUDIT.md`; MENO is always "planned", ✓ = advertised, dash = not found) ·
+`/roadmap` · `/glossary`. Copy for these lives in `src/content/{compare,roadmap,roles,glossary}.ts`.
 
 ## Rules
 

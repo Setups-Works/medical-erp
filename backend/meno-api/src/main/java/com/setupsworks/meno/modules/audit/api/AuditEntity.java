@@ -28,12 +28,17 @@ public enum AuditEntity {
     NUMBER_SERIES("Number series"),
     TAX_RATE("Tax rate"),
     HSN_TAX("HSN rate"),
+    GST_RATE_CHANGE("GST rate change"),
     FILE("File"),
     IMPORT_JOB("Data import"),
     BULK_UPDATE_JOB("Bulk update"),
     SUPPLIER("Supplier"),
     CUSTOMER("Customer"),
     SUPPLIER_PRICE("Supplier price"),
+    GOODS_RECEIPT("Goods received note"),
+    PURCHASE_ORDER("Purchase order"),
+    FREE_QTY_SCHEME("Free-quantity scheme"),
+
     RACK("Rack"),
     STOCK_ADJUSTMENT("Stock adjustment");
 

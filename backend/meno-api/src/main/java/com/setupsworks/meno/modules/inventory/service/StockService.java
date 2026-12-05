@@ -8,11 +8,13 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
 import com.setupsworks.meno.modules.inventory.domain.ExpiryState;
 import com.setupsworks.meno.modules.inventory.domain.StockRules;
 import com.setupsworks.meno.modules.inventory.domain.StockView;
 import com.setupsworks.meno.modules.inventory.repository.StockStore;
 import com.setupsworks.meno.modules.inventory.repository.StockStore.BatchRow;
+import com.setupsworks.meno.modules.inventory.repository.StockStore.BatchStockRow;
 import com.setupsworks.meno.modules.inventory.repository.StockStore.ItemHeader;
 import com.setupsworks.meno.modules.inventory.repository.StockStore.StockRow;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -93,6 +95,24 @@ public class StockService {
             int totalPages) {
     }
 
+    /** One batch on the Batch stock list (/inventory/batches, INV-01): the batch, its medicine and its branch. */
+    public record BatchStockLine(UUID id, UUID itemId, String itemCode, String itemName, UUID branchId,
+            String branchName, String batchNo, LocalDate mfgDate, LocalDate expiryDate, String mrp, String ptr,
+            String purchaseRate, String landedCost, String qty, String value, String status, long daysToExpiry,
+            ExpiryState expiryState) {
+    }
+
+    /** Over the whole filtered set of batches, not just the page. */
+    public record BatchStockTotals(String totalValue, String totalQty, long batchCount) {
+    }
+
+    public record BatchStockPage(List<BatchStockLine> items, int page, int size, long totalItems, int totalPages,
+            BatchStockTotals totals) {
+    }
+
+    public record StockBranch(UUID id, String code, String name) {
+    }
+
     @Transactional(readOnly = true)
     public StockPage list(String q, UUID branchId, StockView view, int page, int size) {
         permissions.require(VIEW);
@@ -108,6 +128,37 @@ public class StockService {
                         .map(StockService::line).toList();
         return new StockPage(rows, page, size, totals.itemCount(), pages(totals.itemCount(), size),
                 new StockTotals(StockRules.text(totals.value()), StockRules.text(totals.qty()), totals.itemCount()));
+    }
+
+    /**
+     * Batch-wise stock (INV-01): one line per batch, earliest expiry first. {@code view} works per batch: ALL lists
+     * every batch (also with nothing on hand), IN_STOCK those with stock, NEAR_EXPIRY / EXPIRED those with stock in
+     * that expiry state. q searches medicine name, code and batch no.
+     */
+    @Transactional(readOnly = true)
+    public BatchStockPage batchList(String q, UUID branchId, StockView view, BatchStatus status, int page, int size) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        String search = search(q);
+        checkBranch(tenantId, branchId);
+        LocalDate today = StockRules.today(clock);
+        LocalDate nearLimit = StockRules.nearExpiryLimit(today, properties.nearExpiryDays());
+        StockStore.BatchTotals totals = store.batchTotals(tenantId, branchId, search, view, status, today, nearLimit);
+        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
+        List<BatchStockLine> rows = offset >= totals.batchCount() ? List.of()
+                : store.batchPage(tenantId, branchId, search, view, status, today, nearLimit, (int) offset, size)
+                        .stream().map(b -> batchLine(b, today)).toList();
+        return new BatchStockPage(rows, page, size, totals.batchCount(), pages(totals.batchCount(), size),
+                new BatchStockTotals(StockRules.text(totals.value()), StockRules.text(totals.qty()),
+                        totals.batchCount()));
+    }
+
+    /** The tenant's branches, so the stock screens can filter by branch (same permission as the stock itself). */
+    @Transactional(readOnly = true)
+    public List<StockBranch> branches() {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        return store.branches(tenantId).stream().map(b -> new StockBranch(b.id(), b.code(), b.name())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -177,6 +228,16 @@ public class StockService {
         return new StockBatch(b.id(), b.branchId(), b.branchName(), b.batchNo(), b.mfgDate(), b.expiryDate(),
                 StockRules.text(b.mrp()), optional(b.ptr()), optional(b.purchaseRate()), optional(b.landedCost()),
                 StockRules.text(b.qty()), value == null ? null : StockRules.text(value), b.status(),
+                StockRules.daysToExpiry(b.expiryDate(), today),
+                StockRules.expiryState(b.expiryDate(), today, properties.nearExpiryDays()));
+    }
+
+    private BatchStockLine batchLine(BatchStockRow b, LocalDate today) {
+        BigDecimal value = StockRules.batchValue(b.qty(), StockRules.unitCost(b.landedCost(), b.purchaseRate()));
+        return new BatchStockLine(b.id(), b.itemId(), b.itemCode(), b.itemName(), b.branchId(), b.branchName(),
+                b.batchNo(), b.mfgDate(), b.expiryDate(), StockRules.text(b.mrp()), optional(b.ptr()),
+                optional(b.purchaseRate()), optional(b.landedCost()), StockRules.text(b.qty()),
+                value == null ? null : StockRules.text(value), b.status(),
                 StockRules.daysToExpiry(b.expiryDate(), today),
                 StockRules.expiryState(b.expiryDate(), today, properties.nearExpiryDays()));
     }

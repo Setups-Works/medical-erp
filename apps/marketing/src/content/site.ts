@@ -20,11 +20,18 @@ export const productMenu = [
   { label: "Retail edition", href: "/retail/", d: "Fast, keyboard-first counter billing" },
   { label: "Wholesale edition", href: "/wholesale/", d: "Orders, schemes, credit and e-invoice" },
   { label: "Offline billing", href: "/offline/", d: "Keep billing when the internet drops" },
+  { label: "GST & compliance", href: "/gst/", d: "Prepare, validate and export, with H1 registers" },
+  { label: "Solutions by role", href: "/solutions/", d: "Owner, operator, inventory, accounts, distributor" },
+  { label: "Integrations", href: "/integrations/", d: "Scanners, printers, UPI, WhatsApp, Tally" },
   { label: "Security", href: "/security/", d: "How your money, stock and data stay safe" },
 ];
 
 /** "Resources" dropdown in the header (the reference's second menu). */
 export const resourcesMenu = [
+  { label: "Live demos", href: "/demo/", d: "Try billing, offline, dashboard and expiry in your browser" },
+  { label: "Compare", href: "/compare/", d: "MENO next to five other pharmacy products" },
+  { label: "Roadmap", href: "/roadmap/", d: "Phases from foundation to pilot to growth" },
+  { label: "Glossary", href: "/glossary/", d: "Pharmacy and GST terms in plain words" },
   { label: "FAQ", href: "/faq/", d: "Straight answers, including what isn't ready yet" },
   { label: "About MENO", href: "/about/", d: "Who builds it and what we believe" },
   { label: "Contact & demo", href: "/contact/", d: "Book a walkthrough or ask a question" },
@@ -228,6 +235,9 @@ export const footer = [
       { l: "Retail edition", href: "/retail/" },
       { l: "Wholesale edition", href: "/wholesale/" },
       { l: "Offline billing", href: "/offline/" },
+      { l: "GST & compliance", href: "/gst/" },
+      { l: "Solutions by role", href: "/solutions/" },
+      { l: "Integrations", href: "/integrations/" },
       { l: "Security", href: "/security/" },
     ],
   },
@@ -236,6 +246,8 @@ export const footer = [
     links: [
       { l: "About", href: "/about/" },
       { l: "Pilot program", href: "/pilot/" },
+      { l: "Roadmap", href: "/roadmap/" },
+      { l: "Compare", href: "/compare/" },
       { l: "Pricing", href: "/pricing/" },
       { l: "Contact", href: "/contact/" },
     ],
@@ -244,6 +256,8 @@ export const footer = [
     h: "SUPPORT",
     links: [
       { l: "Book a demo", href: "/contact/" },
+      { l: "Live demos", href: "/demo/" },
+      { l: "Glossary", href: "/glossary/" },
       { l: "FAQ", href: "/faq/" },
       { l: "Sign in", href: "/login" },
     ],

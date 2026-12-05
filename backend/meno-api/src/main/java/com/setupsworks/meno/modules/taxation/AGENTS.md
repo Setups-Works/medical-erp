@@ -6,7 +6,7 @@
 GST calculation, HSN rates, e-invoice/e-way bill via GSP, GSTR exports.
 
 ## Owns tables
-tax_rate, hsn_tax, einvoice_request, gstr_export
+tax_rate, hsn_tax, hsn_rate_change, hsn_rate_change_line (built); einvoice_request, gstr_export (planned)
 
 ## Public API (`taxation.api`)
 GstCalculator.calculate(TaxRequest), EInvoiceService
@@ -18,7 +18,7 @@ GstCalculator.calculate(TaxRequest), EInvoiceService
 audit::api (every write is recorded), tenancy::api (`CompanyDirectory`: the GST registrations list)
 
 ## Error codes
-TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: taxRateId` when an HSN rate names an unknown rate), TAX_HSN_RATE_NOT_FOUND (404), TAX_PERCENT_INVALID / TAX_HSN_INVALID / TAX_PERIOD_INVALID (400, with `field`; normally caught earlier as COMMON_VALIDATION_FAILED), TAX_RATE_DUPLICATE / TAX_RATE_OVERLAP / TAX_HSN_OVERLAP / TAX_RATE_PERIOD_MISMATCH (409), TAX_EINVOICE_FAILED (planned)
+TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: taxRateId` when an HSN rate names an unknown rate), TAX_HSN_RATE_NOT_FOUND (404), TAX_PERCENT_INVALID / TAX_HSN_INVALID / TAX_PERIOD_INVALID (400, with `field`; normally caught earlier as COMMON_VALIDATION_FAILED), TAX_RATE_DUPLICATE / TAX_RATE_OVERLAP / TAX_HSN_OVERLAP / TAX_RATE_PERIOD_MISMATCH (409); GST rate changes: TAX_CHANGE_HSN_DUPLICATE, TAX_CHANGE_HSN_COUNT, TAX_CHANGE_DATE_PAST (400, `field`), TAX_CHANGE_NOT_APPLICABLE (409, property `hsns`), TAX_CHANGE_NOT_FOUND (404); TAX_EINVOICE_FAILED (planned)
 
 ## Module rules
 1. Must pass contracts/test-vectors/gst.
@@ -64,11 +64,61 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
      inside the rate's own period (409 TAX_RATE_PERIOD_MISMATCH). The mapping's end date is not tied to the rate's end date.
   7. A rate's end date can't be set before the start of an HSN mapping that uses it (409 TAX_RATE_PERIOD_MISMATCH).
   8. Reading and writing both need `taxation.settings.manage`; another tenant's id is 404, never 403.
-- **Not built:** any seeded rate or HSN row (the accountant enters them); the rate-change roll-over for stock bought at the old
-  rate (GST-15); reverse charge (GST-12) and composition settings (GST-07), both P6 and marked VERIFY; an HSN master table / lookup;
+- **Not built:** any seeded rate or HSN row (the accountant enters them); reverse charge (GST-12) and composition settings (GST-07), both P6 and marked VERIFY; an HSN master table / lookup;
   enforcement of these rates anywhere (billing, purchase and the calculator don't read them yet: `GstCalculator` is still planned and
   takes rates as input); import of the rates from a notification; a "rate for this HSN on this date" lookup for other modules
   (add `taxation.api` when the first consumer needs it); an item's HSN is not validated against `hsn_tax` yet (VALIDATION §4 says it
   should be once rates exist).
+
+## Built: GST rate changes (P3, GST-15, Hub BE #1128, 05-12-2026)
+**R-50 ("rolling out a GST rate change") is "CA to confirm". The developer chose to build the mechanics now; questions
+for Prakalya are on Hub #1128.** Builder's rules, in `domain/RateChangeRules` and V202612051000:
+
+- `V202612051000__taxation_hsn_rate_change.sql`: `hsn_rate_change` + `hsn_rate_change_line` (shape in DATA_MODEL.md), RLS, frozen by
+  trigger (no update, no delete), CHECKs on counts, notes, rate shape and the old-rate triple.
+- `RateChangeController` → `/api/v1/gst/rate-changes`: `GET` (history, newest change date first, `hsn` = 2 to 8 digits found in a
+  line's HSN, paging), `GET /{id}` (the change with its lines and totals), `POST /preview` (saves nothing), `POST` (apply, 201).
+  Body `{ hsns[1..200], taxRateId, effectiveFrom, notes? }`. `RateChangeService` (permission `taxation.settings.manage`, audit
+  `GST_RATE_CHANGE` + `HSN_TAX` per row ended / added), `RateChangeStore` (JDBC; `pg_advisory_xact_lock` per tenant + HSN, taken in
+  sorted order).
+- Rules (mine, to confirm): the change date is today (Asia/Kolkata) or later; each HSN once; the new rate is one of the tenant's
+  own and valid on that date (409 TAX_RATE_PERIOD_MISMATCH). Per HSN: CHANGE (its row in force ends the day before), NEW (no row
+  that day), SAME (already this rate + cess), LATER_RATE (a row starts on or after the date, including on it). Only CHANGE and NEW
+  apply; anything else refuses the whole change (409 TAX_CHANGE_NOT_APPLICABLE, nothing saved). A replay therefore finds SAME /
+  LATER_RATE and is refused (no idempotency key needed: no money or stock moves).
+- Impact (a report, read-only SQL on catalog / inventory / purchase tables, like the stock pages read item names): active
+  medicines whose `item.hsn_code` begins with the HSN; batches with stock on hand, quantity and value at landed cost else purchase
+  rate; distinct DRAFT / ISSUED purchase orders with such a medicine. Preview totals count a medicine once across HSNs; a saved
+  change's totals add up its lines.
+- **Not built:** re-pricing drafts and open orders on the change date; MRP relabel prompts (the report counts batches in stock
+  "to check labels"); cancelling a change before its date (apply a later change instead); back-dated changes.
+
+## Invoice validation (/gst/validation, GST-11)
+
+- Read-only, so no table, migration or audit entry. `InvoiceValidationService` + `InvoiceValidationController`
+  (`/api/v1/gst/validation`), permission `taxation.settings.manage`; another tenant's invoice id is 404
+  `TAX_VALIDATION_INVOICE_NOT_FOUND`.
+  - `GET /invoices?from&to&status&branchId&outcome&page&size`: purchase invoices dated from..to (both required, at most 366 days,
+    at most 2000 invoices: `TAX_VALIDATION_RANGE_INVALID`, `TAX_VALIDATION_TOO_MANY`); `status` DRAFT / POSTED / REVERSED (none =
+    draft + posted, `TAX_VALIDATION_STATUS_INVALID`); `outcome` ERRORS / WARNINGS (warnings only) / CLEAN
+    (`TAX_VALIDATION_OUTCOME_INVALID`). Problems first, then newest; `summary` covers every invoice in the range.
+  - `GET /invoices/{id}`: one invoice's check plus each line with the rate the HSN masters give (`expectedRate`, `rateHsn`).
+  - `GET /masters`: active medicines without HSN (first 100 + count), HSN codes in use with no rate today, active parties whose
+    GSTIN fails the check character or disagrees with their state.
+  - Money is decimal text at 4 dp, percentages text at 2 dp.
+- Reads other modules only through their `api`: `purchase.api.PurchaseGstFacts`, `catalog.api.CatalogFacade.hsnInUse /
+  itemsWithoutHsn`, `party.api.PartyGstinFacts` (package-info allows them; none of them depends on taxation).
+- The checks are `domain/InvoiceGstCheck` (pure). Issue codes: SUPPLIER_GSTIN_INVALID, SUPPLIER_STATE_MISMATCH,
+  SUPPLIER_STATE_MISSING, UNREGISTERED_SUPPLIER_TAX (warning), NO_LINES (warning), WRONG_TAX_TYPE, CGST_SGST_SPLIT, HSN_MISSING,
+  HSN_NO_RATE, RATE_MISMATCH, TAX_AMOUNT, LINE_TOTAL, HEADER_TOTALS, ROUND_OFF_LIMIT, GRAND_TOTAL; masters: GSTIN_INVALID,
+  STATE_MISSING, STATE_MISMATCH.
+- Sources: VALIDATION_AND_BUSINESS_RULES.md §5 (GST row), CALCULATIONS.md §3 (tax per line at 2 dp, round-off within 0.50) and §4
+  (same state as the place of supply = CGST + SGST, else IGST). The place of supply is the branch's state; the supplier's state is
+  its GSTIN's first two digits, else the party's state. The rate applies on the supplier's invoice date.
+- Builder's choices, on Hub #1142 for Prakalya to confirm: 0.01 rupee tolerance on line tax, the CGST / SGST split and totals (the
+  odd-paisa rule is still VERIFY); an HSN is covered by a rate row for the same code or its first 6 or 4 digits, longest wins; an
+  unregistered supplier charging GST is a warning; grand total = taxable + taxes + cess + round-off. Not checked: the 4 / 6 digit HSN
+  turnover rule (open CA question), cess per line (lines have none), reverse charge and composition suppliers, sales invoices (no
+  sales module yet), e-invoice fields.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.

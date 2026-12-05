@@ -181,7 +181,7 @@ class StockAdjustmentController {
         return ResponseEntity.status(HttpStatus.OK).header(HttpHeaders.ETAG, Versions.etag(a.version())).body(a);
     }
 
-    /** Limits follow stock_adjustment (V202612032100); the line count limit is configuration, checked in the service. */
+    /** Limits follow stock_adjustment (V202612051200); the line count limit is configuration, checked in the service. */
     record NewAdjustmentRequest(
             @NotBlank @Pattern(regexp = REASON) String reasonCode,
             @NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String note,

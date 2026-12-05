@@ -62,7 +62,7 @@ public class StockAdjustmentService {
     public static final String CREATE = "inventory.adjustment.create";
     public static final String APPROVE = "inventory.adjustment.approve";
 
-    /** The document type of the number series (a code in the platform {@code document_type} list, V202612032100). */
+    /** The document type of the number series (a code in the platform {@code document_type} list, V202612051200). */
     static final String DOC_TYPE = "ADJ";
     static final String SOURCE_TYPE = "STOCK_ADJUSTMENT";
     static final String MOVEMENT_TYPE = "ADJUSTMENT";

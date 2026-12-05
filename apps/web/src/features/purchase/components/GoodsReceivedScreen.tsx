@@ -1,0 +1,130 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { isApiError } from "@meno/api-client";
+import type { GoodsReceiptDetail, GoodsReceiptSummary } from "@meno/api-client";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { GRN_DEFAULT_REASON_MAX } from "@meno/validation";
+import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { usePermissions } from "@/hooks/usePermissions";
+import { GRN_PAGE_SIZE, useGoodsReceipts, useGrnOptions } from "../grnQueries";
+import { GRN_NOT_BUILT, NEW_GRN_HREF, grnErrorMessage, grnStatus } from "../grnUtils";
+import { CancelGrnDialog, type GrnRef } from "./CancelGrnDialog";
+import { GrnDrawer } from "./GrnDrawer";
+import { GrnList } from "./GrnList";
+
+const ALL = "ALL";
+/** The statuses the API sends (GET /goods-receipts/options lists them for managers); a person who can only view uses the same two. */
+const FALLBACK_STATUSES = ["DRAFT", "CANCELLED"];
+
+/**
+ * Goods received (/purchase/grn, PUR-03): notes of every branch newest first, filtered by status, text (note number,
+ * challan number or supplier name, 2+ letters) and date, with server paging. A row opens a read-only drawer. People with
+ * purchase.grn.manage can record a note (its own page) and cancel a draft (reason). Needs purchase.grn.view; the API
+ * checks every call. "/" focuses search. A note is a record only: no stock is updated, and editing a saved note is not built.
+ */
+export function GoodsReceivedScreen() {
+  const router = useRouter();
+  const permissions = usePermissions();
+  const canView = permissions.has("purchase.grn.view");
+  const canManage = permissions.has("purchase.grn.manage");
+  const [status, setStatus] = useState(ALL);
+  const [search, setSearch] = useState("");
+  const q = searchTerm(useDebouncedValue(search));
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [page, setPage] = useState(0);
+  const filter = { status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined };
+  const notes = useGoodsReceipts(filter, page, canView || permissions.isPending);
+  const options = useGrnOptions(canManage);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<GrnRef | null>(null);
+  const denied = (!permissions.isPending && !permissions.isError && !canView) || (notes.isError && isApiError(notes.error) && notes.error.status === 403);
+
+  useEffect(() => setPage(0), [q, status, from, to]);
+
+  const statuses = options.data?.statuses?.length ? options.data.statuses : FALLBACK_STATUSES;
+  const statusOptions = [{ value: ALL, label: "All" }, ...statuses.map((s) => ({ value: s, label: grnStatus(s).label }))];
+  const rows = notes.data?.items ?? [];
+  const showBranch = new Set(rows.map((r) => r.branchId)).size > 1;
+  const filtered = Boolean(q || status !== ALL || from || to);
+  const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
+  const ref = (n: GoodsReceiptSummary | GoodsReceiptDetail): GrnRef => ({ id: n.id ?? "", docNo: n.docNo ?? "", version: n.version ?? 0 });
+
+  const header = {
+    eyebrow: "Purchase",
+    title: "Goods received",
+    description: "What your suppliers delivered, note by note: batch, expiry, MRP and quantities.",
+    actions: canManage ? (
+      <Button onClick={() => router.push(NEW_GRN_HREF)} data-testid="grn-new">
+        New goods received note
+      </Button>
+    ) : undefined,
+  };
+
+  if (denied) {
+    return (
+      <ListPage {...header} actions={undefined}>
+        <div data-testid="grn-denied">
+          <Callout tone="warning">You don&rsquo;t have permission to see goods received notes. Ask the business owner if you need it.</Callout>
+        </div>
+      </ListPage>
+    );
+  }
+
+  return (
+    <>
+      <ListPage
+        {...header}
+        toolbar={
+          <>
+            <SearchInput value={search} onChange={setSearch} placeholder="Search note, challan number or supplier" label="Search goods received notes" data-testid="grn-search" />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+          </>
+        }
+        hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
+        footer={<Pagination page={page} size={GRN_PAGE_SIZE} totalItems={notes.data?.totalItems ?? 0} totalPages={notes.data?.totalPages ?? 0} onPageChange={setPage} busy={notes.isFetching} noun="notes" />}
+      >
+        <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }} data-testid="grn-dates">
+          <Field label="Received from" optional>
+            <DatePicker value={from} onChange={setFrom} max={to || undefined} placeholder="Any date" />
+          </Field>
+          <Field label="Received to" optional>
+            <DatePicker value={to} onChange={setTo} min={from || undefined} placeholder="Any date" />
+          </Field>
+        </FilterBar>
+        {notes.isError ? (
+          <Callout
+            tone="critical"
+            action={
+              <Button variant="outline" size="sm" onClick={() => void notes.refetch()}>
+                Try again
+              </Button>
+            }
+          >
+            {grnErrorMessage(notes.error, "Couldn't load the goods received notes.")}
+          </Callout>
+        ) : (
+          <GrnList rows={rows} loading={notes.isPending} filtered={filtered} showBranch={showBranch} canManage={canManage} onOpen={(r) => setOpenId(r.id ?? null)} onCancel={(r) => setCancelling(ref(r))} />
+        )}
+        <p className="text-[12.5px] text-ink-3" data-testid="grn-not-built">
+          {GRN_NOT_BUILT} Editing a saved note is not built either.
+        </p>
+      </ListPage>
+
+      <GrnDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} onCancel={(n) => setCancelling(ref(n))} />
+      <CancelGrnDialog
+        note={cancelling}
+        reasonMax={options.data?.reasonMaxLength ?? GRN_DEFAULT_REASON_MAX}
+        onClose={() => setCancelling(null)}
+        onDone={(docNo) => {
+          setCancelling(null);
+          toast.success(`Goods received note ${docNo} cancelled.`);
+        }}
+      />
+    </>
+  );
+}

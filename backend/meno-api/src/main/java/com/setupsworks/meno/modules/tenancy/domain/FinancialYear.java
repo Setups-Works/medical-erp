@@ -51,6 +51,10 @@ public class FinancialYear extends TenantAudited {
         booksStartDate = booksStart;
     }
 
+    public UUID getId() {
+        return id;
+    }
+
     public LocalDate getStartDate() {
         return startDate;
     }

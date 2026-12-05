@@ -64,7 +64,7 @@ class StockAdjustmentIntegrationTest {
 
     private static final String URL = "/api/v1/stock-adjustments";
     private static final String REASONS = "/api/v1/stock-adjustment-reasons";
-    private static final String PICKER = "/api/v1/stock/batches";
+    private static final String PICKER = "/api/v1/stock/batches/pick";
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Kolkata"));
 
     @Autowired

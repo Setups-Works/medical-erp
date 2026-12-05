@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HsnRateEndDateRequest, NewHsnRateRequest, NewTaxRateRequest, TaxRateEndDateRequest } from "@meno/api-client";
+import type { HsnRateEndDateRequest, NewHsnRateRequest, NewTaxRateRequest, RateChangeRequest, TaxRateEndDateRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -67,4 +67,65 @@ export function useEndHsnRate() {
     mutationFn: ({ id, body, version }: { id: string; body: HsnRateEndDateRequest; version: number }) => api.put("/api/v1/hsn-rates/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
   });
+}
+
+// ---------------------------------------------------------------- GST rate changes (GST-15)
+
+export const RATE_CHANGE_PAGE_SIZE = 25;
+export type RateChangeFilter = { hsn?: string };
+
+export function useRateChanges(filter: RateChangeFilter, page: number) {
+  return useQuery({
+    queryKey: keys.gst.rateChangeList(filter, page),
+    queryFn: () => api.get("/api/v1/gst/rate-changes", { query: { ...filter, page, size: RATE_CHANGE_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One saved change with its report; nothing is fetched until a row is opened. */
+export const useRateChange = (id: string | null) =>
+  useQuery({ queryKey: keys.gst.rateChange(id ?? ""), queryFn: () => api.get("/api/v1/gst/rate-changes/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id) });
+
+/** The preview saves nothing, so it is a mutation the drawer calls on demand rather than a cached query. */
+export const usePreviewRateChange = () => useMutation({ mutationFn: (body: RateChangeRequest) => api.post("/api/v1/gst/rate-changes/preview", { body }) });
+
+/** Applying adds and ends HSN rates, so the GST settings lists are refetched too. */
+export function useApplyRateChange() {
+  const qc = useQueryClient();
+  const done = useGstInvalidation();
+  return useMutation({
+    mutationFn: (body: RateChangeRequest) => api.post("/api/v1/gst/rate-changes", { body }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: keys.gst.rateChanges }), done()]),
+  });
+}
+
+// ---------------------------------------------------------------- invoice validation (/gst/validation, GST-11)
+
+export const VALIDATION_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; status / outcome undefined = drafts and posted / every outcome. */
+export type ValidationFilter = { from: string; to: string; status?: "DRAFT" | "POSTED" | "REVERSED"; outcome?: "ERRORS" | "WARNINGS" | "CLEAN" };
+
+/** One page of checked purchase invoices, problems first, with the summary of the whole range. */
+export function useInvoiceChecks(filter: ValidationFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.gstValidation.invoices(filter, page),
+    queryFn: () => api.get("/api/v1/gst/validation/invoices", { query: { ...filter, page, size: VALIDATION_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One invoice's check with its lines and the rate the HSN masters give each. */
+export function useInvoiceCheck(id: string | null) {
+  return useQuery({
+    queryKey: keys.gstValidation.invoice(id ?? ""),
+    queryFn: () => api.get("/api/v1/gst/validation/invoices/{id}", { params: { id: id ?? "" } }),
+    enabled: Boolean(id),
+  });
+}
+
+/** Medicines without HSN, HSN codes without a rate today and parties whose GSTIN is wrong. */
+export function useMastersCheck(enabled: boolean) {
+  return useQuery({ queryKey: keys.gstValidation.masters, queryFn: () => api.get("/api/v1/gst/validation/masters"), enabled });
 }

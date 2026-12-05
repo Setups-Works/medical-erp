@@ -14,7 +14,7 @@ const config: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   reactStrictMode: true,
-  transpilePackages: ["@meno/ui", "@meno/validation", "@meno/api-client"],
+  transpilePackages: ["@meno/ui", "@meno/validation", "@meno/api-client", "@meno/billing-engine"],
   ...(isBuild ? {} : { rewrites: async () => [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }] }),
 };
 

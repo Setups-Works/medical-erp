@@ -1,6 +1,6 @@
-import { isApiError, type GstRegistration, type HsnRateEndDateRequest, type NewHsnRateRequest, type NewTaxRateRequest, type TaxRate, type TaxRateEndDateRequest } from "@meno/api-client";
+import { isApiError, type GstRegistration, type RateChangeLine, type RateChangeRequest, type HsnRateEndDateRequest, type NewHsnRateRequest, type NewTaxRateRequest, type TaxRate, type TaxRateEndDateRequest } from "@meno/api-client";
 import { formatDate, type Tint } from "@meno/ui";
-import type { EndDateForm, HsnRateForm, HsnRateValues, TaxRateForm, TaxRateValues } from "@meno/validation";
+import type { EndDateForm, HsnRateForm, HsnRateValues, RateChangeForm, RateChangeValues, TaxRateForm, TaxRateValues } from "@meno/validation";
 
 /** The "All" choice of a filter (Radix Select can't hold an empty value). */
 export const ANY = "ANY";
@@ -100,3 +100,39 @@ export function problemField<T extends string>(error: unknown, fields: readonly 
   const f = error.problem.field;
   return typeof f === "string" && (fields as readonly string[]).includes(f) ? (f as T) : null;
 }
+
+// ---------------------------------------------------------------- GST rate changes (GST-15)
+
+export type RateChangeStatus = NonNullable<RateChangeLine["status"]>;
+
+/** Words for what a change does to one HSN (never colour alone). Only "Will change" and "New rate" can be applied. */
+const CHANGE_STATUS: Record<RateChangeStatus, { label: string; tint: Tint; hint: string }> = {
+  CHANGE: { label: "Will change", tint: "blue", hint: "Its current rate ends the day before." },
+  NEW: { label: "New rate", tint: "green", hint: "It has no rate on that day yet." },
+  SAME: { label: "Already this rate", tint: "slate", hint: "Remove it: nothing would change." },
+  LATER_RATE: { label: "Has a later rate", tint: "amber", hint: "A rate already starts on or after this date. End or remove it first." },
+};
+
+export function changeStatusBadge(status: string | undefined): { label: string; tint: Tint; hint: string } {
+  return CHANGE_STATUS[status as RateChangeStatus] ?? { label: "Unknown", tint: "slate", hint: "" };
+}
+
+export const canApply = (status: string | undefined): boolean => status === "CHANGE" || status === "NEW";
+
+/** The HSNs of a preview that can't take the change (to remove them from the list in one go). */
+export const refusedHsns = (lines: readonly RateChangeLine[] | undefined): string[] => (lines ?? []).filter((l) => !canApply(l.status)).map((l) => l.hsn ?? "");
+
+/** "5.00% → 18.00%", "No rate → 18.00%"; cess shown only when there is one. */
+export function rateMoveText(oldRate: string | undefined, oldCess: string | undefined, rate: string | undefined, cess: string | undefined): string {
+  const named = (r: string | undefined, c: string | undefined) => (r === undefined ? "No rate" : `${percentText(r)}${c && c !== "0.00" ? ` + ${percentText(c)} cess` : ""}`);
+  return `${named(oldRate, oldCess)} → ${named(rate, cess)}`;
+}
+
+export const emptyRateChangeForm = (today: string): RateChangeForm => ({ hsnText: "", taxRateId: "", effectiveFrom: today, notes: "" });
+
+export function formToRateChangeRequest(v: RateChangeValues): RateChangeRequest {
+  return { hsns: v.hsns, taxRateId: v.taxRateId, effectiveFrom: v.effectiveFrom, ...(v.notes ? { notes: v.notes } : {}) };
+}
+
+/** "3 HSN codes", "1 HSN code". */
+export const hsnCountText = (n: number | undefined): string => `${n ?? 0} HSN ${(n ?? 0) === 1 ? "code" : "codes"}`;
