@@ -37,7 +37,10 @@ public enum AuditEntity {
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
-    FREE_QTY_SCHEME("Free-quantity scheme");
+    FREE_QTY_SCHEME("Free-quantity scheme"),
+
+    RACK("Rack"),
+    STOCK_ADJUSTMENT("Stock adjustment");
 
     private final String label;
 

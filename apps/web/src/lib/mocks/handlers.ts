@@ -1678,6 +1678,347 @@ const inventoryDashboardHandlers = [
     }),
   ),
 ];
+// ---- expiry dashboard (INV-05), stock adjustments (INV-07) and racks (CAT-07): synthetic, over the stock above. Branches:
+// batches sit in "Main shop" except the vitamin batch, which sits in "Anna Nagar shop" (to test the one-branch rule).
+// E2E / dev switches, sessionStorage: "meno.mock.expiry" = "soon" (adds batches expiring within 30 days to the expiry list) / "many" (60 batches
+// in the 30-day window, to test paging) / "error"; "meno.mock.adjustments" (comma separated) = "other" (new adjustments are written by someone else,
+// so the signed-in person can approve them) / "no-series" / "fy-closed" / "conflict" (approve, reject and cancel answer a version conflict) /
+// "stale-stock" (approve answers INVENTORY_NEGATIVE_NOT_ALLOWED) / "error"; "meno.mock.racks" = "error".
+const MOCK_BRANCH_MAIN = "00000000-0000-4000-8000-00000000bb01";
+const MOCK_BRANCH_ANNA = "00000000-0000-4000-8000-00000000bb02";
+const MOCK_BRANCH_NAMES: Record<string, string> = { [MOCK_BRANCH_MAIN]: "Main shop", [MOCK_BRANCH_ANNA]: "Anna Nagar shop" };
+const batchBranch = (batchId: string) => (batchId === stockId(501) ? MOCK_BRANCH_ANNA : MOCK_BRANCH_MAIN);
+const mockSwitch = (key: string, name: string): boolean => {
+  try {
+    return (sessionStorage.getItem(key) ?? "").split(",").includes(name);
+  } catch {
+    return false;
+  }
+};
+const EXPIRY_WINDOWS = [30, 60, 90];
+type ExpiryRow = { batchId: string; itemId: string; itemCode: string; itemName: string; batchNo: string; branchId: string; branchName: string; expiryDate: string; daysToExpiry: number; qty: string; mrp: string; landedCost?: string; value?: string; status: string };
+const expiryRows = (): ExpiryRow[] => {
+  const base = stockItems().flatMap((i) => i.batches.filter((b) => b.qty > 0).map((b) => ({ i, b })));
+  const extra: { i: MockStockItem; b: MockBatch }[] = [];
+  const mode = (() => {
+    try {
+      return sessionStorage.getItem("meno.mock.expiry");
+    } catch {
+      return null;
+    }
+  })();
+  if (mode === "soon") {
+    extra.push({ i: MOCK_STOCK_ITEMS[1]!, b: { id: stockId(202), batchNo: "AMX-02", expiryInDays: 12, qty: 24, mrp: 8 } });
+    extra.push({ i: MOCK_STOCK_ITEMS[3]!, b: { id: stockId(402), batchNo: "CSY-13", expiryInDays: 0, qty: 6, landedCost: 40, mrp: 65 } });
+  }
+  if (mode === "many") for (let n = 0; n < 60; n++) extra.push({ i: { id: stockId(2000 + n), code: `MED-${200 + n}`, name: `Expiring Sample ${String(n + 1).padStart(2, "0")}`, batches: [] }, b: { id: stockId(6000 + n), batchNo: `EXP-${n + 1}`, expiryInDays: 20, qty: 5, landedCost: 2, mrp: 3 } });
+  return [...base, ...extra].map(({ i, b }) => ({
+    batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, batchNo: b.batchNo, branchId: batchBranch(b.id), branchName: MOCK_BRANCH_NAMES[batchBranch(b.id)]!,
+    expiryDate: stockDay(b.expiryInDays), daysToExpiry: b.expiryInDays, qty: b.qty.toFixed(4), mrp: money(b.mrp),
+    landedCost: b.landedCost === undefined ? undefined : money(b.landedCost), value: b.landedCost === undefined ? undefined : money(b.landedCost * b.qty), status: b.status ?? "ACTIVE",
+  }));
+};
+const inWindow = (r: ExpiryRow, w: string) => (w === "EXPIRED" ? r.daysToExpiry < 0 : r.daysToExpiry >= 0 && r.daysToExpiry <= Number(w));
+const EXPIRY_ACTIONS = [
+  { key: "RETURN_TO_SUPPLIER", available: false, reason: "Needs purchase returns (not built yet)." },
+  { key: "DISCOUNT", available: false, reason: "Needs pricing and billing (not built yet)." },
+  { key: "TRANSFER", available: false, reason: "Needs stock transfers (not built yet)." },
+];
+const expiryHandlers = [
+  http.get(
+    `${API}/stock/expiry`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      try {
+        if (sessionStorage.getItem("meno.mock.expiry") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const p = new URL(request.url).searchParams;
+      const window = p.get("window") ?? String(EXPIRY_WINDOWS[0]);
+      if (window !== "EXPIRED" && !EXPIRY_WINDOWS.map(String).includes(window)) return problem(400, "INVENTORY_EXPIRY_WINDOW_INVALID", "Choose one of the expiry windows.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const branchId = p.get("branchId");
+      const rows = expiryRows().filter((r) => (!q || `${r.itemName} ${r.itemCode} ${r.batchNo}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId));
+      const summary = [...EXPIRY_WINDOWS.map(String), "EXPIRED"].map((w) => {
+        const hit = rows.filter((r) => inWindow(r, w));
+        const costed = hit.filter((r) => r.value !== undefined);
+        return { window: w, batchCount: hit.length, qty: hit.reduce((n, r) => n + Number(r.qty), 0).toFixed(4), value: costed.length ? money(costed.reduce((n, r) => n + Number(r.value), 0)) : undefined };
+      });
+      const shown = rows.filter((r) => inWindow(r, window)).sort((a, b) => a.daysToExpiry - b.daysToExpiry || a.itemName.localeCompare(b.itemName));
+      return HttpResponse.json({ window, windows: EXPIRY_WINDOWS, ...pageOf(shown, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), summary, actions: EXPIRY_ACTIONS });
+    }),
+  ),
+];
+
+// ---- stock adjustments
+const ADJ_REASONS = [
+  { code: "DAMAGE", label: "Damaged", direction: "DECREASE", sortOrder: 1 },
+  { code: "THEFT", label: "Theft or loss", direction: "DECREASE", sortOrder: 2 },
+  { code: "SAMPLE", label: "Sample given", direction: "DECREASE", sortOrder: 3 },
+  { code: "FOUND", label: "Stock found", direction: "INCREASE", sortOrder: 4 },
+  { code: "CORRECTION", label: "Count correction", direction: "ANY", sortOrder: 5 },
+];
+const ADJ_OTHER = { id: "00000000-0000-7000-8000-0000000000ef", name: "Priya Pharmacist" };
+type MockAdjLine = { lineNo: number; batchId: string; qtyChange: string; qtyBefore?: string; qtyAfter?: string };
+type MockAdjustment = { id: string; docNo: string; branchId: string; status: "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "CANCELLED"; reasonCode: string; note: string; createdBy: string; createdByName: string; createdAt: string; decidedBy?: string; decidedByName?: string; decidedAt?: string; decisionNote?: string; lines: MockAdjLine[]; version: number; tenantId?: string };
+const adjAt = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
+const adjId = (n: number) => `00000000-0000-4000-8000-0000000a${String(n).padStart(4, "0")}`;
+const mockAdjustments: MockAdjustment[] = [
+  { id: adjId(4), docNo: "ADJ/26-27/000004", branchId: MOCK_BRANCH_MAIN, status: "PENDING_APPROVAL", reasonCode: "DAMAGE", note: "Strip soaked in the storeroom leak", createdBy: ADJ_OTHER.id, createdByName: ADJ_OTHER.name, createdAt: adjAt(2), lines: [{ lineNo: 1, batchId: stockId(102), qtyChange: "-5.0000" }, { lineNo: 2, batchId: stockId(103), qtyChange: "-15.0000" }], version: 0 },
+  { id: adjId(3), docNo: "ADJ/26-27/000003", branchId: MOCK_BRANCH_MAIN, status: "APPROVED", reasonCode: "CORRECTION", note: "Shelf count was two strips short", createdBy: ADJ_OTHER.id, createdByName: ADJ_OTHER.name, createdAt: adjAt(30), decidedBy: "owner", decidedByName: "Test Owner", decidedAt: adjAt(28), decisionNote: "Checked on the shelf", lines: [{ lineNo: 1, batchId: stockId(301), qtyChange: "-2.0000", qtyBefore: "32.0000", qtyAfter: "30.0000" }], version: 1 },
+  { id: adjId(2), docNo: "ADJ/26-27/000002", branchId: MOCK_BRANCH_MAIN, status: "REJECTED", reasonCode: "THEFT", note: "Missing bottle, not found on the CCTV", createdBy: ADJ_OTHER.id, createdByName: ADJ_OTHER.name, createdAt: adjAt(60), decidedBy: "owner", decidedByName: "Test Owner", decidedAt: adjAt(55), decisionNote: "Count again before writing it off", lines: [{ lineNo: 1, batchId: stockId(401), qtyChange: "-1.0000" }], version: 1 },
+  { id: adjId(1), docNo: "ADJ/26-27/000001", branchId: MOCK_BRANCH_MAIN, status: "CANCELLED", reasonCode: "SAMPLE", note: "Sample for a doctor visit", createdBy: ADJ_OTHER.id, createdByName: ADJ_OTHER.name, createdAt: adjAt(90), decidedBy: ADJ_OTHER.id, decidedByName: ADJ_OTHER.name, decidedAt: adjAt(89), lines: [{ lineNo: 1, batchId: stockId(101), qtyChange: "-3.0000" }], version: 1 },
+];
+const adjIdem: Record<string, { hash: string; id: string }> = {};
+const adjBatch = (id: string) => {
+  for (const i of MOCK_STOCK_ITEMS) {
+    const b = i.batches.find((x) => x.id === id);
+    if (b) return { i, b };
+  }
+  return null;
+};
+const adjDocNo = () => `ADJ/26-27/${String(mockAdjustments.length + 1).padStart(6, "0")}`;
+const adjSummary = (a: MockAdjustment) => ({
+  id: a.id, docNo: a.docNo, branchId: a.branchId, branchName: MOCK_BRANCH_NAMES[a.branchId], status: a.status, reasonCode: a.reasonCode, reasonLabel: ADJ_REASONS.find((r) => r.code === a.reasonCode)?.label ?? a.reasonCode,
+  note: a.note, createdBy: a.createdBy, createdByName: a.createdByName, createdAt: a.createdAt, decidedAt: a.decidedAt, lineCount: a.lines.length, updatedAt: a.decidedAt ?? a.createdAt, version: a.version,
+});
+const adjView = (a: MockAdjustment) => ({
+  ...adjSummary(a), decidedBy: a.decidedBy, decidedByName: a.decidedByName, decisionNote: a.decisionNote,
+  lines: a.lines.map((l) => {
+    const f = adjBatch(l.batchId)!;
+    return { id: `${a.id}-${l.lineNo}`, lineNo: l.lineNo, batchId: l.batchId, itemId: f.i.id, itemCode: f.i.code, itemName: f.i.name, batchNo: f.b.batchNo, expiryDate: stockDay(f.b.expiryInDays), mrp: money(f.b.mrp), qtyChange: l.qtyChange, qtyBefore: l.qtyBefore, qtyAfter: l.qtyAfter };
+  }),
+});
+const adjField = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: [{ field, message }] });
+const canAdj = (u: MockUser, what: "view" | "create" | "approve") => permissionsOf(u).includes(`inventory.adjustment.${what}`);
+const adjNote = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+const ADJ_QTY = /^-?[0-9]{1,14}(\.[0-9]{1,4})?$/;
+const adjHeaders = (a: MockAdjustment) => ({ ETag: `"${a.version}"` });
+
+/** Common checks of a decision: found, If-Match present and current, still waiting. */
+function adjDecisionGuard(a: MockAdjustment | undefined, request: Request): Response | null {
+  if (!a) return problem(404, "INVENTORY_ADJUSTMENT_NOT_FOUND", "This stock adjustment doesn't exist.");
+  if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+  if (mockSwitch("meno.mock.adjustments", "conflict") || ifMatchOf(request) !== a.version) return conflict();
+  if (a.status !== "PENDING_APPROVAL") return problem(409, "INVENTORY_ADJUSTMENT_NOT_PENDING", "This adjustment was already decided or cancelled.");
+  return null;
+}
+const adjustmentHandlers = [
+  http.get(`${API}/stock-adjustment-reasons`, withAuth(({ user }) => (canAdj(user, "view") || canAdj(user, "create") ? HttpResponse.json({ items: ADJ_REASONS, page: 0, size: ADJ_REASONS.length, totalItems: ADJ_REASONS.length, totalPages: 1 }) : denied()))),
+  http.get(
+    `${API}/stock/batches/pick`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view") && !canAdj(user, "create")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const branchId = p.get("branchId");
+      const all = stockItems()
+        .flatMap((i) => i.batches.map((b) => ({ i, b })))
+        .filter(({ i, b }) => (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q)) && (!branchId || batchBranch(b.id) === branchId))
+        .sort((x, y) => x.i.name.localeCompare(y.i.name) || x.b.expiryInDays - y.b.expiryInDays)
+        .map(({ i, b }) => ({
+          batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, batchNo: b.batchNo, branchId: batchBranch(b.id), branchName: MOCK_BRANCH_NAMES[batchBranch(b.id)], expiryDate: stockDay(b.expiryInDays),
+          daysToExpiry: b.expiryInDays, expiryState: expiryStateOf(b.expiryInDays), mrp: money(b.mrp), qty: b.qty.toFixed(4), status: b.status ?? "ACTIVE",
+        }));
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "10"]])));
+    }),
+  ),
+  http.get(
+    `${API}/stock-adjustments`,
+    withAuth(({ user, request }) => {
+      if (!canAdj(user, "view")) return denied();
+      if (mockSwitch("meno.mock.adjustments", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      const all = mockAdjustments
+        .filter((a) => (!status || a.status === status) && (!q || `${a.docNo} ${a.note}`.toLowerCase().includes(q)))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(adjSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/stock-adjustments/:id`,
+    withAuth(({ user, params }) => {
+      if (!canAdj(user, "view")) return denied();
+      const a = mockAdjustments.find((x) => x.id === params.id);
+      return a ? HttpResponse.json(adjView(a), { headers: adjHeaders(a) }) : problem(404, "INVENTORY_ADJUSTMENT_NOT_FOUND", "This stock adjustment doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/stock-adjustments`,
+    withAuth(async ({ user, request }) => {
+      if (!canAdj(user, "create")) return denied();
+      const b = await body(request);
+      const key = request.headers.get("Idempotency-Key") ?? "";
+      const hash = JSON.stringify([b.reasonCode, adjNote(b.note), b.lines]);
+      const seen = adjIdem[key];
+      if (seen) {
+        if (seen.hash !== hash) return problem(409, "INVENTORY_IDEMPOTENCY_KEY_REUSED", "This request was already sent with different details.");
+        const first = mockAdjustments.find((x) => x.id === seen.id)!;
+        return HttpResponse.json(adjView(first), { status: 201, headers: { ...adjHeaders(first), "Idempotent-Replayed": "true" } });
+      }
+      const note = adjNote(b.note);
+      if (note.length < 3 || note.length > 200) return adjField("note", "Give a note of 3 to 200 characters.");
+      const reason = ADJ_REASONS.find((r) => r.code === b.reasonCode);
+      if (!reason) return problem(422, "INVENTORY_ADJUSTMENT_REASON_UNKNOWN", "This reason isn't one of the stock adjustment reasons.");
+      const lines = Array.isArray(b.lines) ? (b.lines as { batchId?: string; qtyChange?: string }[]) : [];
+      if (lines.length < 1 || lines.length > 100) return adjField("lines", "Add 1 to 100 lines.");
+      for (const [i, l] of lines.entries()) if (typeof l.qtyChange !== "string" || !ADJ_QTY.test(l.qtyChange)) return adjField(`lines[${i}].qtyChange`, "Use a number with up to 4 decimals, like -3 or 12.5.");
+      const found = lines.map((l) => ({ l, f: adjBatch(String(l.batchId)) }));
+      const missing = found.find((x) => !x.f);
+      if (missing) return problem(404, "INVENTORY_BATCH_NOT_FOUND", "This batch doesn't exist.");
+      if (new Set(lines.map((l) => l.batchId)).size !== lines.length) return problem(422, "INVENTORY_ADJUSTMENT_DUPLICATE_BATCH", "Each batch can appear once on an adjustment.");
+      const branches = new Set(found.map((x) => batchBranch(x.f!.b.id)));
+      if (branches.size > 1) return problem(422, "INVENTORY_ADJUSTMENT_MIXED_BRANCHES", "All batches of one adjustment must be in the same branch.");
+      for (const { l, f } of found) {
+        const change = Number(l.qtyChange);
+        if (change === 0) return adjField("lines[0].qtyChange", "Enter a change other than zero.");
+        if (reason.direction === "DECREASE" && change > 0) return problem(422, "INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH", `The reason "${reason.label}" takes stock out, so use a negative number.`);
+        if (reason.direction === "INCREASE" && change < 0) return problem(422, "INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH", `The reason "${reason.label}" adds stock, so use a positive number.`);
+        if (change > 0 && (f!.b.status && f!.b.status !== "ACTIVE" || f!.b.expiryInDays < 0)) return problem(422, "INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED", `Stock can't be added to batch ${f!.b.batchNo}: it has expired or is not active.`);
+        if (change < 0 && -change > f!.b.qty) return problem(409, "INVENTORY_NEGATIVE_NOT_ALLOWED", `Batch ${f!.b.batchNo} has only ${f!.b.qty} on hand, so ${-change} can't be taken out.`);
+      }
+      if (mockSwitch("meno.mock.adjustments", "no-series")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "No number series.");
+      if (mockSwitch("meno.mock.adjustments", "fy-closed")) return problem(409, "INVENTORY_FINANCIAL_YEAR_NOT_OPEN", "No financial year is open.");
+      const other = mockSwitch("meno.mock.adjustments", "other");
+      const doc: MockAdjustment = {
+        id: newId(), docNo: adjDocNo(), branchId: [...branches][0]!, status: "PENDING_APPROVAL", reasonCode: reason.code, note,
+        createdBy: other ? ADJ_OTHER.id : user.id, createdByName: other ? ADJ_OTHER.name : user.fullName, createdAt: new Date().toISOString(),
+        lines: lines.map((l, i) => ({ lineNo: i + 1, batchId: String(l.batchId), qtyChange: Number(l.qtyChange).toFixed(4) })), version: 0,
+      };
+      mockAdjustments.unshift(doc);
+      adjIdem[key] = { hash, id: doc.id };
+      return HttpResponse.json(adjView(doc), { status: 201, headers: adjHeaders(doc) });
+    }),
+  ),
+  http.post(
+    `${API}/stock-adjustments/:id/approve`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canAdj(user, "approve")) return denied();
+      const a = mockAdjustments.find((x) => x.id === params.id);
+      const guard = adjDecisionGuard(a, request);
+      if (guard) return guard;
+      if (a!.createdBy === user.id) return problem(403, "INVENTORY_ADJUSTMENT_SELF_APPROVAL", "You wrote this adjustment, so someone else has to approve it.");
+      const note = adjNote((await request.json().catch(() => ({}))).decisionNote);
+      if (note && (note.length < 3 || note.length > 200)) return adjField("decisionNote", "Give a note of 3 to 200 characters.");
+      const targets = a!.lines.map((l) => ({ l, f: adjBatch(l.batchId)! }));
+      const short = targets.find(({ l, f }) => Number(l.qtyChange) < 0 && (mockSwitch("meno.mock.adjustments", "stale-stock") || -Number(l.qtyChange) > f.b.qty));
+      if (short) return problem(409, "INVENTORY_NEGATIVE_NOT_ALLOWED", `Batch ${short.f.b.batchNo} no longer has enough stock: ${short.f.b.qty} on hand now.`);
+      for (const { l, f } of targets) {
+        l.qtyBefore = f.b.qty.toFixed(4);
+        f.b.qty += Number(l.qtyChange);
+        l.qtyAfter = f.b.qty.toFixed(4);
+      }
+      Object.assign(a!, { status: "APPROVED", decidedBy: user.id, decidedByName: user.fullName, decidedAt: new Date().toISOString(), decisionNote: note || undefined, version: a!.version + 1 });
+      return HttpResponse.json(adjView(a!), { headers: adjHeaders(a!) });
+    }),
+  ),
+  http.post(
+    `${API}/stock-adjustments/:id/reject`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canAdj(user, "approve")) return denied();
+      const a = mockAdjustments.find((x) => x.id === params.id);
+      const guard = adjDecisionGuard(a, request);
+      if (guard) return guard;
+      if (a!.createdBy === user.id) return problem(403, "INVENTORY_ADJUSTMENT_SELF_APPROVAL", "You wrote this adjustment, so someone else has to reject it.");
+      const note = adjNote((await request.json().catch(() => ({}))).decisionNote);
+      if (note.length < 3 || note.length > 200) return adjField("decisionNote", "Give a note of 3 to 200 characters.");
+      Object.assign(a!, { status: "REJECTED", decidedBy: user.id, decidedByName: user.fullName, decidedAt: new Date().toISOString(), decisionNote: note, version: a!.version + 1 });
+      return HttpResponse.json(adjView(a!), { headers: adjHeaders(a!) });
+    }),
+  ),
+  http.post(
+    `${API}/stock-adjustments/:id/cancel`,
+    withAuth(({ user, params, request }) => {
+      if (!canAdj(user, "create")) return denied();
+      const a = mockAdjustments.find((x) => x.id === params.id);
+      const guard = adjDecisionGuard(a, request);
+      if (guard) return guard;
+      if (a!.createdBy !== user.id) return problem(403, "INVENTORY_ADJUSTMENT_CREATOR_ONLY", "Only the person who wrote this adjustment can cancel it.");
+      Object.assign(a!, { status: "CANCELLED", decidedBy: user.id, decidedByName: user.fullName, decidedAt: new Date().toISOString(), version: a!.version + 1 });
+      return HttpResponse.json(adjView(a!), { headers: adjHeaders(a!) });
+    }),
+  ),
+];
+
+// ---- racks
+type MockRack = { id: string; branchId: string; code: string; name: string; note?: string; active: boolean; updatedAt: string; version: number };
+const rackAt = (n: number) => new Date(Date.UTC(2026, 10, 20) + n * 3_600_000).toISOString();
+const mockRacks: MockRack[] = [
+  { id: "00000000-0000-4000-8000-0000000c0001", branchId: MOCK_BRANCH_MAIN, code: "A-01", name: "Front shelf", note: "Fast-moving tablets", active: true, updatedAt: rackAt(1), version: 0 },
+  { id: "00000000-0000-4000-8000-0000000c0002", branchId: MOCK_BRANCH_MAIN, code: "A-02", name: "Counter drawer", active: true, updatedAt: rackAt(2), version: 0 },
+  { id: "00000000-0000-4000-8000-0000000c0003", branchId: MOCK_BRANCH_MAIN, code: "FRIDGE", name: "Cold chain fridge", note: "2 to 8 degrees", active: true, updatedAt: rackAt(3), version: 0 },
+  { id: "00000000-0000-4000-8000-0000000c0004", branchId: MOCK_BRANCH_ANNA, code: "B-01", name: "Back store", active: true, updatedAt: rackAt(4), version: 0 },
+  { id: "00000000-0000-4000-8000-0000000c0005", branchId: MOCK_BRANCH_MAIN, code: "OLD-9", name: "Old shelf", note: "Removed in the refit", active: false, updatedAt: rackAt(5), version: 1 },
+];
+const rackView = (r: MockRack) => ({ id: r.id, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], code: r.code, name: r.name, note: r.note, active: r.active, updatedAt: r.updatedAt, version: r.version });
+const canRack = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "catalog.rack.manage" : "catalog.rack.view");
+/** The values to store, or the Problem answer, following RackService and RackController. */
+function checkRack(b: Json, branchId: string, exceptId?: string) {
+  const code = str(b.code)?.toUpperCase();
+  const name = str(b.name)?.replace(/\s+/g, " ");
+  const note = str(b.note)?.replace(/\s+/g, " ");
+  if (!code || !/^[A-Z0-9/-]{1,20}$/.test(code)) return adjField("code", "Use 1 to 20 letters, digits, hyphens or slashes.");
+  if (!name || name.length > 80) return adjField("name", "Enter the rack name (up to 80 characters).");
+  if (note && note.length > 200) return adjField("note", "Use up to 200 characters.");
+  if (mockRacks.some((r) => r.id !== exceptId && r.branchId === branchId && r.code === code)) return problem(409, "CATALOG_RACK_CODE_TAKEN", "This branch already has a rack with this code.");
+  return { code, name, note, active: b.active !== false };
+}
+const rackHandlers = [
+  http.get(
+    `${API}/racks`,
+    withAuth(({ user, request }) => {
+      if (!canRack(user)) return denied();
+      if (mockSwitch("meno.mock.racks", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const branchId = p.get("branchId");
+      if (branchId && !MOCK_BRANCH_NAMES[branchId]) return problem(404, "CATALOG_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const all = mockRacks
+        .filter((r) => (!q || `${r.code} ${r.name}`.toLowerCase().includes(q)) && (active == null || r.active === (active === "true")) && (!branchId || r.branchId === branchId))
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .map(rackView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/racks`,
+    withAuth(async ({ user, request }) => {
+      if (!canRack(user, true)) return denied();
+      const b = await body(request);
+      const branchId = str(b.branchId) ?? "";
+      if (!MOCK_BRANCH_NAMES[branchId]) return problem(404, "CATALOG_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const checked = checkRack(b, branchId);
+      if (checked instanceof Response) return checked;
+      const rack: MockRack = { id: newId(), branchId, ...checked, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockRacks.push(rack);
+      return HttpResponse.json(rackView(rack), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/racks/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canRack(user, true)) return denied();
+      const rack = mockRacks.find((r) => r.id === params.id);
+      if (!rack) return problem(404, "CATALOG_RACK_NOT_FOUND", "This rack doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== rack.version) return conflict();
+      const checked = checkRack(await body(request), rack.branchId, rack.id);
+      if (checked instanceof Response) return checked;
+      const same = (["code", "name", "note", "active"] as const).every((k) => checked[k] === rack[k]);
+      if (!same) Object.assign(rack, checked, { updatedAt: new Date().toISOString(), version: rack.version + 1 });
+      return HttpResponse.json(rackView(rack), { headers: { ETag: `"${rack.version}"` } });
+    }),
+  ),
+];
+
 // ---- purchase dashboard (PUR-12): every tile NOT_AVAILABLE with no value until the purchase tables exist (reasons copied from the backend)
 const purchaseDashboardHandlers = [
   http.get(
@@ -3845,6 +4186,9 @@ export const builtHandlers = [
   ...purchaseInvoiceHandlers,
   ...customerHandlers,
   ...stockHandlers,
+  ...expiryHandlers,
+  ...adjustmentHandlers,
+  ...rackHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...purchaseHistoryHandlers,

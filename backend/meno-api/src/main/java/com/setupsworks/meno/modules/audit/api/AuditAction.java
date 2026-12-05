@@ -24,6 +24,7 @@ public enum AuditAction {
     APPROVE("Approved"),
     DISCARD("Discarded"),
     REJECT("Rejected"),
+    CANCEL("Cancelled"),
     MERGE("Merged"),
     EXPORT("Downloaded"),
     DELETE("Removed");
