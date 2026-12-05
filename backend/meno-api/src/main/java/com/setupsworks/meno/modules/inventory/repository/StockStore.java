@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
 import com.setupsworks.meno.modules.inventory.domain.StockView;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -49,6 +50,18 @@ public class StockStore {
 
     public record MovementRow(UUID id, Instant occurredAt, String movementType, BigDecimal qtyChange, UUID batchId,
             String batchNo, UUID branchId, String sourceType, UUID sourceId) {
+    }
+
+    /** One batch on the Batch stock list (INV-01), with its medicine and branch. */
+    public record BatchStockRow(UUID id, UUID itemId, String itemCode, String itemName, UUID branchId,
+            String branchName, String batchNo, LocalDate mfgDate, LocalDate expiryDate, BigDecimal mrp, BigDecimal ptr,
+            BigDecimal purchaseRate, BigDecimal landedCost, BigDecimal qty, String status) {
+    }
+
+    public record BatchTotals(BigDecimal value, BigDecimal qty, long batchCount) {
+    }
+
+    public record BranchOption(UUID id, String code, String name) {
     }
 
     /** Tenant-wide headline numbers for the Inventory dashboard. */
@@ -215,6 +228,70 @@ public class StockStore {
                         .addValue("nearLimit", nearLimit),
                 (rs, n) -> new Figures(rs.getBigDecimal("stock_value"), rs.getLong("near_batches"),
                         rs.getLong("expired_batches")));
+    }
+
+    /** Count and totals of the whole filtered batch set (not just the page). */
+    public BatchTotals batchTotals(UUID tenantId, UUID branchId, String search, StockView view, BatchStatus status,
+            LocalDate today, LocalDate nearLimit) {
+        MapSqlParameterSource p = batchScope(tenantId, branchId, search, status, today, nearLimit);
+        return jdbc.queryForObject("select coalesce(sum(" + VALUE + "), 0) as v, coalesce(sum(coalesce(s.qty, 0)), 0) "
+                + "as q, count(*) as n " + BATCH_FROM + batchFilters(branchId, search, view, status), p,
+                (rs, n) -> new BatchTotals(rs.getBigDecimal("v"), rs.getBigDecimal("q"), rs.getLong("n")));
+    }
+
+    /** Earliest expiry first (the order stock should be used in), then medicine and batch no; ties by id. */
+    public List<BatchStockRow> batchPage(UUID tenantId, UUID branchId, String search, StockView view,
+            BatchStatus status, LocalDate today, LocalDate nearLimit, int offset, int limit) {
+        MapSqlParameterSource p = batchScope(tenantId, branchId, search, status, today, nearLimit)
+                .addValue("offset", offset).addValue("limit", limit);
+        return jdbc.query("""
+                select b.id, m.id as item_id, m.code as item_code, m.name as item_name, b.branch_id,
+                       br.name as branch_name, b.batch_no, b.mfg_date, b.expiry_date, b.mrp, b.ptr, b.purchase_rate,
+                       b.landed_cost, coalesce(s.qty, 0) as qty, b.status """ + BATCH_FROM
+                + batchFilters(branchId, search, view, status)
+                + " order by b.expiry_date, lower(m.name), lower(b.batch_no), b.id offset :offset limit :limit", p,
+                (rs, n) -> new BatchStockRow(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
+                        rs.getString("item_code"), rs.getString("item_name"), rs.getObject("branch_id", UUID.class),
+                        rs.getString("branch_name"), rs.getString("batch_no"),
+                        rs.getObject("mfg_date", LocalDate.class), rs.getObject("expiry_date", LocalDate.class),
+                        rs.getBigDecimal("mrp"), rs.getBigDecimal("ptr"), rs.getBigDecimal("purchase_rate"),
+                        rs.getBigDecimal("landed_cost"), rs.getBigDecimal("qty"), rs.getString("status")));
+    }
+
+    /** The tenant's branches by name, for the branch filter of the stock screens. */
+    public List<BranchOption> branches(UUID tenantId) {
+        return jdbc.query("select id, code, name from branch where tenant_id = :tenantId order by lower(name), id",
+                new MapSqlParameterSource("tenantId", tenantId),
+                (rs, n) -> new BranchOption(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name")));
+    }
+
+    private static final String BATCH_FROM = """
+              from batch b
+              join item m on m.tenant_id = b.tenant_id and m.id = b.item_id
+              join branch br on br.tenant_id = b.tenant_id and br.id = b.branch_id
+              left join stock_balance s on s.tenant_id = b.tenant_id and s.batch_id = b.id
+             where b.tenant_id = :tenantId""";
+
+    private static String batchFilters(UUID branchId, String search, StockView view, BatchStatus status) {
+        String where = (branchId == null ? "" : " and b.branch_id = :branchId")
+                + (status == null ? "" : " and b.status = :status")
+                + (search == null ? "" : " and (lower(m.name) like :pattern escape '\\' or lower(m.code) like "
+                        + ":pattern escape '\\' or lower(b.batch_no) like :pattern escape '\\')");
+        return where + switch (view) {
+            case ALL -> "";
+            case IN_STOCK -> " and " + BATCHES_WITH_STOCK;
+            case NEAR_EXPIRY -> " and " + NEAR;
+            case EXPIRED -> " and " + EXPIRED;
+        };
+    }
+
+    private static MapSqlParameterSource batchScope(UUID tenantId, UUID branchId, String search, BatchStatus status,
+            LocalDate today, LocalDate nearLimit) {
+        MapSqlParameterSource p = scope(tenantId, branchId, search, today, nearLimit);
+        if (status != null) {
+            p.addValue("status", status.name());
+        }
+        return p;
     }
 
     private static String perItem(UUID branchId, String search, StockView view) {

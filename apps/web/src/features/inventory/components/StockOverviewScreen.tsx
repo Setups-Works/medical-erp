@@ -88,8 +88,8 @@ export function StockOverviewScreen() {
     <DataList
       items={list}
       getKey={(l) => l.itemId ?? ""}
-      columns={COLUMNS}
-      stacked={stacked}
+      columns={STOCK_COLUMNS}
+      stacked={stockStacked}
       onSelect={setSelected}
       selectedKey={selected?.itemId ?? null}
       loading={stock.isPending}
@@ -130,7 +130,7 @@ function ExpiryCell({ line }: { line: StockLine }) {
   );
 }
 
-const COLUMNS: DataColumn<StockLine>[] = [
+export const STOCK_COLUMNS: DataColumn<StockLine>[] = [
   {
     id: "item",
     header: "Medicine",
@@ -148,7 +148,7 @@ const COLUMNS: DataColumn<StockLine>[] = [
   { id: "expiry", header: "Earliest expiry", track: "minmax(0,1.4fr)", cell: (l) => <ExpiryCell line={l} /> },
 ];
 
-function stacked(l: StockLine) {
+export function stockStacked(l: StockLine) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">

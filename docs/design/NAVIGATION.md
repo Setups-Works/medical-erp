@@ -25,15 +25,17 @@ Rules:
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
 | Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` |  |
 | Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  |  |
-| Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` |  |
-| Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` |  |
-| Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` |  |
+| Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
+| Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` | `purchase.invoice.view` |
+| Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03, RET-04 |  |  |  |
 | Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
-| Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  |  |
+| Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
+| Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
+| Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
-| Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  |  |
+| Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  |  |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  | `inventory.adjustment.view` |
 | Inventory | Expiry Management | /inventory/expiry | B | INV-04, INV-05, RPT-05 |  | `G X` | `inventory.stock.view` |
@@ -84,9 +86,9 @@ Rules:
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  |  |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` |  |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
-| Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  |  |
-| Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  |  |
-| Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  |  |
+| Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
+| Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  | `inventory.stock.view` |
+| Reports | Expiry Reports | /reports/expiry | B | RPT-05 |  |  | `inventory.stock.view` |
 | Reports | Profit Reports | /reports/profit | B | RPT-06, ANX-01 |  |  |  |
 | Reports | GST Reports | /reports/gst | B | GST-03, GST-04, GST-05, RPT-08 |  |  |  |
 | Reports | Financial Reports | /reports/financial | B | ACX-07, RPT-07 |  |  |  |

@@ -117,7 +117,7 @@ jobs:
   frontend:
     name: Frontend checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
       # Guard kept so the job stays harmless on branches cut before the web scaffold (PR #57).

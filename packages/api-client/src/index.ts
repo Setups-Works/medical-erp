@@ -114,8 +114,16 @@ export type DiscountLimitRequest = S["DiscountLimitRequest"];
 export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
+export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
 export type SupplierPrice = S["SupplierPrice"];
+// purchase orders (PUR-01)
+export type PurchaseOrderSummary = S["OrderSummary"];
+export type PurchaseOrderPage = S["OrderPage"];
+export type PurchaseOrderDetail = S["OrderDetail"];
+export type PurchaseOrderLine = S["OrderLine"];
+export type PurchaseOrderOptions = S["OrderOptions"];
+export type PurchaseOrderRequest = S["PurchaseOrderCreateRequest"];
 export type SupplierPage = S["SupplierPage"];
 // customers and retailers (PTY-02, PTY-03)
 export type Customer = S["CustomerSummary"];
@@ -129,6 +137,11 @@ export type StockBatch = S["StockBatch"];
 export type StockBatches = S["StockBatches"];
 export type StockMovement = S["StockMovement"];
 export type StockMovementPage = S["StockMovementPage"];
+export type FreeQtyScheme = S["FreeQtyScheme"];
+export type FreeQtySchemePage = S["FreeQtySchemePage"];
+export type BatchStockLine = S["BatchStockLine"];
+export type BatchStockPage = S["BatchStockPage"];
+export type StockBranch = S["StockBranch"];
 export type MovementPage = S["MovementPage"];
 export type MovementEntry = S["MovementEntry"];
 export type MovementSummary = S["MovementSummary"];
@@ -156,6 +169,13 @@ export type NewTaxRateRequest = S["NewTaxRateRequest"];
 export type TaxRateEndDateRequest = S["TaxRateEndDateRequest"];
 export type HsnRate = S["HsnRate"];
 export type HsnRatePage = S["HsnRatePage"];
+export type RateChange = S["RateChange"];
+export type RateChangeLine = S["RateChangeLine"];
+export type RateChangePage = S["RateChangePage"];
+export type RateChangePreview = S["RateChangePreview"];
+export type RateChangeRequest = S["RateChangeRequest"];
+export type RateChangeSummary = S["RateChangeSummary"];
+export type RateChangeTotals = S["RateChangeTotals"];
 export type NewHsnRateRequest = S["NewHsnRateRequest"];
 export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];
 // import centre (imports, PLT-16 / ADM-06)
@@ -166,6 +186,29 @@ export type ImportJobPage = S["ImportJobPage"];
 export type ImportRowView = S["ImportRowView"];
 export type ImportRowPage = S["ImportRowPage"];
 export type ImportRowError = S["ImportRowError"];
+// purchase history report (reporting, RPT-03: all suppliers)
+export type PurchaseReportInvoicePage = S["PurchaseReportInvoicePage"];
+export type PurchaseReportInvoiceRow = S["PurchaseReportInvoiceRow"];
+export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
+export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
+export type PurchaseReportSupplierPage = S["PurchaseReportSupplierPage"];
+export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
+// invoice validation (GST-11)
+export type InvoiceCheck = S["InvoiceCheck"];
+export type InvoiceCheckPage = S["InvoiceCheckPage"];
+export type InvoiceCheckDetail = S["InvoiceCheckDetail"];
+export type IssueView = S["IssueView"];
+export type LineCheck = S["LineCheck"];
+export type MastersCheck = S["MastersCheck"];
+export type PartyIssue = S["PartyIssue"];
+export type PurchaseReportTotals = S["PurchaseReportTotals"];
+// goods received notes (PUR-03)
+export type GoodsReceiptSummary = S["GoodsReceiptSummary"];
+export type GoodsReceiptPage = S["GoodsReceiptPage"];
+export type GoodsReceiptDetail = S["GoodsReceiptDetail"];
+export type GoodsReceiptLine = S["GoodsReceiptLine"];
+export type GoodsReceiptOptions = S["GoodsReceiptOptions"];
+export type GoodsReceiptRequest = S["GoodsReceiptCreateRequest"];
 // racks (CAT-07), expiry dashboard (INV-05) and stock adjustments (INV-07)
 export type Rack = S["Rack"];
 export type RackPage = S["RackPage"];
