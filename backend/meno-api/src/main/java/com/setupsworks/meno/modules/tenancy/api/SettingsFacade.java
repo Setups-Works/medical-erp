@@ -21,4 +21,7 @@ public interface SettingsFacade {
 
     /** A {@code LIST} setting: the chosen option's code, e.g. {@code stock.negative_policy} → {@code BLOCK}. */
     String option(String key);
+
+    /** A {@code TEXT} setting: free text (possibly empty), e.g. {@code invoice.terms}. */
+    String text(String key);
 }

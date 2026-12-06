@@ -28,7 +28,7 @@ function Count({ label, value, testId }: { label: string; value: number; testId:
  * buttons its state allows. Approve and Discard send the job's version, so a job someone else moved is a 409 and not
  * a blind overwrite; the screen then offers Reload. Buttons only show for people who may manage this type.
  */
-export function JobDetail({ id, type, canManage, onBack, onOpenJob }: { id: string; type: ImportTypeView | undefined; canManage: boolean; onBack: () => void; onOpenJob: (id: string) => void }) {
+export function JobDetail({ id, types, canManage, onBack, onOpenJob }: { id: string; types: ImportTypeView[]; canManage: boolean; onBack: () => void; onOpenJob: (id: string) => void }) {
   const job = useImportJob(id);
   const approve = useApproveImport();
   const rerun = useRerunImport();
@@ -70,6 +70,7 @@ export function JobDetail({ id, type, canManage, onBack, onOpenJob }: { id: stri
   }
 
   const j: ImportJobView = job.data;
+  const type = types.find((candidate) => candidate.type === j.type);
   const meta = statusMeta(j.status);
   const fail = (e: unknown, fallback: string) => setFailure({ message: importMessage(e, fallback), stale: isStale(e) });
 
@@ -102,7 +103,7 @@ export function JobDetail({ id, type, canManage, onBack, onOpenJob }: { id: stri
   };
 
   const rowWord = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`;
-  const manage = canManage && (type?.allowed ?? true);
+  const manage = canManage && (type?.allowed ?? false);
 
   return (
     <div className="flex flex-col gap-4" data-testid="job-detail">

@@ -26,13 +26,15 @@ export type SettingFieldDefinition = {
   type?: string;
   min?: number | null;
   max?: number | null;
+  /** TEXT only: a regular expression a non-empty value must match (the API's own rule, e.g. the UPI ID). */
+  pattern?: string | null;
   options?: { code?: string }[] | null;
 };
 
 /** Form field names can't contain "." (react-hook-form reads it as nesting), so "stock.near_expiry_days" becomes "stock__near_expiry_days". */
 export const settingFieldName = (key: string): string => key.replace(/\./g, "__");
 
-/** One value, as the text the API stores: "true" / "false", a whole number, or an option code. */
+/** One value, as the text the API stores: "true" / "false", a whole number, an option code, or free text. */
 export function settingValueSchema(def: SettingFieldDefinition): z.ZodType<string> {
   switch (def.type) {
     case "BOOLEAN":
@@ -49,6 +51,19 @@ export function settingValueSchema(def: SettingFieldDefinition): z.ZodType<strin
     case "LIST": {
       const codes = (def.options ?? []).map((o) => o.code ?? "");
       return z.string().refine((v) => codes.includes(v), "Choose one of the options.");
+    }
+    case "TEXT": {
+      // The API's rule: up to `max` characters, no spaces at the ends, no control characters (a line break is fine),
+      // empty allowed (that part of the bill is left out), and the definition's pattern when something is typed.
+      const max = def.max ?? 1000;
+      const pattern = def.pattern ? new RegExp(def.pattern) : null;
+      return z
+        .string()
+        .trim()
+        .max(max, `Use ${max} characters or fewer.`)
+        // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+        .refine((v) => !/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/.test(v), "Remove special characters.")
+        .refine((v) => v === "" || !pattern || pattern.test(v), "That doesn’t look right. Check it and try again.");
     }
     default:
       return z.string();

@@ -13,11 +13,12 @@ Rules:
 | Group | Menu item | Route | Edition | Feature IDs | Section | Shortcut | Permission |
 |---|---|---|---|---|---|---|---|
 | Dashboard | Home dashboard | /dashboard | B | RPT-01, DSH-01, DSH-08 |  | `G H` | `all` |
-| Dashboard | Retail dashboard | /dashboard/retail | R | DSH-02 |  |  |  |
+| Dashboard | Retail dashboard | /dashboard/retail | R | DSH-02 |  |  | `sales.dashboard.view` |
 | Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  |  |
 | Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  |  |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
+| Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` |  |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` |  |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` |  |
@@ -83,7 +84,7 @@ Rules:
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  |  |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
-| CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  |  |
+| CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
 | Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` |  |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |

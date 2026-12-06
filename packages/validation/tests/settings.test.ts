@@ -59,3 +59,31 @@ describe("settingsForm", () => {
     expect(schema.safeParse({ ...ok, stock__fefo_default: "yes" }).success).toBe(false);
   });
 });
+
+describe("TEXT settings (invoice look)", () => {
+  const upi = { key: "invoice.upi_id", type: "TEXT", max: 100, pattern: "^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z]{2,64}$" };
+  const terms = { key: "invoice.terms", type: "TEXT", max: 20 };
+
+  it("accepts empty (the bill leaves that part out) and a well-formed UPI ID", () => {
+    const form = settingsForm([upi]);
+    for (const v of ["", "   ", "shop@okbank", "shop.name-1@ybl"]) expect(form.safeParse({ invoice__upi_id: v }).success, v).toBe(true);
+  });
+
+  it("refuses a value that is not a UPI ID", () => {
+    const form = settingsForm([upi]);
+    for (const v of ["shop", "shop@", "@bank", "shop @bank", "shop@bank1"]) expect(form.safeParse({ invoice__upi_id: v }).success, v).toBe(false);
+  });
+
+  it("trims the ends and keeps the limit", () => {
+    const form = settingsForm([terms]);
+    expect(form.parse({ invoice__terms: "  Thank you  " }).invoice__terms).toBe("Thank you");
+    expect(form.safeParse({ invoice__terms: "x".repeat(20) }).success).toBe(true);
+    expect(form.safeParse({ invoice__terms: "x".repeat(21) }).success).toBe(false);
+  });
+
+  it("allows a line break and refuses other control characters", () => {
+    const form = settingsForm([terms]);
+    expect(form.safeParse({ invoice__terms: "a\nb" }).success).toBe(true);
+    expect(form.safeParse({ invoice__terms: "a\u0007b" }).success).toBe(false);
+  });
+});

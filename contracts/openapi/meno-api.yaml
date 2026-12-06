@@ -12,12 +12,71 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: Headline counter numbers for the retail dashboard.
+  name: Retail dashboard
+- description: "Download smart Excel templates, dry-run validate uploads, and export\
+    \ failed rows."
+  name: Import templates
+- description: "Upload a CSV or Excel file, check it without writing anything, review\
+    \ the errors, approve, and see every import as a job."
+  name: Data import
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
+- description: "Who changed what and when: the append-only audit trail."
+  name: Audit
+- description: "The business's own GST rates (rate and cess percentages) with the\
+    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
+  name: Tax rates
+- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
+  name: Free-quantity schemes
+- description: "A record of what arrived from a supplier: per medicine the batch,\
+    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
+    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
+    \ 4."
+  name: Goods received notes
+- description: "Ledger against balance per batch, and the runs that checked it."
+  name: Stock reconciliation
+- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
+    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
+    \ text with 4 decimals."
+  name: Purchase invoices
+- description: "The companies that make or sell medicines: GSTIN and contact details."
+  name: Manufacturers
+- description: Headline stock numbers for the inventory dashboard.
+  name: Inventory dashboard
+- description: "The generic / salt master: active ingredients by name."
+  name: Salts
+- description: "Change the GST rate of several HSN codes from one date, with an impact\
+    \ report."
+  name: GST rate changes
+- description: GST field checks of invoices and the masters they depend on.
+  name: Invoice validation
+- description: Create a pharmacy business (tenant) and its owner account.
+  name: Sign-up
+- description: "Recent activity of the people in the business, one line each."
+  name: Activity
+- description: Confirm the owner's email (one-time link) and mobile (SMS code).
+  name: Verification
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
+- description: The signed-in person's in-app notifications.
+  name: Notifications
+- description: Forgot and reset password with a single-use emailed link.
+  name: Password
+- description: "The business's stock, pricing and printing settings, grouped for the\
+    \ Settings page. Labels, help, limits and options come from data."
+  name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
-- description: "Value of the stock as on a date, by branch or by medicine."
-  name: Stock valuation
+- description: Practice session and the guided tour. No sample data is created yet.
+  name: Practice mode
+- description: Register a computer or counter to a branch; rename or retire it.
+  name: Devices
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -25,13 +84,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
-- description: "Upload a CSV or Excel file, check it without writing anything, review\
-    \ the errors, approve, and see every import as a job."
-  name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
-- description: "Current stock per medicine, its batches and its movement history."
-  name: Stock
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -39,38 +93,22 @@ tags:
 - description: "The business's GST registrations (its companies), read-only. They\
     \ are changed in company set-up, not here."
   name: GST registrations
-- description: "Who changed what and when: the append-only audit trail."
-  name: Audit
 - description: "The customer and retailer master: list and search."
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
 - description: Headline purchase numbers for the purchase dashboard.
   name: Purchase dashboard
-- description: "The business's own GST rates (rate and cess percentages) with the\
-    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
-  name: Tax rates
-- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
-  name: Free-quantity schemes
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
-- description: "A record of what arrived from a supplier: per medicine the batch,\
-    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
-    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
-    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
-    \ 4."
-  name: Goods received notes
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
     \ with 4 decimals, quantities decimal text with 3."
   name: Purchase orders
-- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
-    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
-    \ text with 4 decimals."
-  name: Purchase invoices
-- description: "Ledger against balance per batch, and the runs that checked it."
-  name: Stock reconciliation
+- description: "Billing points of a branch, each with an optional default printer\
+    \ profile."
+  name: Counters
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -80,28 +118,17 @@ tags:
   name: Role discount limits
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
-- description: "The companies that make or sell medicines: GSTIN and contact details."
-  name: Manufacturers
-- description: Headline stock numbers for the inventory dashboard.
-  name: Inventory dashboard
-- description: "The generic / salt master: active ingredients by name."
-  name: Salts
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: Open a staff invitation link and join the business.
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
-- description: "Change the GST rate of several HSN codes from one date, with an impact\
-    \ report."
-  name: GST rate changes
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
-- description: GST field checks of invoices and the masters they depend on.
-  name: Invoice validation
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
@@ -109,16 +136,15 @@ tags:
   name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
-- description: Create a pharmacy business (tenant) and its owner account.
-  name: Sign-up
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
-- description: Confirm the owner's email (one-time link) and mobile (SMS code).
-  name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
+- description: "How a branch prints a bill: paper size, copies, auto cut."
+  name: Printer profiles
+- description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
+    \ licence expiry, device not synced) and how early."
+  name: Alert rules
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -130,14 +156,106 @@ tags:
   name: Stock movements
 - description: "The supplier master: list and search."
   name: Suppliers
-- description: Forgot and reset password with a single-use emailed link.
-  name: Password
-- description: "The business's stock, pricing and printing settings, grouped for the\
-    \ Settings page. Labels, help, limits and options come from data."
-  name: Settings
-- description: Download smart Excel templates, dry-run validate uploads, and export failed rows.
-  name: Import templates
 paths:
+  /api/v1/activity:
+    get:
+      description: "Filter by person, area of the product and period (from inclusive,\
+        \ to exclusive, ISO-8601 instants). Shows the one-line summary only; values\
+        \ are in the Audit report."
+      operationId: recentActivity
+      parameters:
+      - in: query
+        name: userId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: module
+        required: false
+        schema:
+          type: string
+          enum:
+          - PEOPLE
+          - SETUP
+          - TAX
+          - CATALOGUE
+          - PARTIES
+          - PURCHASING
+          - INVENTORY
+          - DATA
+          - DEVICES
+          - OTHER
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+          description: One page of activity
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+          description: "AUDIT_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Recent activity, newest first (page envelope)"
+      tags:
+      - Activity
+  /api/v1/activity/options:
+    get:
+      operationId: activityOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityOptions"
+          description: People (deactivated too) and areas
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Filter lists: the tenant's people and the areas of the product"
+      tags:
+      - Activity
   /api/v1/admin/permissions:
     get:
       operationId: permissionCatalogue
@@ -758,6 +876,91 @@ paths:
       summary: Reactivate a deactivated account (also clears a password lockout)
       tags:
       - Users
+  /api/v1/alert-rules:
+    get:
+      description: "All five rules with the business's choice (or the default) and\
+        \ each rule's own version, 0 until first saved."
+      operationId: listAlertRules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleList"
+          description: The rules
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleList"
+          description: COMMON_PERMISSION_DENIED
+      summary: The alert rules
+      tags:
+      - Alert rules
+  /api/v1/alert-rules/{code}:
+    put:
+      description: "If-Match: the rule's version (0 if never saved). A rule with a\
+        \ number needs it inside its range; a rule without one must not send it. Saving\
+        \ the same values again keeps the version."
+      operationId: updateAlertRule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), NOTIFICATION_RULE_THRESHOLD_REQUIRED,\
+            \ NOTIFICATION_RULE_THRESHOLD_NOT_ALLOWED, NOTIFICATION_RULE_THRESHOLD_RANGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: NOTIFICATION_RULE_UNKNOWN
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an alert rule
+      tags:
+      - Alert rules
   /api/v1/audit-events:
     get:
       description: "Filter by person, kind of record, one record (entityType + entityId),\
@@ -844,6 +1047,11 @@ paths:
           - ITEM_BRANCH_SETTING
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
+          - DEVICE
+          - PRINTER_PROFILE
+          - COUNTER
+          - PRACTICE_SESSION
+          - ALERT_RULE
       - in: query
         name: entityId
         required: false
@@ -2091,6 +2299,29 @@ paths:
       summary: Purchase dashboard tiles
       tags:
       - Purchase dashboard
+  /api/v1/dashboard/retail:
+    get:
+      description: "Tiles COUNTER_SALES, BILLS_TODAY, COLLECTIONS_BY_MODE, RETURNS\
+        \ and TOP_ITEMS. While sales invoices, collections and returns don't exist\
+        \ each tile has status NOT_AVAILABLE, a null value and a reason; value is\
+        \ a decimal string once a tile is real, never a number."
+      operationId: getRetailDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetailDashboard"
+          description: The dashboard tiles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetailDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Retail dashboard tiles
+      tags:
+      - Retail dashboard
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -3230,121 +3461,6 @@ paths:
       summary: Set the end date of an HSN rate
       tags:
       - HSN rates
-  /api/v1/imports/jobs/{jobId}/failed-rows:
-    get:
-      operationId: downloadFailedRows
-      parameters:
-      - in: path
-        name: jobId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-          description: Excel .xlsx workbook of failed rows
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_JOB_NOT_FOUND
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_NO_FAILED_ROWS
-      summary: Download an Excel (.xlsx) workbook containing only the failed rows from a validation job
-      tags:
-      - Import templates
-  /api/v1/imports/templates/{code}/download:
-    get:
-      operationId: downloadTemplate
-      parameters:
-      - in: path
-        name: code
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-          description: Excel .xlsx template
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
-      summary: Download an Excel (.xlsx) import template
-      tags:
-      - Import templates
-  /api/v1/imports/templates/{code}/validate:
-    post:
-      operationId: validateUpload
-      parameters:
-      - in: path
-        name: code
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-              required:
-              - file
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationResultView"
-          description: Row-level validation report
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
-      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors
-      tags:
-      - Import templates
-  /api/v1/imports/templates:
-    get:
-      operationId: listTemplates
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TemplatesOverview"
-          description: Templates and recent validation jobs
-      summary: "List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs"
-      tags:
-      - Import templates
   /api/v1/imports:
     get:
       operationId: listJobs
@@ -3443,6 +3559,126 @@ paths:
       summary: "Upload a file (multipart: type + file); it is checked in the background"
       tags:
       - Data import
+  /api/v1/imports/jobs/{jobId}/failed-rows:
+    get:
+      operationId: downloadFailedRows
+      parameters:
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx workbook of failed rows
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_JOB_NOT_FOUND
+        "409":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_NO_FAILED_ROWS
+      summary: Download an Excel (.xlsx) workbook containing only the failed rows
+        from a validation job
+      tags:
+      - Import templates
+  /api/v1/imports/templates:
+    get:
+      operationId: listTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesOverview"
+          description: Templates and recent validation jobs
+      summary: "List import templates (columns, hints, tooltips, defaults, dropdown\
+        \ options) and recent jobs"
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/download:
+    get:
+      operationId: downloadTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx template
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Download an Excel (.xlsx) import template
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/validate:
+    post:
+      operationId: validateUpload
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: Row-level validation report
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered
+        errors
+      tags:
+      - Import templates
   /api/v1/imports/types:
     get:
       operationId: listTypes
@@ -4737,6 +4973,90 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/notifications:
+    get:
+      description: Newest first. unread=true keeps only the ones not read yet. Every
+        page also carries the unread count.
+      operationId: listNotifications
+      parameters:
+      - in: query
+        name: unread
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+          description: One page of notifications
+      summary: My notifications (page envelope)
+      tags:
+      - Notifications
+  /api/v1/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkedRead"
+          description: How many were marked
+      summary: Mark all my notifications read
+      tags:
+      - Notifications
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: unreadNotificationCount
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCount"
+          description: The unread count
+      summary: How many notifications I haven't read
+      tags:
+      - Notifications
+  /api/v1/notifications/{id}/read:
+    post:
+      description: Already read is fine. Someone else's notification is NOTIFICATION_NOT_FOUND.
+      operationId: markNotificationRead
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Marked read
+        "404":
+          description: NOTIFICATION_NOT_FOUND
+      summary: Mark one notification read
+      tags:
+      - Notifications
   /api/v1/number-series:
     get:
       description: Newest financial year first. Each item has the next number as it
@@ -5252,6 +5572,122 @@ paths:
       summary: "Option lists, setting definitions and states for all onboarding screens"
       tags:
       - Onboarding
+  /api/v1/onboarding/practice:
+    get:
+      operationId: getPractice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Status and tour
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Practice status, the latest session and the guided tour with its progress"
+      tags:
+      - Practice mode
+  /api/v1/onboarding/practice/end:
+    post:
+      description: Clears nothing else and marks the Practice set-up step done.
+      operationId: endPractice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Whole state after the change
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: "PRACTICE_NOT_ACTIVE, TENANCY_ALREADY_LIVE"
+      summary: End practice mode
+      tags:
+      - Practice mode
+  /api/v1/onboarding/practice/start:
+    post:
+      description: A new session; an earlier ended one stays as history.
+      operationId: startPractice
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Started
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: "PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE"
+      summary: Start practice mode
+      tags:
+      - Practice mode
+  /api/v1/onboarding/practice/steps/{code}/complete:
+    post:
+      description: Marking a step that is already done changes nothing.
+      operationId: completePracticeStep
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9_]{1,30}"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Whole state after the change
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_VALIDATION_FAILED (not a step code shape)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: PRACTICE_STEP_UNKNOWN
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: "PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, TENANCY_ALREADY_LIVE"
+      summary: Mark a tour step done
+      tags:
+      - Practice mode
   /api/v1/onboarding/steps/{step}/skip:
     post:
       operationId: skip
@@ -8541,6 +8977,515 @@ paths:
       summary: Set the agreed rate of a medicine for a supplier
       tags:
       - Supplier prices
+  /api/v1/sync/counters:
+    get:
+      description: Filter by branch and by active.
+      operationId: listCounters
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPage"
+          description: OK
+      summary: Counters by name (page envelope)
+      tags:
+      - Counters
+    post:
+      description: "The name is unique among the branch's active counters, ignoring\
+        \ case. The printer profile is optional and must be an active profile of the\
+        \ same branch."
+      operationId: createCounter
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID,\
+            \ SYNC_PRINTER_PROFILE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "SYNC_COUNTER_NAME_TAKEN, SYNC_COUNTER_PRINTER_INACTIVE"
+      summary: Add a counter
+      tags:
+      - Counters
+  /api/v1/sync/counters/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. A counter with\
+        \ an active device can't be made inactive."
+      operationId: updateCounter
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "Field errors, SYNC_PRINTER_PROFILE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: SYNC_COUNTER_NOT_FOUND (also another tenant's counter)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "SYNC_COUNTER_NAME_TAKEN, SYNC_COUNTER_IN_USE, SYNC_COUNTER_PRINTER_INACTIVE,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a counter (whole set of values)
+      tags:
+      - Counters
+  /api/v1/sync/devices:
+    get:
+      operationId: listDevices
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevicePage"
+          description: OK
+      summary: "Devices, newest first (page envelope)"
+      tags:
+      - Devices
+    post:
+      description: "Marks the onboarding Devices step done. The name is unique among\
+        \ the branch's active devices, ignoring case."
+      operationId: registerDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Registered; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_DEVICE_NAME_TAKEN
+      summary: Register a device
+      tags:
+      - Devices
+  /api/v1/sync/devices/options:
+    get:
+      operationId: deviceOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceOptions"
+          description: OK
+      summary: "Branches to pick from, the paper sizes and the most copies a printer\
+        \ profile may ask for"
+      tags:
+      - Devices
+  /api/v1/sync/devices/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. A retired device\
+        \ is never deleted; make it active again to reuse it."
+      operationId: updateDevice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_DEVICE_NOT_FOUND (also another tenant's device)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: "SYNC_DEVICE_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename or retire a device (whole set of values)
+      tags:
+      - Devices
+  /api/v1/sync/devices/{id}/counter:
+    put:
+      description: "If-Match: its version. counterId null takes the device off its\
+        \ counter. The counter must be an active counter of the device's own branch;\
+        \ a retired device can't be assigned."
+      operationId: assignCounter
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCounterRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_COUNTER_INVALID (no such counter)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_DEVICE_NOT_FOUND (also another tenant's device)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: "SYNC_COUNTER_INACTIVE, SYNC_DEVICE_RETIRED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_COUNTER_BRANCH_MISMATCH
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Assign a device to a counter, or take it off"
+      tags:
+      - Devices
+  /api/v1/sync/printer-profiles:
+    get:
+      description: Filter by branch and by active.
+      operationId: listPrinterProfiles
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfilePage"
+          description: OK
+      summary: Printer profiles by name (page envelope)
+      tags:
+      - Printer profiles
+    post:
+      description: "The name is unique among the branch's active profiles, ignoring\
+        \ case. Paper size is an option from /api/v1/sync/devices/options."
+      operationId: createPrinterProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrinterProfileRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID,\
+            \ SYNC_PRINTER_PAPER_SIZE_INVALID, SYNC_PRINTER_COPIES_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: SYNC_PRINTER_PROFILE_NAME_TAKEN
+      summary: Add a printer profile
+      tags:
+      - Printer profiles
+  /api/v1/sync/printer-profiles/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. A profile used\
+        \ by an active counter can't be made inactive."
+      operationId: updatePrinterProfile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrinterProfileUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: "Field errors, SYNC_PRINTER_PAPER_SIZE_INVALID, SYNC_PRINTER_COPIES_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: SYNC_PRINTER_PROFILE_NOT_FOUND (also another tenant's profile)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: "SYNC_PRINTER_PROFILE_NAME_TAKEN, SYNC_PRINTER_PROFILE_IN_USE,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a printer profile (whole set of values)
+      tags:
+      - Printer profiles
   /api/v1/tax-rates:
     get:
       description: "Newest start date first. active=true: in force today; active=false:\
@@ -9017,6 +9962,79 @@ components:
       - fullName
       - mobile
       - password
+    ActivityChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ActivityItem:
+      type: object
+      properties:
+        action:
+          type: string
+        actionLabel:
+          type: string
+        at:
+          type: string
+          format: date-time
+        entityLabel:
+          type: string
+        entityType:
+          type: string
+        id:
+          type: string
+          format: uuid
+        module:
+          type: string
+        moduleLabel:
+          type: string
+        summary:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+    ActivityOptions:
+      type: object
+      properties:
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityChoice"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityPerson"
+    ActivityPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ActivityPerson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     Address:
       type: object
       properties:
@@ -9158,6 +10176,55 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AlertRuleList:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertRuleView"
+    AlertRuleRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        threshold:
+          type: integer
+          format: int32
+      required:
+      - enabled
+    AlertRuleView:
+      type: object
+      properties:
+        code:
+          type: string
+        customised:
+          type: boolean
+        defaultEnabled:
+          type: boolean
+        defaultThreshold:
+          type: integer
+          format: int32
+        description:
+          type: string
+        enabled:
+          type: boolean
+        label:
+          type: string
+        maxValue:
+          type: integer
+          format: int32
+        minValue:
+          type: integer
+          format: int32
+        threshold:
+          type: integer
+          format: int32
+        thresholdUnit:
+          type: string
+        version:
+          type: integer
+          format: int64
     AuditChoice:
       type: object
       properties:
@@ -9912,6 +10979,92 @@ components:
             type: string
       required:
       - settings
+    CounterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CounterView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CounterRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        hasCashDrawer:
+          type: boolean
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        printerProfileId:
+          type: string
+          format: uuid
+      required:
+      - branchId
+      - hasCashDrawer
+      - name
+    CounterUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        hasCashDrawer:
+          type: boolean
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        printerProfileId:
+          type: string
+          format: uuid
+      required:
+      - active
+      - hasCashDrawer
+      - name
+    CounterView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        hasCashDrawer:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        printerProfileId:
+          type: string
+          format: uuid
+        printerProfileName:
+          type: string
+        version:
+          type: integer
+          format: int64
     CreateRequest:
       type: object
       properties:
@@ -10049,6 +11202,113 @@ components:
           type: string
         tradeName:
           type: string
+    DeviceBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    DeviceCounterRequest:
+      type: object
+      properties:
+        counterId:
+          type: string
+          format: uuid
+    DeviceOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceBranchOption"
+        maxCopies:
+          type: integer
+          format: int32
+        paperSizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaperSizeOption"
+    DevicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DeviceRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+      required:
+      - branchId
+      - name
+    DeviceUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+      required:
+      - active
+      - name
+    DeviceView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        counterId:
+          type: string
+          format: uuid
+        counterName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lastSyncAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+        registeredAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     DiscontinueRequest:
       type: object
       properties:
@@ -11860,6 +13120,12 @@ components:
       - manufacturer
       - marketer
       - name
+    MarkedRead:
+      type: object
+      properties:
+        updated:
+          type: integer
+          format: int32
     MastersCheck:
       type: object
       properties:
@@ -12206,6 +13472,49 @@ components:
       - allowsDecimal
       - code
       - name
+    NotificationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        unreadCount:
+          type: integer
+          format: int64
+    NotificationView:
+      type: object
+      properties:
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        link:
+          type: string
+        read:
+          type: boolean
+        severity:
+          type: string
+        title:
+          type: string
     NumberSeries:
       type: object
       properties:
@@ -12486,6 +13795,13 @@ components:
           format: uuid
         name:
           type: string
+    PaperSizeOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     PartyIssue:
       type: object
       properties:
@@ -12653,6 +13969,56 @@ components:
           type: array
           items:
             type: string
+    PracticeSessionView:
+      type: object
+      properties:
+        endedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        startedByName:
+          type: string
+    PracticeStepView:
+      type: object
+      properties:
+        available:
+          type: boolean
+        code:
+          type: string
+        completed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+        needsFeature:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        title:
+          type: string
+    PracticeView:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/PracticeSessionView"
+        status:
+          type: string
+          enum:
+          - NOT_STARTED
+          - ACTIVE
+          - ENDED
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PracticeStepView"
     PreviewRequest:
       type: object
       properties:
@@ -12682,6 +14048,110 @@ components:
           format: uuid
         name:
           type: string
+    PrinterProfilePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrinterProfileView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PrinterProfileRequest:
+      type: object
+      properties:
+        autoCut:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        copies:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        paperSize:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]+"
+      required:
+      - autoCut
+      - branchId
+      - copies
+      - name
+      - paperSize
+    PrinterProfileUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        autoCut:
+          type: boolean
+        copies:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        paperSize:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]+"
+      required:
+      - active
+      - autoCut
+      - copies
+      - name
+      - paperSize
+    PrinterProfileView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        autoCut:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        copies:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        paperSize:
+          type: string
+        paperSizeLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     ProblemDetail:
       type: object
       properties:
@@ -13674,6 +15144,24 @@ components:
       required:
       - password
       - token
+    RetailDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetailTile"
+    RetailTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
     RoleColumn:
       type: object
       properties:
@@ -13937,7 +15425,13 @@ components:
       properties:
         defaultValue:
           type: string
+        groupCode:
+          type: string
+        help:
+          type: string
         key:
+          type: string
+        label:
           type: string
         listCode:
           type: string
@@ -13947,6 +15441,8 @@ components:
         min:
           type: integer
           format: int32
+        pattern:
+          type: string
         type:
           type: string
     SettingItem:
@@ -13972,6 +15468,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LookupItem"
+        pattern:
+          type: string
         type:
           type: string
         value:
@@ -14820,6 +16318,12 @@ components:
         hsn:
           type: string
         itemCount:
+          type: integer
+          format: int64
+    UnreadCount:
+      type: object
+      properties:
+        count:
           type: integer
           format: int64
     UploadForm:

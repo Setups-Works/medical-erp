@@ -70,6 +70,10 @@ meno:
       enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
+  sync:
+    # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
+    # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.
+    printer-max-copies: ${MENO_SYNC_PRINTER_MAX_COPIES:5}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}

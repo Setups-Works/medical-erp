@@ -15,6 +15,27 @@ export const keys = {
     readiness: ["onboarding", "go-live"] as const,
   },
 
+  // notification centre and alert rules (notification /api/v1/notifications, /api/v1/alert-rules, NTF-01, NTF-05) — Nitheesh
+  notifications: {
+    all: ["notifications"] as const,
+    list: (unread: boolean, page: number) => ["notifications", "list", unread, page] as const,
+    unread: ["notifications", "unread-count"] as const,
+    rules: ["notifications", "rules"] as const,
+  },
+
+  // devices (sync /api/v1/sync/devices, AUT-11) — Nitheesh
+  devices: {
+    options: ["devices", "options"] as const,
+    list: ["devices", "list"] as const,
+    printerProfiles: ["devices", "printer-profiles"] as const,
+    counters: ["devices", "counters"] as const,
+  },
+
+  // practice mode (tenancy /api/v1/onboarding/practice, AUT-12) — Nitheesh
+  practice: {
+    state: ["practice", "state"] as const,
+  },
+
   // team (identity invitations) — Nitheesh
   team: {
     options: ["team", "options"] as const,
@@ -144,6 +165,11 @@ export const keys = {
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
 
+  // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
+  sales: {
+    dashboard: ["sales", "dashboard"] as const,
+  },
+
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   purchase: {
     dashboard: ["purchase", "dashboard"] as const,
@@ -159,6 +185,12 @@ export const keys = {
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
   },
 
+  // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh
+  activity: {
+    all: ["activity"] as const,
+    options: ["activity", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["activity", "list", filter, page] as const,
+  },
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,

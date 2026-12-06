@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
-import { db, newId, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -22,9 +22,11 @@ import {
   MOCK_OTP,
   MOCK_RESET_TOKEN,
   PERMISSION_MODULES,
+  PRACTICE_TOUR,
   ROLE_DESCRIPTIONS,
   ROLE_PERMISSIONS,
   SETTINGS,
+  settingOk,
   START_OPTIONS,
   STATES,
   STEPS,
@@ -185,6 +187,303 @@ const teamHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- devices (sync DeviceController, AUT-11)
+const canDevices = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`sync.device.${p}`);
+function deviceView(t: MockTenant, x: MockDevice) {
+  const branch = teamBranches(t).find((b) => b.id === x.branchId);
+  const counter = x.counterId ? (t.counters ?? []).find((c) => c.id === x.counterId) : undefined;
+  return { id: x.id, branchId: x.branchId, branchName: branch?.name ?? "", name: x.name, active: x.active, counterId: x.counterId, counterName: counter?.name, lastSyncAt: x.lastSyncAt, registeredAt: x.registeredAt, version: x.version };
+}
+const nameTaken = (t: MockTenant, branchId: string, name: string, exceptId?: string) =>
+  (t.devices ?? []).some((x) => x.active && x.branchId === branchId && x.id !== exceptId && x.name.toLowerCase() === name.toLowerCase());
+const NAME_TAKEN = () => problem(409, "SYNC_DEVICE_NAME_TAKEN", "Another active device at this branch already has this name.", { field: "name" });
+
+const deviceHandlers = [
+  http.get(`${API}/sync/devices/options`, withAuth(({ tenant, user }) => (canDevices(user, "view") ? HttpResponse.json({ branches: teamBranches(tenant), paperSizes: LISTS.paper_size, maxCopies: MAX_COPIES }) : denied()))),
+  http.get(
+    `${API}/sync/devices`,
+    withAuth(({ tenant, user }) => {
+      if (!canDevices(user, "view")) return denied();
+      const items = [...(tenant.devices ?? [])].reverse().map((x) => deviceView(tenant, x));
+      return HttpResponse.json({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+    }),
+  ),
+  http.post(
+    `${API}/sync/devices`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const branchId = String(b.branchId ?? "");
+      if (!tenant.branches.some((x) => x.id === branchId)) return problem(400, "SYNC_DEVICE_BRANCH_INVALID", "Choose one of your branches.", { field: "branchId" });
+      if (nameTaken(tenant, branchId, name)) return NAME_TAKEN();
+      const row: MockDevice = { id: newId(), branchId, name, active: true, registeredAt: new Date().toISOString(), version: 0 };
+      (tenant.devices ??= []).push(row);
+      if (!tenant.live) mark(tenant, "DEVICES");
+      db.save();
+      return HttpResponse.json(deviceView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/devices/:id`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.devices ?? []).find((d) => d.id === params.id);
+      if (!x) return problem(404, "SYNC_DEVICE_NOT_FOUND", "Device not found.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== x.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const active = b.active === true;
+      if (active && nameTaken(tenant, x.branchId, name, x.id)) return NAME_TAKEN();
+      if (x.name !== name || x.active !== active) Object.assign(x, { name, active, version: x.version + 1, ...(active ? {} : { counterId: undefined }) });
+      db.save();
+      return HttpResponse.json(deviceView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/devices/:id/counter`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.devices ?? []).find((d) => d.id === params.id);
+      if (!x) return problem(404, "SYNC_DEVICE_NOT_FOUND", "Device not found.");
+      const stale = checkVersion(request, x.version);
+      if (stale) return stale;
+      const b = await body(request);
+      const counterId = typeof b.counterId === "string" ? b.counterId : undefined;
+      if (counterId !== x.counterId) {
+        if (!x.active) return problem(409, "SYNC_DEVICE_RETIRED", "This device is retired. Bring it back before choosing a counter.");
+        if (counterId) {
+          const c = (tenant.counters ?? []).find((k) => k.id === counterId);
+          if (!c) return problem(400, "SYNC_COUNTER_INVALID", "Choose one of this branch's counters.", { field: "counterId" });
+          if (c.branchId !== x.branchId) return problem(422, "SYNC_COUNTER_BRANCH_MISMATCH", "That counter belongs to another branch. Choose a counter of the device's branch.", { field: "counterId" });
+          if (!c.active) return problem(409, "SYNC_COUNTER_INACTIVE", "That counter is inactive. Choose an active counter or make it active first.", { field: "counterId" });
+        }
+        Object.assign(x, { counterId, version: x.version + 1 });
+      }
+      db.save();
+      return HttpResponse.json(deviceView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- printer profiles and counters (sync, DSK-03)
+/** Mirrors meno.sync.printer-max-copies (default 5), which the real API sends in /sync/devices/options. */
+const MAX_COPIES = 5;
+/** E2E only: sessionStorage "meno.mock.devices" = "fail" makes the profile and counter lists answer 500; "conflict" makes the next change answer 409 (someone else saved first). */
+const devicesSwitch = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.devices");
+  } catch {
+    return null;
+  }
+};
+function checkVersion(request: Request, version: number) {
+  const ifMatch = request.headers.get("If-Match");
+  if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+  if (devicesSwitch() === "conflict" || Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+  return null;
+}
+const branchNameOf = (t: MockTenant, branchId: string) => teamBranches(t).find((b) => b.id === branchId)?.name ?? "";
+const profileView = (t: MockTenant, p: MockPrinterProfile) => ({ ...p, branchName: branchNameOf(t, p.branchId), paperSizeLabel: LISTS.paper_size.find((o) => o.code === p.paperSize)?.label ?? p.paperSize });
+const counterView = (t: MockTenant, c: MockCounter) => ({ ...c, branchName: branchNameOf(t, c.branchId), printerProfileName: (t.printerProfiles ?? []).find((p) => p.id === c.printerProfileId)?.name });
+const page = <T,>(items: T[]) => ({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const PROFILE_TAKEN = () => problem(409, "SYNC_PRINTER_PROFILE_NAME_TAKEN", "This branch already has an active printer profile with that name. Choose another name.", { field: "name" });
+const COUNTER_TAKEN = () => problem(409, "SYNC_COUNTER_NAME_TAKEN", "This branch already has an active counter with that name. Choose another name.", { field: "name" });
+function profileValues(b: Json): { error: Response } | { error?: undefined; paperSize: string; copies: number; autoCut: boolean } {
+  const copies = Number(b.copies);
+  const paperSize = String(b.paperSize ?? "");
+  if (!LISTS.paper_size.some((o) => o.code === paperSize)) return { error: problem(400, "SYNC_PRINTER_PAPER_SIZE_INVALID", "Choose one of the listed paper sizes.", { field: "paperSize" }) };
+  if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES) return { error: problem(400, "SYNC_PRINTER_COPIES_INVALID", `Copies must be between 1 and ${MAX_COPIES}.`, { field: "copies" }) };
+  return { paperSize, copies, autoCut: b.autoCut === true };
+}
+
+const printerHandlers = [
+  http.get(
+    `${API}/sync/printer-profiles`,
+    withAuth(({ tenant, user, request }) => {
+      if (!canDevices(user, "view")) return denied();
+      if (devicesSwitch() === "fail") return problem(500, "HTTP_500", "Something went wrong on our side.");
+      const url = new URL(request.url);
+      const branchId = url.searchParams.get("branchId");
+      const active = url.searchParams.get("active");
+      const rows = (tenant.printerProfiles ?? []).filter((p) => (!branchId || p.branchId === branchId) && (active === null || String(p.active) === active));
+      return HttpResponse.json(page([...rows].sort((a, b) => a.name.localeCompare(b.name)).map((p) => profileView(tenant, p))));
+    }),
+  ),
+  http.post(
+    `${API}/sync/printer-profiles`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const branchId = String(b.branchId ?? "");
+      if (!tenant.branches.some((x) => x.id === branchId)) return problem(400, "SYNC_DEVICE_BRANCH_INVALID", "Choose one of your branches.", { field: "branchId" });
+      const v = profileValues(b);
+      if (v.error) return v.error;
+      if ((tenant.printerProfiles ?? []).some((p) => p.active && p.branchId === branchId && sameName(p.name, name))) return PROFILE_TAKEN();
+      const row: MockPrinterProfile = { id: newId(), branchId, name, ...v, active: true, createdAt: new Date().toISOString(), version: 0 };
+      (tenant.printerProfiles ??= []).push(row);
+      db.save();
+      return HttpResponse.json(profileView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/printer-profiles/:id`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.printerProfiles ?? []).find((p) => p.id === params.id);
+      if (!x) return problem(404, "SYNC_PRINTER_PROFILE_NOT_FOUND", "This printer profile doesn't exist.");
+      const stale = checkVersion(request, x.version);
+      if (stale) return stale;
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const active = b.active === true;
+      const v = profileValues(b);
+      if (v.error) return v.error;
+      const changed = x.name !== name || x.paperSize !== v.paperSize || x.copies !== v.copies || x.autoCut !== v.autoCut || x.active !== active;
+      if (changed) {
+        if (active && (tenant.printerProfiles ?? []).some((p) => p.id !== x.id && p.active && p.branchId === x.branchId && sameName(p.name, name))) return PROFILE_TAKEN();
+        if (x.active && !active && (tenant.counters ?? []).some((c) => c.active && c.printerProfileId === x.id)) return problem(409, "SYNC_PRINTER_PROFILE_IN_USE", "An active counter still prints with this profile. Change that counter's printer first.");
+        Object.assign(x, { name, ...v, active, version: x.version + 1 });
+      }
+      db.save();
+      return HttpResponse.json(profileView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/sync/counters`,
+    withAuth(({ tenant, user, request }) => {
+      if (!canDevices(user, "view")) return denied();
+      if (devicesSwitch() === "fail") return problem(500, "HTTP_500", "Something went wrong on our side.");
+      const url = new URL(request.url);
+      const branchId = url.searchParams.get("branchId");
+      const active = url.searchParams.get("active");
+      const rows = (tenant.counters ?? []).filter((c) => (!branchId || c.branchId === branchId) && (active === null || String(c.active) === active));
+      return HttpResponse.json(page([...rows].sort((a, b) => a.name.localeCompare(b.name)).map((c) => counterView(tenant, c))));
+    }),
+  ),
+  http.post(
+    `${API}/sync/counters`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const branchId = String(b.branchId ?? "");
+      if (!tenant.branches.some((x) => x.id === branchId)) return problem(400, "SYNC_DEVICE_BRANCH_INVALID", "Choose one of your branches.", { field: "branchId" });
+      const printerProfileId = typeof b.printerProfileId === "string" ? b.printerProfileId : undefined;
+      if (printerProfileId) {
+        const p = (tenant.printerProfiles ?? []).find((x) => x.id === printerProfileId);
+        if (!p || p.branchId !== branchId) return problem(400, "SYNC_PRINTER_PROFILE_INVALID", "Choose a printer profile of this branch.", { field: "printerProfileId" });
+        if (!p.active) return problem(409, "SYNC_COUNTER_PRINTER_INACTIVE", "That printer profile is inactive. Choose an active one or make it active first.", { field: "printerProfileId" });
+      }
+      if ((tenant.counters ?? []).some((c) => c.active && c.branchId === branchId && sameName(c.name, name))) return COUNTER_TAKEN();
+      const row: MockCounter = { id: newId(), branchId, name, printerProfileId, hasCashDrawer: b.hasCashDrawer === true, active: true, createdAt: new Date().toISOString(), version: 0 };
+      (tenant.counters ??= []).push(row);
+      db.save();
+      return HttpResponse.json(counterView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/counters/:id`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.counters ?? []).find((c) => c.id === params.id);
+      if (!x) return problem(404, "SYNC_COUNTER_NOT_FOUND", "This counter doesn't exist.");
+      const stale = checkVersion(request, x.version);
+      if (stale) return stale;
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const active = b.active === true;
+      const printerProfileId = typeof b.printerProfileId === "string" ? b.printerProfileId : undefined;
+      const hasCashDrawer = b.hasCashDrawer === true;
+      const changed = x.name !== name || x.printerProfileId !== printerProfileId || x.hasCashDrawer !== hasCashDrawer || x.active !== active;
+      if (changed) {
+        if (printerProfileId && (printerProfileId !== x.printerProfileId || (active && !x.active))) {
+          const p = (tenant.printerProfiles ?? []).find((q) => q.id === printerProfileId);
+          if (!p || p.branchId !== x.branchId) return problem(400, "SYNC_PRINTER_PROFILE_INVALID", "Choose a printer profile of this branch.", { field: "printerProfileId" });
+          if (!p.active) return problem(409, "SYNC_COUNTER_PRINTER_INACTIVE", "That printer profile is inactive. Choose an active one or make it active first.", { field: "printerProfileId" });
+        }
+        if (active && (tenant.counters ?? []).some((c) => c.id !== x.id && c.active && c.branchId === x.branchId && sameName(c.name, name))) return COUNTER_TAKEN();
+        if (x.active && !active && (tenant.devices ?? []).some((d) => d.active && d.counterId === x.id)) return problem(409, "SYNC_COUNTER_IN_USE", "An active device is assigned to this counter. Move or retire that device first.");
+        Object.assign(x, { name, printerProfileId, hasCashDrawer, active, version: x.version + 1 });
+      }
+      db.save();
+      return HttpResponse.json(counterView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- practice mode (tenancy PracticeController, AUT-12)
+// E2E / dev switches, sessionStorage (comma separated): "meno.mock.practice" = "available" (the day book step can be marked done) /
+// "error" (every read fails with a 500) / "noaccess" (the person has no practice permission). The invited staff member is a billing operator: view only.
+const canPractice = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`tenancy.practice.${p}`);
+const practiceVisible = (u: MockUser) => canPractice(u, "view") || canPractice(u, "manage");
+function practiceView(t: MockTenant) {
+  const latest = (t.practice ?? []).at(-1);
+  const steps = PRACTICE_TOUR.map((s) => {
+    const available = mockSwitch("meno.mock.practice", "available") && s.code === "DAY_BOOK";
+    const completedAt = latest?.done[s.code];
+    return { ...s, available, completed: Boolean(completedAt), completedAt };
+  });
+  const session = latest ? { id: latest.id, startedAt: latest.startedAt, startedByName: latest.startedByName, endedAt: latest.endedAt } : null;
+  return { status: !latest ? "NOT_STARTED" : latest.endedAt ? "ENDED" : "ACTIVE", session, steps };
+}
+const activePractice = (t: MockTenant): MockPracticeSession | undefined => (t.practice ?? []).find((s) => !s.endedAt);
+const NOT_ACTIVE = () => problem(409, "PRACTICE_NOT_ACTIVE", "Practice mode isn't on. Start practice first.");
+const PRACTICE_LIVE = () => problem(409, "TENANCY_ALREADY_LIVE", "Set-up is finished, so practice mode is closed.");
+
+const practiceHandlers = [
+  http.get(
+    `${API}/onboarding/practice`,
+    withAuth(({ tenant, user }) => {
+      if (!practiceVisible(user)) return denied();
+      if (mockSwitch("meno.mock.practice", "error")) return problem(500, "HTTP_500", "Server error.");
+      return HttpResponse.json(practiceView(tenant));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/practice/start`,
+    withAuth(({ tenant, user }) => {
+      if (!canPractice(user, "manage")) return denied();
+      if (tenant.live) return PRACTICE_LIVE();
+      if (activePractice(tenant)) return problem(409, "PRACTICE_ALREADY_ACTIVE", "Practice mode is already on.");
+      (tenant.practice ??= []).push({ id: newId(), startedAt: new Date().toISOString(), startedByName: user.fullName, done: {} });
+      db.save();
+      return HttpResponse.json(practiceView(tenant), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/practice/steps/:code/complete`,
+    withAuth<{ code: string }>(({ tenant, user, params }) => {
+      if (!canPractice(user, "manage")) return denied();
+      if (tenant.live) return PRACTICE_LIVE();
+      const step = PRACTICE_TOUR.find((s) => s.code === params.code);
+      if (!step) return problem(404, "PRACTICE_STEP_UNKNOWN", "This practice step doesn't exist.");
+      const session = activePractice(tenant);
+      if (!session) return NOT_ACTIVE();
+      if (!(mockSwitch("meno.mock.practice", "available") && step.code === "DAY_BOOK")) return problem(409, "PRACTICE_STEP_NOT_AVAILABLE", `This step needs ${step.needsFeature}, which isn't built yet.`);
+      session.done[step.code] ??= new Date().toISOString();
+      db.save();
+      return HttpResponse.json(practiceView(tenant));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/practice/end`,
+    withAuth(({ tenant, user }) => {
+      if (!canPractice(user, "manage")) return denied();
+      if (tenant.live) return PRACTICE_LIVE();
+      const session = activePractice(tenant);
+      if (!session) return NOT_ACTIVE();
+      session.endedAt = new Date().toISOString();
+      mark(tenant, "PRACTICE");
+      return HttpResponse.json(practiceView(tenant));
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- users (identity UserAdminController, PLT-06)
 /** Defaults plus the tenant's own live roles (role table, V202611271600). */
 const tenantRoles = (t: MockTenant) => [
@@ -194,7 +493,8 @@ const tenantRoles = (t: MockTenant) => [
 const effectivePerms = (t: MockTenant, role: string) => t.rolePermissions?.[role]?.codes ?? ROLE_PERMISSIONS[role] ?? [];
 const permissionsOf = (u: MockUser) => {
   const t = db.get().tenants[u.tenantId];
-  return [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
+  const all = [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
+  return mockSwitch("meno.mock.practice", "noaccess") ? all.filter((p) => !p.startsWith("tenancy.practice.")) : all; // e2e: a person with no practice permission
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
@@ -336,6 +636,58 @@ const auditHandlers = [
           (!from || e.at >= from) &&
           (!to || e.at < to),
       );
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- activity timeline (audit ActivityController, DSH-07)
+// Same synthetic entries as the audit report, as one-line summaries (no before / after / ip) grouped into areas.
+const ACTIVITY_MODULES = [
+  ["PEOPLE", "People and access", ["USER", "ROLE", "PERMISSION", "INVITATION"]],
+  ["SETUP", "Business set-up", ["BUSINESS", "COMPANY", "LICENCE", "BRANCH", "BOOKS", "SETTINGS", "ONBOARDING", "NUMBER_SERIES", "PRACTICE_SESSION", "ALERT_RULE"]],
+  ["TAX", "Tax and units", ["UNIT", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
+  ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
+  ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
+  ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
+  ["INVENTORY", "Inventory", ["RACK", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
+  ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
+  ["DEVICES", "Devices and counters", ["DEVICE", "PRINTER_PROFILE", "COUNTER"]],
+  ["OTHER", "Other", []],
+] as const;
+const moduleOf = (entityType: string): readonly [string, string] => {
+  const found = ACTIVITY_MODULES.find(([, , types]) => (types as readonly string[]).includes(entityType));
+  return found ? [found[0], found[1]] : ["OTHER", "Other"];
+};
+const activityHandlers = [
+  http.get(
+    `${API}/activity/options`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.activity.view")) return denied();
+      return HttpResponse.json({
+        people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
+        modules: ACTIVITY_MODULES.map(([code, label]) => ({ code, label })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/activity`,
+    withAuth(({ user, tenant, request }) => {
+      // E2E only: sessionStorage "meno.mock.activity" = "error" makes the timeline fail (the error state and Try again).
+      if (sessionStorage.getItem("meno.mock.activity") === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("audit.activity.view")) return denied();
+      const q = new URL(request.url).searchParams;
+      const from = q.get("from");
+      const to = q.get("to");
+      if (from && to && from >= to) return invalid("AUDIT_RANGE_INVALID", "The start of the period must be before its end.");
+      const page = Number(q.get("page") ?? 0);
+      const size = Number(q.get("size") ?? 25);
+      const all = auditEntries(tenant)
+        .map((e) => {
+          const [module, moduleLabel] = moduleOf(e.entityType);
+          return { id: e.id, at: e.at, userId: e.userId, userName: e.userName, action: e.action, actionLabel: e.actionLabel, entityType: e.entityType, entityLabel: e.entityLabel, module, moduleLabel, summary: e.summary };
+        })
+        .filter((e) => (!q.get("userId") || e.userId === q.get("userId")) && (!q.get("module") || e.module === q.get("module")) && (!from || e.at >= from) && (!to || e.at < to));
       return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
@@ -2363,6 +2715,129 @@ const purchaseDashboardHandlers = [
     }),
   ),
 ];
+// ---- notification centre (NTF-01) and alert rules (NTF-05). In memory per page load, like the other local mocks.
+type MockNotice = { id: string; userId: string; kind: string; severity: string; title: string; body?: string; link?: string; createdAt: string; read: boolean };
+type MockRuleType = { code: string; label: string; description: string; thresholdUnit?: string; minValue?: number; maxValue?: number; defaultThreshold?: number };
+const RULE_TYPES: MockRuleType[] = [
+  { code: "LOW_STOCK", label: "Low stock", description: "A medicine falls to its reorder level or below." },
+  { code: "NEAR_EXPIRY", label: "Near expiry", description: "A batch with stock is about to expire.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 90 },
+  { code: "CREDIT_OVERDUE", label: "Credit overdue", description: "A customer's credit bill is past its due date.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 1 },
+  { code: "LICENCE_EXPIRY", label: "Licence expiry", description: "A drug licence or FSSAI licence is about to expire.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 30 },
+  { code: "DEVICE_NOT_SYNCED", label: "Device not synced", description: "A counter device has not synced for a while.", thresholdUnit: "HOURS", minValue: 1, maxValue: 720, defaultThreshold: 24 },
+];
+const mockNotices: MockNotice[] = [];
+const seededInboxes = new Set<string>();
+const mockRuleChoices: Record<string, { enabled: boolean; threshold?: number; version: number }> = {};
+const ruleView = (t: MockRuleType) => {
+  const c = mockRuleChoices[t.code];
+  return { ...t, defaultEnabled: true, enabled: c ? c.enabled : true, threshold: c ? c.threshold : t.defaultThreshold, customised: Boolean(c), version: c ? c.version : 0 };
+};
+const notificationHandlers = [
+  http.get(
+    `${API}/notifications`,
+    withAuth(({ user, request }) => {
+      // E2E only: sessionStorage "meno.mock.notifications" = "error" makes the inbox fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.notifications") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      if (!seededInboxes.has(user.id)) {
+        seededInboxes.add(user.id);
+        const now = Date.now();
+        mockNotices.push(
+          { id: newId(), userId: user.id, kind: "NEAR_EXPIRY", severity: "WARNING", title: "3 batches expire within 90 days", body: "Check them before they reach the shelf.", link: "/inventory/expiry", createdAt: new Date(now - 3_600_000).toISOString(), read: false },
+          { id: newId(), userId: user.id, kind: "LOW_STOCK", severity: "INFO", title: "5 medicines are at their reorder level", link: "/inventory/low-stock", createdAt: new Date(now - 86_400_000).toISOString(), read: false },
+          { id: newId(), userId: user.id, kind: "LICENCE_EXPIRY", severity: "CRITICAL", title: "Your drug licence expires in 10 days", createdAt: new Date(now - 172_800_000).toISOString(), read: true },
+        );
+      }
+      const url = new URL(request.url);
+      const unread = url.searchParams.get("unread") === "true";
+      const page = Number(url.searchParams.get("page") ?? 0);
+      const size = Number(url.searchParams.get("size") ?? 25);
+      const mine = mockNotices.filter((n) => n.userId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const rows = unread ? mine.filter((n) => !n.read) : mine;
+      return HttpResponse.json({
+        items: rows.slice(page * size, page * size + size).map(({ userId: _u, ...n }) => n),
+        page,
+        size,
+        totalItems: rows.length,
+        totalPages: Math.ceil(rows.length / size),
+        unreadCount: mine.filter((n) => !n.read).length,
+      });
+    }),
+  ),
+  http.get(`${API}/notifications/unread-count`, withAuth(({ user }) => HttpResponse.json({ count: mockNotices.filter((n) => n.userId === user.id && !n.read).length }))),
+  http.post(
+    `${API}/notifications/read-all`,
+    withAuth(({ user }) => {
+      const mine = mockNotices.filter((n) => n.userId === user.id && !n.read);
+      mine.forEach((n) => (n.read = true));
+      return HttpResponse.json({ updated: mine.length });
+    }),
+  ),
+  http.post(
+    `${API}/notifications/:id/read`,
+    withAuth(({ user, params }) => {
+      const n = mockNotices.find((x) => x.id === params.id && x.userId === user.id);
+      if (!n) return problem(404, "NOTIFICATION_NOT_FOUND", "We couldn't find this notification.");
+      n.read = true;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/alert-rules`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("notification.rule.view")) return denied();
+      return HttpResponse.json({ rules: RULE_TYPES.map(ruleView) });
+    }),
+  ),
+  http.put(
+    `${API}/alert-rules/:code`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      const t = RULE_TYPES.find((x) => x.code === params.code);
+      if (!t) return problem(404, "NOTIFICATION_RULE_UNKNOWN", "This alert rule doesn't exist.");
+      const b = await body(request);
+      const stored = mockRuleChoices[t.code];
+      if ((stored?.version ?? 0) !== Number(String(request.headers.get("If-Match") ?? "").replace(/\D/g, ""))) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const threshold = b.threshold == null ? undefined : Number(b.threshold);
+      if (t.thresholdUnit && (threshold == null || !Number.isInteger(threshold) || threshold < (t.minValue ?? 0) || threshold > (t.maxValue ?? 0))) {
+        return problem(400, "NOTIFICATION_RULE_THRESHOLD_RANGE", `Enter a number from ${t.minValue} to ${t.maxValue}.`);
+      }
+      const enabled = Boolean(b.enabled);
+      if (!(stored === undefined && enabled && threshold === t.defaultThreshold) && !(stored && stored.enabled === enabled && stored.threshold === threshold)) {
+        mockRuleChoices[t.code] = { enabled, threshold, version: (stored?.version ?? 0) + 1 };
+      }
+      return HttpResponse.json(ruleView(t), { headers: { ETag: `"${ruleView(t).version}"` } });
+    }),
+  ),
+];
+// ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
+const retailDashboardHandlers = [
+  http.get(
+    `${API}/dashboard/retail`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("sales.dashboard.view")) return denied();
+      // E2E only: sessionStorage "meno.mock.retail" = "error" makes the dashboard fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.retail") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      return HttpResponse.json({
+        tiles: [
+          tile("COUNTER_SALES", "Needs counter bills (not built yet)."),
+          tile("BILLS_TODAY", "Needs counter bills (not built yet)."),
+          tile("COLLECTIONS_BY_MODE", "Needs counter bills and their payment modes (not built yet)."),
+          tile("RETURNS", "Needs sales returns (not built yet)."),
+          tile("TOP_ITEMS", "Needs posted bill lines to rank items (no bill can be posted yet)."),
+        ],
+      });
+    }),
+  ),
+];
 const supplierHandlers = [
   http.get(
     `${API}/suppliers`,
@@ -2917,7 +3392,8 @@ const SETTING_DEFS = [
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
-].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string });
+  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
+].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string; pattern?: string });
 /** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
 const settingsVersion: Record<string, number> = {};
 const settingValue = (t: MockTenant, d: (typeof SETTING_DEFS)[number]) => t.settings[d.key] ?? d.defaultValue;
@@ -2927,7 +3403,7 @@ function settingsPage(t: MockTenant) {
     groups: SETTING_GROUPS.map(([code, label]) => ({
       code,
       label,
-      settings: SETTING_DEFS.filter((d) => d.group === code).map((d) => ({ key: d.key, label: d.label, help: d.help, type: d.type, listCode: d.listCode, options: d.listCode ? (LISTS[d.listCode as keyof typeof LISTS] ?? []) : [], defaultValue: d.defaultValue, min: d.min, max: d.max, value: settingValue(t, d) })),
+      settings: SETTING_DEFS.filter((d) => d.group === code).map((d) => ({ key: d.key, label: d.label, help: d.help, type: d.type, listCode: d.listCode, options: d.listCode ? (LISTS[d.listCode as keyof typeof LISTS] ?? []) : [], defaultValue: d.defaultValue, min: d.min, max: d.max, pattern: d.pattern, value: settingValue(t, d) })),
     })),
   };
 }
@@ -2942,10 +3418,7 @@ const settingsHandlers = [
       for (const [k, v] of Object.entries(values)) {
         const d = SETTING_DEFS.find((x) => x.key === k);
         if (!d) return problem(400, "TENANCY_SETTING_UNKNOWN", `Unknown setting ${k}.`, { field: k });
-        const ok =
-          d.type === "BOOLEAN" ? v === "true" || v === "false"
-          : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
-          : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
+        const ok = settingOk(d, v);
         if (!ok) return problem(400, "TENANCY_SETTING_INVALID", `Invalid value for ${d.label}.`, { field: k });
       }
       if (ifMatchOf(request) !== (settingsVersion[tenant.id] ?? 0)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed the settings just now. Reload to see the latest and try again.");
@@ -4440,11 +4913,7 @@ export const builtHandlers = [
       for (const [k, v] of Object.entries(settings)) {
         const d = SETTINGS.find((x) => x.key === k);
         if (!d) return invalid("TENANCY_SETTING_UNKNOWN", `Unknown setting ${k}.`);
-        const ok =
-          d.type === "BOOLEAN" ? v === "true" || v === "false"
-          : d.type === "INTEGER" ? /^\d+$/.test(v) && Number(v) >= (d.min ?? 0) && Number(v) <= (d.max ?? Infinity)
-          : d.type === "LIST" ? (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v)
-          : true;
+        const ok = settingOk(d, v);
         if (!ok) return invalid("TENANCY_SETTING_INVALID", `Invalid value for ${k}.`);
       }
       tenant.settings = { ...tenant.settings, ...settings };
@@ -4596,10 +5065,14 @@ export const builtHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
   ...teamHandlers,
+  ...deviceHandlers,
+  ...practiceHandlers,
+  ...printerHandlers,
   ...userHandlers,
   ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,
   ...auditHandlers,
+  ...activityHandlers,
   ...discontinuedHandlers, // before itemHandlers: /items/discontinued must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,
@@ -4630,6 +5103,8 @@ export const builtHandlers = [
   ...reconciliationHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
+  ...notificationHandlers,
+  ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
   ...goodsReceiptHandlers,

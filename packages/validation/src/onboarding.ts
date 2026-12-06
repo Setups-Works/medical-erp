@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { checkGstin, email, fssai, indianMobile, isoDate, optional, optionValue, PAN_PATTERN, panFromGstin, pin } from "./fields";
+import { settingValueSchema } from "./settings";
 
 // Backend patterns (OnboardingController): NO_CONTROL = "[^\p{Cntrl}]*", STATE = "[0-9]{2}".
 const noControl = (s: string) => !/\p{Cc}/u.test(s);
@@ -161,7 +162,7 @@ export function financialYearChoices(today: string, fyStartMonth: number): strin
 }
 
 // Step 8 — billing preferences (ConfigurationRequest: settings map, keys and types from options.settings)
-export type SettingDefinition = { key: string; type: string; listCode?: string; defaultValue?: string; min?: number; max?: number };
+export type SettingDefinition = { key: string; type: string; listCode?: string; defaultValue?: string; min?: number; max?: number; pattern?: string };
 
 export function configurationStep(definitions: readonly SettingDefinition[], lists: Record<string, readonly { code?: string }[]>) {
   const shape: Record<string, z.ZodTypeAny> = {};
@@ -177,7 +178,8 @@ export function configurationStep(definitions: readonly SettingDefinition[], lis
     else if (d.type === "LIST") {
       const allowed = (lists[d.listCode ?? ""] ?? []).map((o) => o.code);
       shape[d.key] = z.string().refine((v) => allowed.includes(v), "Choose one.");
-    } else shape[d.key] = z.string().max(100);
+    } else if (d.type === "TEXT") shape[d.key] = settingValueSchema(d);
+    else shape[d.key] = z.string().max(100);
   }
   return z.object(shape);
 }

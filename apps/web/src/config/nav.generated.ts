@@ -4,11 +4,12 @@ import type { NavItemSpec } from "./nav";
 
 export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Dashboard","label":"Home dashboard","route":"/dashboard","edition":"B","features":["RPT-01","DSH-01","DSH-08"],"shortcut":"G H","permission":"all","live":true},
-  {"group":"Dashboard","label":"Retail dashboard","route":"/dashboard/retail","edition":"R","features":["DSH-02"],"live":false},
+  {"group":"Dashboard","label":"Retail dashboard","route":"/dashboard/retail","edition":"R","features":["DSH-02"],"permission":"sales.dashboard.view","live":true},
   {"group":"Dashboard","label":"Wholesale dashboard","route":"/dashboard/wholesale","edition":"W","features":["DSH-03"],"live":false},
   {"group":"Dashboard","label":"Inventory dashboard","route":"/dashboard/inventory","edition":"B","features":["DSH-04"],"permission":"inventory.dashboard.view","live":true},
   {"group":"Dashboard","label":"Financial dashboard","route":"/dashboard/finance","edition":"B","features":["DSH-05","ACX-13"],"live":false},
   {"group":"Dashboard","label":"Branch dashboard","route":"/dashboard/branches","edition":"B","features":["DSH-06","MKT-10"],"live":false},
+  {"group":"Dashboard","label":"Activity timeline","route":"/activity","edition":"B","features":["DSH-07"],"permission":"audit.activity.view","live":true},
   {"group":"Sales","label":"POS Billing","route":"/sales/pos","edition":"R","features":["POS-01","POS-02","POS-03","POS-07","POS-09","POS-10","POS-15"],"shortcut":"G P","live":false},
   {"group":"Sales","label":"Sales Invoices","route":"/sales/invoices","edition":"B","features":["WHS-03","POS-10","GST-02"],"shortcut":"G I","live":false},
   {"group":"Sales","label":"Sales Orders","route":"/sales/orders","edition":"W","features":["WHS-01","WHS-02","DOC-01"],"shortcut":"G O","live":false},
@@ -74,7 +75,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"CRM & Engagement","label":"Reminders","route":"/crm/reminders","edition":"B","features":["PTY-09","ACC-09"],"live":false},
   {"group":"CRM & Engagement","label":"Loyalty","route":"/crm/loyalty","edition":"R","features":["PTY-08"],"live":false},
   {"group":"CRM & Engagement","label":"Complaints","route":"/crm/complaints","edition":"B","features":["CRM-02"],"live":false},
-  {"group":"CRM & Engagement","label":"Notifications","route":"/notifications","edition":"B","features":["NTF-01","NTF-05","ENG-01"],"live":false},
+  {"group":"CRM & Engagement","label":"Notifications","route":"/notifications","edition":"B","features":["NTF-01","NTF-05","ENG-01"],"permission":"all","live":true},
   {"group":"Reports","label":"Reports Centre","route":"/reports","edition":"B","features":["RPT-13","RPT-16"],"shortcut":"G R","live":false},
   {"group":"Reports","label":"Sales Reports","route":"/reports/sales","edition":"B","features":["RPT-02","ANX-03","ANX-06"],"also":["/reports/sales-performance"],"live":false},
   {"group":"Reports","label":"Purchase Reports","route":"/reports/purchase","edition":"B","features":["RPT-03"],"permission":"reporting.purchase.view","live":true},
