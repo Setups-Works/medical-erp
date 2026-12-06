@@ -204,6 +204,10 @@ export const keys = {
     order: (id: string) => ["purchase", "orders", "one", id] as const,
     orderOptions: ["purchase", "orders", "options"] as const,
     priceLookup: (supplierId: string) => ["purchase", "orders", "price-lookup", supplierId] as const,
+    // purchase returns, the history (returns /api/v1/purchase-returns, RET-03)
+    returns: (filter: Record<string, string | undefined>, page: number) => ["purchase", "returns", "list", filter, page] as const,
+    return: (id: string) => ["purchase", "returns", "one", id] as const,
+    returnOptions: ["purchase", "returns", "options"] as const,
     // purchase invoices (purchase /api/v1/purchase-invoices, PUR-02) — Meyyarivu
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
   },

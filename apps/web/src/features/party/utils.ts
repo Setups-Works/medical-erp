@@ -34,6 +34,8 @@ export function partyTypeLabel(type: string): string {
 
 /** Where to open a supplier's purchase history (same static-export reason as the details page). */
 export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchases/?id=${encodeURIComponent(id)}`;
+/** The supplier's returns: Supplier returns (RET-03) filtered to this supplier. */
+export const supplierReturnsHref = (id: string) => `/purchase/returns/?supplier=${encodeURIComponent(id)}`;
 
 /** Where to open a supplier's price list (same static-export reason as the details page). */
 export const supplierPricesHref = (id: string) => `/masters/suppliers/prices/?id=${encodeURIComponent(id)}`;

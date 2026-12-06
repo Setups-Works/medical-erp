@@ -95,6 +95,12 @@ tags:
 - description: "Prefix, digits and next number of each document type, per branch and\
     \ financial year (GST Rule 46: at most 16 characters)."
   name: Number series
+- description: "Goods returned to a supplier, with the debit note: the history. A\
+    \ return is batch-wise (each line names the batch the stock leaves) and keeps\
+    \ the original rate and GST. Status: DRAFT, POSTED, CANCELLED. Money is decimal\
+    \ text with 4 decimals, quantities decimal text with 3. Reading only: posting\
+    \ a return is not built yet."
+  name: Purchase returns
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
 - description: "What each role may do, permission by permission."
@@ -1421,7 +1427,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_4
+      operationId: options_5
       responses:
         "200":
           content:
@@ -2227,7 +2233,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -3658,7 +3664,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -3680,7 +3686,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -6757,7 +6763,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -6908,7 +6914,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_1
+      operationId: options_2
       responses:
         "200":
           content:
@@ -7625,7 +7631,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -7871,7 +7877,7 @@ paths:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
         \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
-      operationId: options
+      operationId: options_1
       responses:
         "200":
           content:
@@ -7892,7 +7898,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -8045,6 +8051,153 @@ paths:
       summary: Issue a draft order
       tags:
       - Purchase orders
+  /api/v1/purchase-returns:
+    get:
+      description: "Returns of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
+        \ (a code from /options), q (return number or supplier name, 2+ characters),\
+        \ from / to (return date, inclusive). Needs returns.purchase.view."
+      operationId: list_4
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reason
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnPage"
+          description: One page of returns
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnPage"
+          description: "RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_REASON_INVALID,\
+            \ RETURNS_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase returns (page envelope)
+      tags:
+      - Purchase returns
+  /api/v1/purchase-returns/options:
+    get:
+      description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
+      operationId: options
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the history screen needs
+      tags:
+      - Purchase returns
+  /api/v1/purchase-returns/{id}:
+    get:
+      description: ETag = the version. Needs returns.purchase.view.
+      operationId: get_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: The return
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)
+      summary: One purchase return with its lines
+      tags:
+      - Purchase returns
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
@@ -18211,6 +18364,13 @@ components:
           type: boolean
         ready:
           type: boolean
+    ReasonOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     ReasonPage:
       type: object
       properties:
@@ -18626,6 +18786,193 @@ components:
         status:
           type: string
         value:
+          type: string
+    ReturnDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/ReturnInvoice"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnLine"
+        notes:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        reasonLabel:
+          type: string
+        roundOff:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/ReturnSupplier"
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReturnInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        supplierInvoiceNo:
+          type: string
+    ReturnLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        gstRate:
+          type: string
+        igst:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    ReturnOptions:
+      type: object
+      properties:
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonOption"
+        statuses:
+          type: array
+          items:
+            type: string
+    ReturnPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReturnSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceDocNo:
+          type: string
+        lineCount:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReturnSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
     RoleColumn:
       type: object
