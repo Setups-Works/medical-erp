@@ -277,3 +277,13 @@ export type DeviceCounterRequest = S["DeviceCounterRequest"];
 export type PracticeView = S["PracticeView"];
 export type PracticeSessionView = S["PracticeSessionView"];
 export type PracticeStepView = S["PracticeStepView"];
+
+// feature flags, channels and desktop releases (PLT-39)
+export type PlatformFlag = S["PlatformFlag"];
+export type PlatformFlagOverride = S["PlatformFlagOverride"];
+export type PlatformTenant = S["PlatformTenant"];
+export type DesktopRelease = S["DesktopRelease"];
+export type PlatformChange = S["PlatformChange"];
+export type PlatformChoice = S["PlatformChoice"];
+export type PlatformReleaseOptions = S["PlatformReleaseOptions"];
+export type ResolvedFlags = S["ResolvedFlags"];

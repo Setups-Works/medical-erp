@@ -127,7 +127,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Customers | License console | /platform/licenses | LIC-08, LIC-02, LIC-11 |  |
 | Customers | Plan catalogue | /platform/plans | LIC-01 |  |
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
-| Operations | Feature flags & releases | /platform/releases | PLT-39 |  |
+| Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 |  |
 | Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 |  |
 | Security | Privileged access | /platform/privileged-access | SEC-06 |  |
