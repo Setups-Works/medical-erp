@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.repository.ItemHsnQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.modules.catalog.repository.ItemSubstituteQueries;
 import com.setupsworks.meno.security.TenantContext;
 
 import org.springframework.stereotype.Service;
@@ -22,10 +23,12 @@ class CatalogFacadeService implements CatalogFacade {
 
     private final ItemStore store;
     private final ItemHsnQueries hsn;
+    private final ItemSubstituteQueries substitutes;
 
-    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn) {
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ItemSubstituteQueries substitutes) {
         this.store = store;
         this.hsn = hsn;
+        this.substitutes = substitutes;
     }
 
     @Override
@@ -52,5 +55,15 @@ class CatalogFacadeService implements CatalogFacade {
     @Override
     public long countItemsWithoutHsn() {
         return hsn.countWithoutHsn(TenantContext.requireTenantId());
+    }
+
+    @Override
+    public List<UUID> substituteIds(UUID itemId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return store.find(tenantId, itemId, false)
+                .filter(d -> d.values().dosageForm() != null && !d.values().dosageForm().isBlank())
+                .map(d -> substitutes.find(tenantId, itemId, ItemSubstituteService.LIMIT).stream()
+                        .filter(s -> !s.discontinued()).map(ItemSubstituteService.Substitute::id).toList())
+                .orElse(List.of());
     }
 }

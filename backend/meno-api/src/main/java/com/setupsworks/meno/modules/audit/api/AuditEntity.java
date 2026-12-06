@@ -25,6 +25,7 @@ public enum AuditEntity {
     BRAND("Brand"),
     SCHEDULE_RULE("Schedule rule"),
     UNIT("Unit"),
+    UNIT_CONVERSION("Unit conversion"),
     NUMBER_SERIES("Number series"),
     TAX_RATE("Tax rate"),
     HSN_TAX("HSN rate"),

@@ -26,6 +26,8 @@ tags:
   name: Stock
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
+- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
+  name: Unit conversions
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
@@ -64,6 +66,8 @@ tags:
   name: Racks
 - description: The signed-in person's in-app notifications.
   name: Notifications
+- description: Which features MENO has switched on for this business.
+  name: Feature flags
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
 - description: "The business's stock, pricing and printing settings, grouped for the\
@@ -73,6 +77,9 @@ tags:
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "MENO staff only (ADR-0020): feature flags, release channels and the\
+    \ staged desktop rollout."
+  name: Platform releases
 - description: Practice session and the guided tour. No sample data is created yet.
   name: Practice mode
 - description: Register a computer or counter to a branch; rename or retire it.
@@ -1032,6 +1039,7 @@ paths:
           - BRAND
           - SCHEDULE_RULE
           - UNIT
+          - UNIT_CONVERSION
           - NUMBER_SERIES
           - TAX_RATE
           - HSN_TAX
@@ -2466,6 +2474,19 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/feature-flags:
+    get:
+      operationId: myFeatureFlags
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedFlags"
+          description: "Channel (STABLE or EARLY_ACCESS) and every flag, on or off"
+      summary: My business's feature flags and release channel
+      tags:
+      - Feature flags
   /api/v1/free-qty-schemes:
     get:
       description: "By medicine name, newest start first. q searches medicine name\
@@ -4868,6 +4889,43 @@ paths:
       summary: Put a discontinued medicine back in use
       tags:
       - Medicines
+  /api/v1/items/{id}/substitutes:
+    get:
+      description: "Other active medicines of the business whose composition (salts\
+        \ and strengths, in any order) and dosage form match. unavailableReason says\
+        \ why there is no lookup (NO_COMPOSITION, NO_DOSAGE_FORM). At most 100, by\
+        \ name. Read only."
+      operationId: getItemSubstitutes
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: The substitutes (may be empty)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "Substitute medicines: the same salts and strengths in the same dosage\
+        \ form"
+      tags:
+      - Medicines
   /api/v1/manufacturers:
     get:
       description: "q finds names, GSTINs and contact people containing it (names\
@@ -5942,6 +6000,542 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/platform/releases/changes:
+    get:
+      description: "The last 50 changes made on this page, newest first."
+      operationId: listChanges
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+          description: "Who changed what, and when"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Recent changes
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases:
+    get:
+      operationId: listReleases
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseList"
+          description: "Releases with channel, stage and status"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Desktop releases, newest first"
+      tags:
+      - Platform releases
+    post:
+      description: Starts as DRAFT (nobody gets it yet).
+      operationId: createRelease
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReleaseRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "Field errors, PLATFORM_RELEASE_VERSION_INVALID, PLATFORM_CHANNEL_UNKNOWN"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_EXISTS
+      summary: List a desktop release
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases/{id}/advance:
+    post:
+      description: "If-Match: the release's version."
+      operationId: advanceRelease
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Moved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "PLATFORM_RELEASE_NOT_ADVANCEABLE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Move a release to its next rollout stage
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases/{id}/halt:
+    post:
+      description: "If-Match: the release's version."
+      operationId: haltRelease
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HaltRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Halted; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "PLATFORM_RELEASE_NOT_HALTABLE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Halt a rolling-out release
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases/{id}/resume:
+    post:
+      description: "If-Match: the release's version."
+      operationId: resumeRelease
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Resumed; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "PLATFORM_RELEASE_NOT_HALTED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Resume a halted release
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags:
+    get:
+      description: Each flag with how many businesses have an override.
+      operationId: listFlags
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagList"
+          description: "The flags, by code"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Feature flags
+      tags:
+      - Platform releases
+    post:
+      operationId: createFlag
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFlagRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: "Field errors, PLATFORM_FLAG_CODE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: PLATFORM_FLAG_EXISTS
+      summary: Create a feature flag
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags/{code}:
+    put:
+      description: "If-Match: the flag's version."
+      operationId: updateFlag
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FlagRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: PLATFORM_FLAG_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a feature flag
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags/{code}/tenants:
+    get:
+      operationId: listOverrides
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverrideList"
+          description: "The overrides, by business name"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverrideList"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverrideList"
+          description: PLATFORM_FLAG_NOT_FOUND
+      summary: Businesses with their own setting for a flag
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags/{code}/tenants/{tenantId}:
+    delete:
+      operationId: clearOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "PLATFORM_FLAG_NOT_FOUND, PLATFORM_TENANT_NOT_FOUND, PLATFORM_OVERRIDE_NOT_FOUND"
+      summary: Remove a business's own setting for a flag
+      tags:
+      - Platform releases
+    put:
+      operationId: setOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OverrideRequest"
+        required: true
+      responses:
+        "204":
+          description: Saved
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "PLATFORM_FLAG_NOT_FOUND, PLATFORM_TENANT_NOT_FOUND"
+      summary: Turn a flag on or off for one business
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/options:
+    get:
+      operationId: releaseOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformReleaseOptions"
+          description: Channels and the rollout stages in order
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformReleaseOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Channels and rollout stages
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/tenants:
+    get:
+      description: "At most 20, newest first, with their channel."
+      operationId: findTenants
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantList"
+          description: Matching businesses
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Find businesses by name or code
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/tenants/{tenantId}/channel:
+    put:
+      operationId: setChannel
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: The business with its new channel
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: PLATFORM_CHANNEL_UNKNOWN
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: PLATFORM_TENANT_NOT_FOUND
+      summary: Move a business to a release channel
+      tags:
+      - Platform releases
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -9920,6 +10514,156 @@ paths:
         \ delivery is set up"
       tags:
       - Team
+  /api/v1/unit-conversions:
+    get:
+      description: "Each conversion (larger unit, smaller unit, factor) and each chain\
+        \ from its largest unit down, with the factor of every step and in total."
+      operationId: listUnitConversions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversionList"
+          description: Conversions and chains
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversionList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Conversions and the chains they make
+      tags:
+      - Unit conversions
+    post:
+      description: 1 larger unit = factor smaller units. A unit converts into one
+        smaller unit only; chains are built by following conversions.
+      operationId: createUnitConversion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUnitConversionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "Field errors, CATALOG_UNIT_CONVERSION_FACTOR, CATALOG_UNIT_CONVERSION_SAME_UNIT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: CATALOG_UNIT_NOT_FOUND (also another business's unit)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "CATALOG_UNIT_CONVERSION_EXISTS, CATALOG_UNIT_CONVERSION_LOOP,\
+            \ CATALOG_UNIT_CONVERSION_FRACTION, CATALOG_UNIT_INACTIVE"
+      summary: Add a conversion
+      tags:
+      - Unit conversions
+  /api/v1/unit-conversions/{id}:
+    delete:
+      description: "For a conversion added by mistake. Nothing uses conversions yet;\
+        \ once medicines and stock do, a conversion in use cannot be removed."
+      operationId: deleteUnitConversion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's)
+      summary: Remove a conversion
+      tags:
+      - Unit conversions
+    put:
+      description: "If-Match: its version. The units cannot be changed: remove it\
+        \ and add another. Saving the same factor keeps the version."
+      operationId: updateUnitConversion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitConversionFactorRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "Field errors, CATALOG_UNIT_CONVERSION_FACTOR"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "CATALOG_UNIT_CONVERSION_FRACTION, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a conversion's factor
+      tags:
+      - Unit conversions
   /api/v1/units:
     get:
       description: q finds codes and names containing it (those starting with it first);
@@ -10911,6 +11655,22 @@ components:
       required:
       - active
       - name
+    ChangeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformChange"
+    ChannelRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - channel
     Check:
       type: object
       properties:
@@ -11111,6 +11871,16 @@ components:
             type: string
       required:
       - settings
+    ConversionUnit:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     CounterPage:
       type: object
       properties:
@@ -11197,6 +11967,49 @@ components:
         version:
           type: integer
           format: int64
+    CreateFlagRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+        earlyAccessEnabled:
+          type: boolean
+        enabled:
+          type: boolean
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - code
+      - earlyAccessEnabled
+      - enabled
+      - name
+    CreateReleaseRequest:
+      type: object
+      properties:
+        appVersion:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$"
+        channel:
+          type: string
+          maxLength: 20
+          minLength: 0
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - appVersion
+      - channel
     CreateRequest:
       type: object
       properties:
@@ -11300,6 +12113,34 @@ components:
         stateCode:
           type: string
         type:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    DesktopRelease:
+      type: object
+      properties:
+        appVersion:
+          type: string
+        channel:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        haltReason:
+          type: string
+        id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        rolloutPercent:
+          type: integer
+          format: int32
+        status:
           type: string
         updatedAt:
           type: string
@@ -11687,6 +12528,32 @@ components:
           - ACTIVE
           - INACTIVE
           - ALL
+    FlagList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformFlag"
+    FlagRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+        earlyAccessEnabled:
+          type: boolean
+        enabled:
+          type: boolean
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - earlyAccessEnabled
+      - enabled
+      - name
     ForgotPasswordRequest:
       type: object
       properties:
@@ -12181,6 +13048,15 @@ components:
           type: string
         tradeName:
           type: string
+    HaltRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - reason
     HsnRate:
       type: object
       properties:
@@ -12792,6 +13668,19 @@ components:
         totalPages:
           type: integer
           format: int32
+    ItemSubstitutes:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/SubstituteSource"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Substitute"
+        truncated:
+          type: boolean
+        unavailableReason:
+          type: string
     ItemSummary:
       type: object
       properties:
@@ -13588,6 +14477,23 @@ components:
       required:
       - rate
       - validFrom
+    NewUnitConversionRequest:
+      type: object
+      properties:
+        factor:
+          type: string
+          minLength: 1
+          pattern: "\\s*\\d{1,11}(\\.\\d{1,3})?\\s*"
+        fromUnitId:
+          type: string
+          format: uuid
+        toUnitId:
+          type: string
+          format: uuid
+      required:
+      - factor
+      - fromUnitId
+      - toUnitId
     NewUnitRequest:
       type: object
       properties:
@@ -13929,6 +14835,20 @@ components:
           format: uuid
         name:
           type: string
+    OverrideList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformFlagOverride"
+    OverrideRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     PaperSizeOption:
       type: object
       properties:
@@ -14358,6 +15278,67 @@ components:
           type: string
         stateCode:
           type: string
+    PlatformChange:
+      type: object
+      properties:
+        action:
+          type: string
+        at:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        staffName:
+          type: string
+        subject:
+          type: string
+        summary:
+          type: string
+    PlatformChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    PlatformFlag:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        earlyAccessEnabled:
+          type: boolean
+        enabled:
+          type: boolean
+        name:
+          type: string
+        overrides:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PlatformFlagOverride:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        setAt:
+          type: string
+          format: date-time
+        tenantCode:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
     PlatformLoginRequest:
       type: object
       properties:
@@ -14373,6 +15354,18 @@ components:
       required:
       - email
       - password
+    PlatformReleaseOptions:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformChoice"
+        stages:
+          type: array
+          items:
+            type: integer
+            format: int32
     PlatformSession:
       type: object
       properties:
@@ -14402,6 +15395,18 @@ components:
           type: array
           items:
             type: string
+    PlatformTenant:
+      type: object
+      properties:
+        channel:
+          type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PracticeSessionView:
       type: object
       properties:
@@ -15484,6 +16489,13 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    ReleaseList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesktopRelease"
     RenameRoleRequest:
       type: object
       properties:
@@ -15588,6 +16600,15 @@ components:
       required:
       - password
       - token
+    ResolvedFlags:
+      type: object
+      properties:
+        channel:
+          type: string
+        flags:
+          type: object
+          additionalProperties:
+            type: boolean
     RetailDashboard:
       type: object
       properties:
@@ -16319,6 +17340,44 @@ components:
           type: string
         label:
           type: string
+    Substitute:
+      type: object
+      properties:
+        brand:
+          type: string
+        code:
+          type: string
+        discontinued:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+        scheduleDiffers:
+          type: boolean
+        scheduleLabel:
+          type: string
+    SubstituteSource:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     Summary:
       type: object
       properties:
@@ -16693,6 +17752,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateView"
+    TenantList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformTenant"
     TokenResponse:
       type: object
       properties:
@@ -16725,6 +17791,57 @@ components:
         version:
           type: integer
           format: int64
+    UnitConversion:
+      type: object
+      properties:
+        factor:
+          type: string
+        fromUnit:
+          $ref: "#/components/schemas/ConversionUnit"
+        id:
+          type: string
+          format: uuid
+        toUnit:
+          $ref: "#/components/schemas/ConversionUnit"
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    UnitConversionChain:
+      type: object
+      properties:
+        factors:
+          type: array
+          items:
+            type: string
+        total:
+          type: string
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversionUnit"
+    UnitConversionFactorRequest:
+      type: object
+      properties:
+        factor:
+          type: string
+          minLength: 1
+          pattern: "\\s*\\d{1,11}(\\.\\d{1,3})?\\s*"
+      required:
+      - factor
+    UnitConversionList:
+      type: object
+      properties:
+        chains:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitConversionChain"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitConversion"
     UnitPage:
       type: object
       properties:

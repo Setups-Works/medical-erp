@@ -108,6 +108,14 @@ export type Unit = S["Unit"];
 export type UnitPage = S["UnitPage"];
 export type NewUnitRequest = S["NewUnitRequest"];
 export type UnitUpdateRequest = S["UnitUpdateRequest"];
+export type ItemSubstitutes = S["ItemSubstitutes"];
+export type Substitute = S["Substitute"];
+export type SubstituteSource = S["SubstituteSource"];
+export type NewUnitConversionRequest = S["NewUnitConversionRequest"];
+export type UnitConversion = S["UnitConversion"];
+export type UnitConversionChain = S["UnitConversionChain"];
+export type UnitConversionList = S["UnitConversionList"];
+export type ConversionUnit = S["ConversionUnit"];
 // number series (PLT-05)
 export type NumberSeries = S["NumberSeries"];
 export type NumberSeriesPage = S["NumberSeriesPage"];
@@ -282,3 +290,13 @@ export type DeviceCounterRequest = S["DeviceCounterRequest"];
 export type PracticeView = S["PracticeView"];
 export type PracticeSessionView = S["PracticeSessionView"];
 export type PracticeStepView = S["PracticeStepView"];
+
+// feature flags, channels and desktop releases (PLT-39)
+export type PlatformFlag = S["PlatformFlag"];
+export type PlatformFlagOverride = S["PlatformFlagOverride"];
+export type PlatformTenant = S["PlatformTenant"];
+export type DesktopRelease = S["DesktopRelease"];
+export type PlatformChange = S["PlatformChange"];
+export type PlatformChoice = S["PlatformChoice"];
+export type PlatformReleaseOptions = S["PlatformReleaseOptions"];
+export type ResolvedFlags = S["ResolvedFlags"];

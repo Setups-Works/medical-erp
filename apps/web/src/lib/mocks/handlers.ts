@@ -33,6 +33,7 @@ import {
   TERMS_VERSION,
 } from "./seed";
 import { platformHandlers } from "./platform";
+import { platformReleaseHandlers } from "./platformReleases";
 
 const API = "*/api/v1";
 
@@ -646,7 +647,7 @@ const auditHandlers = [
 const ACTIVITY_MODULES = [
   ["PEOPLE", "People and access", ["USER", "ROLE", "PERMISSION", "INVITATION"]],
   ["SETUP", "Business set-up", ["BUSINESS", "COMPANY", "LICENCE", "BRANCH", "BOOKS", "SETTINGS", "ONBOARDING", "NUMBER_SERIES", "PRACTICE_SESSION", "ALERT_RULE"]],
-  ["TAX", "Tax and units", ["UNIT", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
+  ["TAX", "Tax and units", ["UNIT", "UNIT_CONVERSION", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
   ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
   ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
   ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
@@ -1003,6 +1004,48 @@ const itemHandlers = [
       }
       const size = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get("size") ?? 20) || 20));
       return HttpResponse.json([...(itemHistory.get(String(params.id)) ?? []), ...syntheticHistory(String(params.id))].slice(0, size));
+    }),
+  ),
+  http.get(
+    `${API}/items/:id/substitutes`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const src = mockItems().find((i) => i.id === params.id);
+      if (!src) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      // E2E only: sessionStorage "meno.mock.substitutes" = "error" makes the lookup fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.substitutes") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      // Mirrors item_composition_key (V202612061800): lower case, brackets as spaces, number and unit joined, salts sorted.
+      const key = (c?: string) =>
+        (c ?? "")
+          .split("+")
+          .map((p) => p.toLowerCase().replace(/[()]/g, " ").replace(/\s+/g, " ").trim().replace(/(\d) ([a-zµ%])/g, "$1$2"))
+          .filter(Boolean)
+          .sort()
+          .join("+");
+      const source = { id: src.id, name: src.name, composition: src.composition || undefined, dosageForm: src.dosageForm || undefined };
+      if (!key(src.composition)) return HttpResponse.json({ item: source, unavailableReason: "NO_COMPOSITION", items: [], truncated: false });
+      if (!src.dosageForm?.trim()) return HttpResponse.json({ item: source, unavailableReason: "NO_DOSAGE_FORM", items: [], truncated: false });
+      const items = mockItems()
+        .filter((i) => i.id !== src.id && i.active && key(i.composition) === key(src.composition) && (i.dosageForm ?? "").toLowerCase() === src.dosageForm.toLowerCase())
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+        .map((i) => ({
+          id: i.id,
+          code: i.code,
+          name: i.name,
+          brand: i.brand,
+          manufacturerName: i.manufacturerName,
+          packLabel: i.packLabel,
+          schedule: i.schedule,
+          scheduleLabel: i.scheduleLabel,
+          rxRequired: i.rxRequired,
+          scheduleDiffers: (i.schedule ?? null) !== (src.schedule ?? null),
+          discontinued: Boolean(i.discontinuedAt),
+        }));
+      return HttpResponse.json({ item: source, items, truncated: false });
     }),
   ),
   http.put(
@@ -3448,6 +3491,91 @@ const unitHandlers = [
   ),
 ];
 
+// ---- unit conversions (CAT-17, UnitConversionService): one conversion per larger unit, factor above 1, no loops,
+// a fraction only into a unit that allows decimals, both units active. Synthetic and in memory.
+type MockConversion = { id: string; fromUnitId: string; toUnitId: string; factor: string; updatedAt: string; version: number };
+const mockConversionList: MockConversion[] = [];
+const conversionUnit = (id: string) => {
+  const u = mockUnitList.find((x) => x.id === id);
+  return u ? { id: u.id, code: u.code, name: u.name } : { id, code: "?", name: "?" };
+};
+const conversionFactorText = (n: number) => String(Number(n.toFixed(3)));
+const conversionView = (c: MockConversion) => ({ id: c.id, fromUnit: conversionUnit(c.fromUnitId), toUnit: conversionUnit(c.toUnitId), factor: c.factor, updatedAt: c.updatedAt, version: c.version });
+function conversionChains() {
+  const below = new Set(mockConversionList.map((c) => c.toUnitId));
+  return mockConversionList
+    .filter((c) => !below.has(c.fromUnitId))
+    .map((start) => {
+      const units = [conversionUnit(start.fromUnitId)];
+      const factors: string[] = [];
+      let total = 1;
+      for (let step: MockConversion | undefined = start; step; step = mockConversionList.find((c) => c.fromUnitId === step!.toUnitId)) {
+        units.push(conversionUnit(step.toUnitId));
+        factors.push(step.factor);
+        total *= Number(step.factor);
+      }
+      return { units, factors, total: conversionFactorText(total) };
+    });
+}
+/** The factor as the API reads it: text, above 1, up to 11 whole digits and 3 decimals. */
+function checkFactor(raw: unknown, smallerUnitId: string) {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!/^\d{1,11}(\.\d{1,3})?$/.test(text)) return invalid("COMMON_VALIDATION_FAILED", "Enter a number above 1, with up to 3 decimals.");
+  if (Number(text) <= 1) return problem(400, "CATALOG_UNIT_CONVERSION_FACTOR", "Enter a number above 1, with up to 3 decimals.");
+  const smaller = mockUnitList.find((u) => u.id === smallerUnitId);
+  if (!Number.isInteger(Number(text)) && !smaller?.allowsDecimal) return problem(409, "CATALOG_UNIT_CONVERSION_FRACTION", `${smaller?.name ?? "That unit"} is counted in whole numbers, so the factor must be a whole number.`);
+  return conversionFactorText(Number(text));
+}
+const unitConversionHandlers = [
+  // E2E only: sessionStorage "meno.mock.conversions" = "error" makes the list fail (the error state and Try again).
+  http.get(`${API}/unit-conversions`, withAuth(({ user }) => (sessionStorage.getItem("meno.mock.conversions") === "error" ? problem(500, "HTTP_500", "Server error.") : canViewItems(user) ? HttpResponse.json({ items: mockConversionList.map(conversionView), chains: conversionChains() }) : denied()))),
+  http.post(
+    `${API}/unit-conversions`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const from = mockUnitList.find((u) => u.id === b.fromUnitId);
+      const to = mockUnitList.find((u) => u.id === b.toUnitId);
+      if (!from || !to) return problem(404, "CATALOG_UNIT_NOT_FOUND", "This unit doesn't exist.");
+      const factor = checkFactor(b.factor, to.id);
+      if (factor instanceof Response) return factor;
+      if (from.id === to.id) return problem(400, "CATALOG_UNIT_CONVERSION_SAME_UNIT", "Choose two different units.");
+      if (!from.active || !to.active) return problem(409, "CATALOG_UNIT_INACTIVE", "Both units must be active. Make the unit active first.");
+      if (mockConversionList.some((c) => c.fromUnitId === from.id)) return problem(409, "CATALOG_UNIT_CONVERSION_EXISTS", `${from.name} already has a conversion. Change or remove it first.`);
+      for (let at: string | undefined = to.id; at; at = mockConversionList.find((c) => c.fromUnitId === at)?.toUnitId) {
+        if (at === from.id) return problem(409, "CATALOG_UNIT_CONVERSION_LOOP", `${to.name} already holds ${from.name}, so this would go in a circle.`);
+      }
+      const c: MockConversion = { id: newId(), fromUnitId: from.id, toUnitId: to.id, factor, updatedAt: new Date().toISOString(), version: 0 };
+      mockConversionList.push(c);
+      return HttpResponse.json(conversionView(c), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/unit-conversions/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const c = mockConversionList.find((x) => x.id === params.id);
+      if (!c) return problem(404, "CATALOG_UNIT_CONVERSION_NOT_FOUND", "This conversion doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== c.version) return conflict();
+      const factor = checkFactor((await body(request)).factor, c.toUnitId);
+      if (factor instanceof Response) return factor;
+      if (factor !== c.factor) Object.assign(c, { factor, updatedAt: new Date().toISOString(), version: c.version + 1 });
+      return HttpResponse.json(conversionView(c), { headers: { ETag: `"${c.version}"` } });
+    }),
+  ),
+  http.delete(
+    `${API}/unit-conversions/:id`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const i = mockConversionList.findIndex((x) => x.id === params.id);
+      if (i < 0) return problem(404, "CATALOG_UNIT_CONVERSION_NOT_FOUND", "This conversion doesn't exist.");
+      mockConversionList.splice(i, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -4719,6 +4847,7 @@ const validationHandlers = [
 
 export const builtHandlers = [
   ...platformHandlers,
+  ...platformReleaseHandlers,
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {
     const b = await body(request);
@@ -5165,6 +5294,7 @@ export const builtHandlers = [
   ...brandHandlers,
   ...manufacturerHandlers,
   ...unitHandlers,
+  ...unitConversionHandlers,
   ...numberSeriesHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another

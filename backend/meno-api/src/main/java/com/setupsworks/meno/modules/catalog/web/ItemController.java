@@ -14,6 +14,8 @@ import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemFormOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService.ItemHistoryEntry;
+import com.setupsworks.meno.modules.catalog.service.ItemSubstituteService;
+import com.setupsworks.meno.modules.catalog.service.ItemSubstituteService.ItemSubstitutes;
 import com.setupsworks.meno.modules.catalog.service.ItemMergeService;
 import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeCommand;
 import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeResult;
@@ -68,14 +70,16 @@ class ItemController {
     private final ItemHistoryService history;
     private final ItemMergeService merges;
     private final ItemExportService exports;
+    private final ItemSubstituteService substituteService;
 
     ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
-            ItemMergeService merges, ItemExportService exports) {
+            ItemMergeService merges, ItemExportService exports, ItemSubstituteService substituteService) {
         this.service = service;
         this.edits = edits;
         this.history = history;
         this.merges = merges;
         this.exports = exports;
+        this.substituteService = substituteService;
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")
@@ -156,6 +160,18 @@ class ItemController {
     List<ItemHistoryEntry> getItemHistory(@PathVariable UUID id,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return history.history(id, size);
+    }
+
+    @Operation(summary = "Substitute medicines: the same salts and strengths in the same dosage form",
+            description = "Other active medicines of the business whose composition (salts and strengths, in any "
+                    + "order) and dosage form match. unavailableReason says why there is no lookup (NO_COMPOSITION, "
+                    + "NO_DOSAGE_FORM). At most 100, by name. Read only.")
+    @ApiResponse(responseCode = "200", description = "The substitutes (may be empty)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}/substitutes")
+    ItemSubstitutes getItemSubstitutes(@PathVariable UUID id) {
+        return substituteService.substitutes(id);
     }
 
     @Operation(summary = "Change a medicine (whole set of details)",

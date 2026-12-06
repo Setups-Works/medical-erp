@@ -95,9 +95,12 @@ export const keys = {
     discontinued: (q: string | undefined, page: number) => ["catalog", "discontinued", q ?? "", page] as const,
     pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
+    substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
     manufacturers: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "manufacturers", filter, page] as const,
+    unitConversions: ["catalog", "unit-conversions"] as const,
+    unitChoices: ["catalog", "units", "choices"] as const,
     units: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "units", filter, page] as const,
     schedules: ["catalog", "drug-schedules"] as const,
     brandOptions: ["catalog", "brand-options"] as const,
@@ -214,6 +217,13 @@ export const keys = {
   platform: {
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
+    // feature flags, channels, desktop releases PLT-39
+    releaseOptions: ["platform", "releases", "options"] as const,
+    flags: ["platform", "releases", "flags"] as const,
+    overrides: (code: string) => ["platform", "releases", "flags", code, "tenants"] as const,
+    tenants: (q: string) => ["platform", "releases", "tenants", q] as const,
+    desktopReleases: ["platform", "releases", "desktop"] as const,
+    changes: ["platform", "releases", "changes"] as const,
   },
 
   // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu
