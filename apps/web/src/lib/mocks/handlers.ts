@@ -641,6 +641,58 @@ const auditHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- activity timeline (audit ActivityController, DSH-07)
+// Same synthetic entries as the audit report, as one-line summaries (no before / after / ip) grouped into areas.
+const ACTIVITY_MODULES = [
+  ["PEOPLE", "People and access", ["USER", "ROLE", "PERMISSION", "INVITATION"]],
+  ["SETUP", "Business set-up", ["BUSINESS", "COMPANY", "LICENCE", "BRANCH", "BOOKS", "SETTINGS", "ONBOARDING", "NUMBER_SERIES", "PRACTICE_SESSION", "ALERT_RULE"]],
+  ["TAX", "Tax and units", ["UNIT", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
+  ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
+  ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
+  ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
+  ["INVENTORY", "Inventory", ["RACK", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
+  ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
+  ["DEVICES", "Devices and counters", ["DEVICE", "PRINTER_PROFILE", "COUNTER"]],
+  ["OTHER", "Other", []],
+] as const;
+const moduleOf = (entityType: string): readonly [string, string] => {
+  const found = ACTIVITY_MODULES.find(([, , types]) => (types as readonly string[]).includes(entityType));
+  return found ? [found[0], found[1]] : ["OTHER", "Other"];
+};
+const activityHandlers = [
+  http.get(
+    `${API}/activity/options`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.activity.view")) return denied();
+      return HttpResponse.json({
+        people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
+        modules: ACTIVITY_MODULES.map(([code, label]) => ({ code, label })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/activity`,
+    withAuth(({ user, tenant, request }) => {
+      // E2E only: sessionStorage "meno.mock.activity" = "error" makes the timeline fail (the error state and Try again).
+      if (sessionStorage.getItem("meno.mock.activity") === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("audit.activity.view")) return denied();
+      const q = new URL(request.url).searchParams;
+      const from = q.get("from");
+      const to = q.get("to");
+      if (from && to && from >= to) return invalid("AUDIT_RANGE_INVALID", "The start of the period must be before its end.");
+      const page = Number(q.get("page") ?? 0);
+      const size = Number(q.get("size") ?? 25);
+      const all = auditEntries(tenant)
+        .map((e) => {
+          const [module, moduleLabel] = moduleOf(e.entityType);
+          return { id: e.id, at: e.at, userId: e.userId, userName: e.userName, action: e.action, actionLabel: e.actionLabel, entityType: e.entityType, entityLabel: e.entityLabel, module, moduleLabel, summary: e.summary };
+        })
+        .filter((e) => (!q.get("userId") || e.userId === q.get("userId")) && (!q.get("module") || e.module === q.get("module")) && (!from || e.at >= from) && (!to || e.at < to));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- medicine list (catalog ItemController, CAT-01)
 // Local dev only: synthetic medicines (generic salt names, made-up manufacturers); never a copy of DrugDB.
 const MOCK_SCHEDULES = [
@@ -5020,6 +5072,7 @@ export const builtHandlers = [
   ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,
   ...auditHandlers,
+  ...activityHandlers,
   ...discontinuedHandlers, // before itemHandlers: /items/discontinued must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,

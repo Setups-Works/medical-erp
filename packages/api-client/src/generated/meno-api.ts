@@ -4,6 +4,43 @@
  */
 
 export interface paths {
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent activity, newest first (page envelope)
+         * @description Filter by person, area of the product and period (from inclusive, to exclusive, ISO-8601 instants). Shows the one-line summary only; values are in the Audit report.
+         */
+        get: operations["recentActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filter lists: the tenant's people and the areas of the product */
+        get: operations["activityOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/permissions": {
         parameters: {
             query?: never;
@@ -3629,6 +3666,46 @@ export interface components {
             mobile: string;
             password: string;
         };
+        ActivityChoice: {
+            code?: string;
+            label?: string;
+        };
+        ActivityItem: {
+            action?: string;
+            actionLabel?: string;
+            /** Format: date-time */
+            at?: string;
+            entityLabel?: string;
+            entityType?: string;
+            /** Format: uuid */
+            id?: string;
+            module?: string;
+            moduleLabel?: string;
+            summary?: string;
+            /** Format: uuid */
+            userId?: string;
+            userName?: string;
+        };
+        ActivityOptions: {
+            modules?: components["schemas"]["ActivityChoice"][];
+            people?: components["schemas"]["ActivityPerson"][];
+        };
+        ActivityPage: {
+            items?: components["schemas"]["ActivityItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ActivityPerson: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         Address: {
             city?: string;
             line1?: string;
@@ -6918,6 +6995,80 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    recentActivity: {
+        parameters: {
+            query?: {
+                userId?: string;
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of activity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description AUDIT_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+        };
+    };
+    activityOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People (deactivated too) and areas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityOptions"];
+                };
+            };
+        };
+    };
     permissionCatalogue: {
         parameters: {
             query?: never;

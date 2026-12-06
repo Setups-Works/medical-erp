@@ -82,7 +82,7 @@ class RoleAdminIntegrationTest {
                 // identity.user.view (V202611271500), catalog.item.view (V202611301000) and
                 // catalog.item.manage (V202611301200), tenancy.settings.view (V202612021200) and
                 // catalog.rack.view and inventory.adjustment.view / create / approve (stock adjustments), inventory.dashboard.view (V202612021400), reporting.purchase.view, purchase.dashboard.view (V202612031500), purchase.order.view / .manage (V202612031600), purchase.grn.view / .manage (V202612031800), inventory.stock.view (V202612031900), inventory.lowstock.view and inventory.reconciliation.view (V202612051600), sync.device.view / .manage (V202612052100), tenancy.practice.view / .manage (V202612061100), sales.dashboard.view (V202612061300), notification.rule.view / .manage (V202612061400).
-                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(28))
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(29))
                 .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].custom").value(false));
 
         call(get("/api/v1/admin/permissions"), bearer, null)
@@ -98,7 +98,7 @@ class RoleAdminIntegrationTest {
                 {"label":"Store auditor","description":"Reads staff lists","copyFrom":"BRANCH_MANAGER"}""")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.custom").value(true))
-                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("audit.activity.view", "catalog.item.manage", "catalog.item.view",
                         "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve",
                         "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "notification.rule.manage", "notification.rule.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.grn.manage", "purchase.grn.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "sales.dashboard.view", "sync.device.manage", "sync.device.view", "tenancy.practice.manage", "tenancy.practice.view", "tenancy.settings.view")))
                 .andExpect(jsonPath("$.permissionsVersion").value(1))
@@ -148,7 +148,7 @@ class RoleAdminIntegrationTest {
         call(post("/api/v1/admin/roles/BRANCH_MANAGER/reset"), bearer, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customised").value(false))
-                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.manage", "catalog.item.view",
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("audit.activity.view", "catalog.item.manage", "catalog.item.view",
                         "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve",
                         "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "notification.rule.manage", "notification.rule.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.grn.manage", "purchase.grn.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "sales.dashboard.view", "sync.device.manage", "sync.device.view", "tenancy.practice.manage", "tenancy.practice.view", "tenancy.settings.view")));
         call(get("/api/v1/admin/users"), bm, null).andExpect(status().isOk());

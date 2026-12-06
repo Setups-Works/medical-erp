@@ -33,10 +33,14 @@ A failed run is logged, never fatal: entries still land in the default partition
 ## Endpoints
 | Method | Path | Permission |
 |---|---|---|
+| GET | `/api/v1/activity/options` | `audit.activity.view` |
+| GET | `/api/v1/activity?userId&module&from&to&page&size` | `audit.activity.view` |
 | GET | `/api/v1/audit-events/options` | `audit.log.view` |
 | GET | `/api/v1/audit-events?userId&action&entityType&entityId&from&to&page&size` | `audit.log.view` |
 
 `from` inclusive, `to` exclusive (ISO-8601 instants; the client turns the user's local days into instants).
+
+Activity timeline (`/activity`, DSH-07): `ActivityTimelineService` reads the same trail as one-line summaries (no before / after / ip) and groups kinds of record into areas with `ActivityModule` (a presentation grouping the builder chose, Prakalya to confirm; `OTHER` = anything unlisted). `audit.activity.view` (V202612061500): OWNER and BRANCH_MANAGER; Auditor gets it when that role exists. No branch filter: `audit_log` has no branch column, so a branch manager sees the whole business.
 
 ## Who records today
 auth (sign-in, sign out everywhere), identity (user access / deactivate / reactivate, roles, permission grants,
