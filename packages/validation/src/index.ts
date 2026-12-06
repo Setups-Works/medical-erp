@@ -14,6 +14,7 @@ export * from "./taxation";
 export * from "./settings";
 export * from "./purchase";
 export * from "./goodsReceipt";
+export * from "./supplierClaim";
 export * from "./pricing";
 export * from "./inventory";
 export * from "./devices";

@@ -29,7 +29,8 @@ Rules:
 | Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
 | Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` | `purchase.invoice.view` |
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
-| Purchase | Purchase Returns | /purchase/returns | B | RET-03, RET-04 |  |  | `returns.purchase.view` |
+| Purchase | Purchase Returns | /purchase/returns | B | RET-03 |  |  | `returns.purchase.view` |
+| Purchase | Supplier Claims | /purchase/claims | B | RET-04 |  |  | `returns.claim.view` |
 | Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
