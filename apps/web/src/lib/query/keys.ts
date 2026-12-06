@@ -108,6 +108,7 @@ export const keys = {
     history: (id: string) => ["catalog", "history", id] as const,
     addOptions: ["catalog", "add-options"] as const,
     hsnTax: (hsn: string) => ["catalog", "hsn-tax", hsn] as const,
+    reference: (q: string) => ["catalog", "reference", q] as const,
     profile: (id: string) => ["catalog", "profile", id] as const,
     barcodeKinds: ["catalog", "barcode-kinds"] as const,
     barcodes: (filter: Record<string, string | undefined>, page: number) => ["catalog", "barcodes", filter, page] as const,

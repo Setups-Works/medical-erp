@@ -2333,6 +2333,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/medicine-reference/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One medicine from the reference, by its reference id (DDID…) */
+        get: operations["product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/medicine-reference/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the medicine reference by brand, salt or pack
+         * @description Needs 2 to 80 characters. Never cached. The notes say when the provider guessed (fuzzy spelling, a unit it ignored). If the provider is down the form is filled by hand.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -6089,6 +6126,7 @@ export interface components {
             /** Format: uuid */
             packUnitId?: string;
             printName?: string;
+            referenceId?: string;
             remarks?: string;
             rxRequired?: boolean;
             schedule?: string;
@@ -7599,6 +7637,15 @@ export interface components {
         ReferenceDatasetList: {
             items?: components["schemas"]["ReferenceDataset"][];
         };
+        ReferenceHit: {
+            composition?: string;
+            dosageForm?: string;
+            manufacturer?: string;
+            mrp?: number;
+            name?: string;
+            packaging?: string;
+            productId?: string;
+        };
         ReferenceLoad: {
             datasetCode?: string;
             /** Format: int64 */
@@ -7631,10 +7678,41 @@ export interface components {
         ReferenceLoadList: {
             items?: components["schemas"]["ReferenceLoad"][];
         };
+        ReferenceNotes: {
+            fuzzy?: boolean;
+            ignored?: string[];
+            searchedAs?: string;
+            unitIgnored?: boolean;
+        };
         ReferenceProblem: {
             /** Format: int32 */
             line?: number;
             reason?: string;
+        };
+        ReferenceProduct: {
+            composition?: string;
+            dosageForm?: string;
+            /** Format: date-time */
+            fetchedAt?: string;
+            manufacturer?: string;
+            mrp?: number;
+            name?: string;
+            packQuantity?: number;
+            packType?: string;
+            packaging?: string;
+            primaryUse?: string[];
+            productId?: string;
+            source?: string;
+            status?: string;
+            therapeuticClass?: string;
+        };
+        ReferenceSearch: {
+            hits?: components["schemas"]["ReferenceHit"][];
+            notes?: components["schemas"]["ReferenceNotes"];
+            query?: string;
+            source?: string;
+            /** Format: int32 */
+            total?: number;
         };
         RegistrationChoice: {
             code?: string;
@@ -14937,6 +15015,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Manufacturer"];
+                };
+            };
+        };
+    };
+    product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product: name, composition, form, manufacturer, pack, MRP hint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_ID_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matches (may be empty) and the provider's notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_QUERY_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_UNAVAILABLE (also when no provider is set) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
                 };
             };
         };

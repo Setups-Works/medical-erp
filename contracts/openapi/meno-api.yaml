@@ -65,6 +65,9 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: Search an Indian medicine data source to pre-fill the Add medicine
+    form.
+  name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
 - description: The signed-in person's in-app notifications.
@@ -6175,6 +6178,108 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/medicine-reference/products/{productId}:
+    get:
+      operationId: product
+      parameters:
+      - in: path
+        name: productId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: "The product: name, composition, form, manufacturer, pack,\
+            \ MRP hint"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_ID_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_NOT_FOUND
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_RATE_LIMITED
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_UNAVAILABLE
+      summary: "One medicine from the reference, by its reference id (DDID…)"
+      tags:
+      - Medicine reference
+  /api/v1/medicine-reference/search:
+    get:
+      description: "Needs 2 to 80 characters. Never cached. The notes say when the\
+        \ provider guessed (fuzzy spelling, a unit it ignored). If the provider is\
+        \ down the form is filled by hand."
+      operationId: search
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: Matches (may be empty) and the provider's notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: CATALOG_REFERENCE_QUERY_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: COMMON_PERMISSION_DENIED
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: CATALOG_REFERENCE_RATE_LIMITED
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: CATALOG_REFERENCE_UNAVAILABLE (also when no provider is set)
+      summary: "Search the medicine reference by brand, salt or pack"
+      tags:
+      - Medicine reference
   /api/v1/notifications:
     get:
       description: Newest first. unread=true keeps only the ones not read yet. Every
@@ -15469,6 +15574,9 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        referenceId:
+          type: string
+          pattern: "^DDID[A-Z0-9]{4,20}$"
         remarks:
           type: string
           maxLength: 500
@@ -18556,6 +18664,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReferenceDataset"
+    ReferenceHit:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        manufacturer:
+          type: string
+        mrp:
+          type: number
+        name:
+          type: string
+        packaging:
+          type: string
+        productId:
+          type: string
     ReferenceLoad:
       type: object
       properties:
@@ -18613,6 +18738,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReferenceLoad"
+    ReferenceNotes:
+      type: object
+      properties:
+        fuzzy:
+          type: boolean
+        ignored:
+          type: array
+          items:
+            type: string
+        searchedAs:
+          type: string
+        unitIgnored:
+          type: boolean
     ReferenceProblem:
       type: object
       properties:
@@ -18621,6 +18759,56 @@ components:
           format: int32
         reason:
           type: string
+    ReferenceProduct:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        fetchedAt:
+          type: string
+          format: date-time
+        manufacturer:
+          type: string
+        mrp:
+          type: number
+        name:
+          type: string
+        packQuantity:
+          type: number
+        packType:
+          type: string
+        packaging:
+          type: string
+        primaryUse:
+          type: array
+          items:
+            type: string
+        productId:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        therapeuticClass:
+          type: string
+    ReferenceSearch:
+      type: object
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceHit"
+        notes:
+          $ref: "#/components/schemas/ReferenceNotes"
+        query:
+          type: string
+        source:
+          type: string
+        total:
+          type: integer
+          format: int32
     RegistrationChoice:
       type: object
       properties:

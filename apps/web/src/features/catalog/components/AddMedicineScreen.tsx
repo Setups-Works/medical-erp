@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
-import type { ItemAddOptions } from "@meno/api-client";
+import type { ItemAddOptions, MedicineReferenceProduct } from "@meno/api-client";
 import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@meno/ui";
 import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions, useCreateItem, useHsnTax } from "../addQueries";
-import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, type AddTab } from "../addUtils";
+import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, mrpHint, referenceToForm, type AddTab, type ReferenceField } from "../addUtils";
+import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
+import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 import { itemHref } from "../utils";
 
 const LIST = "/masters/items/";
@@ -87,6 +89,10 @@ export function AddMedicineScreen() {
   );
 }
 
+/** The last choice of a dropdown that can create its own entries without leaving the page. */
+const ADD_NEW = "__ADD_NEW__";
+const withNew = (list: { value: string; label: string }[], noun: string) => [...list, { value: ADD_NEW, label: `+ Add new ${noun}…` }];
+
 const choose = (list: { value: string; label: string }[], none: string) => [{ value: NOTHING, label: none }, ...list];
 
 function AddForm({ options }: { options: ItemAddOptions }) {
@@ -94,10 +100,15 @@ function AddForm({ options }: { options: ItemAddOptions }) {
   const create = useCreateItem();
   const [tab, setTab] = useState<AddTab>("details");
   const [formError, setFormError] = useState<string | null>(null);
+  // Which "Add new…" dialog is open and the form field it fills once the new row exists.
+  const [quick, setQuick] = useState<{ kind: QuickKind; field: "categoryId" | "therapeuticClassId" | "storageConditionId" | "packUnitId" | "looseUnitId" } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [barcodeDraft, setBarcodeDraft] = useState("");
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  // Set when the form was pre-filled from the medicine reference (CAT-24): the reference id is saved as the medicine's
+  // source, and each filled field keeps a note until the user changes it.
+  const [reference, setReference] = useState<{ id: string; name: string; mrp: string | null; filled: Partial<Record<ReferenceField, string>> } | null>(null);
   const form = useForm<ItemAddForm>({ resolver: zodResolver(itemAddForm), defaultValues: emptyAddForm });
   const codes = useFieldArray({ control: form.control, name: "barcodes" });
   const { errors, isDirty, isSubmitting } = form.formState;
@@ -125,7 +136,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
     async (v) => {
       setFormError(null);
       try {
-        const created = await create.mutateAsync(formToCreateRequest(v));
+        const created = await create.mutateAsync({ ...formToCreateRequest(v), referenceId: reference?.id });
         router.push(itemHref(created.item?.id ?? ""));
       } catch (e) {
         const message = applyApiError(e, form.setError, API_FIELDS);
@@ -164,6 +175,15 @@ function AddForm({ options }: { options: ItemAddOptions }) {
     };
   }, [isDirty, router]);
 
+  /** Fills the form from a picked reference product; every value stays editable and the pharmacist-only fields stay empty. */
+  const applyReference = (p: MedicineReferenceProduct) => {
+    const filled = referenceToForm(p, { therapeuticClasses: options.therapeuticClasses, units: options.units });
+    for (const [field, value] of Object.entries(filled) as [ReferenceField, string][]) form.setValue(field, value, { shouldDirty: true, shouldValidate: true });
+    setReference({ id: p.productId ?? "", name: p.name ?? "", mrp: mrpHint(p.mrp), filled });
+    setFormError(null);
+  };
+  const marked = (field: ReferenceField) => (reference && reference.filled[field] !== undefined && form.watch(field) === reference.filled[field] ? "Filled from the medicine reference. Check it and edit if it is wrong." : undefined);
+
   const addBarcode = () => {
     const code = barcodeDraft.trim();
     if (!code) return;
@@ -192,22 +212,28 @@ function AddForm({ options }: { options: ItemAddOptions }) {
         <TabsContent value="details" forceMount hidden={tab !== "details"}>
           <FieldGroup title="Identity">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Medicine name" error={errors.name?.message} required className="md:col-span-2">
-                <Input autoComplete="off" autoFocus {...form.register("name")} data-testid="add-name" />
+              <Field label="Medicine name" error={errors.name?.message} hint={marked("name") ?? "Type a brand or salt: matches from the medicine reference fill the rest of the form. Or just type the name."} required className="md:col-span-2">
+                <Controller control={form.control} name="name" render={({ field }) => <MedicineReferenceSearch value={field.value} onChange={field.onChange} onBlur={field.onBlur} onPick={applyReference} />} />
               </Field>
-              <Field label="Print name" error={errors.printName?.message} hint="Shorter name for bills. Leave blank to print the medicine name." optional>
+              {reference && (
+                <Callout tone="info" className="md:col-span-2" data-testid="reference-picked">
+                  Filled from <span className="font-medium">{reference.name}</span>. Check each marked field before you save; the barcode, HSN, GST and schedule are still yours to enter.
+                  {reference.mrp && <> The reference MRP is {reference.mrp}; it is only a hint, enter the real MRP when you receive stock.</>}
+                </Callout>
+              )}
+              <Field label="Print name" error={errors.printName?.message} hint={marked("printName") ?? "Shorter name for bills. Leave blank to print the medicine name."} optional>
                 <Input autoComplete="off" {...form.register("printName")} />
               </Field>
               <Field label="Code" error={errors.code?.message} hint="Your own short code. Letters, digits, / _ or -." optional>
                 <Input autoComplete="off" className="font-mono" {...form.register("code")} />
               </Field>
-              <Field label="Brand" error={errors.brand?.message} optional>
+              <Field label="Brand" error={errors.brand?.message} hint={marked("brand")} optional>
                 <Input autoComplete="off" {...form.register("brand")} />
               </Field>
-              <Field label="Generic name" error={errors.genericName?.message} optional>
+              <Field label="Generic name" error={errors.genericName?.message} hint={marked("genericName")} optional>
                 <Input autoComplete="off" {...form.register("genericName")} />
               </Field>
-              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint="Pick one or type a new name to add it." optional className="md:col-span-2">
+              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint={marked("manufacturerName") ?? "Pick one or type a new name to add it."} optional className="md:col-span-2">
                 <Controller control={form.control} name="manufacturerName" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={(options.manufacturers ?? []).map((m) => m.name ?? "")} autoComplete="off" />} />
               </Field>
             </div>
@@ -221,12 +247,12 @@ function AddForm({ options }: { options: ItemAddOptions }) {
                 <Controller control={form.control} name="nature" render={({ field }) => <Select ref={field.ref} value={field.value || "GOODS"} onValueChange={field.onChange} options={natures} />} />
               </Field>
               <Field label="Category" error={errors.categoryId?.message} optional>
-                <Controller control={form.control} name="categoryId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={categoryOptions(options.categories, "None")} />} />
+                <Controller control={form.control} name="categoryId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => (v === ADD_NEW ? setQuick({ kind: "category", field: "categoryId" }) : field.onChange(v === NOTHING ? "" : v))} options={withNew(categoryOptions(options.categories, "None"), "category")} />} />
               </Field>
-              <Field label="Therapeutic class" error={errors.therapeuticClassId?.message} optional>
-                <Controller control={form.control} name="therapeuticClassId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={categoryOptions(options.therapeuticClasses, "None")} />} />
+              <Field label="Therapeutic class" error={errors.therapeuticClassId?.message} hint={marked("therapeuticClassId")} optional>
+                <Controller control={form.control} name="therapeuticClassId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => (v === ADD_NEW ? setQuick({ kind: "therapeuticClass", field: "therapeuticClassId" }) : field.onChange(v === NOTHING ? "" : v))} options={withNew(categoryOptions(options.therapeuticClasses, "None"), "therapeutic class")} />} />
               </Field>
-              <Field label="Remarks" error={errors.remarks?.message} optional className="md:col-span-2">
+              <Field label="Remarks" error={errors.remarks?.message} hint={marked("remarks")} optional className="md:col-span-2">
                 <Textarea rows={2} {...form.register("remarks")} />
               </Field>
               <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10 md:col-span-2">
@@ -243,19 +269,19 @@ function AddForm({ options }: { options: ItemAddOptions }) {
         <TabsContent value="pharmacy" forceMount hidden={tab !== "pharmacy"}>
           <FieldGroup title="Pharmacy" description="Composition, form, pack and schedule. A pharmacist should confirm the schedule before the medicine is sold.">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Composition" error={errors.composition?.message} hint="Salts and strength, for example Paracetamol (650mg)." optional className="md:col-span-2">
+              <Field label="Composition" error={errors.composition?.message} hint={marked("composition") ?? "Salts and strength, for example Paracetamol (650mg)."} optional className="md:col-span-2">
                 <Textarea rows={2} {...form.register("composition")} />
               </Field>
-              <Field label="Dosage form" error={errors.dosageForm?.message} optional>
+              <Field label="Dosage form" error={errors.dosageForm?.message} hint={marked("dosageForm")} optional>
                 <Controller control={form.control} name="dosageForm" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={options.dosageForms ?? []} autoComplete="off" />} />
               </Field>
-              <Field label="Pack type" error={errors.packType?.message} hint="Strip, bottle, tube…" optional>
+              <Field label="Pack type" error={errors.packType?.message} hint={marked("packType") ?? "Strip, bottle, tube…"} optional>
                 <Input autoComplete="off" {...form.register("packType")} />
               </Field>
-              <Field label="Units in a pack" error={errors.packQuantity?.message} optional>
+              <Field label="Units in a pack" error={errors.packQuantity?.message} hint={marked("packQuantity")} optional>
                 <Input inputMode="decimal" autoComplete="off" className="font-mono" {...form.register("packQuantity")} />
               </Field>
-              <Field label="Pack label" error={errors.packLabel?.message} hint="As printed, for example strip of 15 tablets." optional>
+              <Field label="Pack label" error={errors.packLabel?.message} hint={marked("packLabel") ?? "As printed, for example strip of 15 tablets."} optional>
                 <Input autoComplete="off" {...form.register("packLabel")} />
               </Field>
               <Field label="Schedule" error={errors.schedule?.message}>
@@ -265,7 +291,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
                 <Controller control={form.control} name="rxRequired" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={RX_OPTIONS} />} />
               </Field>
               <Field label="Storage condition" error={errors.storageConditionId?.message} optional>
-                <Controller control={form.control} name="storageConditionId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={choose((options.storageConditions ?? []).map((s) => ({ value: s.id ?? "", label: s.name ?? "" })), "None")} />} />
+                <Controller control={form.control} name="storageConditionId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => (v === ADD_NEW ? setQuick({ kind: "storage", field: "storageConditionId" }) : field.onChange(v === NOTHING ? "" : v))} options={withNew(choose((options.storageConditions ?? []).map((s) => ({ value: s.id ?? "", label: s.name ?? "" })), "None"), "storage condition")} />} />
               </Field>
               <Field label="Shelf life (months)" error={errors.shelfLifeMonths?.message} hint="Helps check batch expiry at purchase." optional>
                 <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("shelfLifeMonths")} />
@@ -314,11 +340,11 @@ function AddForm({ options }: { options: ItemAddOptions }) {
         <TabsContent value="stock" forceMount hidden={tab !== "stock"}>
           <FieldGroup title="Units" description="Loose sale needs a conversion between the pack unit and the loose unit under Unit conversion.">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Pack unit" error={errors.packUnitId?.message} optional>
-                <Controller control={form.control} name="packUnitId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={unitOptions("None")} />} />
+              <Field label="Pack unit" error={errors.packUnitId?.message} hint={marked("packUnitId")} optional>
+                <Controller control={form.control} name="packUnitId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => (v === ADD_NEW ? setQuick({ kind: "unit", field: "packUnitId" }) : field.onChange(v === NOTHING ? "" : v))} options={withNew(unitOptions("None"), "unit")} />} />
               </Field>
               <Field label="Loose unit" error={errors.looseUnitId?.message} optional>
-                <Controller control={form.control} name="looseUnitId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={unitOptions("None")} />} />
+                <Controller control={form.control} name="looseUnitId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => (v === ADD_NEW ? setQuick({ kind: "unit", field: "looseUnitId" }) : field.onChange(v === NOTHING ? "" : v))} options={withNew(unitOptions("None"), "unit")} />} />
               </Field>
               <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
                 <Checkbox className="mt-0.5" {...form.register("barcodeEnabled")} />
@@ -402,6 +428,14 @@ function AddForm({ options }: { options: ItemAddOptions }) {
           </>
         )}
       </div>
+    {quick && (
+        <QuickCreateDialog
+          kind={quick.kind}
+          onClose={() => setQuick(null)}
+          // One tick later, so the dropdown has the new option mounted before it is asked to show it.
+          onCreated={(id) => setTimeout(() => form.setValue(quick.field, id, { shouldDirty: true, shouldValidate: true }), 0)}
+        />
+      )}
     </form>
   );
 }

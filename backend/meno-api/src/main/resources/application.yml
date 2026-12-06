@@ -143,6 +143,9 @@ meno:
     # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
     barcode:
       max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
+    # Medicine reference lookups (CAT-24): searches one tenant may make per minute. ⚠ Starting value, Prakalya to confirm.
+    medicine-reference:
+      lookups-per-minute-per-tenant: ${MENO_MEDICINE_LOOKUPS_PER_MINUTE:60}
   imports:
     # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
     max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}
@@ -179,6 +182,14 @@ meno:
       base-url: ${MENO_GSTIN_BASE_URL:https://api.gstverify.dubey.app}
       api-key: ${MENO_GSTIN_API_KEY:}
       timeout: ${MENO_GSTIN_TIMEOUT:PT8S}
+    medicine:
+      # Indian medicine data (INT-11 / INT-12): none (default; fill by hand) | drugdb. The key is for the paid plan;
+      # keyless access is for evaluation only, and the provider decision is still open (Hub #758) ⚠.
+      provider: ${MENO_MEDICINE_PROVIDER:none}
+      base-url: ${MENO_MEDICINE_BASE_URL:https://drugdb.in}
+      api-key: ${MENO_MEDICINE_API_KEY:}
+      timeout: ${MENO_MEDICINE_TIMEOUT:PT5S}
+      product-cache-ttl: ${MENO_MEDICINE_PRODUCT_CACHE_TTL:PT1H}
     pincode:
       # Online PIN directory for PINs missing from MENO's own list (ADR-0021): postalpincode (default) | none.
       provider: ${MENO_PINCODE_PROVIDER:postalpincode}
