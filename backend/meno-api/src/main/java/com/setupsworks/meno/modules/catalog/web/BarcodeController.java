@@ -48,7 +48,7 @@ class BarcodeController {
     @GetMapping
     BarcodePage listBarcodes(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 10) String kind,
-            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.search(q, kind, page, size);
     }

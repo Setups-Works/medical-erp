@@ -108,7 +108,7 @@ public class BarcodeService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_BARCODE_KIND_UNKNOWN",
                     "Choose a barcode type from the list.");
         }
-        BarcodeStore.Page rows = barcodes.page(tenantId, text, kindCode, page * size, size);
+        BarcodeStore.Page rows = barcodes.page(tenantId, text, kindCode, (int) Math.min((long) page * size, Integer.MAX_VALUE), size);
         return new BarcodePage(rows.rows().stream().map(BarcodeService::view).toList(), page, size, rows.total(),
                 (int) Math.ceil(rows.total() / (double) size));
     }
