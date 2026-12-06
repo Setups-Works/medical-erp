@@ -192,6 +192,8 @@ for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(RO
 
 // practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.manage", "tenancy.practice.view"];
+// Supplier returns, the history (RET-03, V202612080900): OW BM IM.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.purchase.view"];
 // Add supplier / Add customer (PTY-01/02/03, V202612072000): OW BM IM add suppliers, OW BM BO add customers.
 for (const role of ["BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "party.supplier.create"];
 for (const role of ["BRANCH_MANAGER", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "party.customer.create"];
@@ -235,6 +237,7 @@ export const PERMISSION_MODULES = [
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
   { code: "inventory", label: "Inventory", permissions: [["inventory.adjustment.approve", "Approve or reject stock adjustments made by someone else"], ["inventory.adjustment.create", "Record a stock adjustment and cancel your own"], ["inventory.adjustment.view", "See stock adjustments"], ["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.lowstock.view", "See medicines at or below their reorder level"], ["inventory.reconciliation.run", "Run the stock ledger check now"], ["inventory.reconciliation.view", "See stock ledger drift and past reconciliation runs"], ["inventory.reorder.manage", "Set and remove reorder levels"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"], ["inventory.valuation.view", "See stock value as on a date"]] },
+  { code: "returns", label: "Returns", permissions: [["returns.purchase.view", "See purchase returns to suppliers"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },

@@ -189,6 +189,7 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 - `document_charge(id, tenant_id, document_type, document_id, kind[FREIGHT|INSURANCE|PACKING|OTHER], amount, gst_rate, cgst, sgst, igst, ledger_id)` (DOC-06)
 - `credit_note(+invoice_id null, kind[SALES_RETURN|BRK_EXP_RETURN|RATE_DIFF], printed_with_invoice boolean)` — combined bill links (WHS-15)
 - `sales_return`, `purchase_return`, `expiry_return` (+lines), `credit_note`, `debit_note`
+- `purchase_return(id, tenant_id, branch_id, fy_id, doc_no, doc_date, party_id, invoice_id null, reason_list, reason, notes, status[DRAFT|POSTED|CANCELLED], taxable/cgst/sgst/igst/cess/round_off/grand_total, posted_at, cancelled_at, cancel_reason, audit columns, version)` / `purchase_return_line(return_id, line_no, item_id, batch_id, qty, rate, taxable, gst_rate, cgst, sgst, igst, line_total)` (built read side, V202612080900): composite FKs to branch, financial year, party, purchase invoice and batch; `(reason_list, reason)` references `lookup_option` (list `purchase_return_reason`: EXPIRED, BREAKAGE, SHORT_DATED, WRONG_ITEM, RATE_DIFFERENCE); status CHECKs tie `posted_at`, `cancelled_at` and `cancel_reason` to the status; unique `(tenant_id, branch_id, fy_id, doc_no)`, one line per batch; RLS. Nothing writes them yet (Purchase return page); permission `returns.purchase.view`.
 
 ### compliance
 - `prescription(id, tenant_id, branch_id, doctor_id, patient_name, patient_age, rx_number, rx_date, file_id)`

@@ -3733,6 +3733,101 @@ const purchaseInvoiceHandlers = [
     }),
   ),
 ];
+// ---- purchase returns, the history (RET-03). Nothing can create a return yet (posting is the Purchase return page), so the
+// list is empty unless an E2E / demo sets sessionStorage "meno.mock.purchasereturns" = "sample" (three returns, one with lines)
+// or "error" (every call answers 500).
+const RETURN_REASONS: [string, string][] = [["EXPIRED", "Expired"], ["BREAKAGE", "Breakage"], ["SHORT_DATED", "Short-dated"], ["WRONG_ITEM", "Wrong item"], ["RATE_DIFFERENCE", "Rate difference"]];
+const returnFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.purchasereturns") ?? "";
+  } catch {
+    return "";
+  }
+};
+type MockReturn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode: string; invoiceId?: string; invoiceDocNo?: string; supplierInvoiceNo?: string; reason: string; status: "DRAFT" | "POSTED" | "CANCELLED"; notes?: string; cancelReason?: string; grandTotal: string; version: number; lines: { lineNo: number; itemId: string; itemCode: string; itemName: string; batchId: string; batchNo: string; expiryDate: string; qty: string; rate: string; taxable: string; gstRate: string; cgst: string; sgst: string; igst: string; lineTotal: string }[] };
+const SAMPLE_RETURNS: MockReturn[] = [
+  {
+    id: "00000000-0000-4000-8000-000000000f01", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PR/26-27/900002", docDate: "2026-12-03",
+    supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierCode: "SUP-001", invoiceId: "00000000-0000-4000-8000-000000000e03", invoiceDocNo: "PI/26-27/900001", supplierInvoiceNo: "SD-4471",
+    reason: "EXPIRED", status: "POSTED", notes: "Expired lot, picked up by the supplier.", grandTotal: "1180.0000", version: 1,
+    lines: [
+      { lineNo: 1, itemId: "00000000-0000-4000-8000-000000000d01", itemCode: "MED-0001", itemName: "Amoxycillin 500 Capsule", batchId: "00000000-0000-4000-8000-000000000b01", batchNo: "AMX-2301", expiryDate: "2026-11-30", qty: "10.000", rate: "98.5000", taxable: "985.0000", gstRate: "12.0000", cgst: "59.1000", sgst: "59.1000", igst: "0.0000", lineTotal: "1103.2000" },
+      { lineNo: 2, itemId: "00000000-0000-4000-8000-000000000d02", itemCode: "MED-0002", itemName: "Paracetamol 650 Tablet", batchId: "00000000-0000-4000-8000-000000000b02", batchNo: "PCM-0912", expiryDate: "2026-12-31", qty: "5.000", rate: "12.2500", taxable: "61.2500", gstRate: "12.0000", cgst: "3.6750", sgst: "3.6750", igst: "0.0000", lineTotal: "68.6000" },
+    ],
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000f02", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PR/26-27/900001", docDate: "2026-11-28",
+    supplierId: "00000000-0000-4000-8000-000000000a02", supplierName: "Example Pharma Traders", supplierCode: "SUP-002", reason: "BREAKAGE", status: "DRAFT", grandTotal: "0.0000", version: 0, lines: [],
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000f03", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "PR/26-27/900000", docDate: "2026-11-12",
+    supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", supplierCode: "SUP-001", reason: "WRONG_ITEM", status: "CANCELLED", cancelReason: "Raised against the wrong supplier.", grandTotal: "0.0000", version: 1, lines: [],
+  },
+];
+const returnSummary = (r: MockReturn) => ({ id: r.id, branchId: r.branchId, branchName: r.branchName, docNo: r.docNo, docDate: r.docDate, supplierId: r.supplierId, supplierName: r.supplierName, invoiceDocNo: r.invoiceDocNo, reason: r.reason, reasonLabel: RETURN_REASONS.find(([c]) => c === r.reason)?.[1] ?? r.reason, status: r.status, lineCount: r.lines.length, grandTotal: r.grandTotal, version: r.version });
+const purchaseReturnHandlers = [
+  http.get(
+    `${API}/purchase-returns/options`,
+    withAuth(({ user }) => {
+      if (returnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.purchase.view")) return denied();
+      return HttpResponse.json({ reasons: RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/purchase-returns`,
+    withAuth(({ user, request }) => {
+      if (returnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.purchase.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = p.get("status");
+      if (status && !["DRAFT", "POSTED", "CANCELLED"].includes(status)) return invalid("RETURNS_STATUS_INVALID", "Choose a status from the list.");
+      const reason = p.get("reason");
+      if (reason && !RETURN_REASONS.some(([c]) => c === reason)) return invalid("RETURNS_REASON_INVALID", "Choose a reason from the list.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("RETURNS_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+      const all = (returnFlag() === "sample" ? SAMPLE_RETURNS : [])
+        .filter((r) => (!status || r.status === status) && (!reason || r.reason === reason) && (!p.get("supplierId") || r.supplierId === p.get("supplierId")) && (!p.get("branchId") || r.branchId === p.get("branchId")) && (!q || `${r.docNo} ${r.supplierName}`.toLowerCase().includes(q)) && (!from || r.docDate >= from) && (!to || r.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
+        .map(returnSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-returns/:id`,
+    withAuth(({ user, params }) => {
+      if (returnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.purchase.view")) return denied();
+      const r = (returnFlag() === "sample" ? SAMPLE_RETURNS : []).find((x) => x.id === params.id);
+      if (!r) return problem(404, "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there.");
+      const posted = r.status === "POSTED";
+      return HttpResponse.json(
+        {
+          ...returnSummary(r),
+          fyId: "00000000-0000-4000-8000-0000000000f1",
+          supplier: { id: r.supplierId, code: r.supplierCode, name: r.supplierName },
+          invoice: r.invoiceId ? { id: r.invoiceId, docNo: r.invoiceDocNo, supplierInvoiceNo: r.supplierInvoiceNo } : undefined,
+          notes: r.notes,
+          taxableTotal: posted ? "1046.2500" : "0.0000",
+          cgstTotal: posted ? "62.7750" : "0.0000",
+          sgstTotal: posted ? "62.7750" : "0.0000",
+          igstTotal: "0.0000",
+          cessTotal: "0.0000",
+          roundOff: "0.0000",
+          postedAt: posted ? "2026-12-03T10:00:00.000Z" : undefined,
+          cancelledAt: r.status === "CANCELLED" ? "2026-11-13T10:00:00.000Z" : undefined,
+          cancelReason: r.cancelReason,
+          createdAt: "2026-11-12T09:00:00.000Z",
+          lines: r.lines,
+        },
+        { headers: { ETag: `"${r.version}"` } },
+      );
+    }),
+  ),
+];
 // ---- purchase orders (PUR-01): kept in sessionStorage per tenant so a reload keeps them. E2E only: sessionStorage
 // "meno.mock.purchaseorders" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409, no Purchase
 // order series), "branches" (the person works at two branches), "conflict" (the next issue / cancel answers 409, stale).
@@ -5936,6 +6031,7 @@ export const builtHandlers = [
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,
+  ...purchaseReturnHandlers,
   ...customerHandlers,
   ...stockHandlers,
   ...expiryHandlers,
