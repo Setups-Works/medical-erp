@@ -1842,7 +1842,7 @@ const customerHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
       const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -2861,10 +2861,95 @@ const supplierHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
       const s = MOCK_SUPPLIERS.find((m) => m.id === id);
       if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
-      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
+];
+// ---- Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24): the options and the create calls. Parties
+// are pushed into the sample lists above, so they show in the lists and details until the page is reloaded.
+type MockProfile = { kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
+const EMPTY_PROFILE: MockProfile = { contacts: [], addresses: [], licences: [] };
+const PARTY_PROFILES = new Map<string, MockProfile>();
+const partyCounters: Record<string, number> = { SUPPLIER: 0, CUSTOMER: 0, RETAILER: 0 };
+const PARTY_OPTIONS = {
+  supplierTypes: [["MANUFACTURER", "Manufacturer"], ["DISTRIBUTOR", "Distributor"], ["STOCKIST", "Stockist"], ["CNF_AGENT", "C&F agent"], ["SUPER_STOCKIST", "Super stockist"], ["OTHER", "Other"]].map(([code, label]) => ({ code, label })),
+  customerTypes: [["RETAIL", "Retail (person)"], ["RETAILER", "Retailer (pharmacy)"], ["HOSPITAL", "Hospital"], ["CLINIC", "Clinic"], ["INSTITUTION", "Institution"]].map(([code, label]) => ({ code, label })),
+  registrationTypes: [
+    { code: "REGULAR", label: "Regular", gstinRule: "REQUIRED", inputCredit: true },
+    { code: "COMPOSITION", label: "Composition", gstinRule: "REQUIRED", inputCredit: false },
+    { code: "UNREGISTERED", label: "Unregistered", gstinRule: "NOT_ALLOWED", inputCredit: false },
+    { code: "SEZ", label: "SEZ", gstinRule: "REQUIRED" },
+    { code: "OVERSEAS", label: "Overseas", gstinRule: "NOT_ALLOWED" },
+  ],
+  rateModes: [{ code: "EXCLUSIVE", label: "Exclusive of GST" }, { code: "INCLUSIVE", label: "Inclusive of GST" }],
+  contactTypes: [["PRIMARY", "Primary"], ["ACCOUNTS", "Accounts"], ["ORDERS", "Orders"], ["SALES_REP", "Sales rep"]].map(([code, label]) => ({ code, label })),
+  addressTypes: [["BILLING", "Billing"], ["SHIPPING", "Shipping"], ["GODOWN", "Godown"]].map(([code, label]) => ({ code, label })),
+  licenceKinds: [["DRUG", "Drug licence"], ["FSSAI", "FSSAI licence"], ["NDPS", "Narcotic (NDPS) licence"]].map(([code, label]) => ({ code, label })),
+  drugLicenceForms: ["20", "21", "20B", "21B", "20C", "21C"].map((code) => ({ code, label: `Form ${code}` })),
+};
+/** Mirrors PartyAddService: the rules that need more than the shape of a field. Returns a Problem response or null. */
+function checkNewParty(b: Record<string, unknown>, list: { name: string; gstin?: string; code?: string }[], noun: string) {
+  const bad = (status: number, code: string, message: string, field: string) => HttpResponse.json({ type: "about:blank", title: "Error", status, code, detail: message, field }, { status, headers: { "Content-Type": "application/problem+json" } });
+  const reg = PARTY_OPTIONS.registrationTypes.find((r) => r.code === b.registrationType);
+  if (!reg) return bad(422, "PARTY_OPTION_INVALID", "Choose the GST registration type from the list.", "registrationType");
+  const gstin = b.gstin ? String(b.gstin).toUpperCase() : "";
+  if (!gstin && reg.gstinRule === "REQUIRED") return bad(422, "PARTY_GSTIN_REQUIRED", `A ${reg.label} party needs a GSTIN.`, "gstin");
+  if (gstin && reg.gstinRule === "NOT_ALLOWED") return bad(422, "PARTY_GSTIN_NOT_ALLOWED", `A ${reg.label} party has no GSTIN. Clear it or change the registration type.`, "gstin");
+  if (gstin && checkGstin(gstin)) return bad(422, "PARTY_GSTIN_INVALID", "This GSTIN has a typing mistake: the last character doesn't match.", "gstin");
+  const contacts = (b.contacts as { type: string; mobile?: string }[]) ?? [];
+  const primaries = contacts.filter((c) => c.type === "PRIMARY");
+  if (primaries.length !== 1) return bad(422, primaries.length ? "PARTY_PRIMARY_CONTACT_DUPLICATE" : "PARTY_PRIMARY_CONTACT_REQUIRED", primaries.length ? "Only one contact can be the primary contact." : "Add one primary contact.", "contacts");
+  if (!primaries[0]?.mobile) return bad(422, "PARTY_CONTACT_MOBILE_REQUIRED", "The primary contact needs a mobile number.", `contacts.${contacts.indexOf(primaries[0]!)}.mobile`);
+  const addresses = (b.addresses as { type: string; stateCode: string }[]) ?? [];
+  const billings = addresses.filter((a) => a.type === "BILLING");
+  if (billings.length !== 1) return bad(422, billings.length ? "PARTY_BILLING_ADDRESS_DUPLICATE" : "PARTY_BILLING_ADDRESS_REQUIRED", billings.length ? "A party has one billing address." : "Add the billing address.", "addresses");
+  if (gstin && billings[0]!.stateCode !== gstin.slice(0, 2)) return bad(422, "PARTY_GSTIN_STATE_MISMATCH", "The billing address state doesn't match the GSTIN state.", `addresses.${addresses.indexOf(billings[0]!)}.stateCode`);
+  const name = tidyName(String(b.name ?? "")).toLowerCase();
+  if (list.some((p) => p.name.toLowerCase() === name)) return bad(409, `PARTY_${noun}_NAME_TAKEN`, `A ${noun.toLowerCase()} with this name already exists.`, "name");
+  if (gstin && list.some((p) => p.gstin === gstin)) return bad(409, `PARTY_${noun}_GSTIN_TAKEN`, `A ${noun.toLowerCase()} with this GSTIN already exists.`, "gstin");
+  if (b.code && [...MOCK_SUPPLIERS, ...MOCK_CUSTOMERS].some((p) => p.code?.toLowerCase() === String(b.code).toLowerCase())) return bad(409, "PARTY_CODE_TAKEN", "This code is already used. Pick another.", "code");
+  return null;
+}
+function profileOf(b: Record<string, unknown>): MockProfile {
+  const withId = (rows: unknown) => ((rows as Record<string, unknown>[]) ?? []).map((r) => ({ id: newId(), ...r }));
+  return { kind: String(b.kind), registrationType: String(b.registrationType), rateMode: b.rateMode ? String(b.rateMode) : undefined, creditLimit: b.creditLimit ? Number(b.creditLimit).toFixed(2) : undefined, contacts: withId(b.contacts), addresses: withId(b.addresses), licences: withId(b.licences) };
+}
+const nextPartyCode = (type: string, prefix: string) => `${prefix}-${String(++partyCounters[type]!).padStart(6, "0")}`;
+const partyAddHandlers = [
+  http.get(`${API}/party-options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!["party.supplier.create", "party.customer.create", "party.supplier.view", "party.customer.view"].some((c) => p.includes(c))) return denied();
+    return HttpResponse.json({ ...PARTY_OPTIONS, states: STATES.map((s) => ({ code: s.code, name: s.name })) });
+  })),
+  http.post(`${API}/suppliers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("party.supplier.create")) return denied();
+    const b = await body(request);
+    const failed = checkNewParty(b, MOCK_SUPPLIERS, "SUPPLIER");
+    if (failed) return failed;
+    const contacts = b.contacts as { type: string; mobile?: string }[];
+    const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
+    const id = newId();
+    const code = b.code ? String(b.code) : nextPartyCode("SUPPLIER", "SUP");
+    MOCK_SUPPLIERS.push({ id, code, name: tidyName(String(b.name)), printName: b.printName ? String(b.printName) : undefined, gstin: b.gstin ? String(b.gstin).toUpperCase() : undefined, stateCode: billing.stateCode, phone: contacts.find((c) => c.type === "PRIMARY")?.mobile, creditDays: b.creditDays == null ? undefined : Number(b.creditDays), active: true });
+    PARTY_PROFILES.set(id, profileOf(b));
+    return HttpResponse.json({ id, type: "SUPPLIER", code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/suppliers/${id}` } });
+  })),
+  http.post(`${API}/customers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("party.customer.create")) return denied();
+    const b = await body(request);
+    if (!PARTY_OPTIONS.customerTypes.some((t) => t.code === b.kind)) return invalid("PARTY_OPTION_INVALID", "Choose the customer type from the list.");
+    const type = b.kind === "RETAILER" ? "RETAILER" : "CUSTOMER";
+    const failed = checkNewParty(b, MOCK_CUSTOMERS.filter((c) => c.type === type), "CUSTOMER");
+    if (failed) return failed;
+    const contacts = b.contacts as { type: string; mobile?: string }[];
+    const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
+    const id = newId();
+    const code = b.code ? String(b.code) : nextPartyCode(type, type === "RETAILER" ? "RET" : "CUS");
+    MOCK_CUSTOMERS.push({ id, type, code, name: tidyName(String(b.name)), gstin: b.gstin ? String(b.gstin).toUpperCase() : undefined, stateCode: billing.stateCode, phone: contacts.find((c) => c.type === "PRIMARY")?.mobile, creditDays: b.creditDays == null ? undefined : Number(b.creditDays), active: true });
+    PARTY_PROFILES.set(id, profileOf(b));
+    return HttpResponse.json({ id, type, code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/customers/${id}` } });
+  })),
 ];
 // ---- supplier purchase register (RPT-03): synthetic invoices for the first supplier only; the rest have no purchases yet
 type MockPurchase = { id: string; docNo: string; docDate: string; supplierInvoiceNo: string; supplierInvoiceDate: string; status: "POSTED" | "REVERSED"; branchName: string; lineCount: number; taxable: string; tax: string; grandTotal: string };
@@ -5088,6 +5173,7 @@ export const builtHandlers = [
   ...validationHandlers,
   ...rateChangeHandlers, // /gst/rate-changes/preview is registered before /gst/rate-changes/:id
   ...supplierHandlers,
+  ...partyAddHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,

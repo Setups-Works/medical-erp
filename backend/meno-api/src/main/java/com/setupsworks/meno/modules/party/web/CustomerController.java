@@ -1,8 +1,12 @@
 package com.setupsworks.meno.modules.party.web;
 
+import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.party.domain.PartyInput;
+import com.setupsworks.meno.modules.party.service.PartyAddService;
+import com.setupsworks.meno.modules.party.service.PartyAddService.Created;
 import com.setupsworks.meno.modules.party.service.CustomerDetailService;
 import com.setupsworks.meno.modules.party.service.CustomerDetailService.CustomerDetail;
 import com.setupsworks.meno.modules.party.service.CustomerListService;
@@ -12,6 +16,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -21,6 +26,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,10 +45,12 @@ class CustomerController {
     private final CustomerListService service;
 
     private final CustomerDetailService details;
+    private final PartyAddService adder;
 
-    CustomerController(CustomerListService service, CustomerDetailService details) {
+    CustomerController(CustomerListService service, CustomerDetailService details, PartyAddService adder) {
         this.service = service;
         this.details = details;
+        this.adder = adder;
     }
 
     @Operation(summary = "Customers and retailers by name (page envelope)",
@@ -69,5 +78,27 @@ class CustomerController {
     ResponseEntity<CustomerDetail> getCustomer(@PathVariable UUID id) {
         CustomerDetail customer = details.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(customer.version())).body(customer);
+    }
+
+    @Operation(summary = "Add a customer or retailer",
+            description = "Creates the party with its contacts, addresses and licences in one transaction. kind is an "
+                    + "option of customer_type (RETAILER makes a RETAILER party, the others a CUSTOMER party); registrationType decides whether a GSTIN is required, allowed or not "
+                    + "(see /api/v1/party-options). An empty code takes the next automatic one. Exactly one PRIMARY "
+                    + "contact (with a mobile) and one BILLING address (its state equals the GSTIN state). "
+                    + "RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN per type, one code per "
+                    + "pharmacy; licences are stored as given, an expired one is not refused; no scan upload.")
+    @ApiResponse(responseCode = "201", description = "Created; Location and ETag set")
+    @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED with errors[]")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "409", description = "PARTY_CUSTOMER_NAME_TAKEN, PARTY_CUSTOMER_GSTIN_TAKEN, "
+            + "PARTY_CODE_TAKEN, PARTY_DUPLICATE")
+    @ApiResponse(responseCode = "422", description = "PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, "
+            + "PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, "
+            + "PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Created> addCustomer(@Valid @RequestBody PartyInput.Create body) {
+        Created created = adder.addCustomer(body);
+        return ResponseEntity.created(URI.create("/api/v1/customers/" + created.id()))
+                .header(HttpHeaders.ETAG, Versions.etag(created.version())).body(created);
     }
 }

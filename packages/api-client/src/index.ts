@@ -176,6 +176,11 @@ export type ReferenceDataset = S["ReferenceDataset"];
 export type ReferenceLoad = S["ReferenceLoad"];
 export type ReferenceProblem = S["ReferenceProblem"];
 export type PincodeInfo = S["PincodeInfo"];
+// Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24)
+export type PartyOptions = S["PartyOptions"];
+export type PartyCreateRequest = S["PartyCreateRequest"];
+export type PartyCreated = S["PartyCreated"];
+export type PartyProfileView = S["PartyProfileView"];
 export type IfscInfo = S["IfscInfo"];
 // GST configuration (GST-09): tax rates, HSN rates, registrations
 export type GstRegistration = S["GstRegistration"];

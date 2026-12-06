@@ -118,6 +118,9 @@ tags:
   name: Role discount limits
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "Types, GST registration types, contact / address / licence kinds and\
+    \ states."
+  name: Party options
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: Open a staff invitation link and join the business.
@@ -1377,7 +1380,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -2216,6 +2219,60 @@ paths:
       summary: Customers and retailers by name (page envelope)
       tags:
       - Customers
+    post:
+      description: "Creates the party with its contacts, addresses and licences in\
+        \ one transaction. kind is an option of customer_type (RETAILER makes a RETAILER\
+        \ party, the others a CUSTOMER party); registrationType decides whether a\
+        \ GSTIN is required, allowed or not (see /api/v1/party-options). An empty\
+        \ code takes the next automatic one. Exactly one PRIMARY contact (with a mobile)\
+        \ and one BILLING address (its state equals the GSTIN state). RULES (the builder's,\
+        \ Prakalya to confirm): one name per type, one GSTIN per type, one code per\
+        \ pharmacy; licences are stored as given, an expired one is not refused; no\
+        \ scan upload."
+      operationId: addCustomer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "COMMON_VALIDATION_FAILED with errors[]"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_CUSTOMER_NAME_TAKEN, PARTY_CUSTOMER_GSTIN_TAKEN, PARTY_CODE_TAKEN,\
+            \ PARTY_DUPLICATE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED,\
+            \ PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED,\
+            \ PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related"
+      summary: Add a customer or retailer
+      tags:
+      - Customers
   /api/v1/customers/{id}:
     get:
       description: ETag = the version.
@@ -2807,7 +2864,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -5561,7 +5618,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_1
+      operationId: options_2
       responses:
         "200":
           content:
@@ -5707,6 +5764,28 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/party-options:
+    get:
+      description: "Needs one of party.supplier.create / .view, party.customer.create\
+        \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
+        \ and inputCredit (null = not confirmed)."
+      operationId: options_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyOptions"
+          description: The lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Option lists of the supplier and customer forms
+      tags:
+      - Party options
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -8767,6 +8846,59 @@ paths:
       summary: Suppliers by name (page envelope)
       tags:
       - Suppliers
+    post:
+      description: "Creates the party with its contacts, addresses and licences in\
+        \ one transaction. kind is an option of vendor_type; registrationType decides\
+        \ whether a GSTIN is required, allowed or not (see /api/v1/party-options).\
+        \ An empty code takes the next automatic one. Exactly one PRIMARY contact\
+        \ (with a mobile) and one BILLING address (its state equals the GSTIN state).\
+        \ RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN\
+        \ per type, one code per pharmacy; licences are stored as given, an expired\
+        \ one is not refused; no scan upload."
+      operationId: addSupplier
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "COMMON_VALIDATION_FAILED with errors[]"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_SUPPLIER_NAME_TAKEN, PARTY_SUPPLIER_GSTIN_TAKEN, PARTY_CODE_TAKEN,\
+            \ PARTY_DUPLICATE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED,\
+            \ PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED,\
+            \ PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related"
+      summary: Add a supplier
+      tags:
+      - Suppliers
   /api/v1/suppliers/{id}:
     get:
       description: ETag = the supplier's version.
@@ -11111,6 +11243,8 @@ components:
           type: string
         printName:
           type: string
+        profile:
+          $ref: "#/components/schemas/PartyProfileView"
         stateCode:
           type: string
         stateName:
@@ -13802,6 +13936,200 @@ components:
           type: string
         label:
           type: string
+    PartyAddressInput:
+      type: object
+      properties:
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        line1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        line2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        pincode:
+          type: string
+          minLength: 1
+          pattern: "^[1-9][0-9]{5}$"
+        stateCode:
+          type: string
+          minLength: 1
+          pattern: "^[0-9]{2}$"
+        type:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+      required:
+      - city
+      - line1
+      - pincode
+      - stateCode
+      - type
+    PartyAddressView:
+      type: object
+      properties:
+        city:
+          type: string
+        district:
+          type: string
+        id:
+          type: string
+          format: uuid
+        line1:
+          type: string
+        line2:
+          type: string
+        name:
+          type: string
+        pincode:
+          type: string
+        stateCode:
+          type: string
+        type:
+          type: string
+    PartyContactInput:
+      type: object
+      properties:
+        designation:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        email:
+          type: string
+          maxLength: 254
+          minLength: 0
+          pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        mobile:
+          type: string
+          pattern: "^[6-9][0-9]{9}$"
+        officeNo:
+          type: string
+          pattern: "^[0-9 ()+-]{6,20}$"
+        person:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        type:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+      required:
+      - person
+      - type
+    PartyContactView:
+      type: object
+      properties:
+        designation:
+          type: string
+        email:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mobile:
+          type: string
+        officeNo:
+          type: string
+        person:
+          type: string
+        type:
+          type: string
+    PartyCreateRequest:
+      type: object
+      properties:
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAddressInput"
+          maxItems: 20
+          minItems: 0
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9/_-]{1,30}$"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyContactInput"
+          maxItems: 20
+          minItems: 0
+        creditDays:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 0
+        creditLimit:
+          type: string
+          pattern: "^[0-9]{1,13}(\\.[0-9]{1,2})?$"
+        gstin:
+          type: string
+          pattern: "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"
+        kind:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+        licences:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyLicenceInput"
+          maxItems: 30
+          minItems: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        printName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        rateMode:
+          type: string
+          pattern: "^[A-Z0-9_]{1,50}$"
+        registrationType:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+      required:
+      - addresses
+      - contacts
+      - kind
+      - name
+      - registrationType
+    PartyCreated:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyIssue:
       type: object
       properties:
@@ -13821,6 +14149,111 @@ components:
         partyType:
           type: string
         stateCode:
+          type: string
+    PartyLicenceInput:
+      type: object
+      properties:
+        form:
+          type: string
+          pattern: "^[A-Z0-9_]{1,50}$"
+        kind:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+        number:
+          type: string
+          maxLength: 40
+          minLength: 3
+          pattern: "^[^\\p{Cntrl}]*$"
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - kind
+      - number
+      - validTo
+    PartyLicenceView:
+      type: object
+      properties:
+        form:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        number:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+    PartyOptions:
+      type: object
+      properties:
+        addressTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        contactTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        customerTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        drugLicenceForms:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        licenceKinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        rateModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        registrationTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationOption"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/StateOption"
+        supplierTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+    PartyProfileView:
+      type: object
+      properties:
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAddressView"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyContactView"
+        creditLimit:
+          type: string
+        kind:
+          type: string
+        licences:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyLicenceView"
+        rateMode:
+          type: string
+        registrationType:
           type: string
     PermissionCatalogue:
       type: object
@@ -15032,6 +15465,17 @@ components:
           format: int32
         reason:
           type: string
+    RegistrationOption:
+      type: object
+      properties:
+        code:
+          type: string
+        gstinRule:
+          type: string
+        inputCredit:
+          type: boolean
+        label:
+          type: string
     RejectRequest:
       type: object
       properties:
@@ -15603,6 +16047,13 @@ components:
           type: string
         name:
           type: string
+    StateOption:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
     Status:
       type: object
       properties:
@@ -15907,6 +16358,8 @@ components:
           type: string
         printName:
           type: string
+        profile:
+          $ref: "#/components/schemas/PartyProfileView"
         stateCode:
           type: string
         stateName:
