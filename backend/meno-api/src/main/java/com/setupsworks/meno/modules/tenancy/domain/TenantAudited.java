@@ -42,6 +42,14 @@ public abstract class TenantAudited {
         this.updatedBy = by;
     }
 
+    public long getVersion() {
+        return version;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
     public UUID getTenantId() {
         return tenantId;
     }

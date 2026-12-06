@@ -61,6 +61,17 @@ export const keys = {
   settings: ["settings"] as const,
 
   // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
+  // firms (tenancy /api/v1/firms, PLT-02) and branch settings (tenancy /api/v1/branches, PLT-03) — Nitheesh
+  firms: {
+    all: ["firms"] as const,
+    options: ["firms", "options"] as const,
+    list: ["firms", "list"] as const,
+  },
+  branches: {
+    all: ["branches"] as const,
+    options: ["branches", "options"] as const,
+    list: (companyId: string | undefined, page: number) => ["branches", "list", companyId, page] as const,
+  },
   numberSeries: {
     all: ["number-series"] as const,
     options: ["number-series", "options"] as const,
@@ -95,6 +106,11 @@ export const keys = {
     discontinued: (q: string | undefined, page: number) => ["catalog", "discontinued", q ?? "", page] as const,
     pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
+    addOptions: ["catalog", "add-options"] as const,
+    hsnTax: (hsn: string) => ["catalog", "hsn-tax", hsn] as const,
+    profile: (id: string) => ["catalog", "profile", id] as const,
+    barcodeKinds: ["catalog", "barcode-kinds"] as const,
+    barcodes: (filter: Record<string, string | undefined>, page: number) => ["catalog", "barcodes", filter, page] as const,
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
@@ -147,6 +163,7 @@ export const keys = {
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
+    options: ["party", "options"] as const,
   },
 
   // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh

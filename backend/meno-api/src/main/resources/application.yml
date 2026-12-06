@@ -140,6 +140,9 @@ meno:
     export:
       max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
       batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+    # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
+    barcode:
+      max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
   imports:
     # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
     max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}

@@ -5,7 +5,7 @@
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
-import { checkGstin, financialYearEnd, GSTIN_MESSAGES } from "@meno/validation";
+import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
 import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
@@ -615,6 +615,7 @@ const auditHandlers = [
         people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
         entityTypes: AUDIT_ENTITIES.map(([code, label]) => ({ code, label })),
         actions: AUDIT_ACTIONS.map(([code, label]) => ({ code, label })),
+        modules: ACTIVITY_MODULES.map(([code, label]) => ({ code, label })),
       });
     }),
   ),
@@ -633,11 +634,13 @@ const auditHandlers = [
           (!q.get("userId") || e.userId === q.get("userId")) &&
           (!q.get("action") || e.action === q.get("action")) &&
           (!q.get("entityType") || e.entityType === q.get("entityType")) &&
+          (!q.get("module") || moduleOf(e.entityType)[0] === q.get("module")) &&
           (!q.get("entityId") || e.entityId === q.get("entityId")) &&
           (!from || e.at >= from) &&
           (!to || e.at < to),
       );
-      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+      const items = all.slice(page * size, page * size + size).map((e) => ({ ...e, module: moduleOf(e.entityType)[0], moduleLabel: moduleOf(e.entityType)[1] }));
+      return HttpResponse.json({ items, page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
 ];
@@ -1111,6 +1114,296 @@ const itemHandlers = [
         itemHistory.set(item.id, [entry, ...(itemHistory.get(item.id) ?? [])]);
       }
       return HttpResponse.json(item, { headers: { ETag: `"${item.version}"` } });
+    }),
+  ),
+];
+
+// ---- Add medicine and barcodes (CAT-01 to CAT-04, CAT-14, CAT-25), in memory for the dev session.
+// Registered before itemHandlers: /items/add-options and /items/hsn-tax must not match GET /items/:id.
+const MOCK_DEPARTMENTS: [string, string][] = [["PHARMA", "Pharma"], ["OTC", "OTC"], ["SURGICAL", "Surgical"], ["FMCG", "FMCG"], ["COSMETICS", "Cosmetics"], ["AYURVEDA", "Ayurveda"], ["VETERINARY", "Veterinary"]];
+const MOCK_NATURES: [string, string][] = [["GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]];
+const MOCK_BARCODE_KINDS: [string, string][] = [["EAN13", "EAN-13"], ["EAN8", "EAN-8"], ["UPCA", "UPC-A"], ["GTIN14", "GTIN-14"], ["INTERNAL", "Own label"], ["OTHER", "Other"]];
+const MOCK_MAX_BARCODES = 20;
+type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string };
+type MockBarcode = { id: string; itemId: string; code: string; kind: string; createdAt: string };
+const itemExtras = new Map<string, MockItemExtras>();
+const mockBarcodes: MockBarcode[] = [{ id: "00000000-0000-7000-8000-00000000ba01", itemId: "00000000-0000-7000-8000-000000000001", code: "8901234567890", kind: "EAN13", createdAt: "2026-11-20T09:00:00.000Z" }];
+let barcodeCounter = 0;
+/** GS1 check digit: weights 3,1,3,1 from the right of the digits before the check digit. */
+const gs1Ok = (digits: string) => {
+  const body = digits.slice(0, -1);
+  const sum = [...body].reverse().reduce((s, d, i) => s + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === Number(digits.slice(-1));
+};
+const gs1Digit = (body: string) => String((10 - ([...body].reverse().reduce((s, d, i) => s + Number(d) * (i % 2 === 0 ? 3 : 1), 0) % 10)) % 10);
+/** The kind of a typed code, or a problem message when it can't be a barcode. */
+function mockBarcodeKind(code: string): { kind: string } | { error: string } {
+  if (/^[0-9]+$/.test(code) && [8, 12, 13, 14].includes(code.length)) {
+    if (!gs1Ok(code)) return { error: "The check digit of this barcode is wrong. Scan it again or check the last digit." };
+    return { kind: code.length === 8 ? "EAN8" : code.length === 12 ? "UPCA" : code.length === 14 ? "GTIN14" : code.startsWith("2") ? "INTERNAL" : "EAN13" };
+  }
+  if (!/^[A-Za-z0-9._/-]{3,48}$/.test(code)) return { error: "Use 3 to 48 letters, digits or . _ / - only." };
+  return { kind: "OTHER" };
+}
+const kindLabelOf = (kind: string) => MOCK_BARCODE_KINDS.find(([k]) => k === kind)?.[1] ?? kind;
+const barcodeView = (b: MockBarcode) => {
+  const item = mockItems().find((i) => i.id === b.itemId);
+  return { id: b.id, code: b.code, kind: b.kind, kindLabel: kindLabelOf(b.kind), itemId: b.itemId, itemName: item?.name, itemCode: item?.code, itemActive: item?.active ?? false, createdAt: b.createdAt };
+};
+const barcodeProblem = (message: string) => problem(400, "CATALOG_BARCODE_INVALID", message, { errors: [{ field: "code", message }] });
+const hsnGst = (hsn: string | undefined) => {
+  const m = hsn ? mockHsnRates.find((h) => h.hsn === hsn && isActiveToday(h)) : undefined;
+  const r = m ? mockTaxRates.find((t) => t.id === m.taxRateId) : undefined;
+  return m && r ? { hsn, mapped: true, rate: r.rate, cess: r.cess, taxRateId: r.id, validFrom: m.validFrom } : { hsn, mapped: false };
+};
+const itemProfile = (item: MockItem) => {
+  const x = itemExtras.get(item.id);
+  const gst = hsnGst(item.hsnCode);
+  const own = x?.taxRateId ? mockTaxRates.find((t) => t.id === x.taxRateId) : undefined;
+  const group = (id?: string) => (id ? mockGroups.find((g) => g.id === id) : undefined);
+  const unit = (id?: string) => (id ? mockUnitList.find((u) => u.id === id) : undefined);
+  const named = (g?: { id: string; name: string }) => (g ? { id: g.id, name: g.name } : undefined);
+  return {
+    itemId: item.id,
+    department: x?.department,
+    departmentLabel: MOCK_DEPARTMENTS.find(([c]) => c === x?.department)?.[1],
+    nature: x?.nature,
+    natureLabel: MOCK_NATURES.find(([c]) => c === x?.nature)?.[1],
+    category: named(group(x?.categoryId)),
+    therapeuticClass: named(group(x?.therapeuticClassId)),
+    storageCondition: named(x?.storageConditionId ? mockStorage.find((s) => s.id === x.storageConditionId) : undefined),
+    packUnit: unit(x?.packUnitId) && { id: x?.packUnitId, code: unit(x?.packUnitId)?.code, name: unit(x?.packUnitId)?.name },
+    looseUnit: unit(x?.looseUnitId) && { id: x?.looseUnitId, code: unit(x?.looseUnitId)?.code, name: unit(x?.looseUnitId)?.name },
+    hsnCode: item.hsnCode,
+    gst: gst.mapped ? { source: "HSN", rate: gst.rate, cess: gst.cess, taxRateId: gst.taxRateId, taxInclusive: x?.taxInclusive ?? false } : own ? { source: "ITEM", rate: own.rate, cess: own.cess, taxRateId: own.id, taxInclusive: x?.taxInclusive ?? false } : { source: "NONE", taxInclusive: x?.taxInclusive ?? false },
+    shelfLifeMonths: x?.shelfLifeMonths,
+    warrantyMonths: x?.warrantyMonths,
+    barcodeEnabled: x?.barcodeEnabled ?? true,
+    batchEnabled: x?.batchEnabled ?? true,
+    remarks: x?.remarks,
+    barcodes: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView),
+    maxBarcodes: MOCK_MAX_BARCODES,
+  };
+};
+const addItemHandlers = [
+  http.get(
+    `${API}/items/add-options`,
+    withAuth(({ user }) => {
+      if (!canManageItems(user)) return denied();
+      const groups = (kind: string) => mockGroups.filter((g) => g.kind === kind && g.active).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId }));
+      return HttpResponse.json({
+        departments: MOCK_DEPARTMENTS.map(([code, label]) => ({ code, label })),
+        natures: MOCK_NATURES.map(([code, label]) => ({ code, label })),
+        manufacturers: allMakers().map(({ id, name }) => ({ id, name })),
+        dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(),
+        schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })),
+        categories: groups("CATEGORY"),
+        therapeuticClasses: groups("THERAPEUTIC_CLASS"),
+        storageConditions: mockStorage.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name })),
+        units: mockUnitList.filter((u) => u.active).map((u) => ({ id: u.id, code: u.code, name: u.name, allowsDecimal: u.allowsDecimal })),
+        taxRates: mockTaxRates.filter(isActiveToday).map((t) => ({ id: t.id, rate: t.rate, cess: t.cess, label: `${t.rate}%${Number(t.cess) > 0 ? ` + ${t.cess}% cess` : ""}` })),
+        maxBarcodes: MOCK_MAX_BARCODES,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/items/hsn-tax`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const hsn = (new URL(request.url).searchParams.get("hsn") ?? "").trim();
+      if (!/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn)) return invalid("CATALOG_ITEM_HSN_INVALID", "Enter a 4, 6 or 8 digit HSN code.");
+      return HttpResponse.json(hsnGst(hsn));
+    }),
+  ),
+  http.post(
+    `${API}/items`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const items = mockItems();
+      const name = str(b.name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the medicine name.");
+      const code = str(b.code);
+      if (code && !itemCodePattern.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use letters, digits, / _ or - only.");
+      if (code && items.some((i) => i.code?.toLowerCase() === code.toLowerCase())) return problem(409, "CATALOG_ITEM_CODE_TAKEN", "Another medicine already has this code.");
+      const schedule = str(b.schedule)?.toUpperCase();
+      if (schedule && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "Choose a schedule from the list.");
+      const department = str(b.department);
+      if (department && !MOCK_DEPARTMENTS.some(([c]) => c === department)) return invalid("CATALOG_DEPARTMENT_UNKNOWN", "Choose a department from the list.");
+      const nature = str(b.nature);
+      if (nature && !MOCK_NATURES.some(([c]) => c === nature)) return invalid("CATALOG_NATURE_UNKNOWN", "Choose a nature from the list.");
+      const batchEnabled = b.batchEnabled !== false;
+      if (department === "PHARMA" && !batchEnabled) return problem(422, "CATALOG_ITEM_BATCH_REQUIRED", "A pharma medicine is always tracked by batch.");
+      const packUnitId = str(b.packUnitId);
+      const looseUnitId = str(b.looseUnitId);
+      if (looseUnitId && !packUnitId) return problem(422, "CATALOG_ITEM_UNIT_PACK_REQUIRED", "Choose the pack unit before the loose unit.");
+      if (looseUnitId && looseUnitId === packUnitId) return problem(422, "CATALOG_ITEM_UNIT_SAME", "The loose unit must be different from the pack unit.");
+      const hsnCode = str(b.hsnCode);
+      const taxRateId = str(b.taxRateId);
+      if (taxRateId) {
+        if (!mockTaxRates.some((t) => t.id === taxRateId)) return problem(404, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.");
+        if (hsnGst(hsnCode).mapped) return problem(422, "CATALOG_ITEM_TAX_FROM_HSN", "This HSN already carries a GST rate, so the rate can't be chosen here.");
+        if (!department || department === "PHARMA") return problem(422, "CATALOG_ITEM_OWN_GST_NOT_ALLOWED", "Only a non-pharma item can have its own GST rate.");
+      }
+      const packQuantity = str(b.packQuantity);
+      const packType = str(b.packType);
+      if (items.some((i) => i.name.toLowerCase() === name.toLowerCase() && (i.packQuantity ?? "") === (packQuantity ?? "") && (i.packType ?? "").toLowerCase() === (packType ?? "").toLowerCase())) return problem(409, "CATALOG_ITEM_DUPLICATE", "A medicine with this name and pack already exists.");
+      const codes = Array.isArray(b.barcodes) ? b.barcodes.map((c) => String(c).trim()).filter(Boolean) : [];
+      const kinds: string[] = [];
+      for (const c of codes) {
+        const k = mockBarcodeKind(c);
+        if ("error" in k) return barcodeProblem(k.error);
+        kinds.push(k.kind);
+      }
+      if (new Set(codes.map((c) => c.toLowerCase())).size !== codes.length) return problem(409, "CATALOG_DUPLICATE_BARCODE", "The same barcode is listed twice.");
+      const taken = codes.find((c) => mockBarcodes.some((x) => x.code.toLowerCase() === c.toLowerCase()));
+      if (taken) return problem(409, "CATALOG_DUPLICATE_BARCODE", `The barcode ${taken} is already on another medicine.`);
+      if (codes.length + (b.generateBarcode ? 1 : 0) > MOCK_MAX_BARCODES) return problem(422, "CATALOG_BARCODE_LIMIT", `A medicine can have at most ${MOCK_MAX_BARCODES} barcodes.`);
+      const makerName = str(b.manufacturerName);
+      let maker = makerName ? allMakers().find((m) => m.name.toLowerCase() === makerName.toLowerCase()) : undefined;
+      if (makerName && !maker) {
+        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + mockCompanies.length).padStart(12, "0")}`, name: makerName, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 };
+        mockCompanies.push(maker);
+      }
+      const item: MockItem = {
+        id: newId(),
+        code,
+        name,
+        composition: str(b.composition) ?? "",
+        manufacturerId: maker?.id ?? "",
+        manufacturerName: maker?.name ?? "",
+        dosageForm: str(b.dosageForm) ?? "",
+        packType: packType ?? "",
+        packQuantity: packQuantity ?? "",
+        packLabel: str(b.packLabel) ?? "",
+        schedule,
+        scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === schedule)?.[1],
+        rxRequired: typeof b.rxRequired === "boolean" ? b.rxRequired : undefined,
+        source: "MANUAL",
+        active: b.active !== false,
+        updatedAt: new Date().toISOString(),
+        printName: str(b.printName),
+        brand: str(b.brand),
+        genericName: str(b.genericName),
+        hsnCode,
+        discontinuedAt: undefined,
+        discontinuedReason: undefined,
+        replacementItemId: undefined,
+        mergedIntoId: undefined,
+        mergedIntoName: undefined,
+        mergedAt: undefined,
+        version: 0,
+      } as MockItem;
+      items.push(item);
+      itemExtras.set(item.id, {
+        department,
+        nature,
+        categoryId: str(b.categoryId),
+        therapeuticClassId: str(b.therapeuticClassId),
+        storageConditionId: str(b.storageConditionId),
+        packUnitId,
+        looseUnitId,
+        taxRateId,
+        taxInclusive: b.taxInclusive === true,
+        shelfLifeMonths: typeof b.shelfLifeMonths === "number" ? b.shelfLifeMonths : undefined,
+        warrantyMonths: typeof b.warrantyMonths === "number" ? b.warrantyMonths : undefined,
+        barcodeEnabled: b.barcodeEnabled !== false,
+        batchEnabled,
+        remarks: str(b.remarks),
+      });
+      codes.forEach((c, i) => mockBarcodes.push({ id: newId(), itemId: item.id, code: c, kind: kinds[i] ?? "OTHER", createdAt: new Date().toISOString() }));
+      if (b.generateBarcode) {
+        barcodeCounter += 1;
+        const bodyDigits = `2${String(barcodeCounter).padStart(11, "0")}`;
+        mockBarcodes.push({ id: newId(), itemId: item.id, code: bodyDigits + gs1Digit(bodyDigits), kind: "INTERNAL", createdAt: new Date().toISOString() });
+      }
+      return HttpResponse.json({ item: itemView(item), profile: itemProfile(item) }, { status: 201, headers: { ETag: `"${item.version}"`, Location: `/api/v1/items/${item.id}` } });
+    }),
+  ),
+  http.get(
+    `${API}/items/:id/profile`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      return item ? HttpResponse.json(itemProfile(item)) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+    }),
+  ),
+  http.get(
+    `${API}/items/:id/barcodes`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json({ itemId: item.id, itemName: item.name, items: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView), max: MOCK_MAX_BARCODES });
+    }),
+  ),
+  http.post(
+    `${API}/items/:id/barcodes/generate`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (mockBarcodes.filter((b) => b.itemId === item.id).length >= MOCK_MAX_BARCODES) return problem(422, "CATALOG_BARCODE_LIMIT", `A medicine can have at most ${MOCK_MAX_BARCODES} barcodes.`);
+      barcodeCounter += 1;
+      const bodyDigits = `2${String(barcodeCounter).padStart(11, "0")}`;
+      const row: MockBarcode = { id: newId(), itemId: item.id, code: bodyDigits + gs1Digit(bodyDigits), kind: "INTERNAL", createdAt: new Date().toISOString() };
+      mockBarcodes.push(row);
+      return HttpResponse.json(barcodeView(row), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/items/:id/barcodes`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const code = str((await body(request)).code);
+      if (!code) return barcodeProblem("Enter the barcode.");
+      const k = mockBarcodeKind(code);
+      if ("error" in k) return barcodeProblem(k.error);
+      const other = mockBarcodes.find((b) => b.code.toLowerCase() === code.toLowerCase());
+      if (other) return problem(409, "CATALOG_DUPLICATE_BARCODE", other.itemId === item.id ? "This medicine already has this barcode." : "This barcode is already on another medicine.");
+      if (mockBarcodes.filter((b) => b.itemId === item.id).length >= MOCK_MAX_BARCODES) return problem(422, "CATALOG_BARCODE_LIMIT", `A medicine can have at most ${MOCK_MAX_BARCODES} barcodes.`);
+      const row: MockBarcode = { id: newId(), itemId: item.id, code, kind: k.kind, createdAt: new Date().toISOString() };
+      mockBarcodes.push(row);
+      return HttpResponse.json(barcodeView(row), { status: 201 });
+    }),
+  ),
+  http.delete(
+    `${API}/items/:id/barcodes/:barcodeId`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const at = mockBarcodes.findIndex((b) => b.id === params.barcodeId && b.itemId === params.id);
+      if (at < 0) return problem(404, "CATALOG_BARCODE_NOT_FOUND", "This barcode doesn't exist.");
+      mockBarcodes.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(`${API}/barcodes/kinds`, withAuth(({ user }) => (permissionsOf(user).includes("catalog.item.view") ? HttpResponse.json(MOCK_BARCODE_KINDS.map(([code, label]) => ({ code, label }))) : denied()))),
+  http.get(
+    `${API}/barcodes/lookup`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const code = (new URL(request.url).searchParams.get("code") ?? "").trim().toLowerCase();
+      const row = mockBarcodes.find((b) => b.code.toLowerCase() === code);
+      return row ? HttpResponse.json(barcodeView(row)) : problem(404, "CATALOG_BARCODE_NOT_FOUND", "No medicine has this barcode.");
+    }),
+  ),
+  http.get(
+    `${API}/barcodes`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const kind = p.get("kind");
+      const page = Number(p.get("page") ?? 0);
+      const size = Math.min(100, Number(p.get("size") ?? 25));
+      const all = mockBarcodes
+        .map(barcodeView)
+        .filter((b) => (!kind || b.kind === kind) && (!q || `${b.code} ${b.itemName} ${b.itemCode ?? ""}`.toLowerCase().includes(q)))
+        .sort((a, b) => (a.itemName ?? "").localeCompare(b.itemName ?? "") || a.code.localeCompare(b.code));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
 ];
@@ -1674,6 +1967,213 @@ const numberSeriesHandlers = [
     }),
   ),
 ];
+// ---- firms (PLT-02, tenancy FirmService) and branch settings (PLT-03, tenancy BranchAdminService). Local dev only:
+// synthetic firms, made-up GSTINs. Same rules and codes as the API; state is in memory (reload resets it).
+const FIRM_TYPES: [string, string, boolean][] = [["REGULAR", "Regular", true], ["COMPOSITION", "Composition", true], ["UNREGISTERED", "Not registered", false]];
+const FIRM_EDITIONS: [string, string][] = [["RETAIL", "Retail"], ["WHOLESALE", "Wholesale"], ["BOTH", "Retail and wholesale"]];
+type MockFirm = { id: string; primary: boolean; active: boolean; registrationType: string; gstin?: string; legalName: string; tradeName?: string; pan: string; stateCode: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; edition: string; financialYear: string; booksStartDate: string; updatedAt: string; version: number };
+const mockFirms: MockFirm[] = [
+  { id: "00000000-0000-4000-8000-000000000e01", primary: true, active: true, registrationType: "REGULAR", gstin: "33AAJCN0778N1ZZ", legalName: "Demo Medicals Private Limited", tradeName: "Demo Medicals", pan: "AAJCN0778N", stateCode: "33", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", edition: "BOTH", financialYear: "2026-27", booksStartDate: "2026-04-01", updatedAt: new Date().toISOString(), version: 0 },
+];
+const firmName = (f: MockFirm) => f.tradeName || f.legalName;
+const stateName = (code: string) => STATES.find((s) => s.code === code)?.name ?? code;
+const firmBranchCount = (id: string) => mockBranches.filter((b) => b.companyId === id).length;
+const firmLocked = (f: MockFirm) => f.primary || Boolean(f.gstin);
+const firmView = (f: MockFirm) => ({
+  id: f.id, primary: f.primary, active: f.active, legalName: f.legalName, tradeName: f.tradeName, registrationType: f.registrationType,
+  registrationTypeLabel: FIRM_TYPES.find(([c]) => c === f.registrationType)?.[1], gstin: f.gstin, pan: f.pan, stateCode: f.stateCode, stateName: stateName(f.stateCode),
+  addressLine1: f.addressLine1, addressLine2: f.addressLine2, pin: f.pin, city: f.city, district: f.district, phone: f.phone, email: f.email, edition: f.edition,
+  editionLabel: FIRM_EDITIONS.find(([c]) => c === f.edition)?.[1], branchCount: firmBranchCount(f.id), financialYear: f.financialYear, booksStartDate: f.booksStartDate,
+  registrationLocked: firmLocked(f), updatedAt: f.updatedAt, version: f.version,
+});
+const FIRM_STATES = () => STATES.map((s) => ({ code: s.code, name: s.name }));
+/** FirmService + CompanyRules, in the same order, answering the same codes. */
+function checkFirm(b: Json): Response | { values: Omit<MockFirm, "id" | "primary" | "active" | "financialYear" | "booksStartDate" | "updatedAt" | "version"> } {
+  const registrationType = String(b.registrationType ?? "");
+  const gstin = str(b.gstin)?.toUpperCase();
+  const pan = String(b.pan ?? "").toUpperCase();
+  const stateCode = String(b.stateCode ?? "");
+  const rule = FIRM_TYPES.find(([c]) => c === registrationType);
+  const legalName = str(b.legalName);
+  const addressLine1 = str(b.addressLine1);
+  if (!legalName || !addressLine1 || !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan) || !/^[1-9][0-9]{5}$/.test(String(b.pin ?? "")) || !str(b.city) || (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) || (str(b.phone) && !/^[6-9][0-9]{9}$/.test(String(b.phone))))
+    return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+  if (!rule) return invalid("TENANCY_OPTION_INVALID", "Choose a valid value for registrationType.");
+  if (!STATES.some((s) => s.code === stateCode)) return invalid("TENANCY_STATE_UNKNOWN", "Choose your state.");
+  if (rule[2] && !gstin) return invalid("TENANCY_GSTIN_REQUIRED", "Enter the GSTIN for a registered business.");
+  if (!rule[2] && gstin) return invalid("TENANCY_GSTIN_NOT_ALLOWED", "Remove the GSTIN or choose a registered type.");
+  if (gstin) {
+    if (checkGstin(gstin)) return invalid("TENANCY_GSTIN_INVALID", "This GSTIN is not valid. Check it on the GST certificate.");
+    if (gstin.slice(0, 2) !== stateCode) return invalid("TENANCY_GSTIN_STATE_MISMATCH", "The state must match the GSTIN (first two digits).");
+    if (panFromGstin(gstin) !== pan) return invalid("TENANCY_PAN_GSTIN_MISMATCH", "PAN must match characters 3–12 of the GSTIN.");
+  }
+  const edition = String(b.edition ?? "");
+  if (!FIRM_EDITIONS.some(([c]) => c === edition)) return invalid("TENANCY_OPTION_INVALID", "Choose Retail, Wholesale or both.");
+  const phone = str(b.phone);
+  return { values: { registrationType, gstin, legalName, tradeName: str(b.tradeName), pan, stateCode, addressLine1, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase(), edition } };
+}
+const gstinTaken = (gstin: string | undefined, exceptId?: string) => Boolean(gstin) && mockFirms.some((f) => f.id !== exceptId && f.gstin === gstin);
+const firmHandlers = [
+  http.get(`${API}/firms/options`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.firm.view") ? HttpResponse.json({ registrationTypes: FIRM_TYPES.map(([code, label, gstinRequired]) => ({ code, label, gstinRequired })), states: FIRM_STATES(), editions: FIRM_EDITIONS.map(([code, label]) => ({ code, label })), financialYearStartMonth: 4 }) : denied()))),
+  http.get(`${API}/firms`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.firm.view") ? HttpResponse.json({ items: mockFirms.map(firmView), page: 0, size: Math.max(mockFirms.length, 1), totalItems: mockFirms.length, totalPages: 1 }) : denied()))),
+  http.post(
+    `${API}/firms`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.firm.manage")) return denied();
+      const b = await body(request);
+      const checked = checkFirm((b.firm ?? {}) as Json);
+      if (checked instanceof Response) return checked;
+      if (gstinTaken(checked.values.gstin)) return problem(409, "TENANCY_FIRM_GSTIN_TAKEN", "Another firm of this business already has this GSTIN.");
+      const start = String(b.financialYearStart ?? "");
+      const books = String(b.booksStartDate ?? "");
+      if (!/^\d{4}-04-01$/.test(start)) return invalid("TENANCY_FY_START_INVALID", "The financial year starts on 1 April.");
+      const end = `${Number(start.slice(0, 4)) + 1}-03-31`;
+      if (books < start || books > end) return invalid("TENANCY_BOOKS_START_OUTSIDE_FY", "The books start date must be inside the financial year.");
+      const row: MockFirm = { id: newId(), primary: false, active: true, ...checked.values, financialYear: `${start.slice(0, 4)}-${end.slice(2, 4)}`, booksStartDate: books, updatedAt: new Date().toISOString(), version: 0 };
+      mockFirms.push(row);
+      return HttpResponse.json(firmView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/firms/:id/active`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.firm.manage")) return denied();
+      const row = mockFirms.find((f) => f.id === params.id);
+      if (!row) return problem(404, "TENANCY_FIRM_NOT_FOUND", "This firm doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const active = (await body(request)).active === true;
+      if (row.active !== active) {
+        if (!active && row.primary) return problem(409, "TENANCY_FIRM_PRIMARY", "The main firm can't be switched off.");
+        if (!active && firmBranchCount(row.id) > 0) return problem(409, "TENANCY_FIRM_HAS_BRANCHES", "This firm still has branches, so it can't be switched off.");
+        Object.assign(row, { active, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      }
+      return HttpResponse.json(firmView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/firms/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.firm.manage")) return denied();
+      const row = mockFirms.find((f) => f.id === params.id);
+      if (!row) return problem(404, "TENANCY_FIRM_NOT_FOUND", "This firm doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkFirm(await body(request));
+      if (checked instanceof Response) return checked;
+      const v = checked.values;
+      if (firmLocked(row)) {
+        const same = v.registrationType === row.registrationType && v.gstin === row.gstin && v.pan === row.pan && v.stateCode === row.stateCode && (!row.primary || v.legalName === row.legalName);
+        if (!same) return problem(409, "TENANCY_FIRM_REGISTRATION_LOCKED", row.primary ? "The main firm's registration and legal name are changed under Company profile." : "A firm's GSTIN registration can't change. Add a new firm for the new registration.");
+      } else {
+        if (gstinTaken(v.gstin, row.id)) return problem(409, "TENANCY_FIRM_GSTIN_TAKEN", "Another firm of this business already has this GSTIN.");
+        if (v.stateCode !== row.stateCode && firmBranchCount(row.id) > 0) return problem(409, "TENANCY_FIRM_HAS_BRANCHES", "The state can't change while the firm has branches.");
+      }
+      const changed = (Object.keys(v) as (keyof typeof v)[]).some((k) => v[k] !== row[k]);
+      if (changed) Object.assign(row, v, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(firmView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
+const LICENCE_KINDS: [string, string, boolean][] = [["DRUG_RETAIL", "Retail drug licence", true], ["DRUG_WHOLESALE", "Wholesale drug licence", true], ["FSSAI", "FSSAI licence", false], ["NARCOTIC", "Narcotic licence", false]];
+type MockBranchLicence = { kind: string; number: string; validTo?: string };
+type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; updatedAt: string; version: number };
+const mockBranches: MockBranch[] = [
+  { id: SERIES_BRANCHES[0]!.id, companyId: mockFirms[0]!.id, headOffice: true, name: "Head office", code: "HO", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", licences: [{ kind: "DRUG_RETAIL", number: "TN-R-0001", validTo: "2030-03-31" }], updatedAt: new Date().toISOString(), version: 0 },
+  { id: SERIES_BRANCHES[1]!.id, companyId: mockFirms[0]!.id, headOffice: false, name: "Anna Nagar", code: "AN", addressLine1: "22 Sample Road", pin: "600040", city: "Chennai", phone: "+919800000001", licences: [], updatedAt: new Date().toISOString(), version: 0 },
+];
+const branchView = (b: MockBranch) => {
+  const firm = mockFirms.find((f) => f.id === b.companyId)!;
+  return {
+    id: b.id, companyId: b.companyId, firmName: firmName(firm), firmGstin: firm.gstin, headOffice: b.headOffice, name: b.name, code: b.code, addressLine1: b.addressLine1, addressLine2: b.addressLine2, pin: b.pin, city: b.city, district: b.district,
+    stateCode: firm.stateCode, stateName: stateName(firm.stateCode), phone: b.phone, email: b.email,
+    licences: b.licences.map((l) => ({ ...l, kindLabel: LICENCE_KINDS.find(([c]) => c === l.kind)?.[1] })), updatedAt: b.updatedAt, version: b.version,
+  };
+};
+function checkBranch(b: Json): Response | Pick<MockBranch, "name" | "code" | "addressLine1" | "addressLine2" | "pin" | "city" | "district" | "phone" | "email"> {
+  const name = str(b.name);
+  const code = String(b.code ?? "");
+  const phone = str(b.phone);
+  if (!name || !/^[A-Z0-9]{1,10}$/.test(code) || !str(b.addressLine1) || !/^[1-9][0-9]{5}$/.test(String(b.pin ?? "")) || !str(b.city) || (phone && !/^[6-9][0-9]{9}$/.test(phone)) || (str(b.email) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.email))))
+    return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+  return { name, code, addressLine1: str(b.addressLine1)!, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase() };
+}
+const codeTaken = (code: string, exceptId?: string) => mockBranches.some((b) => b.id !== exceptId && b.code === code);
+const branchHandlers = [
+  http.get(
+    `${API}/branches/options`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("tenancy.branch.view")
+        ? HttpResponse.json({ firms: mockFirms.map((f) => ({ id: f.id, name: firmName(f), gstin: f.gstin, stateCode: f.stateCode, stateName: stateName(f.stateCode), active: f.active })), licenceKinds: LICENCE_KINDS.map(([kind, label, expiryRequired]) => ({ kind, label, expiryRequired })) })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/branches`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const all = mockBranches.filter((b) => !p.get("companyId") || b.companyId === p.get("companyId")).sort((a, b) => Number(b.headOffice) - Number(a.headOffice)).map(branchView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/branches`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+      const b = await body(request);
+      const firm = mockFirms.find((f) => f.id === b.companyId);
+      if (!firm) return invalid("TENANCY_FIRM_NOT_FOUND", "Choose one of your firms.");
+      const checked = checkBranch((b.branch ?? {}) as Json);
+      if (checked instanceof Response) return checked;
+      if (!firm.active) return problem(409, "TENANCY_FIRM_INACTIVE", "This firm is switched off. Switch it on to add branches.");
+      if (codeTaken(checked.code)) return problem(409, "TENANCY_BRANCH_CODE_TAKEN", "This branch code is in use.");
+      const row: MockBranch = { id: newId(), companyId: firm.id, headOffice: false, ...checked, licences: [], updatedAt: new Date().toISOString(), version: 0 };
+      mockBranches.push(row);
+      return HttpResponse.json(branchView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/branches/:id/licences`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+      const row = mockBranches.find((x) => x.id === params.id);
+      if (!row) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const list = ((await body(request)).licences ?? []) as MockBranchLicence[];
+      const seen = new Set<string>();
+      for (const l of list) {
+        const kind = LICENCE_KINDS.find(([c]) => c === l.kind);
+        if (!kind || !l.number || l.number.length < 3) return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+        if (seen.has(l.kind)) return invalid("TENANCY_LICENCE_DUPLICATE", "Enter each kind of licence only once.");
+        seen.add(l.kind);
+        if (kind[2] && !l.validTo) return invalid("TENANCY_LICENCE_EXPIRY_REQUIRED", `Enter the expiry date of the ${kind[1].toLowerCase()}.`);
+        if (l.validTo && l.validTo <= today()) return invalid("TENANCY_LICENCE_EXPIRED", `The ${kind[1].toLowerCase()} has expired. Renew it first.`);
+        if (l.kind === "FSSAI" && !/^[0-9]{14}$/.test(l.number)) return invalid("TENANCY_FSSAI_INVALID", "FSSAI licence number has 14 digits.");
+      }
+      const next = list.map((l) => ({ kind: l.kind, number: l.number.trim(), validTo: l.validTo || undefined }));
+      if (JSON.stringify(next) !== JSON.stringify(row.licences)) Object.assign(row, { licences: next, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(branchView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/branches/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+      const row = mockBranches.find((x) => x.id === params.id);
+      if (!row) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkBranch(await body(request));
+      if (checked instanceof Response) return checked;
+      if (checked.code !== row.code && codeTaken(checked.code, row.id)) return problem(409, "TENANCY_BRANCH_CODE_TAKEN", "This branch code is in use.");
+      if ((Object.keys(checked) as (keyof typeof checked)[]).some((k) => checked[k] !== row[k])) Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(branchView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
 // ---- GST configuration (GST-09): registrations, tax rates, HSN rates. Percentages are obviously synthetic placeholders,
 // NOT statutory slabs: the real screen ships none (the accountant records them).
 type MockTaxRate = { id: string; rate: string; cess: string; validFrom: string; validTo?: string; updatedAt: string; version: number };
@@ -1886,7 +2386,7 @@ const customerHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
       const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -2905,10 +3405,95 @@ const supplierHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
       const s = MOCK_SUPPLIERS.find((m) => m.id === id);
       if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
-      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0 };
+      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
+];
+// ---- Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24): the options and the create calls. Parties
+// are pushed into the sample lists above, so they show in the lists and details until the page is reloaded.
+type MockProfile = { kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
+const EMPTY_PROFILE: MockProfile = { contacts: [], addresses: [], licences: [] };
+const PARTY_PROFILES = new Map<string, MockProfile>();
+const partyCounters: Record<string, number> = { SUPPLIER: 0, CUSTOMER: 0, RETAILER: 0 };
+const PARTY_OPTIONS = {
+  supplierTypes: [["MANUFACTURER", "Manufacturer"], ["DISTRIBUTOR", "Distributor"], ["STOCKIST", "Stockist"], ["CNF_AGENT", "C&F agent"], ["SUPER_STOCKIST", "Super stockist"], ["OTHER", "Other"]].map(([code, label]) => ({ code, label })),
+  customerTypes: [["RETAIL", "Retail (person)"], ["RETAILER", "Retailer (pharmacy)"], ["HOSPITAL", "Hospital"], ["CLINIC", "Clinic"], ["INSTITUTION", "Institution"]].map(([code, label]) => ({ code, label })),
+  registrationTypes: [
+    { code: "REGULAR", label: "Regular", gstinRule: "REQUIRED", inputCredit: true },
+    { code: "COMPOSITION", label: "Composition", gstinRule: "REQUIRED", inputCredit: false },
+    { code: "UNREGISTERED", label: "Unregistered", gstinRule: "NOT_ALLOWED", inputCredit: false },
+    { code: "SEZ", label: "SEZ", gstinRule: "REQUIRED" },
+    { code: "OVERSEAS", label: "Overseas", gstinRule: "NOT_ALLOWED" },
+  ],
+  rateModes: [{ code: "EXCLUSIVE", label: "Exclusive of GST" }, { code: "INCLUSIVE", label: "Inclusive of GST" }],
+  contactTypes: [["PRIMARY", "Primary"], ["ACCOUNTS", "Accounts"], ["ORDERS", "Orders"], ["SALES_REP", "Sales rep"]].map(([code, label]) => ({ code, label })),
+  addressTypes: [["BILLING", "Billing"], ["SHIPPING", "Shipping"], ["GODOWN", "Godown"]].map(([code, label]) => ({ code, label })),
+  licenceKinds: [["DRUG", "Drug licence"], ["FSSAI", "FSSAI licence"], ["NDPS", "Narcotic (NDPS) licence"]].map(([code, label]) => ({ code, label })),
+  drugLicenceForms: ["20", "21", "20B", "21B", "20C", "21C"].map((code) => ({ code, label: `Form ${code}` })),
+};
+/** Mirrors PartyAddService: the rules that need more than the shape of a field. Returns a Problem response or null. */
+function checkNewParty(b: Record<string, unknown>, list: { name: string; gstin?: string; code?: string }[], noun: string) {
+  const bad = (status: number, code: string, message: string, field: string) => HttpResponse.json({ type: "about:blank", title: "Error", status, code, detail: message, field }, { status, headers: { "Content-Type": "application/problem+json" } });
+  const reg = PARTY_OPTIONS.registrationTypes.find((r) => r.code === b.registrationType);
+  if (!reg) return bad(422, "PARTY_OPTION_INVALID", "Choose the GST registration type from the list.", "registrationType");
+  const gstin = b.gstin ? String(b.gstin).toUpperCase() : "";
+  if (!gstin && reg.gstinRule === "REQUIRED") return bad(422, "PARTY_GSTIN_REQUIRED", `A ${reg.label} party needs a GSTIN.`, "gstin");
+  if (gstin && reg.gstinRule === "NOT_ALLOWED") return bad(422, "PARTY_GSTIN_NOT_ALLOWED", `A ${reg.label} party has no GSTIN. Clear it or change the registration type.`, "gstin");
+  if (gstin && checkGstin(gstin)) return bad(422, "PARTY_GSTIN_INVALID", "This GSTIN has a typing mistake: the last character doesn't match.", "gstin");
+  const contacts = (b.contacts as { type: string; mobile?: string }[]) ?? [];
+  const primaries = contacts.filter((c) => c.type === "PRIMARY");
+  if (primaries.length !== 1) return bad(422, primaries.length ? "PARTY_PRIMARY_CONTACT_DUPLICATE" : "PARTY_PRIMARY_CONTACT_REQUIRED", primaries.length ? "Only one contact can be the primary contact." : "Add one primary contact.", "contacts");
+  if (!primaries[0]?.mobile) return bad(422, "PARTY_CONTACT_MOBILE_REQUIRED", "The primary contact needs a mobile number.", `contacts.${contacts.indexOf(primaries[0]!)}.mobile`);
+  const addresses = (b.addresses as { type: string; stateCode: string }[]) ?? [];
+  const billings = addresses.filter((a) => a.type === "BILLING");
+  if (billings.length !== 1) return bad(422, billings.length ? "PARTY_BILLING_ADDRESS_DUPLICATE" : "PARTY_BILLING_ADDRESS_REQUIRED", billings.length ? "A party has one billing address." : "Add the billing address.", "addresses");
+  if (gstin && billings[0]!.stateCode !== gstin.slice(0, 2)) return bad(422, "PARTY_GSTIN_STATE_MISMATCH", "The billing address state doesn't match the GSTIN state.", `addresses.${addresses.indexOf(billings[0]!)}.stateCode`);
+  const name = tidyName(String(b.name ?? "")).toLowerCase();
+  if (list.some((p) => p.name.toLowerCase() === name)) return bad(409, `PARTY_${noun}_NAME_TAKEN`, `A ${noun.toLowerCase()} with this name already exists.`, "name");
+  if (gstin && list.some((p) => p.gstin === gstin)) return bad(409, `PARTY_${noun}_GSTIN_TAKEN`, `A ${noun.toLowerCase()} with this GSTIN already exists.`, "gstin");
+  if (b.code && [...MOCK_SUPPLIERS, ...MOCK_CUSTOMERS].some((p) => p.code?.toLowerCase() === String(b.code).toLowerCase())) return bad(409, "PARTY_CODE_TAKEN", "This code is already used. Pick another.", "code");
+  return null;
+}
+function profileOf(b: Record<string, unknown>): MockProfile {
+  const withId = (rows: unknown) => ((rows as Record<string, unknown>[]) ?? []).map((r) => ({ id: newId(), ...r }));
+  return { kind: String(b.kind), registrationType: String(b.registrationType), rateMode: b.rateMode ? String(b.rateMode) : undefined, creditLimit: b.creditLimit ? Number(b.creditLimit).toFixed(2) : undefined, contacts: withId(b.contacts), addresses: withId(b.addresses), licences: withId(b.licences) };
+}
+const nextPartyCode = (type: string, prefix: string) => `${prefix}-${String(++partyCounters[type]!).padStart(6, "0")}`;
+const partyAddHandlers = [
+  http.get(`${API}/party-options`, withAuth(({ user }) => {
+    const p = permissionsOf(user);
+    if (!["party.supplier.create", "party.customer.create", "party.supplier.view", "party.customer.view"].some((c) => p.includes(c))) return denied();
+    return HttpResponse.json({ ...PARTY_OPTIONS, states: STATES.map((s) => ({ code: s.code, name: s.name })) });
+  })),
+  http.post(`${API}/suppliers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("party.supplier.create")) return denied();
+    const b = await body(request);
+    const failed = checkNewParty(b, MOCK_SUPPLIERS, "SUPPLIER");
+    if (failed) return failed;
+    const contacts = b.contacts as { type: string; mobile?: string }[];
+    const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
+    const id = newId();
+    const code = b.code ? String(b.code) : nextPartyCode("SUPPLIER", "SUP");
+    MOCK_SUPPLIERS.push({ id, code, name: tidyName(String(b.name)), printName: b.printName ? String(b.printName) : undefined, gstin: b.gstin ? String(b.gstin).toUpperCase() : undefined, stateCode: billing.stateCode, phone: contacts.find((c) => c.type === "PRIMARY")?.mobile, creditDays: b.creditDays == null ? undefined : Number(b.creditDays), active: true });
+    PARTY_PROFILES.set(id, profileOf(b));
+    return HttpResponse.json({ id, type: "SUPPLIER", code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/suppliers/${id}` } });
+  })),
+  http.post(`${API}/customers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("party.customer.create")) return denied();
+    const b = await body(request);
+    if (!PARTY_OPTIONS.customerTypes.some((t) => t.code === b.kind)) return invalid("PARTY_OPTION_INVALID", "Choose the customer type from the list.");
+    const type = b.kind === "RETAILER" ? "RETAILER" : "CUSTOMER";
+    const failed = checkNewParty(b, MOCK_CUSTOMERS.filter((c) => c.type === type), "CUSTOMER");
+    if (failed) return failed;
+    const contacts = b.contacts as { type: string; mobile?: string }[];
+    const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
+    const id = newId();
+    const code = b.code ? String(b.code) : nextPartyCode(type, type === "RETAILER" ? "RET" : "CUS");
+    MOCK_CUSTOMERS.push({ id, type, code, name: tidyName(String(b.name)), gstin: b.gstin ? String(b.gstin).toUpperCase() : undefined, stateCode: billing.stateCode, phone: contacts.find((c) => c.type === "PRIMARY")?.mobile, creditDays: b.creditDays == null ? undefined : Number(b.creditDays), active: true });
+    PARTY_PROFILES.set(id, profileOf(b));
+    return HttpResponse.json({ id, type, code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/customers/${id}` } });
+  })),
 ];
 // ---- supplier purchase register (RPT-03): synthetic invoices for the first supplier only; the rest have no purchases yet
 type MockPurchase = { id: string; docNo: string; docDate: string; supplierInvoiceNo: string; supplierInvoiceDate: string; status: "POSTED" | "REVERSED"; branchName: string; lineCount: number; taxable: string; tax: string; grandTotal: string };
@@ -5327,6 +5912,7 @@ export const builtHandlers = [
   ...auditHandlers,
   ...activityHandlers,
   ...discontinuedHandlers, // before itemHandlers: /items/discontinued must not match /items/:id
+  ...addItemHandlers, // before itemHandlers: /items/add-options and /items/hsn-tax must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,
   ...saltHandlers,
@@ -5336,6 +5922,8 @@ export const builtHandlers = [
   ...unitConversionHandlers,
   ...documentMasterHandlers,
   ...numberSeriesHandlers,
+  ...firmHandlers,
+  ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
@@ -5343,6 +5931,7 @@ export const builtHandlers = [
   ...validationHandlers,
   ...rateChangeHandlers, // /gst/rate-changes/preview is registered before /gst/rate-changes/:id
   ...supplierHandlers,
+  ...partyAddHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,

@@ -356,16 +356,16 @@ class GstConfigurationIntegrationTest {
         call(get(REGISTRATIONS), a).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
 
         // The primary company is listed first even though it was added last.
-        UUID second = company(a, "Alpha Wholesale", null, "COMPOSITION", "27BBBBB1111B1Z5", "BBBBB1111B", "27", false, 1);
+        UUID second = company(a, "Alpha Wholesale", null, "COMPOSITION", "27BBBBB1111B1ZN", "BBBBB1111B", "27", false, 1);
         company(a, "Alpha Retail Unregistered", null, "UNREGISTERED", null, "CCCCC2222C", "33", false, 2);
-        UUID primary = company(a, "Alpha Medicals", "Alpha Pharma", "REGULAR", "33AAAAA0000A1Z5", "AAAAA0000A", "33", true, 3);
-        company(b, "Beta Secret Medicals", null, "REGULAR", "33DDDDD3333D1Z5", "DDDDD3333D", "33", true, 0);
+        UUID primary = company(a, "Alpha Medicals", "Alpha Pharma", "REGULAR", "33AAAAA0000A1Z9", "AAAAA0000A", "33", true, 3);
+        company(b, "Beta Secret Medicals", null, "REGULAR", "33DDDDD3333D1Z0", "DDDDD3333D", "33", true, 0);
 
         String json = call(get(REGISTRATIONS), a).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(3))
                 .andExpect(jsonPath("$.items[0].id").value(primary.toString()))
                 .andExpect(jsonPath("$.items[0].legalName").value("Alpha Medicals"))
                 .andExpect(jsonPath("$.items[0].tradeName").value("Alpha Pharma"))
-                .andExpect(jsonPath("$.items[0].gstin").value("33AAAAA0000A1Z5"))
+                .andExpect(jsonPath("$.items[0].gstin").value("33AAAAA0000A1Z9"))
                 .andExpect(jsonPath("$.items[0].registrationType").value("REGULAR"))
                 .andExpect(jsonPath("$.items[0].registrationTypeLabel").value("Regular"))
                 .andExpect(jsonPath("$.items[0].stateCode").value("33"))
