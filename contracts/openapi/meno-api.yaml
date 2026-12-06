@@ -60,6 +60,8 @@ tags:
   name: Verification
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: The signed-in person's in-app notifications.
+  name: Notifications
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
 - description: "The business's stock, pricing and printing settings, grouped for the\
@@ -138,6 +140,9 @@ tags:
   name: GSTIN
 - description: "How a branch prints a bill: paper size, copies, auto cut."
   name: Printer profiles
+- description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
+    \ licence expiry, device not synced) and how early."
+  name: Alert rules
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -770,6 +775,91 @@ paths:
       summary: Reactivate a deactivated account (also clears a password lockout)
       tags:
       - Users
+  /api/v1/alert-rules:
+    get:
+      description: "All five rules with the business's choice (or the default) and\
+        \ each rule's own version, 0 until first saved."
+      operationId: listAlertRules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleList"
+          description: The rules
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleList"
+          description: COMMON_PERMISSION_DENIED
+      summary: The alert rules
+      tags:
+      - Alert rules
+  /api/v1/alert-rules/{code}:
+    put:
+      description: "If-Match: the rule's version (0 if never saved). A rule with a\
+        \ number needs it inside its range; a rule without one must not send it. Saving\
+        \ the same values again keeps the version."
+      operationId: updateAlertRule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), NOTIFICATION_RULE_THRESHOLD_REQUIRED,\
+            \ NOTIFICATION_RULE_THRESHOLD_NOT_ALLOWED, NOTIFICATION_RULE_THRESHOLD_RANGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: NOTIFICATION_RULE_UNKNOWN
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRuleView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an alert rule
+      tags:
+      - Alert rules
   /api/v1/audit-events:
     get:
       description: "Filter by person, kind of record, one record (entityType + entityId),\
@@ -860,6 +950,7 @@ paths:
           - PRINTER_PROFILE
           - COUNTER
           - PRACTICE_SESSION
+          - ALERT_RULE
       - in: query
         name: entityId
         required: false
@@ -4781,6 +4872,90 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/notifications:
+    get:
+      description: Newest first. unread=true keeps only the ones not read yet. Every
+        page also carries the unread count.
+      operationId: listNotifications
+      parameters:
+      - in: query
+        name: unread
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+          description: One page of notifications
+      summary: My notifications (page envelope)
+      tags:
+      - Notifications
+  /api/v1/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkedRead"
+          description: How many were marked
+      summary: Mark all my notifications read
+      tags:
+      - Notifications
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: unreadNotificationCount
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnreadCount"
+          description: The unread count
+      summary: How many notifications I haven't read
+      tags:
+      - Notifications
+  /api/v1/notifications/{id}/read:
+    post:
+      description: Already read is fine. Someone else's notification is NOTIFICATION_NOT_FOUND.
+      operationId: markNotificationRead
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Marked read
+        "404":
+          description: NOTIFICATION_NOT_FOUND
+      summary: Mark one notification read
+      tags:
+      - Notifications
   /api/v1/number-series:
     get:
       description: Newest financial year first. Each item has the next number as it
@@ -9827,6 +10002,55 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AlertRuleList:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertRuleView"
+    AlertRuleRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        threshold:
+          type: integer
+          format: int32
+      required:
+      - enabled
+    AlertRuleView:
+      type: object
+      properties:
+        code:
+          type: string
+        customised:
+          type: boolean
+        defaultEnabled:
+          type: boolean
+        defaultThreshold:
+          type: integer
+          format: int32
+        description:
+          type: string
+        enabled:
+          type: boolean
+        label:
+          type: string
+        maxValue:
+          type: integer
+          format: int32
+        minValue:
+          type: integer
+          format: int32
+        threshold:
+          type: integer
+          format: int32
+        thresholdUnit:
+          type: string
+        version:
+          type: integer
+          format: int64
     AuditChoice:
       type: object
       properties:
@@ -12722,6 +12946,12 @@ components:
       - manufacturer
       - marketer
       - name
+    MarkedRead:
+      type: object
+      properties:
+        updated:
+          type: integer
+          format: int32
     MastersCheck:
       type: object
       properties:
@@ -13068,6 +13298,49 @@ components:
       - allowsDecimal
       - code
       - name
+    NotificationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        unreadCount:
+          type: integer
+          format: int64
+    NotificationView:
+      type: object
+      properties:
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        link:
+          type: string
+        read:
+          type: boolean
+        severity:
+          type: string
+        title:
+          type: string
     NumberSeries:
       type: object
       properties:
@@ -15871,6 +16144,12 @@ components:
         hsn:
           type: string
         itemCount:
+          type: integer
+          format: int64
+    UnreadCount:
+      type: object
+      properties:
+        count:
           type: integer
           format: int64
     UploadForm:

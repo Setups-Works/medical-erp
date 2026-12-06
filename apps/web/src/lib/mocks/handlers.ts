@@ -2663,6 +2663,104 @@ const purchaseDashboardHandlers = [
     }),
   ),
 ];
+// ---- notification centre (NTF-01) and alert rules (NTF-05). In memory per page load, like the other local mocks.
+type MockNotice = { id: string; userId: string; kind: string; severity: string; title: string; body?: string; link?: string; createdAt: string; read: boolean };
+type MockRuleType = { code: string; label: string; description: string; thresholdUnit?: string; minValue?: number; maxValue?: number; defaultThreshold?: number };
+const RULE_TYPES: MockRuleType[] = [
+  { code: "LOW_STOCK", label: "Low stock", description: "A medicine falls to its reorder level or below." },
+  { code: "NEAR_EXPIRY", label: "Near expiry", description: "A batch with stock is about to expire.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 90 },
+  { code: "CREDIT_OVERDUE", label: "Credit overdue", description: "A customer's credit bill is past its due date.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 1 },
+  { code: "LICENCE_EXPIRY", label: "Licence expiry", description: "A drug licence or FSSAI licence is about to expire.", thresholdUnit: "DAYS", minValue: 1, maxValue: 365, defaultThreshold: 30 },
+  { code: "DEVICE_NOT_SYNCED", label: "Device not synced", description: "A counter device has not synced for a while.", thresholdUnit: "HOURS", minValue: 1, maxValue: 720, defaultThreshold: 24 },
+];
+const mockNotices: MockNotice[] = [];
+const seededInboxes = new Set<string>();
+const mockRuleChoices: Record<string, { enabled: boolean; threshold?: number; version: number }> = {};
+const ruleView = (t: MockRuleType) => {
+  const c = mockRuleChoices[t.code];
+  return { ...t, defaultEnabled: true, enabled: c ? c.enabled : true, threshold: c ? c.threshold : t.defaultThreshold, customised: Boolean(c), version: c ? c.version : 0 };
+};
+const notificationHandlers = [
+  http.get(
+    `${API}/notifications`,
+    withAuth(({ user, request }) => {
+      // E2E only: sessionStorage "meno.mock.notifications" = "error" makes the inbox fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.notifications") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      if (!seededInboxes.has(user.id)) {
+        seededInboxes.add(user.id);
+        const now = Date.now();
+        mockNotices.push(
+          { id: newId(), userId: user.id, kind: "NEAR_EXPIRY", severity: "WARNING", title: "3 batches expire within 90 days", body: "Check them before they reach the shelf.", link: "/inventory/expiry", createdAt: new Date(now - 3_600_000).toISOString(), read: false },
+          { id: newId(), userId: user.id, kind: "LOW_STOCK", severity: "INFO", title: "5 medicines are at their reorder level", link: "/inventory/low-stock", createdAt: new Date(now - 86_400_000).toISOString(), read: false },
+          { id: newId(), userId: user.id, kind: "LICENCE_EXPIRY", severity: "CRITICAL", title: "Your drug licence expires in 10 days", createdAt: new Date(now - 172_800_000).toISOString(), read: true },
+        );
+      }
+      const url = new URL(request.url);
+      const unread = url.searchParams.get("unread") === "true";
+      const page = Number(url.searchParams.get("page") ?? 0);
+      const size = Number(url.searchParams.get("size") ?? 25);
+      const mine = mockNotices.filter((n) => n.userId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const rows = unread ? mine.filter((n) => !n.read) : mine;
+      return HttpResponse.json({
+        items: rows.slice(page * size, page * size + size).map(({ userId: _u, ...n }) => n),
+        page,
+        size,
+        totalItems: rows.length,
+        totalPages: Math.ceil(rows.length / size),
+        unreadCount: mine.filter((n) => !n.read).length,
+      });
+    }),
+  ),
+  http.get(`${API}/notifications/unread-count`, withAuth(({ user }) => HttpResponse.json({ count: mockNotices.filter((n) => n.userId === user.id && !n.read).length }))),
+  http.post(
+    `${API}/notifications/read-all`,
+    withAuth(({ user }) => {
+      const mine = mockNotices.filter((n) => n.userId === user.id && !n.read);
+      mine.forEach((n) => (n.read = true));
+      return HttpResponse.json({ updated: mine.length });
+    }),
+  ),
+  http.post(
+    `${API}/notifications/:id/read`,
+    withAuth(({ user, params }) => {
+      const n = mockNotices.find((x) => x.id === params.id && x.userId === user.id);
+      if (!n) return problem(404, "NOTIFICATION_NOT_FOUND", "We couldn't find this notification.");
+      n.read = true;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/alert-rules`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("notification.rule.view")) return denied();
+      return HttpResponse.json({ rules: RULE_TYPES.map(ruleView) });
+    }),
+  ),
+  http.put(
+    `${API}/alert-rules/:code`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      const t = RULE_TYPES.find((x) => x.code === params.code);
+      if (!t) return problem(404, "NOTIFICATION_RULE_UNKNOWN", "This alert rule doesn't exist.");
+      const b = await body(request);
+      const stored = mockRuleChoices[t.code];
+      if ((stored?.version ?? 0) !== Number(String(request.headers.get("If-Match") ?? "").replace(/\D/g, ""))) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const threshold = b.threshold == null ? undefined : Number(b.threshold);
+      if (t.thresholdUnit && (threshold == null || !Number.isInteger(threshold) || threshold < (t.minValue ?? 0) || threshold > (t.maxValue ?? 0))) {
+        return problem(400, "NOTIFICATION_RULE_THRESHOLD_RANGE", `Enter a number from ${t.minValue} to ${t.maxValue}.`);
+      }
+      const enabled = Boolean(b.enabled);
+      if (!(stored === undefined && enabled && threshold === t.defaultThreshold) && !(stored && stored.enabled === enabled && stored.threshold === threshold)) {
+        mockRuleChoices[t.code] = { enabled, threshold, version: (stored?.version ?? 0) + 1 };
+      }
+      return HttpResponse.json(ruleView(t), { headers: { ETag: `"${ruleView(t).version}"` } });
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -4952,6 +5050,7 @@ export const builtHandlers = [
   ...reconciliationHandlers,
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
+  ...notificationHandlers,
   ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
