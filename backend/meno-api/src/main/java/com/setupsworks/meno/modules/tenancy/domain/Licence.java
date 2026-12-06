@@ -51,9 +51,20 @@ public class Licence extends TenantAudited {
         return l;
     }
 
+    /** A licence held by one branch (its own number, instead of the firm's). */
+    public static Licence ofBranch(UUID tenantId, UUID companyId, UUID branchId, Kind kind, UUID by, Instant now) {
+        Licence l = of(tenantId, companyId, kind, by, now);
+        l.branchId = branchId;
+        return l;
+    }
+
     public void update(String number, LocalDate validTo) {
         this.number = number;
         this.validTo = validTo;
+    }
+
+    public UUID getBranchId() {
+        return branchId;
     }
 
     public Kind getKind() {

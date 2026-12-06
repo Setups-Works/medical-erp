@@ -61,6 +61,17 @@ export const keys = {
   settings: ["settings"] as const,
 
   // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
+  // firms (tenancy /api/v1/firms, PLT-02) and branch settings (tenancy /api/v1/branches, PLT-03) — Nitheesh
+  firms: {
+    all: ["firms"] as const,
+    options: ["firms", "options"] as const,
+    list: ["firms", "list"] as const,
+  },
+  branches: {
+    all: ["branches"] as const,
+    options: ["branches", "options"] as const,
+    list: (companyId: string | undefined, page: number) => ["branches", "list", companyId, page] as const,
+  },
   numberSeries: {
     all: ["number-series"] as const,
     options: ["number-series", "options"] as const,

@@ -362,7 +362,7 @@ export interface paths {
         };
         /**
          * Audit entries, newest first (page envelope)
-         * @description Filter by person, kind of record, one record (entityType + entityId), action and period (from inclusive, to exclusive, ISO-8601 instants). Before / after values come masked.
+         * @description Filter by person, area of the product (module), kind of record, one record (entityType + entityId), action and period (from inclusive, to exclusive, ISO-8601 instants). Before / after values come masked.
          */
         get: operations["listAuditEvents"];
         put?: never;
@@ -661,6 +661,90 @@ export interface paths {
          * @description To the mobile the user signed up with. Works for 5 minutes; resend after 30 s; older codes stop working.
          */
         post: operations["sendMobileOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Branches (page envelope)
+         * @description Head office first, then in the order they were added. Each item has its firm and its own licences.
+         */
+        get: operations["listBranches"];
+        put?: never;
+        /**
+         * Add a branch
+         * @description Goes to one of the business's active firms and takes its state. The code is unique in the business.
+         */
+        post: operations["createBranch_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the branch form
+         * @description The business's firms and the kinds of licence.
+         */
+        get: operations["branchOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a branch (whole set of values)
+         * @description If-Match: its version. Its firm and head-office flag can't change. Saving without changes keeps the version.
+         */
+        put: operations["updateBranch_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{id}/licences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the branch's own licences (whole set)
+         * @description If-Match: its version. A kind left out is removed. Drug licences need a future expiry; FSSAI is 14 digits.
+         */
+        put: operations["saveLicences_1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1023,6 +1107,90 @@ export interface paths {
         /** My business's feature flags and release channel */
         get: operations["myFeatureFlags"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Firms (page envelope)
+         * @description The main firm first, then in the order they were added.
+         */
+        get: operations["listFirms"];
+        put?: never;
+        /**
+         * Add a firm
+         * @description GSTIN check character, state = GSTIN state, PAN = GSTIN characters 3-12, GSTIN unique in the business. The firm starts its own books (financial year and books start date).
+         */
+        post: operations["createFirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the firm form
+         * @description Registration types (and whether each needs a GSTIN), states, editions and the month the financial year starts.
+         */
+        get: operations["firmOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a firm (whole set of values)
+         * @description If-Match: its version. The registration (type, GSTIN, PAN, state) of the main firm or of a firm that has a GSTIN can't change; a state can't change while the firm has branches. Saving without changes keeps the version.
+         */
+        put: operations["updateFirm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a firm on or off
+         * @description If-Match: its version. Never deleted. The main firm and a firm that has branches can't be switched off.
+         */
+        put: operations["setActive"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3257,7 +3425,7 @@ export interface paths {
          * Branches for the stock filters
          * @description The tenant's branches by name (id, code, name), for the branch filter of the stock screens.
          */
-        get: operations["listBranches"];
+        get: operations["listBranches_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4147,6 +4315,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             ip?: string;
+            module?: string;
+            moduleLabel?: string;
             summary?: string;
             /** Format: uuid */
             userId?: string;
@@ -4166,6 +4336,7 @@ export interface components {
         AuditOptions: {
             actions?: components["schemas"]["AuditChoice"][];
             entityTypes?: components["schemas"]["AuditChoice"][];
+            modules?: components["schemas"]["AuditChoice"][];
             people?: components["schemas"]["AuditPerson"][];
         };
         AuditPerson: {
@@ -4233,12 +4404,45 @@ export interface components {
             /** Format: date */
             financialYearStart: string;
         };
+        BranchLicence: {
+            /** @enum {string} */
+            kind?: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            kindLabel?: string;
+            number?: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        BranchLicenceRequest: {
+            /** @enum {string} */
+            kind: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            number: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        BranchLicencesRequest: {
+            licences: components["schemas"]["BranchLicenceRequest"][];
+        };
         BranchOption: {
             code?: string;
             headOffice?: boolean;
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BranchOptions: {
+            firms?: components["schemas"]["FirmChoice"][];
+            licenceKinds?: components["schemas"]["LicenceKindChoice"][];
+        };
+        BranchPage: {
+            items?: components["schemas"]["BranchSettingsView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         BranchRequest: {
             addressLine1: string;
@@ -4249,6 +4453,43 @@ export interface components {
             name: string;
             pin: string;
             stateCode: string;
+        };
+        BranchSettingsRequest: {
+            addressLine1: string;
+            addressLine2?: string;
+            city: string;
+            code: string;
+            district?: string;
+            /** Format: email */
+            email?: string;
+            name: string;
+            phone?: string;
+            pin: string;
+        };
+        BranchSettingsView: {
+            addressLine1?: string;
+            addressLine2?: string;
+            city?: string;
+            code?: string;
+            /** Format: uuid */
+            companyId?: string;
+            district?: string;
+            email?: string;
+            firmGstin?: string;
+            firmName?: string;
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            licences?: components["schemas"]["BranchLicence"][];
+            name?: string;
+            phone?: string;
+            pin?: string;
+            stateCode?: string;
+            stateName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
         };
         BranchView: {
             details?: components["schemas"]["Details"];
@@ -4781,6 +5022,10 @@ export interface components {
             /** Format: int64 */
             unclassifiedItemCount?: number;
         };
+        EditionChoice: {
+            code?: string;
+            label?: string;
+        };
         ExpiryAction: {
             available?: boolean;
             key?: string;
@@ -4837,6 +5082,86 @@ export interface components {
             schedule?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "INACTIVE" | "ALL";
+        };
+        FirmActiveRequest: {
+            active: boolean;
+        };
+        FirmChoice: {
+            active?: boolean;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            stateCode?: string;
+            stateName?: string;
+        };
+        FirmOptions: {
+            editions?: components["schemas"]["EditionChoice"][];
+            /** Format: int32 */
+            financialYearStartMonth?: number;
+            registrationTypes?: components["schemas"]["RegistrationChoice"][];
+            states?: components["schemas"]["StateChoice"][];
+        };
+        FirmPage: {
+            items?: components["schemas"]["FirmView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        FirmRequest: {
+            addressLine1: string;
+            addressLine2?: string;
+            city: string;
+            district?: string;
+            edition: string;
+            /** Format: email */
+            email?: string;
+            gstin?: string;
+            legalName: string;
+            pan: string;
+            phone?: string;
+            pin: string;
+            registrationType: string;
+            stateCode: string;
+            tradeName?: string;
+        };
+        FirmView: {
+            active?: boolean;
+            addressLine1?: string;
+            addressLine2?: string;
+            /** Format: date */
+            booksStartDate?: string;
+            /** Format: int64 */
+            branchCount?: number;
+            city?: string;
+            district?: string;
+            edition?: string;
+            editionLabel?: string;
+            email?: string;
+            financialYear?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            legalName?: string;
+            pan?: string;
+            phone?: string;
+            pin?: string;
+            primary?: boolean;
+            registrationLocked?: boolean;
+            registrationType?: string;
+            registrationTypeLabel?: string;
+            stateCode?: string;
+            stateName?: string;
+            tradeName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
         };
         FlagList: {
             items?: components["schemas"]["PlatformFlag"][];
@@ -5458,6 +5783,12 @@ export interface components {
             /** Format: date */
             validTo?: string;
         };
+        LicenceKindChoice: {
+            expiryRequired?: boolean;
+            /** @enum {string} */
+            kind?: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            label?: string;
+        };
         LicenceRequest: {
             number: string;
             /** Format: date */
@@ -5697,6 +6028,11 @@ export interface components {
             note: string;
             reasonCode: string;
         };
+        NewBranchRequest: {
+            branch: components["schemas"]["BranchSettingsRequest"];
+            /** Format: uuid */
+            companyId: string;
+        };
         NewBrandRequest: {
             /** Format: uuid */
             manufacturerId?: string;
@@ -5712,6 +6048,13 @@ export interface components {
         };
         NewCompositionRequest: {
             lines: components["schemas"]["CompositionLineRequest"][];
+        };
+        NewFirmRequest: {
+            /** Format: date */
+            booksStartDate: string;
+            /** Format: date */
+            financialYearStart: string;
+            firm: components["schemas"]["FirmRequest"];
         };
         NewHsnRateRequest: {
             hsn: string;
@@ -6672,6 +7015,11 @@ export interface components {
             line?: number;
             reason?: string;
         };
+        RegistrationChoice: {
+            code?: string;
+            gstinRequired?: boolean;
+            label?: string;
+        };
         RejectRequest: {
             reason?: string;
         };
@@ -6954,6 +7302,10 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        StateChoice: {
+            code?: string;
+            name?: string;
         };
         StateInfo: {
             code?: string;
@@ -8378,6 +8730,7 @@ export interface operations {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
                 entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -8953,6 +9306,265 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listBranches: {
+        parameters: {
+            query?: {
+                companyId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of branches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPage"];
+                };
+            };
+        };
+    };
+    createBranch_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBranchRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_FIRM_NOT_FOUND */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_CODE_TAKEN, TENANCY_FIRM_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    branchOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Firms and licence kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOptions"];
+                };
+            };
+        };
+    };
+    updateBranch_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_NOT_FOUND (also another business's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    saveLicences_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchLicencesRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description Field errors, TENANCY_LICENCE_EXPIRY_REQUIRED, TENANCY_LICENCE_EXPIRED, TENANCY_FSSAI_INVALID, TENANCY_LICENCE_DUPLICATE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_NOT_FOUND (also another business's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
                 };
             };
         };
@@ -9945,6 +10557,252 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedFlags"];
+                };
+            };
+        };
+    };
+    listFirms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The business's firms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPage"];
+                };
+            };
+        };
+    };
+    createFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_GSTIN_INVALID, TENANCY_GSTIN_STATE_MISMATCH, TENANCY_PAN_GSTIN_MISMATCH, TENANCY_GSTIN_REQUIRED, TENANCY_GSTIN_NOT_ALLOWED, TENANCY_STATE_UNKNOWN, TENANCY_OPTION_INVALID, TENANCY_FY_START_INVALID, TENANCY_BOOKS_START_OUTSIDE_FY */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_GSTIN_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    firmOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmOptions"];
+                };
+            };
+        };
+    };
+    updateFirm: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_GSTIN_*, TENANCY_STATE_UNKNOWN, TENANCY_OPTION_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_NOT_FOUND (also another business's firm) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_REGISTRATION_LOCKED, TENANCY_FIRM_HAS_BRANCHES, TENANCY_FIRM_GSTIN_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    setActive: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmActiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_NOT_FOUND (also another business's firm) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_PRIMARY, TENANCY_FIRM_HAS_BRANCHES, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
                 };
             };
         };
@@ -16072,7 +16930,7 @@ export interface operations {
             };
         };
     };
-    listBranches: {
+    listBranches_1: {
         parameters: {
             query?: never;
             header?: never;

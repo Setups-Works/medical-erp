@@ -5,7 +5,7 @@
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
-import { checkGstin, financialYearEnd } from "@meno/validation";
+import { checkGstin, financialYearEnd, panFromGstin } from "@meno/validation";
 import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
@@ -615,6 +615,7 @@ const auditHandlers = [
         people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
         entityTypes: AUDIT_ENTITIES.map(([code, label]) => ({ code, label })),
         actions: AUDIT_ACTIONS.map(([code, label]) => ({ code, label })),
+        modules: ACTIVITY_MODULES.map(([code, label]) => ({ code, label })),
       });
     }),
   ),
@@ -633,11 +634,13 @@ const auditHandlers = [
           (!q.get("userId") || e.userId === q.get("userId")) &&
           (!q.get("action") || e.action === q.get("action")) &&
           (!q.get("entityType") || e.entityType === q.get("entityType")) &&
+          (!q.get("module") || moduleOf(e.entityType)[0] === q.get("module")) &&
           (!q.get("entityId") || e.entityId === q.get("entityId")) &&
           (!from || e.at >= from) &&
           (!to || e.at < to),
       );
-      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+      const items = all.slice(page * size, page * size + size).map((e) => ({ ...e, module: moduleOf(e.entityType)[0], moduleLabel: moduleOf(e.entityType)[1] }));
+      return HttpResponse.json({ items, page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
 ];
@@ -1670,6 +1673,213 @@ const numberSeriesHandlers = [
       if (next.prefix !== row.prefix && seriesPrefixTaken(next.prefix, row.fyId, row.id)) return problem(409, "TENANCY_NUMBER_SERIES_PREFIX_TAKEN", "Another series already uses this prefix in this financial year.");
       Object.assign(row, next, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(seriesView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+// ---- firms (PLT-02, tenancy FirmService) and branch settings (PLT-03, tenancy BranchAdminService). Local dev only:
+// synthetic firms, made-up GSTINs. Same rules and codes as the API; state is in memory (reload resets it).
+const FIRM_TYPES: [string, string, boolean][] = [["REGULAR", "Regular", true], ["COMPOSITION", "Composition", true], ["UNREGISTERED", "Not registered", false]];
+const FIRM_EDITIONS: [string, string][] = [["RETAIL", "Retail"], ["WHOLESALE", "Wholesale"], ["BOTH", "Retail and wholesale"]];
+type MockFirm = { id: string; primary: boolean; active: boolean; registrationType: string; gstin?: string; legalName: string; tradeName?: string; pan: string; stateCode: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; edition: string; financialYear: string; booksStartDate: string; updatedAt: string; version: number };
+const mockFirms: MockFirm[] = [
+  { id: "00000000-0000-4000-8000-000000000e01", primary: true, active: true, registrationType: "REGULAR", gstin: "33AAJCN0778N1ZZ", legalName: "Demo Medicals Private Limited", tradeName: "Demo Medicals", pan: "AAJCN0778N", stateCode: "33", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", edition: "BOTH", financialYear: "2026-27", booksStartDate: "2026-04-01", updatedAt: new Date().toISOString(), version: 0 },
+];
+const firmName = (f: MockFirm) => f.tradeName || f.legalName;
+const stateName = (code: string) => STATES.find((s) => s.code === code)?.name ?? code;
+const firmBranchCount = (id: string) => mockBranches.filter((b) => b.companyId === id).length;
+const firmLocked = (f: MockFirm) => f.primary || Boolean(f.gstin);
+const firmView = (f: MockFirm) => ({
+  id: f.id, primary: f.primary, active: f.active, legalName: f.legalName, tradeName: f.tradeName, registrationType: f.registrationType,
+  registrationTypeLabel: FIRM_TYPES.find(([c]) => c === f.registrationType)?.[1], gstin: f.gstin, pan: f.pan, stateCode: f.stateCode, stateName: stateName(f.stateCode),
+  addressLine1: f.addressLine1, addressLine2: f.addressLine2, pin: f.pin, city: f.city, district: f.district, phone: f.phone, email: f.email, edition: f.edition,
+  editionLabel: FIRM_EDITIONS.find(([c]) => c === f.edition)?.[1], branchCount: firmBranchCount(f.id), financialYear: f.financialYear, booksStartDate: f.booksStartDate,
+  registrationLocked: firmLocked(f), updatedAt: f.updatedAt, version: f.version,
+});
+const FIRM_STATES = () => STATES.map((s) => ({ code: s.code, name: s.name }));
+/** FirmService + CompanyRules, in the same order, answering the same codes. */
+function checkFirm(b: Json): Response | { values: Omit<MockFirm, "id" | "primary" | "active" | "financialYear" | "booksStartDate" | "updatedAt" | "version"> } {
+  const registrationType = String(b.registrationType ?? "");
+  const gstin = str(b.gstin)?.toUpperCase();
+  const pan = String(b.pan ?? "").toUpperCase();
+  const stateCode = String(b.stateCode ?? "");
+  const rule = FIRM_TYPES.find(([c]) => c === registrationType);
+  const legalName = str(b.legalName);
+  const addressLine1 = str(b.addressLine1);
+  if (!legalName || !addressLine1 || !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan) || !/^[1-9][0-9]{5}$/.test(String(b.pin ?? "")) || !str(b.city) || (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) || (str(b.phone) && !/^[6-9][0-9]{9}$/.test(String(b.phone))))
+    return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+  if (!rule) return invalid("TENANCY_OPTION_INVALID", "Choose a valid value for registrationType.");
+  if (!STATES.some((s) => s.code === stateCode)) return invalid("TENANCY_STATE_UNKNOWN", "Choose your state.");
+  if (rule[2] && !gstin) return invalid("TENANCY_GSTIN_REQUIRED", "Enter the GSTIN for a registered business.");
+  if (!rule[2] && gstin) return invalid("TENANCY_GSTIN_NOT_ALLOWED", "Remove the GSTIN or choose a registered type.");
+  if (gstin) {
+    if (checkGstin(gstin)) return invalid("TENANCY_GSTIN_INVALID", "This GSTIN is not valid. Check it on the GST certificate.");
+    if (gstin.slice(0, 2) !== stateCode) return invalid("TENANCY_GSTIN_STATE_MISMATCH", "The state must match the GSTIN (first two digits).");
+    if (panFromGstin(gstin) !== pan) return invalid("TENANCY_PAN_GSTIN_MISMATCH", "PAN must match characters 3–12 of the GSTIN.");
+  }
+  const edition = String(b.edition ?? "");
+  if (!FIRM_EDITIONS.some(([c]) => c === edition)) return invalid("TENANCY_OPTION_INVALID", "Choose Retail, Wholesale or both.");
+  const phone = str(b.phone);
+  return { values: { registrationType, gstin, legalName, tradeName: str(b.tradeName), pan, stateCode, addressLine1, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase(), edition } };
+}
+const gstinTaken = (gstin: string | undefined, exceptId?: string) => Boolean(gstin) && mockFirms.some((f) => f.id !== exceptId && f.gstin === gstin);
+const firmHandlers = [
+  http.get(`${API}/firms/options`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.firm.view") ? HttpResponse.json({ registrationTypes: FIRM_TYPES.map(([code, label, gstinRequired]) => ({ code, label, gstinRequired })), states: FIRM_STATES(), editions: FIRM_EDITIONS.map(([code, label]) => ({ code, label })), financialYearStartMonth: 4 }) : denied()))),
+  http.get(`${API}/firms`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.firm.view") ? HttpResponse.json({ items: mockFirms.map(firmView), page: 0, size: Math.max(mockFirms.length, 1), totalItems: mockFirms.length, totalPages: 1 }) : denied()))),
+  http.post(
+    `${API}/firms`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.firm.manage")) return denied();
+      const b = await body(request);
+      const checked = checkFirm((b.firm ?? {}) as Json);
+      if (checked instanceof Response) return checked;
+      if (gstinTaken(checked.values.gstin)) return problem(409, "TENANCY_FIRM_GSTIN_TAKEN", "Another firm of this business already has this GSTIN.");
+      const start = String(b.financialYearStart ?? "");
+      const books = String(b.booksStartDate ?? "");
+      if (!/^\d{4}-04-01$/.test(start)) return invalid("TENANCY_FY_START_INVALID", "The financial year starts on 1 April.");
+      const end = `${Number(start.slice(0, 4)) + 1}-03-31`;
+      if (books < start || books > end) return invalid("TENANCY_BOOKS_START_OUTSIDE_FY", "The books start date must be inside the financial year.");
+      const row: MockFirm = { id: newId(), primary: false, active: true, ...checked.values, financialYear: `${start.slice(0, 4)}-${end.slice(2, 4)}`, booksStartDate: books, updatedAt: new Date().toISOString(), version: 0 };
+      mockFirms.push(row);
+      return HttpResponse.json(firmView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/firms/:id/active`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.firm.manage")) return denied();
+      const row = mockFirms.find((f) => f.id === params.id);
+      if (!row) return problem(404, "TENANCY_FIRM_NOT_FOUND", "This firm doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const active = (await body(request)).active === true;
+      if (row.active !== active) {
+        if (!active && row.primary) return problem(409, "TENANCY_FIRM_PRIMARY", "The main firm can't be switched off.");
+        if (!active && firmBranchCount(row.id) > 0) return problem(409, "TENANCY_FIRM_HAS_BRANCHES", "This firm still has branches, so it can't be switched off.");
+        Object.assign(row, { active, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      }
+      return HttpResponse.json(firmView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/firms/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.firm.manage")) return denied();
+      const row = mockFirms.find((f) => f.id === params.id);
+      if (!row) return problem(404, "TENANCY_FIRM_NOT_FOUND", "This firm doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkFirm(await body(request));
+      if (checked instanceof Response) return checked;
+      const v = checked.values;
+      if (firmLocked(row)) {
+        const same = v.registrationType === row.registrationType && v.gstin === row.gstin && v.pan === row.pan && v.stateCode === row.stateCode && (!row.primary || v.legalName === row.legalName);
+        if (!same) return problem(409, "TENANCY_FIRM_REGISTRATION_LOCKED", row.primary ? "The main firm's registration and legal name are changed under Company profile." : "A firm's GSTIN registration can't change. Add a new firm for the new registration.");
+      } else {
+        if (gstinTaken(v.gstin, row.id)) return problem(409, "TENANCY_FIRM_GSTIN_TAKEN", "Another firm of this business already has this GSTIN.");
+        if (v.stateCode !== row.stateCode && firmBranchCount(row.id) > 0) return problem(409, "TENANCY_FIRM_HAS_BRANCHES", "The state can't change while the firm has branches.");
+      }
+      const changed = (Object.keys(v) as (keyof typeof v)[]).some((k) => v[k] !== row[k]);
+      if (changed) Object.assign(row, v, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(firmView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
+const LICENCE_KINDS: [string, string, boolean][] = [["DRUG_RETAIL", "Retail drug licence", true], ["DRUG_WHOLESALE", "Wholesale drug licence", true], ["FSSAI", "FSSAI licence", false], ["NARCOTIC", "Narcotic licence", false]];
+type MockBranchLicence = { kind: string; number: string; validTo?: string };
+type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; updatedAt: string; version: number };
+const mockBranches: MockBranch[] = [
+  { id: SERIES_BRANCHES[0]!.id, companyId: mockFirms[0]!.id, headOffice: true, name: "Head office", code: "HO", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", licences: [{ kind: "DRUG_RETAIL", number: "TN-R-0001", validTo: "2030-03-31" }], updatedAt: new Date().toISOString(), version: 0 },
+  { id: SERIES_BRANCHES[1]!.id, companyId: mockFirms[0]!.id, headOffice: false, name: "Anna Nagar", code: "AN", addressLine1: "22 Sample Road", pin: "600040", city: "Chennai", phone: "+919800000001", licences: [], updatedAt: new Date().toISOString(), version: 0 },
+];
+const branchView = (b: MockBranch) => {
+  const firm = mockFirms.find((f) => f.id === b.companyId)!;
+  return {
+    id: b.id, companyId: b.companyId, firmName: firmName(firm), firmGstin: firm.gstin, headOffice: b.headOffice, name: b.name, code: b.code, addressLine1: b.addressLine1, addressLine2: b.addressLine2, pin: b.pin, city: b.city, district: b.district,
+    stateCode: firm.stateCode, stateName: stateName(firm.stateCode), phone: b.phone, email: b.email,
+    licences: b.licences.map((l) => ({ ...l, kindLabel: LICENCE_KINDS.find(([c]) => c === l.kind)?.[1] })), updatedAt: b.updatedAt, version: b.version,
+  };
+};
+function checkBranch(b: Json): Response | Pick<MockBranch, "name" | "code" | "addressLine1" | "addressLine2" | "pin" | "city" | "district" | "phone" | "email"> {
+  const name = str(b.name);
+  const code = String(b.code ?? "");
+  const phone = str(b.phone);
+  if (!name || !/^[A-Z0-9]{1,10}$/.test(code) || !str(b.addressLine1) || !/^[1-9][0-9]{5}$/.test(String(b.pin ?? "")) || !str(b.city) || (phone && !/^[6-9][0-9]{9}$/.test(phone)) || (str(b.email) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.email))))
+    return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+  return { name, code, addressLine1: str(b.addressLine1)!, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase() };
+}
+const codeTaken = (code: string, exceptId?: string) => mockBranches.some((b) => b.id !== exceptId && b.code === code);
+const branchHandlers = [
+  http.get(
+    `${API}/branches/options`,
+    withAuth(({ user }) =>
+      permissionsOf(user).includes("tenancy.branch.view")
+        ? HttpResponse.json({ firms: mockFirms.map((f) => ({ id: f.id, name: firmName(f), gstin: f.gstin, stateCode: f.stateCode, stateName: stateName(f.stateCode), active: f.active })), licenceKinds: LICENCE_KINDS.map(([kind, label, expiryRequired]) => ({ kind, label, expiryRequired })) })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/branches`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const all = mockBranches.filter((b) => !p.get("companyId") || b.companyId === p.get("companyId")).sort((a, b) => Number(b.headOffice) - Number(a.headOffice)).map(branchView);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.post(
+    `${API}/branches`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+      const b = await body(request);
+      const firm = mockFirms.find((f) => f.id === b.companyId);
+      if (!firm) return invalid("TENANCY_FIRM_NOT_FOUND", "Choose one of your firms.");
+      const checked = checkBranch((b.branch ?? {}) as Json);
+      if (checked instanceof Response) return checked;
+      if (!firm.active) return problem(409, "TENANCY_FIRM_INACTIVE", "This firm is switched off. Switch it on to add branches.");
+      if (codeTaken(checked.code)) return problem(409, "TENANCY_BRANCH_CODE_TAKEN", "This branch code is in use.");
+      const row: MockBranch = { id: newId(), companyId: firm.id, headOffice: false, ...checked, licences: [], updatedAt: new Date().toISOString(), version: 0 };
+      mockBranches.push(row);
+      return HttpResponse.json(branchView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/branches/:id/licences`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+      const row = mockBranches.find((x) => x.id === params.id);
+      if (!row) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const list = ((await body(request)).licences ?? []) as MockBranchLicence[];
+      const seen = new Set<string>();
+      for (const l of list) {
+        const kind = LICENCE_KINDS.find(([c]) => c === l.kind);
+        if (!kind || !l.number || l.number.length < 3) return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+        if (seen.has(l.kind)) return invalid("TENANCY_LICENCE_DUPLICATE", "Enter each kind of licence only once.");
+        seen.add(l.kind);
+        if (kind[2] && !l.validTo) return invalid("TENANCY_LICENCE_EXPIRY_REQUIRED", `Enter the expiry date of the ${kind[1].toLowerCase()}.`);
+        if (l.validTo && l.validTo <= today()) return invalid("TENANCY_LICENCE_EXPIRED", `The ${kind[1].toLowerCase()} has expired. Renew it first.`);
+        if (l.kind === "FSSAI" && !/^[0-9]{14}$/.test(l.number)) return invalid("TENANCY_FSSAI_INVALID", "FSSAI licence number has 14 digits.");
+      }
+      const next = list.map((l) => ({ kind: l.kind, number: l.number.trim(), validTo: l.validTo || undefined }));
+      if (JSON.stringify(next) !== JSON.stringify(row.licences)) Object.assign(row, { licences: next, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(branchView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/branches/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+      const row = mockBranches.find((x) => x.id === params.id);
+      if (!row) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkBranch(await body(request));
+      if (checked instanceof Response) return checked;
+      if (checked.code !== row.code && codeTaken(checked.code, row.id)) return problem(409, "TENANCY_BRANCH_CODE_TAKEN", "This branch code is in use.");
+      if ((Object.keys(checked) as (keyof typeof checked)[]).some((k) => checked[k] !== row[k])) Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(branchView(row), { headers: { ETag: `"${row.version}"` } });
     }),
   ),
 ];
@@ -5211,6 +5421,8 @@ export const builtHandlers = [
   ...unitHandlers,
   ...unitConversionHandlers,
   ...numberSeriesHandlers,
+  ...firmHandlers,
+  ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,

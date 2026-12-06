@@ -8,6 +8,7 @@ export * from "./roles";
 export * from "./platform";
 export * from "./catalog";
 export * from "./numbering";
+export * from "./firms";
 export * from "./taxation";
 export * from "./settings";
 export * from "./purchase";

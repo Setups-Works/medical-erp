@@ -61,6 +61,18 @@ export type AuditOptions = S["AuditOptions"];
 export type ActivityItem = S["ActivityItem"];
 export type ActivityPage = S["ActivityPage"];
 export type ActivityOptions = S["ActivityOptions"];
+// firms (PLT-02) and branch settings (PLT-03)
+export type FirmView = S["FirmView"];
+export type FirmPage = S["FirmPage"];
+export type FirmOptions = S["FirmOptions"];
+export type FirmRequest = S["FirmRequest"];
+export type NewFirmRequest = S["NewFirmRequest"];
+export type BranchSettingsView = S["BranchSettingsView"];
+export type BranchSettingsPage = S["BranchPage"];
+export type BranchSettingsOptions = S["BranchOptions"];
+export type BranchSettingsRequest = S["BranchSettingsRequest"];
+export type NewBranchRequest = S["NewBranchRequest"];
+export type BranchLicencesRequest = S["BranchLicencesRequest"];
 // medicine master (CAT-01)
 export type ItemSummary = S["ItemSummary"];
 export type ItemPage = S["ItemPage"];
