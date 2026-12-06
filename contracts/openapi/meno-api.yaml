@@ -14,6 +14,8 @@ tags:
   name: Drug schedules
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
+- description: Headline counter numbers for the retail dashboard.
+  name: Retail dashboard
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -2196,6 +2198,29 @@ paths:
       summary: Purchase dashboard tiles
       tags:
       - Purchase dashboard
+  /api/v1/dashboard/retail:
+    get:
+      description: "Tiles COUNTER_SALES, BILLS_TODAY, COLLECTIONS_BY_MODE, RETURNS\
+        \ and TOP_ITEMS. While sales invoices, collections and returns don't exist\
+        \ each tile has status NOT_AVAILABLE, a null value and a reason; value is\
+        \ a decimal string once a tile is real, never a number."
+      operationId: getRetailDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetailDashboard"
+          description: The dashboard tiles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetailDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Retail dashboard tiles
+      tags:
+      - Retail dashboard
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -14945,6 +14970,24 @@ components:
       required:
       - password
       - token
+    RetailDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetailTile"
+    RetailTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
     RoleColumn:
       type: object
       properties:

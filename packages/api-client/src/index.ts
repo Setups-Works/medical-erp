@@ -158,6 +158,8 @@ export type NotificationItem = S["NotificationView"];
 export type NotificationPage = S["NotificationPage"];
 export type AlertRule = S["AlertRuleView"];
 export type AlertRuleList = S["AlertRuleList"];
+export type RetailDashboard = S["RetailDashboard"];
+export type RetailTile = S["RetailTile"];
 export type CustomerPage = S["CustomerPage"];
 
 export type InvitationView = S["InvitationPreview"];

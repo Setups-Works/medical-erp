@@ -2761,6 +2761,31 @@ const notificationHandlers = [
     }),
   ),
 ];
+// ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
+const retailDashboardHandlers = [
+  http.get(
+    `${API}/dashboard/retail`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("sales.dashboard.view")) return denied();
+      // E2E only: sessionStorage "meno.mock.retail" = "error" makes the dashboard fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.retail") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      return HttpResponse.json({
+        tiles: [
+          tile("COUNTER_SALES", "Needs counter bills (not built yet)."),
+          tile("BILLS_TODAY", "Needs counter bills (not built yet)."),
+          tile("COLLECTIONS_BY_MODE", "Needs counter bills and their payment modes (not built yet)."),
+          tile("RETURNS", "Needs sales returns (not built yet)."),
+          tile("TOP_ITEMS", "Needs posted bill lines to rank items (no bill can be posted yet)."),
+        ],
+      });
+    }),
+  ),
+];
 const supplierHandlers = [
   http.get(
     `${API}/suppliers`,
@@ -5026,6 +5051,7 @@ export const builtHandlers = [
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
+  ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
