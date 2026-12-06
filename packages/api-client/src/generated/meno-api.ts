@@ -667,6 +667,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Barcodes with their medicine (page envelope)
+         * @description q (2+ letters) matches the code or the medicine's name or code anywhere, codes starting with it first; kind filters by EAN13, EAN8, UPCA, GTIN14, INTERNAL or OTHER. By medicine name.
+         */
+        get: operations["listBarcodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/barcodes/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The barcode kinds, for the filter */
+        get: operations["barcodeKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/barcodes/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a scanned code finds
+         * @description The barcode and its medicine, ignoring case.
+         */
+        get: operations["lookupBarcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands": {
         parameters: {
             query?: never;
@@ -1695,6 +1752,27 @@ export interface paths {
          */
         get: operations["listItems"];
         put?: never;
+        /**
+         * Add a medicine
+         * @description One transaction: the medicine with its identity, control and tax fields, its barcodes (typed or scanned codes, plus an own-label EAN-13 when generateBarcode is true) and the audit entry. Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping wins; only a non-pharma medicine without one may carry its own taxRateId. Needs catalog.item.manage.
+         */
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/add-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists for the Add medicine form: manufacturers, dosage forms, schedules, departments, natures, categories, therapeutic classes, storage conditions, units and the GST rates in force */
+        get: operations["addOptions"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1751,6 +1829,26 @@ export interface paths {
         };
         /** Lists for the medicine form: every active manufacturer, dosage forms in use, schedules */
         get: operations["itemFormOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/hsn-tax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The GST an HSN code carries today
+         * @description From the business's HSN mapping (GST configuration). mapped = false when the HSN has no mapping today: a non-pharma medicine may then carry its own rate.
+         */
+        get: operations["hsnTax"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1820,6 +1918,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A medicine's barcodes */
+        get: operations["getItemBarcodes"];
+        put?: never;
+        /**
+         * Add a barcode to a medicine
+         * @description The kind is read from the code: 8, 12, 13 or 14 digits must have a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); a 13-digit code starting with 2 is the pharmacy's own; any other 3 to 48 letters, digits or . _ / - is a supplier's own. Unique in the business ignoring case.
+         */
+        post: operations["addItemBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/barcodes/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an own-label barcode for a medicine
+         * @description An EAN-13 starting with 2 (GS1's in-store range) from the business's own counter.
+         */
+        post: operations["generateItemBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/barcodes/{barcodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a barcode from a medicine */
+        delete: operations["removeItemBarcode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/discontinuation": {
         parameters: {
             query?: never;
@@ -1852,6 +2008,23 @@ export interface paths {
          * @description Only this medicine's entries, with the values that changed. Needs catalog.item.view.
          */
         get: operations["getItemHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A medicine's product profile: department, units, shelf life, the GST in force and its barcodes */
+        get: operations["getItemProfile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4022,6 +4195,20 @@ export interface components {
             id?: string;
             name?: string;
         };
+        AddOptions: {
+            categories?: components["schemas"]["CategoryOption"][];
+            departments?: components["schemas"]["Option"][];
+            dosageForms?: string[];
+            manufacturers?: components["schemas"]["ManufacturerOption"][];
+            /** Format: int32 */
+            maxBarcodes?: number;
+            natures?: components["schemas"]["Option"][];
+            schedules?: components["schemas"]["ScheduleOption"][];
+            storageConditions?: components["schemas"]["NamedOption"][];
+            taxRates?: components["schemas"]["TaxRateOption"][];
+            therapeuticClasses?: components["schemas"]["CategoryOption"][];
+            units?: components["schemas"]["UnitOption"][];
+        };
         Address: {
             city?: string;
             line1?: string;
@@ -4172,6 +4359,34 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BarcodePage: {
+            items?: components["schemas"]["BarcodeView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BarcodeRequest: {
+            code: string;
+        };
+        BarcodeView: {
+            code?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            itemActive?: boolean;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            kind?: string;
+            kindLabel?: string;
         };
         BatchStockLine: {
             batchNo?: string;
@@ -4409,6 +4624,13 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        CategoryOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            parentId?: string;
+        };
         CategoryUpdateRequest: {
             active: boolean;
             name: string;
@@ -4571,6 +4793,10 @@ export interface components {
             /** Format: int32 */
             expectedCount: number;
             filter?: components["schemas"]["FilterRequest"];
+        };
+        Created: {
+            item?: components["schemas"]["ItemDetail"];
+            profile?: components["schemas"]["ItemProfile"];
         };
         CustomerDetail: {
             active?: boolean;
@@ -5067,6 +5293,14 @@ export interface components {
             id?: string;
             name?: string;
         };
+        Gst: {
+            cess?: string;
+            rate?: string;
+            source?: string;
+            taxInclusive?: boolean;
+            /** Format: uuid */
+            taxRateId?: string;
+        };
         GstRegistration: {
             gstin?: string;
             /** Format: uuid */
@@ -5137,6 +5371,16 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        HsnTax: {
+            cess?: string;
+            hsn?: string;
+            mapped?: boolean;
+            rate?: string;
+            /** Format: uuid */
+            taxRateId?: string;
+            /** Format: date */
+            validFrom?: string;
         };
         IfscInfo: {
             address?: string;
@@ -5315,6 +5559,55 @@ export interface components {
             message?: string;
             severity?: string;
         };
+        ItemBarcodes: {
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            items?: components["schemas"]["BarcodeView"][];
+            /** Format: int32 */
+            max?: number;
+        };
+        ItemCreateRequest: {
+            active?: boolean;
+            barcodeEnabled?: boolean;
+            barcodes?: string[];
+            batchEnabled?: boolean;
+            brand?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            code?: string;
+            composition?: string;
+            department?: string;
+            dosageForm?: string;
+            generateBarcode?: boolean;
+            genericName?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            looseUnitId?: string;
+            manufacturerName?: string;
+            name: string;
+            nature?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            /** Format: uuid */
+            packUnitId?: string;
+            printName?: string;
+            remarks?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            /** Format: int32 */
+            shelfLifeMonths?: number;
+            /** Format: uuid */
+            storageConditionId?: string;
+            taxInclusive?: boolean;
+            /** Format: uuid */
+            taxRateId?: string;
+            /** Format: uuid */
+            therapeuticClassId?: string;
+            /** Format: int32 */
+            warrantyMonths?: number;
+        };
         ItemDetail: {
             active?: boolean;
             brand?: string;
@@ -5400,6 +5693,31 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ItemProfile: {
+            barcodeEnabled?: boolean;
+            barcodes?: components["schemas"]["BarcodeView"][];
+            batchEnabled?: boolean;
+            category?: components["schemas"]["Named"];
+            department?: string;
+            departmentLabel?: string;
+            gst?: components["schemas"]["Gst"];
+            hsnCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            looseUnit?: components["schemas"]["UnitRef"];
+            /** Format: int32 */
+            maxBarcodes?: number;
+            nature?: string;
+            natureLabel?: string;
+            packUnit?: components["schemas"]["UnitRef"];
+            remarks?: string;
+            /** Format: int32 */
+            shelfLifeMonths?: number;
+            storageCondition?: components["schemas"]["Named"];
+            therapeuticClass?: components["schemas"]["Named"];
+            /** Format: int32 */
+            warrantyMonths?: number;
+        };
         ItemSubstitutes: {
             item?: components["schemas"]["SubstituteSource"];
             items?: components["schemas"]["Substitute"][];
@@ -5452,6 +5770,10 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        KindOption: {
+            code?: string;
+            label?: string;
         };
         LicenceEntry: {
             number?: string;
@@ -5691,6 +6013,16 @@ export interface components {
             movementCount?: number;
             netQty?: string;
             outQty?: string;
+        };
+        Named: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        NamedOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         NewAdjustmentRequest: {
             lines: components["schemas"]["NewStockAdjustmentLine"][];
@@ -7251,6 +7583,13 @@ export interface components {
             /** Format: date */
             validTo: string;
         };
+        TaxRateOption: {
+            cess?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            rate?: string;
+        };
         TaxRatePage: {
             items?: components["schemas"]["TaxRate"][];
             /** Format: int32 */
@@ -7364,6 +7703,13 @@ export interface components {
             chains?: components["schemas"]["UnitConversionChain"][];
             items?: components["schemas"]["UnitConversion"][];
         };
+        UnitOption: {
+            allowsDecimal?: boolean;
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         UnitPage: {
             items?: components["schemas"]["Unit"][];
             /** Format: int32 */
@@ -7374,6 +7720,12 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        UnitRef: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         UnitUpdateRequest: {
             active: boolean;
@@ -8953,6 +9305,118 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listBarcodes: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of barcodes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePage"];
+                };
+            };
+            /** @description CATALOG_SEARCH_TOO_SHORT, CATALOG_BARCODE_KIND_UNKNOWN, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePage"];
+                };
+            };
+        };
+    };
+    barcodeKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindOption"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindOption"][];
+                };
+            };
+        };
+    };
+    lookupBarcode: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The barcode and its medicine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_BARCODE_NOT_FOUND (also another business's barcode) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
                 };
             };
         };
@@ -11879,6 +12343,95 @@ export interface operations {
             };
         };
     };
+    createItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version, Location = the medicine */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE, CATALOG_DUPLICATE_BARCODE, CATALOG_BARCODE_GENERATE_FAILED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description CATALOG_ITEM_BATCH_REQUIRED, CATALOG_ITEM_TAX_FROM_HSN, CATALOG_ITEM_OWN_GST_NOT_ALLOWED, CATALOG_ITEM_UNIT_PACK_REQUIRED, CATALOG_ITEM_UNIT_SAME, CATALOG_ITEM_UNIT_NO_CONVERSION, CATALOG_BARCODE_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+        };
+    };
+    addOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOptions"];
+                };
+            };
+        };
+    };
     listDiscontinued: {
         parameters: {
             query?: {
@@ -11993,6 +12546,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+        };
+    };
+    hsnTax: {
+        parameters: {
+            query: {
+                hsn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rate, or mapped = false */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnTax"];
+                };
+            };
+            /** @description Field errors (the HSN has 4, 6 or 8 digits) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnTax"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnTax"];
                 };
             };
         };
@@ -12208,6 +12801,210 @@ export interface operations {
             };
         };
     };
+    getItemBarcodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The barcodes, oldest first, with the most one medicine may carry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBarcodes"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBarcodes"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBarcodes"];
+                };
+            };
+        };
+    };
+    addItemBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description Field errors, CATALOG_BARCODE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_BARCODE_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+        };
+    };
+    generateItemBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_ITEM_MERGED, CATALOG_BARCODE_GENERATE_FAILED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_BARCODE_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+        };
+    };
+    removeItemBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                barcodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND, CATALOG_BARCODE_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     discontinue: {
         parameters: {
             query?: never;
@@ -12328,6 +13125,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemHistoryEntry"][];
+                };
+            };
+        };
+    };
+    getItemProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProfile"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProfile"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProfile"];
                 };
             };
         };

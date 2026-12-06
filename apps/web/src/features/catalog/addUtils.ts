@@ -1,0 +1,89 @@
+import type { ItemCreateRequest } from "@meno/api-client";
+import type { ItemAddForm } from "@meno/validation";
+
+/** The value the selects use for "nothing chosen" (Radix Select can't hold an empty value). */
+export const NOTHING = "NONE";
+
+/** Add medicine starts empty; the nature is "Finished goods" until chosen, flags are on. */
+export const emptyAddForm: ItemAddForm = {
+  name: "", printName: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
+  categoryId: "", therapeuticClassId: "", storageConditionId: "", shelfLifeMonths: "", warrantyMonths: "",
+  barcodeEnabled: true, batchEnabled: true, remarks: "", composition: "", dosageForm: "", packType: "", packQuantity: "",
+  packLabel: "", packUnitId: "", looseUnitId: "", schedule: "", rxRequired: "UNSET", hsnCode: "", taxRateId: "",
+  taxInclusive: false, active: true, barcodes: [], generateBarcode: false,
+};
+
+const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
+
+/** The request the API takes: blank = not set, Rx UNSET = unknown, ids only when chosen. */
+export function formToCreateRequest(v: ItemAddForm): ItemCreateRequest {
+  return {
+    name: v.name.trim(),
+    code: blank(v.code),
+    printName: blank(v.printName),
+    brand: blank(v.brand),
+    genericName: blank(v.genericName),
+    composition: blank(v.composition),
+    manufacturerName: blank(v.manufacturerName),
+    dosageForm: blank(v.dosageForm),
+    packType: blank(v.packType),
+    packQuantity: blank(v.packQuantity),
+    packLabel: blank(v.packLabel),
+    schedule: blank(v.schedule),
+    rxRequired: v.rxRequired === "UNSET" ? undefined : v.rxRequired === "YES",
+    hsnCode: blank(v.hsnCode),
+    active: v.active,
+    department: blank(v.department),
+    nature: blank(v.nature),
+    categoryId: blank(v.categoryId),
+    therapeuticClassId: blank(v.therapeuticClassId),
+    storageConditionId: blank(v.storageConditionId),
+    packUnitId: blank(v.packUnitId),
+    looseUnitId: blank(v.looseUnitId),
+    taxRateId: blank(v.taxRateId),
+    taxInclusive: v.taxInclusive,
+    shelfLifeMonths: blank(v.shelfLifeMonths) ? Number(v.shelfLifeMonths) : undefined,
+    warrantyMonths: blank(v.warrantyMonths) ? Number(v.warrantyMonths) : undefined,
+    barcodeEnabled: v.barcodeEnabled,
+    batchEnabled: v.batchEnabled,
+    remarks: blank(v.remarks),
+    barcodes: v.barcodes.map((b) => b.code.trim()).filter(Boolean),
+    generateBarcode: v.generateBarcode,
+  };
+}
+
+/** Which tab holds a field, so a failed save can open the tab with the first error. */
+export const FIELD_TABS: Record<string, "details" | "pharmacy" | "tax" | "stock"> = {
+  name: "details", printName: "details", code: "details", brand: "details", genericName: "details", manufacturerName: "details",
+  department: "details", nature: "details", categoryId: "details", therapeuticClassId: "details", remarks: "details", active: "details",
+  composition: "pharmacy", dosageForm: "pharmacy", packType: "pharmacy", packQuantity: "pharmacy", packLabel: "pharmacy", schedule: "pharmacy",
+  rxRequired: "pharmacy", storageConditionId: "pharmacy", shelfLifeMonths: "pharmacy", warrantyMonths: "pharmacy",
+  hsnCode: "tax", taxRateId: "tax", taxInclusive: "tax",
+  packUnitId: "stock", looseUnitId: "stock", barcodeEnabled: "stock", batchEnabled: "stock", barcodes: "stock", generateBarcode: "stock",
+};
+
+export type AddTab = "details" | "pharmacy" | "tax" | "stock";
+
+/** The tab of the first field with an error (fields are listed in tab order), or null. */
+export function firstErrorTab(fields: string[]): AddTab | null {
+  const order: AddTab[] = ["details", "pharmacy", "tax", "stock"];
+  const tabs = fields.map((f) => FIELD_TABS[f.split(".")[0] ?? ""]).filter((t): t is AddTab => Boolean(t));
+  return order.find((t) => tabs.includes(t)) ?? null;
+}
+
+/** "EAN-13" style label per kind, for screens that only have the code. */
+export const BARCODE_KIND_LABELS: Record<string, string> = { EAN13: "EAN-13", EAN8: "EAN-8", UPCA: "UPC-A", GTIN14: "GTIN-14", INTERNAL: "Own label", OTHER: "Other" };
+
+/** "12.00% + 1.00% cess" or "Not set yet". */
+export function gstText(gst: { source?: string; rate?: string; cess?: string } | undefined): string {
+  if (!gst || gst.source === "NONE" || !gst.rate) return "Not set yet";
+  const cess = gst.cess && Number(gst.cess) > 0 ? ` + ${gst.cess}% cess` : "";
+  return `${gst.rate}%${cess}`;
+}
+
+/** Where the GST came from, in words. */
+export function gstSourceText(source: string | undefined): string {
+  if (source === "HSN") return "From the HSN code";
+  if (source === "ITEM") return "This medicine's own rate";
+  return "Add the HSN code, or choose a rate for a non-pharma item";
+}

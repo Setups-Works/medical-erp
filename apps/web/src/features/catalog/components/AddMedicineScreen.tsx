@@ -1,0 +1,407 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import type { ItemAddOptions } from "@meno/api-client";
+import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@meno/ui";
+import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@meno/validation";
+import { usePermissions } from "@/hooks/usePermissions";
+import { applyApiError, problemMessage } from "@/lib/problem";
+import { useAddOptions, useCreateItem, useHsnTax } from "../addQueries";
+import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, type AddTab } from "../addUtils";
+import { itemHref } from "../utils";
+
+const LIST = "/masters/items/";
+const RX_OPTIONS = [
+  { value: "UNSET", label: "Not set yet" },
+  { value: "YES", label: "Yes, needs a prescription" },
+  { value: "NO", label: "No" },
+];
+
+/** Error codes the API answers with that belong to one field. */
+const API_FIELDS = {
+  CATALOG_ITEM_CODE_TAKEN: "code",
+  CATALOG_SCHEDULE_UNKNOWN: "schedule",
+  CATALOG_PACK_QUANTITY_INVALID: "packQuantity",
+  CATALOG_DEPARTMENT_UNKNOWN: "department",
+  CATALOG_NATURE_UNKNOWN: "nature",
+  CATALOG_CATEGORY_NOT_FOUND: "categoryId",
+  CATALOG_CLASS_NOT_FOUND: "therapeuticClassId",
+  CATALOG_STORAGE_NOT_FOUND: "storageConditionId",
+  CATALOG_UNIT_NOT_FOUND: "packUnitId",
+  CATALOG_ITEM_BATCH_REQUIRED: "batchEnabled",
+  CATALOG_ITEM_TAX_FROM_HSN: "taxRateId",
+  CATALOG_ITEM_OWN_GST_NOT_ALLOWED: "taxRateId",
+  TAX_RATE_NOT_FOUND: "taxRateId",
+  CATALOG_ITEM_UNIT_PACK_REQUIRED: "packUnitId",
+  CATALOG_ITEM_UNIT_SAME: "looseUnitId",
+  CATALOG_ITEM_UNIT_NO_CONVERSION: "looseUnitId",
+} as const;
+
+/**
+ * Add medicine (/masters/items/new, CAT-01 to CAT-04, CAT-14, CAT-25): the medicine, its product identity, pack and units,
+ * schedule, HSN with the GST that comes from it (or its own rate for a non-pharma item) and its barcodes, saved in one
+ * request. Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. Ctrl+S saves, Esc leaves
+ * (asking first when something was typed). Needs catalog.item.manage; the API checks every call.
+ */
+export function AddMedicineScreen() {
+  const permissions = usePermissions();
+  const options = useAddOptions();
+  const denied = !permissions.isPending && !permissions.isError && !permissions.has("catalog.item.manage");
+  const header = <PageHeader eyebrow={<Link href={LIST} className="hover:text-ink">Medicines</Link>} title="Add medicine" className="mb-0" />;
+
+  if (denied) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Callout tone="warning">You don&rsquo;t have permission to add medicines. Ask the business owner if you need it.</Callout>
+      </div>
+    );
+  }
+  if (options.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void options.refetch()}>Try again</Button>}>
+          {problemMessage(options.error, "Couldn't load the lists for this form.")}
+        </Callout>
+      </div>
+    );
+  }
+  if (options.isPending || permissions.isPending) {
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+        {header}
+        <Skeleton className="h-64" />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {header}
+      <AddForm options={options.data} />
+    </div>
+  );
+}
+
+const choose = (list: { value: string; label: string }[], none: string) => [{ value: NOTHING, label: none }, ...list];
+
+function AddForm({ options }: { options: ItemAddOptions }) {
+  const router = useRouter();
+  const create = useCreateItem();
+  const [tab, setTab] = useState<AddTab>("details");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [barcodeDraft, setBarcodeDraft] = useState("");
+  const [barcodeError, setBarcodeError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const form = useForm<ItemAddForm>({ resolver: zodResolver(itemAddForm), defaultValues: emptyAddForm });
+  const codes = useFieldArray({ control: form.control, name: "barcodes" });
+  const { errors, isDirty, isSubmitting } = form.formState;
+
+  const department = form.watch("department");
+  const hsn = form.watch("hsnCode").trim();
+  const generate = form.watch("generateBarcode");
+  const hsnTax = useHsnTax(hsn);
+  const mapped = hsnTax.data?.mapped === true;
+  const pharma = department === "PHARMA";
+  const max = options.maxBarcodes ?? 20;
+
+  const departments = choose((options.departments ?? []).map((d) => ({ value: d.code ?? "", label: d.label ?? "" })), "Not set");
+  const natures = (options.natures ?? []).map((d) => ({ value: d.code ?? "", label: d.label ?? "" }));
+  const categoryOptions = (list: ItemAddOptions["categories"], none: string) => {
+    const rows = list ?? [];
+    const tops = rows.filter((r) => !r.parentId);
+    return choose(tops.flatMap((t) => [{ value: t.id ?? "", label: t.name ?? "" }, ...rows.filter((r) => r.parentId === t.id).map((c) => ({ value: c.id ?? "", label: `${t.name} › ${c.name}` }))]), none);
+  };
+  const unitOptions = (none: string) => choose((options.units ?? []).map((u) => ({ value: u.id ?? "", label: `${u.name} (${u.code})` })), none);
+  const schedules = choose((options.schedules ?? []).map((s) => ({ value: s.code ?? "", label: s.label ?? "" })), "Not set yet");
+  const rates = choose((options.taxRates ?? []).map((r) => ({ value: r.id ?? "", label: r.label ?? "" })), "No own rate");
+
+  const onSubmit = form.handleSubmit(
+    async (v) => {
+      setFormError(null);
+      try {
+        const created = await create.mutateAsync(formToCreateRequest(v));
+        router.push(itemHref(created.item?.id ?? ""));
+      } catch (e) {
+        const message = applyApiError(e, form.setError, API_FIELDS);
+        setFormError(message);
+        const tabOfError = firstErrorTab(Object.keys(form.formState.errors));
+        if (tabOfError) setTab(tabOfError);
+      }
+    },
+    (invalid) => {
+      setFormError("Some details need a fix. Check the highlighted fields.");
+      const tabOfError = firstErrorTab(Object.keys(invalid));
+      if (tabOfError) setTab(tabOfError);
+    },
+  );
+
+  const leave = () => (isDirty ? setLeaving(true) : router.push(LIST));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        formRef.current?.requestSubmit();
+      } else if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=listbox]")) {
+        if (isDirty) setLeaving(true);
+        else router.push(LIST);
+      }
+    };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("beforeunload", onUnload);
+    };
+  }, [isDirty, router]);
+
+  const addBarcode = () => {
+    const code = barcodeDraft.trim();
+    if (!code) return;
+    const problem = barcodeProblem(code);
+    if (problem) return setBarcodeError(problem);
+    if (codes.fields.some((f) => f.code.toLowerCase() === code.toLowerCase())) return setBarcodeError(`The barcode ${code} is listed twice.`);
+    if (codes.fields.length + (generate ? 1 : 0) >= max) return setBarcodeError(`A medicine can have up to ${max} barcodes.`);
+    codes.append({ code });
+    setBarcodeDraft("");
+    setBarcodeError(null);
+  };
+
+  return (
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-6" data-testid="add-item-form">
+      <p className="text-[12.5px] text-ink-3">Only the name is needed to save. The schedule, HSN and GST can wait for the pharmacist and the accountant. Every change is recorded in the audit report.</p>
+      {formError && <Callout tone="critical">{formError}</Callout>}
+
+      <Tabs value={tab} onValueChange={(v) => setTab(v as AddTab)}>
+        <TabsList aria-label="Medicine details">
+          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="pharmacy">Pharmacy</TabsTrigger>
+          <TabsTrigger value="tax">Pricing &amp; tax</TabsTrigger>
+          <TabsTrigger value="stock">Stock &amp; barcodes</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="details" forceMount hidden={tab !== "details"}>
+          <FieldGroup title="Identity">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Medicine name" error={errors.name?.message} required className="md:col-span-2">
+                <Input autoComplete="off" autoFocus {...form.register("name")} data-testid="add-name" />
+              </Field>
+              <Field label="Print name" error={errors.printName?.message} hint="Shorter name for bills. Leave blank to print the medicine name." optional>
+                <Input autoComplete="off" {...form.register("printName")} />
+              </Field>
+              <Field label="Code" error={errors.code?.message} hint="Your own short code. Letters, digits, / _ or -." optional>
+                <Input autoComplete="off" className="font-mono" {...form.register("code")} />
+              </Field>
+              <Field label="Brand" error={errors.brand?.message} optional>
+                <Input autoComplete="off" {...form.register("brand")} />
+              </Field>
+              <Field label="Generic name" error={errors.genericName?.message} optional>
+                <Input autoComplete="off" {...form.register("genericName")} />
+              </Field>
+              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint="Pick one or type a new name to add it." optional className="md:col-span-2">
+                <Controller control={form.control} name="manufacturerName" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={(options.manufacturers ?? []).map((m) => m.name ?? "")} autoComplete="off" />} />
+              </Field>
+            </div>
+          </FieldGroup>
+          <FieldGroup title="Classification" className="mt-6">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Department" error={errors.department?.message} hint="Non-pharma departments may carry their own GST rate." optional>
+                <Controller control={form.control} name="department" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={departments} />} />
+              </Field>
+              <Field label="Nature of product" error={errors.nature?.message}>
+                <Controller control={form.control} name="nature" render={({ field }) => <Select ref={field.ref} value={field.value || "GOODS"} onValueChange={field.onChange} options={natures} />} />
+              </Field>
+              <Field label="Category" error={errors.categoryId?.message} optional>
+                <Controller control={form.control} name="categoryId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={categoryOptions(options.categories, "None")} />} />
+              </Field>
+              <Field label="Therapeutic class" error={errors.therapeuticClassId?.message} optional>
+                <Controller control={form.control} name="therapeuticClassId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={categoryOptions(options.therapeuticClasses, "None")} />} />
+              </Field>
+              <Field label="Remarks" error={errors.remarks?.message} optional className="md:col-span-2">
+                <Textarea rows={2} {...form.register("remarks")} />
+              </Field>
+              <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10 md:col-span-2">
+                <Checkbox className="mt-0.5" {...form.register("active")} />
+                <span>
+                  <span className="block">Active</span>
+                  <span className="block text-[12.5px] text-ink-3">Inactive medicines stay in old bills and reports but aren&rsquo;t offered for new ones.</span>
+                </span>
+              </label>
+            </div>
+          </FieldGroup>
+        </TabsContent>
+
+        <TabsContent value="pharmacy" forceMount hidden={tab !== "pharmacy"}>
+          <FieldGroup title="Pharmacy" description="Composition, form, pack and schedule. A pharmacist should confirm the schedule before the medicine is sold.">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Composition" error={errors.composition?.message} hint="Salts and strength, for example Paracetamol (650mg)." optional className="md:col-span-2">
+                <Textarea rows={2} {...form.register("composition")} />
+              </Field>
+              <Field label="Dosage form" error={errors.dosageForm?.message} optional>
+                <Controller control={form.control} name="dosageForm" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={options.dosageForms ?? []} autoComplete="off" />} />
+              </Field>
+              <Field label="Pack type" error={errors.packType?.message} hint="Strip, bottle, tube…" optional>
+                <Input autoComplete="off" {...form.register("packType")} />
+              </Field>
+              <Field label="Units in a pack" error={errors.packQuantity?.message} optional>
+                <Input inputMode="decimal" autoComplete="off" className="font-mono" {...form.register("packQuantity")} />
+              </Field>
+              <Field label="Pack label" error={errors.packLabel?.message} hint="As printed, for example strip of 15 tablets." optional>
+                <Input autoComplete="off" {...form.register("packLabel")} />
+              </Field>
+              <Field label="Schedule" error={errors.schedule?.message}>
+                <Controller control={form.control} name="schedule" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={schedules} />} />
+              </Field>
+              <Field label="Prescription required" error={errors.rxRequired?.message}>
+                <Controller control={form.control} name="rxRequired" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={RX_OPTIONS} />} />
+              </Field>
+              <Field label="Storage condition" error={errors.storageConditionId?.message} optional>
+                <Controller control={form.control} name="storageConditionId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={choose((options.storageConditions ?? []).map((s) => ({ value: s.id ?? "", label: s.name ?? "" })), "None")} />} />
+              </Field>
+              <Field label="Shelf life (months)" error={errors.shelfLifeMonths?.message} hint="Helps check batch expiry at purchase." optional>
+                <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("shelfLifeMonths")} />
+              </Field>
+              <Field label="Warranty (months)" error={errors.warrantyMonths?.message} hint="Only for devices such as BP monitors." optional>
+                <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("warrantyMonths")} />
+              </Field>
+            </div>
+          </FieldGroup>
+        </TabsContent>
+
+        <TabsContent value="tax" forceMount hidden={tab !== "tax"}>
+          <FieldGroup title="GST" description="The GST rate is shown from the HSN code, never typed. A non-pharma item whose HSN has no rate yet can take one of your own rates.">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="HSN code" error={errors.hsnCode?.message} hint="4, 6 or 8 digits." optional>
+                <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("hsnCode")} data-testid="add-hsn" />
+              </Field>
+              <div className="flex flex-col gap-1.5" data-testid="add-gst">
+                <span className="text-[13px] font-medium text-ink">GST from the HSN</span>
+                {!/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn) ? (
+                  <p className="text-[13px] text-ink-3">Enter an HSN code to see its GST rate.</p>
+                ) : hsnTax.isPending ? (
+                  <Skeleton className="h-5 w-40" />
+                ) : mapped ? (
+                  <p className="flex items-center gap-2 text-[13.5px] text-ink"><Badge tint="green">{gstText({ source: "HSN", rate: hsnTax.data?.rate, cess: hsnTax.data?.cess })}</Badge> from the GST configuration</p>
+                ) : (
+                  <p className="text-[13px] text-ink-3">This HSN has no GST rate yet. The accountant adds it under GST configuration.</p>
+                )}
+              </div>
+              {!mapped && !pharma && department !== "" && (
+                <Field label="Own GST rate" error={errors.taxRateId?.message} hint="For non-pharma items whose HSN has no rate (FMCG, surgical, cosmetics)." optional>
+                  <Controller control={form.control} name="taxRateId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={rates} />} />
+                </Field>
+              )}
+              <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10 md:col-span-2">
+                <Checkbox className="mt-0.5" {...form.register("taxInclusive")} />
+                <span>
+                  <span className="block">Price includes GST</span>
+                  <span className="block text-[12.5px] text-ink-3">The MRP already contains the tax, which is how medicine MRPs are printed.</span>
+                </span>
+              </label>
+            </div>
+          </FieldGroup>
+        </TabsContent>
+
+        <TabsContent value="stock" forceMount hidden={tab !== "stock"}>
+          <FieldGroup title="Units" description="Loose sale needs a conversion between the pack unit and the loose unit under Unit conversion.">
+            <div className="grid gap-4 md:grid-cols-2">
+              <Field label="Pack unit" error={errors.packUnitId?.message} optional>
+                <Controller control={form.control} name="packUnitId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={unitOptions("None")} />} />
+              </Field>
+              <Field label="Loose unit" error={errors.looseUnitId?.message} optional>
+                <Controller control={form.control} name="looseUnitId" render={({ field }) => <Select ref={field.ref} value={field.value || NOTHING} onValueChange={(v) => field.onChange(v === NOTHING ? "" : v)} options={unitOptions("None")} />} />
+              </Field>
+              <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
+                <Checkbox className="mt-0.5" {...form.register("barcodeEnabled")} />
+                <span className="block">Scan by barcode</span>
+              </label>
+              <div>
+                <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
+                  <Checkbox className="mt-0.5" disabled={pharma} checked={pharma ? true : undefined} {...form.register("batchEnabled")} />
+                  <span className="block">Track by batch{pharma ? " (always on for pharma)" : ""}</span>
+                </label>
+                {errors.batchEnabled?.message && <p className="text-[12.5px] text-critical">{errors.batchEnabled.message}</p>}
+              </div>
+            </div>
+          </FieldGroup>
+
+          <FieldGroup title="Barcodes" description="Scan or type the code on the pack. EAN-8, UPC-A, EAN-13 and GTIN-14 need a right check digit. The same barcode can't be on two medicines." className="mt-6">
+            <div className="flex flex-col gap-3" data-testid="add-barcodes">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex gap-2">
+                  <Input
+                    value={barcodeDraft}
+                    onChange={(e) => { setBarcodeDraft(e.target.value); setBarcodeError(null); }}
+                    onKeyDown={(e) => {
+                      // A scanner ends with Enter: add the code instead of saving the whole form.
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addBarcode();
+                      }
+                    }}
+                    placeholder="Scan or type a barcode"
+                    aria-label="Barcode"
+                    autoComplete="off"
+                    className="font-mono sm:max-w-[320px]"
+                    data-testid="add-barcode-input"
+                  />
+                  <Button type="button" variant="outline" onClick={addBarcode} data-testid="add-barcode">Add barcode</Button>
+                </div>
+                {barcodeError && <p className="text-[12.5px] text-critical" role="alert" data-testid="add-barcode-error">{barcodeError}</p>}
+                {typeof errors.barcodes?.message === "string" && <p className="text-[12.5px] text-critical">{errors.barcodes.message}</p>}
+              </div>
+              {codes.fields.length > 0 && (
+                <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
+                  {codes.fields.map((f, i) => (
+                    <li key={f.id} className="flex items-center gap-3 px-4 py-2">
+                      <span className="font-mono text-[13px] text-ink">{f.code}</span>
+                      <Badge tint="slate">{BARCODE_KIND_LABELS[barcodeKind(f.code)]}</Badge>
+                      {errors.barcodes?.[i]?.code?.message && <span className="text-[12.5px] text-critical">{errors.barcodes[i]?.code?.message}</span>}
+                      <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => codes.remove(i)} aria-label={`Remove barcode ${f.code}`}>Remove</Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
+                <Checkbox className="mt-0.5" {...form.register("generateBarcode")} data-testid="add-generate" />
+                <span>
+                  <span className="block">Make a barcode for this medicine</span>
+                  <span className="block text-[12.5px] text-ink-3">For loose or repacked items with no manufacturer barcode: an EAN-13 starting with 2, from your own counter.</span>
+                </span>
+              </label>
+            </div>
+          </FieldGroup>
+        </TabsContent>
+      </Tabs>
+
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-paper px-4 py-3">
+        {leaving ? (
+          <>
+            <p className="mr-auto text-[13px] text-ink-2">You have unsaved changes. Leave without saving?</p>
+            <Button variant="ghost" onClick={() => setLeaving(false)}>Keep editing</Button>
+            <Button variant="outline" onClick={() => router.push(LIST)} data-testid="add-discard">Discard</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={leave}>
+              Cancel <Kbd className="ml-1 hidden sm:inline-flex">Esc</Kbd>
+            </Button>
+            <Button type="submit" loading={isSubmitting} title="Save · Ctrl+S" data-testid="add-save">
+              <Icon name="check" />
+              Add medicine
+            </Button>
+          </>
+        )}
+      </div>
+    </form>
+  );
+}
