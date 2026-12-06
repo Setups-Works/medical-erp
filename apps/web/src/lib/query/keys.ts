@@ -98,6 +98,8 @@ export const keys = {
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
     manufacturers: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "manufacturers", filter, page] as const,
+    unitConversions: ["catalog", "unit-conversions"] as const,
+    unitChoices: ["catalog", "units", "choices"] as const,
     units: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "units", filter, page] as const,
     schedules: ["catalog", "drug-schedules"] as const,
     brandOptions: ["catalog", "brand-options"] as const,

@@ -108,6 +108,11 @@ export type Unit = S["Unit"];
 export type UnitPage = S["UnitPage"];
 export type NewUnitRequest = S["NewUnitRequest"];
 export type UnitUpdateRequest = S["UnitUpdateRequest"];
+export type NewUnitConversionRequest = S["NewUnitConversionRequest"];
+export type UnitConversion = S["UnitConversion"];
+export type UnitConversionChain = S["UnitConversionChain"];
+export type UnitConversionList = S["UnitConversionList"];
+export type ConversionUnit = S["ConversionUnit"];
 // number series (PLT-05)
 export type NumberSeries = S["NumberSeries"];
 export type NumberSeriesPage = S["NumberSeriesPage"];

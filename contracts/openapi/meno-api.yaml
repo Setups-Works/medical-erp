@@ -26,6 +26,8 @@ tags:
   name: Stock
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
+- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
+  name: Unit conversions
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
@@ -1034,6 +1036,7 @@ paths:
           - BRAND
           - SCHEDULE_RULE
           - UNIT
+          - UNIT_CONVERSION
           - NUMBER_SERIES
           - TAX_RATE
           - HSN_TAX
@@ -10342,6 +10345,156 @@ paths:
         \ delivery is set up"
       tags:
       - Team
+  /api/v1/unit-conversions:
+    get:
+      description: "Each conversion (larger unit, smaller unit, factor) and each chain\
+        \ from its largest unit down, with the factor of every step and in total."
+      operationId: listUnitConversions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversionList"
+          description: Conversions and chains
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversionList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Conversions and the chains they make
+      tags:
+      - Unit conversions
+    post:
+      description: 1 larger unit = factor smaller units. A unit converts into one
+        smaller unit only; chains are built by following conversions.
+      operationId: createUnitConversion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUnitConversionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "Field errors, CATALOG_UNIT_CONVERSION_FACTOR, CATALOG_UNIT_CONVERSION_SAME_UNIT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: CATALOG_UNIT_NOT_FOUND (also another business's unit)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "CATALOG_UNIT_CONVERSION_EXISTS, CATALOG_UNIT_CONVERSION_LOOP,\
+            \ CATALOG_UNIT_CONVERSION_FRACTION, CATALOG_UNIT_INACTIVE"
+      summary: Add a conversion
+      tags:
+      - Unit conversions
+  /api/v1/unit-conversions/{id}:
+    delete:
+      description: "For a conversion added by mistake. Nothing uses conversions yet;\
+        \ once medicines and stock do, a conversion in use cannot be removed."
+      operationId: deleteUnitConversion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's)
+      summary: Remove a conversion
+      tags:
+      - Unit conversions
+    put:
+      description: "If-Match: its version. The units cannot be changed: remove it\
+        \ and add another. Saving the same factor keeps the version."
+      operationId: updateUnitConversion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitConversionFactorRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "Field errors, CATALOG_UNIT_CONVERSION_FACTOR"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "CATALOG_UNIT_CONVERSION_FRACTION, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a conversion's factor
+      tags:
+      - Unit conversions
   /api/v1/units:
     get:
       description: q finds codes and names containing it (those starting with it first);
@@ -11549,6 +11702,16 @@ components:
             type: string
       required:
       - settings
+    ConversionUnit:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     CounterPage:
       type: object
       properties:
@@ -14130,6 +14293,23 @@ components:
       required:
       - rate
       - validFrom
+    NewUnitConversionRequest:
+      type: object
+      properties:
+        factor:
+          type: string
+          minLength: 1
+          pattern: "\\s*\\d{1,11}(\\.\\d{1,3})?\\s*"
+        fromUnitId:
+          type: string
+          format: uuid
+        toUnitId:
+          type: string
+          format: uuid
+      required:
+      - factor
+      - fromUnitId
+      - toUnitId
     NewUnitRequest:
       type: object
       properties:
@@ -17070,6 +17250,57 @@ components:
         version:
           type: integer
           format: int64
+    UnitConversion:
+      type: object
+      properties:
+        factor:
+          type: string
+        fromUnit:
+          $ref: "#/components/schemas/ConversionUnit"
+        id:
+          type: string
+          format: uuid
+        toUnit:
+          $ref: "#/components/schemas/ConversionUnit"
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    UnitConversionChain:
+      type: object
+      properties:
+        factors:
+          type: array
+          items:
+            type: string
+        total:
+          type: string
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversionUnit"
+    UnitConversionFactorRequest:
+      type: object
+      properties:
+        factor:
+          type: string
+          minLength: 1
+          pattern: "\\s*\\d{1,11}(\\.\\d{1,3})?\\s*"
+      required:
+      - factor
+    UnitConversionList:
+      type: object
+      properties:
+        chains:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitConversionChain"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitConversion"
     UnitPage:
       type: object
       properties:
