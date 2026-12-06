@@ -21,4 +21,6 @@ public interface DeviceRepository extends JpaRepository<Device, UUID> {
 
     boolean existsByTenantIdAndBranchIdAndStatusAndNameIgnoreCaseAndIdNot(UUID tenantId, UUID branchId,
             Device.Status status, String name, UUID id);
+
+    boolean existsByTenantIdAndCounterIdAndStatus(UUID tenantId, UUID counterId, Device.Status status);
 }

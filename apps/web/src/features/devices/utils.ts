@@ -26,3 +26,30 @@ export const SCAN_HELP: Record<"TOO_SHORT" | "TOO_SLOW" | "NO_ENTER", string> = 
 };
 
 export type CheckResult = "idle" | "pass" | "fail";
+
+/** Stale-save answer (409): someone else saved first, so the person reloads. */
+export const STALE_MESSAGE = "Someone else changed this just now. Reload to see the latest, then try again.";
+
+/** Business errors that belong to one field of the printer profile form (meno-api error codes). */
+export const PROFILE_CODE_FIELDS = {
+  SYNC_DEVICE_BRANCH_INVALID: "branchId",
+  SYNC_PRINTER_PROFILE_NAME_TAKEN: "name",
+  SYNC_PRINTER_PAPER_SIZE_INVALID: "paperSize",
+  SYNC_PRINTER_COPIES_INVALID: "copies",
+  SYNC_PRINTER_PROFILE_IN_USE: "active",
+} as const;
+
+/** Business errors that belong to one field of the counter form. */
+export const COUNTER_CODE_FIELDS = {
+  SYNC_DEVICE_BRANCH_INVALID: "branchId",
+  SYNC_COUNTER_NAME_TAKEN: "name",
+  SYNC_PRINTER_PROFILE_INVALID: "printerProfileId",
+  SYNC_COUNTER_PRINTER_INACTIVE: "printerProfileId",
+  SYNC_COUNTER_IN_USE: "active",
+} as const;
+
+/** "Thermal 3 inch · 2 copies · cuts the paper" for a profile row. */
+export function describeProfile(p: { paperSizeLabel?: string; copies?: number; autoCut?: boolean }): string {
+  const copies = p.copies ?? 1;
+  return [p.paperSizeLabel ?? "", `${copies} ${copies === 1 ? "copy" : "copies"}`, p.autoCut ? "auto cut" : ""].filter(Boolean).join(" · ");
+}

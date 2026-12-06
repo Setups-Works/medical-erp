@@ -44,7 +44,9 @@ public enum AuditEntity {
     ITEM_BRANCH_SETTING("Reorder level"),
     STOCK_RECONCILIATION("Stock reconciliation"),
     IMPORT_TEMPLATE_JOB("Import template check"),
-    DEVICE("Device");
+    DEVICE("Device"),
+    PRINTER_PROFILE("Printer profile"),
+    COUNTER("Counter");
 
     private final String label;
 

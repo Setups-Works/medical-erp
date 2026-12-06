@@ -7,8 +7,10 @@ import { Button, Callout, Icon } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { CashDrawerNote, PrintTest, ScanTest } from "@/features/devices/components/HardwareChecks";
 import { DeviceRegisterForm } from "@/features/devices/components/DeviceRegisterForm";
+import { CountersCard } from "@/features/devices/components/CountersCard";
 import { DeviceRow } from "@/features/devices/components/DeviceRow";
-import { useDeviceOptions, useDevices } from "@/features/devices/queries";
+import { PrinterProfilesCard } from "@/features/devices/components/PrinterProfilesCard";
+import { useCounters, useDeviceOptions, useDevices } from "@/features/devices/queries";
 import { useChecklist, useSkipStep } from "../queries";
 import { useGoNext } from "../useGoNext";
 import { nextRoute } from "../utils";
@@ -18,6 +20,7 @@ import { StepFrame } from "./StepFrame";
 export function DevicesStep() {
   const options = useDeviceOptions();
   const devices = useDevices();
+  const counters = useCounters();
   const checklist = useChecklist();
   const skip = useSkipStep();
   const goNext = useGoNext("DEVICES");
@@ -55,7 +58,7 @@ export function DevicesStep() {
         {list.length > 0 && (
           <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" data-testid="device-list">
             {list.map((d) => (
-              <DeviceRow key={d.id} device={d} />
+              <DeviceRow key={d.id} device={d} counters={counters.data?.items ?? []} onReload={() => void Promise.all([devices.refetch(), counters.refetch()])} />
             ))}
           </ul>
         )}
@@ -63,6 +66,16 @@ export function DevicesStep() {
         {showForm && options.data ? (
           <DeviceRegisterForm key={list.length} options={options.data} onDone={() => setAdding(false)} onCancel={list.length > 0 ? () => setAdding(false) : undefined} />
         ) : null}
+
+        {options.data && (
+          <div className="grid gap-6 border-t border-line pt-5 lg:grid-cols-2">
+            <PrinterProfilesCard options={options.data} />
+            <CountersCard options={options.data} />
+          </div>
+        )}
+        <p className="text-[12.5px] text-ink-3" data-testid="desktop-note">
+          Printing without a dialog, the cash drawer test and the desktop installer come with the desktop app (not built yet).
+        </p>
 
         <div className="grid gap-6 border-t border-line pt-5 lg:grid-cols-3">
           <ScanTest />

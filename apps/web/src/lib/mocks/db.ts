@@ -30,6 +30,8 @@ export type MockTenant = {
   progress: Record<string, "DONE" | "SKIPPED">;
   invitations?: MockInvitation[];
   devices?: MockDevice[];
+  printerProfiles?: MockPrinterProfile[];
+  counters?: MockCounter[];
   /** The tenant's own roles (PLT-07). */
   customRoles?: { code: string; label: string; description?: string; version: number; archived?: boolean }[];
   /** role_override: the tenant's own permission list per role, with its version. */
@@ -38,7 +40,9 @@ export type MockTenant = {
   goLiveDate?: string;
 };
 
-export type MockDevice = { id: string; branchId: string; name: string; active: boolean; lastSyncAt?: string; registeredAt: string; version: number };
+export type MockDevice = { id: string; branchId: string; name: string; active: boolean; counterId?: string; lastSyncAt?: string; registeredAt: string; version: number };
+export type MockPrinterProfile = { id: string; branchId: string; name: string; paperSize: string; copies: number; autoCut: boolean; active: boolean; createdAt: string; version: number };
+export type MockCounter = { id: string; branchId: string; name: string; printerProfileId?: string; hasCashDrawer: boolean; active: boolean; createdAt: string; version: number };
 
 export type MockInvitation = {
   id: string;

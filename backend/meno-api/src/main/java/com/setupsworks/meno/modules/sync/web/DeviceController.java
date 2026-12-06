@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.sync.service.DeviceService;
+import com.setupsworks.meno.modules.sync.service.DeviceService.CounterAssignment;
 import com.setupsworks.meno.modules.sync.service.DeviceService.DeviceChange;
 import com.setupsworks.meno.modules.sync.service.DeviceService.DeviceOptions;
 import com.setupsworks.meno.modules.sync.service.DeviceService.DevicePage;
@@ -55,7 +56,7 @@ class DeviceController {
         this.devices = devices;
     }
 
-    @Operation(summary = "The tenant's branches, to pick where a device is registered")
+    @Operation(summary = "Branches to pick from, the paper sizes and the most copies a printer profile may ask for")
     @GetMapping("/options")
     DeviceOptions deviceOptions() {
         return devices.options();
@@ -95,6 +96,28 @@ class DeviceController {
         long version = Versions.fromIfMatch(ifMatch);
         DeviceView d = devices.update(id, new DeviceChange(r.name(), r.active(), version));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
+    }
+
+    @Operation(summary = "Assign a device to a counter, or take it off", description = "If-Match: its version. "
+            + "counterId null takes the device off its counter. The counter must be an active counter of the device's "
+            + "own branch; a retired device can't be assigned.")
+    @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "SYNC_COUNTER_INVALID (no such counter)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "SYNC_DEVICE_NOT_FOUND (also another tenant's device)")
+    @ApiResponse(responseCode = "409", description = "SYNC_COUNTER_INACTIVE, SYNC_DEVICE_RETIRED, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "422", description = "SYNC_COUNTER_BRANCH_MISMATCH")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}/counter", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<DeviceView> assignCounter(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody DeviceCounterRequest r) {
+        long version = Versions.fromIfMatch(ifMatch);
+        DeviceView d = devices.assignCounter(id, new CounterAssignment(r.counterId(), version));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
+    }
+
+    record DeviceCounterRequest(UUID counterId) {
     }
 
     record DeviceRequest(
