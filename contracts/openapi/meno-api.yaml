@@ -128,12 +128,12 @@ tags:
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
+- description: "The medicine master: list, search, filters, read and change one."
+  name: Medicines
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: Open a staff invitation link and join the business.
   name: Invitations
-- description: "The medicine master: list, search, filters, read and change one."
-  name: Medicines
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
@@ -164,6 +164,8 @@ tags:
   name: Brands
 - description: "The movement ledger of a period, newest first."
   name: Stock movements
+- description: "Barcodes of the medicines: search, scan lookup and the kinds."
+  name: Barcodes
 - description: "The supplier master: list and search."
   name: Suppliers
 paths:
@@ -1523,6 +1525,125 @@ paths:
       summary: Send the 6-digit SMS code
       tags:
       - Verification
+  /api/v1/barcodes:
+    get:
+      description: "q (2+ letters) matches the code or the medicine's name or code\
+        \ anywhere, codes starting with it first; kind filters by EAN13, EAN8, UPCA,\
+        \ GTIN14, INTERNAL or OTHER. By medicine name."
+      operationId: listBarcodes
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodePage"
+          description: One page of barcodes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodePage"
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_BARCODE_KIND_UNKNOWN, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Barcodes with their medicine (page envelope)
+      tags:
+      - Barcodes
+  /api/v1/barcodes/kinds:
+    get:
+      operationId: barcodeKinds
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KindOption"
+          description: The kinds
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KindOption"
+          description: COMMON_PERMISSION_DENIED
+      summary: "The barcode kinds, for the filter"
+      tags:
+      - Barcodes
+  /api/v1/barcodes/lookup:
+    get:
+      description: "The barcode and its medicine, ignoring case."
+      operationId: lookupBarcode
+      parameters:
+      - in: query
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: The barcode and its medicine
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_BARCODE_NOT_FOUND (also another business's barcode)
+      summary: What a scanned code finds
+      tags:
+      - Barcodes
   /api/v1/brands:
     get:
       description: q finds names containing it (names starting with it first); companyId
@@ -4400,6 +4521,81 @@ paths:
       summary: Medicines by name (page envelope)
       tags:
       - Medicines
+    post:
+      description: "One transaction: the medicine with its identity, control and tax\
+        \ fields, its barcodes (typed or scanned codes, plus an own-label EAN-13 when\
+        \ generateBarcode is true) and the audit entry. Only the name is required;\
+        \ schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping\
+        \ wins; only a non-pharma medicine without one may carry its own taxRateId.\
+        \ Needs catalog.item.manage."
+      operationId: createItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "Added; ETag = its version, Location = the medicine"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID,\
+            \ CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND,\
+            \ CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND,\
+            \ TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE, CATALOG_DUPLICATE_BARCODE,\
+            \ CATALOG_BARCODE_GENERATE_FAILED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "CATALOG_ITEM_BATCH_REQUIRED, CATALOG_ITEM_TAX_FROM_HSN, CATALOG_ITEM_OWN_GST_NOT_ALLOWED,\
+            \ CATALOG_ITEM_UNIT_PACK_REQUIRED, CATALOG_ITEM_UNIT_SAME, CATALOG_ITEM_UNIT_NO_CONVERSION,\
+            \ CATALOG_BARCODE_LIMIT"
+      summary: Add a medicine
+      tags:
+      - Medicines
+  /api/v1/items/add-options:
+    get:
+      operationId: addOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddOptions"
+          description: The form lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Lists for the Add medicine form: manufacturers, dosage forms, schedules,\
+        \ departments, natures, categories, therapeutic classes, storage conditions,\
+        \ units and the GST rates in force"
+      tags:
+      - Medicines
   /api/v1/items/discontinued:
     get:
       description: "Medicines flagged discontinued, newest date first then by name.\
@@ -4536,6 +4732,41 @@ paths:
           description: COMMON_PERMISSION_DENIED
       summary: "Lists for the medicine form: every active manufacturer, dosage forms\
         \ in use, schedules"
+      tags:
+      - Medicines
+  /api/v1/items/hsn-tax:
+    get:
+      description: "From the business's HSN mapping (GST configuration). mapped =\
+        \ false when the HSN has no mapping today: a non-pharma medicine may then\
+        \ carry its own rate."
+      operationId: hsnTax
+      parameters:
+      - in: query
+        name: hsn
+        required: true
+        schema:
+          type: string
+          pattern: "[0-9]{4}([0-9]{2}){0,2}"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnTax"
+          description: "The rate, or mapped = false"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnTax"
+          description: "Field errors (the HSN has 4, 6 or 8 digits)"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnTax"
+          description: COMMON_PERMISSION_DENIED
+      summary: The GST an HSN code carries today
       tags:
       - Medicines
   /api/v1/items/merge:
@@ -4711,6 +4942,171 @@ paths:
       summary: Change a medicine (whole set of details)
       tags:
       - Medicines
+  /api/v1/items/{id}/barcodes:
+    get:
+      operationId: getItemBarcodes
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBarcodes"
+          description: "The barcodes, oldest first, with the most one medicine may\
+            \ carry"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBarcodes"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBarcodes"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: A medicine's barcodes
+      tags:
+      - Medicines
+    post:
+      description: "The kind is read from the code: 8, 12, 13 or 14 digits must have\
+        \ a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); a 13-digit code\
+        \ starting with 2 is the pharmacy's own; any other 3 to 48 letters, digits\
+        \ or . _ / - is a supplier's own. Unique in the business ignoring case."
+      operationId: addItemBarcode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BarcodeRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: "Field errors, CATALOG_BARCODE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: "CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_BARCODE_LIMIT
+      summary: Add a barcode to a medicine
+      tags:
+      - Medicines
+  /api/v1/items/{id}/barcodes/generate:
+    post:
+      description: An EAN-13 starting with 2 (GS1's in-store range) from the business's
+        own counter.
+      operationId: generateItemBarcode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: Made
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: "CATALOG_ITEM_MERGED, CATALOG_BARCODE_GENERATE_FAILED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_BARCODE_LIMIT
+      summary: Make an own-label barcode for a medicine
+      tags:
+      - Medicines
+  /api/v1/items/{id}/barcodes/{barcodeId}:
+    delete:
+      operationId: removeItemBarcode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: barcodeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "CATALOG_ITEM_NOT_FOUND, CATALOG_BARCODE_NOT_FOUND (also another\
+            \ tenant's)"
+      summary: Remove a barcode from a medicine
+      tags:
+      - Medicines
   /api/v1/items/{id}/discontinuation:
     put:
       description: "If-Match: the medicine's version. The medicine stays active and\
@@ -4830,6 +5226,39 @@ paths:
                   $ref: "#/components/schemas/ItemHistoryEntry"
           description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
       summary: "Who changed this medicine, newest first (Medicine details)"
+      tags:
+      - Medicines
+  /api/v1/items/{id}/profile:
+    get:
+      operationId: getItemProfile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+          description: The profile
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "A medicine's product profile: department, units, shelf life, the GST\
+        \ in force and its barcodes"
       tags:
       - Medicines
   /api/v1/items/{id}/resume:
@@ -10911,6 +11340,52 @@ components:
           format: uuid
         name:
           type: string
+    AddOptions:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryOption"
+        departments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Option"
+        dosageForms:
+          type: array
+          items:
+            type: string
+        manufacturers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerOption"
+        maxBarcodes:
+          type: integer
+          format: int32
+        natures:
+          type: array
+          items:
+            $ref: "#/components/schemas/Option"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+        storageConditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/NamedOption"
+        taxRates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxRateOption"
+        therapeuticClasses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryOption"
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitOption"
     Address:
       type: object
       properties:
@@ -11183,6 +11658,59 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    BarcodePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BarcodeView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BarcodeRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "\\s*[A-Za-z0-9._/-]{3,48}\\s*"
+      required:
+      - code
+    BarcodeView:
+      type: object
+      properties:
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        itemActive:
+          type: boolean
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          type: string
+        kindLabel:
           type: string
     BatchStockLine:
       type: object
@@ -11642,6 +12170,17 @@ components:
         version:
           type: integer
           format: int64
+    CategoryOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parentId:
+          type: string
+          format: uuid
     CategoryUpdateRequest:
       type: object
       properties:
@@ -12032,6 +12571,13 @@ components:
       - changes
       - entity
       - expectedCount
+    Created:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/ItemDetail"
+        profile:
+          $ref: "#/components/schemas/ItemProfile"
     CustomerDetail:
       type: object
       properties:
@@ -12979,6 +13525,20 @@ components:
           format: uuid
         name:
           type: string
+    Gst:
+      type: object
+      properties:
+        cess:
+          type: string
+        rate:
+          type: string
+        source:
+          type: string
+        taxInclusive:
+          type: boolean
+        taxRateId:
+          type: string
+          format: uuid
     GstRegistration:
       type: object
       properties:
@@ -13111,6 +13671,23 @@ components:
         totalPages:
           type: integer
           format: int32
+    HsnTax:
+      type: object
+      properties:
+        cess:
+          type: string
+        hsn:
+          type: string
+        mapped:
+          type: boolean
+        rate:
+          type: string
+        taxRateId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
     IfscInfo:
       type: object
       properties:
@@ -13507,6 +14084,148 @@ components:
           type: string
         severity:
           type: string
+    ItemBarcodes:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BarcodeView"
+        max:
+          type: integer
+          format: int32
+    ItemCreateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        barcodeEnabled:
+          type: boolean
+        barcodes:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+            pattern: "\\s*[A-Za-z0-9._/-]{3,48}\\s*"
+          maxItems: 20
+          minItems: 0
+        batchEnabled:
+          type: boolean
+        brand:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        categoryId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9/_-]{1,30})?\\s*"
+        composition:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        department:
+          type: string
+          maxLength: 50
+          minLength: 0
+        dosageForm:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        generateBarcode:
+          type: boolean
+        genericName:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        hsnCode:
+          type: string
+          pattern: "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*"
+        looseUnitId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        nature:
+          type: string
+          maxLength: 50
+          minLength: 0
+        packLabel:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packQuantity:
+          type: string
+          pattern: "\\s*(\\d{1,11}(\\.\\d{1,3})?)?\\s*"
+        packType:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packUnitId:
+          type: string
+          format: uuid
+        printName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        remarks:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+          maxLength: 10
+          minLength: 0
+        shelfLifeMonths:
+          type: integer
+          format: int32
+          maximum: 600
+          minimum: 1
+        storageConditionId:
+          type: string
+          format: uuid
+        taxInclusive:
+          type: boolean
+        taxRateId:
+          type: string
+          format: uuid
+        therapeuticClassId:
+          type: string
+          format: uuid
+        warrantyMonths:
+          type: integer
+          format: int32
+          maximum: 600
+          minimum: 1
+      required:
+      - name
     ItemDetail:
       type: object
       properties:
@@ -13668,6 +14387,53 @@ components:
         totalPages:
           type: integer
           format: int32
+    ItemProfile:
+      type: object
+      properties:
+        barcodeEnabled:
+          type: boolean
+        barcodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BarcodeView"
+        batchEnabled:
+          type: boolean
+        category:
+          $ref: "#/components/schemas/Named"
+        department:
+          type: string
+        departmentLabel:
+          type: string
+        gst:
+          $ref: "#/components/schemas/Gst"
+        hsnCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        looseUnit:
+          $ref: "#/components/schemas/UnitRef"
+        maxBarcodes:
+          type: integer
+          format: int32
+        nature:
+          type: string
+        natureLabel:
+          type: string
+        packUnit:
+          $ref: "#/components/schemas/UnitRef"
+        remarks:
+          type: string
+        shelfLifeMonths:
+          type: integer
+          format: int32
+        storageCondition:
+          $ref: "#/components/schemas/Named"
+        therapeuticClass:
+          $ref: "#/components/schemas/Named"
+        warrantyMonths:
+          type: integer
+          format: int32
     ItemSubstitutes:
       type: object
       properties:
@@ -13804,6 +14570,13 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    KindOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
           type: string
     LicenceEntry:
       type: object
@@ -14276,6 +15049,22 @@ components:
         netQty:
           type: string
         outQty:
+          type: string
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    NamedOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
     NewAdjustmentRequest:
       type: object
@@ -17600,6 +18389,18 @@ components:
           format: date
       required:
       - validTo
+    TaxRateOption:
+      type: object
+      properties:
+        cess:
+          type: string
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        rate:
+          type: string
     TaxRatePage:
       type: object
       properties:
@@ -17842,6 +18643,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UnitConversion"
+    UnitOption:
+      type: object
+      properties:
+        allowsDecimal:
+          type: boolean
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     UnitPage:
       type: object
       properties:
@@ -17861,6 +18674,16 @@ components:
         totalPages:
           type: integer
           format: int32
+    UnitRef:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     UnitUpdateRequest:
       type: object
       properties:

@@ -72,6 +72,14 @@ export type DiscontinueRequest = S["DiscontinueRequest"];
 export type ReplacementItem = S["ReplacementItem"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
+export type ItemCreateRequest = S["ItemCreateRequest"];
+export type ItemAddOptions = S["AddOptions"];
+export type ItemCreated = S["Created"];
+export type ItemProfile = S["ItemProfile"];
+export type ItemHsnTax = S["HsnTax"];
+export type BarcodeView = S["BarcodeView"];
+export type BarcodePage = S["BarcodePage"];
+export type ItemBarcodes = S["ItemBarcodes"];
 // categories, therapeutic classes and storage conditions (CAT-06)
 export type Category = S["Category"];
 export type NewCategoryRequest = S["NewCategoryRequest"];

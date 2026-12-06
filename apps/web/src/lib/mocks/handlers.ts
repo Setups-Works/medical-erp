@@ -1114,6 +1114,296 @@ const itemHandlers = [
   ),
 ];
 
+// ---- Add medicine and barcodes (CAT-01 to CAT-04, CAT-14, CAT-25), in memory for the dev session.
+// Registered before itemHandlers: /items/add-options and /items/hsn-tax must not match GET /items/:id.
+const MOCK_DEPARTMENTS: [string, string][] = [["PHARMA", "Pharma"], ["OTC", "OTC"], ["SURGICAL", "Surgical"], ["FMCG", "FMCG"], ["COSMETICS", "Cosmetics"], ["AYURVEDA", "Ayurveda"], ["VETERINARY", "Veterinary"]];
+const MOCK_NATURES: [string, string][] = [["GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]];
+const MOCK_BARCODE_KINDS: [string, string][] = [["EAN13", "EAN-13"], ["EAN8", "EAN-8"], ["UPCA", "UPC-A"], ["GTIN14", "GTIN-14"], ["INTERNAL", "Own label"], ["OTHER", "Other"]];
+const MOCK_MAX_BARCODES = 20;
+type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string };
+type MockBarcode = { id: string; itemId: string; code: string; kind: string; createdAt: string };
+const itemExtras = new Map<string, MockItemExtras>();
+const mockBarcodes: MockBarcode[] = [{ id: "00000000-0000-7000-8000-00000000ba01", itemId: "00000000-0000-7000-8000-000000000001", code: "8901234567890", kind: "EAN13", createdAt: "2026-11-20T09:00:00.000Z" }];
+let barcodeCounter = 0;
+/** GS1 check digit: weights 3,1,3,1 from the right of the digits before the check digit. */
+const gs1Ok = (digits: string) => {
+  const body = digits.slice(0, -1);
+  const sum = [...body].reverse().reduce((s, d, i) => s + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === Number(digits.slice(-1));
+};
+const gs1Digit = (body: string) => String((10 - ([...body].reverse().reduce((s, d, i) => s + Number(d) * (i % 2 === 0 ? 3 : 1), 0) % 10)) % 10);
+/** The kind of a typed code, or a problem message when it can't be a barcode. */
+function mockBarcodeKind(code: string): { kind: string } | { error: string } {
+  if (/^[0-9]+$/.test(code) && [8, 12, 13, 14].includes(code.length)) {
+    if (!gs1Ok(code)) return { error: "The check digit of this barcode is wrong. Scan it again or check the last digit." };
+    return { kind: code.length === 8 ? "EAN8" : code.length === 12 ? "UPCA" : code.length === 14 ? "GTIN14" : code.startsWith("2") ? "INTERNAL" : "EAN13" };
+  }
+  if (!/^[A-Za-z0-9._/-]{3,48}$/.test(code)) return { error: "Use 3 to 48 letters, digits or . _ / - only." };
+  return { kind: "OTHER" };
+}
+const kindLabelOf = (kind: string) => MOCK_BARCODE_KINDS.find(([k]) => k === kind)?.[1] ?? kind;
+const barcodeView = (b: MockBarcode) => {
+  const item = mockItems().find((i) => i.id === b.itemId);
+  return { id: b.id, code: b.code, kind: b.kind, kindLabel: kindLabelOf(b.kind), itemId: b.itemId, itemName: item?.name, itemCode: item?.code, itemActive: item?.active ?? false, createdAt: b.createdAt };
+};
+const barcodeProblem = (message: string) => problem(400, "CATALOG_BARCODE_INVALID", message, { errors: [{ field: "code", message }] });
+const hsnGst = (hsn: string | undefined) => {
+  const m = hsn ? mockHsnRates.find((h) => h.hsn === hsn && isActiveToday(h)) : undefined;
+  const r = m ? mockTaxRates.find((t) => t.id === m.taxRateId) : undefined;
+  return m && r ? { hsn, mapped: true, rate: r.rate, cess: r.cess, taxRateId: r.id, validFrom: m.validFrom } : { hsn, mapped: false };
+};
+const itemProfile = (item: MockItem) => {
+  const x = itemExtras.get(item.id);
+  const gst = hsnGst(item.hsnCode);
+  const own = x?.taxRateId ? mockTaxRates.find((t) => t.id === x.taxRateId) : undefined;
+  const group = (id?: string) => (id ? mockGroups.find((g) => g.id === id) : undefined);
+  const unit = (id?: string) => (id ? mockUnitList.find((u) => u.id === id) : undefined);
+  const named = (g?: { id: string; name: string }) => (g ? { id: g.id, name: g.name } : undefined);
+  return {
+    itemId: item.id,
+    department: x?.department,
+    departmentLabel: MOCK_DEPARTMENTS.find(([c]) => c === x?.department)?.[1],
+    nature: x?.nature,
+    natureLabel: MOCK_NATURES.find(([c]) => c === x?.nature)?.[1],
+    category: named(group(x?.categoryId)),
+    therapeuticClass: named(group(x?.therapeuticClassId)),
+    storageCondition: named(x?.storageConditionId ? mockStorage.find((s) => s.id === x.storageConditionId) : undefined),
+    packUnit: unit(x?.packUnitId) && { id: x?.packUnitId, code: unit(x?.packUnitId)?.code, name: unit(x?.packUnitId)?.name },
+    looseUnit: unit(x?.looseUnitId) && { id: x?.looseUnitId, code: unit(x?.looseUnitId)?.code, name: unit(x?.looseUnitId)?.name },
+    hsnCode: item.hsnCode,
+    gst: gst.mapped ? { source: "HSN", rate: gst.rate, cess: gst.cess, taxRateId: gst.taxRateId, taxInclusive: x?.taxInclusive ?? false } : own ? { source: "ITEM", rate: own.rate, cess: own.cess, taxRateId: own.id, taxInclusive: x?.taxInclusive ?? false } : { source: "NONE", taxInclusive: x?.taxInclusive ?? false },
+    shelfLifeMonths: x?.shelfLifeMonths,
+    warrantyMonths: x?.warrantyMonths,
+    barcodeEnabled: x?.barcodeEnabled ?? true,
+    batchEnabled: x?.batchEnabled ?? true,
+    remarks: x?.remarks,
+    barcodes: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView),
+    maxBarcodes: MOCK_MAX_BARCODES,
+  };
+};
+const addItemHandlers = [
+  http.get(
+    `${API}/items/add-options`,
+    withAuth(({ user }) => {
+      if (!canManageItems(user)) return denied();
+      const groups = (kind: string) => mockGroups.filter((g) => g.kind === kind && g.active).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId }));
+      return HttpResponse.json({
+        departments: MOCK_DEPARTMENTS.map(([code, label]) => ({ code, label })),
+        natures: MOCK_NATURES.map(([code, label]) => ({ code, label })),
+        manufacturers: allMakers().map(({ id, name }) => ({ id, name })),
+        dosageForms: [...new Set(mockItems().map((i) => i.dosageForm))].sort(),
+        schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })),
+        categories: groups("CATEGORY"),
+        therapeuticClasses: groups("THERAPEUTIC_CLASS"),
+        storageConditions: mockStorage.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name })),
+        units: mockUnitList.filter((u) => u.active).map((u) => ({ id: u.id, code: u.code, name: u.name, allowsDecimal: u.allowsDecimal })),
+        taxRates: mockTaxRates.filter(isActiveToday).map((t) => ({ id: t.id, rate: t.rate, cess: t.cess, label: `${t.rate}%${Number(t.cess) > 0 ? ` + ${t.cess}% cess` : ""}` })),
+        maxBarcodes: MOCK_MAX_BARCODES,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/items/hsn-tax`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const hsn = (new URL(request.url).searchParams.get("hsn") ?? "").trim();
+      if (!/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn)) return invalid("CATALOG_ITEM_HSN_INVALID", "Enter a 4, 6 or 8 digit HSN code.");
+      return HttpResponse.json(hsnGst(hsn));
+    }),
+  ),
+  http.post(
+    `${API}/items`,
+    withAuth(async ({ user, request }) => {
+      if (!canManageItems(user)) return denied();
+      const b = await body(request);
+      const items = mockItems();
+      const name = str(b.name);
+      if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the medicine name.");
+      const code = str(b.code);
+      if (code && !itemCodePattern.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use letters, digits, / _ or - only.");
+      if (code && items.some((i) => i.code?.toLowerCase() === code.toLowerCase())) return problem(409, "CATALOG_ITEM_CODE_TAKEN", "Another medicine already has this code.");
+      const schedule = str(b.schedule)?.toUpperCase();
+      if (schedule && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return invalid("CATALOG_SCHEDULE_UNKNOWN", "Choose a schedule from the list.");
+      const department = str(b.department);
+      if (department && !MOCK_DEPARTMENTS.some(([c]) => c === department)) return invalid("CATALOG_DEPARTMENT_UNKNOWN", "Choose a department from the list.");
+      const nature = str(b.nature);
+      if (nature && !MOCK_NATURES.some(([c]) => c === nature)) return invalid("CATALOG_NATURE_UNKNOWN", "Choose a nature from the list.");
+      const batchEnabled = b.batchEnabled !== false;
+      if (department === "PHARMA" && !batchEnabled) return problem(422, "CATALOG_ITEM_BATCH_REQUIRED", "A pharma medicine is always tracked by batch.");
+      const packUnitId = str(b.packUnitId);
+      const looseUnitId = str(b.looseUnitId);
+      if (looseUnitId && !packUnitId) return problem(422, "CATALOG_ITEM_UNIT_PACK_REQUIRED", "Choose the pack unit before the loose unit.");
+      if (looseUnitId && looseUnitId === packUnitId) return problem(422, "CATALOG_ITEM_UNIT_SAME", "The loose unit must be different from the pack unit.");
+      const hsnCode = str(b.hsnCode);
+      const taxRateId = str(b.taxRateId);
+      if (taxRateId) {
+        if (!mockTaxRates.some((t) => t.id === taxRateId)) return problem(404, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.");
+        if (hsnGst(hsnCode).mapped) return problem(422, "CATALOG_ITEM_TAX_FROM_HSN", "This HSN already carries a GST rate, so the rate can't be chosen here.");
+        if (!department || department === "PHARMA") return problem(422, "CATALOG_ITEM_OWN_GST_NOT_ALLOWED", "Only a non-pharma item can have its own GST rate.");
+      }
+      const packQuantity = str(b.packQuantity);
+      const packType = str(b.packType);
+      if (items.some((i) => i.name.toLowerCase() === name.toLowerCase() && (i.packQuantity ?? "") === (packQuantity ?? "") && (i.packType ?? "").toLowerCase() === (packType ?? "").toLowerCase())) return problem(409, "CATALOG_ITEM_DUPLICATE", "A medicine with this name and pack already exists.");
+      const codes = Array.isArray(b.barcodes) ? b.barcodes.map((c) => String(c).trim()).filter(Boolean) : [];
+      const kinds: string[] = [];
+      for (const c of codes) {
+        const k = mockBarcodeKind(c);
+        if ("error" in k) return barcodeProblem(k.error);
+        kinds.push(k.kind);
+      }
+      if (new Set(codes.map((c) => c.toLowerCase())).size !== codes.length) return problem(409, "CATALOG_DUPLICATE_BARCODE", "The same barcode is listed twice.");
+      const taken = codes.find((c) => mockBarcodes.some((x) => x.code.toLowerCase() === c.toLowerCase()));
+      if (taken) return problem(409, "CATALOG_DUPLICATE_BARCODE", `The barcode ${taken} is already on another medicine.`);
+      if (codes.length + (b.generateBarcode ? 1 : 0) > MOCK_MAX_BARCODES) return problem(422, "CATALOG_BARCODE_LIMIT", `A medicine can have at most ${MOCK_MAX_BARCODES} barcodes.`);
+      const makerName = str(b.manufacturerName);
+      let maker = makerName ? allMakers().find((m) => m.name.toLowerCase() === makerName.toLowerCase()) : undefined;
+      if (makerName && !maker) {
+        maker = { id: `00000000-0000-7000-8000-${String(0xb000 + mockCompanies.length).padStart(12, "0")}`, name: makerName, manufacturer: true, marketer: false, active: true, updatedAt: new Date().toISOString(), version: 0 };
+        mockCompanies.push(maker);
+      }
+      const item: MockItem = {
+        id: newId(),
+        code,
+        name,
+        composition: str(b.composition) ?? "",
+        manufacturerId: maker?.id ?? "",
+        manufacturerName: maker?.name ?? "",
+        dosageForm: str(b.dosageForm) ?? "",
+        packType: packType ?? "",
+        packQuantity: packQuantity ?? "",
+        packLabel: str(b.packLabel) ?? "",
+        schedule,
+        scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === schedule)?.[1],
+        rxRequired: typeof b.rxRequired === "boolean" ? b.rxRequired : undefined,
+        source: "MANUAL",
+        active: b.active !== false,
+        updatedAt: new Date().toISOString(),
+        printName: str(b.printName),
+        brand: str(b.brand),
+        genericName: str(b.genericName),
+        hsnCode,
+        discontinuedAt: undefined,
+        discontinuedReason: undefined,
+        replacementItemId: undefined,
+        mergedIntoId: undefined,
+        mergedIntoName: undefined,
+        mergedAt: undefined,
+        version: 0,
+      } as MockItem;
+      items.push(item);
+      itemExtras.set(item.id, {
+        department,
+        nature,
+        categoryId: str(b.categoryId),
+        therapeuticClassId: str(b.therapeuticClassId),
+        storageConditionId: str(b.storageConditionId),
+        packUnitId,
+        looseUnitId,
+        taxRateId,
+        taxInclusive: b.taxInclusive === true,
+        shelfLifeMonths: typeof b.shelfLifeMonths === "number" ? b.shelfLifeMonths : undefined,
+        warrantyMonths: typeof b.warrantyMonths === "number" ? b.warrantyMonths : undefined,
+        barcodeEnabled: b.barcodeEnabled !== false,
+        batchEnabled,
+        remarks: str(b.remarks),
+      });
+      codes.forEach((c, i) => mockBarcodes.push({ id: newId(), itemId: item.id, code: c, kind: kinds[i] ?? "OTHER", createdAt: new Date().toISOString() }));
+      if (b.generateBarcode) {
+        barcodeCounter += 1;
+        const bodyDigits = `2${String(barcodeCounter).padStart(11, "0")}`;
+        mockBarcodes.push({ id: newId(), itemId: item.id, code: bodyDigits + gs1Digit(bodyDigits), kind: "INTERNAL", createdAt: new Date().toISOString() });
+      }
+      return HttpResponse.json({ item: itemView(item), profile: itemProfile(item) }, { status: 201, headers: { ETag: `"${item.version}"`, Location: `/api/v1/items/${item.id}` } });
+    }),
+  ),
+  http.get(
+    `${API}/items/:id/profile`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      return item ? HttpResponse.json(itemProfile(item)) : problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+    }),
+  ),
+  http.get(
+    `${API}/items/:id/barcodes`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json({ itemId: item.id, itemName: item.name, items: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView), max: MOCK_MAX_BARCODES });
+    }),
+  ),
+  http.post(
+    `${API}/items/:id/barcodes/generate`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      if (mockBarcodes.filter((b) => b.itemId === item.id).length >= MOCK_MAX_BARCODES) return problem(422, "CATALOG_BARCODE_LIMIT", `A medicine can have at most ${MOCK_MAX_BARCODES} barcodes.`);
+      barcodeCounter += 1;
+      const bodyDigits = `2${String(barcodeCounter).padStart(11, "0")}`;
+      const row: MockBarcode = { id: newId(), itemId: item.id, code: bodyDigits + gs1Digit(bodyDigits), kind: "INTERNAL", createdAt: new Date().toISOString() };
+      mockBarcodes.push(row);
+      return HttpResponse.json(barcodeView(row), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/items/:id/barcodes`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      const item = mockItems().find((i) => i.id === params.id);
+      if (!item) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const code = str((await body(request)).code);
+      if (!code) return barcodeProblem("Enter the barcode.");
+      const k = mockBarcodeKind(code);
+      if ("error" in k) return barcodeProblem(k.error);
+      const other = mockBarcodes.find((b) => b.code.toLowerCase() === code.toLowerCase());
+      if (other) return problem(409, "CATALOG_DUPLICATE_BARCODE", other.itemId === item.id ? "This medicine already has this barcode." : "This barcode is already on another medicine.");
+      if (mockBarcodes.filter((b) => b.itemId === item.id).length >= MOCK_MAX_BARCODES) return problem(422, "CATALOG_BARCODE_LIMIT", `A medicine can have at most ${MOCK_MAX_BARCODES} barcodes.`);
+      const row: MockBarcode = { id: newId(), itemId: item.id, code, kind: k.kind, createdAt: new Date().toISOString() };
+      mockBarcodes.push(row);
+      return HttpResponse.json(barcodeView(row), { status: 201 });
+    }),
+  ),
+  http.delete(
+    `${API}/items/:id/barcodes/:barcodeId`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const at = mockBarcodes.findIndex((b) => b.id === params.barcodeId && b.itemId === params.id);
+      if (at < 0) return problem(404, "CATALOG_BARCODE_NOT_FOUND", "This barcode doesn't exist.");
+      mockBarcodes.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(`${API}/barcodes/kinds`, withAuth(({ user }) => (permissionsOf(user).includes("catalog.item.view") ? HttpResponse.json(MOCK_BARCODE_KINDS.map(([code, label]) => ({ code, label }))) : denied()))),
+  http.get(
+    `${API}/barcodes/lookup`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const code = (new URL(request.url).searchParams.get("code") ?? "").trim().toLowerCase();
+      const row = mockBarcodes.find((b) => b.code.toLowerCase() === code);
+      return row ? HttpResponse.json(barcodeView(row)) : problem(404, "CATALOG_BARCODE_NOT_FOUND", "No medicine has this barcode.");
+    }),
+  ),
+  http.get(
+    `${API}/barcodes`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("CATALOG_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const kind = p.get("kind");
+      const page = Number(p.get("page") ?? 0);
+      const size = Math.min(100, Number(p.get("size") ?? 25));
+      const all = mockBarcodes
+        .map(barcodeView)
+        .filter((b) => (!kind || b.kind === kind) && (!q || `${b.code} ${b.itemName} ${b.itemCode ?? ""}`.toLowerCase().includes(q)))
+        .sort((a, b) => (a.itemName ?? "").localeCompare(b.itemName ?? "") || a.code.localeCompare(b.code));
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+];
+
 // ---- categories, therapeutic classes and storage conditions (CAT-06), in memory for the dev session
 type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; updatedAt: string; version: number };
 type MockStorage = { id: string; name: string; minTempC?: number; maxTempC?: number; coldChain: boolean; active: boolean; updatedAt: string; version: number };
@@ -5288,6 +5578,7 @@ export const builtHandlers = [
   ...auditHandlers,
   ...activityHandlers,
   ...discontinuedHandlers, // before itemHandlers: /items/discontinued must not match /items/:id
+  ...addItemHandlers, // before itemHandlers: /items/add-options and /items/hsn-tax must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,
   ...saltHandlers,
