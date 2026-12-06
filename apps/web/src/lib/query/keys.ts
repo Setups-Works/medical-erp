@@ -256,4 +256,11 @@ export const keys = {
     one: (id: string) => ["goods-receipts", "one", id] as const,
     options: ["goods-receipts", "options"] as const,
   },
+  // supplier claims (returns /api/v1/supplier-claims, RET-04)
+  supplierClaims: {
+    all: ["supplier-claims"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["supplier-claims", "list", filter, page] as const,
+    one: (id: string) => ["supplier-claims", "one", id] as const,
+    options: ["supplier-claims", "options"] as const,
+  },
 };
