@@ -3861,6 +3861,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/unit-conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversions and the chains they make
+         * @description Each conversion (larger unit, smaller unit, factor) and each chain from its largest unit down, with the factor of every step and in total.
+         */
+        get: operations["listUnitConversions"];
+        put?: never;
+        /**
+         * Add a conversion
+         * @description 1 larger unit = factor smaller units. A unit converts into one smaller unit only; chains are built by following conversions.
+         */
+        post: operations["createUnitConversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-conversions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a conversion's factor
+         * @description If-Match: its version. The units cannot be changed: remove it and add another. Saving the same factor keeps the version.
+         */
+        put: operations["updateUnitConversion"];
+        post?: never;
+        /**
+         * Remove a conversion
+         * @description For a conversion added by mistake. Nothing uses conversions yet; once medicines and stock do, a conversion in use cannot be removed.
+         */
+        delete: operations["deleteUnitConversion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units": {
         parameters: {
             query?: never;
@@ -4433,6 +4481,12 @@ export interface components {
             settings: {
                 [key: string]: string;
             };
+        };
+        ConversionUnit: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         CounterPage: {
             items?: components["schemas"]["CounterView"][];
@@ -5681,6 +5735,13 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo?: string;
+        };
+        NewUnitConversionRequest: {
+            factor: string;
+            /** Format: uuid */
+            fromUnitId: string;
+            /** Format: uuid */
+            toUnitId: string;
         };
         NewUnitRequest: {
             allowsDecimal: boolean;
@@ -7233,6 +7294,29 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        UnitConversion: {
+            factor?: string;
+            fromUnit?: components["schemas"]["ConversionUnit"];
+            /** Format: uuid */
+            id?: string;
+            toUnit?: components["schemas"]["ConversionUnit"];
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        UnitConversionChain: {
+            factors?: string[];
+            total?: string;
+            units?: components["schemas"]["ConversionUnit"][];
+        };
+        UnitConversionFactorRequest: {
+            factor: string;
+        };
+        UnitConversionList: {
+            chains?: components["schemas"]["UnitConversionChain"][];
+            items?: components["schemas"]["UnitConversion"][];
+        };
         UnitPage: {
             items?: components["schemas"]["Unit"][];
             /** Format: int32 */
@@ -8246,7 +8330,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -17851,6 +17935,202 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TeamOptions"];
                 };
+            };
+        };
+    };
+    listUnitConversions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversions and chains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversionList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversionList"];
+                };
+            };
+        };
+    };
+    createUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUnitConversionRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description Field errors, CATALOG_UNIT_CONVERSION_FACTOR, CATALOG_UNIT_CONVERSION_SAME_UNIT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_NOT_FOUND (also another business's unit) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_CONVERSION_EXISTS, CATALOG_UNIT_CONVERSION_LOOP, CATALOG_UNIT_CONVERSION_FRACTION, CATALOG_UNIT_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+        };
+    };
+    updateUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitConversionFactorRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description Field errors, CATALOG_UNIT_CONVERSION_FACTOR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_CONVERSION_FRACTION, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+        };
+    };
+    deleteUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -145,9 +145,18 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   CATALOG_UNIT_NAME_TAKEN); both are checked first and caught from the unique indexes on a race; `allowsDecimal` = quantities in the
   unit may have up to 3 decimals (qty numeric(14,3)), false = whole numbers only; never deleted, only inactive (no DELETE endpoint);
   an unchanged save writes no version or audit entry. Audit entity UNIT with the changed values before / after.
-- Not built: box → strip → tablet conversions (`unit_conversion`, P4 page `/masters/units/conversions`), medicines pointing at a unit
+- Not built: medicines pointing at a unit (conversions are built, see "Unit conversion" below)
   (pack / loose unit on Add medicine), enforcing `allowsDecimal` on quantities (purchase / sales, once items carry a unit), blocking
   deactivation of a unit in use (nothing uses one yet).
+
+## Built so far (P4, Unit conversion, Hub BE #1172, 06-12-2026) — partial
+
+- Table `unit_conversion` (V202612061700): one row says "1 larger unit = factor smaller units" (`numeric(14,3)`, CHECK `factor > 1`, `from <> to`), composite FKs to `unit(id, tenant_id)`, `unique (tenant_id, from_unit_id)` (a unit converts into at most one smaller unit), RLS, audit columns, version.
+- API `/api/v1/unit-conversions`: `GET` (list + chains, `catalog.item.view`), `POST` (201 + ETag), `PUT /{id}` (If-Match, body `{factor}`), `DELETE /{id}` (all `catalog.item.manage`). Chains are computed from the rows (Box → Strip → Tablet, total 1 Box = 100 Tablet). Facade `catalog.api.UnitConversions.factor(larger, smaller)` for later modules.
+- Audited with `AuditEntity.UNIT_CONVERSION` (shown under Tax in the Activity timeline). A save with the same factor changes nothing (no version, no audit).
+- Rules are the builder's, Prakalya to confirm: factor above 1 with up to 3 decimals; both units active; a fraction only into a unit that allows decimals; one conversion per larger unit; no loops.
+- Error codes: `CATALOG_UNIT_CONVERSION_FACTOR` (400), `CATALOG_UNIT_CONVERSION_SAME_UNIT` (400), `CATALOG_UNIT_NOT_FOUND` (404), `CATALOG_UNIT_CONVERSION_NOT_FOUND` (404), `CATALOG_UNIT_INACTIVE` (409), `CATALOG_UNIT_CONVERSION_FRACTION` (409), `CATALOG_UNIT_CONVERSION_EXISTS` (409), `CATALOG_UNIT_CONVERSION_LOOP` (409).
+- Not built: CAT-05 loose / strip sale and loose MRP (medicines have no unit or pack fields yet); blocking removal or deactivation of a unit that a conversion uses.
 
 ## Built so far (P3, Medicine import, Hub BE #1080, 02-12-2026)
 - No table changes. `catalog` now depends on `imports::api` (one-way; `imports` knows nothing of medicines). Allowed dependencies: audit::api, tenancy::api, imports::api.

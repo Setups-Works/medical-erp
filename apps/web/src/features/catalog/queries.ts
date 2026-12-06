@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DiscontinueRequest, NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
+import type { DiscontinueRequest, NewUnitConversionRequest, NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
 import type { ItemMergeForm } from "@meno/validation";
 import { api } from "@/lib/api";
 import { isVersionConflict } from "./discontinued";
@@ -294,6 +294,39 @@ export function useUpdateUnit() {
     mutationFn: ({ id, body, version }: { id: string; body: UnitUpdateRequest; version: number }) => api.put("/api/v1/units/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
   });
+}
+
+// ---------------------------------------------------------------- unit conversions (CAT-17)
+
+export const useUnitConversions = () => useQuery({ queryKey: keys.catalog.unitConversions, queryFn: () => api.get("/api/v1/unit-conversions") });
+
+/** Active units for the two pickers of the add form (the API's largest page is 200). */
+export const useUnitChoices = (enabled: boolean) =>
+  useQuery({ queryKey: keys.catalog.unitChoices, queryFn: () => api.get("/api/v1/units", { query: { active: true, page: 0, size: 200 } }), enabled });
+
+/** Conversions feed purchase, stock and billing later, so everything in catalog reloads after a change. */
+function useConversionInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.catalog.all });
+}
+
+export function useCreateUnitConversion() {
+  const done = useConversionInvalidation();
+  return useMutation({ mutationFn: (body: NewUnitConversionRequest) => api.post("/api/v1/unit-conversions", { body }), onSuccess: done });
+}
+
+/** Sends the version the conversion was read at as If-Match. Reloads also after a failed save: a 409 means it changed. */
+export function useUpdateUnitConversion() {
+  const done = useConversionInvalidation();
+  return useMutation({
+    mutationFn: ({ id, factor, version }: { id: string; factor: string; version: number }) => api.put("/api/v1/unit-conversions/{id}", { params: { id }, body: { factor }, ifMatch: version }),
+    onSettled: done,
+  });
+}
+
+export function useDeleteUnitConversion() {
+  const done = useConversionInvalidation();
+  return useMutation({ mutationFn: (id: string) => api.delete("/api/v1/unit-conversions/{id}", { params: { id } }), onSuccess: done });
 }
 
 /** The latest `size` changes to one medicine, newest first (Medicine history, CAT-19). Shares the history key prefix, so a save reloads it. */
