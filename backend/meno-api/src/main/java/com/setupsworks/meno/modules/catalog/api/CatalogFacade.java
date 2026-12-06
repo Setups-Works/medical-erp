@@ -34,6 +34,13 @@ public interface CatalogFacade {
 
     long countItemsWithoutHsn();
 
+    /**
+     * Ids of the active medicines that can replace this one (same composition and dosage form, CAT-09), by name, not
+     * discontinued. Empty when the medicine is unknown or has no composition or dosage form. POS uses it when a medicine
+     * is out of stock.
+     */
+    List<UUID> substituteIds(UUID itemId);
+
     record HsnUse(String hsn, long itemCount) {
     }
 

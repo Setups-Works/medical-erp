@@ -1880,6 +1880,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Substitute medicines: the same salts and strengths in the same dosage form
+         * @description Other active medicines of the business whose composition (salts and strengths, in any order) and dosage form match. unavailableReason says why there is no lookup (NO_COMPOSITION, NO_DOSAGE_FORM). At most 100, by name. Read only.
+         */
+        get: operations["getItemSubstitutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manufacturers": {
         parameters: {
             query?: never;
@@ -5380,6 +5400,12 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ItemSubstitutes: {
+            item?: components["schemas"]["SubstituteSource"];
+            items?: components["schemas"]["Substitute"][];
+            truncated?: boolean;
+            unavailableReason?: string;
+        };
         ItemSummary: {
             active?: boolean;
             brand?: string;
@@ -7073,6 +7099,27 @@ export interface components {
         StrengthUnit: {
             code?: string;
             label?: string;
+        };
+        Substitute: {
+            brand?: string;
+            code?: string;
+            discontinued?: boolean;
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            scheduleDiffers?: boolean;
+            scheduleLabel?: string;
+        };
+        SubstituteSource: {
+            composition?: string;
+            dosageForm?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         Summary: {
             /** Format: int64 */
@@ -12350,6 +12397,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
+    getItemSubstitutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The substitutes (may be empty) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSubstitutes"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSubstitutes"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSubstitutes"];
                 };
             };
         };

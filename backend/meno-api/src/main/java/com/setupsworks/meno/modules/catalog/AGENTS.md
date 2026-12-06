@@ -158,6 +158,14 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - Error codes: `CATALOG_UNIT_CONVERSION_FACTOR` (400), `CATALOG_UNIT_CONVERSION_SAME_UNIT` (400), `CATALOG_UNIT_NOT_FOUND` (404), `CATALOG_UNIT_CONVERSION_NOT_FOUND` (404), `CATALOG_UNIT_INACTIVE` (409), `CATALOG_UNIT_CONVERSION_FRACTION` (409), `CATALOG_UNIT_CONVERSION_EXISTS` (409), `CATALOG_UNIT_CONVERSION_LOOP` (409).
 - Not built: CAT-05 loose / strip sale and loose MRP (medicines have no unit or pack fields yet); blocking removal or deactivation of a unit that a conversion uses.
 
+## Built so far (P4, Substitute medicines, Hub BE #1174, 06-12-2026) — lookup only
+
+- `GET /api/v1/items/{id}/substitutes` (`catalog.item.view`, read only, no audit): other **active** medicines of the business with the same composition and the same dosage form, by name, at most 100 (`truncated`). Answer: `item` (what was matched on), `unavailableReason` (`NO_COMPOSITION`, `NO_DOSAGE_FORM`, else null), `items` (id, code, name, brand, manufacturer, pack label, schedule + label, `scheduleDiffers`, `discontinued`). Discontinued substitutes are listed with a flag; the facade leaves them out.
+- Match rule (builder's, Prakalya to confirm): `item.composition_key` (generated column, V202612061800, function `item_composition_key`) = lower case, brackets read as spaces, spaces collapsed, no space between a number and its unit, salts split on `+` and sorted; dosage form equal ignoring case. So "Caffeine 30 MG + paracetamol 500mg" = "Paracetamol (500mg) + Caffeine (30mg)". Different strength or form, or fewer salts, never match. Indexed by `ix_item_substitutes (tenant_id, composition_key, lower(dosage_form))`.
+- Facade `CatalogFacade.substituteIds(itemId)`: active, not discontinued, by name, for POS when a medicine is out of stock.
+- The medicine's own schedule is compared: `scheduleDiffers` is true when a substitute's schedule is not the same, so the screen can warn.
+- Not built: stock of each substitute and showing substitutes at the counter (inventory ledger and billing); matching through the structured `composition` table (medicines don't point at it yet); brand-versus-generic ranking, price and margin.
+
 ## Built so far (P3, Medicine import, Hub BE #1080, 02-12-2026)
 - No table changes. `catalog` now depends on `imports::api` (one-way; `imports` knows nothing of medicines). Allowed dependencies: audit::api, tenancy::api, imports::api.
 - `ItemFieldRules` (domain): the single source of the medicine field limits, patterns and messages. The Edit medicine request and the import use it, so a value is accepted or

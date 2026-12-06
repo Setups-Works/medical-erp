@@ -4832,6 +4832,43 @@ paths:
       summary: Put a discontinued medicine back in use
       tags:
       - Medicines
+  /api/v1/items/{id}/substitutes:
+    get:
+      description: "Other active medicines of the business whose composition (salts\
+        \ and strengths, in any order) and dosage form match. unavailableReason says\
+        \ why there is no lookup (NO_COMPOSITION, NO_DOSAGE_FORM). At most 100, by\
+        \ name. Read only."
+      operationId: getItemSubstitutes
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: The substitutes (may be empty)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "Substitute medicines: the same salts and strengths in the same dosage\
+        \ form"
+      tags:
+      - Medicines
   /api/v1/manufacturers:
     get:
       description: "q finds names, GSTINs and contact people containing it (names\
@@ -13497,6 +13534,19 @@ components:
         totalPages:
           type: integer
           format: int32
+    ItemSubstitutes:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/SubstituteSource"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Substitute"
+        truncated:
+          type: boolean
+        unavailableReason:
+          type: string
     ItemSummary:
       type: object
       properties:
@@ -16838,6 +16888,44 @@ components:
         code:
           type: string
         label:
+          type: string
+    Substitute:
+      type: object
+      properties:
+        brand:
+          type: string
+        code:
+          type: string
+        discontinued:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+        scheduleDiffers:
+          type: boolean
+        scheduleLabel:
+          type: string
+    SubstituteSource:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
     Summary:
       type: object
