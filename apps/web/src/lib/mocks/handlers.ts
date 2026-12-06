@@ -1006,6 +1006,48 @@ const itemHandlers = [
       return HttpResponse.json([...(itemHistory.get(String(params.id)) ?? []), ...syntheticHistory(String(params.id))].slice(0, size));
     }),
   ),
+  http.get(
+    `${API}/items/:id/substitutes`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const src = mockItems().find((i) => i.id === params.id);
+      if (!src) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      // E2E only: sessionStorage "meno.mock.substitutes" = "error" makes the lookup fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.substitutes") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      // Mirrors item_composition_key (V202612061800): lower case, brackets as spaces, number and unit joined, salts sorted.
+      const key = (c?: string) =>
+        (c ?? "")
+          .split("+")
+          .map((p) => p.toLowerCase().replace(/[()]/g, " ").replace(/\s+/g, " ").trim().replace(/(\d) ([a-zµ%])/g, "$1$2"))
+          .filter(Boolean)
+          .sort()
+          .join("+");
+      const source = { id: src.id, name: src.name, composition: src.composition || undefined, dosageForm: src.dosageForm || undefined };
+      if (!key(src.composition)) return HttpResponse.json({ item: source, unavailableReason: "NO_COMPOSITION", items: [], truncated: false });
+      if (!src.dosageForm?.trim()) return HttpResponse.json({ item: source, unavailableReason: "NO_DOSAGE_FORM", items: [], truncated: false });
+      const items = mockItems()
+        .filter((i) => i.id !== src.id && i.active && key(i.composition) === key(src.composition) && (i.dosageForm ?? "").toLowerCase() === src.dosageForm.toLowerCase())
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+        .map((i) => ({
+          id: i.id,
+          code: i.code,
+          name: i.name,
+          brand: i.brand,
+          manufacturerName: i.manufacturerName,
+          packLabel: i.packLabel,
+          schedule: i.schedule,
+          scheduleLabel: i.scheduleLabel,
+          rxRequired: i.rxRequired,
+          scheduleDiffers: (i.schedule ?? null) !== (src.schedule ?? null),
+          discontinued: Boolean(i.discontinuedAt),
+        }));
+      return HttpResponse.json({ item: source, items, truncated: false });
+    }),
+  ),
   http.put(
     `${API}/items/:id`,
     withAuth(async ({ user, params, request }) => {

@@ -9,7 +9,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
 import { itemHistoryHref } from "../historyUtils";
-import { changeLines, editItemHref, itemHref, packText, scheduleBadge } from "../utils";
+import { changeLines, editItemHref, itemHref, itemSubstitutesHref, packText, scheduleBadge } from "../utils";
 
 const LIST = "/masters/items/";
 
@@ -112,7 +112,13 @@ export function MedicineDetailsScreen() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
         <Section title="Batches" empty="Batches, expiry and rates appear here once purchases are in." />
-        <Section title="Substitutes" empty="Substitutes appear here once the substitute master is in." />
+        <Card className="flex flex-col gap-2">
+          <h2 className="text-[13.5px] font-medium text-ink">Substitutes</h2>
+          <p className="text-[13px] text-ink-3">Other medicines with the same salts, strength and dosage form.</p>
+          <Link href={itemSubstitutesHref(id)} data-testid="item-substitutes-link" className="text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink">
+            See substitutes
+          </Link>
+        </Card>
       </div>
       <History id={id} />
     </div>
