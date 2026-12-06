@@ -149,7 +149,8 @@ class ItemController {
                 r.packUnitId(), r.looseUnitId(), r.taxRateId(), Boolean.TRUE.equals(r.taxInclusive()),
                 r.shelfLifeMonths(), r.warrantyMonths(), r.barcodeEnabled() == null || r.barcodeEnabled(),
                 r.batchEnabled() == null || r.batchEnabled(), text(r.remarks()),
-                r.barcodes() == null ? List.of() : r.barcodes(), Boolean.TRUE.equals(r.generateBarcode())));
+                r.barcodes() == null ? List.of() : r.barcodes(), Boolean.TRUE.equals(r.generateBarcode()),
+                text(r.referenceId())));
         return ResponseEntity.created(URI.create("/api/v1/items/" + created.item().id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.item().version())).body(created);
     }
@@ -251,7 +252,8 @@ class ItemController {
             @Size(max = ItemFieldRules.REMARKS_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String remarks,
             @Size(max = 20, message = "Add up to 20 barcodes.") List<@NotBlank(message = BarcodeRules.REQUIRED_MESSAGE) @Size(max = 60)
                     @Pattern(regexp = BarcodeRules.CODE, message = BarcodeRules.CODE_MESSAGE) String> barcodes,
-            Boolean generateBarcode) {
+            Boolean generateBarcode,
+            @Pattern(regexp = "^DDID[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId) {
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")

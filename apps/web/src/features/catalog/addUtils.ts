@@ -1,4 +1,5 @@
 import type { ItemCreateRequest } from "@meno/api-client";
+import { formatMoney } from "@meno/ui";
 import type { ItemAddForm } from "@meno/validation";
 
 /** The value the selects use for "nothing chosen" (Radix Select can't hold an empty value). */
@@ -86,4 +87,70 @@ export function gstSourceText(source: string | undefined): string {
   if (source === "HSN") return "From the HSN code";
   if (source === "ITEM") return "This medicine's own rate";
   return "Add the HSN code, or choose a rate for a non-pharma item";
+}
+
+/** The form fields a reference product can fill (barcode, HSN, GST, schedule and Rx are never filled: the pharmacist decides). */
+export const REFERENCE_FIELDS = ["name", "printName", "brand", "genericName", "composition", "manufacturerName", "dosageForm", "packType", "packQuantity", "packLabel", "packUnitId", "therapeuticClassId", "remarks"] as const;
+export type ReferenceField = (typeof REFERENCE_FIELDS)[number];
+
+/** The master lists a reference value is matched against (by name, never invented: no match leaves the field empty). */
+export type ReferenceLists = { therapeuticClasses?: readonly { id?: string; name?: string }[]; units?: readonly { id?: string; code?: string; name?: string }[] };
+
+/** "15.0000" → "15" (the form shows a pack size the way a person writes it). */
+function plainNumber(v: number | string | undefined): string {
+  if (v === undefined || v === "") return "";
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? String(n) : "";
+}
+
+const same = (a?: string, b?: string) => Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+
+/** "Dolo 650 Tablet" → "Dolo 650": the brand is the name without its trailing dosage form. */
+function brandOf(name?: string, dosageForm?: string): string | undefined {
+  const n = name?.trim();
+  const f = dosageForm?.trim();
+  if (!n) return undefined;
+  if (f && n.toLowerCase().endsWith(` ${f.toLowerCase()}`)) return n.slice(0, n.length - f.length).trim() || undefined;
+  return n;
+}
+
+/** "Caffeine (50mg) + Paracetamol (650mg)" → "Caffeine + Paracetamol": the salts without their strengths. */
+function genericOf(composition?: string): string | undefined {
+  const g = composition?.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  return g || undefined;
+}
+
+/**
+ * What a picked reference product puts in the form, field by field. Empty values are left out so a field the provider
+ * doesn't know keeps what the user already typed. The MRP is a hint on screen only, never a form value. Therapeutic
+ * class and pack unit are filled only when a master of the same name exists.
+ */
+export function referenceToForm(
+  p: { name?: string; composition?: string; manufacturer?: string; dosageForm?: string; packType?: string; packQuantity?: number | string; packaging?: string; primaryUse?: string[]; therapeuticClass?: string },
+  lists: ReferenceLists = {},
+): Partial<Record<ReferenceField, string>> {
+  const out: Partial<Record<ReferenceField, string>> = {
+    name: p.name?.trim(),
+    printName: p.name?.trim(),
+    brand: brandOf(p.name, p.dosageForm),
+    genericName: genericOf(p.composition),
+    composition: p.composition?.trim(),
+    manufacturerName: p.manufacturer?.trim(),
+    dosageForm: p.dosageForm?.trim(),
+    packType: p.packType?.trim(),
+    packQuantity: plainNumber(p.packQuantity),
+    packLabel: p.packaging?.trim(),
+    packUnitId: lists.units?.find((u) => same(u.name, p.packType) || same(u.code, p.packType))?.id,
+    therapeuticClassId: lists.therapeuticClasses?.find((c) => same(c.name, p.therapeuticClass))?.id,
+    remarks: p.primaryUse && p.primaryUse.length > 0 ? `Used for: ${p.primaryUse.join(", ")}` : undefined,
+  };
+  for (const k of REFERENCE_FIELDS) if (!out[k]) delete out[k];
+  return out;
+}
+
+/** "₹32.28" hint for the reference's MRP (display only; the real MRP is entered per batch at purchase). */
+export function mrpHint(mrp: number | string | undefined): string | null {
+  if (mrp === undefined || mrp === "") return null;
+  const text = String(mrp);
+  return Number(text) > 0 ? formatMoney(text) : null;
 }

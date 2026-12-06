@@ -125,7 +125,7 @@ public class ItemAddService {
             String nature, UUID categoryId, UUID therapeuticClassId, UUID storageConditionId, UUID packUnitId,
             UUID looseUnitId, UUID taxRateId, boolean taxInclusive, Integer shelfLifeMonths, Integer warrantyMonths,
             boolean barcodeEnabled, boolean batchEnabled, String remarks, List<String> barcodes,
-            boolean generateBarcode) {
+            boolean generateBarcode, String referenceId) {
     }
 
     /** The saved medicine, its profile (GST in force, barcodes) and its version (= the ETag). */
@@ -208,8 +208,16 @@ public class ItemAddService {
         } catch (DuplicateKeyException e) {
             throw new MenoException(HttpStatus.CONFLICT, "CATALOG_ITEM_CODE_TAKEN", ItemFieldRules.CODE_TAKEN_MESSAGE);
         }
+        if (n.referenceId() != null) {
+            // Filled from the medicine reference (CAT-24): remember where the values came from (INT-11).
+            store.markReference(tenantId, id, "DRUGDB", n.referenceId(), now);
+        }
         Map<String, Object> after = ItemEditService.auditValues(values, manufacturerName);
         after.putAll(extraAudit(tenantId, extras));
+        if (n.referenceId() != null) {
+            after.put("source", "DRUGDB");
+            after.put("sourceId", n.referenceId());
+        }
         after.values().removeIf(Objects::isNull);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ITEM, id, "Added medicine " + n.name()).after(after));
 

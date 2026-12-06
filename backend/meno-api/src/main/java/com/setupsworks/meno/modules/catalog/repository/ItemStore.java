@@ -217,6 +217,15 @@ public class ItemStore {
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 
+    /** Records where a just-added medicine's values came from (item.source / source_id / source_fetched_at). */
+    public void markReference(UUID tenantId, UUID id, String source, String sourceId, Instant fetchedAt) {
+        jdbc.update("""
+                update item set source = :source, source_id = :sourceId, source_fetched_at = :fetchedAt
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("source", source)
+                        .addValue("sourceId", sourceId).addValue("fetchedAt", Timestamp.from(fetchedAt)));
+    }
+
     /**
      * True when the tenant already has a medicine with this name (ignoring case and extra spaces) and the same pack
      * (type, quantity, label; an empty value only matches an empty one). Builder's choice, Prakalya to confirm: the

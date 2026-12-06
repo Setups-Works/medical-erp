@@ -70,3 +70,28 @@ export function useRemoveBarcode() {
     onSuccess: done,
   });
 }
+
+// ---------------------------------------------------------------- medicine reference (CAT-24, INT-12)
+
+/** Shortest search the reference accepts (the API checks it too). */
+export const REFERENCE_MIN = 2;
+
+/**
+ * Matches in the Indian medicine reference for what was typed (already debounced by the caller). Never cached: each
+ * new text cancels the request before it through the query's abort signal. meno-api is the only caller of the
+ * provider; a 503 means "enter it by hand" and is not retried.
+ */
+export const useMedicineReferenceSearch = (q: string) =>
+  useQuery({
+    queryKey: keys.catalog.reference(q),
+    queryFn: ({ signal }) => api.get("/api/v1/medicine-reference/search", { query: { q, limit: 8 }, signal }),
+    enabled: q.length >= REFERENCE_MIN,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+/** One medicine from the reference (pack type and size come only with the full product). */
+export function useMedicineReferenceProduct() {
+  return useMutation({ mutationFn: (productId: string) => api.get("/api/v1/medicine-reference/products/{productId}", { params: { productId } }) });
+}
