@@ -147,13 +147,13 @@ class PermissionAdminIntegrationTest {
         call(delete(CELL.formatted("party.customer.create", code)), b.bearer()).andExpect(status().isNotFound());
         // B's grant answer and catalogue never mention A's role or A's change.
         call(put(CELL.formatted("party.supplier.create", "PHARMACIST")), b.bearer())
-                .andExpect(jsonPath("$.roleCodes[*]").value(containsInAnyOrder("OWNER", "PHARMACIST")));
+                .andExpect(jsonPath("$.roleCodes[*]").value(containsInAnyOrder("OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "PHARMACIST")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.customer.create')]"
-                        + ".roleCodes[*]").value(contains("OWNER")));
+                        + ".roleCodes[*]").value(containsInAnyOrder("OWNER", "BRANCH_MANAGER", "BILLING_OPERATOR")));
         call(get("/api/v1/admin/permissions"), a.bearer(), null)
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.supplier.create')]"
-                        + ".roleCodes[*]").value(contains("OWNER")));
+                        + ".roleCodes[*]").value(containsInAnyOrder("OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER")));
         mvc.perform(put(CELL.formatted("party.customer.create", "PHARMACIST"))).andExpect(status().isUnauthorized());
     }
 

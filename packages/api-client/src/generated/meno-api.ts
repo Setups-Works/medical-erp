@@ -561,7 +561,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_3"];
+        get: operations["options_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -943,7 +943,11 @@ export interface paths {
          */
         get: operations["listCustomers"];
         put?: never;
-        post?: never;
+        /**
+         * Add a customer or retailer
+         * @description Creates the party with its contacts, addresses and licences in one transaction. kind is an option of customer_type (RETAILER makes a RETAILER party, the others a CUSTOMER party); registrationType decides whether a GSTIN is required, allowed or not (see /api/v1/party-options). An empty code takes the next automatic one. Exactly one PRIMARY contact (with a mobile) and one BILLING address (its state equals the GSTIN state). RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN per type, one code per pharmacy; licences are stored as given, an expired one is not refused; no scan upload.
+         */
+        post: operations["addCustomer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1167,7 +1171,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_2"];
+        get: operations["options_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2439,7 +2443,7 @@ export interface paths {
             cookie?: never;
         };
         /** Option lists, setting definitions and states for all onboarding screens */
-        get: operations["options_1"];
+        get: operations["options_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2536,6 +2540,26 @@ export interface paths {
         put?: never;
         /** Skip an optional step (team, data, devices, plan, practice) */
         post: operations["skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/party-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Option lists of the supplier and customer forms
+         * @description Needs one of party.supplier.create / .view, party.customer.create / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED) and inputCredit (null = not confirmed).
+         */
+        get: operations["options_1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3701,7 +3725,11 @@ export interface paths {
          */
         get: operations["listSuppliers"];
         put?: never;
-        post?: never;
+        /**
+         * Add a supplier
+         * @description Creates the party with its contacts, addresses and licences in one transaction. kind is an option of vendor_type; registrationType decides whether a GSTIN is required, allowed or not (see /api/v1/party-options). An empty code takes the next automatic one. Exactly one PRIMARY contact (with a mobile) and one BILLING address (its state equals the GSTIN state). RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN per type, one code per pharmacy; licences are stored as given, an expired one is not refused; no scan upload.
+         */
+        post: operations["addSupplier"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4811,6 +4839,7 @@ export interface components {
             name?: string;
             phone?: string;
             printName?: string;
+            profile?: components["schemas"]["PartyProfileView"];
             stateCode?: string;
             stateName?: string;
             type?: string;
@@ -6293,6 +6322,70 @@ export interface components {
             code?: string;
             label?: string;
         };
+        PartyAddressInput: {
+            city: string;
+            district?: string;
+            line1: string;
+            line2?: string;
+            name?: string;
+            pincode: string;
+            stateCode: string;
+            type: string;
+        };
+        PartyAddressView: {
+            city?: string;
+            district?: string;
+            /** Format: uuid */
+            id?: string;
+            line1?: string;
+            line2?: string;
+            name?: string;
+            pincode?: string;
+            stateCode?: string;
+            type?: string;
+        };
+        PartyContactInput: {
+            designation?: string;
+            email?: string;
+            mobile?: string;
+            officeNo?: string;
+            person: string;
+            type: string;
+        };
+        PartyContactView: {
+            designation?: string;
+            email?: string;
+            /** Format: uuid */
+            id?: string;
+            mobile?: string;
+            officeNo?: string;
+            person?: string;
+            type?: string;
+        };
+        PartyCreateRequest: {
+            addresses: components["schemas"]["PartyAddressInput"][];
+            code?: string;
+            contacts: components["schemas"]["PartyContactInput"][];
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            gstin?: string;
+            kind: string;
+            licences?: components["schemas"]["PartyLicenceInput"][];
+            name: string;
+            printName?: string;
+            rateMode?: string;
+            registrationType: string;
+        };
+        PartyCreated: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            type?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         PartyIssue: {
             code?: string;
             gstin?: string;
@@ -6303,6 +6396,46 @@ export interface components {
             name?: string;
             partyType?: string;
             stateCode?: string;
+        };
+        PartyLicenceInput: {
+            form?: string;
+            kind: string;
+            number: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo: string;
+        };
+        PartyLicenceView: {
+            form?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            number?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        PartyOptions: {
+            addressTypes?: components["schemas"]["LookupItem"][];
+            contactTypes?: components["schemas"]["LookupItem"][];
+            customerTypes?: components["schemas"]["LookupItem"][];
+            drugLicenceForms?: components["schemas"]["LookupItem"][];
+            licenceKinds?: components["schemas"]["LookupItem"][];
+            rateModes?: components["schemas"]["LookupItem"][];
+            registrationTypes?: components["schemas"]["RegistrationOption"][];
+            states?: components["schemas"]["StateOption"][];
+            supplierTypes?: components["schemas"]["LookupItem"][];
+        };
+        PartyProfileView: {
+            addresses?: components["schemas"]["PartyAddressView"][];
+            contacts?: components["schemas"]["PartyContactView"][];
+            creditLimit?: string;
+            kind?: string;
+            licences?: components["schemas"]["PartyLicenceView"][];
+            rateMode?: string;
+            registrationType?: string;
         };
         PermissionCatalogue: {
             modules?: components["schemas"]["PermissionModule"][];
@@ -7004,6 +7137,12 @@ export interface components {
             line?: number;
             reason?: string;
         };
+        RegistrationOption: {
+            code?: string;
+            gstinRule?: string;
+            inputCredit?: boolean;
+            label?: string;
+        };
         RejectRequest: {
             reason?: string;
         };
@@ -7291,6 +7430,10 @@ export interface components {
             code?: string;
             name?: string;
         };
+        StateOption: {
+            code?: string;
+            name?: string;
+        };
         Status: {
             emailVerified?: boolean;
             mobileVerified?: boolean;
@@ -7476,6 +7619,7 @@ export interface components {
             name?: string;
             phone?: string;
             printName?: string;
+            profile?: components["schemas"]["PartyProfileView"];
             stateCode?: string;
             stateName?: string;
             /** Format: date-time */
@@ -9108,7 +9252,7 @@ export interface operations {
             };
         };
     };
-    options_3: {
+    options_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -10164,6 +10308,66 @@ export interface operations {
             };
         };
     };
+    addCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED with errors[] */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NAME_TAKEN, PARTY_CUSTOMER_GSTIN_TAKEN, PARTY_CODE_TAKEN, PARTY_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+        };
+    };
     getCustomer: {
         parameters: {
             query?: never;
@@ -10767,7 +10971,7 @@ export interface operations {
             };
         };
     };
-    options_2: {
+    options_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -14133,7 +14337,7 @@ export interface operations {
             };
         };
     };
-    options_1: {
+    options_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -14334,6 +14538,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
+    options_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyOptions"];
                 };
             };
         };
@@ -17744,6 +17977,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierPage"];
+                };
+            };
+        };
+    };
+    addSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED with errors[] */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NAME_TAKEN, PARTY_SUPPLIER_GSTIN_TAKEN, PARTY_CODE_TAKEN, PARTY_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
                 };
             };
         };

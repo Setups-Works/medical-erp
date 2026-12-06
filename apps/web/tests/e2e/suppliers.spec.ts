@@ -21,8 +21,8 @@ test.describe("supplier list", () => {
     await expect(list.getByText("Closed Sample Agency")).toBeHidden();
     // Every name is a link to the details page.
     await expect(list.getByRole("link", { name: "Sample Distributors" })).toHaveAttribute("href", /\/masters\/suppliers\/detail\/\?id=/);
-    // No write actions yet.
-    await expect(page.getByRole("button", { name: /add supplier/i })).toHaveCount(0);
+    // The owner can add one.
+    await expect(page.getByRole("button", { name: /add supplier/i })).toHaveCount(1);
 
     // "/" focuses search; name, GSTIN and phone all match.
     await page.keyboard.press("/");

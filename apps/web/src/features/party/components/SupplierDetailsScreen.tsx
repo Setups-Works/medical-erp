@@ -9,11 +9,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
 import { creditDaysText, stateText, supplierPricesHref, supplierPurchasesHref } from "../utils";
+import { PartyProfileCards } from "./PartyProfileCards";
 
 const LIST = "/masters/suppliers/";
 
 /** What the API can't hold yet; they arrive with the Add supplier page (PTY-01, PTY-15 to PTY-24). */
-const NOT_BUILT = ["Contacts and addresses", "Drug licences", "Bank accounts", "Tax details (PAN, TDS)", "Outstanding balance"];
+const NOT_BUILT = ["Bank accounts", "Tax details (PAN, TDS, MSME)", "Licence scans and expiry reminders", "Outstanding balance"];
 
 /**
  * Supplier details (/masters/suppliers/[id], PTY-01), served at /masters/suppliers/detail?id= because the static export
@@ -133,6 +134,7 @@ export function SupplierDetailsScreen() {
         <Profile supplier={data} />
         <Business supplier={data} />
       </div>
+      <PartyProfileCards profile={data.profile} />
       <NotBuilt />
     </div>
   );
@@ -186,7 +188,7 @@ function NotBuilt() {
           <li key={n}>{n}</li>
         ))}
       </ul>
-      <p className="text-[13px] text-ink-3">These arrive with the Add supplier page.</p>
+      <p className="text-[13px] text-ink-3">These come with later pages.</p>
     </Card>
   );
 }
