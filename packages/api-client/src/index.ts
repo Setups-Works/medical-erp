@@ -254,3 +254,6 @@ export type DeviceOptions = S["DeviceOptions"];
 export type DeviceBranchOption = S["DeviceBranchOption"];
 export type DeviceRequest = S["DeviceRequest"];
 export type DeviceUpdateRequest = S["DeviceUpdateRequest"];
+export type PracticeView = S["PracticeView"];
+export type PracticeSessionView = S["PracticeSessionView"];
+export type PracticeStepView = S["PracticeStepView"];

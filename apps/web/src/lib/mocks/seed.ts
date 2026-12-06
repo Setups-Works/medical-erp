@@ -78,6 +78,14 @@ export const settingOk = (d: { type: string; listCode?: string; min?: number; ma
   : d.type === "TEXT" ? v.length <= (d.max ?? 1000) && v === v.trim() && !/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/.test(v) && (v === "" || !d.pattern || new RegExp(d.pattern).test(v))
   : (LISTS[d.listCode as keyof typeof LISTS] ?? []).some((o) => o.code === v);
 
+/** Guided tour (practice_tour_step, V202612061100): every step waits for its module, so none is available. */
+export const PRACTICE_TOUR = [
+  { code: "PURCHASE", sortOrder: 1, title: "Make a purchase", description: "Receive practice stock from a practice supplier.", needsFeature: "purchase" },
+  { code: "BILL", sortOrder: 2, title: "Bill at the counter with F2, F9, F10", description: "Make a practice bill using the counter keys.", needsFeature: "billing" },
+  { code: "RETURN", sortOrder: 3, title: "Return an item", description: "Take back an item from a practice bill.", needsFeature: "sales return" },
+  { code: "DAY_BOOK", sortOrder: 4, title: "See the day book", description: "See your practice day in the day book.", needsFeature: "day book" },
+];
+
 export const STEPS = [
   { code: "BUSINESS", required: true, available: true, phase: "P2", route: "/onboarding/business" },
   { code: "COMPANY", required: true, available: true, phase: "P2", route: "/onboarding/pharmacy" },
@@ -89,7 +97,7 @@ export const STEPS = [
   { code: "DATA", required: false, available: false, phase: "P3", route: "/onboarding/data" },
   { code: "DEVICES", required: false, available: true, phase: "P4", route: "/onboarding/devices" },
   { code: "PLAN", required: false, available: false, phase: "P5", route: "/onboarding/plan" },
-  { code: "PRACTICE", required: false, available: false, phase: "P4", route: "/onboarding/practice" },
+  { code: "PRACTICE", required: false, available: true, phase: "P4", route: "/onboarding/practice" },
 ];
 
 export const FY_START_MONTH = 4;
@@ -182,12 +190,16 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMIS
 // devices (AUT-11, V202612052100): owner and branch manager, as in the migration (ADMIN has no mock role).
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sync.device.manage", "sync.device.view"];
 
+// practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.manage", "tenancy.practice.view"];
+for (const role of ["PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.view"];
+
 // free-quantity schemes (PRC-04, V202612041600): the owner only, as in the migration.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "pricing.scheme.manage", "pricing.scheme.view"];
 
 /** permission + permission_module seeds (V202611262101 … V202611301200). */
 export const PERMISSION_MODULES = [
-  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
+  { code: "tenancy", label: "Business set-up", permissions: [["tenancy.numbering.manage", "Set up document number series"], ["tenancy.onboarding.view", "See the onboarding checklist and steps"], ["tenancy.onboarding.manage", "Fill in onboarding steps and go live"], ["tenancy.practice.manage", "Start and end practice mode and mark tour steps done"], ["tenancy.practice.view", "See practice mode and the guided tour"], ["tenancy.settings.manage", "Change the business settings (stock, pricing, printing)"], ["tenancy.settings.view", "See the business settings (stock, pricing, printing)"]] },
   {
     code: "identity",
     label: "Users and roles",

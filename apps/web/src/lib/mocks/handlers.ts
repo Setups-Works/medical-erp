@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
-import { db, newId, type MockDevice, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, newId, type MockDevice, type MockPracticeSession, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -22,6 +22,7 @@ import {
   MOCK_OTP,
   MOCK_RESET_TOKEN,
   PERMISSION_MODULES,
+  PRACTICE_TOUR,
   ROLE_DESCRIPTIONS,
   ROLE_PERMISSIONS,
   SETTINGS,
@@ -242,6 +243,74 @@ const deviceHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- practice mode (tenancy PracticeController, AUT-12)
+// E2E / dev switches, sessionStorage (comma separated): "meno.mock.practice" = "available" (the day book step can be marked done) /
+// "error" (every read fails with a 500) / "noaccess" (the person has no practice permission). The invited staff member is a billing operator: view only.
+const canPractice = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`tenancy.practice.${p}`);
+const practiceVisible = (u: MockUser) => canPractice(u, "view") || canPractice(u, "manage");
+function practiceView(t: MockTenant) {
+  const latest = (t.practice ?? []).at(-1);
+  const steps = PRACTICE_TOUR.map((s) => {
+    const available = mockSwitch("meno.mock.practice", "available") && s.code === "DAY_BOOK";
+    const completedAt = latest?.done[s.code];
+    return { ...s, available, completed: Boolean(completedAt), completedAt };
+  });
+  const session = latest ? { id: latest.id, startedAt: latest.startedAt, startedByName: latest.startedByName, endedAt: latest.endedAt } : null;
+  return { status: !latest ? "NOT_STARTED" : latest.endedAt ? "ENDED" : "ACTIVE", session, steps };
+}
+const activePractice = (t: MockTenant): MockPracticeSession | undefined => (t.practice ?? []).find((s) => !s.endedAt);
+const NOT_ACTIVE = () => problem(409, "PRACTICE_NOT_ACTIVE", "Practice mode isn't on. Start practice first.");
+const PRACTICE_LIVE = () => problem(409, "TENANCY_ALREADY_LIVE", "Set-up is finished, so practice mode is closed.");
+
+const practiceHandlers = [
+  http.get(
+    `${API}/onboarding/practice`,
+    withAuth(({ tenant, user }) => {
+      if (!practiceVisible(user)) return denied();
+      if (mockSwitch("meno.mock.practice", "error")) return problem(500, "HTTP_500", "Server error.");
+      return HttpResponse.json(practiceView(tenant));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/practice/start`,
+    withAuth(({ tenant, user }) => {
+      if (!canPractice(user, "manage")) return denied();
+      if (tenant.live) return PRACTICE_LIVE();
+      if (activePractice(tenant)) return problem(409, "PRACTICE_ALREADY_ACTIVE", "Practice mode is already on.");
+      (tenant.practice ??= []).push({ id: newId(), startedAt: new Date().toISOString(), startedByName: user.fullName, done: {} });
+      db.save();
+      return HttpResponse.json(practiceView(tenant), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/practice/steps/:code/complete`,
+    withAuth<{ code: string }>(({ tenant, user, params }) => {
+      if (!canPractice(user, "manage")) return denied();
+      if (tenant.live) return PRACTICE_LIVE();
+      const step = PRACTICE_TOUR.find((s) => s.code === params.code);
+      if (!step) return problem(404, "PRACTICE_STEP_UNKNOWN", "This practice step doesn't exist.");
+      const session = activePractice(tenant);
+      if (!session) return NOT_ACTIVE();
+      if (!(mockSwitch("meno.mock.practice", "available") && step.code === "DAY_BOOK")) return problem(409, "PRACTICE_STEP_NOT_AVAILABLE", `This step needs ${step.needsFeature}, which isn't built yet.`);
+      session.done[step.code] ??= new Date().toISOString();
+      db.save();
+      return HttpResponse.json(practiceView(tenant));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/practice/end`,
+    withAuth(({ tenant, user }) => {
+      if (!canPractice(user, "manage")) return denied();
+      if (tenant.live) return PRACTICE_LIVE();
+      const session = activePractice(tenant);
+      if (!session) return NOT_ACTIVE();
+      session.endedAt = new Date().toISOString();
+      mark(tenant, "PRACTICE");
+      return HttpResponse.json(practiceView(tenant));
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- users (identity UserAdminController, PLT-06)
 /** Defaults plus the tenant's own live roles (role table, V202611271600). */
 const tenantRoles = (t: MockTenant) => [
@@ -251,7 +320,8 @@ const tenantRoles = (t: MockTenant) => [
 const effectivePerms = (t: MockTenant, role: string) => t.rolePermissions?.[role]?.codes ?? ROLE_PERMISSIONS[role] ?? [];
 const permissionsOf = (u: MockUser) => {
   const t = db.get().tenants[u.tenantId];
-  return [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
+  const all = [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
+  return mockSwitch("meno.mock.practice", "noaccess") ? all.filter((p) => !p.startsWith("tenancy.practice.")) : all; // e2e: a person with no practice permission
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
@@ -4648,6 +4718,7 @@ export const builtHandlers = [
   }),
   ...teamHandlers,
   ...deviceHandlers,
+  ...practiceHandlers,
   ...userHandlers,
   ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,
