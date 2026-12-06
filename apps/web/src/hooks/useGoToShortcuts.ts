@@ -82,7 +82,7 @@ export function useGoToShortcuts() {
             if (!entry) return;
             e.preventDefault();
             const owner = entry.route ? locate(entry.route) : null;
-            open(entry.action.replace(/^New /, "New "), entry.route, entry.live === true, owner?.permission ?? (entry.live ? "all" : undefined));
+            open(entry.action, entry.route, entry.live === true, owner?.permission ?? (entry.live ? "all" : undefined));
           }
           return;
         }
