@@ -67,6 +67,8 @@ tags:
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: Practice session and the guided tour. No sample data is created yet.
+  name: Practice mode
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
 - description: Medicines at or below their reorder level.
@@ -855,6 +857,7 @@ paths:
           - DEVICE
           - PRINTER_PROFILE
           - COUNTER
+          - PRACTICE_SESSION
       - in: query
         name: entityId
         required: false
@@ -5268,6 +5271,122 @@ paths:
       summary: "Option lists, setting definitions and states for all onboarding screens"
       tags:
       - Onboarding
+  /api/v1/onboarding/practice:
+    get:
+      operationId: getPractice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Status and tour
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Practice status, the latest session and the guided tour with its progress"
+      tags:
+      - Practice mode
+  /api/v1/onboarding/practice/end:
+    post:
+      description: Clears nothing else and marks the Practice set-up step done.
+      operationId: endPractice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Whole state after the change
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: "PRACTICE_NOT_ACTIVE, TENANCY_ALREADY_LIVE"
+      summary: End practice mode
+      tags:
+      - Practice mode
+  /api/v1/onboarding/practice/start:
+    post:
+      description: A new session; an earlier ended one stays as history.
+      operationId: startPractice
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Started
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: "PRACTICE_ALREADY_ACTIVE, TENANCY_ALREADY_LIVE"
+      summary: Start practice mode
+      tags:
+      - Practice mode
+  /api/v1/onboarding/practice/steps/{code}/complete:
+    post:
+      description: Marking a step that is already done changes nothing.
+      operationId: completePracticeStep
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9_]{1,30}"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: Whole state after the change
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_VALIDATION_FAILED (not a step code shape)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: PRACTICE_STEP_UNKNOWN
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeView"
+          description: "PRACTICE_NOT_ACTIVE, PRACTICE_STEP_NOT_AVAILABLE, TENANCY_ALREADY_LIVE"
+      summary: Mark a tour step done
+      tags:
+      - Practice mode
   /api/v1/onboarding/steps/{step}/skip:
     post:
       operationId: skip
@@ -13378,6 +13497,56 @@ components:
           type: array
           items:
             type: string
+    PracticeSessionView:
+      type: object
+      properties:
+        endedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        startedAt:
+          type: string
+          format: date-time
+        startedByName:
+          type: string
+    PracticeStepView:
+      type: object
+      properties:
+        available:
+          type: boolean
+        code:
+          type: string
+        completed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time
+        description:
+          type: string
+        needsFeature:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        title:
+          type: string
+    PracticeView:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/PracticeSessionView"
+        status:
+          type: string
+          enum:
+          - NOT_STARTED
+          - ACTIVE
+          - ENDED
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/PracticeStepView"
     PreviewRequest:
       type: object
       properties:

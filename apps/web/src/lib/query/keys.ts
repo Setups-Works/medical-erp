@@ -23,6 +23,11 @@ export const keys = {
     counters: ["devices", "counters"] as const,
   },
 
+  // practice mode (tenancy /api/v1/onboarding/practice, AUT-12) — Nitheesh
+  practice: {
+    state: ["practice", "state"] as const,
+  },
+
   // team (identity invitations) — Nitheesh
   team: {
     options: ["team", "options"] as const,

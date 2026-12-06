@@ -46,7 +46,8 @@ public enum AuditEntity {
     IMPORT_TEMPLATE_JOB("Import template check"),
     DEVICE("Device"),
     PRINTER_PROFILE("Printer profile"),
-    COUNTER("Counter");
+    COUNTER("Counter"),
+    PRACTICE_SESSION("Practice session");
 
     private final String label;
 

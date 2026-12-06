@@ -264,3 +264,6 @@ export type CounterPage = S["CounterPage"];
 export type CounterRequest = S["CounterRequest"];
 export type CounterUpdateRequest = S["CounterUpdateRequest"];
 export type DeviceCounterRequest = S["DeviceCounterRequest"];
+export type PracticeView = S["PracticeView"];
+export type PracticeSessionView = S["PracticeSessionView"];
+export type PracticeStepView = S["PracticeStepView"];
