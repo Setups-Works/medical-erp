@@ -19,6 +19,8 @@ export const keys = {
   devices: {
     options: ["devices", "options"] as const,
     list: ["devices", "list"] as const,
+    printerProfiles: ["devices", "printer-profiles"] as const,
+    counters: ["devices", "counters"] as const,
   },
 
   // team (identity invitations) — Nitheesh

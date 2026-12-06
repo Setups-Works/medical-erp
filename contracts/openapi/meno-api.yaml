@@ -98,6 +98,9 @@ tags:
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
     \ with 4 decimals, quantities decimal text with 3."
   name: Purchase orders
+- description: "Billing points of a branch, each with an optional default printer\
+    \ profile."
+  name: Counters
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -129,6 +132,8 @@ tags:
   name: Bulk update
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
+- description: "How a branch prints a bill: paper size, copies, auto cut."
+  name: Printer profiles
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -848,6 +853,8 @@ paths:
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
           - DEVICE
+          - PRINTER_PROFILE
+          - COUNTER
       - in: query
         name: entityId
         required: false
@@ -8550,6 +8557,153 @@ paths:
       summary: Set the agreed rate of a medicine for a supplier
       tags:
       - Supplier prices
+  /api/v1/sync/counters:
+    get:
+      description: Filter by branch and by active.
+      operationId: listCounters
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPage"
+          description: OK
+      summary: Counters by name (page envelope)
+      tags:
+      - Counters
+    post:
+      description: "The name is unique among the branch's active counters, ignoring\
+        \ case. The printer profile is optional and must be an active profile of the\
+        \ same branch."
+      operationId: createCounter
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID,\
+            \ SYNC_PRINTER_PROFILE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "SYNC_COUNTER_NAME_TAKEN, SYNC_COUNTER_PRINTER_INACTIVE"
+      summary: Add a counter
+      tags:
+      - Counters
+  /api/v1/sync/counters/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. A counter with\
+        \ an active device can't be made inactive."
+      operationId: updateCounter
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "Field errors, SYNC_PRINTER_PROFILE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: SYNC_COUNTER_NOT_FOUND (also another tenant's counter)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: "SYNC_COUNTER_NAME_TAKEN, SYNC_COUNTER_IN_USE, SYNC_COUNTER_PRINTER_INACTIVE,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a counter (whole set of values)
+      tags:
+      - Counters
   /api/v1/sync/devices:
     get:
       operationId: listDevices
@@ -8629,7 +8783,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceOptions"
           description: OK
-      summary: "The tenant's branches, to pick where a device is registered"
+      summary: "Branches to pick from, the paper sizes and the most copies a printer\
+        \ profile may ask for"
       tags:
       - Devices
   /api/v1/sync/devices/{id}:
@@ -8695,6 +8850,222 @@ paths:
       summary: Rename or retire a device (whole set of values)
       tags:
       - Devices
+  /api/v1/sync/devices/{id}/counter:
+    put:
+      description: "If-Match: its version. counterId null takes the device off its\
+        \ counter. The counter must be an active counter of the device's own branch;\
+        \ a retired device can't be assigned."
+      operationId: assignCounter
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCounterRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_COUNTER_INVALID (no such counter)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_DEVICE_NOT_FOUND (also another tenant's device)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: "SYNC_COUNTER_INACTIVE, SYNC_DEVICE_RETIRED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: SYNC_COUNTER_BRANCH_MISMATCH
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Assign a device to a counter, or take it off"
+      tags:
+      - Devices
+  /api/v1/sync/printer-profiles:
+    get:
+      description: Filter by branch and by active.
+      operationId: listPrinterProfiles
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfilePage"
+          description: OK
+      summary: Printer profiles by name (page envelope)
+      tags:
+      - Printer profiles
+    post:
+      description: "The name is unique among the branch's active profiles, ignoring\
+        \ case. Paper size is an option from /api/v1/sync/devices/options."
+      operationId: createPrinterProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrinterProfileRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID,\
+            \ SYNC_PRINTER_PAPER_SIZE_INVALID, SYNC_PRINTER_COPIES_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: SYNC_PRINTER_PROFILE_NAME_TAKEN
+      summary: Add a printer profile
+      tags:
+      - Printer profiles
+  /api/v1/sync/printer-profiles/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. A profile used\
+        \ by an active counter can't be made inactive."
+      operationId: updatePrinterProfile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrinterProfileUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: "Field errors, SYNC_PRINTER_PAPER_SIZE_INVALID, SYNC_PRINTER_COPIES_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: SYNC_PRINTER_PROFILE_NOT_FOUND (also another tenant's profile)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: "SYNC_PRINTER_PROFILE_NAME_TAKEN, SYNC_PRINTER_PROFILE_IN_USE,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrinterProfileView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a printer profile (whole set of values)
+      tags:
+      - Printer profiles
   /api/v1/tax-rates:
     get:
       description: "Newest start date first. active=true: in force today; active=false:\
@@ -10066,6 +10437,92 @@ components:
             type: string
       required:
       - settings
+    CounterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CounterView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CounterRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        hasCashDrawer:
+          type: boolean
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        printerProfileId:
+          type: string
+          format: uuid
+      required:
+      - branchId
+      - hasCashDrawer
+      - name
+    CounterUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        hasCashDrawer:
+          type: boolean
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        printerProfileId:
+          type: string
+          format: uuid
+      required:
+      - active
+      - hasCashDrawer
+      - name
+    CounterView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        hasCashDrawer:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        printerProfileId:
+          type: string
+          format: uuid
+        printerProfileName:
+          type: string
+        version:
+          type: integer
+          format: int64
     CreateRequest:
       type: object
       properties:
@@ -10215,6 +10672,12 @@ components:
           format: uuid
         name:
           type: string
+    DeviceCounterRequest:
+      type: object
+      properties:
+        counterId:
+          type: string
+          format: uuid
     DeviceOptions:
       type: object
       properties:
@@ -10222,6 +10685,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DeviceBranchOption"
+        maxCopies:
+          type: integer
+          format: int32
+        paperSizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaperSizeOption"
     DevicePage:
       type: object
       properties:
@@ -10277,6 +10747,11 @@ components:
           type: string
           format: uuid
         branchName:
+          type: string
+        counterId:
+          type: string
+          format: uuid
+        counterName:
           type: string
         id:
           type: string
@@ -12729,6 +13204,13 @@ components:
           format: uuid
         name:
           type: string
+    PaperSizeOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     PartyIssue:
       type: object
       properties:
@@ -12925,6 +13407,110 @@ components:
           format: uuid
         name:
           type: string
+    PrinterProfilePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrinterProfileView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PrinterProfileRequest:
+      type: object
+      properties:
+        autoCut:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        copies:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        paperSize:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]+"
+      required:
+      - autoCut
+      - branchId
+      - copies
+      - name
+      - paperSize
+    PrinterProfileUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        autoCut:
+          type: boolean
+        copies:
+          type: integer
+          format: int32
+          minimum: 1
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]+"
+        paperSize:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]+"
+      required:
+      - active
+      - autoCut
+      - copies
+      - name
+      - paperSize
+    PrinterProfileView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        autoCut:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        copies:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        paperSize:
+          type: string
+        paperSizeLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     ProblemDetail:
       type: object
       properties:
