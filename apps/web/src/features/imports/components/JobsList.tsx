@@ -10,14 +10,15 @@ import { StatusBadge } from "./StatusBadge";
 
 const STATUS_CHOICES = [{ value: ANY, label: "All" }, ...JOB_STATUSES.map((s) => ({ value: s.value, label: s.label }))];
 
-/** The imports of one type, newest first, with a status filter and server paging. A row opens the job. */
-export function JobsList({ type, onOpen }: { type: ImportTypeView; onOpen: (job: ImportJobView) => void }) {
+/** Imports of one type or all types, newest first, with a status filter and server paging. */
+export function JobsList({ type, onOpen }: { type?: ImportTypeView; onOpen: (job: ImportJobView) => void }) {
   const [status, setStatus] = useState(ANY);
   const [page, setPage] = useState(0);
-  const jobs = useImportJobs({ type: type.type, status: status === ANY ? undefined : status }, page);
+  const jobs = useImportJobs({ type: type?.type, status: status === ANY ? undefined : status }, page);
   const list = jobs.data?.items ?? [];
 
   const columns: TableColumn<ImportJobView>[] = [
+    ...(!type ? [{ key: "type", header: "Import type", cell: (j: ImportJobView) => <span className="text-ink-2">{j.typeLabel}</span> }] : []),
     {
       key: "file",
       header: "File",
@@ -70,7 +71,7 @@ export function JobsList({ type, onOpen }: { type: ImportTypeView; onOpen: (job:
           getKey={(j) => j.id}
           columns={columns}
           onRowClick={onOpen}
-          emptyTitle={status === ANY ? `No ${type.label.toLowerCase()} imports yet. Upload a file above to start.` : "No imports with this status."}
+          emptyTitle={status === ANY ? (type ? `No ${type.label.toLowerCase()} imports yet. Upload a file above to start.` : "No imports yet. Choose a type above to upload a file.") : "No imports with this status."}
           data-testid="jobs-table"
         />
       )}
