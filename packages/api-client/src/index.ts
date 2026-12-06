@@ -57,6 +57,10 @@ export type RoleColumn = S["RoleColumn"];
 export type AuditEntry = S["AuditEntry"];
 export type AuditEntryPage = S["AuditEntryPage"];
 export type AuditOptions = S["AuditOptions"];
+// activity timeline (DSH-07)
+export type ActivityItem = S["ActivityItem"];
+export type ActivityPage = S["ActivityPage"];
+export type ActivityOptions = S["ActivityOptions"];
 // medicine master (CAT-01)
 export type ItemSummary = S["ItemSummary"];
 export type ItemPage = S["ItemPage"];

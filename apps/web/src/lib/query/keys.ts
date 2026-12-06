@@ -185,6 +185,12 @@ export const keys = {
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
   },
 
+  // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh
+  activity: {
+    all: ["activity"] as const,
+    options: ["activity", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["activity", "list", filter, page] as const,
+  },
   // audit report (audit /api/v1/audit-events, PLT-12) — Nitheesh
   audit: {
     all: ["audit"] as const,

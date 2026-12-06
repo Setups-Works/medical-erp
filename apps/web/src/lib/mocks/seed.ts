@@ -196,6 +196,8 @@ for (const role of ["PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = 
 
 // alert rules (NTF-05, V202612061400): owner and branch manager. The notification centre itself needs no permission.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "notification.rule.manage", "notification.rule.view"];
+// activity timeline (DSH-07, V202612061500): owner and branch manager.
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.activity.view"];
 // retail dashboard (DSH-02, V202612061300): OW BM PH BO.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.dashboard.view"];
 
@@ -227,7 +229,7 @@ export const PERMISSION_MODULES = [
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
   { code: "sync", label: "Devices and sync", permissions: [["sync.device.manage", "Register, rename and retire devices"], ["sync.device.view", "See the registered devices"]] },
-  { code: "audit", label: "Audit", permissions: [["audit.log.view", "See the audit report: who changed what, and when"]] },
+  { code: "audit", label: "Audit", permissions: [["audit.activity.view", "See the activity timeline"], ["audit.log.view", "See the audit report: who changed what, and when"]] },
   {
     code: "catalog",
     label: "Medicines",

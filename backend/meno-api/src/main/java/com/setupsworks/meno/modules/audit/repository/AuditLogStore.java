@@ -24,8 +24,14 @@ public class AuditLogStore {
             String summary, String before, String after, String ip, Instant at) {
     }
 
+    /** {@code entityTypes}, when not null, keeps only entries about one of those kinds of record. */
     public record Filter(UUID tenantId, UUID userId, String action, String entityType, String entityId,
-            Instant from, Instant to) {
+            Instant from, Instant to, List<String> entityTypes) {
+
+        public Filter(UUID tenantId, UUID userId, String action, String entityType, String entityId, Instant from,
+                Instant to) {
+            this(tenantId, userId, action, entityType, entityId, from, to, null);
+        }
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -80,6 +86,28 @@ public class AuditLogStore {
                 rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant()));
     }
 
+    /** As {@link #count} but leaving out the given kinds of record (the "Other" area of the Activity timeline). */
+    public long countExcluding(Filter f, List<String> excluded) {
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        String where = where(f, params) + " and entity_type not in (:excluded)";
+        params.addValue("excluded", excluded);
+        Long n = jdbc.queryForObject("select count(*) from audit_log where " + where, params, Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** As {@link #page} but leaving out the given kinds of record. */
+    public List<Row> pageExcluding(Filter f, List<String> excluded, int offset, int limit) {
+        MapSqlParameterSource params = new MapSqlParameterSource();
+        String sql = "select id, tenant_id, user_id, action, entity_type, entity_id, summary, before::text as b, "
+                + "after::text as a, ip, at from audit_log where " + where(f, params)
+                + " and entity_type not in (:excluded) order by at desc, id desc offset :offset limit :limit";
+        params.addValue("excluded", excluded).addValue("offset", offset).addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, i) -> new Row(rs.getObject("id", UUID.class),
+                rs.getObject("tenant_id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("action"),
+                rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("summary"), rs.getString("b"),
+                rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant()));
+    }
+
     /** A month {@link #ensureMonths} created, or could not create because the default partition holds its rows. */
     public record MonthPartition(LocalDate month, boolean created, boolean blocked) {
     }
@@ -110,6 +138,10 @@ public class AuditLogStore {
         if (f.entityType() != null) {
             clauses.add("entity_type = :entityType");
             params.addValue("entityType", f.entityType());
+        }
+        if (f.entityTypes() != null) {
+            clauses.add("entity_type in (:entityTypes)");
+            params.addValue("entityTypes", f.entityTypes());
         }
         if (f.entityId() != null) {
             clauses.add("entity_id = :entityId");

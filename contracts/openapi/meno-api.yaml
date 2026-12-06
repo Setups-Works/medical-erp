@@ -56,6 +56,8 @@ tags:
   name: Invoice validation
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "Recent activity of the people in the business, one line each."
+  name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
 - description: "Rack, shelf and bin locations of a branch."
@@ -155,6 +157,105 @@ tags:
 - description: "The supplier master: list and search."
   name: Suppliers
 paths:
+  /api/v1/activity:
+    get:
+      description: "Filter by person, area of the product and period (from inclusive,\
+        \ to exclusive, ISO-8601 instants). Shows the one-line summary only; values\
+        \ are in the Audit report."
+      operationId: recentActivity
+      parameters:
+      - in: query
+        name: userId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: module
+        required: false
+        schema:
+          type: string
+          enum:
+          - PEOPLE
+          - SETUP
+          - TAX
+          - CATALOGUE
+          - PARTIES
+          - PURCHASING
+          - INVENTORY
+          - DATA
+          - DEVICES
+          - OTHER
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+          description: One page of activity
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+          description: "AUDIT_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Recent activity, newest first (page envelope)"
+      tags:
+      - Activity
+  /api/v1/activity/options:
+    get:
+      operationId: activityOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityOptions"
+          description: People (deactivated too) and areas
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Filter lists: the tenant's people and the areas of the product"
+      tags:
+      - Activity
   /api/v1/admin/permissions:
     get:
       operationId: permissionCatalogue
@@ -9861,6 +9962,79 @@ components:
       - fullName
       - mobile
       - password
+    ActivityChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ActivityItem:
+      type: object
+      properties:
+        action:
+          type: string
+        actionLabel:
+          type: string
+        at:
+          type: string
+          format: date-time
+        entityLabel:
+          type: string
+        entityType:
+          type: string
+        id:
+          type: string
+          format: uuid
+        module:
+          type: string
+        moduleLabel:
+          type: string
+        summary:
+          type: string
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+    ActivityOptions:
+      type: object
+      properties:
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityChoice"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityPerson"
+    ActivityPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ActivityPerson:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     Address:
       type: object
       properties:
