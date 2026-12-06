@@ -25,6 +25,7 @@ public enum AuditEntity {
     BRAND("Brand"),
     SCHEDULE_RULE("Schedule rule"),
     UNIT("Unit"),
+    UNIT_CONVERSION("Unit conversion"),
     NUMBER_SERIES("Number series"),
     TAX_RATE("Tax rate"),
     HSN_TAX("HSN rate"),
@@ -37,6 +38,7 @@ public enum AuditEntity {
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
+    SUPPLIER_CLAIM("Supplier claim"),
     FREE_QTY_SCHEME("Free-quantity scheme"),
 
     RACK("Rack"),
@@ -48,7 +50,12 @@ public enum AuditEntity {
     PRINTER_PROFILE("Printer profile"),
     COUNTER("Counter"),
     PRACTICE_SESSION("Practice session"),
-    ALERT_RULE("Alert rule");
+    ALERT_RULE("Alert rule"),
+    SALESMAN("Salesman or agent"),
+    TRANSPORTER("Transporter"),
+    TERMS_CONDITION("Terms and conditions"),
+    NARRATION("Narration"),
+    PAYMENT_MODE("Payment mode");
 
     private final String label;
 

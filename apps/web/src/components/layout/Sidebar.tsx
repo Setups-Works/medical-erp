@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Icon, Kbd, Wordmark, cn } from "@meno/ui";
 import type { NavGroup, NavItemSpec } from "@/config/nav";
 import { WIDE, useMediaQuery } from "@/hooks/useMediaQuery";
@@ -19,6 +19,19 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
   const { expanded, openGroups, drawer } = useSidebar();
   const wide = useMediaQuery(WIDE);
   const open = drawer || (wide && expanded);
+  // Rail only: pointing at a group's icon shows its pages in a fly-out beside it (the dashboard demo's behaviour,
+  // docs/design/mockups/dashboard-demo.html). It follows the pointer from icon to icon and closes 250 ms after the pointer leaves.
+  const [fly, setFly] = useState<{ name: string; top: number } | null>(null);
+  const flyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showFly = (name: string, top: number) => {
+    clearTimeout(flyTimer.current);
+    setFly({ name, top: Math.max(8, Math.min(top, window.innerHeight - 320)) });
+  };
+  const hideFly = () => {
+    clearTimeout(flyTimer.current);
+    flyTimer.current = setTimeout(() => setFly(null), 250);
+  };
+  useEffect(() => () => clearTimeout(flyTimer.current), []);
 
   // Going to a page in another group opens that group and folds the others.
   const activeGroup = active?.group;
@@ -32,8 +45,23 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
     lastGroup.current = activeGroup;
   }, [activeGroup]);
 
-  // Leaving a page closes the covering panel; Esc closes it too (KEYBOARD_SHORTCUTS.md rule 8).
-  useEffect(() => sidebarStore.setDrawer(false), [pathname]);
+  // Leaving a page closes the covering panel and folds the wide panel to the rail (not on the first load, so a reload keeps
+  // what the person had open); Esc closes the panel too (KEYBOARD_SHORTCUTS.md rule 8).
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    sidebarStore.setDrawer(false);
+    if (lastPath.current !== pathname) {
+      sidebarStore.collapse();
+      setFly(null);
+    }
+    lastPath.current = pathname;
+  }, [pathname]);
+  useEffect(() => {
+    if (!fly) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFly(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fly]);
   useEffect(() => {
     if (!drawer) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && sidebarStore.setDrawer(false);
@@ -77,7 +105,7 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
 
         <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain py-2">
           {menu.map((g) =>
-            open ? <Group key={g.name} group={g} isOpen={openGroups.includes(g.name)} active={active} /> : <RailButton key={g.name} group={g} active={active} onClick={() => reveal(g.name)} />,
+            open ? <Group key={g.name} group={g} isOpen={openGroups.includes(g.name)} active={active} /> : <RailButton key={g.name} group={g} active={active} onClick={() => reveal(g.name)} onHover={(top) => wide && showFly(g.name, top)} onLeave={hideFly} />,
           )}
         </nav>
 
@@ -98,19 +126,24 @@ export function Sidebar({ menu, active, home, label }: { menu: NavGroup[]; activ
           </div>
         )}
       </aside>
+      {fly && !open && wide && (
+        <FlyOut group={menu.find((g) => g.name === fly.name)} top={fly.top} active={active} onEnter={() => clearTimeout(flyTimer.current)} onLeave={hideFly} />
+      )}
     </>
   );
 }
 
-function RailButton({ group, active, onClick }: { group: NavGroup; active: NavItemSpec | null; onClick: () => void }) {
+function RailButton({ group, active, onClick, onHover, onLeave }: { group: NavGroup; active: NavItemSpec | null; onClick: () => void; onHover: (top: number) => void; onLeave: () => void }) {
   const current = active?.group === group.name;
   return (
     <div className="flex justify-center py-0.5">
       <button
         type="button"
         onClick={onClick}
+        onMouseEnter={(e) => onHover(e.currentTarget.getBoundingClientRect().top)}
+        onMouseLeave={onLeave}
+        onFocus={(e) => onHover(e.currentTarget.getBoundingClientRect().top)}
         aria-label={group.name}
-        title={group.name}
         className={cn("grid size-9 place-items-center rounded-tab text-ink-3 hover:bg-hover hover:text-ink", current && "bg-hover text-ink")}
       >
         <Icon name={group.icon} />
@@ -155,8 +188,8 @@ function Group({ group, isOpen, active }: { group: NavGroup; isOpen: boolean; ac
   );
 }
 
-function Item({ item, current }: { item: NavItemSpec; current: boolean }) {
-  const base = "flex h-8 items-center gap-2 rounded-tab pr-2 pl-8 text-[13.5px]";
+function Item({ item, current, flat }: { item: NavItemSpec; current: boolean; flat?: boolean }) {
+  const base = cn("flex h-8 items-center gap-2 rounded-tab pr-2 text-[13.5px]", flat ? "pl-2" : "pl-8");
   if (!item.live) {
     return (
       <span aria-disabled="true" className={cn(base, "text-ink-4")}>
@@ -170,5 +203,35 @@ function Item({ item, current }: { item: NavItemSpec; current: boolean }) {
       <span className="flex-1 truncate">{item.label}</span>
       {item.shortcut && <Kbd className="hidden xl:inline-flex">{item.shortcut}</Kbd>}
     </Link>
+  );
+}
+
+/** The pages of one group, floating beside the rail (fixed, so the rail's scroll area can't clip it). */
+function FlyOut({ group, top, active, onEnter, onLeave }: { group: NavGroup | undefined; top: number; active: NavItemSpec | null; onEnter: () => void; onLeave: () => void }) {
+  if (!group) return null;
+  return (
+    <div
+      role="group"
+      aria-label={`${group.name} pages`}
+      data-testid="sidebar-flyout"
+      style={{ top, maxHeight: `calc(100dvh - ${top}px - 8px)` }}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      className="fixed left-[52px] z-40 min-w-[230px] overscroll-contain overflow-y-auto rounded-tile bg-raised p-1.5 shadow-pop"
+    >
+      <p className="px-2 pt-1 pb-1 text-[12px] font-medium text-ink-4">{group.name}</p>
+      {group.sections.map((s) => (
+        <div key={s.name ?? "_"}>
+          {s.name && <p className="px-2 pt-2 pb-1 text-[11.5px] text-ink-4">{s.name}</p>}
+          <ul className="flex flex-col gap-px">
+            {s.items.map((item) => (
+              <li key={item.route}>
+                <Item item={item} current={active?.route === item.route} flat />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }

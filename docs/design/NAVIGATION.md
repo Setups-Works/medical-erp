@@ -29,7 +29,8 @@ Rules:
 | Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
 | Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` | `purchase.invoice.view` |
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
-| Purchase | Purchase Returns | /purchase/returns | B | RET-03, RET-04 |  |  |  |
+| Purchase | Purchase Returns | /purchase/returns | B | RET-03 |  |  | `returns.purchase.view` |
+| Purchase | Supplier Claims | /purchase/claims | B | RET-04 |  |  | `returns.claim.view` |
 | Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
@@ -57,7 +58,7 @@ Rules:
 | Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` | `party.customer.view` |
 | Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  |  |
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` |  |
-| Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  |  |
+| Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` |  |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  |  |
@@ -104,12 +105,13 @@ Rules:
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
 | Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` | `all` |
 | Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  |  |
-| Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  |  |
+| Administration | Firms | /admin/firms | B | PLT-02, POS-29 |  |  | `tenancy.firm.view` |
+| Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  | `tenancy.branch.view` |
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
 | Administration | Users & Roles | /admin/users | B | PLT-06, PLT-07 |  |  | `identity.user.view` |
 | Administration | Import Centre | /admin/imports | B | PLT-16, ADM-06 |  |  | `imports.job.view` |
 | Administration | Approval Workflows | /admin/approvals | B | PLT-19 |  |  |  |
-| Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  |  |
+| Administration | Audit Logs | /admin/audit | B | PLT-12 |  |  | `audit.log.view` |
 | Administration | Integrations | /admin/integrations | B | ADM-01 |  |  |  |
 | Administration | Subscriptions | /admin/subscription | B | PLT-14 |  |  |  |
 
@@ -127,7 +129,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Customers | License console | /platform/licenses | LIC-08, LIC-02, LIC-11 |  |
 | Customers | Plan catalogue | /platform/plans | LIC-01 |  |
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
-| Operations | Feature flags & releases | /platform/releases | PLT-39 |  |
+| Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 |  |
 | Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 |  |
 | Security | Privileged access | /platform/privileged-access | SEC-06 |  |

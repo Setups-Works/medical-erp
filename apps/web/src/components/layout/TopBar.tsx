@@ -4,6 +4,7 @@ import { Button, Icon } from "@meno/ui";
 import type { NavItemSpec } from "@/config/nav";
 import { WIDE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTheme } from "@/hooks/useTheme";
+import { withShortcut } from "@/config/shortcuts";
 import { sidebarStore, useSidebar } from "@/stores/sidebar";
 
 /**
@@ -23,6 +24,7 @@ export function TopBar({ here, account }: { here: NavItemSpec | null; account: R
         size="icon"
         onClick={() => (wide ? sidebarStore.toggleExpanded() : sidebarStore.setDrawer(!drawer))}
         aria-label={open ? "Hide menu" : "Show menu"}
+        title={withShortcut(open ? "Hide menu" : "Show menu", "global.show-hide-sidebar")}
         aria-expanded={open}
         data-testid="menu-button"
         className={wide ? undefined : "md:hidden"}
@@ -43,7 +45,7 @@ export function TopBar({ here, account }: { here: NavItemSpec | null; account: R
         </nav>
       )}
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" size="icon" onClick={toggle} aria-label={scheme === "dark" ? "Switch to light" : "Switch to dark"}>
+        <Button variant="ghost" size="icon" onClick={toggle} aria-label={scheme === "dark" ? "Switch to light" : "Switch to dark"} title={withShortcut(scheme === "dark" ? "Switch to light" : "Switch to dark", "global.light-dark-theme")}>
           <Icon name={scheme === "dark" ? "sun" : "moon"} />
         </Button>
         {account}

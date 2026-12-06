@@ -362,7 +362,7 @@ export interface paths {
         };
         /**
          * Audit entries, newest first (page envelope)
-         * @description Filter by person, kind of record, one record (entityType + entityId), action and period (from inclusive, to exclusive, ISO-8601 instants). Before / after values come masked.
+         * @description Filter by person, area of the product (module), kind of record, one record (entityType + entityId), action and period (from inclusive, to exclusive, ISO-8601 instants). Before / after values come masked.
          */
         get: operations["listAuditEvents"];
         put?: never;
@@ -561,7 +561,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_3"];
+        get: operations["options_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -667,6 +667,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Barcodes with their medicine (page envelope)
+         * @description q (2+ letters) matches the code or the medicine's name or code anywhere, codes starting with it first; kind filters by EAN13, EAN8, UPCA, GTIN14, INTERNAL or OTHER. By medicine name.
+         */
+        get: operations["listBarcodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/barcodes/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The barcode kinds, for the filter */
+        get: operations["barcodeKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/barcodes/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a scanned code finds
+         * @description The barcode and its medicine, ignoring case.
+         */
+        get: operations["lookupBarcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Branches (page envelope)
+         * @description Head office first, then in the order they were added. Each item has its firm and its own licences.
+         */
+        get: operations["listBranches"];
+        put?: never;
+        /**
+         * Add a branch
+         * @description Goes to one of the business's active firms and takes its state. The code is unique in the business.
+         */
+        post: operations["createBranch_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the branch form
+         * @description The business's firms and the kinds of licence.
+         */
+        get: operations["branchOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a branch (whole set of values)
+         * @description If-Match: its version. Its firm and head-office flag can't change. Saving without changes keeps the version.
+         */
+        put: operations["updateBranch_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{id}/licences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the branch's own licences (whole set)
+         * @description If-Match: its version. A kind left out is removed. Drug licences need a future expiry; FSSAI is 14 digits.
+         */
+        put: operations["saveLicences_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands": {
         parameters: {
             query?: never;
@@ -736,13 +877,13 @@ export interface paths {
             cookie?: never;
         };
         /** Bulk updates, newest first (page envelope) */
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         /**
          * Start a bulk change
          * @description Up to the approval threshold the change is applied at once (status APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different person approves it. expectedCount is the previewed affectedCount; if the live count differs nothing is written.
          */
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -780,7 +921,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_3"];
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -822,7 +963,7 @@ export interface paths {
          * Reject a waiting bulk update
          * @description Same rules as approve. Nothing is changed. The reason (up to 200 characters) is optional.
          */
-        post: operations["reject_1"];
+        post: operations["reject_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -886,7 +1027,11 @@ export interface paths {
          */
         get: operations["listCustomers"];
         put?: never;
-        post?: never;
+        /**
+         * Add a customer or retailer
+         * @description Creates the party with its contacts, addresses and licences in one transaction. kind is an option of customer_type (RETAILER makes a RETAILER party, the others a CUSTOMER party); registrationType decides whether a GSTIN is required, allowed or not (see /api/v1/party-options). An empty code takes the next automatic one. Exactly one PRIMARY contact (with a mobile) and one BILLING address (its state equals the GSTIN state). RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN per type, one code per pharmacy; licences are stored as given, an expired one is not refused; no scan upload.
+         */
+        post: operations["addCustomer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -973,6 +1118,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/document-masters/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Masters of one kind (page envelope)
+         * @description kind: salesmen, transporters, terms-and-conditions, narrations or payment-modes. q finds names (and codes) containing it, those starting with it first; active = true / false filters.
+         */
+        get: operations["listDocumentMasters"];
+        put?: never;
+        /**
+         * Add a master
+         * @description Fields the kind doesn't carry are ignored: code (salesmen, payment-modes), mobile (salesmen, transporters), email and commissionPercent (salesmen), gstin (transporters), body (terms-and-conditions). The name must be free ignoring case and extra spaces.
+         */
+        post: operations["createDocumentMaster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-masters/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a master (whole set of values)
+         * @description If-Match: its version. Saving without changes keeps the version. Never deleted: make it inactive.
+         */
+        put: operations["updateDocumentMaster"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drug-schedules": {
         parameters: {
             query?: never;
@@ -1013,6 +1202,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feature-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My business's feature flags and release channel */
+        get: operations["myFeatureFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Firms (page envelope)
+         * @description The main firm first, then in the order they were added.
+         */
+        get: operations["listFirms"];
+        put?: never;
+        /**
+         * Add a firm
+         * @description GSTIN check character, state = GSTIN state, PAN = GSTIN characters 3-12, GSTIN unique in the business. The firm starts its own books (financial year and books start date).
+         */
+        post: operations["createFirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the firm form
+         * @description Registration types (and whether each needs a GSTIN), states, editions and the month the financial year starts.
+         */
+        get: operations["firmOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a firm (whole set of values)
+         * @description If-Match: its version. The registration (type, GSTIN, PAN, state) of the main firm or of a firm that has a GSTIN can't change; a state can't change while the firm has branches. Saving without changes keeps the version.
+         */
+        put: operations["updateFirm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/firms/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a firm on or off
+         * @description If-Match: its version. Never deleted. The main firm and a firm that has branches can't be switched off.
+         */
+        put: operations["setActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/free-qty-schemes": {
         parameters: {
             query?: never;
@@ -1024,13 +1314,13 @@ export interface paths {
          * Free-quantity schemes (page envelope)
          * @description By medicine name, newest start first. q searches medicine name and code (2+ characters); use = SALE lists sale and both-ways schemes, PURCHASE purchase and both-ways, BOTH only both-ways; state = CURRENT, UPCOMING, ENDED or OFF (today is the Asia/Kolkata day). RULES (the builder's, Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals; free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two active schemes of one medicine may overlap in use and dates. Quantities are decimal text.
          */
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         /**
          * Add a free-quantity scheme
          * @description The medicine must be active. RULES (the builder's, Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals; free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two active schemes of one medicine may overlap in use and dates. Quantities are decimal text.
          */
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1069,13 +1359,13 @@ export interface paths {
          * Goods received notes (page envelope)
          * @description Notes of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number, supplier challan / bill number or supplier name, 2+ characters), from / to (receipt date, inclusive). Needs purchase.grn.view.
          */
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         /**
          * Record a goods received note (as a draft)
          * @description Needs purchase.grn.manage. Takes the next number of the branch's Goods received note series for the financial year of today, in the same transaction. The receipt date is today. branchId may be left out when the person works at one branch only. Per line: batchNo (1 to 30 characters), expiryDate (after mfgDate when given), mrp (above 0), receivedQty (0 or more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something must have arrived (received + free + damaged above 0), damaged is at most received, and a line is short or excess, not both. Nothing is added to stock. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same note (200) instead of a second one.
          */
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1093,7 +1383,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_2"];
+        get: operations["options_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1113,7 +1403,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_2"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1135,7 +1425,7 @@ export interface paths {
          * Cancel a goods received note
          * @description DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match = the version. The note stays on record and can't be changed again. Needs purchase.grn.manage.
          */
-        post: operations["cancel_2"];
+        post: operations["cancel_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1678,6 +1968,27 @@ export interface paths {
          */
         get: operations["listItems"];
         put?: never;
+        /**
+         * Add a medicine
+         * @description One transaction: the medicine with its identity, control and tax fields, its barcodes (typed or scanned codes, plus an own-label EAN-13 when generateBarcode is true) and the audit entry. Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping wins; only a non-pharma medicine without one may carry its own taxRateId. Needs catalog.item.manage.
+         */
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/add-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists for the Add medicine form: manufacturers, dosage forms, schedules, departments, natures, categories, therapeutic classes, storage conditions, units and the GST rates in force */
+        get: operations["addOptions"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1734,6 +2045,26 @@ export interface paths {
         };
         /** Lists for the medicine form: every active manufacturer, dosage forms in use, schedules */
         get: operations["itemFormOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/hsn-tax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The GST an HSN code carries today
+         * @description From the business's HSN mapping (GST configuration). mapped = false when the HSN has no mapping today: a non-pharma medicine may then carry its own rate.
+         */
+        get: operations["hsnTax"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1803,6 +2134,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A medicine's barcodes */
+        get: operations["getItemBarcodes"];
+        put?: never;
+        /**
+         * Add a barcode to a medicine
+         * @description The kind is read from the code: 8, 12, 13 or 14 digits must have a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); a 13-digit code starting with 2 is the pharmacy's own; any other 3 to 48 letters, digits or . _ / - is a supplier's own. Unique in the business ignoring case.
+         */
+        post: operations["addItemBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/barcodes/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an own-label barcode for a medicine
+         * @description An EAN-13 starting with 2 (GS1's in-store range) from the business's own counter.
+         */
+        post: operations["generateItemBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/barcodes/{barcodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a barcode from a medicine */
+        delete: operations["removeItemBarcode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/discontinuation": {
         parameters: {
             query?: never;
@@ -1843,6 +2232,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A medicine's product profile: department, units, shelf life, the GST in force and its barcodes */
+        get: operations["getItemProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/resume": {
         parameters: {
             query?: never;
@@ -1857,6 +2263,26 @@ export interface paths {
          * @description If-Match: the medicine's version. Clears the date, reason and replacement. A medicine that is not discontinued is returned as it is. Audited.
          */
         post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/substitutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Substitute medicines: the same salts and strengths in the same dosage form
+         * @description Other active medicines of the business whose composition (salts and strengths, in any order) and dosage form match. unavailableReason says why there is no lookup (NO_COMPOSITION, NO_DOSAGE_FORM). At most 100, by name. Read only.
+         */
+        get: operations["getItemSubstitutes"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1900,6 +2326,43 @@ export interface paths {
          * @description If-Match: its version. Blank text clears a field. Saving without changes keeps the version. Never deleted: make it inactive.
          */
         put: operations["updateManufacturer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/medicine-reference/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One medicine from the reference, by its reference id (DDID…) */
+        get: operations["product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/medicine-reference/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the medicine reference by brand, salt or pack
+         * @description Needs 2 to 80 characters. Never cached. The notes say when the provider guessed (fuzzy spelling, a unit it ignored). If the provider is down the form is filled by hand.
+         */
+        get: operations["search"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2229,7 +2692,7 @@ export interface paths {
             cookie?: never;
         };
         /** Option lists, setting definitions and states for all onboarding screens */
-        get: operations["options_1"];
+        get: operations["options_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2332,6 +2795,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/party-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Option lists of the supplier and customer forms
+         * @description Needs one of party.supplier.create / .view, party.customer.create / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED) and inputCredit (null = not confirmed).
+         */
+        get: operations["options_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/auth/login": {
         parameters: {
             query?: never;
@@ -2407,6 +2890,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/releases/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent changes
+         * @description The last 50 changes made on this page, newest first.
+         */
+        get: operations["listChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/desktop-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Desktop releases, newest first */
+        get: operations["listReleases"];
+        put?: never;
+        /**
+         * List a desktop release
+         * @description Starts as DRAFT (nobody gets it yet).
+         */
+        post: operations["createRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/desktop-releases/{id}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a release to its next rollout stage
+         * @description If-Match: the release's version.
+         */
+        post: operations["advanceRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/desktop-releases/{id}/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Halt a rolling-out release
+         * @description If-Match: the release's version.
+         */
+        post: operations["haltRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/desktop-releases/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a halted release
+         * @description If-Match: the release's version.
+         */
+        post: operations["resumeRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feature flags
+         * @description Each flag with how many businesses have an override.
+         */
+        get: operations["listFlags"];
+        put?: never;
+        /** Create a feature flag */
+        post: operations["createFlag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/flags/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a feature flag
+         * @description If-Match: the flag's version.
+         */
+        put: operations["updateFlag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/flags/{code}/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Businesses with their own setting for a flag */
+        get: operations["listOverrides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/flags/{code}/tenants/{tenantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a flag on or off for one business */
+        put: operations["setOverride"];
+        post?: never;
+        /** Remove a business's own setting for a flag */
+        delete: operations["clearOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Channels and rollout stages */
+        get: operations["releaseOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find businesses by name or code
+         * @description At most 20, newest first, with their channel.
+         */
+        get: operations["findTenants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/releases/tenants/{tenantId}/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a business to a release channel */
+        put: operations["setChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-invoices": {
         parameters: {
             query?: never;
@@ -2418,7 +3132,7 @@ export interface paths {
          * Purchase invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Drafts and reversed invoices are included (see status). Filters (all optional): status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our document number, the supplier's invoice number or the supplier's name, 2+ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST + IGST + cess. Needs purchase.invoice.view.
          */
-        get: operations["list_4"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2438,13 +3152,13 @@ export interface paths {
          * Purchase orders (page envelope)
          * @description Orders of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order number or supplier name, 2+ characters), from / to (order date, inclusive). Needs purchase.order.view.
          */
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         /**
          * Create a purchase order (as a draft)
          * @description Needs purchase.order.manage. Takes the next number of the branch's Purchase order series for the financial year of today, in the same transaction. The order date is today. branchId may be left out when the person works at one branch only. Quantity: above 0, below 100000, up to 3 decimals. Rate (expected rate before GST): 0 or more, below 1000000, up to 4 decimals; the screen defaults it from GET /api/v1/suppliers/{id}/prices (agreedRate) but the server stores what is sent. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same order (200) instead of a second one.
          */
-        post: operations["create"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2462,7 +3176,7 @@ export interface paths {
          * What the new-order screen needs
          * @description The branches the signed-in person may order for, the limits (maximum lines, notes and reason length) and the statuses. Needs purchase.order.manage.
          */
-        get: operations["options"];
+        get: operations["options_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2482,7 +3196,7 @@ export interface paths {
          * One purchase order with its lines
          * @description ETag = the version; send it back in If-Match to issue or cancel. Needs purchase.order.view.
          */
-        get: operations["get_1"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2504,7 +3218,7 @@ export interface paths {
          * Cancel an order
          * @description DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters). If-Match = the version. The order stays on record and can't be changed again. Needs purchase.order.manage.
          */
-        post: operations["cancel_1"];
+        post: operations["cancel_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2525,6 +3239,66 @@ export interface paths {
          * @description DRAFT to ISSUED (the order is ready to send to the supplier). If-Match = the version. Needs purchase.order.manage. Sending it by email / WhatsApp is not built.
          */
         post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Purchase returns (page envelope)
+         * @description Returns of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason (a code from /options), q (return number or supplier name, 2+ characters), from / to (return date, inclusive). Needs returns.purchase.view.
+         */
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-returns/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the history screen needs
+         * @description The return reasons and the statuses, for the filters. Needs returns.purchase.view.
+         */
+        get: operations["options_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One purchase return with its lines
+         * @description ETag = the version. Needs returns.purchase.view.
+         */
+        get: operations["get_2"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2911,7 +3685,7 @@ export interface paths {
          * Cancel your own pending adjustment (stock does not change)
          * @description Needs inventory.adjustment.create and only the person who wrote it may cancel. If-Match: its version.
          */
-        post: operations["cancel"];
+        post: operations["cancel_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2931,7 +3705,7 @@ export interface paths {
          * Reject a pending adjustment (stock does not change)
          * @description Needs inventory.adjustment.approve and must be a DIFFERENT person from the one who wrote it. If-Match: its version. decisionNote (3-200 characters) is required.
          */
-        post: operations["reject"];
+        post: operations["reject_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2989,7 +3763,7 @@ export interface paths {
          * Branches for the stock filters
          * @description The tenant's branches by name (id, code, name), for the branch filter of the stock screens.
          */
-        get: operations["listBranches"];
+        get: operations["listBranches_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3247,6 +4021,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supplier-claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Supplier claims (page envelope)
+         * @description Claims of every branch of the tenant, newest first. Filters (all optional): status, claimType, supplierId, branchId, q (claim number, credit note number or supplier name, 2+ characters), from / to (claim date, inclusive). Needs returns.claim.view.
+         */
+        get: operations["list"];
+        put?: never;
+        /**
+         * Raise a supplier claim (status OPEN)
+         * @description Needs returns.claim.manage. Takes the next number of the branch's Supplier claim series for the financial year of today, in the same transaction. The claim date is today. branchId may be left out when the person works at one branch only. claimType is one of the types from /options. Per line: batchNo (1 to 30 characters), expiryDate, qty (above 0) and rate (above 0, per unit). The line amount is qty x rate and the total is their sum. Nothing leaves stock. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same claim (200) instead of a second one.
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-claims/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the raise-a-claim screen needs
+         * @description The branches the signed-in person may raise a claim from, the claim types, the limits and the statuses. Needs returns.claim.manage.
+         */
+        get: operations["options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-claims/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One supplier claim with its batches
+         * @description ETag = the version; send it back in If-Match to change the claim. Each line says whether its expiry date was already past on the claim date (expired). Needs returns.claim.view.
+         */
+        get: operations["get_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-claims/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a claim that was not sent
+         * @description OPEN to CANCELLED with a reason (1 to 200 characters). If-Match = the version. The claim stays on record and can't be changed again. Needs returns.claim.manage.
+         */
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-claims/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the supplier refused the claim
+         * @description SUBMITTED to REJECTED with a reason (1 to 200 characters). If-Match = the version. Needs returns.claim.manage.
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-claims/{id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the supplier's credit note
+         * @description SUBMITTED to SETTLED. creditNoteNo (1 to 40 characters), creditNoteDate (not after today, not before the claim date) and creditAmount (above 0; may differ from the amount claimed). If-Match = the version. Needs returns.claim.manage.
+         */
+        post: operations["settle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/supplier-claims/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a claim as sent to the supplier
+         * @description OPEN to SUBMITTED. If-Match = the version. Needs returns.claim.manage.
+         */
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/suppliers": {
         parameters: {
             query?: never;
@@ -3260,7 +4178,11 @@ export interface paths {
          */
         get: operations["listSuppliers"];
         put?: never;
-        post?: never;
+        /**
+         * Add a supplier
+         * @description Creates the party with its contacts, addresses and licences in one transaction. kind is an option of vendor_type; registrationType decides whether a GSTIN is required, allowed or not (see /api/v1/party-options). An empty code takes the next automatic one. Exactly one PRIMARY contact (with a mobile) and one BILLING address (its state equals the GSTIN state). RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN per type, one code per pharmacy; licences are stored as given, an expired one is not refused; no scan upload.
+         */
+        post: operations["addSupplier"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3613,6 +4535,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/unit-conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversions and the chains they make
+         * @description Each conversion (larger unit, smaller unit, factor) and each chain from its largest unit down, with the factor of every step and in total.
+         */
+        get: operations["listUnitConversions"];
+        put?: never;
+        /**
+         * Add a conversion
+         * @description 1 larger unit = factor smaller units. A unit converts into one smaller unit only; chains are built by following conversions.
+         */
+        post: operations["createUnitConversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/unit-conversions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a conversion's factor
+         * @description If-Match: its version. The units cannot be changed: remove it and add another. Saving the same factor keeps the version.
+         */
+        put: operations["updateUnitConversion"];
+        post?: never;
+        /**
+         * Remove a conversion
+         * @description For a conversion added by mistake. Nothing uses conversions yet; once medicines and stock do, a conversion in use cannot be removed.
+         */
+        delete: operations["deleteUnitConversion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/units": {
         parameters: {
             query?: never;
@@ -3705,6 +4675,20 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        AddOptions: {
+            categories?: components["schemas"]["CategoryOption"][];
+            departments?: components["schemas"]["Option"][];
+            dosageForms?: string[];
+            manufacturers?: components["schemas"]["ManufacturerOption"][];
+            /** Format: int32 */
+            maxBarcodes?: number;
+            natures?: components["schemas"]["Option"][];
+            schedules?: components["schemas"]["ScheduleOption"][];
+            storageConditions?: components["schemas"]["NamedOption"][];
+            taxRates?: components["schemas"]["TaxRateOption"][];
+            therapeuticClasses?: components["schemas"]["CategoryOption"][];
+            units?: components["schemas"]["UnitOption"][];
         };
         Address: {
             city?: string;
@@ -3831,6 +4815,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             ip?: string;
+            module?: string;
+            moduleLabel?: string;
             summary?: string;
             /** Format: uuid */
             userId?: string;
@@ -3850,12 +4836,41 @@ export interface components {
         AuditOptions: {
             actions?: components["schemas"]["AuditChoice"][];
             entityTypes?: components["schemas"]["AuditChoice"][];
+            modules?: components["schemas"]["AuditChoice"][];
             people?: components["schemas"]["AuditPerson"][];
         };
         AuditPerson: {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BarcodePage: {
+            items?: components["schemas"]["BarcodeView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BarcodeRequest: {
+            code: string;
+        };
+        BarcodeView: {
+            code?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            itemActive?: boolean;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            kind?: string;
+            kindLabel?: string;
         };
         BatchStockLine: {
             batchNo?: string;
@@ -3917,12 +4932,45 @@ export interface components {
             /** Format: date */
             financialYearStart: string;
         };
+        BranchLicence: {
+            /** @enum {string} */
+            kind?: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            kindLabel?: string;
+            number?: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        BranchLicenceRequest: {
+            /** @enum {string} */
+            kind: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            number: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        BranchLicencesRequest: {
+            licences: components["schemas"]["BranchLicenceRequest"][];
+        };
         BranchOption: {
             code?: string;
             headOffice?: boolean;
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BranchOptions: {
+            firms?: components["schemas"]["FirmChoice"][];
+            licenceKinds?: components["schemas"]["LicenceKindChoice"][];
+        };
+        BranchPage: {
+            items?: components["schemas"]["BranchSettingsView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         BranchRequest: {
             addressLine1: string;
@@ -3933,6 +4981,43 @@ export interface components {
             name: string;
             pin: string;
             stateCode: string;
+        };
+        BranchSettingsRequest: {
+            addressLine1: string;
+            addressLine2?: string;
+            city: string;
+            code: string;
+            district?: string;
+            /** Format: email */
+            email?: string;
+            name: string;
+            phone?: string;
+            pin: string;
+        };
+        BranchSettingsView: {
+            addressLine1?: string;
+            addressLine2?: string;
+            city?: string;
+            code?: string;
+            /** Format: uuid */
+            companyId?: string;
+            district?: string;
+            email?: string;
+            firmGstin?: string;
+            firmName?: string;
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            licences?: components["schemas"]["BranchLicence"][];
+            name?: string;
+            phone?: string;
+            pin?: string;
+            stateCode?: string;
+            stateName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
         };
         BranchView: {
             details?: components["schemas"]["Details"];
@@ -4093,9 +5178,22 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        CategoryOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            parentId?: string;
+        };
         CategoryUpdateRequest: {
             active: boolean;
             name: string;
+        };
+        ChangeList: {
+            items?: components["schemas"]["PlatformChange"][];
+        };
+        ChannelRequest: {
+            channel: string;
         };
         Check: {
             code?: string;
@@ -4180,6 +5278,12 @@ export interface components {
                 [key: string]: string;
             };
         };
+        ConversionUnit: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         CounterPage: {
             items?: components["schemas"]["CounterView"][];
             /** Format: int32 */
@@ -4223,6 +5327,18 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        CreateFlagRequest: {
+            code: string;
+            description?: string;
+            earlyAccessEnabled: boolean;
+            enabled: boolean;
+            name: string;
+        };
+        CreateReleaseRequest: {
+            appVersion: string;
+            channel: string;
+            notes?: string;
+        };
         CreateRequest: {
             changes: {
                 [key: string]: string;
@@ -4231,6 +5347,10 @@ export interface components {
             /** Format: int32 */
             expectedCount: number;
             filter?: components["schemas"]["FilterRequest"];
+        };
+        Created: {
+            item?: components["schemas"]["ItemDetail"];
+            profile?: components["schemas"]["ItemProfile"];
         };
         CustomerDetail: {
             active?: boolean;
@@ -4245,6 +5365,7 @@ export interface components {
             name?: string;
             phone?: string;
             printName?: string;
+            profile?: components["schemas"]["PartyProfileView"];
             stateCode?: string;
             stateName?: string;
             type?: string;
@@ -4277,6 +5398,23 @@ export interface components {
             printName?: string;
             stateCode?: string;
             type?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DesktopRelease: {
+            appVersion?: string;
+            channel?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            haltReason?: string;
+            /** Format: uuid */
+            id?: string;
+            notes?: string;
+            /** Format: int32 */
+            rolloutPercent?: number;
+            status?: string;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int64 */
@@ -4389,6 +5527,44 @@ export interface components {
         DiscountLimitRequest: {
             maxDiscountPct?: number;
         };
+        DocumentMaster: {
+            active?: boolean;
+            body?: string;
+            code?: string;
+            commissionPercent?: string;
+            email?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            mobile?: string;
+            name?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DocumentMasterPage: {
+            items?: components["schemas"]["DocumentMaster"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        DocumentMasterUpdateRequest: {
+            active: boolean;
+            body?: string;
+            code?: string;
+            commissionPercent?: string;
+            /** Format: email */
+            email?: string;
+            gstin?: string;
+            mobile?: string;
+            name: string;
+        };
         DriftLine: {
             balanceQty?: string;
             /** Format: uuid */
@@ -4423,6 +5599,10 @@ export interface components {
             items?: components["schemas"]["DrugSchedule"][];
             /** Format: int64 */
             unclassifiedItemCount?: number;
+        };
+        EditionChoice: {
+            code?: string;
+            label?: string;
         };
         ExpiryAction: {
             available?: boolean;
@@ -4480,6 +5660,95 @@ export interface components {
             schedule?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "INACTIVE" | "ALL";
+        };
+        FirmActiveRequest: {
+            active: boolean;
+        };
+        FirmChoice: {
+            active?: boolean;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            stateCode?: string;
+            stateName?: string;
+        };
+        FirmOptions: {
+            editions?: components["schemas"]["EditionChoice"][];
+            /** Format: int32 */
+            financialYearStartMonth?: number;
+            registrationTypes?: components["schemas"]["RegistrationChoice"][];
+            states?: components["schemas"]["StateChoice"][];
+        };
+        FirmPage: {
+            items?: components["schemas"]["FirmView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        FirmRequest: {
+            addressLine1: string;
+            addressLine2?: string;
+            city: string;
+            district?: string;
+            edition: string;
+            /** Format: email */
+            email?: string;
+            gstin?: string;
+            legalName: string;
+            pan: string;
+            phone?: string;
+            pin: string;
+            registrationType: string;
+            stateCode: string;
+            tradeName?: string;
+        };
+        FirmView: {
+            active?: boolean;
+            addressLine1?: string;
+            addressLine2?: string;
+            /** Format: date */
+            booksStartDate?: string;
+            /** Format: int64 */
+            branchCount?: number;
+            city?: string;
+            district?: string;
+            edition?: string;
+            editionLabel?: string;
+            email?: string;
+            financialYear?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            legalName?: string;
+            pan?: string;
+            phone?: string;
+            pin?: string;
+            primary?: boolean;
+            registrationLocked?: boolean;
+            registrationType?: string;
+            registrationTypeLabel?: string;
+            stateCode?: string;
+            stateName?: string;
+            tradeName?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        FlagList: {
+            items?: components["schemas"]["PlatformFlag"][];
+        };
+        FlagRequest: {
+            description?: string;
+            earlyAccessEnabled: boolean;
+            enabled: boolean;
+            name: string;
         };
         ForgotPasswordRequest: {
             /** Format: email */
@@ -4701,6 +5970,14 @@ export interface components {
             id?: string;
             name?: string;
         };
+        Gst: {
+            cess?: string;
+            rate?: string;
+            source?: string;
+            taxInclusive?: boolean;
+            /** Format: uuid */
+            taxRateId?: string;
+        };
         GstRegistration: {
             gstin?: string;
             /** Format: uuid */
@@ -4737,6 +6014,9 @@ export interface components {
             status?: string;
             tradeName?: string;
         };
+        HaltRequest: {
+            reason: string;
+        };
         HsnRate: {
             cess?: string;
             hsn?: string;
@@ -4768,6 +6048,16 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        HsnTax: {
+            cess?: string;
+            hsn?: string;
+            mapped?: boolean;
+            rate?: string;
+            /** Format: uuid */
+            taxRateId?: string;
+            /** Format: date */
+            validFrom?: string;
         };
         IfscInfo: {
             address?: string;
@@ -4946,6 +6236,56 @@ export interface components {
             message?: string;
             severity?: string;
         };
+        ItemBarcodes: {
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            items?: components["schemas"]["BarcodeView"][];
+            /** Format: int32 */
+            max?: number;
+        };
+        ItemCreateRequest: {
+            active?: boolean;
+            barcodeEnabled?: boolean;
+            barcodes?: string[];
+            batchEnabled?: boolean;
+            brand?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            code?: string;
+            composition?: string;
+            department?: string;
+            dosageForm?: string;
+            generateBarcode?: boolean;
+            genericName?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            looseUnitId?: string;
+            manufacturerName?: string;
+            name: string;
+            nature?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            packType?: string;
+            /** Format: uuid */
+            packUnitId?: string;
+            printName?: string;
+            referenceId?: string;
+            remarks?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            /** Format: int32 */
+            shelfLifeMonths?: number;
+            /** Format: uuid */
+            storageConditionId?: string;
+            taxInclusive?: boolean;
+            /** Format: uuid */
+            taxRateId?: string;
+            /** Format: uuid */
+            therapeuticClassId?: string;
+            /** Format: int32 */
+            warrantyMonths?: number;
+        };
         ItemDetail: {
             active?: boolean;
             brand?: string;
@@ -5031,6 +6371,37 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ItemProfile: {
+            barcodeEnabled?: boolean;
+            barcodes?: components["schemas"]["BarcodeView"][];
+            batchEnabled?: boolean;
+            category?: components["schemas"]["Named"];
+            department?: string;
+            departmentLabel?: string;
+            gst?: components["schemas"]["Gst"];
+            hsnCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            looseUnit?: components["schemas"]["UnitRef"];
+            /** Format: int32 */
+            maxBarcodes?: number;
+            nature?: string;
+            natureLabel?: string;
+            packUnit?: components["schemas"]["UnitRef"];
+            remarks?: string;
+            /** Format: int32 */
+            shelfLifeMonths?: number;
+            storageCondition?: components["schemas"]["Named"];
+            therapeuticClass?: components["schemas"]["Named"];
+            /** Format: int32 */
+            warrantyMonths?: number;
+        };
+        ItemSubstitutes: {
+            item?: components["schemas"]["SubstituteSource"];
+            items?: components["schemas"]["Substitute"][];
+            truncated?: boolean;
+            unavailableReason?: string;
+        };
         ItemSummary: {
             active?: boolean;
             brand?: string;
@@ -5078,10 +6449,20 @@ export interface components {
             id?: string;
             name?: string;
         };
+        KindOption: {
+            code?: string;
+            label?: string;
+        };
         LicenceEntry: {
             number?: string;
             /** Format: date */
             validTo?: string;
+        };
+        LicenceKindChoice: {
+            expiryRequired?: boolean;
+            /** @enum {string} */
+            kind?: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            label?: string;
         };
         LicenceRequest: {
             number: string;
@@ -5317,10 +6698,25 @@ export interface components {
             netQty?: string;
             outQty?: string;
         };
+        Named: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        NamedOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         NewAdjustmentRequest: {
             lines: components["schemas"]["NewStockAdjustmentLine"][];
             note: string;
             reasonCode: string;
+        };
+        NewBranchRequest: {
+            branch: components["schemas"]["BranchSettingsRequest"];
+            /** Format: uuid */
+            companyId: string;
         };
         NewBrandRequest: {
             /** Format: uuid */
@@ -5337,6 +6733,23 @@ export interface components {
         };
         NewCompositionRequest: {
             lines: components["schemas"]["CompositionLineRequest"][];
+        };
+        NewDocumentMasterRequest: {
+            body?: string;
+            code?: string;
+            commissionPercent?: string;
+            /** Format: email */
+            email?: string;
+            gstin?: string;
+            mobile?: string;
+            name: string;
+        };
+        NewFirmRequest: {
+            /** Format: date */
+            booksStartDate: string;
+            /** Format: date */
+            financialYearStart: string;
+            firm: components["schemas"]["FirmRequest"];
         };
         NewHsnRateRequest: {
             hsn: string;
@@ -5386,6 +6799,13 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo?: string;
+        };
+        NewUnitConversionRequest: {
+            factor: string;
+            /** Format: uuid */
+            fromUnitId: string;
+            /** Format: uuid */
+            toUnitId: string;
         };
         NewUnitRequest: {
             allowsDecimal: boolean;
@@ -5569,9 +6989,79 @@ export interface components {
             id?: string;
             name?: string;
         };
+        OverrideList: {
+            items?: components["schemas"]["PlatformFlagOverride"][];
+        };
+        OverrideRequest: {
+            enabled: boolean;
+        };
         PaperSizeOption: {
             code?: string;
             label?: string;
+        };
+        PartyAddressInput: {
+            city: string;
+            district?: string;
+            line1: string;
+            line2?: string;
+            name?: string;
+            pincode: string;
+            stateCode: string;
+            type: string;
+        };
+        PartyAddressView: {
+            city?: string;
+            district?: string;
+            /** Format: uuid */
+            id?: string;
+            line1?: string;
+            line2?: string;
+            name?: string;
+            pincode?: string;
+            stateCode?: string;
+            type?: string;
+        };
+        PartyContactInput: {
+            designation?: string;
+            email?: string;
+            mobile?: string;
+            officeNo?: string;
+            person: string;
+            type: string;
+        };
+        PartyContactView: {
+            designation?: string;
+            email?: string;
+            /** Format: uuid */
+            id?: string;
+            mobile?: string;
+            officeNo?: string;
+            person?: string;
+            type?: string;
+        };
+        PartyCreateRequest: {
+            addresses: components["schemas"]["PartyAddressInput"][];
+            code?: string;
+            contacts: components["schemas"]["PartyContactInput"][];
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            gstin?: string;
+            kind: string;
+            licences?: components["schemas"]["PartyLicenceInput"][];
+            name: string;
+            printName?: string;
+            rateMode?: string;
+            registrationType: string;
+        };
+        PartyCreated: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            type?: string;
+            /** Format: int64 */
+            version?: number;
         };
         PartyIssue: {
             code?: string;
@@ -5583,6 +7073,46 @@ export interface components {
             name?: string;
             partyType?: string;
             stateCode?: string;
+        };
+        PartyLicenceInput: {
+            form?: string;
+            kind: string;
+            number: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo: string;
+        };
+        PartyLicenceView: {
+            form?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            number?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        PartyOptions: {
+            addressTypes?: components["schemas"]["LookupItem"][];
+            contactTypes?: components["schemas"]["LookupItem"][];
+            customerTypes?: components["schemas"]["LookupItem"][];
+            drugLicenceForms?: components["schemas"]["LookupItem"][];
+            licenceKinds?: components["schemas"]["LookupItem"][];
+            rateModes?: components["schemas"]["LookupItem"][];
+            registrationTypes?: components["schemas"]["RegistrationOption"][];
+            states?: components["schemas"]["StateOption"][];
+            supplierTypes?: components["schemas"]["LookupItem"][];
+        };
+        PartyProfileView: {
+            addresses?: components["schemas"]["PartyAddressView"][];
+            contacts?: components["schemas"]["PartyContactView"][];
+            creditLimit?: string;
+            kind?: string;
+            licences?: components["schemas"]["PartyLicenceView"][];
+            rateMode?: string;
+            registrationType?: string;
         };
         PermissionCatalogue: {
             modules?: components["schemas"]["PermissionModule"][];
@@ -5636,10 +7166,50 @@ export interface components {
             pincode?: string;
             stateCode?: string;
         };
+        PlatformChange: {
+            action?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: uuid */
+            id?: string;
+            staffName?: string;
+            subject?: string;
+            summary?: string;
+        };
+        PlatformChoice: {
+            code?: string;
+            label?: string;
+        };
+        PlatformFlag: {
+            code?: string;
+            description?: string;
+            earlyAccessEnabled?: boolean;
+            enabled?: boolean;
+            name?: string;
+            /** Format: int64 */
+            overrides?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PlatformFlagOverride: {
+            enabled?: boolean;
+            /** Format: date-time */
+            setAt?: string;
+            tenantCode?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            tenantName?: string;
+        };
         PlatformLoginRequest: {
             /** Format: email */
             email: string;
             password: string;
+        };
+        PlatformReleaseOptions: {
+            channels?: components["schemas"]["PlatformChoice"][];
+            stages?: number[];
         };
         PlatformSession: {
             accessToken?: string;
@@ -5656,6 +7226,13 @@ export interface components {
             /** Format: uuid */
             id?: string;
             permissions?: string[];
+        };
+        PlatformTenant: {
+            channel?: string;
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         PracticeSessionView: {
             /** Format: date-time */
@@ -6091,6 +7668,10 @@ export interface components {
             live?: boolean;
             ready?: boolean;
         };
+        ReasonOption: {
+            code?: string;
+            label?: string;
+        };
         ReasonPage: {
             items?: components["schemas"]["ReasonView"][];
             /** Format: int32 */
@@ -6200,6 +7781,15 @@ export interface components {
         ReferenceDatasetList: {
             items?: components["schemas"]["ReferenceDataset"][];
         };
+        ReferenceHit: {
+            composition?: string;
+            dosageForm?: string;
+            manufacturer?: string;
+            mrp?: number;
+            name?: string;
+            packaging?: string;
+            productId?: string;
+        };
         ReferenceLoad: {
             datasetCode?: string;
             /** Format: int64 */
@@ -6232,13 +7822,58 @@ export interface components {
         ReferenceLoadList: {
             items?: components["schemas"]["ReferenceLoad"][];
         };
+        ReferenceNotes: {
+            fuzzy?: boolean;
+            ignored?: string[];
+            searchedAs?: string;
+            unitIgnored?: boolean;
+        };
         ReferenceProblem: {
             /** Format: int32 */
             line?: number;
             reason?: string;
         };
+        ReferenceProduct: {
+            composition?: string;
+            dosageForm?: string;
+            /** Format: date-time */
+            fetchedAt?: string;
+            manufacturer?: string;
+            mrp?: number;
+            name?: string;
+            packQuantity?: number;
+            packType?: string;
+            packaging?: string;
+            primaryUse?: string[];
+            productId?: string;
+            source?: string;
+            status?: string;
+            therapeuticClass?: string;
+        };
+        ReferenceSearch: {
+            hits?: components["schemas"]["ReferenceHit"][];
+            notes?: components["schemas"]["ReferenceNotes"];
+            query?: string;
+            source?: string;
+            /** Format: int32 */
+            total?: number;
+        };
+        RegistrationChoice: {
+            code?: string;
+            gstinRequired?: boolean;
+            label?: string;
+        };
+        RegistrationOption: {
+            code?: string;
+            gstinRule?: string;
+            inputCredit?: boolean;
+            label?: string;
+        };
         RejectRequest: {
             reason?: string;
+        };
+        ReleaseList: {
+            items?: components["schemas"]["DesktopRelease"][];
         };
         RenameRoleRequest: {
             description?: string;
@@ -6289,6 +7924,12 @@ export interface components {
             password: string;
             token: string;
         };
+        ResolvedFlags: {
+            channel?: string;
+            flags?: {
+                [key: string]: boolean;
+            };
+        };
         RetailDashboard: {
             tiles?: components["schemas"]["RetailTile"][];
         };
@@ -6297,6 +7938,111 @@ export interface components {
             reason?: string;
             status?: string;
             value?: string;
+        };
+        ReturnDetail: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cessTotal?: string;
+            cgstTotal?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            fyId?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            igstTotal?: string;
+            invoice?: components["schemas"]["ReturnInvoice"];
+            lines?: components["schemas"]["ReturnLine"][];
+            notes?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            reason?: string;
+            reasonLabel?: string;
+            roundOff?: string;
+            sgstTotal?: string;
+            status?: string;
+            supplier?: components["schemas"]["ReturnSupplier"];
+            taxableTotal?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ReturnInvoice: {
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            supplierInvoiceNo?: string;
+        };
+        ReturnLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            cgst?: string;
+            /** Format: date */
+            expiryDate?: string;
+            gstRate?: string;
+            igst?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            lineTotal?: string;
+            qty?: string;
+            rate?: string;
+            sgst?: string;
+            taxable?: string;
+        };
+        ReturnOptions: {
+            reasons?: components["schemas"]["ReasonOption"][];
+            statuses?: string[];
+        };
+        ReturnPage: {
+            items?: components["schemas"]["ReturnSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        ReturnSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            invoiceDocNo?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            reason?: string;
+            reasonLabel?: string;
+            status?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ReturnSupplier: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         RoleColumn: {
             code?: string;
@@ -6511,7 +8257,15 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        StateChoice: {
+            code?: string;
+            name?: string;
+        };
         StateInfo: {
+            code?: string;
+            name?: string;
+        };
+        StateOption: {
             code?: string;
             name?: string;
         };
@@ -6656,6 +8410,27 @@ export interface components {
             code?: string;
             label?: string;
         };
+        Substitute: {
+            brand?: string;
+            code?: string;
+            discontinued?: boolean;
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+            scheduleDiffers?: boolean;
+            scheduleLabel?: string;
+        };
+        SubstituteSource: {
+            composition?: string;
+            dosageForm?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         Summary: {
             /** Format: int64 */
             checked?: number;
@@ -6665,6 +8440,164 @@ export interface components {
             warningsOnly?: number;
             /** Format: int64 */
             withErrors?: number;
+        };
+        SupplierClaimBranch: {
+            code?: string;
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SupplierClaimCreateRequest: {
+            /**
+             * Format: uuid
+             * @description Leave out when you work at one branch only
+             */
+            branchId?: string;
+            /** @description A code from the claim types in /options, e.g. EXPIRY */
+            claimType: string;
+            lines: components["schemas"]["SupplierClaimLineRequest"][];
+            notes?: string;
+            /** Format: uuid */
+            supplierId: string;
+        };
+        SupplierClaimDetail: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            claimType?: string;
+            claimTypeLabel?: string;
+            claimedTotal?: string;
+            closeReason?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            creditAmount?: string;
+            /** Format: date */
+            creditNoteDate?: string;
+            creditNoteNo?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            fyId?: string;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["SupplierClaimLine"][];
+            notes?: string;
+            /** Format: date-time */
+            settledAt?: string;
+            status?: string;
+            /** Format: date-time */
+            submittedAt?: string;
+            supplier?: components["schemas"]["SupplierClaimSupplier"];
+            /** Format: int64 */
+            version?: number;
+        };
+        SupplierClaimLine: {
+            amount?: string;
+            batchNo?: string;
+            expired?: boolean;
+            /** Format: date */
+            expiryDate?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            notes?: string;
+            qty?: string;
+            rate?: string;
+        };
+        SupplierClaimLineRequest: {
+            batchNo: string;
+            /**
+             * Format: date
+             * @description Any date; an expiry claim is usually for a date already past
+             */
+            expiryDate: string;
+            /** Format: uuid */
+            itemId: string;
+            notes?: string;
+            /** @description Above 0, decimal text, e.g. "10" or "2.5" */
+            qty: string;
+            /** @description Rate claimed per unit, above 0, decimal text, e.g. "98.5" */
+            rate: string;
+        };
+        SupplierClaimOptions: {
+            /** Format: int32 */
+            batchNoMaxLength?: number;
+            branches?: components["schemas"]["SupplierClaimBranch"][];
+            /** Format: int32 */
+            creditNoteNoMaxLength?: number;
+            /** Format: int32 */
+            lineNotesMaxLength?: number;
+            /** Format: int32 */
+            maxLines?: number;
+            /** Format: int32 */
+            notesMaxLength?: number;
+            /** Format: int32 */
+            reasonMaxLength?: number;
+            statuses?: string[];
+            types?: components["schemas"]["SupplierClaimType"][];
+        };
+        SupplierClaimPage: {
+            items?: components["schemas"]["SupplierClaimSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SupplierClaimReasonRequest: {
+            reason: string;
+        };
+        SupplierClaimSettleRequest: {
+            /** @description Above 0, decimal text; may differ from the amount claimed */
+            creditAmount: string;
+            /**
+             * Format: date
+             * @description Not after today, not before the claim date
+             */
+            creditNoteDate: string;
+            creditNoteNo: string;
+        };
+        SupplierClaimSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            claimType?: string;
+            claimTypeLabel?: string;
+            claimedTotal?: string;
+            creditAmount?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            status?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SupplierClaimSupplier: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SupplierClaimType: {
+            code?: string;
+            label?: string;
         };
         SupplierDetail: {
             active?: boolean;
@@ -6679,6 +8612,7 @@ export interface components {
             name?: string;
             phone?: string;
             printName?: string;
+            profile?: components["schemas"]["PartyProfileView"];
             stateCode?: string;
             stateName?: string;
             /** Format: date-time */
@@ -6786,6 +8720,13 @@ export interface components {
             /** Format: date */
             validTo: string;
         };
+        TaxRateOption: {
+            cess?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            rate?: string;
+        };
         TaxRatePage: {
             items?: components["schemas"]["TaxRate"][];
             /** Format: int32 */
@@ -6854,6 +8795,9 @@ export interface components {
             recentJobs?: components["schemas"]["RecentJobView"][];
             templates?: components["schemas"]["TemplateView"][];
         };
+        TenantList: {
+            items?: components["schemas"]["PlatformTenant"][];
+        };
         TokenResponse: {
             accessToken?: string;
             /** Format: int64 */
@@ -6873,6 +8817,36 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        UnitConversion: {
+            factor?: string;
+            fromUnit?: components["schemas"]["ConversionUnit"];
+            /** Format: uuid */
+            id?: string;
+            toUnit?: components["schemas"]["ConversionUnit"];
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        UnitConversionChain: {
+            factors?: string[];
+            total?: string;
+            units?: components["schemas"]["ConversionUnit"][];
+        };
+        UnitConversionFactorRequest: {
+            factor: string;
+        };
+        UnitConversionList: {
+            chains?: components["schemas"]["UnitConversionChain"][];
+            items?: components["schemas"]["UnitConversion"][];
+        };
+        UnitOption: {
+            allowsDecimal?: boolean;
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         UnitPage: {
             items?: components["schemas"]["Unit"][];
             /** Format: int32 */
@@ -6883,6 +8857,12 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        UnitRef: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         UnitUpdateRequest: {
             active: boolean;
@@ -6999,7 +8979,7 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 from?: string;
                 to?: string;
                 page?: number;
@@ -7886,7 +9866,8 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -8265,7 +10246,7 @@ export interface operations {
             };
         };
     };
-    options_3: {
+    options_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -8462,6 +10443,377 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listBarcodes: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of barcodes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePage"];
+                };
+            };
+            /** @description CATALOG_SEARCH_TOO_SHORT, CATALOG_BARCODE_KIND_UNKNOWN, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodePage"];
+                };
+            };
+        };
+    };
+    barcodeKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindOption"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindOption"][];
+                };
+            };
+        };
+    };
+    lookupBarcode: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The barcode and its medicine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_BARCODE_NOT_FOUND (also another business's barcode) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+        };
+    };
+    listBranches: {
+        parameters: {
+            query?: {
+                companyId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of branches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPage"];
+                };
+            };
+        };
+    };
+    createBranch_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBranchRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_FIRM_NOT_FOUND */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_CODE_TAKEN, TENANCY_FIRM_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    branchOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Firms and licence kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchOptions"];
+                };
+            };
+        };
+    };
+    updateBranch_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_NOT_FOUND (also another business's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    saveLicences_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchLicencesRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description Field errors, TENANCY_LICENCE_EXPIRY_REQUIRED, TENANCY_LICENCE_EXPIRED, TENANCY_FSSAI_INVALID, TENANCY_LICENCE_DUPLICATE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_NOT_FOUND (also another business's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
                 };
             };
         };
@@ -8663,7 +11015,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 status?: "PENDING_APPROVAL" | "APPLIED" | "REJECTED";
@@ -8696,7 +11048,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -8807,7 +11159,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -8925,7 +11277,7 @@ export interface operations {
             };
         };
     };
-    reject_1: {
+    reject_2: {
         parameters: {
             query?: never;
             header?: {
@@ -9209,6 +11561,66 @@ export interface operations {
             };
         };
     };
+    addCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED with errors[] */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NAME_TAKEN, PARTY_CUSTOMER_GSTIN_TAKEN, PARTY_CODE_TAKEN, PARTY_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+        };
+    };
     getCustomer: {
         parameters: {
             query?: never;
@@ -9336,6 +11748,187 @@ export interface operations {
             };
         };
     };
+    listDocumentMasters: {
+        parameters: {
+            query?: {
+                q?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of masters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMasterPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMasterPage"];
+                };
+            };
+            /** @description SALES_MASTER_KIND_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMasterPage"];
+                };
+            };
+        };
+    };
+    createDocumentMaster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDocumentMasterRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field codes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_MASTER_KIND_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_<KIND>_CODE_TAKEN, SALES_<KIND>_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+        };
+    };
+    updateDocumentMaster: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentMasterUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field codes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_<KIND>_NOT_FOUND (also another business's), SALES_MASTER_KIND_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_<KIND>_CODE_TAKEN, SALES_<KIND>_NAME_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+        };
+    };
     listDrugSchedules: {
         parameters: {
             query?: never;
@@ -9438,7 +12031,273 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    myFeatureFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Channel (STABLE or EARLY_ACCESS) and every flag, on or off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedFlags"];
+                };
+            };
+        };
+    };
+    listFirms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The business's firms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmPage"];
+                };
+            };
+        };
+    };
+    createFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_GSTIN_INVALID, TENANCY_GSTIN_STATE_MISMATCH, TENANCY_PAN_GSTIN_MISMATCH, TENANCY_GSTIN_REQUIRED, TENANCY_GSTIN_NOT_ALLOWED, TENANCY_STATE_UNKNOWN, TENANCY_OPTION_INVALID, TENANCY_FY_START_INVALID, TENANCY_BOOKS_START_OUTSIDE_FY */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_GSTIN_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    firmOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmOptions"];
+                };
+            };
+        };
+    };
+    updateFirm: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), TENANCY_GSTIN_*, TENANCY_STATE_UNKNOWN, TENANCY_OPTION_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_NOT_FOUND (also another business's firm) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_REGISTRATION_LOCKED, TENANCY_FIRM_HAS_BRANCHES, TENANCY_FIRM_GSTIN_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    setActive: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirmActiveRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_NOT_FOUND (also another business's firm) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description TENANCY_FIRM_PRIMARY, TENANCY_FIRM_HAS_BRANCHES, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirmView"];
+                };
+            };
+        };
+    };
+    list_3: {
         parameters: {
             query?: {
                 q?: string;
@@ -9482,7 +12341,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -9664,7 +12523,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: {
                 status?: string;
@@ -9711,7 +12570,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: {
@@ -9792,7 +12651,7 @@ export interface operations {
             };
         };
     };
-    options_2: {
+    options_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -9821,7 +12680,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -9861,7 +12720,7 @@ export interface operations {
             };
         };
     };
-    cancel_2: {
+    cancel_3: {
         parameters: {
             query?: never;
             header?: {
@@ -11368,6 +14227,95 @@ export interface operations {
             };
         };
     };
+    createItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version, Location = the medicine */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE, CATALOG_DUPLICATE_BARCODE, CATALOG_BARCODE_GENERATE_FAILED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description CATALOG_ITEM_BATCH_REQUIRED, CATALOG_ITEM_TAX_FROM_HSN, CATALOG_ITEM_OWN_GST_NOT_ALLOWED, CATALOG_ITEM_UNIT_PACK_REQUIRED, CATALOG_ITEM_UNIT_SAME, CATALOG_ITEM_UNIT_NO_CONVERSION, CATALOG_BARCODE_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+        };
+    };
+    addOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The form lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOptions"];
+                };
+            };
+        };
+    };
     listDiscontinued: {
         parameters: {
             query?: {
@@ -11482,6 +14430,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemFormOptions"];
+                };
+            };
+        };
+    };
+    hsnTax: {
+        parameters: {
+            query: {
+                hsn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rate, or mapped = false */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnTax"];
+                };
+            };
+            /** @description Field errors (the HSN has 4, 6 or 8 digits) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnTax"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnTax"];
                 };
             };
         };
@@ -11697,6 +14685,210 @@ export interface operations {
             };
         };
     };
+    getItemBarcodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The barcodes, oldest first, with the most one medicine may carry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBarcodes"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBarcodes"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBarcodes"];
+                };
+            };
+        };
+    };
+    addItemBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description Field errors, CATALOG_BARCODE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_BARCODE_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+        };
+    };
+    generateItemBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_ITEM_MERGED, CATALOG_BARCODE_GENERATE_FAILED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description CATALOG_BARCODE_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+        };
+    };
+    removeItemBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                barcodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND, CATALOG_BARCODE_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     discontinue: {
         parameters: {
             query?: never;
@@ -11821,6 +15013,46 @@ export interface operations {
             };
         };
     };
+    getItemProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProfile"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProfile"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProfile"];
+                };
+            };
+        };
+    };
     resume: {
         parameters: {
             query?: never;
@@ -11886,6 +15118,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+        };
+    };
+    getItemSubstitutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The substitutes (may be empty) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSubstitutes"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSubstitutes"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND (also another tenant's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSubstitutes"];
                 };
             };
         };
@@ -12045,6 +15317,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Manufacturer"];
+                };
+            };
+        };
+    };
+    product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The product: name, composition, form, manufacturer, pack, MRP hint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_ID_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProduct"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matches (may be empty) and the provider's notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_QUERY_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+            /** @description CATALOG_REFERENCE_UNAVAILABLE (also when no provider is set) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceSearch"];
                 };
             };
         };
@@ -12745,7 +16143,7 @@ export interface operations {
             };
         };
     };
-    options_1: {
+    options_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -12950,6 +16348,35 @@ export interface operations {
             };
         };
     };
+    options_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyOptions"];
+                };
+            };
+        };
+    };
     platformLogin: {
         parameters: {
             query?: never;
@@ -13131,7 +16558,689 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    listChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who changed what, and when */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeList"];
+                };
+            };
+        };
+    };
+    listReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases with channel, stage and status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseList"];
+                };
+            };
+        };
+    };
+    createRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description Field errors, PLATFORM_RELEASE_VERSION_INVALID, PLATFORM_CHANNEL_UNKNOWN */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+        };
+    };
+    advanceRelease: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Moved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_NOT_ADVANCEABLE, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+        };
+    };
+    haltRelease: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HaltRequest"];
+            };
+        };
+        responses: {
+            /** @description Halted; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description Field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_NOT_HALTABLE, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+        };
+    };
+    resumeRelease: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumed; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description PLATFORM_RELEASE_NOT_HALTED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopRelease"];
+                };
+            };
+        };
+    };
+    listFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flags, by code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagList"];
+                };
+            };
+        };
+    };
+    createFlag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFlagRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description Field errors, PLATFORM_FLAG_CODE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description PLATFORM_FLAG_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+        };
+    };
+    updateFlag: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FlagRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description Field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description PLATFORM_FLAG_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformFlag"];
+                };
+            };
+        };
+    };
+    listOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overrides, by business name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideList"];
+                };
+            };
+            /** @description PLATFORM_FLAG_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverrideList"];
+                };
+            };
+        };
+    };
+    setOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PLATFORM_FLAG_NOT_FOUND, PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clearOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PLATFORM_FLAG_NOT_FOUND, PLATFORM_TENANT_NOT_FOUND, PLATFORM_OVERRIDE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    releaseOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Channels and the rollout stages in order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformReleaseOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformReleaseOptions"];
+                };
+            };
+        };
+    };
+    findTenants: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching businesses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantList"];
+                };
+            };
+        };
+    };
+    setChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelRequest"];
+            };
+        };
+        responses: {
+            /** @description The business with its new channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+            /** @description PLATFORM_CHANNEL_UNKNOWN */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+        };
+    };
+    list_6: {
         parameters: {
             query?: {
                 status?: string;
@@ -13178,7 +17287,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: {
                 status?: string;
@@ -13225,7 +17334,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_1: {
         parameters: {
             query?: never;
             header?: {
@@ -13306,7 +17415,7 @@ export interface operations {
             };
         };
     };
-    options: {
+    options_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -13335,7 +17444,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -13375,7 +17484,7 @@ export interface operations {
             };
         };
     };
-    cancel_1: {
+    cancel_2: {
         parameters: {
             query?: never;
             header?: {
@@ -13513,6 +17622,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                status?: string;
+                supplierId?: string;
+                branchId?: string;
+                reason?: string;
+                q?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of returns */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPage"];
+                };
+            };
+            /** @description RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_REASON_INVALID, RETURNS_DATE_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPage"];
+                };
+            };
+        };
+    };
+    options_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnOptions"];
+                };
+            };
+        };
+    };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The return */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+            /** @description RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnDetail"];
                 };
             };
         };
@@ -14600,7 +18826,7 @@ export interface operations {
             };
         };
     };
-    cancel: {
+    cancel_1: {
         parameters: {
             query?: never;
             header?: {
@@ -14660,7 +18886,7 @@ export interface operations {
             };
         };
     };
-    reject: {
+    reject_1: {
         parameters: {
             query?: never;
             header?: {
@@ -14839,7 +19065,7 @@ export interface operations {
             };
         };
     };
-    listBranches: {
+    listBranches_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -15635,6 +19861,483 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: {
+                status?: string;
+                claimType?: string;
+                supplierId?: string;
+                branchId?: string;
+                q?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of claims */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimPage"];
+                };
+            };
+            /** @description RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_CLAIM_TYPE_INVALID, RETURNS_DATE_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimPage"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; repeat it when retrying the same create */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierClaimCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier create with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description Field errors, RETURNS_CLAIM_TYPE_INVALID, RETURNS_CLAIM_LINES_REQUIRED, RETURNS_CLAIM_TOO_MANY_LINES, RETURNS_CLAIM_QTY_INVALID, RETURNS_CLAIM_RATE_INVALID, RETURNS_CLAIM_BATCH_INVALID, RETURNS_CLAIM_EXPIRY_REQUIRED, RETURNS_CLAIM_NOTES_INVALID, RETURNS_CLAIM_BRANCH_REQUIRED, RETURNS_CLAIM_BRANCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND, RETURNS_CLAIM_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description TENANCY_NUMBER_SERIES_MISSING (no Supplier claim series for the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_SUPPLIER_INACTIVE, RETURNS_CLAIM_ITEM_INACTIVE, RETURNS_CLAIM_DUPLICATE_BATCH, RETURNS_CLAIM_NO_BRANCH, RETURNS_CLAIM_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
+    options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimOptions"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claim */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_NOT_FOUND (also another tenant's claim) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierClaimReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelled; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_REASON_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_CANCELLABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierClaimReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Rejected; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_REASON_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_ANSWERABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
+    settle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierClaimSettleRequest"];
+            };
+        };
+        responses: {
+            /** @description Settled; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_CREDIT_NO_INVALID, RETURNS_CLAIM_CREDIT_DATE_INVALID, RETURNS_CLAIM_CREDIT_AMOUNT_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_ANSWERABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
+    submit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submitted; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description RETURNS_CLAIM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_SUBMITTABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
     listSuppliers: {
         parameters: {
             query?: {
@@ -15674,6 +20377,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierPage"];
+                };
+            };
+        };
+    };
+    addSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED with errors[] */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NAME_TAKEN, PARTY_SUPPLIER_GSTIN_TAKEN, PARTY_CODE_TAKEN, PARTY_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
+                };
+            };
+            /** @description PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyCreated"];
                 };
             };
         };
@@ -16789,6 +21552,202 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TeamOptions"];
                 };
+            };
+        };
+    };
+    listUnitConversions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conversions and chains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversionList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversionList"];
+                };
+            };
+        };
+    };
+    createUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUnitConversionRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description Field errors, CATALOG_UNIT_CONVERSION_FACTOR, CATALOG_UNIT_CONVERSION_SAME_UNIT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_NOT_FOUND (also another business's unit) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_CONVERSION_EXISTS, CATALOG_UNIT_CONVERSION_LOOP, CATALOG_UNIT_CONVERSION_FRACTION, CATALOG_UNIT_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+        };
+    };
+    updateUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitConversionFactorRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description Field errors, CATALOG_UNIT_CONVERSION_FACTOR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description CATALOG_UNIT_CONVERSION_FRACTION, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitConversion"];
+                };
+            };
+        };
+    };
+    deleteUnitConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

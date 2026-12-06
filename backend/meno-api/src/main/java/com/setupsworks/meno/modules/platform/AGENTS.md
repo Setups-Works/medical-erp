@@ -1,19 +1,21 @@
 # Module `platform` — AGENTS.md
 
-**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P2 · **Features:** PLT-22 · **ADR:** 0020, 0021
+**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P2 · **Features:** PLT-22, PLT-39 · **ADR:** 0020, 0021
 
 ## Purpose
 MENO staff realm (sign-in, platform permissions) and shared reference lists every tenant reads (PIN codes, IFSC).
 
 ## Owns tables
-platform_user, platform_permission, platform_user_permission, reference_dataset, reference_dataset_load, ref_pincode, ref_ifsc (V202611272000)
+platform_user, platform_permission, platform_user_permission, reference_dataset, reference_dataset_load, ref_pincode, ref_ifsc (V202611272000); release_channel, rollout_stage, feature_flag, feature_flag_tenant, tenant_release_channel, desktop_release, platform_change (V202612061600)
 
 ## Public API (`platform.api`)
-`ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
+`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
 
 ## Endpoints
 - `POST /api/v1/platform/auth/login`, `GET /api/v1/platform/auth/me` (staff; token `realm=platform`, 1 h, no refresh)
 - `GET /api/v1/platform/reference-data` (`platform.reference.view`; PINCODE carries `onlineLookup` = the online directory, or null when off), `GET …/{code}/loads` (last 20), `POST …/{code}/loads` multipart `file` + `sourceDate` + `replaceAnyway` (`platform.reference.manage`)
+- `/api/v1/platform/releases/**` (PLT-39; `platform.release.view` reads, `platform.release.manage` writes): `options`; `flags` (GET, POST, PUT `/{code}` with If-Match), `flags/{code}/tenants` (GET) and `flags/{code}/tenants/{tenantId}` (PUT on / off, DELETE); `tenants?q` (find a business, with its channel) and `tenants/{id}/channel`; `desktop-releases` (GET, POST) with `/{id}/advance`, `/halt`, `/resume` (If-Match); `changes` (last 50)
+- `GET /api/v1/feature-flags` (any signed-in person): the business's channel and every flag on or off
 - `GET /api/v1/reference/pincodes/{pin}`, `GET /api/v1/reference/ifsc/{ifsc}` (any tenant user)
 
 ## Rules
@@ -25,11 +27,16 @@ platform_user, platform_permission, platform_user_permission, reference_dataset,
 - IFSC file: RBI or mirror CSV columns; IFSC `^[A-Z]{4}0[A-Z0-9]{6}$`, bank and branch required, first of a repeated IFSC wins.
 - Sources, licences and cadence are data in `reference_dataset` (R-30 / R-21 / R-28 not signed off). HSN, ceiling prices and banned drugs are listed with `loadable = false`; their modules load them later.
 
+- Flags (builder's rule, Prakalya to confirm): on for a business when it has its own setting, else when on for everyone, else when it is on the EARLY_ACCESS channel and the flag is on for early access. A business with no channel row is on STABLE.
+- Desktop release: DRAFT (0 %) then each `rollout_stage` in order (5, 25, 100 are rows, not code); the last stage is COMPLETE. Only ROLLING_OUT can be HALTED (reason 3 to 200 characters); RESUME goes back to ROLLING_OUT at the same stage. A version is unique per channel.
+- Every change by staff is a `platform_change` row (who, what, when); staff are not tenant users, so it is not a tenant audit.
+- The platform realm may read the `tenant` row (policy `platform_read`) so staff can pick a business by name or code; no other tenant table is open to staff.
+
 ## Error codes
-PLATFORM_INVALID_CREDENTIALS (401), PLATFORM_ACCOUNT_DISABLED (403), PLATFORM_LOCKED (423), REFERENCE_DATASET_NOT_FOUND (404), REFERENCE_DATASET_NOT_LOADABLE (409), REFERENCE_LOAD_SHRINKS (409), REFERENCE_FILE_COLUMNS_MISSING / REFERENCE_FILE_NO_ROWS / REFERENCE_FILE_EMPTY / REFERENCE_FILE_UNREADABLE / REFERENCE_SOURCE_DATE_FUTURE (400), REFERENCE_PINCODE_NOT_FOUND / REFERENCE_IFSC_NOT_FOUND (404)
+PLATFORM_INVALID_CREDENTIALS (401), PLATFORM_ACCOUNT_DISABLED (403), PLATFORM_LOCKED (423), REFERENCE_DATASET_NOT_FOUND (404), REFERENCE_DATASET_NOT_LOADABLE (409), REFERENCE_LOAD_SHRINKS (409), REFERENCE_FILE_COLUMNS_MISSING / REFERENCE_FILE_NO_ROWS / REFERENCE_FILE_EMPTY / REFERENCE_FILE_UNREADABLE / REFERENCE_SOURCE_DATE_FUTURE (400), REFERENCE_PINCODE_NOT_FOUND / REFERENCE_IFSC_NOT_FOUND (404), PLATFORM_FLAG_CODE_INVALID / PLATFORM_CHANNEL_UNKNOWN / PLATFORM_RELEASE_VERSION_INVALID (400), PLATFORM_FLAG_NOT_FOUND / PLATFORM_TENANT_NOT_FOUND / PLATFORM_OVERRIDE_NOT_FOUND / PLATFORM_RELEASE_NOT_FOUND (404), PLATFORM_FLAG_EXISTS / PLATFORM_RELEASE_EXISTS / PLATFORM_RELEASE_NOT_ADVANCEABLE / PLATFORM_RELEASE_NOT_HALTABLE / PLATFORM_RELEASE_NOT_HALTED (409)
 
 ## Allowed dependencies
 `integrations::api` (online PIN directory) · shared `security`, `common`
 
 ## Not built yet
-Staff management screen, MFA (SEC-06), scheduled auto-download from data.gov.in / RBI, bank forms calling the IFSC lookup; party address forms (customers, suppliers, doctors) calling the PIN lookup when those screens ship.
+Automatic halt of a desktop rollout on crash rate (needs crash reports from the desktop app, DSK-01), rollout by business rather than by percentage, flag rules by plan, Staff management screen, MFA (SEC-06), scheduled auto-download from data.gov.in / RBI, bank forms calling the IFSC lookup; party address forms (customers, suppliers, doctors) calling the PIN lookup when those screens ship.

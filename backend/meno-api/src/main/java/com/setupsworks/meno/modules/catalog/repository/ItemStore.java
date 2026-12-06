@@ -165,15 +165,40 @@ public class ItemStore {
                 (rs, n) -> new ItemQueries.Named(rs.getObject("id", UUID.class), rs.getString("name")));
     }
 
-    /** Adds a medicine (source MANUAL: what the pharmacy keeps itself, however it was typed or imported). */
+    /**
+     * The product identity, control and tax fields added with the Add medicine page (CAT-01, CAT-02, CAT-14, CAT-25).
+     * {@code department} is null for medicines added by import.
+     */
+    public record Extras(String department, String nature, UUID categoryId, UUID therapeuticClassId,
+            UUID storageConditionId, UUID packUnitId, UUID looseUnitId, UUID taxRateId, boolean taxInclusive,
+            Integer shelfLifeMonths, Integer warrantyMonths, boolean barcodeEnabled, boolean batchEnabled,
+            String remarks) {
+
+        /** What the table fills in for a medicine added without them (the import). */
+        public static final Extras DEFAULT = new Extras(null, "GOODS", null, null, null, null, null, null, false, null,
+                null, true, true, null);
+    }
+
+    /** Adds a medicine with the defaults for the extra fields (the import). */
     public void insert(UUID tenantId, UUID id, Values v, UUID userId, Instant now) {
+        insert(tenantId, id, v, Extras.DEFAULT, userId, now);
+    }
+
+    /** Adds a medicine (source MANUAL: what the pharmacy keeps itself, however it was typed or imported). */
+    public void insert(UUID tenantId, UUID id, Values v, Extras x, UUID userId, Instant now) {
         jdbc.update("""
                 insert into item (id, tenant_id, code, name, print_name, brand, generic_name, composition,
                                   manufacturer_id, dosage_form, pack_type, pack_quantity, pack_label, schedule,
-                                  rx_required, hsn_code, is_active, created_at, created_by, updated_at, updated_by)
+                                  rx_required, hsn_code, is_active, department, nature, category_id,
+                                  therapeutic_class_id, storage_condition_id, pack_unit_id, loose_unit_id, tax_rate_id,
+                                  tax_inclusive, shelf_life_months, warranty_months, barcode_enabled, batch_enabled,
+                                  remarks, created_at, created_by, updated_at, updated_by)
                 values (:id, :tenantId, :code, :name, :printName, :brand, :genericName, :composition,
                         :manufacturerId, :dosageForm, :packType, :packQuantity, :packLabel, :schedule,
-                        :rxRequired, :hsnCode, :active, :now, :userId, :now, :userId)""",
+                        :rxRequired, :hsnCode, :active, :department, :nature, :categoryId,
+                        :therapeuticClassId, :storageConditionId, :packUnitId, :looseUnitId, :taxRateId,
+                        :taxInclusive, :shelfLife, :warranty, :barcodeEnabled, :batchEnabled,
+                        :remarks, :now, :userId, :now, :userId)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
                         .addValue("code", v.code()).addValue("name", v.name()).addValue("printName", v.printName())
                         .addValue("brand", v.brand()).addValue("genericName", v.genericName())
@@ -182,7 +207,23 @@ public class ItemStore {
                         .addValue("packQuantity", v.packQuantity()).addValue("packLabel", v.packLabel())
                         .addValue("schedule", v.schedule()).addValue("rxRequired", v.rxRequired())
                         .addValue("hsnCode", v.hsnCode()).addValue("active", v.active())
+                        .addValue("department", x.department()).addValue("nature", x.nature())
+                        .addValue("categoryId", x.categoryId()).addValue("therapeuticClassId", x.therapeuticClassId())
+                        .addValue("storageConditionId", x.storageConditionId()).addValue("packUnitId", x.packUnitId())
+                        .addValue("looseUnitId", x.looseUnitId()).addValue("taxRateId", x.taxRateId())
+                        .addValue("taxInclusive", x.taxInclusive()).addValue("shelfLife", x.shelfLifeMonths())
+                        .addValue("warranty", x.warrantyMonths()).addValue("barcodeEnabled", x.barcodeEnabled())
+                        .addValue("batchEnabled", x.batchEnabled()).addValue("remarks", x.remarks())
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
+    }
+
+    /** Records where a just-added medicine's values came from (item.source / source_id / source_fetched_at). */
+    public void markReference(UUID tenantId, UUID id, String source, String sourceId, Instant fetchedAt) {
+        jdbc.update("""
+                update item set source = :source, source_id = :sourceId, source_fetched_at = :fetchedAt
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("source", source)
+                        .addValue("sourceId", sourceId).addValue("fetchedAt", Timestamp.from(fetchedAt)));
     }
 
     /**

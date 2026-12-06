@@ -53,8 +53,12 @@ public class AuditReportService {
     public record AuditPerson(UUID id, String name) {
     }
 
-    /** The filter lists: everyone in the tenant, and every kind of record and action that can appear. */
-    public record AuditOptions(List<AuditPerson> people, List<AuditChoice> entityTypes, List<AuditChoice> actions) {
+    /**
+     * The filter lists: everyone in the tenant, every kind of record and action that can appear, and the areas of the
+     * product ({@link ActivityModule}) that group the kinds of record.
+     */
+    public record AuditOptions(List<AuditPerson> people, List<AuditChoice> entityTypes, List<AuditChoice> actions,
+            List<AuditChoice> modules) {
     }
 
     /**
@@ -62,8 +66,8 @@ public class AuditReportService {
      * deactivated, never deleted. {@code before} / {@code after} are already masked.
      */
     public record AuditEntry(UUID id, Instant at, UUID userId, String userName, String action, String actionLabel,
-            String entityType, String entityLabel, String entityId, String summary, Map<String, Object> before,
-            Map<String, Object> after, String ip) {
+            String entityType, String entityLabel, String module, String moduleLabel, String entityId, String summary,
+            Map<String, Object> before, Map<String, Object> after, String ip) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -71,7 +75,7 @@ public class AuditReportService {
     }
 
     public record Query(UUID userId, AuditAction action, AuditEntity entityType, String entityId, Instant from,
-            Instant to, int page, int size) {
+            Instant to, ActivityModule module, int page, int size) {
     }
 
     @Transactional(readOnly = true)
@@ -87,7 +91,9 @@ public class AuditReportService {
                 .sorted(Comparator.comparing(AuditChoice::label)).toList();
         List<AuditChoice> actions = Arrays.stream(AuditAction.values()).map(a -> new AuditChoice(a.name(), a.label()))
                 .sorted(Comparator.comparing(AuditChoice::label)).toList();
-        return new AuditOptions(persons, entities, actions);
+        List<AuditChoice> modules = Arrays.stream(ActivityModule.values())
+                .map(m -> new AuditChoice(m.name(), m.label())).toList();
+        return new AuditOptions(persons, entities, actions, modules);
     }
 
     @Transactional(readOnly = true)
@@ -100,11 +106,16 @@ public class AuditReportService {
         }
         AuditLogStore.Filter filter = new AuditLogStore.Filter(tenantId, q.userId(),
                 q.action() == null ? null : q.action().name(), q.entityType() == null ? null : q.entityType().name(),
-                q.entityId(), q.from(), q.to());
-        long total = store.count(filter);
+                q.entityId(), q.from(), q.to(),
+                q.module() == null || q.module() == ActivityModule.OTHER ? null : q.module().entityNames());
+        // "Other" is everything no area claims, which is an exclusion rather than a list.
+        boolean other = q.module() == ActivityModule.OTHER;
+        long total = other ? store.countExcluding(filter, ActivityModule.claimedNames()) : store.count(filter);
         // long maths: page * size from the query string must not wrap; past the end is simply empty.
         long offset = (long) q.page() * q.size();
-        List<AuditLogStore.Row> rows = offset >= total ? List.of() : store.page(filter, (int) offset, q.size());
+        List<AuditLogStore.Row> rows = offset >= total ? List.of()
+                : other ? store.pageExcluding(filter, ActivityModule.claimedNames(), (int) offset, q.size())
+                        : store.page(filter, (int) offset, q.size());
         Map<UUID, String> names = rows.isEmpty() ? Map.of() : names(tenantId);
         List<AuditEntry> items = rows.stream().map(r -> entry(r, names)).toList();
         int totalPages = (int) ((total + q.size() - 1) / q.size());
@@ -117,9 +128,10 @@ public class AuditReportService {
     }
 
     private AuditEntry entry(AuditLogStore.Row r, Map<UUID, String> names) {
+        ActivityModule module = ActivityModule.of(r.entityType());
         return new AuditEntry(r.id(), r.at(), r.userId(), r.userId() == null ? null : names.get(r.userId()),
-                r.action(), actionLabel(r.action()), r.entityType(), entityLabel(r.entityType()), r.entityId(),
-                r.summary(), parse(r.before()), parse(r.after()), r.ip());
+                r.action(), actionLabel(r.action()), r.entityType(), entityLabel(r.entityType()), module.name(),
+                module.label(), r.entityId(), r.summary(), parse(r.before()), parse(r.after()), r.ip());
     }
 
     private Map<String, Object> parse(String text) {

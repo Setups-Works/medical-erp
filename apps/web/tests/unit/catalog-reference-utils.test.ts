@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { mrpHint, referenceToForm } from "@/features/catalog/addUtils";
+
+describe("referenceToForm", () => {
+  it("maps the reference product to the form's fields", () => {
+    expect(
+      referenceToForm({ name: "Dolo 650 Tablet", composition: "Paracetamol (650mg)", manufacturer: "Micro Labs Ltd", dosageForm: "Tablet", packType: "Strip", packQuantity: 15, packaging: "strip of 15 tablets" }),
+    ).toEqual({
+      name: "Dolo 650 Tablet", printName: "Dolo 650 Tablet", brand: "Dolo 650", genericName: "Paracetamol", composition: "Paracetamol (650mg)", manufacturerName: "Micro Labs Ltd", dosageForm: "Tablet", packType: "Strip", packQuantity: "15", packLabel: "strip of 15 tablets",
+    });
+  });
+
+  it("takes salts without strengths and the brand without the dosage form", () => {
+    const r = referenceToForm({ name: "Crocin Pain Relief Tablet", composition: "Caffeine (50mg) + Paracetamol (650mg)", dosageForm: "Tablet" });
+    expect(r.genericName).toBe("Caffeine + Paracetamol");
+    expect(r.brand).toBe("Crocin Pain Relief");
+  });
+
+  it("fills therapeutic class, pack unit and use only from matching masters", () => {
+    const lists = { therapeuticClasses: [{ id: "c1", name: "Pain Analgesics" }], units: [{ id: "u1", code: "STRIP", name: "Strip" }] };
+    const r = referenceToForm({ name: "Dolo", packType: "Strip", therapeuticClass: "PAIN ANALGESICS", primaryUse: ["Pain relief", "Fever"] }, lists);
+    expect(r.therapeuticClassId).toBe("c1");
+    expect(r.packUnitId).toBe("u1");
+    expect(r.remarks).toBe("Used for: Pain relief, Fever");
+    const none = referenceToForm({ name: "Dolo", packType: "Bottle", therapeuticClass: "Unknown class" }, lists);
+    expect(none.packUnitId).toBeUndefined();
+    expect(none.therapeuticClassId).toBeUndefined();
+  });
+
+  it("leaves out what the provider doesn't know, so typed values stay", () => {
+    expect(referenceToForm({ name: " Crocin ", composition: "", packQuantity: 0 })).toEqual({ name: "Crocin", printName: "Crocin", brand: "Crocin" });
+  });
+
+  it("writes a pack size the way a person does", () => {
+    expect(referenceToForm({ packQuantity: "15.0000" }).packQuantity).toBe("15");
+    expect(referenceToForm({ packQuantity: 7.5 }).packQuantity).toBe("7.5");
+  });
+
+  it("never fills barcode, HSN, GST, schedule or Rx", () => {
+    const keys = Object.keys(referenceToForm({ name: "x", composition: "y", manufacturer: "z" }));
+    for (const k of ["barcodes", "hsnCode", "taxRateId", "schedule", "rxRequired"]) expect(keys).not.toContain(k);
+  });
+});
+
+describe("mrpHint", () => {
+  it("shows a positive MRP and nothing else", () => {
+    expect(mrpHint(32.28)).toBe("₹32.28");
+    expect(mrpHint(0)).toBeNull();
+    expect(mrpHint(undefined)).toBeNull();
+  });
+});

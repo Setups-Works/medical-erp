@@ -85,6 +85,12 @@ export function MedicinesScreen() {
       description="Every medicine and product your pharmacy stocks, with its maker, form, pack and schedule."
       actions={
         <>
+          {permissions.has("catalog.item.manage") && (
+            <Link href="/masters/items/new/" data-testid="item-add-link" className="inline-flex h-8 items-center rounded-ctl bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10">
+              Add medicine
+            </Link>
+          )}
+          {permissions.has("catalog.item.view") && <Link href="/masters/barcodes/" data-testid="barcodes-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Barcodes</Link>}
           {permissions.has("catalog.item.view") && <Link href="/masters/items/discontinued/" data-testid="discontinued-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Discontinued</Link>}
           {permissions.has("catalog.item.merge") ? (
           <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">

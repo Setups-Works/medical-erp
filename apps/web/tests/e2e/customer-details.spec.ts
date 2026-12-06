@@ -27,7 +27,7 @@ test.describe("customer details", () => {
     // What the API cannot hold yet is said plainly; there is no edit.
     const notBuilt = page.getByTestId("customer-not-built");
     await expect(notBuilt).toContainText("Not built yet");
-    for (const t of ["Address", "Age and gender", "Allergies note"]) await expect(notBuilt).toContainText(t);
+    for (const t of ["Age and gender", "Allergies note"]) await expect(notBuilt).toContainText(t);
     await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
   });
 

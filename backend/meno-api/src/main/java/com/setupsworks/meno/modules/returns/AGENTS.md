@@ -6,7 +6,9 @@
 Sales returns, purchase returns, expiry/breakage returns and claims, credit/debit notes.
 
 ## Owns tables
-sales_return(+line), purchase_return(+line), expiry_return(+line), credit_note, debit_note
+Built (V202612080900): `purchase_return` + `purchase_return_line` (RLS, status DRAFT|POSTED|CANCELLED, reason from lookup list `purchase_return_reason`, batch-wise lines).
+Built (V202612081000): `supplier_claim` + `supplier_claim_line` (RLS, status OPEN|SUBMITTED|SETTLED|REJECTED|CANCELLED, type from lookup list `supplier_claim_type`).
+Planned: sales_return(+line), expiry_return(+line), credit_note, debit_note
 
 ## Public API (`returns.api`)
 ReturnsFacade
@@ -18,7 +20,15 @@ ReturnPosted
 sales::api, purchase::api, inventory::api, taxation::api, party::api, tenancy::api
 
 ## Error codes
-RETURNS_QTY_EXCEEDS_SOLD, RETURNS_WINDOW_EXPIRED
+RETURNS_QTY_EXCEEDS_SOLD, RETURNS_WINDOW_EXPIRED (planned)
+Built: RETURNS_SEARCH_TOO_SHORT, RETURNS_DATE_RANGE_INVALID, RETURNS_STATUS_INVALID, RETURNS_REASON_INVALID, RETURNS_PURCHASE_RETURN_NOT_FOUND
+Supplier claims: RETURNS_CLAIM_NOT_FOUND, _TYPE_INVALID, _LINES_REQUIRED, _TOO_MANY_LINES, _QTY_INVALID, _RATE_INVALID, _BATCH_INVALID, _EXPIRY_REQUIRED, _NOTES_INVALID, _DUPLICATE_BATCH, _ITEM_NOT_FOUND, _ITEM_INACTIVE, _SUPPLIER_INACTIVE, _BRANCH_REQUIRED, _BRANCH_INVALID, _NO_BRANCH, _NO_FINANCIAL_YEAR, _NOT_SUBMITTABLE, _NOT_CANCELLABLE, _NOT_ANSWERABLE, _CREDIT_NO_INVALID, _CREDIT_DATE_INVALID, _CREDIT_AMOUNT_INVALID, _REASON_INVALID
+
+## Built so far (Supplier returns history, RET-03, Hub BE #1190 / FE #1191)
+Read side only: `GET /api/v1/purchase-returns` (filters status, supplierId, branchId, reason, q, from, to; paging), `/options`, `/{id}` (ETag); permission `returns.purchase.view` (OWNER, BRANCH_MANAGER, INVENTORY_MANAGER). Nothing creates or posts a return yet: that is the Purchase return page (stock OUT, debit note, number series, audit). Rules chosen by the builder, Prakalya to confirm: the five reasons (expired, breakage, short-dated, wrong item, rate difference), one branch and supplier per return, optional purchase invoice, a line names its batch (one line per batch), amounts are a snapshot, a posted return is never edited.
+
+## Built: Supplier claims (RET-04, Hub BE #1192 / FE #1193)
+`/api/v1/supplier-claims`: GET list (status, supplierId, branchId, type, q, from, to; paging), `/options`, `/{id}` (ETag); POST create (`Idempotency-Key`, number from series `SUPPLIER_CLAIM`), `/{id}/submit`, `/settle`, `/reject`, `/cancel` (`If-Match`). Permissions `returns.claim.view` / `returns.claim.manage`. A claim is a record: no stock out, no voucher (the Purchase return page and ledger are unbuilt). Rules chosen by the builder, Prakalya to confirm: OPEN to SUBMITTED to SETTLED or REJECTED, OPEN to CANCELLED, a claim that left OPEN is never edited; types Expiry and Breakage (lookup list); claim date is today; supplier must be active, medicine active (discontinued allowed); one line per medicine + batch + expiry; batch and rate are typed, not read from stock (batches carry no supplier); the credit may differ from the amount claimed; credit note date between the claim date and today; 200 lines at most (`meno.returns.claim.max-lines`).
 
 ## Module rules
 1. Cannot return more than sold/purchased minus previous returns.

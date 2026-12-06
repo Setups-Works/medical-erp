@@ -24,17 +24,20 @@ public class CustomerDetailService {
     private final CustomerQueries queries;
     private final TenantFacade tenants;
     private final PermissionChecker permissions;
+    private final PartyProfile profile;
 
-    CustomerDetailService(CustomerQueries queries, TenantFacade tenants, PermissionChecker permissions) {
+    CustomerDetailService(CustomerQueries queries, TenantFacade tenants, PermissionChecker permissions,
+            PartyProfile profile) {
         this.queries = queries;
         this.tenants = tenants;
         this.permissions = permissions;
+        this.profile = profile;
     }
 
     /** Everything the list shows plus the state's name and when the customer was created. */
     public record CustomerDetail(UUID id, String type, String code, String name, String printName, String gstin,
             String stateCode, String stateName, String phone, Integer creditDays, boolean active,
-            Instant createdAt, Instant updatedAt, long version) {
+            Instant createdAt, Instant updatedAt, long version, PartyProfile.Parts profile) {
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +49,7 @@ public class CustomerDetailService {
         CustomerQueries.Row r = d.row();
         String stateName = r.stateCode() == null ? null : tenants.stateName(r.stateCode()).orElse(null);
         return new CustomerDetail(r.id(), r.type(), r.code(), r.name(), r.printName(), r.gstin(), r.stateCode(),
-                stateName, r.phone(), r.creditDays(), r.active(), d.createdAt(), r.updatedAt(), r.version());
+                stateName, r.phone(), r.creditDays(), r.active(), d.createdAt(), r.updatedAt(), r.version(),
+                profile.load(TenantContext.requireTenantId(), r.id()));
     }
 }

@@ -60,22 +60,24 @@ MENO is used all day at counter PCs. Every screen must be usable **without a mou
 
 ## Create new (press `N`, then the key)
 
-| Keys | Opens | Desktop menu |
-|---|---|---|
-| `N S` | New POS bill | New |
-| `N I` | New sales invoice | New |
-| `N O` | New sales order | New |
-| `N Q` | New purchase order | New |
-| `N U` | New purchase invoice | New |
-| `N T` | New stock transfer | New |
-| `N R` | New receipt | New |
-| `N P` | New payment | New |
-| `N E` | New expense | New |
-| `N J` | New journal entry | New |
-| `N M` | New medicine | New |
-| `N C` | New customer | New |
-| `N V` | New supplier | New |
-| `N L` | New ledger | New |
+The Route column is the page from [PAGES.md](../product/PAGES.md). An empty cell means that page is not in the page list yet, so the key says "isn't available yet".
+
+| Keys | Opens | Desktop menu | Route |
+|---|---|---|---|
+| `N S` | New POS bill | New | `/sales/pos` |
+| `N I` | New sales invoice | New | `/sales/invoices/new` |
+| `N O` | New sales order | New |  |
+| `N Q` | New purchase order | New | `/purchase/orders/new` |
+| `N U` | New purchase invoice | New | `/purchase/invoices/new` |
+| `N T` | New stock transfer | New |  |
+| `N R` | New receipt | New |  |
+| `N P` | New payment | New |  |
+| `N E` | New expense | New |  |
+| `N J` | New journal entry | New |  |
+| `N M` | New medicine | New | `/masters/items/new` |
+| `N C` | New customer | New | `/masters/customers/new` |
+| `N V` | New supplier | New | `/masters/suppliers/new` |
+| `N L` | New ledger | New |  |
 
 ## Lists (every ListPage)
 

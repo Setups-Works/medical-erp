@@ -7,7 +7,7 @@ import { http, HttpResponse } from "msw";
 
 const API = "*/api/v1";
 const KEY = "meno.mock-platform.v1";
-const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "MENO Admin", password: "platform-pass-12", permissions: ["platform.reference.manage", "platform.reference.view"] };
+export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "MENO Admin", password: "platform-pass-12", permissions: ["platform.reference.manage", "platform.reference.view", "platform.release.manage", "platform.release.view"] };
 
 type Dataset = {
   code: string; name: string; description: string; sourceName: string; sourceUrl?: string; licence: string; attribution?: string;
@@ -48,10 +48,10 @@ function save(s: State) {
     // Not persisted; fine for a mock.
   }
 }
-function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
+export function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
   return HttpResponse.json({ title: "Error", status, detail, code, ...extra }, { status, headers: { "Content-Type": "application/problem+json" } });
 }
-const staffToken = (request: Request) => {
+export const staffToken = (request: Request) => {
   const t = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
   return t.startsWith("mock-platform.") && load().sessions.includes(t) ? t : null;
 };

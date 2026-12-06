@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PartyCreateRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -43,6 +44,30 @@ export function useCustomers(filter: CustomerFilter, page: number) {
 /** One customer or retailer's profile (Customer details, PTY-02). A 404 means unknown, not a customer, or not this pharmacy's. */
 export const useCustomer = (id: string) =>
   useQuery({ queryKey: keys.party.customer(id), queryFn: () => api.get("/api/v1/customers/{id}", { params: { id } }), enabled: Boolean(id) });
+
+// ---------------------------------------------------------------- Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24)
+
+/** Option lists of the two forms: types, GST registration types with their GSTIN rule, contact / address / licence kinds, states. */
+export const usePartyOptions = () =>
+  useQuery({ queryKey: keys.party.options, queryFn: () => api.get("/api/v1/party-options"), staleTime: 10 * 60_000 });
+
+/** Creates the supplier with its contacts, addresses and licences; the lists refresh on success. */
+export function useAddSupplier() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PartyCreateRequest) => api.post("/api/v1/suppliers", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.all }),
+  });
+}
+
+/** Creates the customer or retailer (the type decides which). */
+export function useAddCustomer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PartyCreateRequest) => api.post("/api/v1/customers", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.all }),
+  });
+}
 
 // ---------------------------------------------------------------- supplier purchase register (reporting, RPT-03)
 

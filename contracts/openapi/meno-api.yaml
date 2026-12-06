@@ -26,11 +26,16 @@ tags:
   name: Stock
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
+- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
+  name: Unit conversions
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
 - description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
   name: Free-quantity schemes
+- description: "Salesmen and agents, transporters, terms and conditions, narrations\
+    \ and payment modes: what sales and purchase documents pick from."
+  name: Document masters
 - description: "A record of what arrived from a supplier: per medicine the batch,\
     \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
     \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
@@ -39,6 +44,12 @@ tags:
   name: Goods received notes
 - description: "Ledger against balance per batch, and the runs that checked it."
   name: Stock reconciliation
+- description: "Expiry and breakage claims raised on a supplier for a list of batches,\
+    \ tracked until the supplier's credit note arrives. A claim is a record: it takes\
+    \ no stock out and posts no voucher. Status: OPEN, SUBMITTED, SETTLED, REJECTED,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
+    \ 4."
+  name: Supplier claims
 - description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
     \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
     \ text with 4 decimals."
@@ -60,12 +71,20 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: Search an Indian medicine data source to pre-fill the Add medicine
+    form.
+  name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
 - description: The signed-in person's in-app notifications.
   name: Notifications
+- description: Which features MENO has switched on for this business.
+  name: Feature flags
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
+- description: "The companies (GST registrations) of one business: add, change, switch\
+    \ off."
+  name: Firms
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
@@ -73,6 +92,9 @@ tags:
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
+- description: "MENO staff only (ADR-0020): feature flags, release channels and the\
+    \ staged desktop rollout."
+  name: Platform releases
 - description: Practice session and the guided tour. No sample data is created yet.
   name: Practice mode
 - description: Register a computer or counter to a branch; rename or retire it.
@@ -82,6 +104,12 @@ tags:
 - description: "Prefix, digits and next number of each document type, per branch and\
     \ financial year (GST Rule 46: at most 16 characters)."
   name: Number series
+- description: "Goods returned to a supplier, with the debit note: the history. A\
+    \ return is batch-wise (each line names the batch the stock leaves) and keeps\
+    \ the original rate and GST. Status: DRAFT, POSTED, CANCELLED. Money is decimal\
+    \ text with 4 decimals, quantities decimal text with 3. Reading only: posting\
+    \ a return is not built yet."
+  name: Purchase returns
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
 - description: "What each role may do, permission by permission."
@@ -118,12 +146,15 @@ tags:
   name: Role discount limits
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "Types, GST registration types, contact / address / licence kinds and\
+    \ states."
+  name: Party options
+- description: "The medicine master: list, search, filters, read and change one."
+  name: Medicines
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: Open a staff invitation link and join the business.
   name: Invitations
-- description: "The medicine master: list, search, filters, read and change one."
-  name: Medicines
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
@@ -138,6 +169,8 @@ tags:
   name: Auth
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: "Shops and warehouses: name, code, address, contact and their own licences."
+  name: Branches
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
 - description: "How a branch prints a bill: paper size, copies, auto cut."
@@ -154,6 +187,8 @@ tags:
   name: Brands
 - description: "The movement ledger of a period, newest first."
   name: Stock movements
+- description: "Barcodes of the medicines: search, scan lookup and the kinds."
+  name: Barcodes
 - description: "The supplier master: list and search."
   name: Suppliers
 paths:
@@ -181,6 +216,7 @@ paths:
           - TAX
           - CATALOGUE
           - PARTIES
+          - DOCUMENTS
           - PURCHASING
           - INVENTORY
           - DATA
@@ -963,9 +999,9 @@ paths:
       - Alert rules
   /api/v1/audit-events:
     get:
-      description: "Filter by person, kind of record, one record (entityType + entityId),\
-        \ action and period (from inclusive, to exclusive, ISO-8601 instants). Before\
-        \ / after values come masked."
+      description: "Filter by person, area of the product (module), kind of record,\
+        \ one record (entityType + entityId), action and period (from inclusive, to\
+        \ exclusive, ISO-8601 instants). Before / after values come masked."
       operationId: listAuditEvents
       parameters:
       - in: query
@@ -1029,6 +1065,7 @@ paths:
           - BRAND
           - SCHEDULE_RULE
           - UNIT
+          - UNIT_CONVERSION
           - NUMBER_SERIES
           - TAX_RATE
           - HSN_TAX
@@ -1041,6 +1078,7 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - SUPPLIER_CLAIM
           - FREE_QTY_SCHEME
           - RACK
           - STOCK_ADJUSTMENT
@@ -1052,6 +1090,28 @@ paths:
           - COUNTER
           - PRACTICE_SESSION
           - ALERT_RULE
+          - SALESMAN
+          - TRANSPORTER
+          - TERMS_CONDITION
+          - NARRATION
+          - PAYMENT_MODE
+      - in: query
+        name: module
+        required: false
+        schema:
+          type: string
+          enum:
+          - PEOPLE
+          - SETUP
+          - TAX
+          - CATALOGUE
+          - PARTIES
+          - DOCUMENTS
+          - PURCHASING
+          - INVENTORY
+          - DATA
+          - DEVICES
+          - OTHER
       - in: query
         name: entityId
         required: false
@@ -1377,7 +1437,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_3
+      operationId: options_6
       responses:
         "200":
           content:
@@ -1512,6 +1572,355 @@ paths:
       summary: Send the 6-digit SMS code
       tags:
       - Verification
+  /api/v1/barcodes:
+    get:
+      description: "q (2+ letters) matches the code or the medicine's name or code\
+        \ anywhere, codes starting with it first; kind filters by EAN13, EAN8, UPCA,\
+        \ GTIN14, INTERNAL or OTHER. By medicine name."
+      operationId: listBarcodes
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodePage"
+          description: One page of barcodes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodePage"
+          description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_BARCODE_KIND_UNKNOWN, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Barcodes with their medicine (page envelope)
+      tags:
+      - Barcodes
+  /api/v1/barcodes/kinds:
+    get:
+      operationId: barcodeKinds
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KindOption"
+          description: The kinds
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KindOption"
+          description: COMMON_PERMISSION_DENIED
+      summary: "The barcode kinds, for the filter"
+      tags:
+      - Barcodes
+  /api/v1/barcodes/lookup:
+    get:
+      description: "The barcode and its medicine, ignoring case."
+      operationId: lookupBarcode
+      parameters:
+      - in: query
+        name: code
+        required: true
+        schema:
+          type: string
+          maxLength: 60
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: The barcode and its medicine
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_BARCODE_NOT_FOUND (also another business's barcode)
+      summary: What a scanned code finds
+      tags:
+      - Barcodes
+  /api/v1/branches:
+    get:
+      description: "Head office first, then in the order they were added. Each item\
+        \ has its firm and its own licences."
+      operationId: listBranches
+      parameters:
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchPage"
+          description: One page of branches
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Branches (page envelope)
+      tags:
+      - Branches
+    post:
+      description: Goes to one of the business's active firms and takes its state.
+        The code is unique in the business.
+      operationId: createBranch_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBranchRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_FIRM_NOT_FOUND"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: "TENANCY_BRANCH_CODE_TAKEN, TENANCY_FIRM_INACTIVE"
+      summary: Add a branch
+      tags:
+      - Branches
+  /api/v1/branches/options:
+    get:
+      description: The business's firms and the kinds of licence.
+      operationId: branchOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchOptions"
+          description: Firms and licence kinds
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the branch form
+      tags:
+      - Branches
+  /api/v1/branches/{id}:
+    put:
+      description: "If-Match: its version. Its firm and head-office flag can't change.\
+        \ Saving without changes keeps the version."
+      operationId: updateBranch_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: TENANCY_BRANCH_NOT_FOUND (also another business's branch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: "TENANCY_BRANCH_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a branch (whole set of values)
+      tags:
+      - Branches
+  /api/v1/branches/{id}/licences:
+    put:
+      description: "If-Match: its version. A kind left out is removed. Drug licences\
+        \ need a future expiry; FSSAI is 14 digits."
+      operationId: saveLicences_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchLicencesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: "Field errors, TENANCY_LICENCE_EXPIRY_REQUIRED, TENANCY_LICENCE_EXPIRED,\
+            \ TENANCY_FSSAI_INVALID, TENANCY_LICENCE_DUPLICATE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: TENANCY_BRANCH_NOT_FOUND (also another business's branch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Set the branch's own licences (whole set)
+      tags:
+      - Branches
   /api/v1/brands:
     get:
       description: q finds names containing it (names starting with it first); companyId
@@ -1697,7 +2106,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -1746,7 +2155,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_3
+      operationId: create_4
       requestBody:
         content:
           application/json:
@@ -1834,7 +2243,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_3
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -1933,7 +2342,7 @@ paths:
     post:
       description: Same rules as approve. Nothing is changed. The reason (up to 200
         characters) is optional.
-      operationId: reject_1
+      operationId: reject_2
       parameters:
       - in: path
         name: id
@@ -2216,6 +2625,60 @@ paths:
       summary: Customers and retailers by name (page envelope)
       tags:
       - Customers
+    post:
+      description: "Creates the party with its contacts, addresses and licences in\
+        \ one transaction. kind is an option of customer_type (RETAILER makes a RETAILER\
+        \ party, the others a CUSTOMER party); registrationType decides whether a\
+        \ GSTIN is required, allowed or not (see /api/v1/party-options). An empty\
+        \ code takes the next automatic one. Exactly one PRIMARY contact (with a mobile)\
+        \ and one BILLING address (its state equals the GSTIN state). RULES (the builder's,\
+        \ Prakalya to confirm): one name per type, one GSTIN per type, one code per\
+        \ pharmacy; licences are stored as given, an expired one is not refused; no\
+        \ scan upload."
+      operationId: addCustomer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "COMMON_VALIDATION_FAILED with errors[]"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_CUSTOMER_NAME_TAKEN, PARTY_CUSTOMER_GSTIN_TAKEN, PARTY_CODE_TAKEN,\
+            \ PARTY_DUPLICATE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED,\
+            \ PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED,\
+            \ PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related"
+      summary: Add a customer or retailer
+      tags:
+      - Customers
   /api/v1/customers/{id}:
     get:
       description: ETag = the version.
@@ -2322,6 +2785,191 @@ paths:
       summary: Retail dashboard tiles
       tags:
       - Retail dashboard
+  /api/v1/document-masters/{kind}:
+    get:
+      description: "kind: salesmen, transporters, terms-and-conditions, narrations\
+        \ or payment-modes. q finds names (and codes) containing it, those starting\
+        \ with it first; active = true / false filters."
+      operationId: listDocumentMasters
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMasterPage"
+          description: One page of masters
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMasterPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMasterPage"
+          description: SALES_MASTER_KIND_UNKNOWN
+      summary: Masters of one kind (page envelope)
+      tags:
+      - Document masters
+    post:
+      description: "Fields the kind doesn't carry are ignored: code (salesmen, payment-modes),\
+        \ mobile (salesmen, transporters), email and commissionPercent (salesmen),\
+        \ gstin (transporters), body (terms-and-conditions). The name must be free\
+        \ ignoring case and extra spaces."
+      operationId: createDocumentMaster
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDocumentMasterRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field
+            codes
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: SALES_MASTER_KIND_UNKNOWN
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: "SALES_<KIND>_CODE_TAKEN, SALES_<KIND>_NAME_TAKEN"
+      summary: Add a master
+      tags:
+      - Document masters
+  /api/v1/document-masters/{kind}/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make it inactive."
+      operationId: updateDocumentMaster
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentMasterUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field
+            codes
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: "SALES_<KIND>_NOT_FOUND (also another business's), SALES_MASTER_KIND_UNKNOWN"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: "SALES_<KIND>_CODE_TAKEN, SALES_<KIND>_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentMaster"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a master (whole set of values)
+      tags:
+      - Document masters
   /api/v1/drug-schedules:
     get:
       description: "Null values mean not confirmed yet; MENO ships no statutory values.\
@@ -2409,6 +3057,225 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/feature-flags:
+    get:
+      operationId: myFeatureFlags
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedFlags"
+          description: "Channel (STABLE or EARLY_ACCESS) and every flag, on or off"
+      summary: My business's feature flags and release channel
+      tags:
+      - Feature flags
+  /api/v1/firms:
+    get:
+      description: "The main firm first, then in the order they were added."
+      operationId: listFirms
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmPage"
+          description: The business's firms
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Firms (page envelope)
+      tags:
+      - Firms
+    post:
+      description: "GSTIN check character, state = GSTIN state, PAN = GSTIN characters\
+        \ 3-12, GSTIN unique in the business. The firm starts its own books (financial\
+        \ year and books start date)."
+      operationId: createFirm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewFirmRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_GSTIN_INVALID,\
+            \ TENANCY_GSTIN_STATE_MISMATCH, TENANCY_PAN_GSTIN_MISMATCH, TENANCY_GSTIN_REQUIRED,\
+            \ TENANCY_GSTIN_NOT_ALLOWED, TENANCY_STATE_UNKNOWN, TENANCY_OPTION_INVALID,\
+            \ TENANCY_FY_START_INVALID, TENANCY_BOOKS_START_OUTSIDE_FY"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: TENANCY_FIRM_GSTIN_TAKEN
+      summary: Add a firm
+      tags:
+      - Firms
+  /api/v1/firms/options:
+    get:
+      description: "Registration types (and whether each needs a GSTIN), states, editions\
+        \ and the month the financial year starts."
+      operationId: firmOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmOptions"
+          description: Choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the firm form
+      tags:
+      - Firms
+  /api/v1/firms/{id}:
+    put:
+      description: "If-Match: its version. The registration (type, GSTIN, PAN, state)\
+        \ of the main firm or of a firm that has a GSTIN can't change; a state can't\
+        \ change while the firm has branches. Saving without changes keeps the version."
+      operationId: updateFirm
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_GSTIN_*,\
+            \ TENANCY_STATE_UNKNOWN, TENANCY_OPTION_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: TENANCY_FIRM_NOT_FOUND (also another business's firm)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: "TENANCY_FIRM_REGISTRATION_LOCKED, TENANCY_FIRM_HAS_BRANCHES,\
+            \ TENANCY_FIRM_GSTIN_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a firm (whole set of values)
+      tags:
+      - Firms
+  /api/v1/firms/{id}/active:
+    put:
+      description: "If-Match: its version. Never deleted. The main firm and a firm\
+        \ that has branches can't be switched off."
+      operationId: setActive
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirmActiveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: Saved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: TENANCY_FIRM_NOT_FOUND (also another business's firm)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: "TENANCY_FIRM_PRIMARY, TENANCY_FIRM_HAS_BRANCHES, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Switch a firm on or off
+      tags:
+      - Firms
   /api/v1/free-qty-schemes:
     get:
       description: "By medicine name, newest start first. q searches medicine name\
@@ -2419,7 +3286,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: q
@@ -2492,7 +3359,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_2
+      operationId: create_3
       requestBody:
         content:
           application/json:
@@ -2643,7 +3510,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_1
+      operationId: list_2
       parameters:
       - in: query
         name: status
@@ -2734,7 +3601,7 @@ paths:
         \ received, and a line is short or excess, not both. Nothing is added to stock.\
         \ Send an Idempotency-Key (UUID): repeating the request with the same key\
         \ returns the same note (200) instead of a second one."
-      operationId: create_1
+      operationId: create_2
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -2807,7 +3674,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_2
+      operationId: options_5
       responses:
         "200":
           content:
@@ -2829,7 +3696,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_2
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -2864,7 +3731,7 @@ paths:
       description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The note stays on record and can't be changed again. Needs
         purchase.grn.manage.
-      operationId: cancel_2
+      operationId: cancel_3
       parameters:
       - in: path
         name: id
@@ -4322,6 +5189,81 @@ paths:
       summary: Medicines by name (page envelope)
       tags:
       - Medicines
+    post:
+      description: "One transaction: the medicine with its identity, control and tax\
+        \ fields, its barcodes (typed or scanned codes, plus an own-label EAN-13 when\
+        \ generateBarcode is true) and the audit entry. Only the name is required;\
+        \ schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST mapping\
+        \ wins; only a non-pharma medicine without one may carry its own taxRateId.\
+        \ Needs catalog.item.manage."
+      operationId: createItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "Added; ETag = its version, Location = the medicine"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID,\
+            \ CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND,\
+            \ CATALOG_CLASS_NOT_FOUND, CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND,\
+            \ TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE, CATALOG_DUPLICATE_BARCODE,\
+            \ CATALOG_BARCODE_GENERATE_FAILED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Created"
+          description: "CATALOG_ITEM_BATCH_REQUIRED, CATALOG_ITEM_TAX_FROM_HSN, CATALOG_ITEM_OWN_GST_NOT_ALLOWED,\
+            \ CATALOG_ITEM_UNIT_PACK_REQUIRED, CATALOG_ITEM_UNIT_SAME, CATALOG_ITEM_UNIT_NO_CONVERSION,\
+            \ CATALOG_BARCODE_LIMIT"
+      summary: Add a medicine
+      tags:
+      - Medicines
+  /api/v1/items/add-options:
+    get:
+      operationId: addOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddOptions"
+          description: The form lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Lists for the Add medicine form: manufacturers, dosage forms, schedules,\
+        \ departments, natures, categories, therapeutic classes, storage conditions,\
+        \ units and the GST rates in force"
+      tags:
+      - Medicines
   /api/v1/items/discontinued:
     get:
       description: "Medicines flagged discontinued, newest date first then by name.\
@@ -4458,6 +5400,41 @@ paths:
           description: COMMON_PERMISSION_DENIED
       summary: "Lists for the medicine form: every active manufacturer, dosage forms\
         \ in use, schedules"
+      tags:
+      - Medicines
+  /api/v1/items/hsn-tax:
+    get:
+      description: "From the business's HSN mapping (GST configuration). mapped =\
+        \ false when the HSN has no mapping today: a non-pharma medicine may then\
+        \ carry its own rate."
+      operationId: hsnTax
+      parameters:
+      - in: query
+        name: hsn
+        required: true
+        schema:
+          type: string
+          pattern: "[0-9]{4}([0-9]{2}){0,2}"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnTax"
+          description: "The rate, or mapped = false"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnTax"
+          description: "Field errors (the HSN has 4, 6 or 8 digits)"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnTax"
+          description: COMMON_PERMISSION_DENIED
+      summary: The GST an HSN code carries today
       tags:
       - Medicines
   /api/v1/items/merge:
@@ -4633,6 +5610,171 @@ paths:
       summary: Change a medicine (whole set of details)
       tags:
       - Medicines
+  /api/v1/items/{id}/barcodes:
+    get:
+      operationId: getItemBarcodes
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBarcodes"
+          description: "The barcodes, oldest first, with the most one medicine may\
+            \ carry"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBarcodes"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBarcodes"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: A medicine's barcodes
+      tags:
+      - Medicines
+    post:
+      description: "The kind is read from the code: 8, 12, 13 or 14 digits must have\
+        \ a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); a 13-digit code\
+        \ starting with 2 is the pharmacy's own; any other 3 to 48 letters, digits\
+        \ or . _ / - is a supplier's own. Unique in the business ignoring case."
+      operationId: addItemBarcode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BarcodeRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: Added
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: "Field errors, CATALOG_BARCODE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: "CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_BARCODE_LIMIT
+      summary: Add a barcode to a medicine
+      tags:
+      - Medicines
+  /api/v1/items/{id}/barcodes/generate:
+    post:
+      description: An EAN-13 starting with 2 (GS1's in-store range) from the business's
+        own counter.
+      operationId: generateItemBarcode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: Made
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: "CATALOG_ITEM_MERGED, CATALOG_BARCODE_GENERATE_FAILED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BarcodeView"
+          description: CATALOG_BARCODE_LIMIT
+      summary: Make an own-label barcode for a medicine
+      tags:
+      - Medicines
+  /api/v1/items/{id}/barcodes/{barcodeId}:
+    delete:
+      operationId: removeItemBarcode
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: barcodeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "CATALOG_ITEM_NOT_FOUND, CATALOG_BARCODE_NOT_FOUND (also another\
+            \ tenant's)"
+      summary: Remove a barcode from a medicine
+      tags:
+      - Medicines
   /api/v1/items/{id}/discontinuation:
     put:
       description: "If-Match: the medicine's version. The medicine stays active and\
@@ -4754,6 +5896,39 @@ paths:
       summary: "Who changed this medicine, newest first (Medicine details)"
       tags:
       - Medicines
+  /api/v1/items/{id}/profile:
+    get:
+      operationId: getItemProfile
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+          description: The profile
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProfile"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "A medicine's product profile: department, units, shelf life, the GST\
+        \ in force and its barcodes"
+      tags:
+      - Medicines
   /api/v1/items/{id}/resume:
     post:
       description: "If-Match: the medicine's version. Clears the date, reason and\
@@ -4809,6 +5984,43 @@ paths:
                 $ref: "#/components/schemas/ItemDetail"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: Put a discontinued medicine back in use
+      tags:
+      - Medicines
+  /api/v1/items/{id}/substitutes:
+    get:
+      description: "Other active medicines of the business whose composition (salts\
+        \ and strengths, in any order) and dosage form match. unavailableReason says\
+        \ why there is no lookup (NO_COMPOSITION, NO_DOSAGE_FORM). At most 100, by\
+        \ name. Read only."
+      operationId: getItemSubstitutes
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: The substitutes (may be empty)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSubstitutes"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)
+      summary: "Substitute medicines: the same salts and strengths in the same dosage\
+        \ form"
       tags:
       - Medicines
   /api/v1/manufacturers:
@@ -4973,6 +6185,108 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/medicine-reference/products/{productId}:
+    get:
+      operationId: product
+      parameters:
+      - in: path
+        name: productId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: "The product: name, composition, form, manufacturer, pack,\
+            \ MRP hint"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_ID_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_NOT_FOUND
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_RATE_LIMITED
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceProduct"
+          description: CATALOG_REFERENCE_UNAVAILABLE
+      summary: "One medicine from the reference, by its reference id (DDID…)"
+      tags:
+      - Medicine reference
+  /api/v1/medicine-reference/search:
+    get:
+      description: "Needs 2 to 80 characters. Never cached. The notes say when the\
+        \ provider guessed (fuzzy spelling, a unit it ignored). If the provider is\
+        \ down the form is filled by hand."
+      operationId: search
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: Matches (may be empty) and the provider's notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: CATALOG_REFERENCE_QUERY_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: COMMON_PERMISSION_DENIED
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: CATALOG_REFERENCE_RATE_LIMITED
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceSearch"
+          description: CATALOG_REFERENCE_UNAVAILABLE (also when no provider is set)
+      summary: "Search the medicine reference by brand, salt or pack"
+      tags:
+      - Medicine reference
   /api/v1/notifications:
     get:
       description: Newest first. unread=true keeps only the ones not read yet. Every
@@ -5561,7 +6875,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_1
+      operationId: options_4
       responses:
         "200":
           content:
@@ -5707,6 +7021,28 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/party-options:
+    get:
+      description: "Needs one of party.supplier.create / .view, party.customer.create\
+        \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
+        \ and inputCredit (null = not confirmed)."
+      operationId: options_3
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyOptions"
+          description: The lists
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Option lists of the supplier and customer forms
+      tags:
+      - Party options
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -5863,6 +7199,542 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/platform/releases/changes:
+    get:
+      description: "The last 50 changes made on this page, newest first."
+      operationId: listChanges
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+          description: "Who changed what, and when"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangeList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Recent changes
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases:
+    get:
+      operationId: listReleases
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseList"
+          description: "Releases with channel, stage and status"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Desktop releases, newest first"
+      tags:
+      - Platform releases
+    post:
+      description: Starts as DRAFT (nobody gets it yet).
+      operationId: createRelease
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReleaseRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "Field errors, PLATFORM_RELEASE_VERSION_INVALID, PLATFORM_CHANNEL_UNKNOWN"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_EXISTS
+      summary: List a desktop release
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases/{id}/advance:
+    post:
+      description: "If-Match: the release's version."
+      operationId: advanceRelease
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Moved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "PLATFORM_RELEASE_NOT_ADVANCEABLE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Move a release to its next rollout stage
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases/{id}/halt:
+    post:
+      description: "If-Match: the release's version."
+      operationId: haltRelease
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HaltRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Halted; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "PLATFORM_RELEASE_NOT_HALTABLE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Halt a rolling-out release
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/desktop-releases/{id}/resume:
+    post:
+      description: "If-Match: the release's version."
+      operationId: resumeRelease
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: Resumed; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: PLATFORM_RELEASE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: "PLATFORM_RELEASE_NOT_HALTED, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesktopRelease"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Resume a halted release
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags:
+    get:
+      description: Each flag with how many businesses have an override.
+      operationId: listFlags
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagList"
+          description: "The flags, by code"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlagList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Feature flags
+      tags:
+      - Platform releases
+    post:
+      operationId: createFlag
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFlagRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: "Field errors, PLATFORM_FLAG_CODE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: PLATFORM_FLAG_EXISTS
+      summary: Create a feature flag
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags/{code}:
+    put:
+      description: "If-Match: the flag's version."
+      operationId: updateFlag
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FlagRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: PLATFORM_FLAG_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformFlag"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a feature flag
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags/{code}/tenants:
+    get:
+      operationId: listOverrides
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverrideList"
+          description: "The overrides, by business name"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverrideList"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverrideList"
+          description: PLATFORM_FLAG_NOT_FOUND
+      summary: Businesses with their own setting for a flag
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/flags/{code}/tenants/{tenantId}:
+    delete:
+      operationId: clearOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "PLATFORM_FLAG_NOT_FOUND, PLATFORM_TENANT_NOT_FOUND, PLATFORM_OVERRIDE_NOT_FOUND"
+      summary: Remove a business's own setting for a flag
+      tags:
+      - Platform releases
+    put:
+      operationId: setOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OverrideRequest"
+        required: true
+      responses:
+        "204":
+          description: Saved
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "PLATFORM_FLAG_NOT_FOUND, PLATFORM_TENANT_NOT_FOUND"
+      summary: Turn a flag on or off for one business
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/options:
+    get:
+      operationId: releaseOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformReleaseOptions"
+          description: Channels and the rollout stages in order
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformReleaseOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Channels and rollout stages
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/tenants:
+    get:
+      description: "At most 20, newest first, with their channel."
+      operationId: findTenants
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantList"
+          description: Matching businesses
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Find businesses by name or code
+      tags:
+      - Platform releases
+  /api/v1/platform/releases/tenants/{tenantId}/channel:
+    put:
+      operationId: setChannel
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: The business with its new channel
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: PLATFORM_CHANNEL_UNKNOWN
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformTenant"
+          description: PLATFORM_TENANT_NOT_FOUND
+      summary: Move a business to a release channel
+      tags:
+      - Platform releases
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -5871,7 +7743,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_4
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -5957,7 +7829,7 @@ paths:
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list
+      operationId: list_1
       parameters:
       - in: query
         name: status
@@ -6047,7 +7919,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create
+      operationId: create_1
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -6117,7 +7989,7 @@ paths:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
         \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
-      operationId: options
+      operationId: options_2
       responses:
         "200":
           content:
@@ -6138,7 +8010,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_1
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -6173,7 +8045,7 @@ paths:
       description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
         If-Match = the version. The order stays on record and can't be changed again.
         Needs purchase.order.manage.
-      operationId: cancel_1
+      operationId: cancel_2
       parameters:
       - in: path
         name: id
@@ -6291,6 +8163,153 @@ paths:
       summary: Issue a draft order
       tags:
       - Purchase orders
+  /api/v1/purchase-returns:
+    get:
+      description: "Returns of every branch of the tenant, newest first. Filters (all\
+        \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
+        \ (a code from /options), q (return number or supplier name, 2+ characters),\
+        \ from / to (return date, inclusive). Needs returns.purchase.view."
+      operationId: list_5
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reason
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnPage"
+          description: One page of returns
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnPage"
+          description: "RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_REASON_INVALID,\
+            \ RETURNS_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Purchase returns (page envelope)
+      tags:
+      - Purchase returns
+  /api/v1/purchase-returns/options:
+    get:
+      description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
+      operationId: options_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the history screen needs
+      tags:
+      - Purchase returns
+  /api/v1/purchase-returns/{id}:
+    get:
+      description: ETag = the version. Needs returns.purchase.view.
+      operationId: get_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: The return
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)
+      summary: One purchase return with its lines
+      tags:
+      - Purchase returns
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
@@ -7489,7 +9508,7 @@ paths:
     post:
       description: "Needs inventory.adjustment.create and only the person who wrote\
         \ it may cancel. If-Match: its version."
-      operationId: cancel
+      operationId: cancel_1
       parameters:
       - in: path
         name: id
@@ -7541,7 +9560,7 @@ paths:
       description: "Needs inventory.adjustment.approve and must be a DIFFERENT person\
         \ from the one who wrote it. If-Match: its version. decisionNote (3-200 characters)\
         \ is required."
-      operationId: reject
+      operationId: reject_1
       parameters:
       - in: path
         name: id
@@ -7760,7 +9779,7 @@ paths:
     get:
       description: "The tenant's branches by name (id, code, name), for the branch\
         \ filter of the stock screens."
-      operationId: listBranches
+      operationId: listBranches_1
       responses:
         "200":
           content:
@@ -8709,6 +10728,474 @@ paths:
       summary: Change a storage condition (whole set of values)
       tags:
       - Storage conditions
+  /api/v1/supplier-claims:
+    get:
+      description: "Claims of every branch of the tenant, newest first. Filters (all\
+        \ optional): status, claimType, supplierId, branchId, q (claim number, credit\
+        \ note number or supplier name, 2+ characters), from / to (claim date, inclusive).\
+        \ Needs returns.claim.view."
+      operationId: list
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: claimType
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimPage"
+          description: One page of claims
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimPage"
+          description: "RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_CLAIM_TYPE_INVALID,\
+            \ RETURNS_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Supplier claims (page envelope)
+      tags:
+      - Supplier claims
+    post:
+      description: "Needs returns.claim.manage. Takes the next number of the branch's\
+        \ Supplier claim series for the financial year of today, in the same transaction.\
+        \ The claim date is today. branchId may be left out when the person works\
+        \ at one branch only. claimType is one of the types from /options. Per line:\
+        \ batchNo (1 to 30 characters), expiryDate, qty (above 0) and rate (above\
+        \ 0, per unit). The line amount is qty x rate and the total is their sum.\
+        \ Nothing leaves stock. Send an Idempotency-Key (UUID): repeating the request\
+        \ with the same key returns the same claim (200) instead of a second one."
+      operationId: create
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same create
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierClaimCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "Field errors, RETURNS_CLAIM_TYPE_INVALID, RETURNS_CLAIM_LINES_REQUIRED,\
+            \ RETURNS_CLAIM_TOO_MANY_LINES, RETURNS_CLAIM_QTY_INVALID, RETURNS_CLAIM_RATE_INVALID,\
+            \ RETURNS_CLAIM_BATCH_INVALID, RETURNS_CLAIM_EXPIRY_REQUIRED, RETURNS_CLAIM_NOTES_INVALID,\
+            \ RETURNS_CLAIM_BRANCH_REQUIRED, RETURNS_CLAIM_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND, RETURNS_CLAIM_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "TENANCY_NUMBER_SERIES_MISSING (no Supplier claim series for\
+            \ the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "RETURNS_CLAIM_SUPPLIER_INACTIVE, RETURNS_CLAIM_ITEM_INACTIVE,\
+            \ RETURNS_CLAIM_DUPLICATE_BATCH, RETURNS_CLAIM_NO_BRANCH, RETURNS_CLAIM_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Raise a supplier claim (status OPEN)
+      tags:
+      - Supplier claims
+  /api/v1/supplier-claims/options:
+    get:
+      description: "The branches the signed-in person may raise a claim from, the\
+        \ claim types, the limits and the statuses. Needs returns.claim.manage."
+      operationId: options
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the raise-a-claim screen needs
+      tags:
+      - Supplier claims
+  /api/v1/supplier-claims/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to change the claim.
+        Each line says whether its expiry date was already past on the claim date
+        (expired). Needs returns.claim.view.
+      operationId: get_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: The claim
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: RETURNS_CLAIM_NOT_FOUND (also another tenant's claim)
+      summary: One supplier claim with its batches
+      tags:
+      - Supplier claims
+  /api/v1/supplier-claims/{id}/cancel:
+    post:
+      description: OPEN to CANCELLED with a reason (1 to 200 characters). If-Match
+        = the version. The claim stays on record and can't be changed again. Needs
+        returns.claim.manage.
+      operationId: cancel
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierClaimReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Cancelled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "RETURNS_CLAIM_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: RETURNS_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_CANCELLABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel a claim that was not sent
+      tags:
+      - Supplier claims
+  /api/v1/supplier-claims/{id}/reject:
+    post:
+      description: SUBMITTED to REJECTED with a reason (1 to 200 characters). If-Match
+        = the version. Needs returns.claim.manage.
+      operationId: reject
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierClaimReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Rejected; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "RETURNS_CLAIM_REASON_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: RETURNS_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_ANSWERABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Record that the supplier refused the claim
+      tags:
+      - Supplier claims
+  /api/v1/supplier-claims/{id}/settle:
+    post:
+      description: "SUBMITTED to SETTLED. creditNoteNo (1 to 40 characters), creditNoteDate\
+        \ (not after today, not before the claim date) and creditAmount (above 0;\
+        \ may differ from the amount claimed). If-Match = the version. Needs returns.claim.manage."
+      operationId: settle
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierClaimSettleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Settled; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "RETURNS_CLAIM_CREDIT_NO_INVALID, RETURNS_CLAIM_CREDIT_DATE_INVALID,\
+            \ RETURNS_CLAIM_CREDIT_AMOUNT_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: RETURNS_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_ANSWERABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Record the supplier's credit note
+      tags:
+      - Supplier claims
+  /api/v1/supplier-claims/{id}/submit:
+    post:
+      description: OPEN to SUBMITTED. If-Match = the version. Needs returns.claim.manage.
+      operationId: submit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Submitted; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: RETURNS_CLAIM_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_SUBMITTABLE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a claim as sent to the supplier
+      tags:
+      - Supplier claims
   /api/v1/suppliers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -8765,6 +11252,59 @@ paths:
                 $ref: "#/components/schemas/SupplierPage"
           description: COMMON_PERMISSION_DENIED
       summary: Suppliers by name (page envelope)
+      tags:
+      - Suppliers
+    post:
+      description: "Creates the party with its contacts, addresses and licences in\
+        \ one transaction. kind is an option of vendor_type; registrationType decides\
+        \ whether a GSTIN is required, allowed or not (see /api/v1/party-options).\
+        \ An empty code takes the next automatic one. Exactly one PRIMARY contact\
+        \ (with a mobile) and one BILLING address (its state equals the GSTIN state).\
+        \ RULES (the builder's, Prakalya to confirm): one name per type, one GSTIN\
+        \ per type, one code per pharmacy; licences are stored as given, an expired\
+        \ one is not refused; no scan upload."
+      operationId: addSupplier
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "COMMON_VALIDATION_FAILED with errors[]"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_SUPPLIER_NAME_TAKEN, PARTY_SUPPLIER_GSTIN_TAKEN, PARTY_CODE_TAKEN,\
+            \ PARTY_DUPLICATE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyCreated"
+          description: "PARTY_OPTION_INVALID, PARTY_GSTIN_REQUIRED, PARTY_GSTIN_NOT_ALLOWED,\
+            \ PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, PARTY_PRIMARY_CONTACT_REQUIRED,\
+            \ PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related"
+      summary: Add a supplier
       tags:
       - Suppliers
   /api/v1/suppliers/{id}:
@@ -9788,6 +12328,156 @@ paths:
         \ delivery is set up"
       tags:
       - Team
+  /api/v1/unit-conversions:
+    get:
+      description: "Each conversion (larger unit, smaller unit, factor) and each chain\
+        \ from its largest unit down, with the factor of every step and in total."
+      operationId: listUnitConversions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversionList"
+          description: Conversions and chains
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversionList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Conversions and the chains they make
+      tags:
+      - Unit conversions
+    post:
+      description: 1 larger unit = factor smaller units. A unit converts into one
+        smaller unit only; chains are built by following conversions.
+      operationId: createUnitConversion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUnitConversionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "Field errors, CATALOG_UNIT_CONVERSION_FACTOR, CATALOG_UNIT_CONVERSION_SAME_UNIT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: CATALOG_UNIT_NOT_FOUND (also another business's unit)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "CATALOG_UNIT_CONVERSION_EXISTS, CATALOG_UNIT_CONVERSION_LOOP,\
+            \ CATALOG_UNIT_CONVERSION_FRACTION, CATALOG_UNIT_INACTIVE"
+      summary: Add a conversion
+      tags:
+      - Unit conversions
+  /api/v1/unit-conversions/{id}:
+    delete:
+      description: "For a conversion added by mistake. Nothing uses conversions yet;\
+        \ once medicines and stock do, a conversion in use cannot be removed."
+      operationId: deleteUnitConversion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's)
+      summary: Remove a conversion
+      tags:
+      - Unit conversions
+    put:
+      description: "If-Match: its version. The units cannot be changed: remove it\
+        \ and add another. Saving the same factor keeps the version."
+      operationId: updateUnitConversion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitConversionFactorRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "Field errors, CATALOG_UNIT_CONVERSION_FACTOR"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: CATALOG_UNIT_CONVERSION_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: "CATALOG_UNIT_CONVERSION_FRACTION, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitConversion"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a conversion's factor
+      tags:
+      - Unit conversions
   /api/v1/units:
     get:
       description: q finds codes and names containing it (those starting with it first);
@@ -10035,6 +12725,52 @@ components:
           format: uuid
         name:
           type: string
+    AddOptions:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryOption"
+        departments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Option"
+        dosageForms:
+          type: array
+          items:
+            type: string
+        manufacturers:
+          type: array
+          items:
+            $ref: "#/components/schemas/ManufacturerOption"
+        maxBarcodes:
+          type: integer
+          format: int32
+        natures:
+          type: array
+          items:
+            $ref: "#/components/schemas/Option"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+        storageConditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/NamedOption"
+        taxRates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxRateOption"
+        therapeuticClasses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryOption"
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitOption"
     Address:
       type: object
       properties:
@@ -10259,6 +12995,10 @@ components:
           format: uuid
         ip:
           type: string
+        module:
+          type: string
+        moduleLabel:
+          type: string
         summary:
           type: string
         userId:
@@ -10296,6 +13036,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AuditChoice"
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditChoice"
         people:
           type: array
           items:
@@ -10307,6 +13051,59 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    BarcodePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BarcodeView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BarcodeRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "\\s*[A-Za-z0-9._/-]{3,48}\\s*"
+      required:
+      - code
+    BarcodeView:
+      type: object
+      properties:
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        itemActive:
+          type: boolean
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          type: string
+        kindLabel:
           type: string
     BatchStockLine:
       type: object
@@ -10414,6 +13211,55 @@ components:
       required:
       - booksStartDate
       - financialYearStart
+    BranchLicence:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - DRUG_RETAIL
+          - DRUG_WHOLESALE
+          - FSSAI
+          - NARCOTIC
+        kindLabel:
+          type: string
+        number:
+          type: string
+        validTo:
+          type: string
+          format: date
+    BranchLicenceRequest:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - DRUG_RETAIL
+          - DRUG_WHOLESALE
+          - FSSAI
+          - NARCOTIC
+        number:
+          type: string
+          maxLength: 40
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+        validTo:
+          type: string
+          format: date
+      required:
+      - kind
+      - number
+    BranchLicencesRequest:
+      type: object
+      properties:
+        licences:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchLicenceRequest"
+          maxItems: 4
+          minItems: 0
+      required:
+      - licences
     BranchOption:
       type: object
       properties:
@@ -10426,6 +13272,36 @@ components:
           format: uuid
         name:
           type: string
+    BranchOptions:
+      type: object
+      properties:
+        firms:
+          type: array
+          items:
+            $ref: "#/components/schemas/FirmChoice"
+        licenceKinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/LicenceKindChoice"
+    BranchPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchSettingsView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     BranchRequest:
       type: object
       properties:
@@ -10473,6 +13349,103 @@ components:
       - name
       - pin
       - stateCode
+    BranchSettingsRequest:
+      type: object
+      properties:
+        addressLine1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        addressLine2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        code:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9]{1,10}"
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "|[6-9][0-9]{9}"
+        pin:
+          type: string
+          minLength: 1
+          pattern: "[1-9][0-9]{5}"
+      required:
+      - addressLine1
+      - city
+      - code
+      - name
+      - pin
+    BranchSettingsView:
+      type: object
+      properties:
+        addressLine1:
+          type: string
+        addressLine2:
+          type: string
+        city:
+          type: string
+        code:
+          type: string
+        companyId:
+          type: string
+          format: uuid
+        district:
+          type: string
+        email:
+          type: string
+        firmGstin:
+          type: string
+        firmName:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        licences:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchLicence"
+        name:
+          type: string
+        phone:
+          type: string
+        pin:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     BranchView:
       type: object
       properties:
@@ -10766,6 +13739,17 @@ components:
         version:
           type: integer
           format: int64
+    CategoryOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parentId:
+          type: string
+          format: uuid
     CategoryUpdateRequest:
       type: object
       properties:
@@ -10779,6 +13763,22 @@ components:
       required:
       - active
       - name
+    ChangeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformChange"
+    ChannelRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - channel
     Check:
       type: object
       properties:
@@ -10979,6 +13979,16 @@ components:
             type: string
       required:
       - settings
+    ConversionUnit:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     CounterPage:
       type: object
       properties:
@@ -11065,6 +14075,49 @@ components:
         version:
           type: integer
           format: int64
+    CreateFlagRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: "^[a-z][a-z0-9_.-]{2,59}$"
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+        earlyAccessEnabled:
+          type: boolean
+        enabled:
+          type: boolean
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - code
+      - earlyAccessEnabled
+      - enabled
+      - name
+    CreateReleaseRequest:
+      type: object
+      properties:
+        appVersion:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$"
+        channel:
+          type: string
+          maxLength: 20
+          minLength: 0
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - appVersion
+      - channel
     CreateRequest:
       type: object
       properties:
@@ -11087,6 +14140,13 @@ components:
       - changes
       - entity
       - expectedCount
+    Created:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/ItemDetail"
+        profile:
+          $ref: "#/components/schemas/ItemProfile"
     CustomerDetail:
       type: object
       properties:
@@ -11111,6 +14171,8 @@ components:
           type: string
         printName:
           type: string
+        profile:
+          $ref: "#/components/schemas/PartyProfileView"
         stateCode:
           type: string
         stateName:
@@ -11166,6 +14228,34 @@ components:
         stateCode:
           type: string
         type:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    DesktopRelease:
+      type: object
+      properties:
+        appVersion:
+          type: string
+        channel:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        haltReason:
+          type: string
+        id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        rolloutPercent:
+          type: integer
+          format: int32
+        status:
           type: string
         updatedAt:
           type: string
@@ -11377,6 +14467,94 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    DocumentMaster:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+        code:
+          type: string
+        commissionPercent:
+          type: string
+        email:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mobile:
+          type: string
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    DocumentMasterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentMaster"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DocumentMasterUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        code:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "\\s*[A-Za-z0-9]{0,10}\\s*"
+        commissionPercent:
+          type: string
+          maxLength: 10
+          minLength: 0
+          pattern: "\\s*(\\d{1,3}(\\.\\d{1,2})?)?\\s*"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        gstin:
+          type: string
+          maxLength: 20
+          minLength: 0
+        mobile:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "[0-9+\\s-]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - name
     DriftLine:
       type: object
       properties:
@@ -11438,6 +14616,13 @@ components:
         unclassifiedItemCount:
           type: integer
           format: int64
+    EditionChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     ExpiryAction:
       type: object
       properties:
@@ -11553,6 +14738,225 @@ components:
           - ACTIVE
           - INACTIVE
           - ALL
+    FirmActiveRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+      required:
+      - active
+    FirmChoice:
+      type: object
+      properties:
+        active:
+          type: boolean
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+    FirmOptions:
+      type: object
+      properties:
+        editions:
+          type: array
+          items:
+            $ref: "#/components/schemas/EditionChoice"
+        financialYearStartMonth:
+          type: integer
+          format: int32
+        registrationTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationChoice"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/StateChoice"
+    FirmPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FirmView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    FirmRequest:
+      type: object
+      properties:
+        addressLine1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        addressLine2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        edition:
+          type: string
+          maxLength: 20
+          minLength: 0
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        gstin:
+          type: string
+          pattern: "|[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]"
+        legalName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        pan:
+          type: string
+          minLength: 1
+          pattern: "[A-Z]{5}[0-9]{4}[A-Z]"
+        phone:
+          type: string
+          pattern: "|[6-9][0-9]{9}"
+        pin:
+          type: string
+          minLength: 1
+          pattern: "[1-9][0-9]{5}"
+        registrationType:
+          type: string
+          maxLength: 50
+          minLength: 0
+        stateCode:
+          type: string
+          minLength: 1
+          pattern: "[0-9]{2}"
+        tradeName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - addressLine1
+      - city
+      - edition
+      - legalName
+      - pan
+      - pin
+      - registrationType
+      - stateCode
+    FirmView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        addressLine1:
+          type: string
+        addressLine2:
+          type: string
+        booksStartDate:
+          type: string
+          format: date
+        branchCount:
+          type: integer
+          format: int64
+        city:
+          type: string
+        district:
+          type: string
+        edition:
+          type: string
+        editionLabel:
+          type: string
+        email:
+          type: string
+        financialYear:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        legalName:
+          type: string
+        pan:
+          type: string
+        phone:
+          type: string
+        pin:
+          type: string
+        primary:
+          type: boolean
+        registrationLocked:
+          type: boolean
+        registrationType:
+          type: string
+        registrationTypeLabel:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        tradeName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    FlagList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformFlag"
+    FlagRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+        earlyAccessEnabled:
+          type: boolean
+        enabled:
+          type: boolean
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - earlyAccessEnabled
+      - enabled
+      - name
     ForgotPasswordRequest:
       type: object
       properties:
@@ -11978,6 +15382,20 @@ components:
           format: uuid
         name:
           type: string
+    Gst:
+      type: object
+      properties:
+        cess:
+          type: string
+        rate:
+          type: string
+        source:
+          type: string
+        taxInclusive:
+          type: boolean
+        taxRateId:
+          type: string
+          format: uuid
     GstRegistration:
       type: object
       properties:
@@ -12047,6 +15465,15 @@ components:
           type: string
         tradeName:
           type: string
+    HaltRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - reason
     HsnRate:
       type: object
       properties:
@@ -12101,6 +15528,23 @@ components:
         totalPages:
           type: integer
           format: int32
+    HsnTax:
+      type: object
+      properties:
+        cess:
+          type: string
+        hsn:
+          type: string
+        mapped:
+          type: boolean
+        rate:
+          type: string
+        taxRateId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
     IfscInfo:
       type: object
       properties:
@@ -12497,6 +15941,151 @@ components:
           type: string
         severity:
           type: string
+    ItemBarcodes:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BarcodeView"
+        max:
+          type: integer
+          format: int32
+    ItemCreateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        barcodeEnabled:
+          type: boolean
+        barcodes:
+          type: array
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+            pattern: "\\s*[A-Za-z0-9._/-]{3,48}\\s*"
+          maxItems: 20
+          minItems: 0
+        batchEnabled:
+          type: boolean
+        brand:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        categoryId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9/_-]{1,30})?\\s*"
+        composition:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        department:
+          type: string
+          maxLength: 50
+          minLength: 0
+        dosageForm:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        generateBarcode:
+          type: boolean
+        genericName:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        hsnCode:
+          type: string
+          pattern: "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*"
+        looseUnitId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        nature:
+          type: string
+          maxLength: 50
+          minLength: 0
+        packLabel:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packQuantity:
+          type: string
+          pattern: "\\s*(\\d{1,11}(\\.\\d{1,3})?)?\\s*"
+        packType:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        packUnitId:
+          type: string
+          format: uuid
+        printName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        referenceId:
+          type: string
+          pattern: "^DDID[A-Z0-9]{4,20}$"
+        remarks:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+          maxLength: 10
+          minLength: 0
+        shelfLifeMonths:
+          type: integer
+          format: int32
+          maximum: 600
+          minimum: 1
+        storageConditionId:
+          type: string
+          format: uuid
+        taxInclusive:
+          type: boolean
+        taxRateId:
+          type: string
+          format: uuid
+        therapeuticClassId:
+          type: string
+          format: uuid
+        warrantyMonths:
+          type: integer
+          format: int32
+          maximum: 600
+          minimum: 1
+      required:
+      - name
     ItemDetail:
       type: object
       properties:
@@ -12658,6 +16247,66 @@ components:
         totalPages:
           type: integer
           format: int32
+    ItemProfile:
+      type: object
+      properties:
+        barcodeEnabled:
+          type: boolean
+        barcodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BarcodeView"
+        batchEnabled:
+          type: boolean
+        category:
+          $ref: "#/components/schemas/Named"
+        department:
+          type: string
+        departmentLabel:
+          type: string
+        gst:
+          $ref: "#/components/schemas/Gst"
+        hsnCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        looseUnit:
+          $ref: "#/components/schemas/UnitRef"
+        maxBarcodes:
+          type: integer
+          format: int32
+        nature:
+          type: string
+        natureLabel:
+          type: string
+        packUnit:
+          $ref: "#/components/schemas/UnitRef"
+        remarks:
+          type: string
+        shelfLifeMonths:
+          type: integer
+          format: int32
+        storageCondition:
+          $ref: "#/components/schemas/Named"
+        therapeuticClass:
+          $ref: "#/components/schemas/Named"
+        warrantyMonths:
+          type: integer
+          format: int32
+    ItemSubstitutes:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/SubstituteSource"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Substitute"
+        truncated:
+          type: boolean
+        unavailableReason:
+          type: string
     ItemSummary:
       type: object
       properties:
@@ -12782,6 +16431,13 @@ components:
           format: uuid
         name:
           type: string
+    KindOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LicenceEntry:
       type: object
       properties:
@@ -12790,6 +16446,20 @@ components:
         validTo:
           type: string
           format: date
+    LicenceKindChoice:
+      type: object
+      properties:
+        expiryRequired:
+          type: boolean
+        kind:
+          type: string
+          enum:
+          - DRUG_RETAIL
+          - DRUG_WHOLESALE
+          - FSSAI
+          - NARCOTIC
+        label:
+          type: string
     LicenceRequest:
       type: object
       properties:
@@ -13254,6 +16924,22 @@ components:
           type: string
         outQty:
           type: string
+    Named:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    NamedOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     NewAdjustmentRequest:
       type: object
       properties:
@@ -13275,6 +16961,17 @@ components:
       - lines
       - note
       - reasonCode
+    NewBranchRequest:
+      type: object
+      properties:
+        branch:
+          $ref: "#/components/schemas/BranchSettingsRequest"
+        companyId:
+          type: string
+          format: uuid
+      required:
+      - branch
+      - companyId
     NewBrandRequest:
       type: object
       properties:
@@ -13320,6 +17017,59 @@ components:
           minItems: 0
       required:
       - lines
+    NewDocumentMasterRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 2000
+          minLength: 0
+        code:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "\\s*[A-Za-z0-9]{0,10}\\s*"
+        commissionPercent:
+          type: string
+          maxLength: 10
+          minLength: 0
+          pattern: "\\s*(\\d{1,3}(\\.\\d{1,2})?)?\\s*"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        gstin:
+          type: string
+          maxLength: 20
+          minLength: 0
+        mobile:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "[0-9+\\s-]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - name
+    NewFirmRequest:
+      type: object
+      properties:
+        booksStartDate:
+          type: string
+          format: date
+        financialYearStart:
+          type: string
+          format: date
+        firm:
+          $ref: "#/components/schemas/FirmRequest"
+      required:
+      - booksStartDate
+      - financialYearStart
+      - firm
     NewHsnRateRequest:
       type: object
       properties:
@@ -13454,6 +17204,23 @@ components:
       required:
       - rate
       - validFrom
+    NewUnitConversionRequest:
+      type: object
+      properties:
+        factor:
+          type: string
+          minLength: 1
+          pattern: "\\s*\\d{1,11}(\\.\\d{1,3})?\\s*"
+        fromUnitId:
+          type: string
+          format: uuid
+        toUnitId:
+          type: string
+          format: uuid
+      required:
+      - factor
+      - fromUnitId
+      - toUnitId
     NewUnitRequest:
       type: object
       properties:
@@ -13795,6 +17562,20 @@ components:
           format: uuid
         name:
           type: string
+    OverrideList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformFlagOverride"
+    OverrideRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     PaperSizeOption:
       type: object
       properties:
@@ -13802,6 +17583,200 @@ components:
           type: string
         label:
           type: string
+    PartyAddressInput:
+      type: object
+      properties:
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        line1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        line2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        pincode:
+          type: string
+          minLength: 1
+          pattern: "^[1-9][0-9]{5}$"
+        stateCode:
+          type: string
+          minLength: 1
+          pattern: "^[0-9]{2}$"
+        type:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+      required:
+      - city
+      - line1
+      - pincode
+      - stateCode
+      - type
+    PartyAddressView:
+      type: object
+      properties:
+        city:
+          type: string
+        district:
+          type: string
+        id:
+          type: string
+          format: uuid
+        line1:
+          type: string
+        line2:
+          type: string
+        name:
+          type: string
+        pincode:
+          type: string
+        stateCode:
+          type: string
+        type:
+          type: string
+    PartyContactInput:
+      type: object
+      properties:
+        designation:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        email:
+          type: string
+          maxLength: 254
+          minLength: 0
+          pattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        mobile:
+          type: string
+          pattern: "^[6-9][0-9]{9}$"
+        officeNo:
+          type: string
+          pattern: "^[0-9 ()+-]{6,20}$"
+        person:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        type:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+      required:
+      - person
+      - type
+    PartyContactView:
+      type: object
+      properties:
+        designation:
+          type: string
+        email:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mobile:
+          type: string
+        officeNo:
+          type: string
+        person:
+          type: string
+        type:
+          type: string
+    PartyCreateRequest:
+      type: object
+      properties:
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAddressInput"
+          maxItems: 20
+          minItems: 0
+        code:
+          type: string
+          pattern: "^[A-Za-z0-9/_-]{1,30}$"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyContactInput"
+          maxItems: 20
+          minItems: 0
+        creditDays:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 0
+        creditLimit:
+          type: string
+          pattern: "^[0-9]{1,13}(\\.[0-9]{1,2})?$"
+        gstin:
+          type: string
+          pattern: "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"
+        kind:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+        licences:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyLicenceInput"
+          maxItems: 30
+          minItems: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        printName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "^[^\\p{Cntrl}]*$"
+        rateMode:
+          type: string
+          pattern: "^[A-Z0-9_]{1,50}$"
+        registrationType:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+      required:
+      - addresses
+      - contacts
+      - kind
+      - name
+      - registrationType
+    PartyCreated:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyIssue:
       type: object
       properties:
@@ -13821,6 +17796,111 @@ components:
         partyType:
           type: string
         stateCode:
+          type: string
+    PartyLicenceInput:
+      type: object
+      properties:
+        form:
+          type: string
+          pattern: "^[A-Z0-9_]{1,50}$"
+        kind:
+          type: string
+          minLength: 1
+          pattern: "^[A-Z0-9_]{1,50}$"
+        number:
+          type: string
+          maxLength: 40
+          minLength: 3
+          pattern: "^[^\\p{Cntrl}]*$"
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - kind
+      - number
+      - validTo
+    PartyLicenceView:
+      type: object
+      properties:
+        form:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        number:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+    PartyOptions:
+      type: object
+      properties:
+        addressTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        contactTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        customerTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        drugLicenceForms:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        licenceKinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        rateModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        registrationTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegistrationOption"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/StateOption"
+        supplierTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+    PartyProfileView:
+      type: object
+      properties:
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyAddressView"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyContactView"
+        creditLimit:
+          type: string
+        kind:
+          type: string
+        licences:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyLicenceView"
+        rateMode:
+          type: string
+        registrationType:
           type: string
     PermissionCatalogue:
       type: object
@@ -13925,6 +18005,67 @@ components:
           type: string
         stateCode:
           type: string
+    PlatformChange:
+      type: object
+      properties:
+        action:
+          type: string
+        at:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        staffName:
+          type: string
+        subject:
+          type: string
+        summary:
+          type: string
+    PlatformChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    PlatformFlag:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        earlyAccessEnabled:
+          type: boolean
+        enabled:
+          type: boolean
+        name:
+          type: string
+        overrides:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    PlatformFlagOverride:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        setAt:
+          type: string
+          format: date-time
+        tenantCode:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
     PlatformLoginRequest:
       type: object
       properties:
@@ -13940,6 +18081,18 @@ components:
       required:
       - email
       - password
+    PlatformReleaseOptions:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformChoice"
+        stages:
+          type: array
+          items:
+            type: integer
+            format: int32
     PlatformSession:
       type: object
       properties:
@@ -13969,6 +18122,18 @@ components:
           type: array
           items:
             type: string
+    PlatformTenant:
+      type: object
+      properties:
+        channel:
+          type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PracticeSessionView:
       type: object
       properties:
@@ -14782,6 +18947,13 @@ components:
           type: boolean
         ready:
           type: boolean
+    ReasonOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     ReasonPage:
       type: object
       properties:
@@ -14967,6 +19139,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReferenceDataset"
+    ReferenceHit:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        manufacturer:
+          type: string
+        mrp:
+          type: number
+        name:
+          type: string
+        packaging:
+          type: string
+        productId:
+          type: string
     ReferenceLoad:
       type: object
       properties:
@@ -15024,6 +19213,19 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReferenceLoad"
+    ReferenceNotes:
+      type: object
+      properties:
+        fuzzy:
+          type: boolean
+        ignored:
+          type: array
+          items:
+            type: string
+        searchedAs:
+          type: string
+        unitIgnored:
+          type: boolean
     ReferenceProblem:
       type: object
       properties:
@@ -15031,6 +19233,76 @@ components:
           type: integer
           format: int32
         reason:
+          type: string
+    ReferenceProduct:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        fetchedAt:
+          type: string
+          format: date-time
+        manufacturer:
+          type: string
+        mrp:
+          type: number
+        name:
+          type: string
+        packQuantity:
+          type: number
+        packType:
+          type: string
+        packaging:
+          type: string
+        primaryUse:
+          type: array
+          items:
+            type: string
+        productId:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        therapeuticClass:
+          type: string
+    ReferenceSearch:
+      type: object
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceHit"
+        notes:
+          $ref: "#/components/schemas/ReferenceNotes"
+        query:
+          type: string
+        source:
+          type: string
+        total:
+          type: integer
+          format: int32
+    RegistrationChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        gstinRequired:
+          type: boolean
+        label:
+          type: string
+    RegistrationOption:
+      type: object
+      properties:
+        code:
+          type: string
+        gstinRule:
+          type: string
+        inputCredit:
+          type: boolean
+        label:
           type: string
     RejectRequest:
       type: object
@@ -15040,6 +19312,13 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    ReleaseList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesktopRelease"
     RenameRoleRequest:
       type: object
       properties:
@@ -15144,6 +19423,15 @@ components:
       required:
       - password
       - token
+    ResolvedFlags:
+      type: object
+      properties:
+        channel:
+          type: string
+        flags:
+          type: object
+          additionalProperties:
+            type: boolean
     RetailDashboard:
       type: object
       properties:
@@ -15161,6 +19449,193 @@ components:
         status:
           type: string
         value:
+          type: string
+    ReturnDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/ReturnInvoice"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnLine"
+        notes:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        reasonLabel:
+          type: string
+        roundOff:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/ReturnSupplier"
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReturnInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        supplierInvoiceNo:
+          type: string
+    ReturnLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        gstRate:
+          type: string
+        igst:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    ReturnOptions:
+      type: object
+      properties:
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReasonOption"
+        statuses:
+          type: array
+          items:
+            type: string
+    ReturnPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReturnSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceDocNo:
+          type: string
+        lineCount:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        reasonLabel:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReturnSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
           type: string
     RoleColumn:
       type: object
@@ -15596,7 +20071,21 @@ components:
         totalPages:
           type: integer
           format: int32
+    StateChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
     StateInfo:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    StateOption:
       type: object
       properties:
         code:
@@ -15868,6 +20357,44 @@ components:
           type: string
         label:
           type: string
+    Substitute:
+      type: object
+      properties:
+        brand:
+          type: string
+        code:
+          type: string
+        discontinued:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
+        scheduleDiffers:
+          type: boolean
+        scheduleLabel:
+          type: string
+    SubstituteSource:
+      type: object
+      properties:
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     Summary:
       type: object
       properties:
@@ -15883,6 +20410,299 @@ components:
         withErrors:
           type: integer
           format: int64
+    SupplierClaimBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierClaimCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        claimType:
+          type: string
+          description: "A code from the claim types in /options, e.g. EXPIRY"
+          maxLength: 30
+          minLength: 1
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierClaimLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - claimType
+      - lines
+      - supplierId
+    SupplierClaimDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        claimType:
+          type: string
+        claimTypeLabel:
+          type: string
+        claimedTotal:
+          type: string
+        closeReason:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        creditAmount:
+          type: string
+        creditNoteDate:
+          type: string
+          format: date
+        creditNoteNo:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierClaimLine"
+        notes:
+          type: string
+        settledAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        supplier:
+          $ref: "#/components/schemas/SupplierClaimSupplier"
+        version:
+          type: integer
+          format: int64
+    SupplierClaimLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        batchNo:
+          type: string
+        expired:
+          type: boolean
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        notes:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    SupplierClaimLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 30
+          minLength: 1
+        expiryDate:
+          type: string
+          format: date
+          description: Any date; an expiry claim is usually for a date already past
+        itemId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        qty:
+          type: string
+          description: "Above 0, decimal text, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          description: "Rate claimed per unit, above 0, decimal text, e.g. \"98.5\""
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+      required:
+      - batchNo
+      - expiryDate
+      - itemId
+      - qty
+      - rate
+    SupplierClaimOptions:
+      type: object
+      properties:
+        batchNoMaxLength:
+          type: integer
+          format: int32
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierClaimBranch"
+        creditNoteNoMaxLength:
+          type: integer
+          format: int32
+        lineNotesMaxLength:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
+        reasonMaxLength:
+          type: integer
+          format: int32
+        statuses:
+          type: array
+          items:
+            type: string
+        types:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierClaimType"
+    SupplierClaimPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierClaimSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SupplierClaimReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - reason
+    SupplierClaimSettleRequest:
+      type: object
+      properties:
+        creditAmount:
+          type: string
+          description: "Above 0, decimal text; may differ from the amount claimed"
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
+        creditNoteDate:
+          type: string
+          format: date
+          description: "Not after today, not before the claim date"
+        creditNoteNo:
+          type: string
+          maxLength: 40
+          minLength: 1
+      required:
+      - creditAmount
+      - creditNoteDate
+      - creditNoteNo
+    SupplierClaimSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        claimType:
+          type: string
+        claimTypeLabel:
+          type: string
+        claimedTotal:
+          type: string
+        creditAmount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SupplierClaimSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierClaimType:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     SupplierDetail:
       type: object
       properties:
@@ -15907,6 +20727,8 @@ components:
           type: string
         printName:
           type: string
+        profile:
+          $ref: "#/components/schemas/PartyProfileView"
         stateCode:
           type: string
         stateName:
@@ -16088,6 +20910,18 @@ components:
           format: date
       required:
       - validTo
+    TaxRateOption:
+      type: object
+      properties:
+        cess:
+          type: string
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        rate:
+          type: string
     TaxRatePage:
       type: object
       properties:
@@ -16240,6 +21074,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TemplateView"
+    TenantList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformTenant"
     TokenResponse:
       type: object
       properties:
@@ -16272,6 +21113,69 @@ components:
         version:
           type: integer
           format: int64
+    UnitConversion:
+      type: object
+      properties:
+        factor:
+          type: string
+        fromUnit:
+          $ref: "#/components/schemas/ConversionUnit"
+        id:
+          type: string
+          format: uuid
+        toUnit:
+          $ref: "#/components/schemas/ConversionUnit"
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    UnitConversionChain:
+      type: object
+      properties:
+        factors:
+          type: array
+          items:
+            type: string
+        total:
+          type: string
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversionUnit"
+    UnitConversionFactorRequest:
+      type: object
+      properties:
+        factor:
+          type: string
+          minLength: 1
+          pattern: "\\s*\\d{1,11}(\\.\\d{1,3})?\\s*"
+      required:
+      - factor
+    UnitConversionList:
+      type: object
+      properties:
+        chains:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitConversionChain"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnitConversion"
+    UnitOption:
+      type: object
+      properties:
+        allowsDecimal:
+          type: boolean
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     UnitPage:
       type: object
       properties:
@@ -16291,6 +21195,16 @@ components:
         totalPages:
           type: integer
           format: int32
+    UnitRef:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     UnitUpdateRequest:
       type: object
       properties:
