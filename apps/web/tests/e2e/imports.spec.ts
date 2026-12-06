@@ -15,6 +15,32 @@ async function upload(page: Page, name: string, content: string) {
 }
 
 test.describe("import centre", () => {
+  test("all imports shows jobs from every type and opens each job with its own columns", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/imports/?type=items");
+    await upload(page, "all-medicines.csv", "Medicine name\nParacetamol 500 mg\n");
+    await expect(page.getByTestId("job-status")).toHaveText("Ready to import");
+    await page.getByTestId("back-to-imports").click();
+
+    await page.getByRole("radio", { name: "Suppliers" }).click();
+    await upload(page, "all-suppliers.csv", "Supplier name\nExample Distributors\n");
+    await expect(page.getByTestId("job-status")).toHaveText("Ready to import");
+    await page.getByTestId("back-to-imports").click();
+
+    await page.getByRole("radio", { name: "All imports" }).click();
+    const table = page.getByTestId("jobs-table");
+    await expect(table).toContainText("Medicines");
+    await expect(table).toContainText("Suppliers");
+    await expect(table).toContainText("all-medicines.csv");
+    await expect(table).toContainText("all-suppliers.csv");
+
+    await table.getByText("all-suppliers.csv").click();
+    await expect(page.getByTestId("job-detail")).toContainText("Suppliers");
+    await expect(page.getByTestId("rows-table")).toContainText("Supplier name");
+    await page.getByTestId("back-to-imports").click();
+    await expect(page.getByTestId("jobs-table")).toBeVisible();
+  });
+
   test("owner uploads, reviews the errors, approves and sees the rows added", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/admin/imports/?type=items");

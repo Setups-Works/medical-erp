@@ -3160,6 +3160,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counters by name (page envelope)
+         * @description Filter by branch and by active.
+         */
+        get: operations["listCounters"];
+        put?: never;
+        /**
+         * Add a counter
+         * @description The name is unique among the branch's active counters, ignoring case. The printer profile is optional and must be an active profile of the same branch.
+         */
+        post: operations["createCounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/counters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a counter (whole set of values)
+         * @description If-Match: its version. The branch can't change. A counter with an active device can't be made inactive.
+         */
+        put: operations["updateCounter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/devices": {
         parameters: {
             query?: never;
@@ -3188,7 +3232,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The tenant's branches, to pick where a device is registered */
+        /** Branches to pick from, the paper sizes and the most copies a printer profile may ask for */
         get: operations["deviceOptions"];
         put?: never;
         post?: never;
@@ -3211,6 +3255,70 @@ export interface paths {
          * @description If-Match: its version. The branch can't change. A retired device is never deleted; make it active again to reuse it.
          */
         put: operations["updateDevice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/devices/{id}/counter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign a device to a counter, or take it off
+         * @description If-Match: its version. counterId null takes the device off its counter. The counter must be an active counter of the device's own branch; a retired device can't be assigned.
+         */
+        put: operations["assignCounter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/printer-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Printer profiles by name (page envelope)
+         * @description Filter by branch and by active.
+         */
+        get: operations["listPrinterProfiles"];
+        put?: never;
+        /**
+         * Add a printer profile
+         * @description The name is unique among the branch's active profiles, ignoring case. Paper size is an option from /api/v1/sync/devices/options.
+         */
+        post: operations["createPrinterProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/printer-profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a printer profile (whole set of values)
+         * @description If-Match: its version. The branch can't change. A profile used by an active counter can't be made inactive.
+         */
+        put: operations["updatePrinterProfile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3834,6 +3942,49 @@ export interface components {
                 [key: string]: string;
             };
         };
+        CounterPage: {
+            items?: components["schemas"]["CounterView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CounterRequest: {
+            /** Format: uuid */
+            branchId: string;
+            hasCashDrawer: boolean;
+            name: string;
+            /** Format: uuid */
+            printerProfileId?: string;
+        };
+        CounterUpdateRequest: {
+            active: boolean;
+            hasCashDrawer: boolean;
+            name: string;
+            /** Format: uuid */
+            printerProfileId?: string;
+        };
+        CounterView: {
+            active?: boolean;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            hasCashDrawer?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            printerProfileId?: string;
+            printerProfileName?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         CreateRequest: {
             changes: {
                 [key: string]: string;
@@ -3915,8 +4066,15 @@ export interface components {
             id?: string;
             name?: string;
         };
+        DeviceCounterRequest: {
+            /** Format: uuid */
+            counterId?: string;
+        };
         DeviceOptions: {
             branches?: components["schemas"]["DeviceBranchOption"][];
+            /** Format: int32 */
+            maxCopies?: number;
+            paperSizes?: components["schemas"]["PaperSizeOption"][];
         };
         DevicePage: {
             items?: components["schemas"]["DeviceView"][];
@@ -3943,6 +4101,9 @@ export interface components {
             /** Format: uuid */
             branchId?: string;
             branchName?: string;
+            /** Format: uuid */
+            counterId?: string;
+            counterName?: string;
             /** Format: uuid */
             id?: string;
             /** Format: date-time */
@@ -5141,6 +5302,10 @@ export interface components {
             id?: string;
             name?: string;
         };
+        PaperSizeOption: {
+            code?: string;
+            label?: string;
+        };
         PartyIssue: {
             code?: string;
             gstin?: string;
@@ -5265,6 +5430,52 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PrinterProfilePage: {
+            items?: components["schemas"]["PrinterProfileView"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PrinterProfileRequest: {
+            autoCut: boolean;
+            /** Format: uuid */
+            branchId: string;
+            /** Format: int32 */
+            copies: number;
+            name: string;
+            paperSize: string;
+        };
+        PrinterProfileUpdateRequest: {
+            active: boolean;
+            autoCut: boolean;
+            /** Format: int32 */
+            copies: number;
+            name: string;
+            paperSize: string;
+        };
+        PrinterProfileView: {
+            active?: boolean;
+            autoCut?: boolean;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: int32 */
+            copies?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            paperSize?: string;
+            paperSizeLabel?: string;
+            /** Format: int64 */
+            version?: number;
         };
         ProblemDetail: {
             detail?: string;
@@ -7219,7 +7430,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRACTICE_SESSION";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -15118,6 +15329,155 @@ export interface operations {
             };
         };
     };
+    listCounters: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPage"];
+                };
+            };
+        };
+    };
+    createCounter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID, SYNC_PRINTER_PROFILE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description SYNC_COUNTER_NAME_TAKEN, SYNC_COUNTER_PRINTER_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+        };
+    };
+    updateCounter: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description Field errors, SYNC_PRINTER_PROFILE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description SYNC_COUNTER_NOT_FOUND (also another tenant's counter) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description SYNC_COUNTER_NAME_TAKEN, SYNC_COUNTER_IN_USE, SYNC_COUNTER_PRINTER_INACTIVE, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterView"];
+                };
+            };
+        };
+    };
     listDevices: {
         parameters: {
             query?: {
@@ -15281,6 +15641,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+        };
+    };
+    assignCounter: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCounterRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description SYNC_COUNTER_INVALID (no such counter) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description SYNC_DEVICE_NOT_FOUND (also another tenant's device) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description SYNC_COUNTER_INACTIVE, SYNC_DEVICE_RETIRED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description SYNC_COUNTER_BRANCH_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"];
+                };
+            };
+        };
+    };
+    listPrinterProfiles: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfilePage"];
+                };
+            };
+        };
+    };
+    createPrinterProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrinterProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), SYNC_DEVICE_BRANCH_INVALID, SYNC_PRINTER_PAPER_SIZE_INVALID, SYNC_PRINTER_COPIES_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description SYNC_PRINTER_PROFILE_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+        };
+    };
+    updatePrinterProfile: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrinterProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description Field errors, SYNC_PRINTER_PAPER_SIZE_INVALID, SYNC_PRINTER_COPIES_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description SYNC_PRINTER_PROFILE_NOT_FOUND (also another tenant's profile) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description SYNC_PRINTER_PROFILE_NAME_TAKEN, SYNC_PRINTER_PROFILE_IN_USE, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterProfileView"];
                 };
             };
         };

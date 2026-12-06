@@ -22,3 +22,51 @@ export const deviceRegistration = z.object({
 });
 export type DeviceRegistration = z.infer<typeof deviceRegistration>;
 export type DeviceRegistrationForm = z.input<typeof deviceRegistration>;
+
+/**
+ * Printer profiles and counters (DSK-03). Mirror PrinterProfileRequest / CounterRequest in meno-api and the
+ * `printer_profile` / `counter` tables: same name rules as a device, paper size from GET /sync/devices/options,
+ * copies from 1 to that response's `maxCopies` (configuration, never a number in the screen), a counter's printer
+ * profile optional. Uniqueness and "profile of this branch" are the API's call (409 / 400).
+ */
+export const printerProfileForm = (maxCopies: number) =>
+  z.object({
+    branchId: optionValue("Choose a branch."),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Enter a name for this printer profile, for example Receipt printer.")
+      .max(DEVICE_NAME_MAX, `Use ${DEVICE_NAME_MAX} characters or fewer.`)
+      // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+      .refine((v) => !/[\u0000-\u001F\u007F-\u009F]/.test(v), "Remove special characters."),
+    paperSize: optionValue("Choose a paper size."),
+    // The field is typed text; whole numbers only.
+    copies: z
+      .string()
+      .trim()
+      .refine((v) => /^\d{1,3}$/.test(v) && Number(v) >= 1 && Number(v) <= maxCopies, `Copies must be between 1 and ${maxCopies}.`)
+      .transform(Number),
+    autoCut: z.boolean(),
+    active: z.boolean(),
+  });
+export type PrinterProfileFormValues = z.output<ReturnType<typeof printerProfileForm>>;
+export type PrinterProfileFormInput = z.input<ReturnType<typeof printerProfileForm>>;
+
+/** "No printer profile" in the counter form's select (a select can't hold an empty value). */
+export const NO_PRINTER_PROFILE = "none";
+
+export const counterForm = z.object({
+  branchId: optionValue("Choose a branch."),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a name for this counter, for example Counter 1.")
+    .max(DEVICE_NAME_MAX, `Use ${DEVICE_NAME_MAX} characters or fewer.`)
+    // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
+    .refine((v) => !/[\u0000-\u001F\u007F-\u009F]/.test(v), "Remove special characters."),
+  /** A profile id, or NO_PRINTER_PROFILE. */
+  printerProfileId: z.string(),
+  hasCashDrawer: z.boolean(),
+  active: z.boolean(),
+});
+export type CounterFormValues = z.infer<typeof counterForm>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEVICE_NAME_MAX, deviceRegistration } from "../src/devices";
+import { counterForm, DEVICE_NAME_MAX, deviceRegistration, printerProfileForm } from "../src/devices";
 
 const branchId = "0192f3a4-0000-7000-8000-000000000001";
 
@@ -18,5 +18,49 @@ describe("deviceRegistration", () => {
       expect(deviceRegistration.safeParse({ branchId, name }).success, JSON.stringify(name)).toBe(false);
     }
     expect(deviceRegistration.safeParse({ branchId, name: "x".repeat(DEVICE_NAME_MAX) }).success).toBe(true);
+  });
+});
+
+const BRANCH = "0192f3a4-5b6c-7d8e-9f01-23456789abcd";
+const profile = printerProfileForm(5);
+const ok = { branchId: BRANCH, name: "Receipt", paperSize: "THERMAL_3IN", copies: "1", autoCut: false, active: true };
+
+describe("printerProfileForm", () => {
+  it("accepts a valid profile and turns copies into a number", () => {
+    const r = profile.safeParse({ ...ok, name: "  Receipt  ", copies: "2" });
+    expect(r.success).toBe(true);
+    expect(r.data).toMatchObject({ name: "Receipt", copies: 2 });
+  });
+
+  it.each([["", "Enter a name"], ["a\u0007b", "Remove special characters."], ["x".repeat(61), "Use 60 characters or fewer."]])("rejects the name %j", (name, message) => {
+    const r = profile.safeParse({ ...ok, name });
+    expect(r.error?.issues[0]?.message).toContain(message);
+  });
+
+  it("needs a paper size", () => {
+    expect(profile.safeParse({ ...ok, paperSize: "" }).error?.issues[0]?.message).toBe("Choose a paper size.");
+  });
+
+  it.each(["0", "6", "", "1.5", "abc", "-1"])("rejects %j copies when the limit is 5", (copies) => {
+    expect(profile.safeParse({ ...ok, copies }).error?.issues[0]?.message).toBe("Copies must be between 1 and 5.");
+  });
+
+  it("takes the copies limit from configuration, not from the code", () => {
+    expect(printerProfileForm(10).safeParse({ ...ok, copies: "9" }).success).toBe(true);
+    expect(printerProfileForm(3).safeParse({ ...ok, copies: "4" }).success).toBe(false);
+  });
+});
+
+describe("counterForm", () => {
+  const good = { branchId: BRANCH, name: "Counter 1", printerProfileId: "none", hasCashDrawer: false, active: true };
+
+  it("accepts a counter with no printer profile", () => {
+    expect(counterForm.safeParse(good).success).toBe(true);
+  });
+
+  it("needs a branch and a name of 1 to 60 characters", () => {
+    expect(counterForm.safeParse({ ...good, branchId: "" }).error?.issues[0]?.message).toBe("Choose a branch.");
+    expect(counterForm.safeParse({ ...good, name: "   " }).error?.issues[0]?.message).toContain("Enter a name");
+    expect(counterForm.safeParse({ ...good, name: "y".repeat(61) }).success).toBe(false);
   });
 });

@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd } from "@meno/validation";
-import { db, newId, type MockDevice, type MockPracticeSession, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -191,14 +191,15 @@ const teamHandlers = [
 const canDevices = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`sync.device.${p}`);
 function deviceView(t: MockTenant, x: MockDevice) {
   const branch = teamBranches(t).find((b) => b.id === x.branchId);
-  return { id: x.id, branchId: x.branchId, branchName: branch?.name ?? "", name: x.name, active: x.active, lastSyncAt: x.lastSyncAt, registeredAt: x.registeredAt, version: x.version };
+  const counter = x.counterId ? (t.counters ?? []).find((c) => c.id === x.counterId) : undefined;
+  return { id: x.id, branchId: x.branchId, branchName: branch?.name ?? "", name: x.name, active: x.active, counterId: x.counterId, counterName: counter?.name, lastSyncAt: x.lastSyncAt, registeredAt: x.registeredAt, version: x.version };
 }
 const nameTaken = (t: MockTenant, branchId: string, name: string, exceptId?: string) =>
   (t.devices ?? []).some((x) => x.active && x.branchId === branchId && x.id !== exceptId && x.name.toLowerCase() === name.toLowerCase());
 const NAME_TAKEN = () => problem(409, "SYNC_DEVICE_NAME_TAKEN", "Another active device at this branch already has this name.", { field: "name" });
 
 const deviceHandlers = [
-  http.get(`${API}/sync/devices/options`, withAuth(({ tenant, user }) => (canDevices(user, "view") ? HttpResponse.json({ branches: teamBranches(tenant) }) : denied()))),
+  http.get(`${API}/sync/devices/options`, withAuth(({ tenant, user }) => (canDevices(user, "view") ? HttpResponse.json({ branches: teamBranches(tenant), paperSizes: LISTS.paper_size, maxCopies: MAX_COPIES }) : denied()))),
   http.get(
     `${API}/sync/devices`,
     withAuth(({ tenant, user }) => {
@@ -236,9 +237,181 @@ const deviceHandlers = [
       const name = str(b.name) ?? "";
       const active = b.active === true;
       if (active && nameTaken(tenant, x.branchId, name, x.id)) return NAME_TAKEN();
-      if (x.name !== name || x.active !== active) Object.assign(x, { name, active, version: x.version + 1 });
+      if (x.name !== name || x.active !== active) Object.assign(x, { name, active, version: x.version + 1, ...(active ? {} : { counterId: undefined }) });
       db.save();
       return HttpResponse.json(deviceView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/devices/:id/counter`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.devices ?? []).find((d) => d.id === params.id);
+      if (!x) return problem(404, "SYNC_DEVICE_NOT_FOUND", "Device not found.");
+      const stale = checkVersion(request, x.version);
+      if (stale) return stale;
+      const b = await body(request);
+      const counterId = typeof b.counterId === "string" ? b.counterId : undefined;
+      if (counterId !== x.counterId) {
+        if (!x.active) return problem(409, "SYNC_DEVICE_RETIRED", "This device is retired. Bring it back before choosing a counter.");
+        if (counterId) {
+          const c = (tenant.counters ?? []).find((k) => k.id === counterId);
+          if (!c) return problem(400, "SYNC_COUNTER_INVALID", "Choose one of this branch's counters.", { field: "counterId" });
+          if (c.branchId !== x.branchId) return problem(422, "SYNC_COUNTER_BRANCH_MISMATCH", "That counter belongs to another branch. Choose a counter of the device's branch.", { field: "counterId" });
+          if (!c.active) return problem(409, "SYNC_COUNTER_INACTIVE", "That counter is inactive. Choose an active counter or make it active first.", { field: "counterId" });
+        }
+        Object.assign(x, { counterId, version: x.version + 1 });
+      }
+      db.save();
+      return HttpResponse.json(deviceView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+];
+
+// ---------------------------------------------------------------- printer profiles and counters (sync, DSK-03)
+/** Mirrors meno.sync.printer-max-copies (default 5), which the real API sends in /sync/devices/options. */
+const MAX_COPIES = 5;
+/** E2E only: sessionStorage "meno.mock.devices" = "fail" makes the profile and counter lists answer 500; "conflict" makes the next change answer 409 (someone else saved first). */
+const devicesSwitch = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.devices");
+  } catch {
+    return null;
+  }
+};
+function checkVersion(request: Request, version: number) {
+  const ifMatch = request.headers.get("If-Match");
+  if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+  if (devicesSwitch() === "conflict" || Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+  return null;
+}
+const branchNameOf = (t: MockTenant, branchId: string) => teamBranches(t).find((b) => b.id === branchId)?.name ?? "";
+const profileView = (t: MockTenant, p: MockPrinterProfile) => ({ ...p, branchName: branchNameOf(t, p.branchId), paperSizeLabel: LISTS.paper_size.find((o) => o.code === p.paperSize)?.label ?? p.paperSize });
+const counterView = (t: MockTenant, c: MockCounter) => ({ ...c, branchName: branchNameOf(t, c.branchId), printerProfileName: (t.printerProfiles ?? []).find((p) => p.id === c.printerProfileId)?.name });
+const page = <T,>(items: T[]) => ({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const PROFILE_TAKEN = () => problem(409, "SYNC_PRINTER_PROFILE_NAME_TAKEN", "This branch already has an active printer profile with that name. Choose another name.", { field: "name" });
+const COUNTER_TAKEN = () => problem(409, "SYNC_COUNTER_NAME_TAKEN", "This branch already has an active counter with that name. Choose another name.", { field: "name" });
+function profileValues(b: Json): { error: Response } | { error?: undefined; paperSize: string; copies: number; autoCut: boolean } {
+  const copies = Number(b.copies);
+  const paperSize = String(b.paperSize ?? "");
+  if (!LISTS.paper_size.some((o) => o.code === paperSize)) return { error: problem(400, "SYNC_PRINTER_PAPER_SIZE_INVALID", "Choose one of the listed paper sizes.", { field: "paperSize" }) };
+  if (!Number.isInteger(copies) || copies < 1 || copies > MAX_COPIES) return { error: problem(400, "SYNC_PRINTER_COPIES_INVALID", `Copies must be between 1 and ${MAX_COPIES}.`, { field: "copies" }) };
+  return { paperSize, copies, autoCut: b.autoCut === true };
+}
+
+const printerHandlers = [
+  http.get(
+    `${API}/sync/printer-profiles`,
+    withAuth(({ tenant, user, request }) => {
+      if (!canDevices(user, "view")) return denied();
+      if (devicesSwitch() === "fail") return problem(500, "HTTP_500", "Something went wrong on our side.");
+      const url = new URL(request.url);
+      const branchId = url.searchParams.get("branchId");
+      const active = url.searchParams.get("active");
+      const rows = (tenant.printerProfiles ?? []).filter((p) => (!branchId || p.branchId === branchId) && (active === null || String(p.active) === active));
+      return HttpResponse.json(page([...rows].sort((a, b) => a.name.localeCompare(b.name)).map((p) => profileView(tenant, p))));
+    }),
+  ),
+  http.post(
+    `${API}/sync/printer-profiles`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const branchId = String(b.branchId ?? "");
+      if (!tenant.branches.some((x) => x.id === branchId)) return problem(400, "SYNC_DEVICE_BRANCH_INVALID", "Choose one of your branches.", { field: "branchId" });
+      const v = profileValues(b);
+      if (v.error) return v.error;
+      if ((tenant.printerProfiles ?? []).some((p) => p.active && p.branchId === branchId && sameName(p.name, name))) return PROFILE_TAKEN();
+      const row: MockPrinterProfile = { id: newId(), branchId, name, ...v, active: true, createdAt: new Date().toISOString(), version: 0 };
+      (tenant.printerProfiles ??= []).push(row);
+      db.save();
+      return HttpResponse.json(profileView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/printer-profiles/:id`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.printerProfiles ?? []).find((p) => p.id === params.id);
+      if (!x) return problem(404, "SYNC_PRINTER_PROFILE_NOT_FOUND", "This printer profile doesn't exist.");
+      const stale = checkVersion(request, x.version);
+      if (stale) return stale;
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const active = b.active === true;
+      const v = profileValues(b);
+      if (v.error) return v.error;
+      const changed = x.name !== name || x.paperSize !== v.paperSize || x.copies !== v.copies || x.autoCut !== v.autoCut || x.active !== active;
+      if (changed) {
+        if (active && (tenant.printerProfiles ?? []).some((p) => p.id !== x.id && p.active && p.branchId === x.branchId && sameName(p.name, name))) return PROFILE_TAKEN();
+        if (x.active && !active && (tenant.counters ?? []).some((c) => c.active && c.printerProfileId === x.id)) return problem(409, "SYNC_PRINTER_PROFILE_IN_USE", "An active counter still prints with this profile. Change that counter's printer first.");
+        Object.assign(x, { name, ...v, active, version: x.version + 1 });
+      }
+      db.save();
+      return HttpResponse.json(profileView(tenant, x), { headers: { ETag: `"${x.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/sync/counters`,
+    withAuth(({ tenant, user, request }) => {
+      if (!canDevices(user, "view")) return denied();
+      if (devicesSwitch() === "fail") return problem(500, "HTTP_500", "Something went wrong on our side.");
+      const url = new URL(request.url);
+      const branchId = url.searchParams.get("branchId");
+      const active = url.searchParams.get("active");
+      const rows = (tenant.counters ?? []).filter((c) => (!branchId || c.branchId === branchId) && (active === null || String(c.active) === active));
+      return HttpResponse.json(page([...rows].sort((a, b) => a.name.localeCompare(b.name)).map((c) => counterView(tenant, c))));
+    }),
+  ),
+  http.post(
+    `${API}/sync/counters`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const branchId = String(b.branchId ?? "");
+      if (!tenant.branches.some((x) => x.id === branchId)) return problem(400, "SYNC_DEVICE_BRANCH_INVALID", "Choose one of your branches.", { field: "branchId" });
+      const printerProfileId = typeof b.printerProfileId === "string" ? b.printerProfileId : undefined;
+      if (printerProfileId) {
+        const p = (tenant.printerProfiles ?? []).find((x) => x.id === printerProfileId);
+        if (!p || p.branchId !== branchId) return problem(400, "SYNC_PRINTER_PROFILE_INVALID", "Choose a printer profile of this branch.", { field: "printerProfileId" });
+        if (!p.active) return problem(409, "SYNC_COUNTER_PRINTER_INACTIVE", "That printer profile is inactive. Choose an active one or make it active first.", { field: "printerProfileId" });
+      }
+      if ((tenant.counters ?? []).some((c) => c.active && c.branchId === branchId && sameName(c.name, name))) return COUNTER_TAKEN();
+      const row: MockCounter = { id: newId(), branchId, name, printerProfileId, hasCashDrawer: b.hasCashDrawer === true, active: true, createdAt: new Date().toISOString(), version: 0 };
+      (tenant.counters ??= []).push(row);
+      db.save();
+      return HttpResponse.json(counterView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/sync/counters/:id`,
+    withAuth<{ id: string }>(async ({ tenant, user, params, request }) => {
+      if (!canDevices(user, "manage")) return denied();
+      const x = (tenant.counters ?? []).find((c) => c.id === params.id);
+      if (!x) return problem(404, "SYNC_COUNTER_NOT_FOUND", "This counter doesn't exist.");
+      const stale = checkVersion(request, x.version);
+      if (stale) return stale;
+      const b = await body(request);
+      const name = str(b.name) ?? "";
+      const active = b.active === true;
+      const printerProfileId = typeof b.printerProfileId === "string" ? b.printerProfileId : undefined;
+      const hasCashDrawer = b.hasCashDrawer === true;
+      const changed = x.name !== name || x.printerProfileId !== printerProfileId || x.hasCashDrawer !== hasCashDrawer || x.active !== active;
+      if (changed) {
+        if (printerProfileId && (printerProfileId !== x.printerProfileId || (active && !x.active))) {
+          const p = (tenant.printerProfiles ?? []).find((q) => q.id === printerProfileId);
+          if (!p || p.branchId !== x.branchId) return problem(400, "SYNC_PRINTER_PROFILE_INVALID", "Choose a printer profile of this branch.", { field: "printerProfileId" });
+          if (!p.active) return problem(409, "SYNC_COUNTER_PRINTER_INACTIVE", "That printer profile is inactive. Choose an active one or make it active first.", { field: "printerProfileId" });
+        }
+        if (active && (tenant.counters ?? []).some((c) => c.id !== x.id && c.active && c.branchId === x.branchId && sameName(c.name, name))) return COUNTER_TAKEN();
+        if (x.active && !active && (tenant.devices ?? []).some((d) => d.active && d.counterId === x.id)) return problem(409, "SYNC_COUNTER_IN_USE", "An active device is assigned to this counter. Move or retire that device first.");
+        Object.assign(x, { name, printerProfileId, hasCashDrawer, active, version: x.version + 1 });
+      }
+      db.save();
+      return HttpResponse.json(counterView(tenant, x), { headers: { ETag: `"${x.version}"` } });
     }),
   ),
 ];
@@ -4719,6 +4892,7 @@ export const builtHandlers = [
   ...teamHandlers,
   ...deviceHandlers,
   ...practiceHandlers,
+  ...printerHandlers,
   ...userHandlers,
   ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code
   ...roleHandlers,

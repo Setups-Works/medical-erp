@@ -82,7 +82,8 @@ class DeviceIntegrationTest {
         call(get(URL + "/options"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.branches.length()").value(2))
                 .andExpect(jsonPath("$.branches[0].name").value("Main shop"))
-                .andExpect(jsonPath("$.branches[0].headOffice").value(true));
+                .andExpect(jsonPath("$.branches[0].headOffice").value(true))
+                .andExpect(jsonPath("$.maxCopies").value(5)).andExpect(jsonPath("$.paperSizes.length()").value(5));
 
         // Register: name trimmed, active, version 0, the Devices step is done.
         String res = call(post(URL).contentType(MediaType.APPLICATION_JSON)
@@ -90,7 +91,8 @@ class DeviceIntegrationTest {
                 .andExpect(status().isCreated()).andExpect(header().string("ETag", "\"0\""))
                 .andExpect(jsonPath("$.name").value("Counter 1")).andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.branchName").value("Main shop")).andExpect(jsonPath("$.version").value(0))
-                .andExpect(jsonPath("$.lastSyncAt").doesNotExist()).andReturn().getResponse().getContentAsString();
+                .andExpect(jsonPath("$.lastSyncAt").doesNotExist()).andExpect(jsonPath("$.counterId").doesNotExist())
+                .andExpect(jsonPath("$.counterName").doesNotExist()).andReturn().getResponse().getContentAsString();
         UUID id = UUID.fromString(JsonPath.read(res, "$.id"));
         assertThat(count(owner, "select count(*) from onboarding_progress where step = 'DEVICES' and status = 'DONE'"))
                 .isEqualTo(1);

@@ -36,6 +36,9 @@ public class Device {
     @Column(nullable = false)
     private Status status;
 
+    @Column(name = "counter_id")
+    private UUID counterId;
+
     @Column(name = "registered_by", updatable = false)
     private UUID registeredBy;
 
@@ -76,6 +79,15 @@ public class Device {
     public void change(String newName, Status newStatus, UUID by, Instant now) {
         this.name = newName;
         this.status = newStatus;
+        if (newStatus == Status.RETIRED) {
+            this.counterId = null; // a retired device holds no counter; bringing it back needs a new assignment
+        }
+        this.updatedAt = now;
+        this.updatedBy = by;
+    }
+
+    public void assignCounter(UUID newCounterId, UUID by, Instant now) {
+        this.counterId = newCounterId;
         this.updatedAt = now;
         this.updatedBy = by;
     }
@@ -90,6 +102,10 @@ public class Device {
 
     public String getName() {
         return name;
+    }
+
+    public UUID getCounterId() {
+        return counterId;
     }
 
     public Status getStatus() {
