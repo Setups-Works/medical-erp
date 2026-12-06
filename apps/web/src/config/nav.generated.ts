@@ -48,7 +48,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Masters","label":"Customers","route":"/masters/customers","edition":"B","features":["PTY-02","PTY-03"],"section":"Party masters","shortcut":"G C","permission":"party.customer.view","live":true},
   {"group":"Masters","label":"Customer Groups","route":"/masters/customer-groups","edition":"B","features":["PTY-12"],"section":"Party masters","live":false},
   {"group":"Masters","label":"Doctors","route":"/masters/doctors","edition":"R","features":["PTY-05"],"section":"Party masters","shortcut":"G D","live":false},
-  {"group":"Masters","label":"Salesmen","route":"/masters/salesmen","edition":"W","features":["DOC-04","WHS-09"],"section":"Party masters","live":false},
+  {"group":"Masters","label":"Salesmen","route":"/masters/salesmen","edition":"W","features":["DOC-04","WHS-09"],"section":"Party masters","permission":"sales.master.view","live":true},
   {"group":"Masters","label":"Ledger Groups","route":"/finance/account-groups","edition":"B","features":["ACX-14"],"section":"Accounts masters","shortcut":"G A","live":false},
   {"group":"Masters","label":"Ledgers","route":"/finance/accounts","edition":"B","features":["ACC-03","ACX-03","ACX-15","ACX-16"],"section":"Accounts masters","shortcut":"G L","live":false},
   {"group":"Masters","label":"Posting Rules","route":"/finance/posting-rules","edition":"B","features":["ACX-17"],"section":"Accounts masters","live":false},

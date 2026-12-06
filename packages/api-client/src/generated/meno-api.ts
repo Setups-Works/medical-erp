@@ -1118,6 +1118,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/document-masters/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Masters of one kind (page envelope)
+         * @description kind: salesmen, transporters, terms-and-conditions, narrations or payment-modes. q finds names (and codes) containing it, those starting with it first; active = true / false filters.
+         */
+        get: operations["listDocumentMasters"];
+        put?: never;
+        /**
+         * Add a master
+         * @description Fields the kind doesn't carry are ignored: code (salesmen, payment-modes), mobile (salesmen, transporters), email and commissionPercent (salesmen), gstin (transporters), body (terms-and-conditions). The name must be free ignoring case and extra spaces.
+         */
+        post: operations["createDocumentMaster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/document-masters/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a master (whole set of values)
+         * @description If-Match: its version. Saving without changes keeps the version. Never deleted: make it inactive.
+         */
+        put: operations["updateDocumentMaster"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drug-schedules": {
         parameters: {
             query?: never;
@@ -5242,6 +5286,44 @@ export interface components {
         DiscountLimitRequest: {
             maxDiscountPct?: number;
         };
+        DocumentMaster: {
+            active?: boolean;
+            body?: string;
+            code?: string;
+            commissionPercent?: string;
+            email?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            mobile?: string;
+            name?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        DocumentMasterPage: {
+            items?: components["schemas"]["DocumentMaster"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        DocumentMasterUpdateRequest: {
+            active: boolean;
+            body?: string;
+            code?: string;
+            commissionPercent?: string;
+            /** Format: email */
+            email?: string;
+            gstin?: string;
+            mobile?: string;
+            name: string;
+        };
         DriftLine: {
             balanceQty?: string;
             /** Format: uuid */
@@ -6409,6 +6491,16 @@ export interface components {
         };
         NewCompositionRequest: {
             lines: components["schemas"]["CompositionLineRequest"][];
+        };
+        NewDocumentMasterRequest: {
+            body?: string;
+            code?: string;
+            commissionPercent?: string;
+            /** Format: email */
+            email?: string;
+            gstin?: string;
+            mobile?: string;
+            name: string;
         };
         NewFirmRequest: {
             /** Format: date */
@@ -8338,7 +8430,7 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 from?: string;
                 to?: string;
                 page?: number;
@@ -9225,8 +9317,8 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE";
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -11103,6 +11195,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetailDashboard"];
+                };
+            };
+        };
+    };
+    listDocumentMasters: {
+        parameters: {
+            query?: {
+                q?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of masters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMasterPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMasterPage"];
+                };
+            };
+            /** @description SALES_MASTER_KIND_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMasterPage"];
+                };
+            };
+        };
+    };
+    createDocumentMaster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDocumentMasterRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field codes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_MASTER_KIND_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_<KIND>_CODE_TAKEN, SALES_<KIND>_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+        };
+    };
+    updateDocumentMaster: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentMasterUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) or SALES_MASTER_* field codes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_<KIND>_NOT_FOUND (also another business's), SALES_MASTER_KIND_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description SALES_<KIND>_CODE_TAKEN, SALES_<KIND>_NAME_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentMaster"];
                 };
             };
         };

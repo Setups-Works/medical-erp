@@ -1,6 +1,7 @@
 /**
- * Retail POS and wholesale sales documents (Kamesh). Today only the Retail dashboard (DSH-02), which reports every tile
- * as not available: invoices, collections and returns come with the billing pages (POS-xx).
+ * Retail POS and wholesale sales documents (Kamesh). Today the Retail dashboard (DSH-02), which reports every tile
+ * as not available (invoices, collections and returns come with the billing pages, POS-xx), and the document masters
+ * (DOC-04): salesmen, transporters, terms and conditions, narrations and payment modes.
  */
-@org.springframework.modulith.ApplicationModule(id = "sales", allowedDependencies = {})
+@org.springframework.modulith.ApplicationModule(id = "sales", allowedDependencies = { "audit::api" })
 package com.setupsworks.meno.modules.sales;

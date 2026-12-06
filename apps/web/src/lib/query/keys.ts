@@ -188,6 +188,9 @@ export const keys = {
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
   sales: {
     dashboard: ["sales", "dashboard"] as const,
+    // document masters (sales /api/v1/document-masters/{kind}, DOC-04) — Nitheesh
+    masters: ["sales", "document-masters"] as const,
+    masterList: (kind: string, filter: Record<string, string | boolean | undefined>, page: number) => ["sales", "document-masters", kind, filter, page] as const,
   },
 
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh

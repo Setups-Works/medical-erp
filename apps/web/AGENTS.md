@@ -169,6 +169,15 @@ Building blocks next to them: `Dialog`, `ConfirmDialog` (Cancel focused first, s
 
 `cp apps/web/.env.example apps/web/.env.local` · `pnpm --filter web dev` · `pnpm --filter web test` · `pnpm --filter web e2e` · `pnpm typecheck` · `pnpm check:design`
 
+## Built so far (DOC-04, NAV-04, 07-12-2026)
+
+| Route | Screen | API |
+|---|---|---|
+| `/masters/salesmen` | `features/sales` `SalesmenScreen` (tabs: salesmen and agents, transporters, terms and conditions, narrations, payment modes) + `DocumentMasterList` + `DocumentMasterForm`; rules in `@meno/validation` `documentMasters.ts` | `/api/v1/document-masters/{kind}` |
+| `/me/shortcuts` | `features/shortcuts` `MyShortcutsScreen` + `ShortcutList` + `ShortcutSheet` (`Ctrl+/`). Read-only: changing keys is MKT-08 (P5) | none |
+
+Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/build-shortcuts.mjs` -> `config/shortcuts.generated.ts` (`pnpm gen:shortcuts`, checked by `pnpm check:nav`). `config/shortcuts.ts` has the helpers; screens use `useShortcut(id, handler)` (`hooks/useGoToShortcuts.ts`, which also runs the `G` and `N` sequences); the shell's own keys are in `hooks/useGlobalShortcuts.ts`. Ids: `nav.goto.<letter>`, `nav.new.<letter>`, `<group>.<first three words of the action>`. Never test a key in a screen.
+
 ## Mistakes to avoid
 
 - Wrap Radix-based controls (Select, ChoiceCards, Segmented, DatePicker) in `<Field>`; they read the label/aria wiring from Field's context, a `<Controller>` in between can't receive cloned props.
