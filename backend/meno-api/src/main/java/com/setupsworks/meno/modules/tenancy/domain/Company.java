@@ -66,7 +66,22 @@ public class Company extends TenantAudited {
     @Column(name = "pharmacist_council_state", columnDefinition = "bpchar(2)")
     private String pharmacistCouncilState;
 
+    @Column(nullable = false)
+    private String edition = "BOTH";
+
+    @Column(nullable = false)
+    private boolean active = true;
+
     protected Company() {
+    }
+
+    /** A further firm of the business (PLT-02): same shape as the primary, which onboarding makes. */
+    public static Company firm(UUID tenantId, UUID by, Instant now) {
+        Company c = new Company();
+        c.id = Uuids.v7();
+        c.primary = false;
+        c.created(tenantId, by, now);
+        return c;
     }
 
     public static Company primary(UUID tenantId, UUID by, Instant now) {
@@ -107,6 +122,22 @@ public class Company extends TenantAudited {
         pharmacistName = name;
         pharmacistRegNo = regNo;
         pharmacistCouncilState = councilState;
+    }
+
+    public String getEdition() {
+        return edition;
+    }
+
+    public void setEdition(String edition) {
+        this.edition = edition;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public UUID getId() {

@@ -11,4 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface LicenceRepository extends JpaRepository<Licence, UUID> {
     List<Licence> findByTenantIdAndCompanyIdAndBranchIdIsNull(UUID tenantId, UUID companyId);
+
+    List<Licence> findByTenantIdAndBranchId(UUID tenantId, UUID branchId);
+
+    List<Licence> findByTenantIdAndBranchIdIn(UUID tenantId, java.util.Collection<UUID> branchIds);
 }

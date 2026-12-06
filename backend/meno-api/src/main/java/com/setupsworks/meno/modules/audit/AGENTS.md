@@ -71,4 +71,6 @@ settings, skipped steps, go-live), catalog (medicine changes, manufacturers adde
 - Failed sign-ins aren't recorded: identity doesn't reveal which account an unknown identifier belongs to.
 - Export (Excel / PDF) and streaming to a SIEM come with ADM-18.
 
+- PLT-12: `module` filter on `/api/v1/audit-events` (areas derived from the record type; OTHER = every type not mapped), `modules` in `/options`, `module` / `moduleLabel` on each entry. Also served at `/admin/audit`.
+
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4.

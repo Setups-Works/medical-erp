@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.service.ActivityModule;
 import com.setupsworks.meno.modules.audit.service.AuditReportService;
 import com.setupsworks.meno.modules.audit.service.AuditReportService.AuditEntryPage;
 import com.setupsworks.meno.modules.audit.service.AuditReportService.AuditOptions;
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Audit report (/reports/audit, PLT-12). Read-only: the trail is insert-only and has no write endpoints (audit rule
+ * Audit report and Audit logs (/reports/audit, /admin/audit, PLT-12). Read-only: the trail is insert-only and has no write endpoints (audit rule
  * 1). Needs {@code audit.log.view} (checked in the service); tenant from the token only.
  */
 @RestController
@@ -51,7 +52,7 @@ class AuditController {
     }
 
     @Operation(summary = "Audit entries, newest first (page envelope)",
-            description = "Filter by person, kind of record, one record (entityType + entityId), action and period "
+            description = "Filter by person, area of the product (module), kind of record, one record (entityType + entityId), action and period "
                     + "(from inclusive, to exclusive, ISO-8601 instants). Before / after values come masked.")
     @ApiResponse(responseCode = "200", description = "One page of entries")
     @ApiResponse(responseCode = "400", description = "AUDIT_RANGE_INVALID, field errors")
@@ -60,12 +61,13 @@ class AuditController {
     AuditEntryPage listAuditEvents(@RequestParam(required = false) UUID userId,
             @RequestParam(required = false) AuditAction action,
             @RequestParam(required = false) AuditEntity entityType,
+            @RequestParam(required = false) ActivityModule module,
             @RequestParam(required = false) @Size(max = 100) String entityId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
         String id = entityId == null || entityId.isBlank() ? null : entityId.trim();
-        return service.search(new Query(userId, action, entityType, id, from, to, page, size));
+        return service.search(new Query(userId, action, entityType, id, from, to, module, page, size));
     }
 }

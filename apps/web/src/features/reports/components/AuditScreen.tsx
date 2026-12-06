@@ -9,17 +9,18 @@ import { AUDIT_PAGE_SIZE, useAuditEvents, useAuditOptions, type AuditFilter } fr
 import { ANY, actionTint, dayRange, formatDateTime } from "../utils";
 import { AuditEntryPanel } from "./AuditEntryPanel";
 
-type Picked = { userId: string; entityType: string; action: string; fromDay: string; toDay: string };
+type Picked = { userId: string; module: string; entityType: string; action: string; fromDay: string; toDay: string };
 type RecordFilter = { entityType: string; entityId: string; label: string };
 
-const NO_FILTERS: Picked = { userId: ANY, entityType: ANY, action: ANY, fromDay: "", toDay: "" };
+const NO_FILTERS: Picked = { userId: ANY, module: ANY, entityType: ANY, action: ANY, fromDay: "", toDay: "" };
 
 /**
  * /reports/audit (PLT-12): who changed what and when, newest first. Filters for period, person, kind of record and
  * action; an entry opens its before / after values, and "History of this record" narrows to one record. Read-only,
- * needs audit.log.view (the API checks every call). Keyboard: rows are buttons, Esc closes the open entry.
+ * needs audit.log.view (the API checks every call). Keyboard: rows are buttons, Esc closes the open entry. Also the
+ * Audit logs page (/admin/audit): the same screen under Administration, so both stay one rule.
  */
-export function AuditScreen() {
+export function AuditScreen({ eyebrow = "Reports", title = "Audit report" }: { eyebrow?: string; title?: string } = {}) {
   const permissions = usePermissions();
   const canView = permissions.has("audit.log.view");
   const [picked, setPicked] = useState<Picked>(NO_FILTERS);
@@ -32,6 +33,7 @@ export function AuditScreen() {
     return {
       userId: picked.userId === ANY ? undefined : picked.userId,
       action: picked.action === ANY ? undefined : (picked.action as AuditFilter["action"]),
+      module: picked.module === ANY ? undefined : (picked.module as AuditFilter["module"]),
       entityType: (record?.entityType ?? (picked.entityType === ANY ? undefined : picked.entityType)) as AuditFilter["entityType"],
       entityId: record?.entityId,
       ...range,
@@ -73,21 +75,22 @@ export function AuditScreen() {
   if (!permissions.isPending && !permissions.isError && !canView) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader eyebrow="Reports" title="Audit report" className="mb-0" />
-        <Callout tone="warning">You don&rsquo;t have access to the audit report. Ask the business owner if you need it.</Callout>
+        <PageHeader eyebrow={eyebrow} title={title} className="mb-0" />
+        <Callout tone="warning">You don&rsquo;t have access to the audit log. Ask the business owner if you need it.</Callout>
       </div>
     );
   }
 
   const people = [{ value: ANY, label: "Everyone" }, ...(options.data?.people ?? []).map((p) => ({ value: p.id ?? "", label: p.name ?? "" }))];
+  const modules = [{ value: ANY, label: "Every area" }, ...(options.data?.modules ?? []).map((o) => ({ value: o.code ?? "", label: o.label ?? "" }))];
   const kinds = [{ value: ANY, label: "Every kind" }, ...(options.data?.entityTypes ?? []).map((o) => ({ value: o.code ?? "", label: o.label ?? "" }))];
   const actions = [{ value: ANY, label: "Every action" }, ...(options.data?.actions ?? []).map((o) => ({ value: o.code ?? "", label: o.label ?? "" }))];
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        eyebrow="Reports"
-        title="Audit report"
+        eyebrow={eyebrow}
+        title={title}
         description="Who changed what, and when: sign-ins, set-up, people, roles and permissions. Entries can't be edited or removed."
         className="mb-0"
       />
@@ -101,6 +104,9 @@ export function AuditScreen() {
         </Field>
         <Field label="Person">
           <Select value={picked.userId} onValueChange={(v) => pick({ userId: v })} options={people} />
+        </Field>
+        <Field label="Area">
+          <Select value={picked.module} onValueChange={(v) => pick({ module: v })} options={modules} />
         </Field>
         <Field label="Record">
           <Select value={record ? ANY : picked.entityType} disabled={record !== null} onValueChange={(v) => pick({ entityType: v })} options={kinds} />
