@@ -229,6 +229,8 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 - `statutory_setting(key, value, valid_from, valid_to, source)` (e-invoice turnover, e-way bill value, …)
 - `tenant_setting(tenant_id, key, value)` — built with `setting_definition` (see tenancy)
 - `notification_template(id, tenant_id, channel, event, body, approved_template_id)`
+- `notification(id, tenant_id, user_id → app_user, kind [A-Z_]{2,30}, severity INFO|WARNING|CRITICAL, title varchar(120), body varchar(500) null, link varchar(200) null (in-app path only), read_at null, audit cols, version)` — built (V202612061400, notification module, NTF-01): one row per person; RLS, indexes `(tenant_id, user_id, created_at desc, id desc)` and a partial one on unread; CHECKs on kind, severity, trimmed title / body, link shape and `read_at >= created_at`.
+- platform `alert_rule_type(code, sort_order, label, description, threshold_unit DAYS|HOURS null, min_value, max_value, default_threshold, default_enabled)` seeded LOW_STOCK, NEAR_EXPIRY (days, 1–365, 90), CREDIT_OVERDUE (days, 1–365, 1), LICENCE_EXPIRY (days, 1–365, 30), DEVICE_NOT_SYNCED (hours, 1–720, 24); `alert_rule(id, tenant_id, type_code → alert_rule_type, enabled, threshold null, audit cols, version)` — built (V202612061400, NTF-05): unique `(tenant_id, type_code)`, RLS; a business's row is created on its first change and stored at version 1, so version 0 always means "never saved, defaults apply". ⚠ Defaults and ranges are the builder's, for Prakalya to confirm.
 
 All effective-dated values are read for the **document date** and snapshotted on the document.
 

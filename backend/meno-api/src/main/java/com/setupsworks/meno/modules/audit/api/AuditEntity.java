@@ -47,7 +47,8 @@ public enum AuditEntity {
     DEVICE("Device"),
     PRINTER_PROFILE("Printer profile"),
     COUNTER("Counter"),
-    PRACTICE_SESSION("Practice session");
+    PRACTICE_SESSION("Practice session"),
+    ALERT_RULE("Alert rule");
 
     private final String label;
 

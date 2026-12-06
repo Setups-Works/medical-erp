@@ -1,0 +1,48 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+export const NOTIFICATION_PAGE_SIZE = 25;
+
+const k = keys.notifications;
+
+/** My notifications, newest first (NTF-01). Needs only a signed-in person. */
+export const useNotifications = (unread: boolean, page: number) =>
+  useQuery({
+    queryKey: k.list(unread, page),
+    queryFn: () => api.get("/api/v1/notifications", { query: { unread, page, size: NOTIFICATION_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Marking read changes the list, the unread filter and the count, so everything under "notifications" is refreshed (not the rules). */
+function useRefreshInbox() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== "rules" });
+}
+
+export function useMarkRead() {
+  const refresh = useRefreshInbox();
+  return useMutation({ mutationFn: (id: string) => api.post("/api/v1/notifications/{id}/read", { params: { id } }), onSuccess: refresh });
+}
+
+export function useMarkAllRead() {
+  const refresh = useRefreshInbox();
+  return useMutation({ mutationFn: () => api.post("/api/v1/notifications/read-all", {}), onSuccess: refresh });
+}
+
+/** The five alert rules with this business's choice (NTF-05). Needs notification.rule.view; the API checks it. */
+export const useAlertRules = (enabled: boolean) =>
+  useQuery({ queryKey: k.rules, queryFn: () => api.get("/api/v1/alert-rules"), enabled });
+
+/** Sends the version the rule was read at as If-Match (0 when never saved). */
+export function useSaveAlertRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, enabled, threshold, version }: { code: string; enabled: boolean; threshold: number | null; version: number }) =>
+      api.put("/api/v1/alert-rules/{code}", { params: { code }, body: { enabled, threshold: threshold ?? undefined }, ifMatch: version }),
+    // Also after a failed save: a 409 means the rule changed under us, so the row should see the new version.
+    onSettled: () => qc.invalidateQueries({ queryKey: k.rules }),
+  });
+}

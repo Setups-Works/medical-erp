@@ -15,6 +15,14 @@ export const keys = {
     readiness: ["onboarding", "go-live"] as const,
   },
 
+  // notification centre and alert rules (notification /api/v1/notifications, /api/v1/alert-rules, NTF-01, NTF-05) — Nitheesh
+  notifications: {
+    all: ["notifications"] as const,
+    list: (unread: boolean, page: number) => ["notifications", "list", unread, page] as const,
+    unread: ["notifications", "unread-count"] as const,
+    rules: ["notifications", "rules"] as const,
+  },
+
   // devices (sync /api/v1/sync/devices, AUT-11) — Nitheesh
   devices: {
     options: ["devices", "options"] as const,

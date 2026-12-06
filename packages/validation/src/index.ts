@@ -15,3 +15,4 @@ export * from "./goodsReceipt";
 export * from "./pricing";
 export * from "./inventory";
 export * from "./devices";
+export * from "./notifications";
