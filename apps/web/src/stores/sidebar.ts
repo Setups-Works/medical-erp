@@ -47,6 +47,10 @@ function set(next: SidebarState) {
 
 export const sidebarStore = {
   toggleExpanded: () => set({ ...get(), expanded: !get().expanded }),
+  /** Folds the panel to the rail (used when the person goes to another page). */
+  collapse: () => {
+    if (get().expanded) set({ ...get(), expanded: false });
+  },
   setDrawer: (drawer: boolean) => set({ ...get(), drawer }),
   toggleGroup: (name: string) => {
     const s = get();
