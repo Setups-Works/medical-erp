@@ -11,7 +11,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { CUSTOMER_PAGE_SIZE, useCustomers } from "../queries";
-import { creditText, customerHref, partyTypeLabel } from "../utils";
+import { ADD_CUSTOMER_HREF, creditText, customerHref, partyTypeLabel } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 type Kind = "ALL" | "CUSTOMER" | "RETAILER";
@@ -46,7 +46,13 @@ export function CustomersScreen() {
 
   useEffect(() => setPage(0), [q, kind, status]);
 
-  const header = <PageHeader eyebrow="Masters" title="Customers" description="Retail customers and the retailers you sell to, with their GSTIN and credit days." className="mb-0" actions={permissions.has("party.customer.create") && permissions.has("imports.job.manage") ? <Button variant="outline" onClick={() => router.push(importHref("customers"))} data-testid="import-customers">Import customers</Button> : undefined} />;
+  const addActions = permissions.has("party.customer.create") ? (
+    <>
+      {permissions.has("imports.job.manage") && <Button variant="outline" onClick={() => router.push(importHref("customers"))} data-testid="import-customers">Import customers</Button>}
+      <Button onClick={() => router.push(ADD_CUSTOMER_HREF)} data-testid="add-customer">Add customer</Button>
+    </>
+  ) : undefined;
+  const header = <PageHeader eyebrow="Masters" title="Customers" description="Retail customers and the retailers you sell to, with their GSTIN and credit days." className="mb-0" actions={addActions} />;
 
   if (denied) {
     return (
@@ -65,7 +71,7 @@ export function CustomersScreen() {
       eyebrow="Masters"
       title="Customers"
       description="Retail customers and the retailers you sell to, with their GSTIN and credit days."
-      actions={permissions.has("party.customer.create") && permissions.has("imports.job.manage") ? <Button variant="outline" onClick={() => router.push(importHref("customers"))} data-testid="import-customers">Import customers</Button> : undefined}
+      actions={addActions}
       toolbar={
         <>
           <SearchInput ref={searchRef} value={search} onChange={setSearch} placeholder="Search name, code, GSTIN or phone" label="Search customers" data-testid="customer-search" className="sm:w-[380px]" />

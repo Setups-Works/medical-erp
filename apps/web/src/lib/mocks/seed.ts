@@ -192,6 +192,9 @@ for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(RO
 
 // practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.manage", "tenancy.practice.view"];
+// Add supplier / Add customer (PTY-01/02/03, V202612072000): OW BM IM add suppliers, OW BM BO add customers.
+for (const role of ["BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "party.supplier.create"];
+for (const role of ["BRANCH_MANAGER", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "party.customer.create"];
 for (const role of ["PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.view"];
 
 // alert rules (NTF-05, V202612061400): owner and branch manager. The notification centre itself needs no permission.

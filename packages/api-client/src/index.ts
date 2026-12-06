@@ -84,6 +84,14 @@ export type DiscontinueRequest = S["DiscontinueRequest"];
 export type ReplacementItem = S["ReplacementItem"];
 export type ItemFormOptions = S["ItemFormOptions"];
 export type ItemUpdateRequest = S["ItemUpdateRequest"];
+export type ItemCreateRequest = S["ItemCreateRequest"];
+export type ItemAddOptions = S["AddOptions"];
+export type ItemCreated = S["Created"];
+export type ItemProfile = S["ItemProfile"];
+export type ItemHsnTax = S["HsnTax"];
+export type BarcodeView = S["BarcodeView"];
+export type BarcodePage = S["BarcodePage"];
+export type ItemBarcodes = S["ItemBarcodes"];
 // categories, therapeutic classes and storage conditions (CAT-06)
 export type Category = S["Category"];
 export type NewCategoryRequest = S["NewCategoryRequest"];
@@ -196,6 +204,11 @@ export type ReferenceDataset = S["ReferenceDataset"];
 export type ReferenceLoad = S["ReferenceLoad"];
 export type ReferenceProblem = S["ReferenceProblem"];
 export type PincodeInfo = S["PincodeInfo"];
+// Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24)
+export type PartyOptions = S["PartyOptions"];
+export type PartyCreateRequest = S["PartyCreateRequest"];
+export type PartyCreated = S["PartyCreated"];
+export type PartyProfileView = S["PartyProfileView"];
 export type IfscInfo = S["IfscInfo"];
 // GST configuration (GST-09): tax rates, HSN rates, registrations
 export type GstRegistration = S["GstRegistration"];

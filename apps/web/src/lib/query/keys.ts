@@ -106,6 +106,11 @@ export const keys = {
     discontinued: (q: string | undefined, page: number) => ["catalog", "discontinued", q ?? "", page] as const,
     pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
+    addOptions: ["catalog", "add-options"] as const,
+    hsnTax: (hsn: string) => ["catalog", "hsn-tax", hsn] as const,
+    profile: (id: string) => ["catalog", "profile", id] as const,
+    barcodeKinds: ["catalog", "barcode-kinds"] as const,
+    barcodes: (filter: Record<string, string | undefined>, page: number) => ["catalog", "barcodes", filter, page] as const,
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
@@ -158,6 +163,7 @@ export const keys = {
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
+    options: ["party", "options"] as const,
   },
 
   // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh

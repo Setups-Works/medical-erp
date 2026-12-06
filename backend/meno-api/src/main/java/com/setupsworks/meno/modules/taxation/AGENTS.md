@@ -70,6 +70,9 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
   (add `taxation.api` when the first consumer needs it); an item's HSN is not validated against `hsn_tax` yet (VALIDATION §4 says it
   should be once rates exist).
 
+## Implements `catalog.api.TaxRateDirectory` (Add medicine, Hub BE #1176)
+`service/TaxRateDirectoryService` (read only) answers catalog's questions "which GST does this HSN carry on this date", "this rate id" and "rates in force" from `HsnRateStore` / `TaxRateStore`. catalog depends on its own interface, not on taxation (taxation already depends on `catalog::api`), so the module graph stays acyclic.
+
 ## Built: GST rate changes (P3, GST-15, Hub BE #1128, 05-12-2026)
 **R-50 ("rolling out a GST rate change") is "CA to confirm". The developer chose to build the mechanics now; questions
 for Prakalya are on Hub #1128.** Builder's rules, in `domain/RateChangeRules` and V202612051000:
