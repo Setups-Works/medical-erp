@@ -33,6 +33,7 @@ import {
   TERMS_VERSION,
 } from "./seed";
 import { platformHandlers } from "./platform";
+import { platformReleaseHandlers } from "./platformReleases";
 
 const API = "*/api/v1";
 
@@ -4634,6 +4635,7 @@ const validationHandlers = [
 
 export const builtHandlers = [
   ...platformHandlers,
+  ...platformReleaseHandlers,
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {
     const b = await body(request);

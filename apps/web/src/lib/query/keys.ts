@@ -213,6 +213,13 @@ export const keys = {
   platform: {
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
+    // feature flags, channels, desktop releases PLT-39
+    releaseOptions: ["platform", "releases", "options"] as const,
+    flags: ["platform", "releases", "flags"] as const,
+    overrides: (code: string) => ["platform", "releases", "flags", code, "tenants"] as const,
+    tenants: (q: string) => ["platform", "releases", "tenants", q] as const,
+    desktopReleases: ["platform", "releases", "desktop"] as const,
+    changes: ["platform", "releases", "changes"] as const,
   },
 
   // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu
