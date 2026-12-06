@@ -38,6 +38,7 @@ public enum AuditEntity {
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
+    SUPPLIER_CLAIM("Supplier claim"),
     FREE_QTY_SCHEME("Free-quantity scheme"),
 
     RACK("Rack"),
