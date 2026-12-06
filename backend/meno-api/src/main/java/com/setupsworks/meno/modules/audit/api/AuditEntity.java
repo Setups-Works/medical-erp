@@ -49,7 +49,12 @@ public enum AuditEntity {
     PRINTER_PROFILE("Printer profile"),
     COUNTER("Counter"),
     PRACTICE_SESSION("Practice session"),
-    ALERT_RULE("Alert rule");
+    ALERT_RULE("Alert rule"),
+    SALESMAN("Salesman or agent"),
+    TRANSPORTER("Transporter"),
+    TERMS_CONDITION("Terms and conditions"),
+    NARRATION("Narration"),
+    PAYMENT_MODE("Payment mode");
 
     private final String label;
 

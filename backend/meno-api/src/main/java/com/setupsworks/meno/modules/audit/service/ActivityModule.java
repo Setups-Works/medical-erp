@@ -26,6 +26,8 @@ public enum ActivityModule {
             AuditEntity.BRAND, AuditEntity.SCHEDULE_RULE)),
     PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER,
             AuditEntity.SUPPLIER_PRICE)),
+    DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
+            AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE)),
     PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER,
             AuditEntity.FREE_QTY_SCHEME)),
     INVENTORY("Inventory", EnumSet.of(AuditEntity.RACK, AuditEntity.STOCK_ADJUSTMENT,

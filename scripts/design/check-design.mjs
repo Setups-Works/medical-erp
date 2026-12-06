@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ["apps/web/src", "packages/ui/src"];
 // The token files are the one place colour values live.
-const SKIP_FILES = [/packages\/ui\/src\/tokens\//, /\/generated\//, /\/lib\/mocks\//];
+const SKIP_FILES = [/packages\/ui\/src\/tokens\//, /\/generated\//, /\.generated\.ts$/, /\/lib\/mocks\//];
 // The format helpers are the one place allowed to call Intl / toFixed.
 const FORMAT_HOME = /packages\/ui\/src\/format\.ts$/;
 const EXT = /\.(tsx?|css)$/;

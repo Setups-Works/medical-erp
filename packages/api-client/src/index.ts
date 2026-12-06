@@ -116,6 +116,11 @@ export type UnitConversion = S["UnitConversion"];
 export type UnitConversionChain = S["UnitConversionChain"];
 export type UnitConversionList = S["UnitConversionList"];
 export type ConversionUnit = S["ConversionUnit"];
+// document masters (DOC-04)
+export type DocumentMaster = S["DocumentMaster"];
+export type DocumentMasterPage = S["DocumentMasterPage"];
+export type NewDocumentMasterRequest = S["NewDocumentMasterRequest"];
+export type DocumentMasterUpdateRequest = S["DocumentMasterUpdateRequest"];
 // number series (PLT-05)
 export type NumberSeries = S["NumberSeries"];
 export type NumberSeriesPage = S["NumberSeriesPage"];

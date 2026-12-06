@@ -5,7 +5,7 @@
  */
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
-import { checkGstin, financialYearEnd } from "@meno/validation";
+import { checkGstin, financialYearEnd, GSTIN_MESSAGES } from "@meno/validation";
 import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
@@ -650,6 +650,7 @@ const ACTIVITY_MODULES = [
   ["TAX", "Tax and units", ["UNIT", "UNIT_CONVERSION", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
   ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
   ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
+  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE"]],
   ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
   ["INVENTORY", "Inventory", ["RACK", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
   ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
@@ -3491,6 +3492,129 @@ const unitConversionHandlers = [
   ),
 ];
 
+// ---- document masters (DOC-04, DocumentMasterService): salesmen, transporters, terms, narrations, payment modes.
+// Same rules as the API: unique code and name, +91 mobile, commission 0 to 100, GSTIN checks, If-Match. Synthetic, in memory per business.
+type MockMaster = { id: string; code?: string; name: string; mobile?: string; email?: string; commissionPercent?: string; gstin?: string; body?: string; active: boolean; updatedAt: string; version: number };
+const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number; code?: boolean; mobile?: boolean; email?: boolean; commission?: boolean; gstin?: boolean; body?: boolean }> = {
+  salesmen: { noun: "salesman or agent", key: "SALESMAN", nameMax: 100, code: true, mobile: true, email: true, commission: true },
+  transporters: { noun: "transporter", key: "TRANSPORTER", nameMax: 200, gstin: true, mobile: true },
+  "terms-and-conditions": { noun: "terms and conditions entry", key: "TERMS", nameMax: 100, body: true },
+  narrations: { noun: "narration", key: "NARRATION", nameMax: 200 },
+  "payment-modes": { noun: "payment mode", key: "PAYMENT_MODE", nameMax: 60, code: true },
+};
+const mockMasters = new Map<string, MockMaster[]>(); // key: tenant id + kind
+const mastersOf = (tenantId: string, kind: string) => {
+  const k = `${tenantId}|${kind}`;
+  if (!mockMasters.has(k)) mockMasters.set(k, []);
+  return mockMasters.get(k)!;
+};
+const masterView = (m: MockMaster) => ({ id: m.id, code: m.code, name: m.name, mobile: m.mobile, email: m.email, commissionPercent: m.commissionPercent, gstin: m.gstin, body: m.body, active: m.active, updatedAt: m.updatedAt, version: m.version });
+/** The values of one master as the API tidies and checks them, or the problem to answer. */
+function checkMaster(kindName: string, b: Json): MockMaster | Response {
+  const kind = MASTER_KINDS[kindName]!;
+  const name = typeof b.name === "string" ? b.name.trim().replace(/\s+/g, " ") : "";
+  if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+  if (name.length > kind.nameMax || /[\u0000-\u001f]/.test(name)) return invalid("SALES_MASTER_NAME_INVALID", `Keep it under ${kind.nameMax} characters, with no special characters.`);
+  const out: MockMaster = { id: "", name, active: b.active !== false, updatedAt: "", version: 0 };
+  if (kind.code) {
+    const code = String(b.code ?? "").trim().toUpperCase();
+    if (!code) return invalid("SALES_MASTER_CODE_REQUIRED", "Enter a code.");
+    if (!/^[A-Z0-9]{1,10}$/.test(code)) return invalid("SALES_MASTER_CODE_INVALID", "Use 1 to 10 letters or digits.");
+    out.code = code;
+  }
+  const mobile = String(b.mobile ?? "").trim();
+  if (kind.mobile && mobile) {
+    const digits = mobile.replace(/[\s-]/g, "").replace(/^(\+91|0)/, "");
+    if (!/^[6-9][0-9]{9}$/.test(digits)) return invalid("SALES_MASTER_MOBILE_INVALID", "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.");
+    out.mobile = `+91${digits}`;
+  }
+  const email = String(b.email ?? "").trim().toLowerCase();
+  if (kind.email && email) {
+    if (!/^[^@\s]+@[^@\s]+$/.test(email)) return invalid("SALES_MASTER_EMAIL_INVALID", "Enter a valid email address.");
+    out.email = email;
+  }
+  const commission = String(b.commissionPercent ?? "").trim();
+  if (kind.commission && commission) {
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(commission) || Number(commission) > 100) return invalid("SALES_MASTER_COMMISSION_INVALID", "Enter a percent from 0 to 100, with up to 2 decimals.");
+    out.commissionPercent = Number(commission).toFixed(2);
+  }
+  const gstin = String(b.gstin ?? "").trim().toUpperCase();
+  if (kind.gstin && gstin) {
+    const gstinProblem = checkGstin(gstin);
+    if (gstinProblem) return invalid("SALES_MASTER_GSTIN_INVALID", GSTIN_MESSAGES[gstinProblem]);
+    out.gstin = gstin;
+  }
+  if (kind.body) {
+    const text = String(b.body ?? "").trim();
+    if (!text) return invalid("SALES_MASTER_BODY_REQUIRED", "Enter the terms.");
+    if (text.length > 2000) return invalid("SALES_MASTER_BODY_INVALID", "Keep it under 2000 characters.");
+    out.body = text;
+  }
+  return out;
+}
+const masterClash = (kindName: string, list: MockMaster[], next: MockMaster, exceptId?: string) => {
+  const kind = MASTER_KINDS[kindName]!;
+  const others = list.filter((m) => m.id !== exceptId);
+  if (kind.code && others.some((m) => m.code === next.code)) return problem(409, `SALES_${kind.key}_CODE_TAKEN`, `Another ${kind.noun} already has this code.`);
+  if (others.some((m) => sameName(m.name, next.name))) return problem(409, `SALES_${kind.key}_NAME_TAKEN`, `A ${kind.noun} with this ${kindName === "terms-and-conditions" ? "title" : kindName === "narrations" ? "text" : "name"} already exists.`);
+  return null;
+};
+const unknownKind = () => problem(404, "SALES_MASTER_KIND_UNKNOWN", "This list doesn't exist.");
+const documentMasterHandlers = [
+  http.get(
+    `${API}/document-masters/:kind`,
+    withAuth(({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("sales.master.view")) return denied();
+      if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const all = mastersOf(tenant.id, params.kind!)
+        .filter((m) => (!q || m.name.toLowerCase().includes(q) || (m.code ?? "").toLowerCase().includes(q)) && (active == null || m.active === (active === "true")))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
+      const page = pageOf(all, p);
+      return HttpResponse.json({ ...page, items: page.items.map(masterView) });
+    }),
+  ),
+  http.post(
+    `${API}/document-masters/:kind`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("sales.master.manage")) return denied();
+      if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const next = checkMaster(params.kind!, { ...(await body(request)), active: true });
+      if (next instanceof Response) return next;
+      const list = mastersOf(tenant.id, params.kind!);
+      const clash = masterClash(params.kind!, list, next);
+      if (clash) return clash;
+      const row: MockMaster = { ...next, id: newId(), updatedAt: new Date().toISOString(), version: 0 };
+      list.push(row);
+      return HttpResponse.json(masterView(row), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/document-masters/:kind/:id`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("sales.master.manage")) return denied();
+      const kind = MASTER_KINDS[params.kind!];
+      if (!kind) return unknownKind();
+      const list = mastersOf(tenant.id, params.kind!);
+      const row = list.find((m) => m.id === params.id);
+      if (!row) return problem(404, `SALES_${kind.key}_NOT_FOUND`, `This ${kind.noun} doesn't exist.`);
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const next = checkMaster(params.kind!, await body(request));
+      if (next instanceof Response) return next;
+      const same = (["code", "name", "mobile", "email", "commissionPercent", "gstin", "body", "active"] as const).every((k) => next[k] === row[k]);
+      if (!same) {
+        const clash = masterClash(params.kind!, list, next, row.id);
+        if (clash) return clash;
+        Object.assign(row, { ...next, id: row.id, updatedAt: new Date().toISOString(), version: row.version + 1 });
+      }
+      return HttpResponse.json(masterView(row), { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
 const ifMatchOf = (request: Request) => Number((request.headers.get("If-Match") ?? "").replace(/^W\//, "").replace(/"/g, "") || NaN);
 const conflict = () => problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
 function holders(t: MockTenant, code: string) {
@@ -5210,6 +5334,7 @@ export const builtHandlers = [
   ...manufacturerHandlers,
   ...unitHandlers,
   ...unitConversionHandlers,
+  ...documentMasterHandlers,
   ...numberSeriesHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
