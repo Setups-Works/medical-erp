@@ -118,7 +118,7 @@ public class BranchAdminService {
         Map<UUID, List<Licence>> held = slice.isEmpty() ? Map.of()
                 : licences.findByTenantIdAndBranchIdIn(tenantId, slice.stream().map(Branch::getId).toList()).stream()
                         .collect(Collectors.groupingBy(Licence::getBranchId));
-        int totalPages = (int) ((all.size() + size - 1) / size);
+        int totalPages = (int) (((long) all.size() + size - 1) / size);
         return new BranchPage(slice.stream().map(b -> view(b, firms, held.getOrDefault(b.getId(), List.of()))).toList(),
                 page, size, all.size(), totalPages);
     }
