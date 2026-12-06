@@ -154,6 +154,8 @@ export type MovementEntry = S["MovementEntry"];
 export type MovementSummary = S["MovementSummary"];
 export type PurchaseDashboard = S["PurchaseDashboard"];
 export type PurchaseTile = S["PurchaseTile"];
+export type RetailDashboard = S["RetailDashboard"];
+export type RetailTile = S["RetailTile"];
 export type CustomerPage = S["CustomerPage"];
 
 export type InvitationView = S["InvitationPreview"];
