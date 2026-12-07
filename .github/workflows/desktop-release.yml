@@ -65,7 +65,7 @@ jobs:
           if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
           MODE=never; [ "$PUBLISH" = "true" ] && MODE=always
           npx electron-builder --publish "$MODE" -c.extraMetadata.version="$V"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PUBLISH != 'true'
         with:
           name: meno-desktop-${{ matrix.os }}
