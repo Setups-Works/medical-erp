@@ -256,6 +256,8 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["goods-receipts", "list", filter, page] as const,
     one: (id: string) => ["goods-receipts", "one", id] as const,
     options: ["goods-receipts", "options"] as const,
+    // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
+    pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
   },
   // supplier claims (returns /api/v1/supplier-claims, RET-04)
   supplierClaims: {

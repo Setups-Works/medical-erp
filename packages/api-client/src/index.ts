@@ -339,3 +339,7 @@ export type SupplierClaimDetail = S["SupplierClaimDetail"];
 export type SupplierClaimLine = S["SupplierClaimLine"];
 export type SupplierClaimOptions = S["SupplierClaimOptions"];
 export type SupplierClaimRequest = S["SupplierClaimCreateRequest"];
+
+// merge purchase orders (PUR-19)
+export type PendingOrderLine = S["PendingOrderLine"];
+export type PendingOrderLinePage = S["PendingOrderLinePage"];

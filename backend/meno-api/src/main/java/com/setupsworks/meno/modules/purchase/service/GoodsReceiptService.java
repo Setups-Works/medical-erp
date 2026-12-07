@@ -30,6 +30,7 @@ import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.meno.modules.purchase.domain.GoodsReceiptRules;
 import com.setupsworks.meno.modules.purchase.domain.GoodsReceiptRules.Quantities;
 import com.setupsworks.meno.modules.purchase.domain.GoodsReceiptStatus;
+import com.setupsworks.meno.modules.purchase.domain.OrderAllocation;
 import com.setupsworks.meno.modules.purchase.repository.GoodsReceiptStore;
 import com.setupsworks.meno.modules.purchase.repository.GoodsReceiptStore.Header;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
@@ -49,7 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
  * creating and cancelling need {@code purchase.grn.manage}. Tenant from the token only.
  *
  * <p><b>It does not touch stock.</b> There are no batch tables or stock ledger yet, so a GRN creates no batch and no
- * inventory movement; posting, matching to a purchase order (PUR-14) and to the supplier bill come later.
+ * inventory movement; posting and matching to the supplier bill come later. A note can be made for one or more issued
+ * purchase orders of the supplier (PUR-19, {@link ReceiptOrders}).
  *
  * <p>Rules this task set itself (⚠ Prakalya to confirm; the list is also in the module AGENTS.md):
  * <ul>
@@ -82,6 +84,7 @@ public class GoodsReceiptService {
     static final int MIN_SEARCH = 2;
 
     private final GoodsReceiptStore store;
+    private final ReceiptOrders orders;
     private final SupplierLookup suppliers;
     private final CatalogFacade catalog;
     private final BranchDirectory branches;
@@ -93,10 +96,11 @@ public class GoodsReceiptService {
     private final GoodsReceiptProperties properties;
     private final Clock clock;
 
-    GoodsReceiptService(GoodsReceiptStore store, SupplierLookup suppliers, CatalogFacade catalog,
+    GoodsReceiptService(GoodsReceiptStore store, ReceiptOrders orders, SupplierLookup suppliers, CatalogFacade catalog,
             BranchDirectory branches, UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, GoodsReceiptProperties properties, Clock clock) {
         this.store = store;
+        this.orders = orders;
         this.suppliers = suppliers;
         this.catalog = catalog;
         this.branches = branches;
@@ -132,7 +136,11 @@ public class GoodsReceiptService {
     public record GoodsReceiptDetail(UUID id, UUID branchId, String branchName, UUID fyId, String docNo,
             LocalDate docDate, GoodsReceiptSupplier supplier, String challanNo, LocalDate challanDate, String notes,
             String status, Instant cancelledAt, String cancelReason, Instant createdAt, long version,
-            String receivedQty, String damagedQty, List<GoodsReceiptLine> lines) {
+            String receivedQty, String damagedQty, List<GoodsReceiptLine> lines, List<GoodsReceiptOrder> orders) {
+    }
+
+    /** A purchase order the note received goods against. */
+    public record GoodsReceiptOrder(UUID id, String docNo) {
     }
 
     /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
@@ -145,7 +153,7 @@ public class GoodsReceiptService {
     /** What the receive screen needs: the branches the person may receive at, the limits, the statuses. */
     public record GoodsReceiptOptions(List<BranchOption> branches, int maxLines, int notesMaxLength,
             int lineNotesMaxLength, int challanNoMaxLength, int batchNoMaxLength, int reasonMaxLength,
-            List<String> statuses) {
+            List<String> statuses, int maxOrders) {
     }
 
     public record NewLine(UUID itemId, String batchNo, LocalDate mfgDate, LocalDate expiryDate, String mrp,
@@ -153,7 +161,13 @@ public class GoodsReceiptService {
     }
 
     public record NewReceipt(UUID supplierId, UUID branchId, String challanNo, LocalDate challanDate, String notes,
-            List<NewLine> lines) {
+            List<NewLine> lines, List<UUID> purchaseOrderIds) {
+
+        /** A note that is not made for any purchase order. */
+        public NewReceipt(UUID supplierId, UUID branchId, String challanNo, LocalDate challanDate, String notes,
+                List<NewLine> lines) {
+            this(supplierId, branchId, challanNo, challanDate, notes, lines, List.of());
+        }
     }
 
     public record Filters(String status, UUID supplierId, UUID branchId, String q, LocalDate from, LocalDate to) {
@@ -203,7 +217,7 @@ public class GoodsReceiptService {
                         .map(b -> new BranchOption(b.id(), b.name(), b.code(), b.headOffice())).toList(),
                 properties.maxLines(), GoodsReceiptRules.NOTES_MAX, GoodsReceiptRules.LINE_NOTES_MAX,
                 GoodsReceiptRules.CHALLAN_NO_MAX, GoodsReceiptRules.BATCH_NO_MAX, GoodsReceiptRules.REASON_MAX,
-                Arrays.stream(GoodsReceiptStatus.values()).map(Enum::name).toList());
+                Arrays.stream(GoodsReceiptStatus.values()).map(Enum::name).toList(), properties.maxOrders());
     }
 
     // ------------------------------------------------------------------ writes
@@ -227,6 +241,8 @@ public class GoodsReceiptService {
         SupplierRef supplier = activeSupplier(tenantId, cmd.supplierId());
         checkItems(cmd.lines());
         UUID branchId = branch(tenantId, cmd.branchId());
+        List<OrderAllocation.Share> shares = orders.plan(tenantId,
+                orders.chosen(cmd.purchaseOrderIds(), properties.maxOrders()), supplier.id(), branchId, counted(lines));
         UUID fyId = years.on(branchId, docDate).orElseThrow(() -> new MenoException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
@@ -237,6 +253,7 @@ public class GoodsReceiptService {
             id = store.insert(new GoodsReceiptStore.NewReceipt(tenantId, branchId, fyId, docNo, docDate,
                     supplier.id(), challanNo, cmd.challanDate(), notes, idempotencyKey, userId, clock.instant()),
                     lines);
+            orders.record(tenantId, id, shares, userId, clock.instant());
         } catch (DuplicateKeyException e) {
             // The same key arrived twice at the same moment: the unique index let one through, return that one.
             Header earlier = idempotencyKey == null ? null
@@ -335,6 +352,17 @@ public class GoodsReceiptService {
             }
             out.add(new GoodsReceiptStore.NewLine(l.itemId(), batchNo, l.mfgDate(), l.expiryDate(), mrp,
                     q.received(), q.free(), q.shortQty(), q.excess(), q.damaged(), lineNotes));
+        }
+        return out;
+    }
+
+    /** Per line (numbered as stored, from 1), what counts against an order. */
+    private static List<OrderAllocation.Received> counted(List<GoodsReceiptStore.NewLine> lines) {
+        List<OrderAllocation.Received> out = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            GoodsReceiptStore.NewLine l = lines.get(i);
+            out.add(new OrderAllocation.Received(i + 1, l.itemId(),
+                    ReceiptOrders.counts(l.receivedQty(), l.damagedQty())));
         }
         return out;
     }
@@ -448,7 +476,8 @@ public class GoodsReceiptService {
         return new GoodsReceiptDetail(h.id(), h.branchId(), h.branchName(), h.fyId(), h.docNo(), h.docDate(),
                 new GoodsReceiptSupplier(h.supplierId(), h.supplierCode(), h.supplierName()), h.challanNo(),
                 h.challanDate(), h.notes(), h.status(), h.cancelledAt(), h.cancelReason(), h.createdAt(), h.version(),
-                qty(h.receivedQty()), qty(h.damagedQty()), lines);
+                qty(h.receivedQty()), qty(h.damagedQty()), lines,
+                orders.of(tenantId, h.id()).stream().map(o -> new GoodsReceiptOrder(o.id(), o.docNo())).toList());
     }
 
     private static GoodsReceiptSummary summary(Header h) {
@@ -474,6 +503,7 @@ public class GoodsReceiptService {
         m.put("docDate", g.docDate().toString());
         m.put("challanNo", g.challanNo());
         m.put("challanDate", g.challanDate() == null ? null : g.challanDate().toString());
+        m.put("purchaseOrders", g.orders().stream().map(GoodsReceiptOrder::docNo).toList());
         List<Map<String, String>> lines = new ArrayList<>();
         for (GoodsReceiptLine l : g.lines()) {
             Map<String, String> line = new LinkedHashMap<>();
