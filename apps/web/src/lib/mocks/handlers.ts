@@ -495,7 +495,11 @@ const effectivePerms = (t: MockTenant, role: string) => t.rolePermissions?.[role
 const permissionsOf = (u: MockUser) => {
   const t = db.get().tenants[u.tenantId];
   const all = [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
-  return mockSwitch("meno.mock.practice", "noaccess") ? all.filter((p) => !p.startsWith("tenancy.practice.")) : all; // e2e: a person with no practice permission
+  const noPractice = mockSwitch("meno.mock.practice", "noaccess"); // e2e: a person with no practice permission
+  // e2e: "noaccess" = no suspended-bills permission at all, "viewonly" = may look but not discard
+  const noHeld = mockSwitch("meno.mock.heldbills", "noaccess");
+  const heldViewOnly = mockSwitch("meno.mock.heldbills", "viewonly");
+  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage"));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
@@ -5683,6 +5687,173 @@ const supplierClaimHandlers = [
   ),
 ];
 
+// ---- suspended / held bills (POS-09): kept in sessionStorage per tenant so a discard survives a reload. Synthetic bills are
+// seeded on first use. A held bill reserves no stock and works out no price or tax; lines are kept as the counter sent them.
+// E2E only: sessionStorage "meno.mock.heldbills" (comma separated) = "empty" (no bills), "many" (60 open bills, for paging),
+// "error" (every call answers 500), "noaccess" (the person has no suspended-bills permission), "viewonly" (may look, not discard).
+// "empty" and "many" are read when the tenant's bills are first created (or when they change).
+type MockHeldLine = { lineNo: number; itemId: string; itemName: string; batchId?: string; batchNo?: string; qty: string; freeQty: string; mrp?: string; rate?: string; discountPct?: string };
+type MockHeldBill = { id: string; branchId: string; branchName: string; label?: string; partyId?: string; customerName?: string; notes?: string; status: "HELD" | "DISCARDED" | "RESUMED"; heldAt: string; heldById: string; heldByName: string; discardedAt?: string; discardedById?: string; discardedByName?: string; lines: MockHeldLine[]; version: number };
+type HeldStore = { mode: string; bills: MockHeldBill[]; keys: Record<string, string> };
+const HELD_KEY = "meno.mock-held-bills.v1";
+const HELD_MAX_LINES = 100;
+const HELD_MAX_OPEN = 50;
+const HELD_OTHER = { id: "00000000-0000-4000-8000-0000000000e1", name: "Priya Nair" };
+const HELD_ITEMS: [string, string, string, string][] = [
+  ["00000000-0000-4000-8000-0000000000f1", "Amoxycillin 500 Capsule", "AX-2201", "112.5"],
+  ["00000000-0000-4000-8000-0000000000f2", "Cetirizine 10 mg Tablet", "CT-0412", "34"],
+  ["00000000-0000-4000-8000-0000000000f3", "Paracetamol 650 mg Tablet", "PC-7710", "30.55"],
+  ["00000000-0000-4000-8000-0000000000f4", "Pantoprazole 40 mg Tablet", "PN-3308", "98.4"],
+];
+const HELD_QTY = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,4})?$/;
+const HELD_MONEY = /^(0|[1-9][0-9]{0,6})(\.[0-9]{1,4})?$/;
+const HELD_PERCENT = /^(100(\.0{1,4})?|(0|[1-9][0-9]?)(\.[0-9]{1,4})?)$/;
+const heldFlags = () => {
+  try {
+    return (sessionStorage.getItem("meno.mock.heldbills") ?? "").split(",");
+  } catch {
+    return [];
+  }
+};
+const heldFlag = (name: string) => heldFlags().includes(name);
+const heldStores = (): Record<string, HeldStore> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(HELD_KEY) ?? "{}") as Record<string, HeldStore>;
+  } catch {
+    return {};
+  }
+};
+const heldBranch = (t: MockTenant) => teamBranches(t)[0] ?? { id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true };
+const heldLines = (n: number, seed: number): MockHeldLine[] =>
+  Array.from({ length: n }, (_, i) => {
+    const item = HELD_ITEMS[(seed + i) % HELD_ITEMS.length]!;
+    return { lineNo: i + 1, itemId: item[0], itemName: item[1], batchNo: i % 2 === 0 ? item[2] : undefined, qty: String(10 + i * 5), freeQty: i === 0 ? "1" : "0", mrp: item[3], rate: i % 2 === 0 ? "10.5" : undefined, discountPct: i === 0 ? "10" : undefined };
+  });
+const seedHeld = (t: MockTenant, mode: string): MockHeldBill[] => {
+  if (mode.includes("empty")) return [];
+  const b = heldBranch(t);
+  const me = owner(t);
+  const minutes = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+  const mk = (n: number, over: Partial<MockHeldBill>): MockHeldBill => ({ id: newId(), branchId: b.id, branchName: b.name, status: "HELD", heldAt: minutes(30), heldById: me?.id ?? HELD_OTHER.id, heldByName: me?.fullName ?? "Counter staff", lines: heldLines(2, n), version: 0, ...over });
+  const other = { heldById: HELD_OTHER.id, heldByName: HELD_OTHER.name };
+  if (mode.includes("many")) {
+    return [
+      ...Array.from({ length: 60 }, (_, i) => mk(i, { label: `Bill ${String(i + 1).padStart(2, "0")}`, heldAt: minutes(5 + i * 7), ...(i % 3 === 0 ? other : {}) })),
+      ...Array.from({ length: 3 }, (_, i) => mk(i, { label: `Old bill ${i + 1}`, status: "DISCARDED", heldAt: minutes(3000 + i), discardedAt: minutes(2900), discardedById: HELD_OTHER.id, discardedByName: HELD_OTHER.name })),
+    ];
+  }
+  return [
+    mk(0, { label: "Counter 2 / lady in red", partyId: "00000000-0000-4000-8000-0000000000d1", customerName: "Asha Devi", heldAt: minutes(5) }),
+    mk(1, { ...other, heldAt: minutes(65), lines: heldLines(1, 1) }),
+    mk(2, { label: "Rack 3 customer", customerName: "Meena Kumari", heldAt: minutes(60 * 26), lines: heldLines(3, 2) }),
+    mk(3, { ...other, label: "Waiting for card", notes: "Gone to the car for the prescription.", heldAt: minutes(60 * 24 * 3), lines: heldLines(2, 3) }),
+    mk(1, { ...other, label: "Left without buying", status: "DISCARDED", heldAt: minutes(60 * 24 * 4), discardedAt: minutes(60 * 24 * 4 - 20), discardedById: HELD_OTHER.id, discardedByName: HELD_OTHER.name, version: 1 }),
+  ];
+};
+const heldStore = (t: MockTenant): HeldStore => {
+  const mode = heldFlags().filter((f) => f === "empty" || f === "many").join(",");
+  const stored = heldStores()[t.id];
+  if (stored && stored.mode === mode) return stored;
+  const fresh: HeldStore = { mode, bills: seedHeld(t, mode), keys: {} };
+  saveHeldStore(t, fresh);
+  return fresh;
+};
+const saveHeldStore = (t: MockTenant, store: HeldStore) => sessionStorage.setItem(HELD_KEY, JSON.stringify({ ...heldStores(), [t.id]: store }));
+const heldQtyTotal = (b: MockHeldBill) => b.lines.reduce((sum, l) => sum + Number(l.qty), 0).toString();
+const heldSummary = (b: MockHeldBill) => ({ id: b.id, branchId: b.branchId, branchName: b.branchName, label: b.label, customerName: b.customerName, partyId: b.partyId, heldById: b.heldById, heldByName: b.heldByName, heldAt: b.heldAt, lineCount: b.lines.length, qtyTotal: heldQtyTotal(b), status: b.status, notes: b.notes, version: b.version });
+const HELD_ACTIONS = [{ key: "RESUME", available: false, reason: "Resuming a held bill needs the POS billing screen, which is not built yet." }];
+const heldDetail = (b: MockHeldBill) => ({ ...heldSummary(b), discardedAt: b.discardedAt, discardedById: b.discardedById, discardedByName: b.discardedByName, lines: b.lines, actions: HELD_ACTIONS });
+const heldReply = (b: MockHeldBill, status = 200) => HttpResponse.json(heldDetail(b), { status, headers: { ETag: `"${b.version}"` } });
+
+const heldBillHandlers = [
+  http.get(
+    `${API}/sales/held-bills`,
+    withAuth(({ user, tenant, request }) => {
+      if (heldFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.held.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_HELD_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") || "HELD").toUpperCase();
+      if (!["HELD", "DISCARDED", "ALL"].includes(status)) return invalid("SALES_HELD_STATUS_INVALID", "Status must be HELD, DISCARDED or ALL.");
+      const size = Number(p.get("size") ?? 25);
+      if (!(size >= 1 && size <= 100) || Number(p.get("page") ?? 0) < 0) return invalid("COMMON_VALIDATION_FAILED", "Some request values are not valid.");
+      const mine = p.get("mine") === "true";
+      const scoped = heldStore(tenant).bills.filter((b) => (!p.get("branchId") || b.branchId === p.get("branchId")) && (!mine || b.heldById === user.id));
+      const all = scoped
+        .filter((b) => (status === "ALL" || b.status === status) && (!q || `${b.label ?? ""} ${b.customerName ?? ""} ${b.lines.map((l) => l.itemName).join(" ")}`.toLowerCase().includes(q)))
+        .sort((a, b) => b.heldAt.localeCompare(a.heldAt))
+        .map(heldSummary);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        size,
+        summary: { openCount: scoped.filter((b) => b.status === "HELD").length, discardedCount: scoped.filter((b) => b.status === "DISCARDED").length },
+        actions: HELD_ACTIONS,
+        limits: { maxLines: HELD_MAX_LINES, maxOpenPerBranch: HELD_MAX_OPEN },
+      });
+    }),
+  ),
+  http.get(
+    `${API}/sales/held-bills/:id`,
+    withAuth(({ user, tenant, params }) => {
+      if (heldFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.held.view")) return denied();
+      const b = heldStore(tenant).bills.find((x) => x.id === params.id);
+      return b ? heldReply(b) : problem(404, "SALES_HELD_NOT_FOUND", "This suspended bill doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/sales/held-bills`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (heldFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.held.manage")) return denied();
+      const store = heldStore(tenant);
+      const key = request.headers.get("Idempotency-Key") ?? "";
+      const earlier = key ? store.bills.find((x) => x.id === store.keys[`${user.id}:${key}`]) : undefined;
+      if (earlier) return HttpResponse.json(heldDetail(earlier), { status: 200, headers: { ETag: `"${earlier.version}"`, "Idempotent-Replayed": "true" } });
+      const b = (await request.json()) as { label?: string; customerName?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; mrp?: string; rate?: string; discountPct?: string }[] };
+      const label = tidyName(b.label ?? "");
+      const notes = tidyName(b.notes ?? "");
+      if (label.length > 60) return problem(400, "SALES_HELD_LABEL_INVALID", "Keep the label under 61 characters.", { field: "label" });
+      if (notes.length > 200) return problem(400, "SALES_HELD_NOTES_INVALID", "Keep the notes under 201 characters.", { field: "notes" });
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "SALES_HELD_LINES_REQUIRED", "Add at least one medicine to the bill.", { field: "lines" });
+      if (lines.length > HELD_MAX_LINES) return problem(422, "SALES_HELD_TOO_MANY_LINES", `A suspended bill can have at most ${HELD_MAX_LINES} medicines. Bill part of it first.`, { field: "lines" });
+      for (const [i, l] of lines.entries()) {
+        if (!HELD_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "SALES_HELD_QTY_INVALID", "Enter a quantity below 100000, with up to 4 decimals.", { field: `lines[${i}].qty` });
+        if (l.freeQty && !HELD_QTY.test(l.freeQty)) return problem(400, "SALES_HELD_FREE_QTY_INVALID", "Enter a quantity below 100000, with up to 4 decimals.", { field: `lines[${i}].freeQty` });
+        if ((l.mrp && !HELD_MONEY.test(l.mrp)) || (l.rate && !HELD_MONEY.test(l.rate))) return problem(400, "SALES_HELD_AMOUNT_INVALID", "Enter an amount of 0 or more and below 10000000, with up to 4 decimals.", { field: `lines[${i}].mrp` });
+        if (l.discountPct && !HELD_PERCENT.test(l.discountPct)) return problem(400, "SALES_HELD_DISCOUNT_INVALID", "Enter a discount from 0 to 100, with up to 4 decimals.", { field: `lines[${i}].discountPct` });
+      }
+      const branch = heldBranch(tenant);
+      if (store.bills.filter((x) => x.branchId === branch.id && x.status === "HELD").length >= HELD_MAX_OPEN) return problem(409, "SALES_HELD_LIMIT_REACHED", `This branch already has ${HELD_MAX_OPEN} suspended bills. Finish or discard one before holding another.`);
+      const bill: MockHeldBill = {
+        id: newId(), branchId: branch.id, branchName: branch.name, label: label || undefined, customerName: tidyName(b.customerName ?? "") || undefined, notes: notes || undefined, status: "HELD", heldAt: new Date().toISOString(), heldById: user.id, heldByName: user.fullName, version: 0,
+        lines: lines.map((l, i) => ({ lineNo: i + 1, itemId: l.itemId ?? "", itemName: HELD_ITEMS.find((x) => x[0] === l.itemId)?.[1] ?? "Medicine", qty: String(l.qty), freeQty: l.freeQty || "0", mrp: l.mrp || undefined, rate: l.rate || undefined, discountPct: l.discountPct || undefined })),
+      };
+      saveHeldStore(tenant, { ...store, bills: [...store.bills, bill], keys: key ? { ...store.keys, [`${user.id}:${key}`]: bill.id } : store.keys });
+      return HttpResponse.json(heldDetail(bill), { status: 201, headers: { ETag: `"${bill.version}"`, Location: `/api/v1/sales/held-bills/${bill.id}` } });
+    }),
+  ),
+  http.post(
+    `${API}/sales/held-bills/:id/discard`,
+    withAuth(({ user, tenant, request, params }) => {
+      if (heldFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.held.manage")) return denied();
+      const store = heldStore(tenant);
+      const bill = store.bills.find((x) => x.id === params.id);
+      if (!bill) return problem(404, "SALES_HELD_NOT_FOUND", "This suspended bill doesn't exist.");
+      const v = grnVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (bill.status !== "HELD") return problem(409, "SALES_HELD_NOT_HELD", `Only a suspended bill can be discarded. This one is ${bill.status.toLowerCase()}.`);
+      if (v !== bill.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const next: MockHeldBill = { ...bill, status: "DISCARDED", discardedAt: new Date().toISOString(), discardedById: user.id, discardedByName: user.fullName, version: bill.version + 1 };
+      saveHeldStore(tenant, { ...store, bills: store.bills.map((x) => (x.id === next.id ? next : x)) });
+      return heldReply(next);
+    }),
+  ),
+];
+
 // Free-quantity schemes (PRC-04, /wholesale/free-quantity). Same rules as FreeQtySchemeService: quantities above 0 and
 // below 100000 with up to 3 decimals, no two active schemes of one medicine overlapping in use and dates.
 type MockScheme = { id: string; itemId: string; appliesTo: "SALE" | "PURCHASE" | "BOTH"; buyQty: string; freeQty: string; validFrom: string; validTo?: string; active: boolean; notes?: string; updatedAt: string; version: number };
@@ -6519,6 +6690,7 @@ export const builtHandlers = [
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
   ...supplierClaimHandlers,
+  ...heldBillHandlers,
   ...doctorHandlers,
   ...schemeHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)

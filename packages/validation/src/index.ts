@@ -25,3 +25,4 @@ export * from "./releases";
 export * from "./unitConversions";
 export * from "./documentMasters";
 export * from "./doctor";
+export * from "./heldBill";

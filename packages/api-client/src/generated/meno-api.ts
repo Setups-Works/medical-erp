@@ -3651,6 +3651,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/held-bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Held bills (page envelope)
+         * @description Newest first. status = HELD (default), DISCARDED or ALL; branchId; q finds a label, customer name or medicine name (2+ characters); mine = true shows only the bills the signed-in person held. The summary counts follow branchId and mine, not status or q. actions says what the screen may offer (RESUME is not available yet). Needs sales.held.view.
+         */
+        get: operations["listHeldBills"];
+        put?: never;
+        /**
+         * Hold a bill
+         * @description Needs sales.held.manage. The bill reserves no stock and nothing is recalculated: quantity, free quantity, MRP, rate and discount are stored as sent. The medicine name and batch number are taken from the server's records; a customer's name from the customer master. branchId may be left out when the person works at one branch only. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same bill (200, Idempotent-Replayed: true) instead of a second one.
+         */
+        post: operations["holdBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/held-bills/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One held bill with its lines
+         * @description ETag = the version; send it back in If-Match to discard. Needs sales.held.view.
+         */
+        get: operations["getHeldBill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/held-bills/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard a held bill
+         * @description HELD to DISCARDED. If-Match = the version. The bill stays on record as Discarded and can't be changed again. Any holder of sales.held.manage may discard any held bill of the business.
+         */
+        post: operations["discardHeldBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/salts": {
         parameters: {
             query?: never;
@@ -6322,6 +6386,142 @@ export interface components {
         };
         HaltRequest: {
             reason: string;
+        };
+        HeldBillAction: {
+            available?: boolean;
+            key?: string;
+            reason?: string;
+        };
+        HeldBillDetail: {
+            actions?: components["schemas"]["HeldBillAction"][];
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            customerName?: string;
+            /** Format: date-time */
+            discardedAt?: string;
+            /** Format: uuid */
+            discardedById?: string;
+            discardedByName?: string;
+            /** Format: date-time */
+            heldAt?: string;
+            /** Format: uuid */
+            heldById?: string;
+            heldByName?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            lines?: components["schemas"]["HeldBillLine"][];
+            notes?: string;
+            /** Format: uuid */
+            partyId?: string;
+            qtyTotal?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        HeldBillHoldRequest: {
+            /**
+             * Format: uuid
+             * @description Leave out when you work at one branch only
+             */
+            branchId?: string;
+            /** @description A walk-in's name; ignored when partyId is sent */
+            customerName?: string;
+            /** @description e.g. Counter 2 / lady in red */
+            label?: string;
+            lines: components["schemas"]["HeldBillLineRequest"][];
+            notes?: string;
+            /**
+             * Format: uuid
+             * @description A customer or retailer of the business; leave out for a walk-in
+             */
+            partyId?: string;
+        };
+        HeldBillLimits: {
+            /** Format: int32 */
+            maxLines?: number;
+            /** Format: int32 */
+            maxOpenPerBranch?: number;
+        };
+        HeldBillLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            discountPct?: string;
+            freeQty?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            mrp?: string;
+            qty?: string;
+            rate?: string;
+        };
+        HeldBillLineRequest: {
+            /**
+             * Format: uuid
+             * @description A batch of this medicine at this branch
+             */
+            batchId?: string;
+            /** @description Discount percent 0 to 100; kept as sent */
+            discountPct?: string;
+            /** @description Free quantity, decimal text; default 0 */
+            freeQty?: string;
+            /** Format: uuid */
+            itemId: string;
+            /** @description MRP as the counter showed it; kept as sent */
+            mrp?: string;
+            /** @description Decimal text above 0, e.g. "10" or "2.5" */
+            qty: string;
+            /** @description Rate as the counter showed it; kept as sent */
+            rate?: string;
+        };
+        HeldBillPage: {
+            actions?: components["schemas"]["HeldBillAction"][];
+            items?: components["schemas"]["HeldBillSummary"][];
+            limits?: components["schemas"]["HeldBillLimits"];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["HeldBillSummaryCounts"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        HeldBillSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            customerName?: string;
+            /** Format: date-time */
+            heldAt?: string;
+            /** Format: uuid */
+            heldById?: string;
+            heldByName?: string;
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            notes?: string;
+            /** Format: uuid */
+            partyId?: string;
+            qtyTotal?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        HeldBillSummaryCounts: {
+            /** Format: int64 */
+            discardedCount?: number;
+            /** Format: int64 */
+            openCount?: number;
         };
         HsnRate: {
             cess?: string;
@@ -9359,7 +9559,7 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 from?: string;
                 to?: string;
                 page?: number;
@@ -10246,8 +10446,8 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "DOCTOR";
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "DOCTOR" | "HELD_BILL";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -19121,6 +19321,232 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierItemPage"];
+                };
+            };
+        };
+    };
+    listHeldBills: {
+        parameters: {
+            query?: {
+                status?: string;
+                branchId?: string;
+                q?: string;
+                mine?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of held bills */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillPage"];
+                };
+            };
+            /** @description SALES_HELD_SEARCH_TOO_SHORT, SALES_HELD_STATUS_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillPage"];
+                };
+            };
+        };
+    };
+    holdBill: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; repeat it when retrying the same hold */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeldBillHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier hold with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description Held; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED), SALES_HELD_LINES_REQUIRED, SALES_HELD_QTY_INVALID, SALES_HELD_BRANCH_REQUIRED, SALES_HELD_BRANCH_INVALID and the other SALES_HELD_*_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description SALES_HELD_BRANCH_NOT_FOUND, SALES_HELD_ITEM_NOT_FOUND, SALES_HELD_BATCH_NOT_FOUND, SALES_HELD_PARTY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description SALES_HELD_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description SALES_HELD_TOO_MANY_LINES, SALES_HELD_ITEM_INACTIVE, SALES_HELD_BATCH_MISMATCH, SALES_HELD_PARTY_INACTIVE, SALES_HELD_NO_BRANCH, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+        };
+    };
+    getHeldBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description SALES_HELD_NOT_FOUND (also another business's bill) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+        };
+    };
+    discardHeldBill: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Discarded; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description SALES_HELD_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description SALES_HELD_NOT_HELD, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldBillDetail"];
                 };
             };
         };

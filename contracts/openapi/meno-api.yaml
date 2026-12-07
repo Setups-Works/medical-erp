@@ -175,6 +175,12 @@ tags:
   name: GSTIN
 - description: "How a branch prints a bill: paper size, copies, auto cut."
   name: Printer profiles
+- description: "Bills the counter sets aside while a customer fetches something. A\
+    \ held bill reserves no stock and works out no price or tax: its lines are kept\
+    \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
+    \ DISCARDED, RESUMED (set by the POS later). Quantities and amounts are decimal\
+    \ text."
+  name: Held bills
 - description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
     \ licence expiry, device not synced) and how early."
   name: Alert rules
@@ -222,6 +228,7 @@ paths:
           - CATALOGUE
           - PARTIES
           - DOCUMENTS
+          - SALES
           - PURCHASING
           - INVENTORY
           - DATA
@@ -1102,6 +1109,7 @@ paths:
           - NARRATION
           - PAYMENT_MODE
           - DOCTOR
+          - HELD_BILL
       - in: query
         name: module
         required: false
@@ -1114,6 +1122,7 @@ paths:
           - CATALOGUE
           - PARTIES
           - DOCUMENTS
+          - SALES
           - PURCHASING
           - INVENTORY
           - DATA
@@ -9438,6 +9447,240 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/sales/held-bills:
+    get:
+      description: "Newest first. status = HELD (default), DISCARDED or ALL; branchId;\
+        \ q finds a label, customer name or medicine name (2+ characters); mine =\
+        \ true shows only the bills the signed-in person held. The summary counts\
+        \ follow branchId and mine, not status or q. actions says what the screen\
+        \ may offer (RESUME is not available yet). Needs sales.held.view."
+      operationId: listHeldBills
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: mine
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillPage"
+          description: One page of held bills
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillPage"
+          description: "SALES_HELD_SEARCH_TOO_SHORT, SALES_HELD_STATUS_INVALID, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Held bills (page envelope)
+      tags:
+      - Held bills
+    post:
+      description: "Needs sales.held.manage. The bill reserves no stock and nothing\
+        \ is recalculated: quantity, free quantity, MRP, rate and discount are stored\
+        \ as sent. The medicine name and batch number are taken from the server's\
+        \ records; a customer's name from the customer master. branchId may be left\
+        \ out when the person works at one branch only. Send an Idempotency-Key (UUID):\
+        \ repeating the request with the same key returns the same bill (200, Idempotent-Replayed:\
+        \ true) instead of a second one."
+      operationId: holdBill
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same hold
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeldBillHoldRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: Replay of an earlier hold with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: Held; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: "Field errors (COMMON_VALIDATION_FAILED), SALES_HELD_LINES_REQUIRED,\
+            \ SALES_HELD_QTY_INVALID, SALES_HELD_BRANCH_REQUIRED, SALES_HELD_BRANCH_INVALID\
+            \ and the other SALES_HELD_*_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: "SALES_HELD_BRANCH_NOT_FOUND, SALES_HELD_ITEM_NOT_FOUND, SALES_HELD_BATCH_NOT_FOUND,\
+            \ SALES_HELD_PARTY_NOT_FOUND (also another business's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: SALES_HELD_LIMIT_REACHED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: "SALES_HELD_TOO_MANY_LINES, SALES_HELD_ITEM_INACTIVE, SALES_HELD_BATCH_MISMATCH,\
+            \ SALES_HELD_PARTY_INACTIVE, SALES_HELD_NO_BRANCH, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Hold a bill
+      tags:
+      - Held bills
+  /api/v1/sales/held-bills/{id}:
+    get:
+      description: ETag = the version; send it back in If-Match to discard. Needs
+        sales.held.view.
+      operationId: getHeldBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: The bill
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: SALES_HELD_NOT_FOUND (also another business's bill)
+      summary: One held bill with its lines
+      tags:
+      - Held bills
+  /api/v1/sales/held-bills/{id}/discard:
+    post:
+      description: HELD to DISCARDED. If-Match = the version. The bill stays on record
+        as Discarded and can't be changed again. Any holder of sales.held.manage may
+        discard any held bill of the business.
+      operationId: discardHeldBill
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: Discarded; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: SALES_HELD_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: "SALES_HELD_NOT_HELD, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeldBillDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Discard a held bill
+      tags:
+      - Held bills
   /api/v1/salts:
     get:
       description: q finds names containing it (names starting with it first); active
@@ -16310,6 +16553,246 @@ components:
           minLength: 3
       required:
       - reason
+    HeldBillAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+        reason:
+          type: string
+    HeldBillDetail:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldBillAction"
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerName:
+          type: string
+        discardedAt:
+          type: string
+          format: date-time
+        discardedById:
+          type: string
+          format: uuid
+        discardedByName:
+          type: string
+        heldAt:
+          type: string
+          format: date-time
+        heldById:
+          type: string
+          format: uuid
+        heldByName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        lineCount:
+          type: integer
+          format: int32
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldBillLine"
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        qtyTotal:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    HeldBillHoldRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        customerName:
+          type: string
+          description: A walk-in's name; ignored when partyId is sent
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        label:
+          type: string
+          description: e.g. Counter 2 / lady in red
+          maxLength: 60
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldBillLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        partyId:
+          type: string
+          format: uuid
+          description: A customer or retailer of the business; leave out for a walk-in
+      required:
+      - lines
+    HeldBillLimits:
+      type: object
+      properties:
+        maxLines:
+          type: integer
+          format: int32
+        maxOpenPerBranch:
+          type: integer
+          format: int32
+    HeldBillLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        discountPct:
+          type: string
+        freeQty:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+    HeldBillLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+          description: A batch of this medicine at this branch
+        discountPct:
+          type: string
+          description: Discount percent 0 to 100; kept as sent
+          pattern: "^(100(\\.0{1,4})?|(0|[1-9][0-9]?)(\\.[0-9]{1,4})?)$"
+        freeQty:
+          type: string
+          description: "Free quantity, decimal text; default 0"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+          description: MRP as the counter showed it; kept as sent
+          pattern: "^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,4})?$"
+        qty:
+          type: string
+          description: "Decimal text above 0, e.g. \"10\" or \"2.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+        rate:
+          type: string
+          description: Rate as the counter showed it; kept as sent
+          pattern: "^(0|[1-9][0-9]{0,6})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+    HeldBillPage:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldBillAction"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HeldBillSummary"
+        limits:
+          $ref: "#/components/schemas/HeldBillLimits"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/HeldBillSummaryCounts"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    HeldBillSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerName:
+          type: string
+        heldAt:
+          type: string
+          format: date-time
+        heldById:
+          type: string
+          format: uuid
+        heldByName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        lineCount:
+          type: integer
+          format: int32
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        qtyTotal:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    HeldBillSummaryCounts:
+      type: object
+      properties:
+        discardedCount:
+          type: integer
+          format: int64
+        openCount:
+          type: integer
+          format: int64
     HsnRate:
       type: object
       properties:

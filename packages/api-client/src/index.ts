@@ -336,6 +336,15 @@ export type PlatformChange = S["PlatformChange"];
 export type PlatformChoice = S["PlatformChoice"];
 export type PlatformReleaseOptions = S["PlatformReleaseOptions"];
 export type ResolvedFlags = S["ResolvedFlags"];
+// Suspended (held) bills (POS-09): GET /api/v1/sales/held-bills, /{id}, POST hold, POST /{id}/discard
+export type HeldBillSummary = S["HeldBillSummary"];
+export type HeldBillPage = S["HeldBillPage"];
+export type HeldBillDetail = S["HeldBillDetail"];
+export type HeldBillLine = S["HeldBillLine"];
+export type HeldBillAction = S["HeldBillAction"];
+export type HeldBillLimits = S["HeldBillLimits"];
+export type HeldBillHoldRequest = S["HeldBillHoldRequest"];
+export type HeldBillLineRequest = S["HeldBillLineRequest"];
 export type SupplierClaimSummary = S["SupplierClaimSummary"];
 export type SupplierClaimPage = S["SupplierClaimPage"];
 export type SupplierClaimDetail = S["SupplierClaimDetail"];
