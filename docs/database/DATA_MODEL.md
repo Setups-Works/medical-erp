@@ -141,7 +141,7 @@ erDiagram
 - `attachment(id, tenant_id, owner_type, owner_id, file_id, kind, uploaded_by)` (PLT-24)
 - `ceiling_price(id, hsn_or_formulation, strength, unit, price, valid_from, valid_to, source_ref)` — reference data (CMP-12)
 - `batch_price_revision(id, tenant_id, batch_id, old_mrp, new_mrp, effective_from, reason)` (INV-19); `batch(+status[ACTIVE|BLOCKED|RECALLED], block_reason)` (INV-20)
-- `doctor(id, tenant_id, name, qualification, reg_no, council_state, specialisation, clinic, phone, address_id)` UNIQUE (tenant_id, reg_no, council_state) (PTY-32)
+- **Built (V202612081200, Doctor master, PTY-05, PTY-32):** `doctor(id, tenant_id, name 1-200, qualification 100, reg_no 40, council_state FK state, specialisation 100, clinic 200, phone ^[6-9][0-9]{9}$, address_line1, address_line2, pincode ^[1-9][0-9]{5}$, state_code FK state, district, city, is_active, audit cols, version)`. Only the name is required; CHECK `reg_no` and `council_state` both or neither; unique `(tenant_id, council_state, reg_no ignoring case and spaces)` where `reg_no` is given; CHECK an address is empty or has line 1, PIN, state and city (inline columns, no `address_id`); unique `(id, tenant_id)`; index `(tenant_id, lower(name), id)`; RLS. Never deleted. New permission module `compliance` with `compliance.doctor.view` / `.manage` (OWNER, BRANCH_MANAGER, PHARMACIST). Nothing seeded.
 - `print_log(id, tenant_id, document_type, document_id, copy_no, printed_by, printed_at)` (POS-27)
 
 ### five-product parity (FEATURES §29)

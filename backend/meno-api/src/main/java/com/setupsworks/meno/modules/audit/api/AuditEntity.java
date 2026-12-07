@@ -55,7 +55,8 @@ public enum AuditEntity {
     TRANSPORTER("Transporter"),
     TERMS_CONDITION("Terms and conditions"),
     NARRATION("Narration"),
-    PAYMENT_MODE("Payment mode");
+    PAYMENT_MODE("Payment mode"),
+    DOCTOR("Doctor");
 
     private final String label;
 
