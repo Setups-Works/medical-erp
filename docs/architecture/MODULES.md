@@ -25,7 +25,7 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 | `inventory` | batch, inventory_movement, stock_balance, stock_transfer, stock_adjustment, stock_count | inventory | `StockFacade.consume/receive/available` | `StockLow`, `BatchExpiring` | catalog, tenancy | 3 |
 | `sales` | sales_order, sales_invoice(+lines), held_bill, delivery | sales, billing | `SalesFacade` | `InvoicePosted`, `InvoiceCancelled` | catalog, party, pricing, taxation, inventory, compliance | 4 |
 | `returns` | sales_return, purchase_return, expiry_return, credit_note, debit_note | returns | `ReturnsFacade` | `ReturnPosted` | sales, purchase, inventory, taxation | 4 |
-| `compliance` | schedule_register_entry, prescription, doctor, banned_drug | — (new) | `ComplianceGuard.checkSale` | — | catalog, files | 4 |
+| `compliance` | schedule_register_entry, prescription, doctor, banned_drug | — (new) | `ComplianceGuard.checkSale` | — | catalog, files, tenancy, audit | 4 |
 | `payment` | payment, receipt, allocation, payment_mode | payments | `PaymentFacade` | `PaymentRecorded` | party | 4 |
 | `accounting` | ledger_account, voucher, voucher_entry, expense, day_close | accounting | `LedgerFacade.balance` | — | party | 5 |
 | `taxation` | tax_rate, hsn_tax, einvoice_request, gstr_export | taxation | `GstCalculator`, `EInvoiceService` | — | catalog, party, purchase (read-only, invoice validation GST-11) | 3 |

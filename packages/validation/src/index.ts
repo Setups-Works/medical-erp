@@ -24,3 +24,4 @@ export * from "./party";
 export * from "./releases";
 export * from "./unitConversions";
 export * from "./documentMasters";
+export * from "./doctor";

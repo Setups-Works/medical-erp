@@ -138,6 +138,8 @@ tags:
 - description: The most discount each role may give. A role without a limit has no
     role-level cap.
   name: Role discount limits
+- description: The prescribing doctors a pharmacy records.
+  name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
 - description: "Types, GST registration types, contact / address / licence kinds and\
@@ -1095,6 +1097,7 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - DOCTOR
       - in: query
         name: module
         required: false
@@ -2785,6 +2788,200 @@ paths:
       summary: Retail dashboard tiles
       tags:
       - Retail dashboard
+  /api/v1/doctors:
+    get:
+      description: "q (2+ characters) finds names, registration numbers, clinics and\
+        \ phones containing it (names starting with it first); active = true / false\
+        \ filters."
+      operationId: listDoctors
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorPage"
+          description: One page of doctors
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorPage"
+          description: "COMPLIANCE_SEARCH_TOO_SHORT, COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Doctors by name (page envelope)
+      tags:
+      - Doctors
+    post:
+      description: "Only the name is required. Registration number and state council\
+        \ come together and must be free together. An address needs line 1, PIN, state\
+        \ and city."
+      operationId: createDoctor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoctorRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMPLIANCE_DOCTOR_REGISTRATION_TAKEN
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: "COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE,\
+            \ COMPLIANCE_STATE_UNKNOWN"
+      summary: Add a doctor
+      tags:
+      - Doctors
+  /api/v1/doctors/options:
+    get:
+      description: "The states, for the council and the address."
+      operationId: getDoctorOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the doctor form
+      tags:
+      - Doctors
+  /api/v1/doctors/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make the doctor inactive (active = false)."
+      operationId: updateDoctor
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoctorRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMPLIANCE_DOCTOR_NOT_FOUND (also another tenant's doctor)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: "COMPLIANCE_DOCTOR_REGISTRATION_TAKEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: "COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE,\
+            \ COMPLIANCE_STATE_UNKNOWN"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a doctor (whole set of values)
+      tags:
+      - Doctors
   /api/v1/document-masters/{kind}:
     get:
       description: "kind: salesmen, transporters, terms-and-conditions, narrations\
@@ -3599,8 +3796,10 @@ paths:
         \ more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something\
         \ must have arrived (received + free + damaged above 0), damaged is at most\
         \ received, and a line is short or excess, not both. Nothing is added to stock.\
-        \ Send an Idempotency-Key (UUID): repeating the request with the same key\
-        \ returns the same note (200) instead of a second one."
+        \ purchaseOrderIds links the note to the orders it fills: received less damaged\
+        \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
+        \ (UUID): repeating the request with the same key returns the same note (200)\
+        \ instead of a second one."
       operationId: create_3
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
@@ -3638,7 +3837,8 @@ paths:
             \ PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, PURCHASE_GRN_BATCH_INVALID,\
             \ PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, PURCHASE_GRN_MFG_IN_FUTURE,\
             \ PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID,\
-            \ PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID"
+            \ PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID,\
+            \ PURCHASE_GRN_TOO_MANY_ORDERS"
         "403":
           content:
             application/json:
@@ -3650,7 +3850,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GoodsReceiptDetail"
-          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND, PURCHASE_ORDER_NOT_FOUND"
         "409":
           content:
             application/json:
@@ -3666,7 +3866,9 @@ paths:
           description: "PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE,\
             \ CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED,\
             \ PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS,\
-            \ PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+            \ PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH,\
+            \ PURCHASE_GRN_ORDER_NOT_OPEN, PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH, PURCHASE_GRN_ORDER_BRANCH_MISMATCH,\
+            \ PURCHASE_GRN_ORDER_NOTHING_PENDING, PURCHASE_GRN_ORDER_NO_MATCH"
       summary: Record a goods received note (as a draft)
       tags:
       - Goods received notes
@@ -8004,6 +8206,83 @@ paths:
                 $ref: "#/components/schemas/OrderOptions"
           description: COMMON_PERMISSION_DENIED
       summary: What the new-order screen needs
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/pending-lines:
+    get:
+      description: "Issued orders only; received = what goods received notes (not\
+        \ cancelled) recorded against the line, damaged pieces and free goods not\
+        \ counted. Ordered by supplier, then oldest order. Filters (all optional):\
+        \ supplierId, branchId, q (medicine name or code, or order number, 2+ characters),\
+        \ orderId (repeatable). Needs purchase.order.view."
+      operationId: listPendingOrderLines
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: orderId
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderLinePage"
+          description: One page of pending lines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderLinePage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderLinePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Lines still to come on issued orders (page envelope)
       tags:
       - Purchase orders
   /api/v1/purchase-orders/{id}:
@@ -14597,6 +14876,149 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    Doctor:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+        clinic:
+          type: string
+        councilState:
+          type: string
+        councilStateName:
+          type: string
+        district:
+          type: string
+        id:
+          type: string
+          format: uuid
+        line1:
+          type: string
+        line2:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        pincode:
+          type: string
+        qualification:
+          type: string
+        regNo:
+          type: string
+        specialisation:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    DoctorOptions:
+      type: object
+      properties:
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoctorState"
+    DoctorPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Doctor"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DoctorRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        clinic:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        councilState:
+          type: string
+          maxLength: 2
+          minLength: 0
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        line1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        line2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "^([6-9][0-9]{9})?$"
+        pincode:
+          type: string
+          pattern: "^([1-9][0-9]{5})?$"
+        qualification:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        regNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        specialisation:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        stateCode:
+          type: string
+          maxLength: 2
+          minLength: 0
+      required:
+      - name
+    DoctorState:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
     DocumentMaster:
       type: object
       properties:
@@ -15271,6 +15693,16 @@ components:
           type: string
           maxLength: 500
           minLength: 0
+        purchaseOrderIds:
+          type: array
+          description: Issued orders of this supplier and branch that these goods
+            are for; leave out for a note without an order. The limit is in the options
+            (maxOrders).
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 0
         supplierId:
           type: string
           format: uuid
@@ -15317,6 +15749,10 @@ components:
             $ref: "#/components/schemas/GoodsReceiptLine"
         notes:
           type: string
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptOrder"
         receivedQty:
           type: string
         status:
@@ -15438,6 +15874,9 @@ components:
         maxLines:
           type: integer
           format: int32
+        maxOrders:
+          type: integer
+          format: int32
         notesMaxLength:
           type: integer
           format: int32
@@ -15448,6 +15887,14 @@ components:
           type: array
           items:
             type: string
+    GoodsReceiptOrder:
+      type: object
+      properties:
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
     GoodsReceiptPage:
       type: object
       properties:
@@ -18032,6 +18479,67 @@ components:
           type: string
         registrationType:
           type: string
+    PendingOrderLine:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        orderId:
+          type: string
+          format: uuid
+        orderLineId:
+          type: string
+          format: uuid
+        orderNo:
+          type: string
+        orderedQty:
+          type: string
+        pendingQty:
+          type: string
+        rate:
+          type: string
+        receivedQty:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    PendingOrderLinePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingOrderLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     PermissionCatalogue:
       type: object
       properties:

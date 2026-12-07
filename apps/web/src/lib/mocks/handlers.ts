@@ -3995,6 +3995,21 @@ const purchaseOrderHandlers = [
     }),
   ),
   http.get(
+    `${API}/purchase-orders/pending-lines`,
+    withAuth(({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const ids = p.getAll("orderId").flatMap((v) => v.split(",")).filter(Boolean);
+      const all = pendingOrderLines(tenant, orderStore(tenant).orders).filter(
+        (l) => (!p.get("supplierId") || l.supplierId === p.get("supplierId")) && (!p.get("branchId") || l.branchId === p.get("branchId")) && (ids.length === 0 || ids.includes(l.orderId)) && (!q || `${l.orderNo} ${l.itemName} ${l.itemCode ?? ""}`.toLowerCase().includes(q)),
+      );
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
     `${API}/purchase-orders/:id`,
     withAuth(({ user, tenant, params }) => {
       if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
@@ -5097,11 +5112,12 @@ const bulkHandlers = [
 // "noseries" (create answers 409, no Goods received note series), "branches" (the person works at two branches),
 // "conflict" (the next cancel answers 409, stale). Quantities are added as whole thousandths (BigInt), never as JS numbers.
 type MockGrnLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo: string; mfgDate?: string; expiryDate: string; expired: boolean; mrp: string; receivedQty: string; freeQty: string; shortQty: string; excessQty: string; damagedQty: string; notes?: string };
-type MockGrn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; challanNo?: string; challanDate?: string; notes?: string; status: "DRAFT" | "CANCELLED"; lines: MockGrnLine[]; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type MockGrn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; challanNo?: string; challanDate?: string; notes?: string; status: "DRAFT" | "CANCELLED"; lines: MockGrnLine[]; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string; orders?: { id: string; docNo: string }[]; allocations?: { orderLineId: string; qty: string }[] };
 type GrnStore = { notes: MockGrn[]; counter: number; keys: Record<string, string> };
 const GRN_KEY = "meno.mock-goods-receipts.v1";
 const GRN_MAX_LINES = 200;
 const GRN_NOTES_MAX = 500;
+const GRN_MAX_ORDERS = 20;
 const GRN_LINE_NOTES_MAX = 200;
 const GRN_CHALLAN_MAX = 40;
 const GRN_BATCH_MAX = 30;
@@ -5153,10 +5169,29 @@ const grnDetail = (n: MockGrn) => ({
   challanDate: n.challanDate,
   notes: n.notes,
   lines: n.lines,
+  orders: n.orders ?? [],
   cancelledAt: n.cancelledAt,
   cancelReason: n.cancelReason,
   createdAt: n.createdAt,
 });
+// Pending = ordered less what live (not cancelled) notes counted against the order line.
+const orderLineKey = (o: MockOrder, lineNo: number) => `${o.id}:${lineNo}`;
+const pendingOrderLines = (t: MockTenant, orders: MockOrder[]) => {
+  const shares = grnStore(t).notes.filter((n) => n.status !== "CANCELLED").flatMap((n) => n.allocations ?? []);
+  return orders
+    .filter((o) => o.status === "ISSUED")
+    .sort((a, b) => a.docDate.localeCompare(b.docDate) || a.docNo.localeCompare(b.docNo))
+    .flatMap((o) =>
+      o.lines.flatMap((l) => {
+        const orderLineId = orderLineKey(o, l.lineNo);
+        const got = shares.filter((x) => x.orderLineId === orderLineId).reduce((sum, x) => sum + grnMilli(x.qty), 0n);
+        const pending = grnMilli(l.qty) - got;
+        if (pending <= 0n) return [];
+        return [{ orderLineId, orderId: o.id, orderNo: o.docNo, orderDate: o.docDate, expectedDate: o.expectedDate, supplierId: o.supplierId, supplierName: o.supplierName, branchId: o.branchId, branchName: o.branchName, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, orderedQty: l.qty, receivedQty: grnQty(got), pendingQty: grnQty(pending), rate: l.rate }];
+      }),
+    );
+};
+const orderProblem = (status: number, code: string, detail: string) => problem(status, code, detail, { field: "purchaseOrderIds" });
 const grnReply = (n: MockGrn, status = 200) => HttpResponse.json(grnDetail(n), { status, headers: { ETag: `"${n.version}"` } });
 const grnVersion = (request: Request) => {
   const h = request.headers.get("If-Match");
@@ -5169,7 +5204,7 @@ const goodsReceiptHandlers = [
     withAuth(({ user, tenant }) => {
       if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
-      return HttpResponse.json({ branches: grnBranches(tenant), maxLines: GRN_MAX_LINES, notesMaxLength: GRN_NOTES_MAX, lineNotesMaxLength: GRN_LINE_NOTES_MAX, challanNoMaxLength: GRN_CHALLAN_MAX, batchNoMaxLength: GRN_BATCH_MAX, reasonMaxLength: GRN_REASON_MAX, statuses: ["DRAFT", "CANCELLED"] });
+      return HttpResponse.json({ branches: grnBranches(tenant), maxLines: GRN_MAX_LINES, maxOrders: GRN_MAX_ORDERS, notesMaxLength: GRN_NOTES_MAX, lineNotesMaxLength: GRN_LINE_NOTES_MAX, challanNoMaxLength: GRN_CHALLAN_MAX, batchNoMaxLength: GRN_BATCH_MAX, reasonMaxLength: GRN_REASON_MAX, statuses: ["DRAFT", "CANCELLED"] });
     }),
   ),
   http.get(
@@ -5207,7 +5242,7 @@ const goodsReceiptHandlers = [
       if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
       const store = grnStore(tenant);
-      const b = (await request.json()) as { supplierId?: string; branchId?: string; challanNo?: string; challanDate?: string; notes?: string; lines?: GrnLineBody[] };
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; challanNo?: string; challanDate?: string; notes?: string; lines?: GrnLineBody[]; purchaseOrderIds?: string[] };
       const key = request.headers.get("Idempotency-Key");
       const earlier = key ? store.notes.find((n) => n.id === store.keys[key]) : undefined;
       if (earlier) {
@@ -5277,6 +5312,36 @@ const goodsReceiptHandlers = [
           notes: (l.notes ?? "").trim() || undefined,
         });
       }
+      // PUR-19: check the chosen orders and share the usable quantity (received less damaged), oldest order first.
+      const orderIds = [...new Set((b.purchaseOrderIds ?? []).filter(Boolean))];
+      if (orderIds.length > GRN_MAX_ORDERS) return orderProblem(400, "PURCHASE_GRN_TOO_MANY_ORDERS", `Receive at most ${GRN_MAX_ORDERS} purchase orders in one note.`);
+      const known = orderStore(tenant).orders;
+      const chosen = known.filter((o) => orderIds.includes(o.id));
+      const allocations: { orderLineId: string; qty: string }[] = [];
+      if (orderIds.length) {
+        if (chosen.length !== orderIds.length) return orderProblem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+        for (const o of chosen) {
+          if (o.status !== "ISSUED") return orderProblem(422, "PURCHASE_GRN_ORDER_NOT_OPEN", `${o.docNo} is not an issued order, so goods can't be received against it.`);
+          if (o.supplierId !== supplier.id) return orderProblem(422, "PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH", `${o.docNo} is for a different supplier. One note takes the orders of one supplier.`);
+          if (o.branchId !== branch.id) return orderProblem(422, "PURCHASE_GRN_ORDER_BRANCH_MISMATCH", `${o.docNo} was ordered for a different branch.`);
+        }
+        const open = pendingOrderLines(tenant, chosen);
+        const done = chosen.find((o) => !open.some((l) => l.orderId === o.id));
+        if (done) return orderProblem(422, "PURCHASE_GRN_ORDER_NOTHING_PENDING", `Everything on ${done.docNo} has already been received.`);
+        const left = new Map(open.map((l) => [l.orderLineId, grnMilli(l.pendingQty)]));
+        for (const line of built) {
+          let usable = grnMilli(line.receivedQty) - grnMilli(line.damagedQty);
+          for (const l of open.filter((x) => x.itemId === line.itemId)) {
+            const room = left.get(l.orderLineId) ?? 0n;
+            const take = room < usable ? room : usable;
+            if (take <= 0n) continue;
+            allocations.push({ orderLineId: l.orderLineId, qty: grnQty(take) });
+            left.set(l.orderLineId, room - take);
+            usable -= take;
+          }
+        }
+        if (!allocations.length) return orderProblem(422, "PURCHASE_GRN_ORDER_NO_MATCH", "None of the medicines received is pending on the chosen orders.");
+      }
       if (grnFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Goods received note series for this branch and financial year.");
       const counter = store.counter + 1;
       const note: MockGrn = {
@@ -5293,6 +5358,8 @@ const goodsReceiptHandlers = [
         notes: (b.notes ?? "").trim() || undefined,
         status: "DRAFT",
         lines: built,
+        orders: chosen.map((o) => ({ id: o.id, docNo: o.docNo })),
+        allocations,
         version: 0,
         createdAt: new Date().toISOString(),
       };
@@ -5865,6 +5932,55 @@ const validationHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- doctor master (compliance DoctorController, PTY-05/32)
+type MockDoctor = { id: string; tenantId: string; name: string } & Partial<Record<"qualification" | "regNo" | "councilState" | "specialisation" | "clinic" | "phone" | "line1" | "line2" | "pincode" | "stateCode" | "district" | "city", string | undefined>>;
+const mockDoctors: (MockDoctor & { active: boolean; version: number; updatedAt: string })[] = [];
+const DOCTOR_FIELDS = ["name", "qualification", "regNo", "councilState", "specialisation", "clinic", "phone", "line1", "line2", "pincode", "stateCode", "district", "city"] as const;
+const doctorStateName = (code?: string) => STATES.find((s) => s.code === code)?.name;
+const doctorView = (d: (typeof mockDoctors)[number]) => {
+  const { tenantId: _tenantId, ...rest } = d;
+  return { ...rest, councilStateName: doctorStateName(d.councilState), stateName: doctorStateName(d.stateCode) };
+};
+const regKey = (v?: string) => (v ?? "").replace(/\s/g, "").toLowerCase();
+async function saveDoctor(request: Request, tenantId: string, id?: string) {
+  const existing = id ? mockDoctors.find((d) => d.id === id && d.tenantId === tenantId) : undefined;
+  if (id && !existing) return problem(404, "COMPLIANCE_DOCTOR_NOT_FOUND", "This doctor doesn't exist.");
+  if (existing && ifMatchOf(request) !== existing.version) return conflict();
+  const b = await body(request);
+  const values = Object.fromEntries(DOCTOR_FIELDS.map((f) => [f, str(b[f])])) as Record<(typeof DOCTOR_FIELDS)[number], string | undefined>;
+  if (!values.name) return invalid("COMMON_VALIDATION_FAILED", "Enter the doctor's name.");
+  if (values.regNo && mockDoctors.some((d) => d.tenantId === tenantId && d.id !== id && d.councilState === values.councilState && regKey(d.regNo) === regKey(values.regNo)))
+    return problem(409, "COMPLIANCE_DOCTOR_REGISTRATION_TAKEN", "A doctor with this registration number is already saved for this state council.", { field: "regNo" });
+  const next = { ...values, name: values.name, id: existing?.id ?? newId(), tenantId, active: existing ? b.active !== false : true, version: existing ? existing.version + 1 : 0, updatedAt: new Date().toISOString() };
+  if (existing) mockDoctors[mockDoctors.indexOf(existing)] = next;
+  else mockDoctors.push(next);
+  return HttpResponse.json(doctorView(next), { status: existing ? 200 : 201, headers: { ETag: `"${next.version}"` } });
+}
+const doctorHandlers = [
+  http.get(
+    `${API}/doctors/options`,
+    withAuth(({ user }) => (permissionsOf(user).includes("compliance.doctor.view") ? HttpResponse.json({ states: STATES.map(({ code, name }) => ({ code, name })) }) : denied())),
+  ),
+  http.get(
+    `${API}/doctors`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("compliance.doctor.view")) return denied();
+      const query = new URL(request.url).searchParams;
+      const q = (query.get("q") ?? "").toLowerCase();
+      const active = query.get("active");
+      const page = Number(query.get("page") ?? 0);
+      const size = Number(query.get("size") ?? 25);
+      const rows = mockDoctors
+        .filter((d) => d.tenantId === user.tenantId && (active === null || String(d.active) === active))
+        .filter((d) => !q || [d.name, d.regNo, d.clinic, d.phone].some((v) => v?.toLowerCase().includes(q)))
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      return HttpResponse.json({ items: rows.slice(page * size, (page + 1) * size).map(doctorView), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size) });
+    }),
+  ),
+  http.post(`${API}/doctors`, withAuth(({ user, request }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId) : denied()))),
+  http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   ...platformReleaseHandlers,
@@ -6350,6 +6466,7 @@ export const builtHandlers = [
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
   ...supplierClaimHandlers,
+  ...doctorHandlers,
   ...schemeHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
