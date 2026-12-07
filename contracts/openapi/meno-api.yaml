@@ -54,6 +54,10 @@ tags:
     \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
     \ text with 4 decimals."
   name: Purchase invoices
+- description: "Debit notes raised on suppliers. Status: DRAFT, POSTED, CANCELLED.\
+    \ Money is decimal text with 4 decimals. Reading only: raising a debit note is\
+    \ not built yet."
+  name: Purchase debit notes
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
 - description: Headline stock numbers for the inventory dashboard.
@@ -1440,7 +1444,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_6
+      operationId: options_7
       responses:
         "200":
           content:
@@ -2246,7 +2250,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -3876,7 +3880,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_5
+      operationId: options_6
       responses:
         "200":
           content:
@@ -3898,7 +3902,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -7077,7 +7081,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_4
+      operationId: options_5
       responses:
         "200":
           content:
@@ -7228,7 +7232,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -7937,6 +7941,139 @@ paths:
       summary: Move a business to a release channel
       tags:
       - Platform releases
+  /api/v1/purchase-debit-notes:
+    get:
+      description: "Every branch of the tenant, newest first. Filters (all optional):\
+        \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
+        \ from / to (note date, inclusive). Needs returns.debitnote.view."
+      operationId: list_7
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNotePage"
+          description: One page of debit notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNotePage"
+          description: "RETURNS_SEARCH_TOO_SHORT, RETURNS_STATUS_INVALID, RETURNS_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNotePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Supplier debit notes (page envelope)
+      tags:
+      - Purchase debit notes
+  /api/v1/purchase-debit-notes/options:
+    get:
+      description: "The statuses, for the filter. Needs returns.debitnote.view."
+      operationId: options_3
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNoteOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNoteOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the debit note list needs
+      tags:
+      - Purchase debit notes
+  /api/v1/purchase-debit-notes/{id}:
+    get:
+      description: ETag = the version. Needs returns.debitnote.view.
+      operationId: get_4
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNoteDetail"
+          description: The debit note
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNoteDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DebitNoteDetail"
+          description: RETURNS_DEBIT_NOTE_NOT_FOUND (also another tenant's)
+      summary: One supplier debit note
+      tags:
+      - Purchase debit notes
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -14644,6 +14781,128 @@ components:
         version:
           type: integer
           format: int64
+    DebitNoteDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        notes:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        purchaseReturn:
+          $ref: "#/components/schemas/DebitNoteReturn"
+        roundOff:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        supplier:
+          $ref: "#/components/schemas/DebitNoteSupplier"
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    DebitNoteOptions:
+      type: object
+      properties:
+        statuses:
+          type: array
+          items:
+            type: string
+    DebitNotePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DebitNoteSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DebitNoteReturn:
+      type: object
+      properties:
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        reasonLabel:
+          type: string
+    DebitNoteSummary:
+      type: object
+      properties:
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        returnDocNo:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    DebitNoteSupplier:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     DesktopRelease:
       type: object
       properties:

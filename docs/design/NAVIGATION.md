@@ -31,7 +31,7 @@ Rules:
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03 |  |  | `returns.purchase.view` |
 | Purchase | Supplier Claims | /purchase/claims | B | RET-04 |  |  | `returns.claim.view` |
-| Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
+| Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  | `returns.debitnote.view` |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
