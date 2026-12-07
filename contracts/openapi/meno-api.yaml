@@ -19,6 +19,11 @@ tags:
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
+- description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
+    \ are never listed). Only the list exists so far: billing, posting, credit notes\
+    \ and printing are not built, so no invoice can be created yet. Money is decimal\
+    \ text with 4 decimals."
+  name: Sales invoices
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
@@ -7946,7 +7951,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: status
@@ -8082,7 +8087,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: status
@@ -9438,6 +9443,106 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/sales/invoices:
+    get:
+      description: "Invoices of every branch of the tenant, newest invoice date first.\
+        \ Filters (all optional): q (document number, customer name or customer GSTIN,\
+        \ 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL\
+        \ = posted and cancelled, drafts are never listed), partyId (a customer),\
+        \ branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after\
+        \ to; at most meno.sales.invoice-max-range-days days apart when both are given).\
+        \ customerName is the name kept on the invoice (null for a walk-in with no\
+        \ name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off.\
+        \ summary covers the whole filtered set: invoiceCount, netTotal (cancelled\
+        \ invoices left out) and cancelledCount. actions lists what can be done with\
+        \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
+        \ false with a reason. Needs sales.invoice.view."
+      operationId: list_6
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: partyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoicePage"
+          description: One page of invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoicePage"
+          description: "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoicePage"
+          description: "SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND"
+      summary: Sales invoices (page envelope)
+      tags:
+      - Sales invoices
   /api/v1/salts:
     get:
       description: q finds names containing it (names starting with it first); active
@@ -20739,6 +20844,98 @@ components:
           type: integer
           format: int32
         value:
+          type: string
+    SalesInvoiceAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+          enum:
+          - REPRINT
+          - SHARE
+          - CANCEL
+        reason:
+          type: string
+    SalesInvoicePage:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceAction"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/SalesInvoiceTotals"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesInvoiceSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerGstin:
+          type: string
+        customerName:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        gross:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int64
+        net:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        postedAt:
+          type: string
+          format: date-time
+        roundOff:
+          type: string
+        status:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+    SalesInvoiceTotals:
+      type: object
+      properties:
+        cancelledCount:
+          type: integer
+          format: int64
+        invoiceCount:
+          type: integer
+          format: int64
+        netTotal:
           type: string
     Salt:
       type: object

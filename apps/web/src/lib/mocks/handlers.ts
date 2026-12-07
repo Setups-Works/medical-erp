@@ -3733,6 +3733,76 @@ const purchaseInvoiceHandlers = [
     }),
   ),
 ];
+// ---- sales invoices (POS-20 list, read only): no invoice can exist until counter billing is built, so the default answer is an
+// empty page. E2E only: sessionStorage "meno.mock.salesinvoices" = "empty" (the default), "many" (30 fake invoices: three
+// cancelled, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status, from, to, page and size, and answers
+// the API's 400s (short search, bad status, from after to, period over 366 days). All names and numbers are made up.
+const SALES_MAX_RANGE_DAYS = 366;
+const SALES_ACTION_REASONS: [string, string][] = [
+  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["SHARE", "Sharing an invoice is not built yet."],
+  ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
+];
+const salesInvoiceFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salesinvoices") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
+  const i = k + 1; // 1 = newest
+  const day = new Date(Date.UTC(2026, 11, 5) - (i - 1) * 86_400_000).toISOString().slice(0, 10);
+  const net = 100 + i * 10;
+  const tax = i * 1.5;
+  const named = i % 3 !== 0;
+  return {
+    id: `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}`,
+    docNo: `INV/26-27/${2000 + (31 - i)}`,
+    docDate: day,
+    branchId: "00000000-0000-4000-8000-0000000000b1",
+    branchName: "Main shop",
+    customerName: !named ? null : i % 3 === 1 ? "Sample Customer" : "Example Retailers",
+    customerGstin: named && i % 3 === 2 ? "33ABCDE1234F1Z5" : null,
+    partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
+    status: i % 10 === 0 ? "CANCELLED" : "POSTED",
+    lineCount: (i % 4) + 1,
+    gross: (net + 5).toFixed(4),
+    discount: "5.0000",
+    taxable: (net - tax).toFixed(4),
+    tax: tax.toFixed(4),
+    roundOff: "0.0000",
+    net: net.toFixed(4),
+    postedAt: `${day}T05:30:00Z`,
+  };
+});
+const salesInvoiceHandlers = [
+  http.get(
+    `${API}/sales/invoices`,
+    withAuth(({ user, request }) => {
+      if (salesInvoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.invoice.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "ALL").toUpperCase();
+      if (!["ALL", "POSTED", "CANCELLED"].includes(status)) return invalid("SALES_STATUS_INVALID", "Status must be one of ALL, POSTED, CANCELLED.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("SALES_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+      if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > SALES_MAX_RANGE_DAYS) return invalid("SALES_DATE_RANGE_INVALID", `Pick a period of at most ${SALES_MAX_RANGE_DAYS} days.`);
+      const all = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES : [])
+        .filter((i) => (status === "ALL" || i.status === status) && (!q || `${i.docNo} ${i.customerName ?? ""} ${i.customerGstin ?? ""}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
+      const net = all.filter((i) => i.status !== "CANCELLED").reduce((sum, i) => sum + Number(i.net), 0);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        summary: { invoiceCount: all.length, netTotal: net.toFixed(4), cancelledCount: all.filter((i) => i.status === "CANCELLED").length },
+        actions: SALES_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+      });
+    }),
+  ),
+];
 // ---- purchase returns, the history (RET-03). Nothing can create a return yet (posting is the Purchase return page), so the
 // list is empty unless an E2E / demo sets sessionStorage "meno.mock.purchasereturns" = "sample" (three returns, one with lines)
 // or "error" (every call answers 500).
@@ -6500,6 +6570,7 @@ export const builtHandlers = [
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,
+  ...salesInvoiceHandlers,
   ...purchaseReturnHandlers,
   ...debitNoteHandlers,
   ...customerHandlers,

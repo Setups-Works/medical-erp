@@ -11,7 +11,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Dashboard","label":"Branch dashboard","route":"/dashboard/branches","edition":"B","features":["DSH-06","MKT-10"],"live":false},
   {"group":"Dashboard","label":"Activity timeline","route":"/activity","edition":"B","features":["DSH-07"],"permission":"audit.activity.view","live":true},
   {"group":"Sales","label":"POS Billing","route":"/sales/pos","edition":"R","features":["POS-01","POS-02","POS-03","POS-07","POS-09","POS-10","POS-15"],"shortcut":"G P","live":false},
-  {"group":"Sales","label":"Sales Invoices","route":"/sales/invoices","edition":"B","features":["WHS-03","POS-10","GST-02"],"shortcut":"G I","live":false},
+  {"group":"Sales","label":"Sales Invoices","route":"/sales/invoices","edition":"B","features":["WHS-03","POS-10","GST-02"],"shortcut":"G I","permission":"sales.invoice.view","live":true},
   {"group":"Sales","label":"Sales Orders","route":"/sales/orders","edition":"W","features":["WHS-01","WHS-02","DOC-01"],"shortcut":"G O","live":false},
   {"group":"Sales","label":"Quotations","route":"/sales/quotations","edition":"B","features":["POS-19","DOC-01"],"live":false},
   {"group":"Sales","label":"Delivery Challans","route":"/sales/challans","edition":"W","features":["DOC-01","WHS-05"],"live":false},
