@@ -561,7 +561,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_8"];
+        get: operations["options_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -921,7 +921,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_7"];
+        get: operations["get_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1447,7 +1447,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_7"];
+        get: operations["options_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1467,7 +1467,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_6"];
+        get: operations["get_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2756,7 +2756,7 @@ export interface paths {
             cookie?: never;
         };
         /** Option lists, setting definitions and states for all onboarding screens */
-        get: operations["options_6"];
+        get: operations["options_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2870,7 +2870,7 @@ export interface paths {
          * Option lists of the supplier and customer forms
          * @description Needs one of party.supplier.create / .view, party.customer.create / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED) and inputCredit (null = not confirmed).
          */
-        get: operations["options_5"];
+        get: operations["options_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3196,7 +3196,7 @@ export interface paths {
          * Supplier debit notes (page envelope)
          * @description Every branch of the tenant, newest first. Filters (all optional): status, supplierId, q (debit note number or supplier name, 2+ characters), from / to (note date, inclusive). Needs returns.debitnote.view.
          */
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3216,7 +3216,7 @@ export interface paths {
          * What the debit note list needs
          * @description The statuses, for the filter. Needs returns.debitnote.view.
          */
-        get: operations["options_4"];
+        get: operations["options_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3236,7 +3236,7 @@ export interface paths {
          * One supplier debit note
          * @description ETag = the version. Needs returns.debitnote.view.
          */
-        get: operations["get_5"];
+        get: operations["get_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3256,7 +3256,7 @@ export interface paths {
          * Purchase invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Drafts and reversed invoices are included (see status). Filters (all optional): status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our document number, the supplier's invoice number or the supplier's name, 2+ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST + IGST + cess. Needs purchase.invoice.view.
          */
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3300,7 +3300,7 @@ export interface paths {
          * What the new-order screen needs
          * @description The branches the signed-in person may order for, the limits (maximum lines, notes and reason length) and the statuses. Needs purchase.order.manage.
          */
-        get: operations["options_3"];
+        get: operations["options_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3340,7 +3340,7 @@ export interface paths {
          * One purchase order with its lines
          * @description ETag = the version; send it back in If-Match to issue or cancel. Needs purchase.order.view.
          */
-        get: operations["get_4"];
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3424,7 +3424,7 @@ export interface paths {
          * What the history screen needs
          * @description The return reasons and the statuses, for the filters. Needs returns.purchase.view.
          */
-        get: operations["options_2"];
+        get: operations["options_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3444,7 +3444,7 @@ export interface paths {
          * One purchase return with its lines
          * @description ETag = the version. Needs returns.purchase.view.
          */
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3643,6 +3643,66 @@ export interface paths {
          * @description Posted invoices only, biggest taxable value first.
          */
         get: operations["items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales credit notes (page envelope)
+         * @description Notes of every branch of the tenant, newest note date first, drafts included. Filters (all optional): q (note number, customer name or sales return number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any case), partyId (a customer), branchId, settleMode (a code from /options), from / to (note date, yyyy-MM-dd, inclusive; from not after to). net is the note total after round-off. summary covers the whole filtered set: noteCount, netTotal (POSTED notes only) and draftCount. actions lists what can be done on the page; none is built yet so each says available false with a reason. Needs returns.creditnote.view.
+         */
+        get: operations["list_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-credit-notes/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the filters need
+         * @description The statuses and the settlements (code and label). Needs returns.creditnote.view.
+         */
+        get: operations["options_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-credit-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One sales credit note
+         * @description ETag = the version. salesReturn and invoice are null when the note names none. Needs returns.creditnote.view.
+         */
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8570,6 +8630,117 @@ export interface components {
             rowNumber?: number;
             value?: string;
         };
+        SalesCreditNoteAction: {
+            available?: boolean;
+            /** @enum {string} */
+            key?: "NEW_CREDIT_NOTE" | "REFUND" | "ADJUST_OUTSTANDING" | "CARRY_FORWARD" | "PRINT";
+            reason?: string;
+        };
+        SalesCreditNoteDetail: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cessTotal?: string;
+            cgstTotal?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            creditNoteNo?: string;
+            customerGstin?: string;
+            customerName?: string;
+            /** Format: uuid */
+            fyId?: string;
+            /** Format: uuid */
+            id?: string;
+            igstTotal?: string;
+            invoice?: components["schemas"]["SalesCreditNoteInvoiceLink"];
+            net?: string;
+            /** Format: date */
+            noteDate?: string;
+            notes?: string;
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            roundOff?: string;
+            salesReturn?: components["schemas"]["SalesCreditNoteReturnLink"];
+            settleLabel?: string;
+            settleMode?: string;
+            sgstTotal?: string;
+            status?: string;
+            taxableTotal?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SalesCreditNoteInvoiceLink: {
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+        };
+        SalesCreditNoteOptions: {
+            settleModes?: components["schemas"]["SalesCreditNoteSettleOption"][];
+            statuses?: string[];
+        };
+        SalesCreditNotePage: {
+            actions?: components["schemas"]["SalesCreditNoteAction"][];
+            items?: components["schemas"]["SalesCreditNoteSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["SalesCreditNoteTotals"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesCreditNoteReturnLink: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            returnDate?: string;
+            returnNo?: string;
+        };
+        SalesCreditNoteSettleOption: {
+            code?: string;
+            label?: string;
+        };
+        SalesCreditNoteSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            creditNoteNo?: string;
+            customerName?: string;
+            /** Format: uuid */
+            id?: string;
+            net?: string;
+            /** Format: date */
+            noteDate?: string;
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: uuid */
+            salesInvoiceId?: string;
+            salesInvoiceNo?: string;
+            /** Format: uuid */
+            salesReturnId?: string;
+            salesReturnNo?: string;
+            settleLabel?: string;
+            settleMode?: string;
+            status?: string;
+        };
+        SalesCreditNoteTotals: {
+            /** Format: int64 */
+            draftCount?: number;
+            netTotal?: string;
+            /** Format: int64 */
+            noteCount?: number;
+        };
         SalesInvoiceAction: {
             available?: boolean;
             /** @enum {string} */
@@ -10880,7 +11051,7 @@ export interface operations {
             };
         };
     };
-    options_8: {
+    options_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -11793,7 +11964,7 @@ export interface operations {
             };
         };
     };
-    get_7: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -13499,7 +13670,7 @@ export interface operations {
             };
         };
     };
-    options_7: {
+    options_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -13528,7 +13699,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -16991,7 +17162,7 @@ export interface operations {
             };
         };
     };
-    options_6: {
+    options_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -17196,7 +17367,7 @@ export interface operations {
             };
         };
     };
-    options_5: {
+    options_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -18088,7 +18259,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 status?: string;
@@ -18134,7 +18305,7 @@ export interface operations {
             };
         };
     };
-    options_4: {
+    options_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -18163,7 +18334,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -18203,7 +18374,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 status?: string;
@@ -18378,7 +18549,7 @@ export interface operations {
             };
         };
     };
-    options_3: {
+    options_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -18452,7 +18623,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -18762,7 +18933,7 @@ export interface operations {
             };
         };
     };
-    options_2: {
+    options_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -18791,7 +18962,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -19375,6 +19546,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierItemPage"];
+                };
+            };
+        };
+    };
+    list_8: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                partyId?: string;
+                branchId?: string;
+                settleMode?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of credit notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNotePage"];
+                };
+            };
+            /** @description RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT, RETURNS_CREDIT_NOTE_STATUS_INVALID, RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID, RETURNS_CREDIT_NOTE_DATE_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNotePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNotePage"];
+                };
+            };
+            /** @description RETURNS_CREDIT_NOTE_BRANCH_NOT_FOUND, RETURNS_CREDIT_NOTE_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNotePage"];
+                };
+            };
+        };
+    };
+    options_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNoteOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNoteOptions"];
+                };
+            };
+        };
+    };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The credit note */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNoteDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNoteDetail"];
+                };
+            };
+            /** @description RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesCreditNoteDetail"];
                 };
             };
         };

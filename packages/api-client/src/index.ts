@@ -174,6 +174,12 @@ export type SalesReturnAction = S["SalesReturnAction"];
 export type SalesReturnDetail = S["SalesReturnDetail"];
 export type SalesReturnLine = S["SalesReturnLine"];
 export type SalesReturnOptions = S["SalesReturnOptions"];
+export type SalesCreditNoteSummary = S["SalesCreditNoteSummary"];
+export type SalesCreditNotePage = S["SalesCreditNotePage"];
+export type SalesCreditNoteTotals = S["SalesCreditNoteTotals"];
+export type SalesCreditNoteAction = S["SalesCreditNoteAction"];
+export type SalesCreditNoteDetail = S["SalesCreditNoteDetail"];
+export type SalesCreditNoteOptions = S["SalesCreditNoteOptions"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
 export type SupplierPrice = S["SupplierPrice"];
 // purchase orders (PUR-01)

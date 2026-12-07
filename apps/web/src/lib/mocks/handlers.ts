@@ -3942,6 +3942,129 @@ const salesReturnHandlers = [
     }),
   ),
 ];
+// ---- sales credit notes (RET-02, read only): no posted sales return exists until counter billing and returns are built, so the
+// default answer is an empty page. E2E only: sessionStorage "meno.mock.salescreditnotes" = "empty" (the default), "many" (30
+// fake notes: three cancelled, three drafts, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status,
+// settleMode, from, to, page and size, and answers the API's 400s (short search, bad status, bad settlement, from after to) and
+// the 404 of a note that isn't there. All names and numbers are made up.
+const SALES_CREDIT_NOTE_SETTLES: [string, string][] = [
+  ["REFUND", "Refund"],
+  ["ADJUST_OUTSTANDING", "Adjust against outstanding"],
+  ["CARRY_FORWARD", "Use on future bills"],
+];
+const SALES_CREDIT_NOTE_ACTION_REASONS: [string, string][] = [
+  ["NEW_CREDIT_NOTE", "A credit note is raised from a posted sales return, and returns are not posted yet."],
+  ["REFUND", "Refunds need posted credit notes and the cash and bank books, which are not built yet."],
+  ["ADJUST_OUTSTANDING", "Adjusting against what the customer owes needs posted credit notes and the customer ledger, which are not built yet."],
+  ["CARRY_FORWARD", "Keeping the credit for future bills needs posted credit notes and counter billing, which are not built yet."],
+  ["PRINT", "Printing needs posted credit notes and the print templates, which are not built yet."],
+];
+const salesCreditNoteFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salescreditnotes") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_SALES_CREDIT_NOTES = Array.from({ length: 30 }, (_, k) => {
+  const i = k + 1; // 1 = newest
+  const day = new Date(Date.UTC(2026, 11, 5) - (i - 1) * 86_400_000).toISOString().slice(0, 10);
+  const status = i % 10 === 0 ? "CANCELLED" : i % 10 === 5 ? "DRAFT" : "POSTED";
+  const named = i % 3 !== 0;
+  const settle = status === "DRAFT" ? null : SALES_CREDIT_NOTE_SETTLES[i % 3]!;
+  return {
+    id: `00000000-0000-4000-8000-0000000700${String(i).padStart(2, "0")}`,
+    creditNoteNo: `CN/26-27/${4000 + (31 - i)}`,
+    noteDate: day,
+    branchId: "00000000-0000-4000-8000-0000000000b1",
+    branchName: "Main shop",
+    customerName: named ? (i % 3 === 1 ? "Sample Customer" : "Example Retailers") : null,
+    partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
+    salesReturnId: i % 2 === 0 ? null : `00000000-0000-4000-8000-0000000300${String(i).padStart(2, "0")}`,
+    salesReturnNo: i % 2 === 0 ? null : `SR/26-27/${3000 + (31 - i)}`,
+    salesInvoiceId: i % 4 === 1 ? `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}` : null,
+    salesInvoiceNo: i % 4 === 1 ? `INV/26-27/${2000 + (31 - i)}` : null,
+    status,
+    settleMode: settle ? settle[0] : null,
+    settleLabel: settle ? settle[1] : null,
+    net: (50 + i * 5).toFixed(4),
+    postedAt: status === "DRAFT" ? null : `${day}T05:30:00Z`,
+  };
+});
+const salesCreditNoteDetail = (n: (typeof SAMPLE_SALES_CREDIT_NOTES)[number]) => ({
+  id: n.id,
+  creditNoteNo: n.creditNoteNo,
+  noteDate: n.noteDate,
+  branchId: n.branchId,
+  branchName: n.branchName,
+  fyId: "00000000-0000-4000-8000-0000000000f1",
+  partyId: n.partyId,
+  customerName: n.customerName,
+  customerGstin: null,
+  salesReturn: n.salesReturnId ? { id: n.salesReturnId, returnNo: n.salesReturnNo, returnDate: n.noteDate } : null,
+  invoice: n.salesInvoiceId ? { id: n.salesInvoiceId, docNo: n.salesInvoiceNo, docDate: n.noteDate } : null,
+  settleMode: n.settleMode,
+  settleLabel: n.settleLabel,
+  notes: n.status === "DRAFT" ? "Customer will come back tomorrow." : null,
+  status: n.status,
+  taxableTotal: "20.0000",
+  cgstTotal: "1.2000",
+  sgstTotal: "1.2000",
+  igstTotal: "0.0000",
+  cessTotal: "0.0000",
+  roundOff: "0.0000",
+  net: n.net,
+  postedAt: n.postedAt,
+  cancelledAt: n.status === "CANCELLED" ? `${n.noteDate}T06:00:00Z` : null,
+  cancelReason: n.status === "CANCELLED" ? "Entered by mistake." : null,
+  createdAt: `${n.noteDate}T05:00:00Z`,
+  version: 0,
+});
+const salesCreditNoteHandlers = [
+  http.get(
+    `${API}/sales-credit-notes/options`,
+    withAuth(({ user }) => {
+      if (salesCreditNoteFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.creditnote.view")) return denied();
+      return HttpResponse.json({ statuses: ["DRAFT", "POSTED", "CANCELLED"], settleModes: SALES_CREDIT_NOTE_SETTLES.map(([code, label]) => ({ code, label })) });
+    }),
+  ),
+  http.get(
+    `${API}/sales-credit-notes`,
+    withAuth(({ user, request }) => {
+      if (salesCreditNoteFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.creditnote.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "").toUpperCase();
+      if (status && !["DRAFT", "POSTED", "CANCELLED"].includes(status)) return invalid("RETURNS_CREDIT_NOTE_STATUS_INVALID", "Choose a status from the list.");
+      const settle = p.get("settleMode");
+      if (settle && !SALES_CREDIT_NOTE_SETTLES.some(([c]) => c === settle)) return invalid("RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID", "Choose a settlement from the list.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("RETURNS_CREDIT_NOTE_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+      const all = (salesCreditNoteFlag() === "many" ? SAMPLE_SALES_CREDIT_NOTES : [])
+        .filter((n) => (!status || n.status === status) && (!settle || n.settleMode === settle) && (!q || `${n.creditNoteNo} ${n.customerName ?? ""} ${n.salesReturnNo ?? ""}`.toLowerCase().includes(q)) && (!from || n.noteDate >= from) && (!to || n.noteDate <= to))
+        .sort((a, b) => b.noteDate.localeCompare(a.noteDate) || b.creditNoteNo.localeCompare(a.creditNoteNo));
+      const net = all.filter((n) => n.status === "POSTED").reduce((sum, n) => sum + Number(n.net), 0);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        summary: { noteCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((n) => n.status === "DRAFT").length },
+        actions: SALES_CREDIT_NOTE_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/sales-credit-notes/:id`,
+    withAuth(({ user, params }) => {
+      if (salesCreditNoteFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.creditnote.view")) return denied();
+      const n = salesCreditNoteFlag() === "many" ? SAMPLE_SALES_CREDIT_NOTES.find((x) => x.id === params.id) : undefined;
+      return n ? HttpResponse.json(salesCreditNoteDetail(n), { headers: { ETag: '"0"' } }) : problem(404, "RETURNS_CREDIT_NOTE_NOT_FOUND", "This credit note isn't there.");
+    }),
+  ),
+];
 // ---- purchase returns, the history (RET-03). Nothing can create a return yet (posting is the Purchase return page), so the
 // list is empty unless an E2E / demo sets sessionStorage "meno.mock.purchasereturns" = "sample" (three returns, one with lines)
 // or "error" (every call answers 500).
@@ -6711,6 +6834,7 @@ export const builtHandlers = [
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
+  ...salesCreditNoteHandlers,
   ...purchaseReturnHandlers,
   ...debitNoteHandlers,
   ...customerHandlers,
