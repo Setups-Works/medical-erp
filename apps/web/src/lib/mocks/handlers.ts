@@ -3765,6 +3765,58 @@ const SAMPLE_RETURNS: MockReturn[] = [
   },
 ];
 const returnSummary = (r: MockReturn) => ({ id: r.id, branchId: r.branchId, branchName: r.branchName, docNo: r.docNo, docDate: r.docDate, supplierId: r.supplierId, supplierName: r.supplierName, invoiceDocNo: r.invoiceDocNo, reason: r.reason, reasonLabel: RETURN_REASONS.find(([c]) => c === r.reason)?.[1] ?? r.reason, status: r.status, lineCount: r.lines.length, grandTotal: r.grandTotal, version: r.version });
+// ---- supplier debit notes (RET-03). Nothing can raise one yet, so the list is empty unless an E2E / demo sets
+// sessionStorage "meno.mock.debitnotes" = "sample" (two notes) or "error".
+const debitNoteFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.debitnotes") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_DEBIT_NOTES = [
+  {
+    id: "00000000-0000-4000-8000-000000000dc1", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "DN/26-27/900002", docDate: "2026-12-04",
+    supplier: { id: "00000000-0000-4000-8000-000000000a01", code: "SUP-001", name: "Sample Distributors" }, purchaseReturn: { id: "00000000-0000-4000-8000-000000000f01", docNo: "PR/26-27/900002", reasonLabel: "Expired" },
+    status: "POSTED", taxableTotal: "1046.2500", cgstTotal: "62.7750", sgstTotal: "62.7750", igstTotal: "0.0000", cessTotal: "0.0000", roundOff: "0.2000", grandTotal: "1172.0000", postedAt: "2026-12-04T10:00:00.000Z", createdAt: "2026-12-04T09:00:00.000Z", version: 1,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000dc2", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", docNo: "DN/26-27/900001", docDate: "2026-11-20",
+    supplier: { id: "00000000-0000-4000-8000-000000000a02", code: "SUP-002", name: "Example Pharma Traders" }, purchaseReturn: undefined,
+    status: "DRAFT", taxableTotal: "0.0000", cgstTotal: "0.0000", sgstTotal: "0.0000", igstTotal: "0.0000", cessTotal: "0.0000", roundOff: "0.0000", grandTotal: "0.0000", createdAt: "2026-11-20T09:00:00.000Z", version: 0,
+  },
+];
+/** The 500 / 403 answer shared by the three debit note mocks, or null when the call may go on. */
+const debitNoteRefusal = (user: Parameters<typeof permissionsOf>[0]) =>
+  debitNoteFlag() === "error" ? problem(500, "HTTP_500", "Server error.") : permissionsOf(user).includes("returns.debitnote.view") ? null : denied();
+const debitNoteHandlers = [
+  http.get(`${API}/purchase-debit-notes/options`, withAuth(({ user }) => debitNoteRefusal(user) ?? HttpResponse.json({ statuses: ["DRAFT", "POSTED", "CANCELLED"] }))),
+  http.get(
+    `${API}/purchase-debit-notes`,
+    withAuth(({ user, request }) => {
+      const refused = debitNoteRefusal(user);
+      if (refused) return refused;
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      const status = p.get("status");
+      const from = p.get("from");
+      const to = p.get("to");
+      const all = (debitNoteFlag() === "sample" ? SAMPLE_DEBIT_NOTES : [])
+        .filter((n) => (!status || n.status === status) && (!q || `${n.docNo} ${n.supplier.name}`.toLowerCase().includes(q)) && (!from || n.docDate >= from) && (!to || n.docDate <= to))
+        .map((n) => ({ id: n.id, branchName: n.branchName, docNo: n.docNo, docDate: n.docDate, supplierId: n.supplier.id, supplierName: n.supplier.name, returnDocNo: n.purchaseReturn?.docNo, status: n.status, grandTotal: n.grandTotal }));
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-debit-notes/:id`,
+    withAuth(({ user, params }) => {
+      const refused = debitNoteRefusal(user);
+      if (refused) return refused;
+      const n = (debitNoteFlag() === "sample" ? SAMPLE_DEBIT_NOTES : []).find((x) => x.id === params.id);
+      return n ? HttpResponse.json(n, { headers: { ETag: `"${n.version}"` } }) : problem(404, "RETURNS_DEBIT_NOTE_NOT_FOUND", "This debit note isn't there.");
+    }),
+  ),
+];
 const purchaseReturnHandlers = [
   http.get(
     `${API}/purchase-returns/options`,
@@ -6275,6 +6327,7 @@ export const builtHandlers = [
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,
   ...purchaseReturnHandlers,
+  ...debitNoteHandlers,
   ...customerHandlers,
   ...stockHandlers,
   ...expiryHandlers,

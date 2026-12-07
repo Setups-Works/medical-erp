@@ -209,6 +209,10 @@ export const keys = {
     returns: (filter: Record<string, string | undefined>, page: number) => ["purchase", "returns", "list", filter, page] as const,
     return: (id: string) => ["purchase", "returns", "one", id] as const,
     returnOptions: ["purchase", "returns", "options"] as const,
+    // supplier debit notes (returns /api/v1/purchase-debit-notes, RET-03)
+    debitNotes: (filter: Record<string, string | undefined>, page: number) => ["purchase", "debit-notes", "list", filter, page] as const,
+    debitNote: (id: string) => ["purchase", "debit-notes", "one", id] as const,
+    debitNoteOptions: ["purchase", "debit-notes", "options"] as const,
     // purchase invoices (purchase /api/v1/purchase-invoices, PUR-02) — Meyyarivu
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
   },

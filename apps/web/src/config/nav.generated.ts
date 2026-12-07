@@ -22,7 +22,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Purchase","label":"Goods Received","route":"/purchase/grn","edition":"B","features":["PUR-03","DOC-02"],"shortcut":"G N","permission":"purchase.grn.view","live":true},
   {"group":"Purchase","label":"Purchase Returns","route":"/purchase/returns","edition":"B","features":["RET-03"],"permission":"returns.purchase.view","live":true},
   {"group":"Purchase","label":"Supplier Claims","route":"/purchase/claims","edition":"B","features":["RET-04"],"permission":"returns.claim.view","also":["/purchase/returns/new"],"live":true},
-  {"group":"Purchase","label":"Debit Notes","route":"/purchase/debit-notes","edition":"B","features":["RET-03"],"live":false},
+  {"group":"Purchase","label":"Debit Notes","route":"/purchase/debit-notes","edition":"B","features":["RET-03"],"permission":"returns.debitnote.view","live":true},
   {"group":"Purchase","label":"Purchase Import","route":"/purchase/import","edition":"B","features":["PUR-04"],"permission":"all","live":true},
   {"group":"Purchase","label":"Pending Purchases","route":"/purchase/pending","edition":"B","features":["PUR-13"],"permission":"all","live":true},
   {"group":"Purchase","label":"Purchase Verification","route":"/purchase/verification","edition":"B","features":["PUR-14"],"permission":"all","live":true},
