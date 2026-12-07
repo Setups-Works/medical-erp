@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { d, fixed } from "@meno/billing-engine";
 import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
 import { useSalesReturn } from "../salesReturnQueries";
-import { customerLabel, plainNumber, restockLabel, salesReturnErrorMessage } from "../salesReturnUtils";
+import { customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
 /**
@@ -35,6 +36,9 @@ export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose:
         <div className="flex flex-col gap-5" data-testid="sr-drawer">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tint={status.tint}>{status.label}</Badge>
+            <Link href={salesReturnHref(r.id ?? "")} className="ml-auto text-[13px] text-ink underline" data-testid="sr-drawer-full">
+              Open full page
+            </Link>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Customer" value={customerLabel(r.customerName)} />
