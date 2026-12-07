@@ -9778,6 +9778,81 @@ paths:
       summary: Batches to pick from when writing a stock adjustment (page envelope)
       tags:
       - Stock
+  /api/v1/stock/batches/recalls:
+    get:
+      description: "One row per batch and branch, recalled first. q searches medicine\
+        \ name, code and batch number (2+ characters); status is BLOCKED or RECALLED;\
+        \ totalItems and totalQty cover the whole filtered list. Needs inventory.stock.view."
+      operationId: listRecalls
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACTIVE
+          - BLOCKED
+          - RECALLED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, INVENTORY_BATCH_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Blocked and recalled batches (page envelope)
+      tags:
+      - Batches
   /api/v1/stock/batches/{id}:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
@@ -19240,6 +19315,58 @@ components:
         sortOrder:
           type: integer
           format: int32
+    RecallLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        branchName:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        mrp:
+          type: string
+        qty:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+    RecallPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecallLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totalQty:
+          type: string
     RecentJobView:
       type: object
       properties:

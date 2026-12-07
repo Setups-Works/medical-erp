@@ -2576,6 +2576,28 @@ const batchDetail = (i: MockStockItem, b: MockBatch) => {
 };
 const batchDetailHandlers = [
   http.get(
+    `${API}/stock/batches/recalls`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      const status = p.get("status");
+      const branchId = p.get("branchId");
+      const overrides = batchOverrides();
+      const all = stockItems()
+        .flatMap((i) => i.batches.map((b) => ({ i, b })))
+        .filter(({ i, b }) => (b.status ?? "ACTIVE") !== "ACTIVE" && (!status || b.status === status) && (!branchId || branchOf(b).id === branchId) && (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q)))
+        .sort((x, y) => Number(y.b.status === "RECALLED") - Number(x.b.status === "RECALLED") || x.i.name.localeCompare(y.i.name))
+        .map(({ i, b }) => ({
+          id: b.id, itemCode: i.code, itemName: i.name, branchName: branchOf(b).name, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), expiryState: expiryStateOf(b.expiryInDays),
+          mrp: money(b.mrp), qty: b.qty.toFixed(4), status: b.status, reason: overrides[b.id]?.blockReason ?? "Seal damaged in transit",
+        }));
+      const body = pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]]));
+      return HttpResponse.json({ ...body, totalQty: all.reduce((n, l) => n + Number(l.qty), 0).toFixed(4) });
+    }),
+  ),
+  http.get(
     `${API}/stock/batches/:id`,
     withAuth(({ user, params }) => {
       if (!permissionsOf(user).includes("inventory.stock.view")) return denied();

@@ -347,3 +347,16 @@ export function useChangeBatchStatus(id: string) {
     onError: reload,
   });
 }
+
+// ---------------------------------------------------------------- batch recalls (/inventory/recalls; INV-20)
+
+export const RECALL_PAGE_SIZE = 25;
+export type RecallFilter = { q?: string; status?: "BLOCKED" | "RECALLED"; branchId?: string };
+
+/** One page of blocked and recalled batches, recalled first, with totals for the whole filter. */
+export const useRecalls = (filter: RecallFilter, page: number) =>
+  useQuery({
+    queryKey: keys.inventory.recalls(filter, page),
+    queryFn: () => api.get("/api/v1/stock/batches/recalls", { query: { ...filter, page, size: RECALL_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
