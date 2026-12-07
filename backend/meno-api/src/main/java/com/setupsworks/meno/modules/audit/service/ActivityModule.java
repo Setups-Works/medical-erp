@@ -29,6 +29,7 @@ public enum ActivityModule {
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE)),
     PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER, AuditEntity.SUPPLIER_CLAIM,
+            AuditEntity.PURCHASE_RETURN,
             AuditEntity.FREE_QTY_SCHEME)),
     INVENTORY("Inventory", EnumSet.of(AuditEntity.RACK, AuditEntity.STOCK_ADJUSTMENT,
             AuditEntity.ITEM_BRANCH_SETTING, AuditEntity.STOCK_RECONCILIATION,

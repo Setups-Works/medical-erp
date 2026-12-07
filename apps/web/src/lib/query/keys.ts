@@ -97,6 +97,13 @@ export const keys = {
     pincode: (pin: string) => ["reference", "pincode", pin] as const,
   },
 
+  // doctor master (compliance /api/v1/doctors, PTY-05, PTY-32)
+  compliance: {
+    all: ["compliance"] as const,
+    doctorOptions: ["compliance", "doctors", "options"] as const,
+    doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+  },
+
   // medicine master (catalog /api/v1/items, CAT-01)
   catalog: {
     all: ["catalog"] as const,
@@ -212,6 +219,10 @@ export const keys = {
     returns: (filter: Record<string, string | undefined>, page: number) => ["purchase", "returns", "list", filter, page] as const,
     return: (id: string) => ["purchase", "returns", "one", id] as const,
     returnOptions: ["purchase", "returns", "options"] as const,
+    // supplier debit notes (returns /api/v1/purchase-debit-notes, RET-03)
+    debitNotes: (filter: Record<string, string | undefined>, page: number) => ["purchase", "debit-notes", "list", filter, page] as const,
+    debitNote: (id: string) => ["purchase", "debit-notes", "one", id] as const,
+    debitNoteOptions: ["purchase", "debit-notes", "options"] as const,
     // purchase invoices (purchase /api/v1/purchase-invoices, PUR-02) — Meyyarivu
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
   },
@@ -259,6 +270,8 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["goods-receipts", "list", filter, page] as const,
     one: (id: string) => ["goods-receipts", "one", id] as const,
     options: ["goods-receipts", "options"] as const,
+    // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
+    pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
   },
   // supplier claims (returns /api/v1/supplier-claims, RET-04)
   supplierClaims: {

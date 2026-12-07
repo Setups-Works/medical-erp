@@ -11,7 +11,7 @@ import { supplierHref } from "@/features/party/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { RETURN_PAGE_SIZE, useReturnOptions, useReturns } from "../queries";
-import { RETURNS_HREF, returnErrorMessage, returnStatus } from "../utils";
+import { NEW_RETURN_HREF, RETURNS_HREF, returnErrorMessage, returnStatus } from "../utils";
 import { ReturnDrawer } from "./ReturnDrawer";
 import { ReturnsList } from "./ReturnsList";
 
@@ -22,8 +22,8 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  * Supplier returns (/purchase/returns, RET-03): the history of goods returned to suppliers, newest first, filtered by
  * status, reason, text (return number or supplier name, 2+ letters) and return date, with server paging. A row opens a
  * read-only drawer with its batch-wise lines. `?supplier=<id>` shows one supplier's returns (the link from Supplier
- * details) with a chip to clear it. Needs returns.purchase.view; the API checks every call. "/" focuses search. Not
- * built yet: creating and posting a return, its debit note, and expiry claims.
+ * details) with a chip to clear it. Needs returns.purchase.view; the API checks every call. "/" focuses search. New
+ * returns are drafts (/purchase/returns/new). Not built yet: posting a return and its debit note.
  */
 export function SupplierReturnsScreen() {
   const router = useRouter();
@@ -58,7 +58,12 @@ export function SupplierReturnsScreen() {
   const header = {
     eyebrow: "Purchase",
     title: "Supplier returns",
-    description: "Goods you have sent back to your suppliers, and where each return stands.",
+    description: "Goods you are sending back to your suppliers, and where each return stands.",
+    actions: permissions.has("returns.purchase.manage") ? (
+      <Button onClick={() => router.push(NEW_RETURN_HREF)} data-testid="ret-new">
+        New purchase return
+      </Button>
+    ) : undefined,
   };
 
   if (denied) {
@@ -124,7 +129,7 @@ export function SupplierReturnsScreen() {
           <ReturnsList rows={rows} loading={returns.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="ret-not-built">
-          Not built yet: returning stock to a supplier (a new return and its debit note) and expiry or breakage claims. Until then this list stays empty.
+          A draft is a record only. Not built yet: posting a return (taking the stock out) and its debit note.
         </p>
       </ListPage>
 

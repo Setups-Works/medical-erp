@@ -77,8 +77,8 @@ class GoodsReceiptServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GoodsReceiptService(store, suppliers, catalog, branches, access, years, numbers, permissions,
-                audit, new GoodsReceiptProperties(2), clock);
+        service = new GoodsReceiptService(store, mock(ReceiptOrders.class), suppliers, catalog, branches, access, years, numbers, permissions,
+                audit, new GoodsReceiptProperties(2, 20), clock);
         when(suppliers.find(eq(tenant), eq(supplier))).thenReturn(
                 Optional.of(new SupplierRef(supplier, "S1", "Alpha Distributors", null, true)));
         when(catalog.findItem(itemA)).thenReturn(Optional.of(new ItemRef(itemA, "Amoxicillin", true, false)));

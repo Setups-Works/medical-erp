@@ -31,7 +31,7 @@ Rules:
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03 |  |  | `returns.purchase.view` |
 | Purchase | Supplier Claims | /purchase/claims | B | RET-04 |  |  | `returns.claim.view` |
-| Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
+| Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  | `returns.debitnote.view` |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
@@ -58,7 +58,7 @@ Rules:
 | Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` | `party.supplier.view` |
 | Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` | `party.customer.view` |
 | Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  |  |
-| Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` |  |
+| Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` | `compliance.doctor.view` |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` |  |
