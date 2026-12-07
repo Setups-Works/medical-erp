@@ -1,0 +1,215 @@
+package com.setupsworks.meno.modules.returns.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.returns.domain.SalesReturnRules;
+import com.setupsworks.meno.modules.returns.domain.SalesReturnStatus;
+import com.setupsworks.meno.modules.returns.repository.SalesReturnStore;
+import com.setupsworks.meno.modules.returns.repository.SalesReturnStore.Header;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Sales returns (RET-01, POS-12): the history ("Return management", /sales/returns), read side only. Creating a return
+ * against an invoice, posting it (stock back only if saleable, credit note, GST) and exchange are not built, because no
+ * posted sales invoice exists yet; in practice the list is empty outside tests.
+ *
+ * <p>Rules this task set itself (Prakalya to confirm; also in the module AGENTS.md):
+ * <ul>
+ * <li>All statuses are listed, drafts included (like purchase returns); the status filter narrows to one.</li>
+ * <li>The summary covers the whole filtered set, not just the page: {@code returnCount}, {@code netTotal} (POSTED
+ * returns only, the value refunded) and {@code draftCount}.</li>
+ * <li>Returns of every branch of the tenant are listed, with the branch (no user-branch scoping of reads yet).</li>
+ * <li>The search matches the return number, the customer's name and the invoice number.</li>
+ * <li>A branch or customer that is not the tenant's is a 404, not an empty list.</li>
+ * </ul>
+ */
+@Service
+public class SalesReturnService {
+
+    public static final String VIEW = "returns.sales.view";
+    /** Money is shown at the stored scale: numeric(18,4). */
+    static final int MONEY_SCALE = 4;
+
+    /** The things a person will be able to do on this page. None is built yet, and the API says so. */
+    public enum ActionKey {
+        NEW_RETURN("A return is made against a posted sales invoice, and counter billing is not built yet."),
+        EXCHANGE("An exchange needs counter billing and sales returns, which are not built yet.");
+
+        private final String reason;
+
+        ActionKey(String reason) {
+            this.reason = reason;
+        }
+    }
+
+    private final SalesReturnStore store;
+    private final PermissionChecker permissions;
+
+    SalesReturnService(SalesReturnStore store, PermissionChecker permissions) {
+        this.store = store;
+        this.permissions = permissions;
+    }
+
+    // ------------------------------------------------------------------ what the screens receive (money as text)
+
+    @Schema(name = "SalesReturnSummary")
+    public record ReturnSummary(UUID id, String returnNo, LocalDate returnDate, UUID branchId, String branchName,
+            String customerName, UUID partyId, UUID salesInvoiceId, String salesInvoiceNo, String status,
+            String reasonCode, String reasonLabel, int lineCount, String net, Instant postedAt) {
+    }
+
+    @Schema(name = "SalesReturnTotals")
+    public record Totals(long returnCount, String netTotal, long draftCount) {
+    }
+
+    @Schema(name = "SalesReturnAction")
+    public record Action(ActionKey key, boolean available, String reason) {
+    }
+
+    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and the (not built) actions. */
+    @Schema(name = "SalesReturnPage")
+    public record ReturnPage(List<ReturnSummary> items, int page, int size, long totalItems, int totalPages,
+            Totals summary, List<Action> actions) {
+    }
+
+    @Schema(name = "SalesReturnInvoiceLink")
+    public record InvoiceLink(UUID id, String docNo, LocalDate docDate) {
+    }
+
+    @Schema(name = "SalesReturnLine")
+    public record ReturnLine(int lineNo, UUID salesLineId, UUID itemId, String itemName, UUID batchId,
+            String batchNo, String qty, String rate, String gstRate, String taxable, String cgst, String sgst,
+            String igst, String lineTotal, String restockState) {
+    }
+
+    @Schema(name = "SalesReturnDetail")
+    public record ReturnDetail(UUID id, String returnNo, LocalDate returnDate, UUID branchId, String branchName,
+            UUID fyId, UUID partyId, String customerName, InvoiceLink invoice, String reasonCode,
+            String reasonLabel, String notes, String status, String taxableTotal, String cgstTotal,
+            String sgstTotal, String igstTotal, String cessTotal, String roundOff, String net, Instant postedAt,
+            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines) {
+    }
+
+    @Schema(name = "SalesReturnReasonOption")
+    public record ReasonOption(String code, String label) {
+    }
+
+    /** What the filters need: the reasons and the statuses, never hard-coded in the screen. */
+    @Schema(name = "SalesReturnOptions")
+    public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses) {
+    }
+
+    /** The list filters as the API receives them (all optional). */
+    public record Filters(String q, String status, UUID partyId, UUID branchId, String reason, LocalDate from,
+            LocalDate to) {
+    }
+
+    // ------------------------------------------------------------------ reads
+
+    @Transactional(readOnly = true)
+    public ReturnPage list(Filters f, int page, int size) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        String search = SalesReturnRules.normaliseSearch(f.q());
+        if (SalesReturnRules.searchTooShort(search)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_SALES_SEARCH_TOO_SHORT",
+                    "Type at least " + SalesReturnRules.MIN_SEARCH + " letters to search.").setProperty("field", "q");
+        }
+        String status = null;
+        String wantedStatus = SalesReturnRules.blankToNull(f.status());
+        if (wantedStatus != null) {
+            status = SalesReturnStatus.parse(wantedStatus).orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST,
+                    "RETURNS_SALES_STATUS_INVALID", "Choose a status from the list.").setProperty("field", "status"))
+                    .name();
+        }
+        if (!SalesReturnRules.rangeValid(f.from(), f.to())) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_SALES_DATE_RANGE_INVALID",
+                    "The 'from' date can't be after the 'to' date.").setProperty("field", "from");
+        }
+        String reason = SalesReturnRules.blankToNull(f.reason());
+        if (reason != null) {
+            String code = reason;
+            if (store.reasons().stream().noneMatch(r -> r.code().equals(code))) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "RETURNS_SALES_REASON_INVALID",
+                        "Choose a reason from the list.").setProperty("field", "reason");
+            }
+        }
+        if (f.branchId() != null && !store.branchExists(tenantId, f.branchId())) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "RETURNS_SALES_BRANCH_NOT_FOUND",
+                    "This branch doesn't exist.");
+        }
+        if (f.partyId() != null && !store.customerExists(tenantId, f.partyId())) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "RETURNS_SALES_CUSTOMER_NOT_FOUND",
+                    "This customer doesn't exist.");
+        }
+        SalesReturnStore.Filter filter = new SalesReturnStore.Filter(status, f.partyId(), f.branchId(), reason,
+                search == null ? null : SalesReturnRules.likePattern(search), f.from(), f.to());
+        SalesReturnStore.Summary sum = store.summary(tenantId, filter);
+        long total = sum.returnCount();
+        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
+        List<ReturnSummary> rows = offset >= total ? List.of()
+                : store.page(tenantId, filter, (int) offset, size).stream().map(SalesReturnService::summary).toList();
+        return new ReturnPage(rows, page, size, total, (int) ((total + size - 1) / size),
+                new Totals(total, money(sum.netTotal()), sum.draftCount()), actions());
+    }
+
+    @Transactional(readOnly = true)
+    public ReturnDetail get(UUID id) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        Header h = store.find(tenantId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there."));
+        return detail(h, store.lines(tenantId, id));
+    }
+
+    @Transactional(readOnly = true)
+    public ReturnOptions options() {
+        permissions.require(VIEW);
+        return new ReturnOptions(store.reasons().stream().map(r -> new ReasonOption(r.code(), r.label())).toList(),
+                Arrays.stream(SalesReturnStatus.values()).map(Enum::name).toList());
+    }
+
+    // ------------------------------------------------------------------ mapping
+
+    private static List<Action> actions() {
+        return Arrays.stream(ActionKey.values()).map(k -> new Action(k, false, k.reason)).toList();
+    }
+
+    private static ReturnSummary summary(Header h) {
+        return new ReturnSummary(h.id(), h.returnNo(), h.returnDate(), h.branchId(), h.branchName(),
+                h.customerName(), h.partyId(), h.salesInvoiceId(), h.salesInvoiceNo(), h.status(), h.reasonCode(),
+                h.reasonLabel(), h.lineCount(), money(h.grandTotal()), h.postedAt());
+    }
+
+    private static ReturnDetail detail(Header h, List<SalesReturnStore.Line> lines) {
+        InvoiceLink invoice = h.salesInvoiceId() == null ? null
+                : new InvoiceLink(h.salesInvoiceId(), h.salesInvoiceNo(), h.salesInvoiceDate());
+        return new ReturnDetail(h.id(), h.returnNo(), h.returnDate(), h.branchId(), h.branchName(), h.fyId(),
+                h.partyId(), h.customerName(), invoice, h.reasonCode(), h.reasonLabel(), h.notes(), h.status(),
+                money(h.taxableTotal()), money(h.cgstTotal()), money(h.sgstTotal()), money(h.igstTotal()),
+                money(h.cessTotal()), money(h.roundOff()), money(h.grandTotal()), h.postedAt(), h.cancelledAt(),
+                h.cancelReason(), h.createdAt(), h.version(),
+                lines.stream().map(l -> new ReturnLine(l.lineNo(), l.salesLineId(), l.itemId(), l.itemName(),
+                        l.batchId(), l.batchNo(), money(l.qty()), money(l.rate()), money(l.gstRate()),
+                        money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.lineTotal()),
+                        l.restockState())).toList());
+    }
+
+    private static String money(BigDecimal v) {
+        return v.setScale(MONEY_SCALE, RoundingMode.HALF_UP).toPlainString();
+    }
+}

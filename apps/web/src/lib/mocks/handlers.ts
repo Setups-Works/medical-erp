@@ -3803,6 +3803,145 @@ const salesInvoiceHandlers = [
     }),
   ),
 ];
+// ---- sales returns, the history (RET-01, read only): no posted sales invoice exists until counter billing is built, so the
+// default answer is an empty page. E2E only: sessionStorage "meno.mock.salesreturns" = "empty" (the default), "many" (30 fake
+// returns: three cancelled, three drafts, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status,
+// reason, from, to, page and size, and answers the API's 400s (short search, bad status, bad reason, from after to) and the 404
+// of a return that isn't there. All names and numbers are made up.
+const SALES_RETURN_REASONS: [string, string][] = [
+  ["CUSTOMER_CHANGED_MIND", "Customer changed mind"],
+  ["WRONG_ITEM", "Wrong item given"],
+  ["DAMAGED", "Damaged"],
+  ["EXPIRED", "Expired"],
+];
+const SALES_RETURN_ACTION_REASONS: [string, string][] = [
+  ["NEW_RETURN", "A return is made against a posted sales invoice, and counter billing is not built yet."],
+  ["EXCHANGE", "An exchange needs counter billing and sales returns, which are not built yet."],
+];
+const salesReturnFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salesreturns") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_SALES_RETURNS = Array.from({ length: 30 }, (_, k) => {
+  const i = k + 1; // 1 = newest
+  const day = new Date(Date.UTC(2026, 11, 5) - (i - 1) * 86_400_000).toISOString().slice(0, 10);
+  const status = i % 10 === 0 ? "CANCELLED" : i % 10 === 5 ? "DRAFT" : "POSTED";
+  const net = 50 + i * 5;
+  const named = i % 3 !== 0;
+  const [reasonCode, reasonLabel] = SALES_RETURN_REASONS[i % 4]!;
+  return {
+    id: `00000000-0000-4000-8000-0000000300${String(i).padStart(2, "0")}`,
+    returnNo: `SR/26-27/${3000 + (31 - i)}`,
+    returnDate: day,
+    branchId: "00000000-0000-4000-8000-0000000000b1",
+    branchName: "Main shop",
+    customerName: named ? (i % 3 === 1 ? "Sample Customer" : "Example Retailers") : null,
+    partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
+    salesInvoiceId: i % 2 === 0 ? null : `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}`,
+    salesInvoiceNo: i % 2 === 0 ? null : `INV/26-27/${2000 + (31 - i)}`,
+    status,
+    reasonCode,
+    reasonLabel,
+    lineCount: (i % 3) + 1,
+    net: net.toFixed(4),
+    postedAt: status === "DRAFT" ? null : `${day}T05:30:00Z`,
+  };
+});
+const salesReturnDetail = (r: (typeof SAMPLE_SALES_RETURNS)[number]) => {
+  const lines = Array.from({ length: r.lineCount }, (_, n) => ({
+    lineNo: n + 1,
+    salesLineId: null,
+    itemId: `00000000-0000-4000-8000-00000004000${n + 1}`,
+    itemName: n === 0 ? "Sample Tablet 500" : "Example Syrup 100 ml",
+    batchId: n === 1 ? null : "00000000-0000-4000-8000-000000000501",
+    batchNo: n === 1 ? null : "B-1001",
+    qty: n === 0 ? "2.0000" : "1.5000",
+    rate: "10.0000",
+    gstRate: "12.0000",
+    taxable: "10.0000",
+    cgst: "0.6000",
+    sgst: "0.6000",
+    igst: "0.0000",
+    lineTotal: "11.2000",
+    restockState: ["SALEABLE", "NOT_SALEABLE", "PENDING"][n % 3],
+  }));
+  return {
+    id: r.id,
+    returnNo: r.returnNo,
+    returnDate: r.returnDate,
+    branchId: r.branchId,
+    branchName: r.branchName,
+    fyId: "00000000-0000-4000-8000-0000000000f1",
+    partyId: r.partyId,
+    customerName: r.customerName,
+    invoice: r.salesInvoiceId ? { id: r.salesInvoiceId, docNo: r.salesInvoiceNo, docDate: r.returnDate } : null,
+    reasonCode: r.reasonCode,
+    reasonLabel: r.reasonLabel,
+    notes: r.status === "DRAFT" ? "Customer will come back tomorrow." : null,
+    status: r.status,
+    taxableTotal: "20.0000",
+    cgstTotal: "1.2000",
+    sgstTotal: "1.2000",
+    igstTotal: "0.0000",
+    cessTotal: "0.0000",
+    roundOff: "0.0000",
+    net: r.net,
+    postedAt: r.postedAt,
+    cancelledAt: r.status === "CANCELLED" ? `${r.returnDate}T06:00:00Z` : null,
+    cancelReason: r.status === "CANCELLED" ? "Entered by mistake." : null,
+    createdAt: `${r.returnDate}T05:00:00Z`,
+    version: 0,
+    lines,
+  };
+};
+const salesReturnHandlers = [
+  http.get(
+    `${API}/sales-returns/options`,
+    withAuth(({ user }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/sales-returns`,
+    withAuth(({ user, request }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "").toUpperCase();
+      if (status && !["DRAFT", "POSTED", "CANCELLED"].includes(status)) return invalid("RETURNS_SALES_STATUS_INVALID", "Choose a status from the list.");
+      const reason = p.get("reason");
+      if (reason && !SALES_RETURN_REASONS.some(([c]) => c === reason)) return invalid("RETURNS_SALES_REASON_INVALID", "Choose a reason from the list.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("RETURNS_SALES_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+      const all = (salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS : [])
+        .filter((r) => (!status || r.status === status) && (!reason || r.reasonCode === reason) && (!q || `${r.returnNo} ${r.customerName ?? ""} ${r.salesInvoiceNo ?? ""}`.toLowerCase().includes(q)) && (!from || r.returnDate >= from) && (!to || r.returnDate <= to))
+        .sort((a, b) => b.returnDate.localeCompare(a.returnDate) || b.returnNo.localeCompare(a.returnNo));
+      const net = all.filter((r) => r.status === "POSTED").reduce((sum, r) => sum + Number(r.net), 0);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        summary: { returnCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((r) => r.status === "DRAFT").length },
+        actions: SALES_RETURN_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/sales-returns/:id`,
+    withAuth(({ user, params }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      const r = salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS.find((x) => x.id === params.id) : undefined;
+      return r ? HttpResponse.json(salesReturnDetail(r), { headers: { ETag: '"0"' } }) : problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+    }),
+  ),
+];
 // ---- purchase returns, the history (RET-03). Nothing can create a return yet (posting is the Purchase return page), so the
 // list is empty unless an E2E / demo sets sessionStorage "meno.mock.purchasereturns" = "sample" (three returns, one with lines)
 // or "error" (every call answers 500).
@@ -6571,6 +6710,7 @@ export const builtHandlers = [
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
+  ...salesReturnHandlers,
   ...purchaseReturnHandlers,
   ...debitNoteHandlers,
   ...customerHandlers,

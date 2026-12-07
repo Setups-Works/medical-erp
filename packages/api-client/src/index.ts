@@ -166,6 +166,14 @@ export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
 export type SalesInvoiceAction = S["SalesInvoiceAction"];
+// sales returns history (RET-01)
+export type SalesReturnSummary = S["SalesReturnSummary"];
+export type SalesReturnPage = S["SalesReturnPage"];
+export type SalesReturnTotals = S["SalesReturnTotals"];
+export type SalesReturnAction = S["SalesReturnAction"];
+export type SalesReturnDetail = S["SalesReturnDetail"];
+export type SalesReturnLine = S["SalesReturnLine"];
+export type SalesReturnOptions = S["SalesReturnOptions"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
 export type SupplierPrice = S["SupplierPrice"];
 // purchase orders (PUR-01)
