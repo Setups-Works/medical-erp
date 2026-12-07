@@ -1,0 +1,92 @@
+package com.setupsworks.meno.modules.inventory.web;
+
+import java.util.UUID;
+
+import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.inventory.domain.BatchStatusRules;
+import com.setupsworks.meno.modules.inventory.service.BatchDetailService;
+import com.setupsworks.meno.modules.inventory.service.BatchDetailService.BatchDetail;
+import com.setupsworks.meno.modules.inventory.service.BatchDetailService.BatchMovementPage;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** One batch (/inventory/batches/[id]). Thin: the service checks the permission; the tenant comes from the token. */
+// No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
+@RestController
+@RequestMapping(path = "/api/v1/stock/batches", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Batches", description = "One batch: facts and stock, movement ledger, block / recall / release.")
+class BatchController {
+
+    private final BatchDetailService service;
+
+    BatchController(BatchDetailService service) {
+        this.service = service;
+    }
+
+    @Operation(summary = "One batch", description = "With the same batch (medicine, batch number, expiry date) in "
+            + "other branches or at other MRPs. ETag = the version. Needs inventory.stock.view.")
+    @ApiResponse(responseCode = "200", description = "The batch")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)")
+    @GetMapping("/{id}")
+    ResponseEntity<BatchDetail> get(@PathVariable UUID id) {
+        return reply(service.get(id));
+    }
+
+    @Operation(summary = "Movement ledger of one batch (page envelope)",
+            description = "Latest first. qtyChange is signed decimal text. Needs inventory.stock.view.")
+    @ApiResponse(responseCode = "200", description = "One page of movements")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)")
+    @GetMapping("/{id}/movements")
+    BatchMovementPage movements(@PathVariable UUID id,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return service.movements(id, page, size);
+    }
+
+    @Operation(summary = "Block, recall or release a batch", description = "Needs inventory.batch.block and If-Match. "
+            + "status is BLOCKED, RECALLED or ACTIVE (release); a reason is required. Applies to the same batch in "
+            + "every branch. No stock moves.")
+    @ApiResponse(responseCode = "200", description = "Changed")
+    @ApiResponse(responseCode = "400", description = "INVENTORY_BATCH_STATUS_INVALID, INVENTORY_BATCH_REASON_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)")
+    @ApiResponse(responseCode = "409", description = "INVENTORY_BATCH_STATUS_NOT_ALLOWED, COMMON_VERSION_CONFLICT")
+    @PostMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<BatchDetail> changeStatus(@PathVariable UUID id, @Valid @RequestBody BatchStatusRequest body,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return reply(service.changeStatus(id, body.status(), body.reason(), ifMatch));
+    }
+
+    private static ResponseEntity<BatchDetail> reply(BatchDetail batch) {
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(batch.version())).body(batch);
+    }
+
+    @Schema(name = "BatchStatusRequest")
+    record BatchStatusRequest(
+            @NotNull @Size(max = 10) @Schema(description = "BLOCKED, RECALLED or ACTIVE") String status,
+            @NotNull @Size(min = BatchStatusRules.REASON_MIN, max = BatchStatusRules.REASON_MAX) String reason) {
+    }
+}

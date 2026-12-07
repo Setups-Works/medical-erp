@@ -58,6 +58,8 @@ tags:
   name: Manufacturers
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
+- description: "One batch: facts and stock, movement ledger, block / recall / release."
+  name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
@@ -1083,6 +1085,7 @@ paths:
           - RACK
           - STOCK_ADJUSTMENT
           - ITEM_BRANCH_SETTING
+          - BATCH
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
           - DEVICE
@@ -2243,7 +2246,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -3696,7 +3699,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -8010,7 +8013,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -8280,7 +8283,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -9775,6 +9778,149 @@ paths:
       summary: Batches to pick from when writing a stock adjustment (page envelope)
       tags:
       - Stock
+  /api/v1/stock/batches/{id}:
+    get:
+      description: "With the same batch (medicine, batch number, expiry date) in other\
+        \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
+      operationId: get_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: The batch
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+      summary: One batch
+      tags:
+      - Batches
+  /api/v1/stock/batches/{id}/movements:
+    get:
+      description: Latest first. qtyChange is signed decimal text. Needs inventory.stock.view.
+      operationId: movements_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchMovementPage"
+          description: One page of movements
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchMovementPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchMovementPage"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+      summary: Movement ledger of one batch (page envelope)
+      tags:
+      - Batches
+  /api/v1/stock/batches/{id}/status:
+    post:
+      description: "Needs inventory.batch.block and If-Match. status is BLOCKED, RECALLED\
+        \ or ACTIVE (release); a reason is required. Applies to the same batch in\
+        \ every branch. No stock moves."
+      operationId: changeStatus
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchStatusRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: Changed
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: "INVENTORY_BATCH_STATUS_INVALID, INVENTORY_BATCH_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchDetail"
+          description: "INVENTORY_BATCH_STATUS_NOT_ALLOWED, COMMON_VERSION_CONFLICT"
+      summary: "Block, recall or release a batch"
+      tags:
+      - Batches
   /api/v1/stock/branches:
     get:
       description: "The tenant's branches by name (id, code, name), for the branch\
@@ -13105,6 +13251,115 @@ components:
           type: string
         kindLabel:
           type: string
+    BatchDetail:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        blockReason:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        daysToExpiry:
+          type: integer
+          format: int64
+        elsewhere:
+          type: array
+          items:
+            $ref: "#/components/schemas/SameBatch"
+        expiryDate:
+          type: string
+          format: date
+        expiryState:
+          type: string
+          enum:
+          - EXPIRED
+          - NEAR_EXPIRY
+          - OK
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        landedCost:
+          type: string
+        mfgDate:
+          type: string
+          format: date
+        mrp:
+          type: string
+        ptr:
+          type: string
+        purchaseRate:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
+        version:
+          type: integer
+          format: int64
+    BatchMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        movementType:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        qtyChange:
+          type: string
+        sourceNo:
+          type: string
+        sourceType:
+          type: string
+    BatchMovementPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchMovement"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BatchStatusRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+        status:
+          type: string
+          description: "BLOCKED, RECALLED or ACTIVE"
+          maxLength: 10
+          minLength: 0
+      required:
+      - reason
+      - status
     BatchStockLine:
       type: object
       properties:
@@ -19818,6 +20073,20 @@ components:
       required:
       - active
       - name
+    SameBatch:
+      type: object
+      properties:
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+        qty:
+          type: string
+        status:
+          type: string
     SaveSettingsRequest:
       type: object
       properties:

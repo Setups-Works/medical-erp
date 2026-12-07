@@ -44,6 +44,7 @@ public enum AuditEntity {
     RACK("Rack"),
     STOCK_ADJUSTMENT("Stock adjustment"),
     ITEM_BRANCH_SETTING("Reorder level"),
+    BATCH("Batch"),
     STOCK_RECONCILIATION("Stock reconciliation"),
     IMPORT_TEMPLATE_JOB("Import template check"),
     DEVICE("Device"),

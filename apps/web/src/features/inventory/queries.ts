@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NewAdjustmentRequest, NewRackRequest, RackUpdateRequest, ReorderLevelRequest } from "@meno/api-client";
+import type { BatchStatusRequest, NewAdjustmentRequest, NewRackRequest, RackUpdateRequest, ReorderLevelRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -315,5 +315,35 @@ export function useRunReconciliation() {
   return useMutation({
     mutationFn: () => api.post("/api/v1/stock/reconciliation/runs"),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["inventory", "reconciliation"] }),
+  });
+}
+
+// ---------------------------------------------------------------- one batch (/inventory/batches/[id]; INV-01, INV-02, INV-20)
+
+export const useBatch = (id: string) =>
+  useQuery({
+    queryKey: keys.inventory.batch(id),
+    queryFn: () => api.get("/api/v1/stock/batches/{id}", { params: { id } }),
+    enabled: Boolean(id),
+  });
+
+/** One page of this batch's stock movements, newest first. */
+export const useBatchLedger = (id: string, page: number) =>
+  useQuery({
+    queryKey: keys.inventory.batchLedger(id, page),
+    queryFn: () => api.get("/api/v1/stock/batches/{id}/movements", { params: { id }, query: { page, size: MOVEMENT_PAGE_SIZE } }),
+    enabled: Boolean(id),
+    placeholderData: keepPreviousData,
+  });
+
+/** Block, recall or release. Never optimistic; every stock list reloads, also after a 409 so the next try is current. */
+export function useChangeBatchStatus(id: string) {
+  const qc = useQueryClient();
+  const reload = () => qc.invalidateQueries({ queryKey: ["inventory"] });
+  return useMutation({
+    mutationFn: ({ body, version }: { body: BatchStatusRequest; version: number }) =>
+      api.post("/api/v1/stock/batches/{id}/status", { params: { id }, body, ifMatch: version }),
+    onSuccess: reload,
+    onError: reload,
   });
 }
