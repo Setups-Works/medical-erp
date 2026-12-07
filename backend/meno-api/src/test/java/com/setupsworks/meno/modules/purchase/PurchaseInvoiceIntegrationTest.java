@@ -93,11 +93,13 @@ class PurchaseInvoiceIntegrationTest {
                 .andExpect(jsonPath("$.items[0].id").value(jun.toString()))
                 .andExpect(jsonPath("$.items[3].id").value(apr.toString()))
                 .andReturn().getResponse().getContentAsString();
-        // The two May invoices tie on date: the later id (created later) comes first.
+        // The two May invoices tie on date: the higher id comes first. Two ids made in the same millisecond don't
+        // always sort in creation order, so the expected order is read from the ids themselves.
+        boolean betaFirst = betaMay.toString().compareTo(may.toString()) > 0;
         org.assertj.core.api.Assertions.assertThat(JsonPath.<String>read(all, "$.items[1].id"))
-                .isEqualTo(betaMay.toString());
+                .isEqualTo((betaFirst ? betaMay : may).toString());
         org.assertj.core.api.Assertions.assertThat(JsonPath.<String>read(all, "$.items[2].id"))
-                .isEqualTo(may.toString());
+                .isEqualTo((betaFirst ? may : betaMay).toString());
 
         // The whole shape of one item, money as 4-decimal text, tax = cgst + sgst + igst + cess.
         call(get(BASE).param("q", "SI-APR"), owner).andExpect(status().isOk())
