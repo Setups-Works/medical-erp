@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import type { SalesInvoiceSummary } from "@meno/api-client";
 import { Badge, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { SALES_INVOICE_EMPTY, SALES_INVOICE_EMPTY_FILTERED, customerLabel, linesText, salesInvoiceStatus } from "../utils";
+import { SALES_INVOICE_EMPTY, SALES_INVOICE_EMPTY_FILTERED, customerLabel, linesText, salesInvoiceHref, salesInvoiceStatus } from "../utils";
 
 type Props = { rows: SalesInvoiceSummary[]; loading: boolean; filtered: boolean; showBranch: boolean };
 
@@ -16,7 +17,15 @@ export function SalesInvoiceList({ rows, loading, filtered, showBranch }: Props)
     const s = salesInvoiceStatus(r.status);
     return <Badge tint={s.tint}>{s.label}</Badge>;
   };
-  const docNo = (r: SalesInvoiceSummary) => <span className="font-mono text-[13px] font-medium text-ink">{r.docNo}</span>;
+  // The number opens the invoice (its own page, /sales/invoices/detail?id=); a row without an id can't be opened, so it stays plain text.
+  const docNo = (r: SalesInvoiceSummary) =>
+    r.id ? (
+      <Link href={salesInvoiceHref(r.id)} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2 hover:text-ink-2" aria-label={`Open invoice ${r.docNo}`} data-testid="si-open">
+        {r.docNo}
+      </Link>
+    ) : (
+      <span className="font-mono text-[13px] font-medium text-ink">{r.docNo}</span>
+    );
   const customer = (r: SalesInvoiceSummary) => (
     <span className="flex min-w-0 flex-col">
       <span className={r.customerName ? "truncate text-ink" : "truncate text-ink-3"}>{customerLabel(r.customerName)}</span>
