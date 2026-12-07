@@ -13,23 +13,30 @@ const list = (page: Page) => page.locator('[data-testid="po-table"], [data-testi
 const setFlag = (page: Page, value: string | null) =>
   page.evaluate((v) => (v === null ? sessionStorage.removeItem("meno.mock.purchaseorders") : sessionStorage.setItem("meno.mock.purchaseorders", v)), value);
 
+/** Chooses the supplier in the start dialog and starts the order. */
 async function pickSupplier(page: Page, name = "Sample Distributors") {
   await page.getByTestId("po-supplier-picker-results").getByRole("button", { name: new RegExp(name) }).click();
-  await expect(page.getByTestId("po-supplier-name")).toHaveText(name);
+  await expect(page.getByTestId("po-supplier")).toContainText(name);
+  await page.getByTestId("pos-edit-save").click();
+  await expect(page.getByTestId("pos-supplier")).toHaveText(name);
 }
 
 async function addMedicine(page: Page, search: string, name: RegExp) {
-  await page.getByTestId("po-medicine-picker-search").fill(search);
-  await page.getByTestId("po-medicine-picker-results").getByRole("button", { name }).click();
+  await page.getByTestId("pos-search").fill(search);
+  await page.getByTestId("pos-matches").getByRole("button", { name }).click();
 }
+
+/** The quantity / rate box of line `i` (0-based). */
+const qty = (page: Page, i = 0) => page.locator(`[data-cell="${i}:0"]`);
+const rate = (page: Page, i = 0) => page.locator(`[data-cell="${i}:1"]`);
 
 /** Creates a draft with one line through the form; returns to the list. */
 async function createDraft(page: Page) {
   await page.getByTestId("po-new").click();
   await pickSupplier(page);
   await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
-  await page.getByTestId("po-qty").first().fill("4");
-  await page.getByRole("button", { name: "Create order" }).click();
+  await qty(page).fill("4");
+  await page.getByTestId("pos-save").click();
   await expect(page).toHaveURL(/\/purchase\/orders\/$/);
 }
 
@@ -42,7 +49,8 @@ test.describe("purchase orders", () => {
     await expect(page.getByTestId("po-not-built")).toContainText("Not built yet");
     await page.getByTestId("po-new").click();
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "New purchase order" })).toBeVisible();
+    await expect(page.getByTestId("po-pos")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "New purchase order" })).toBeVisible();
   });
 
   test("create an order with two medicines, see it as a draft, issue it, then cancel another with a reason", async ({ page }) => {
@@ -52,26 +60,26 @@ test.describe("purchase orders", () => {
 
     await pickSupplier(page);
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
-    // The agreed rate of this supplier is filled in; the quantity is empty until typed.
-    await expect(page.getByTestId("po-rate").first()).toHaveValue("98.5");
-    await page.getByTestId("po-qty").first().fill("10");
+    // The agreed rate of this supplier is filled in; a new line starts at quantity 1.
+    await expect(rate(page)).toHaveValue("98.5");
+    await qty(page).fill("10");
     await addMedicine(page, "paracetamol 650", /Paracetamol 650 Tablet/);
     // No agreed rate for this one: the rate starts empty.
-    await expect(page.getByTestId("po-rate").nth(1)).toHaveValue("");
-    await page.getByTestId("po-qty").nth(1).fill("2.5");
-    await page.getByTestId("po-rate").nth(1).fill("12.5");
-    await expect(page.getByTestId("po-amount").first()).toHaveText("₹985.00");
-    await expect(page.getByTestId("po-amount").nth(1)).toHaveText("₹31.25");
-    await expect(page.getByTestId("po-subtotal")).toHaveText("₹1,016.25");
+    await expect(rate(page, 1)).toHaveValue("");
+    await qty(page, 1).fill("2.5");
+    await rate(page, 1).fill("12.5");
+    await expect(page.getByTestId("pos-line").first()).toContainText("₹985.00");
+    await expect(page.getByTestId("pos-line").nth(1)).toContainText("₹31.25");
+    await expect(page.getByTestId("pos-total")).toHaveText("₹1,016.25");
 
-    // The same medicine twice is refused with a friendly line.
-    await page.getByTestId("po-medicine-picker-search").fill("amox");
-    await page.getByTestId("po-medicine-picker-results").getByRole("button", { name: /Amoxycillin 500 Capsule/ }).click();
-    await expect(page.getByTestId("po-add-error")).toContainText("already on the order");
-    await expect(page.getByTestId("po-line")).toHaveCount(2);
+    // The same medicine again adds one to its quantity instead of a second line.
+    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
+    await expect(page.getByTestId("pos-line")).toHaveCount(2);
+    await expect(qty(page)).toHaveValue("11");
+    await qty(page).fill("10");
 
     await page.getByTestId("po-notes").fill("Deliver before noon");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByTestId("pos-save").click();
     await expect(page).toHaveURL(/\/purchase\/orders\/$/);
     await expect(page.getByText(/Purchase order HO\/\d\d-\d\d\/000001 created as a draft\./)).toBeVisible();
 
@@ -133,56 +141,55 @@ test.describe("purchase orders", () => {
     await signUpThroughForm(page);
     await page.goto("/purchase/orders/new/");
     await pickSupplier(page);
-    const search = page.getByTestId("po-medicine-picker-search");
+    const search = page.getByTestId("pos-search");
     await search.fill("amox");
-    await expect(page.getByTestId("po-medicine-picker-results")).toContainText("Amoxycillin 500 Capsule");
+    await expect(page.getByTestId("pos-matches")).toContainText("Amoxycillin 500 Capsule");
     await search.press("Enter");
-    // The new line's quantity has the focus; Enter goes to the rate, Enter on the last field asks for another medicine.
-    await expect(page.getByTestId("po-qty").first()).toBeFocused();
-    await page.keyboard.type("5");
+    // Enter adds the top match and the search keeps the focus; Enter in the quantity goes to the rate, then back to the search.
+    await expect(search).toBeFocused();
+    await expect(page.getByTestId("pos-line")).toHaveCount(1);
+    await qty(page).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByTestId("po-rate").first()).toBeFocused();
+    await expect(rate(page)).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(search).toBeFocused();
-    // Shift+Enter walks back; Ctrl+Delete removes the line.
-    await page.getByTestId("po-qty").first().focus();
+    // Ctrl+Delete removes the line.
+    await qty(page).focus();
     await page.keyboard.press("Control+Delete");
-    await expect(page.getByTestId("po-line")).toHaveCount(0);
+    await expect(page.getByTestId("pos-line")).toHaveCount(0);
   });
 
-  test("an empty form says what is missing, and a bad quantity is marked on its line", async ({ page }) => {
+  test("an empty order says what is missing, and a bad quantity names its medicine", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/orders/new/");
-    await page.getByRole("button", { name: "Create order" }).click();
-    await expect(page.getByText("Choose a supplier.")).toBeVisible();
-    await expect(page.getByTestId("po-lines-error")).toHaveText("Add at least one medicine to the order.");
+    // The dialog cannot start without a supplier.
+    await expect(page.getByTestId("pos-edit-save")).toBeDisabled();
     await pickSupplier(page);
+    await page.getByTestId("pos-save").click();
+    await expect(page.getByTestId("pos-error")).toHaveText("Add at least one medicine to the order.");
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
-    await page.getByTestId("po-qty").first().fill("0");
-    await page.getByRole("button", { name: "Create order" }).click();
-    await expect(page.getByTestId("po-line-error")).toContainText("Enter a quantity above 0 and below 100000, with up to 3 decimals.");
-    await page.getByTestId("po-qty").first().fill("1.2345");
-    await page.getByRole("button", { name: "Create order" }).click();
-    await expect(page.getByTestId("po-line-error")).toContainText("up to 3 decimals");
-    // Leaving a started order asks first.
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await page.getByTestId("confirm-action").click();
-    await expect(page).toHaveURL(/\/purchase\/orders\/$/);
+    await qty(page).fill("0");
+    await page.getByTestId("pos-save").click();
+    await expect(page.getByTestId("pos-error")).toContainText("Amoxycillin 500 Capsule: Enter a quantity above 0");
+    await qty(page).fill("1.2345");
+    await page.getByTestId("pos-save").click();
+    await expect(page.getByTestId("pos-error")).toContainText("up to 3 decimals");
   });
 
   test("with two branches the branch must be chosen", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "branches");
     await page.goto("/purchase/orders/new/");
-    await pickSupplier(page);
-    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
-    await page.getByTestId("po-qty").first().fill("1");
-    await page.getByTestId("po-rate").first().fill("98.5");
-    await page.getByRole("button", { name: "Create order" }).click();
-    await expect(page.getByText("Choose the branch this order is for.")).toBeVisible();
+    await page.getByTestId("po-supplier-picker-results").getByRole("button", { name: /Sample Distributors/ }).click();
+    // The order cannot start until the branch is chosen.
+    await expect(page.getByTestId("pos-edit-save")).toBeDisabled();
     await page.getByRole("combobox", { name: /Branch/ }).click();
     await page.getByRole("option", { name: /City branch/ }).click();
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByTestId("pos-edit-save").click();
+    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
+    await qty(page).fill("1");
+    await rate(page).fill("98.5");
+    await page.getByTestId("pos-save").click();
     await expect(page).toHaveURL(/\/purchase\/orders\/$/);
     await expect(page.getByRole("button", { name: /Open CB\// })).toBeVisible();
   });
@@ -203,12 +210,12 @@ test.describe("purchase orders", () => {
     await page.goto("/purchase/orders/new/");
     await pickSupplier(page);
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
-    await page.getByTestId("po-qty").first().fill("1");
-    await page.getByTestId("po-rate").first().fill("98.5");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await qty(page).fill("1");
+    await rate(page).fill("98.5");
+    await page.getByTestId("pos-save").click();
     await expect(page.getByTestId("po-series-error")).toContainText("Numbering for purchase orders isn't set up for this branch and year. Ask the business owner to add a Purchase order series under Number series.");
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
-    await page.getByTestId("po-series-link").click();
+    await page.getByRole("link", { name: "Open Number series" }).click();
     await expect(page).toHaveURL(/\/admin\/number-series\/$/);
   });
 
