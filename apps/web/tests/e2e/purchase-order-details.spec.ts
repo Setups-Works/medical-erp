@@ -11,10 +11,11 @@ const SAMPLE = "/purchase/orders/detail/?id=00000000-0000-4000-8000-000000000c01
 async function createDraft(page: Page) {
   await page.goto("/purchase/orders/new/");
   await page.getByTestId("po-supplier-picker-results").getByRole("button", { name: /Sample Distributors/ }).click();
-  await page.getByTestId("po-medicine-picker-search").fill("amox");
-  await page.getByTestId("po-medicine-picker-results").getByRole("button", { name: /Amoxycillin 500 Capsule/ }).click();
-  await page.getByTestId("po-qty").first().fill("4");
-  await page.getByRole("button", { name: "Create order" }).click();
+  await page.getByTestId("pos-edit-save").click();
+  await page.getByTestId("pos-search").fill("amox");
+  await page.getByTestId("pos-matches").getByRole("button", { name: /Amoxycillin 500 Capsule/ }).click();
+  await page.locator('[data-cell="0:0"]').fill("4");
+  await page.getByTestId("pos-save").click();
   await expect(page).toHaveURL(/\/purchase\/orders\/$/);
 }
 
