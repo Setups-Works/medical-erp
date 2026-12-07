@@ -44,6 +44,7 @@ export function GrnDrawer({ id, onClose, canManage, onCancel }: { id: string | n
             <Row label="Supplier" value={[n.supplier?.name, n.supplier?.code].filter(Boolean).join(" · ")} />
             <Row label="Branch" value={n.branchName} />
             <Row label="Received on" value={formatDate(n.docDate)} />
+            {Boolean(n.orders?.length) && <Row label="Purchase orders" value={n.orders?.map((o) => o.docNo).join(", ")} />}
             <Row label="Challan / bill no." value={n.challanNo} />
             <Row label="Challan date" value={n.challanDate ? formatDate(n.challanDate) : undefined} />
             {n.cancelledAt && <Row label="Cancelled" value={formatDate(n.cancelledAt)} />}

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.returns.domain.PurchaseReturnRules;
 import com.setupsworks.meno.modules.returns.domain.PurchaseReturnStatus;
 import com.setupsworks.meno.modules.returns.repository.PurchaseReturnStore;
 import com.setupsworks.meno.modules.returns.repository.PurchaseReturnStore.Header;
@@ -42,9 +43,15 @@ public class PurchaseReturnService {
     private final PurchaseReturnStore store;
     private final PermissionChecker permissions;
 
-    PurchaseReturnService(PurchaseReturnStore store, PermissionChecker permissions) {
+    private final ReturnBranches branches;
+    private final PurchaseReturnProperties properties;
+
+    PurchaseReturnService(PurchaseReturnStore store, PermissionChecker permissions, ReturnBranches branches,
+            PurchaseReturnProperties properties) {
         this.store = store;
         this.permissions = permissions;
+        this.branches = branches;
+        this.properties = properties;
     }
 
     // ------------------------------------------------------------------ what the screens receive (money as text)
@@ -79,8 +86,12 @@ public class PurchaseReturnService {
     public record ReasonOption(String code, String label) {
     }
 
-    /** What the history screen needs for its filters: the reasons and the statuses. */
-    public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses) {
+    public record ReturnBranch(UUID id, String name, String code, boolean headOffice) {
+    }
+
+    /** What the screens need: the filters, and for a new return the person's branches and the limits. */
+    public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses, List<ReturnBranch> branches,
+            int maxLines, int notesMaxLength, int cancelReasonMaxLength) {
     }
 
     /** The list filters as the API receives them (all optional). */
@@ -132,17 +143,27 @@ public class PurchaseReturnService {
     @Transactional(readOnly = true)
     public ReturnDetail get(UUID id) {
         permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        Header h = store.find(tenantId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
-                "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there."));
+        return read(TenantContext.requireTenantId(), id);
+    }
+
+    /** The detail without a permission check, for the write service which has made its own. */
+    ReturnDetail read(UUID tenantId, UUID id) {
+        Header h = store.find(tenantId, id).orElseThrow(PurchaseReturnService::notFound);
         return detail(h, store.lines(tenantId, id));
+    }
+
+    static MenoException notFound() {
+        return new MenoException(HttpStatus.NOT_FOUND, "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there.");
     }
 
     @Transactional(readOnly = true)
     public ReturnOptions options() {
         permissions.require(VIEW);
         return new ReturnOptions(store.reasons().stream().map(r -> new ReasonOption(r.code(), r.label())).toList(),
-                Arrays.stream(PurchaseReturnStatus.values()).map(Enum::name).toList());
+                Arrays.stream(PurchaseReturnStatus.values()).map(Enum::name).toList(),
+                branches.usable(TenantContext.requireTenantId()).stream()
+                        .map(b -> new ReturnBranch(b.id(), b.name(), b.code(), b.headOffice())).toList(),
+                properties.maxLines(), PurchaseReturnRules.NOTES_MAX, PurchaseReturnRules.CANCEL_REASON_MAX);
     }
 
     // ------------------------------------------------------------------ mapping

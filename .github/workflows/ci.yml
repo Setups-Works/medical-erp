@@ -2,6 +2,7 @@
 # branch protection: "Backend verify" and "API image + scan".
 # "Frontend checks" (typecheck, test, check:design, check:hardcode) runs whenever apps/web has a package.json (it does
 # since PR #57). "Guards" runs check:hardcode and the commit-message rule on every PR, whatever tool wrote the code.
+# "E2E (shard n of 6)" runs the Playwright suite, split across runners.
 # CodeQL is its own workflow (codeql.yml). Not yet: test-vector parity (P3).
 # Rollback: delete this file or disable it in the Actions tab; nothing else depends on it.
 name: CI
@@ -117,7 +118,7 @@ jobs:
   frontend:
     name: Frontend checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
       # Guard kept so the job stays harmless on branches cut before the web scaffold (PR #57).
@@ -126,7 +127,7 @@ jobs:
           if [ -f apps/web/package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"
           else echo "present=false" >> "$GITHUB_OUTPUT"; echo "apps/web has no package.json yet: nothing to check."; fi
       - if: steps.web.outputs.present == 'true'
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, pinned by SHA (third-party action)
       - if: steps.web.outputs.present == 'true'
         uses: actions/setup-node@v7
         with:
@@ -142,14 +143,40 @@ jobs:
         run: pnpm test
       - if: steps.web.outputs.present == 'true'
         run: pnpm --if-present check:design
-      # E2E smoke (TEST_STRATEGY.md): Playwright against the local MSW mocks, no backend or staging involved.
+
+  # E2E smoke (TEST_STRATEGY.md): Playwright against the local MSW mocks, no backend or staging involved. The mocks
+  # only run under `next dev`, so each test takes seconds and one runner can't finish the suite in time: it is split
+  # across parallel runners. If a shard comes near its time limit, add a shard.
+  e2e:
+    name: E2E (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # every shard reports its own failures
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: web
+        run: |
+          if [ -f apps/web/package.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "apps/web has no package.json yet: nothing to test."; fi
+      - if: steps.web.outputs.present == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, pinned by SHA (third-party action)
+      - if: steps.web.outputs.present == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.web.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile
       - if: steps.web.outputs.present == 'true'
         run: pnpm --filter web exec playwright install --with-deps chromium
       - if: steps.web.outputs.present == 'true'
-        run: pnpm --filter web e2e
+        run: pnpm --filter web e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - if: failure() && steps.web.outputs.present == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report
           retention-days: 7
