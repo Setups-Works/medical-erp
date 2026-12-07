@@ -104,12 +104,6 @@ tags:
 - description: "Prefix, digits and next number of each document type, per branch and\
     \ financial year (GST Rule 46: at most 16 characters)."
   name: Number series
-- description: "Goods returned to a supplier, with the debit note: the history. A\
-    \ return is batch-wise (each line names the batch the stock leaves) and keeps\
-    \ the original rate and GST. Status: DRAFT, POSTED, CANCELLED. Money is decimal\
-    \ text with 4 decimals, quantities decimal text with 3. Reading only: posting\
-    \ a return is not built yet."
-  name: Purchase returns
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
 - description: "What each role may do, permission by permission."
@@ -191,6 +185,11 @@ tags:
   name: Stock movements
 - description: "Barcodes of the medicines: search, scan lookup and the kinds."
   name: Barcodes
+- description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
+    \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
+    \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
+    \ posting is not built."
+  name: Purchase returns
 - description: "The supplier master: list and search."
   name: Suppliers
 paths:
@@ -1081,6 +1080,7 @@ paths:
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - SUPPLIER_CLAIM
+          - PURCHASE_RETURN
           - FREE_QTY_SCHEME
           - RACK
           - STOCK_ADJUSTMENT
@@ -2109,7 +2109,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -2158,7 +2158,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_4
+      operationId: create_5
       requestBody:
         content:
           application/json:
@@ -3483,7 +3483,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: q
@@ -3556,7 +3556,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_3
+      operationId: create_4
       requestBody:
         content:
           application/json:
@@ -3707,7 +3707,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: status
@@ -3800,7 +3800,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_2
+      operationId: create_3
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -3933,7 +3933,7 @@ paths:
       description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The note stays on record and can't be changed again. Needs
         purchase.grn.manage.
-      operationId: cancel_3
+      operationId: cancel_4
       parameters:
       - in: path
         name: id
@@ -8031,7 +8031,7 @@ paths:
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list_1
+      operationId: list_2
       parameters:
       - in: query
         name: status
@@ -8121,7 +8121,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create_1
+      operationId: create_2
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -8324,7 +8324,7 @@ paths:
       description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
         If-Match = the version. The order stays on record and can't be changed again.
         Needs purchase.order.manage.
-      operationId: cancel_2
+      operationId: cancel_3
       parameters:
       - in: path
         name: id
@@ -8448,7 +8448,7 @@ paths:
         \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
         \ (a code from /options), q (return number or supplier name, 2+ characters),\
         \ from / to (return date, inclusive). Needs returns.purchase.view."
-      operationId: list_5
+      operationId: list_1
       parameters:
       - in: query
         name: status
@@ -8536,6 +8536,79 @@ paths:
       summary: Purchase returns (page envelope)
       tags:
       - Purchase returns
+    post:
+      description: "Needs returns.purchase.manage. Takes the next number of the branch's\
+        \ Purchase return series for today's financial year. The return date is today.\
+        \ branchId may be left out when the person works at one branch only. Each\
+        \ line is a batch of that branch, once, for no more than it has on hand; the\
+        \ rate is per unit before GST. Nothing leaves stock. Send an Idempotency-Key\
+        \ (UUID): the same key returns the same return (200)."
+      operationId: create_1
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseReturnCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "Field errors, RETURNS_REASON_INVALID, RETURNS_LINES_REQUIRED,\
+            \ RETURNS_TOO_MANY_LINES, RETURNS_BATCH_REQUIRED, RETURNS_QTY_INVALID,\
+            \ RETURNS_RATE_INVALID, RETURNS_NOTES_INVALID, RETURNS_BRANCH_REQUIRED,\
+            \ RETURNS_BRANCH_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "PARTY_SUPPLIER_NOT_FOUND, RETURNS_BATCH_NOT_FOUND (also another\
+            \ tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: TENANCY_NUMBER_SERIES_*
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "RETURNS_SUPPLIER_INACTIVE, RETURNS_DUPLICATE_BATCH, RETURNS_BATCH_OTHER_BRANCH,\
+            \ RETURNS_QTY_EXCEEDS_STOCK, RETURNS_NO_BRANCH, RETURNS_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Save a draft purchase return
+      tags:
+      - Purchase returns
   /api/v1/purchase-returns/options:
     get:
       description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
@@ -8587,6 +8660,63 @@ paths:
                 $ref: "#/components/schemas/ReturnDetail"
           description: RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)
       summary: One purchase return with its lines
+      tags:
+      - Purchase returns
+  /api/v1/purchase-returns/{id}/cancel:
+    post:
+      description: Needs returns.purchase.manage and If-Match. Only a draft; the reason
+        is kept.
+      operationId: cancel_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseReturnCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: Cancelled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: RETURNS_CANCEL_REASON_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: RETURNS_PURCHASE_RETURN_NOT_FOUND (also another tenant's return)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnDetail"
+          description: "RETURNS_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT"
+      summary: Cancel a draft purchase return
       tags:
       - Purchase returns
   /api/v1/racks:
@@ -19165,6 +19295,61 @@ components:
           type: string
         taxable:
           type: string
+    PurchaseReturnCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - reason
+    PurchaseReturnCreateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+          description: Leave out when you work at one branch only
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseReturnLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        reason:
+          type: string
+          description: A code from the reasons in /options
+          maxLength: 30
+          minLength: 1
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - lines
+      - reason
+      - supplierId
+    PurchaseReturnLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Above 0, decimal text"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        rate:
+          type: string
+          description: "Per unit, before GST, above 0, decimal text"
+          pattern: "^(0|[1-9][0-9]{0,5})(\\.[0-9]{1,4})?$"
+      required:
+      - batchId
+      - qty
+      - rate
     PurchaseSummary:
       type: object
       properties:
@@ -19958,6 +20143,18 @@ components:
           type: string
         value:
           type: string
+    ReturnBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ReturnDetail:
       type: object
       properties:
@@ -20071,6 +20268,19 @@ components:
     ReturnOptions:
       type: object
       properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnBranch"
+        cancelReasonMaxLength:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
         reasons:
           type: array
           items:

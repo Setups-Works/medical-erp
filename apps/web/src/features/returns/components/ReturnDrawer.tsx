@@ -1,20 +1,28 @@
 "use client";
 
+import { useState } from "react";
+import { toast } from "sonner";
 import { d, fixed } from "@meno/billing-engine";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Field, Textarea, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useReturn } from "../queries";
+import { useCancelReturn, useReturn } from "../queries";
 import { returnStatus } from "../utils";
 
 /**
  * Read-only look at one purchase return in the side drawer: the supplier and branch, the date and reason, the invoice it
  * goes against, every line (medicine, batch, expiry, quantity, rate, GST, total) and the totals. Fetched only while open.
- * A return can't be edited here: posting and cancelling are the Purchase return page (not built yet).
+ * A return can't be edited. A draft can be cancelled with a reason (returns.purchase.manage); posting is not built.
+ * A return that was never posted has no GST: the column is left out and the GST line says so.
  */
 export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const ret = useReturn(id);
   const r = ret.data;
   const status = returnStatus(r?.status);
+  const canManage = usePermissions().has("returns.purchase.manage");
+  const draft = r?.status === "DRAFT";
+  // GST exists only on a return that was posted; a draft, cancelled or not, has none.
+  const posted = Boolean(r?.postedAt);
   return (
     <Sheet open={id !== null} onOpenChange={(open) => !open && onClose()} title={r?.docNo ? `Purchase return ${r.docNo}` : "Purchase return"} description={r?.supplier?.name}>
       {ret.isError ? (
@@ -53,7 +61,7 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
                 <Th>Batch</Th>
                 <Th numeric>Qty</Th>
                 <Th numeric>Rate</Th>
-                <Th numeric>GST %</Th>
+                {posted && <Th numeric>GST %</Th>}
                 <Th numeric>Total</Th>
               </tr>
             </THead>
@@ -70,7 +78,7 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
                   </Td>
                   <Td numeric>{l.qty}</Td>
                   <Td numeric>{formatMoney(l.rate)}</Td>
-                  <Td numeric>{trimRate(l.gstRate)}</Td>
+                  {posted && <Td numeric>{trimRate(l.gstRate)}</Td>}
                   <Td numeric>{formatMoney(l.lineTotal)}</Td>
                 </Tr>
               ))}
@@ -80,14 +88,44 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
             <dt className="text-ink-3">Taxable value</dt>
             <dd className="text-right font-mono tabular-nums">{formatMoney(r.taxableTotal)}</dd>
             <dt className="text-ink-3">GST</dt>
-            <dd className="text-right font-mono tabular-nums">{formatMoney(gstTotal(r))}</dd>
+            <dd className="text-right font-mono tabular-nums">{posted ? formatMoney(gstTotal(r)) : "Not worked out"}</dd>
             <dt className="font-medium text-ink">Total</dt>
             <dd className="text-right font-mono font-medium tabular-nums text-ink" data-testid="ret-drawer-total">{formatMoney(r.grandTotal)}</dd>
           </dl>
-          <p className="text-[12.5px] text-ink-3">Rates and GST are the ones on the original purchase. Posting and cancelling a return, and its debit note, are not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">
+            {draft ? "A draft is a record only: no stock has left and there is no debit note. The total is before GST." : posted ? "Posting a return and its debit note are not built yet." : "This draft was cancelled. No stock left and there is no debit note."}
+          </p>
+          {draft && canManage && r.id && <CancelDraft key={r.id} id={r.id} version={r.version ?? 0} docNo={r.docNo ?? ""} />}
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** Cancel a draft: a reason is needed; the version seen is sent so a change by someone else is not overwritten. */
+function CancelDraft({ id, version, docNo }: { id: string; version: number; docNo: string }) {
+  const cancel = useCancelReturn();
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    if (!reason.trim()) return setError("Say why you are cancelling this return.");
+    setError(null);
+    try {
+      await cancel.mutateAsync({ id, version, reason: reason.trim() });
+      toast.success(`Return ${docNo} cancelled.`);
+    } catch (e) {
+      setError(problemMessage(e, "Couldn't cancel the return. Try again."));
+    }
+  };
+  return (
+    <div className="flex flex-col items-start gap-2 border-t border-line pt-4" data-testid="ret-cancel">
+      <Field label="Why cancel this draft?" error={error ?? undefined} className="w-full" required>
+        <Textarea rows={2} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="ret-cancel-reason" />
+      </Field>
+      <Button variant="outline" size="sm" onClick={() => void submit()} disabled={cancel.isPending} data-testid="ret-cancel-submit">
+        Cancel draft
+      </Button>
+    </div>
   );
 }
 
