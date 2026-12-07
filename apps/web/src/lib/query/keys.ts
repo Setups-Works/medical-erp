@@ -97,6 +97,13 @@ export const keys = {
     pincode: (pin: string) => ["reference", "pincode", pin] as const,
   },
 
+  // doctor master (compliance /api/v1/doctors, PTY-05, PTY-32)
+  compliance: {
+    all: ["compliance"] as const,
+    doctorOptions: ["compliance", "doctors", "options"] as const,
+    doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+  },
+
   // medicine master (catalog /api/v1/items, CAT-01)
   catalog: {
     all: ["catalog"] as const,

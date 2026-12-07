@@ -144,6 +144,8 @@ tags:
 - description: The most discount each role may give. A role without a limit has no
     role-level cap.
   name: Role discount limits
+- description: The prescribing doctors a pharmacy records.
+  name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
 - description: "Types, GST registration types, contact / address / licence kinds and\
@@ -1095,6 +1097,7 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - DOCTOR
       - in: query
         name: module
         required: false
@@ -2785,6 +2788,200 @@ paths:
       summary: Retail dashboard tiles
       tags:
       - Retail dashboard
+  /api/v1/doctors:
+    get:
+      description: "q (2+ characters) finds names, registration numbers, clinics and\
+        \ phones containing it (names starting with it first); active = true / false\
+        \ filters."
+      operationId: listDoctors
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorPage"
+          description: One page of doctors
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorPage"
+          description: "COMPLIANCE_SEARCH_TOO_SHORT, COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Doctors by name (page envelope)
+      tags:
+      - Doctors
+    post:
+      description: "Only the name is required. Registration number and state council\
+        \ come together and must be free together. An address needs line 1, PIN, state\
+        \ and city."
+      operationId: createDoctor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoctorRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMPLIANCE_DOCTOR_REGISTRATION_TAKEN
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: "COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE,\
+            \ COMPLIANCE_STATE_UNKNOWN"
+      summary: Add a doctor
+      tags:
+      - Doctors
+  /api/v1/doctors/options:
+    get:
+      description: "The states, for the council and the address."
+      operationId: getDoctorOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoctorOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the doctor form
+      tags:
+      - Doctors
+  /api/v1/doctors/{id}:
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make the doctor inactive (active = false)."
+      operationId: updateDoctor
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoctorRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMPLIANCE_DOCTOR_NOT_FOUND (also another tenant's doctor)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: "COMPLIANCE_DOCTOR_REGISTRATION_TAKEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: "COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE,\
+            \ COMPLIANCE_STATE_UNKNOWN"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Doctor"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a doctor (whole set of values)
+      tags:
+      - Doctors
   /api/v1/document-masters/{kind}:
     get:
       description: "kind: salesmen, transporters, terms-and-conditions, narrations\
@@ -14549,6 +14746,149 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    Doctor:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+        clinic:
+          type: string
+        councilState:
+          type: string
+        councilStateName:
+          type: string
+        district:
+          type: string
+        id:
+          type: string
+          format: uuid
+        line1:
+          type: string
+        line2:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        pincode:
+          type: string
+        qualification:
+          type: string
+        regNo:
+          type: string
+        specialisation:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    DoctorOptions:
+      type: object
+      properties:
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/DoctorState"
+    DoctorPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Doctor"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DoctorRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        clinic:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        councilState:
+          type: string
+          maxLength: 2
+          minLength: 0
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        line1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        line2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "^([6-9][0-9]{9})?$"
+        pincode:
+          type: string
+          pattern: "^([1-9][0-9]{5})?$"
+        qualification:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        regNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        specialisation:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        stateCode:
+          type: string
+          maxLength: 2
+          minLength: 0
+      required:
+      - name
+    DoctorState:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
     DocumentMaster:
       type: object
       properties:

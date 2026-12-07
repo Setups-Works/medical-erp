@@ -5874,6 +5874,55 @@ const validationHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- doctor master (compliance DoctorController, PTY-05/32)
+type MockDoctor = { id: string; tenantId: string; name: string } & Partial<Record<"qualification" | "regNo" | "councilState" | "specialisation" | "clinic" | "phone" | "line1" | "line2" | "pincode" | "stateCode" | "district" | "city", string | undefined>>;
+const mockDoctors: (MockDoctor & { active: boolean; version: number; updatedAt: string })[] = [];
+const DOCTOR_FIELDS = ["name", "qualification", "regNo", "councilState", "specialisation", "clinic", "phone", "line1", "line2", "pincode", "stateCode", "district", "city"] as const;
+const doctorStateName = (code?: string) => STATES.find((s) => s.code === code)?.name;
+const doctorView = (d: (typeof mockDoctors)[number]) => {
+  const { tenantId: _tenantId, ...rest } = d;
+  return { ...rest, councilStateName: doctorStateName(d.councilState), stateName: doctorStateName(d.stateCode) };
+};
+const regKey = (v?: string) => (v ?? "").replace(/\s/g, "").toLowerCase();
+async function saveDoctor(request: Request, tenantId: string, id?: string) {
+  const existing = id ? mockDoctors.find((d) => d.id === id && d.tenantId === tenantId) : undefined;
+  if (id && !existing) return problem(404, "COMPLIANCE_DOCTOR_NOT_FOUND", "This doctor doesn't exist.");
+  if (existing && ifMatchOf(request) !== existing.version) return conflict();
+  const b = await body(request);
+  const values = Object.fromEntries(DOCTOR_FIELDS.map((f) => [f, str(b[f])])) as Record<(typeof DOCTOR_FIELDS)[number], string | undefined>;
+  if (!values.name) return invalid("COMMON_VALIDATION_FAILED", "Enter the doctor's name.");
+  if (values.regNo && mockDoctors.some((d) => d.tenantId === tenantId && d.id !== id && d.councilState === values.councilState && regKey(d.regNo) === regKey(values.regNo)))
+    return problem(409, "COMPLIANCE_DOCTOR_REGISTRATION_TAKEN", "A doctor with this registration number is already saved for this state council.", { field: "regNo" });
+  const next = { ...values, name: values.name, id: existing?.id ?? newId(), tenantId, active: existing ? b.active !== false : true, version: existing ? existing.version + 1 : 0, updatedAt: new Date().toISOString() };
+  if (existing) mockDoctors[mockDoctors.indexOf(existing)] = next;
+  else mockDoctors.push(next);
+  return HttpResponse.json(doctorView(next), { status: existing ? 200 : 201, headers: { ETag: `"${next.version}"` } });
+}
+const doctorHandlers = [
+  http.get(
+    `${API}/doctors/options`,
+    withAuth(({ user }) => (permissionsOf(user).includes("compliance.doctor.view") ? HttpResponse.json({ states: STATES.map(({ code, name }) => ({ code, name })) }) : denied())),
+  ),
+  http.get(
+    `${API}/doctors`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("compliance.doctor.view")) return denied();
+      const query = new URL(request.url).searchParams;
+      const q = (query.get("q") ?? "").toLowerCase();
+      const active = query.get("active");
+      const page = Number(query.get("page") ?? 0);
+      const size = Number(query.get("size") ?? 25);
+      const rows = mockDoctors
+        .filter((d) => d.tenantId === user.tenantId && (active === null || String(d.active) === active))
+        .filter((d) => !q || [d.name, d.regNo, d.clinic, d.phone].some((v) => v?.toLowerCase().includes(q)))
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      return HttpResponse.json({ items: rows.slice(page * size, (page + 1) * size).map(doctorView), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size) });
+    }),
+  ),
+  http.post(`${API}/doctors`, withAuth(({ user, request }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId) : denied()))),
+  http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   ...platformReleaseHandlers,
@@ -6359,6 +6408,7 @@ export const builtHandlers = [
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
   ...supplierClaimHandlers,
+  ...doctorHandlers,
   ...schemeHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
