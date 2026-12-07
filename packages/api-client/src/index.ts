@@ -345,3 +345,7 @@ export type Doctor = S["Doctor"];
 export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
+
+// merge purchase orders (PUR-19)
+export type PendingOrderLine = S["PendingOrderLine"];
+export type PendingOrderLinePage = S["PendingOrderLinePage"];

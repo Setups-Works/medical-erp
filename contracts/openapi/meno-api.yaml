@@ -3796,8 +3796,10 @@ paths:
         \ more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something\
         \ must have arrived (received + free + damaged above 0), damaged is at most\
         \ received, and a line is short or excess, not both. Nothing is added to stock.\
-        \ Send an Idempotency-Key (UUID): repeating the request with the same key\
-        \ returns the same note (200) instead of a second one."
+        \ purchaseOrderIds links the note to the orders it fills: received less damaged\
+        \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
+        \ (UUID): repeating the request with the same key returns the same note (200)\
+        \ instead of a second one."
       operationId: create_2
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
@@ -3835,7 +3837,8 @@ paths:
             \ PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, PURCHASE_GRN_BATCH_INVALID,\
             \ PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, PURCHASE_GRN_MFG_IN_FUTURE,\
             \ PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID,\
-            \ PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID"
+            \ PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID,\
+            \ PURCHASE_GRN_TOO_MANY_ORDERS"
         "403":
           content:
             application/json:
@@ -3847,7 +3850,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GoodsReceiptDetail"
-          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND"
+          description: "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND, PURCHASE_ORDER_NOT_FOUND"
         "409":
           content:
             application/json:
@@ -3863,7 +3866,9 @@ paths:
           description: "PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE,\
             \ CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED,\
             \ PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS,\
-            \ PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH"
+            \ PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH,\
+            \ PURCHASE_GRN_ORDER_NOT_OPEN, PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH, PURCHASE_GRN_ORDER_BRANCH_MISMATCH,\
+            \ PURCHASE_GRN_ORDER_NOTHING_PENDING, PURCHASE_GRN_ORDER_NO_MATCH"
       summary: Record a goods received note (as a draft)
       tags:
       - Goods received notes
@@ -8201,6 +8206,83 @@ paths:
                 $ref: "#/components/schemas/OrderOptions"
           description: COMMON_PERMISSION_DENIED
       summary: What the new-order screen needs
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/pending-lines:
+    get:
+      description: "Issued orders only; received = what goods received notes (not\
+        \ cancelled) recorded against the line, damaged pieces and free goods not\
+        \ counted. Ordered by supplier, then oldest order. Filters (all optional):\
+        \ supplierId, branchId, q (medicine name or code, or order number, 2+ characters),\
+        \ orderId (repeatable). Needs purchase.order.view."
+      operationId: listPendingOrderLines
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: orderId
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderLinePage"
+          description: One page of pending lines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderLinePage"
+          description: "PURCHASE_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingOrderLinePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Lines still to come on issued orders (page envelope)
       tags:
       - Purchase orders
   /api/v1/purchase-orders/{id}:
@@ -15481,6 +15563,16 @@ components:
           type: string
           maxLength: 500
           minLength: 0
+        purchaseOrderIds:
+          type: array
+          description: Issued orders of this supplier and branch that these goods
+            are for; leave out for a note without an order. The limit is in the options
+            (maxOrders).
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 0
         supplierId:
           type: string
           format: uuid
@@ -15527,6 +15619,10 @@ components:
             $ref: "#/components/schemas/GoodsReceiptLine"
         notes:
           type: string
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoodsReceiptOrder"
         receivedQty:
           type: string
         status:
@@ -15648,6 +15744,9 @@ components:
         maxLines:
           type: integer
           format: int32
+        maxOrders:
+          type: integer
+          format: int32
         notesMaxLength:
           type: integer
           format: int32
@@ -15658,6 +15757,14 @@ components:
           type: array
           items:
             type: string
+    GoodsReceiptOrder:
+      type: object
+      properties:
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
     GoodsReceiptPage:
       type: object
       properties:
@@ -18242,6 +18349,67 @@ components:
           type: string
         registrationType:
           type: string
+    PendingOrderLine:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        expectedDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        orderId:
+          type: string
+          format: uuid
+        orderLineId:
+          type: string
+          format: uuid
+        orderNo:
+          type: string
+        orderedQty:
+          type: string
+        pendingQty:
+          type: string
+        rate:
+          type: string
+        receivedQty:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    PendingOrderLinePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PendingOrderLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     PermissionCatalogue:
       type: object
       properties:

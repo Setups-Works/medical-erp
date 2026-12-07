@@ -1427,7 +1427,7 @@ export interface paths {
         put?: never;
         /**
          * Record a goods received note (as a draft)
-         * @description Needs purchase.grn.manage. Takes the next number of the branch's Goods received note series for the financial year of today, in the same transaction. The receipt date is today. branchId may be left out when the person works at one branch only. Per line: batchNo (1 to 30 characters), expiryDate (after mfgDate when given), mrp (above 0), receivedQty (0 or more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something must have arrived (received + free + damaged above 0), damaged is at most received, and a line is short or excess, not both. Nothing is added to stock. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same note (200) instead of a second one.
+         * @description Needs purchase.grn.manage. Takes the next number of the branch's Goods received note series for the financial year of today, in the same transaction. The receipt date is today. branchId may be left out when the person works at one branch only. Per line: batchNo (1 to 30 characters), expiryDate (after mfgDate when given), mrp (above 0), receivedQty (0 or more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something must have arrived (received + free + damaged above 0), damaged is at most received, and a line is short or excess, not both. Nothing is added to stock. purchaseOrderIds links the note to the orders it fills: received less damaged counts against their pending lines, oldest order first. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same note (200) instead of a second one.
          */
         post: operations["create_2"];
         delete?: never;
@@ -3241,6 +3241,26 @@ export interface paths {
          * @description The branches the signed-in person may order for, the limits (maximum lines, notes and reason length) and the statuses. Needs purchase.order.manage.
          */
         get: operations["options_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/pending-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lines still to come on issued orders (page envelope)
+         * @description Issued orders only; received = what goods received notes (not cancelled) recorded against the line, damaged pieces and free goods not counted. Ordered by supplier, then oldest order. Filters (all optional): supplierId, branchId, q (medicine name or code, or order number, 2+ characters), orderId (repeatable). Needs purchase.order.view.
+         */
+        get: operations["listPendingOrderLines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5958,6 +5978,8 @@ export interface components {
             challanNo?: string;
             lines: components["schemas"]["GoodsReceiptLineRequest"][];
             notes?: string;
+            /** @description Issued orders of this supplier and branch that these goods are for; leave out for a note without an order. The limit is in the options (maxOrders). */
+            purchaseOrderIds?: string[];
             /** Format: uuid */
             supplierId: string;
         };
@@ -5983,6 +6005,7 @@ export interface components {
             id?: string;
             lines?: components["schemas"]["GoodsReceiptLine"][];
             notes?: string;
+            orders?: components["schemas"]["GoodsReceiptOrder"][];
             receivedQty?: string;
             status?: string;
             supplier?: components["schemas"]["GoodsReceiptSupplier"];
@@ -6049,10 +6072,17 @@ export interface components {
             /** Format: int32 */
             maxLines?: number;
             /** Format: int32 */
+            maxOrders?: number;
+            /** Format: int32 */
             notesMaxLength?: number;
             /** Format: int32 */
             reasonMaxLength?: number;
             statuses?: string[];
+        };
+        GoodsReceiptOrder: {
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
         };
         GoodsReceiptPage: {
             items?: components["schemas"]["GoodsReceiptSummary"][];
@@ -7235,6 +7265,42 @@ export interface components {
             licences?: components["schemas"]["PartyLicenceView"][];
             rateMode?: string;
             registrationType?: string;
+        };
+        PendingOrderLine: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            expectedDate?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            orderDate?: string;
+            /** Format: uuid */
+            orderId?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            orderNo?: string;
+            orderedQty?: string;
+            pendingQty?: string;
+            rate?: string;
+            receivedQty?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+        };
+        PendingOrderLinePage: {
+            items?: components["schemas"]["PendingOrderLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
         };
         PermissionCatalogue: {
             modules?: components["schemas"]["PermissionModule"][];
@@ -12940,7 +13006,7 @@ export interface operations {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
                 };
             };
-            /** @description Field errors, PURCHASE_GRN_LINES_REQUIRED, PURCHASE_GRN_TOO_MANY_LINES, PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, PURCHASE_GRN_BATCH_INVALID, PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, PURCHASE_GRN_MFG_IN_FUTURE, PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID, PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID */
+            /** @description Field errors, PURCHASE_GRN_LINES_REQUIRED, PURCHASE_GRN_TOO_MANY_LINES, PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, PURCHASE_GRN_BATCH_INVALID, PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, PURCHASE_GRN_MFG_IN_FUTURE, PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID, PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID, PURCHASE_GRN_TOO_MANY_ORDERS */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -12958,7 +13024,7 @@ export interface operations {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
                 };
             };
-            /** @description PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND */
+            /** @description PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND, PURCHASE_ORDER_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -12976,7 +13042,7 @@ export interface operations {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
                 };
             };
-            /** @description PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE, CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED, PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS, PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH */
+            /** @description PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE, CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED, PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS, PURCHASE_GRN_NO_BRANCH, PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH, PURCHASE_GRN_ORDER_NOT_OPEN, PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH, PURCHASE_GRN_ORDER_BRANCH_MISMATCH, PURCHASE_GRN_ORDER_NOTHING_PENDING, PURCHASE_GRN_ORDER_NO_MATCH */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -17776,6 +17842,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderOptions"];
+                };
+            };
+        };
+    };
+    listPendingOrderLines: {
+        parameters: {
+            query?: {
+                supplierId?: string;
+                branchId?: string;
+                q?: string;
+                orderId?: string[];
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of pending lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOrderLinePage"];
+                };
+            };
+            /** @description PURCHASE_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOrderLinePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingOrderLinePage"];
                 };
             };
         };
