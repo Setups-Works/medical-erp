@@ -273,13 +273,13 @@ function Lines({ order: o }: { order: PurchaseOrderDetail }) {
   );
 }
 
-/** No received quantity, status or linked document is shown: none of it exists until goods received notes and purchase invoices are built. */
+/** No received quantity, status or linked document is shown here yet (PUR-13). */
 function Receiving() {
   return (
     <Card className="flex flex-col gap-2" data-testid="po-receiving">
       <h2 className="text-[13.5px] font-medium text-ink">Receiving</h2>
       <p className="text-[13.5px] text-ink-3">
-        Received quantity for each line is not available yet. It needs goods received notes, which are not built. Until then this page can&rsquo;t say whether the order is pending, partly received or closed, and it shows no linked goods received notes or invoices.
+        Received quantity for each line is not available yet. What is still to come on issued orders is under Purchase orders, &ldquo;Pending lines and merge&rdquo;. This page can&rsquo;t yet say whether the order is pending, partly received or closed, and it shows no linked goods received notes or invoices.
       </p>
     </Card>
   );

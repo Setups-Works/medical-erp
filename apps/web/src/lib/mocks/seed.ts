@@ -193,7 +193,7 @@ for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(RO
 // practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.manage", "tenancy.practice.view"];
 // Supplier returns, the history (RET-03, V202612080900): OW BM IM.
-for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.purchase.view"];
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.purchase.view", "returns.purchase.manage"];
 // Supplier debit notes (RET-03, V202612081800): OW AC.
 for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.debitnote.view"];
 // Supplier claims (RET-04, V202612081000): OW BM IM AC see and manage them.
@@ -241,7 +241,7 @@ export const PERMISSION_MODULES = [
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
   { code: "inventory", label: "Inventory", permissions: [["inventory.adjustment.approve", "Approve or reject stock adjustments made by someone else"], ["inventory.adjustment.create", "Record a stock adjustment and cancel your own"], ["inventory.adjustment.view", "See stock adjustments"], ["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.lowstock.view", "See medicines at or below their reorder level"], ["inventory.reconciliation.run", "Run the stock ledger check now"], ["inventory.reconciliation.view", "See stock ledger drift and past reconciliation runs"], ["inventory.reorder.manage", "Set and remove reorder levels"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"], ["inventory.valuation.view", "See stock value as on a date"]] },
-  { code: "returns", label: "Returns", permissions: [["returns.claim.manage", "Raise supplier claims and record what the supplier answers"], ["returns.claim.view", "See claims raised on suppliers"], ["returns.debitnote.view", "See debit notes raised on suppliers"], ["returns.purchase.view", "See purchase returns to suppliers"]] },
+  { code: "returns", label: "Returns", permissions: [["returns.claim.manage", "Raise supplier claims and record what the supplier answers"], ["returns.purchase.manage", "Write and cancel draft purchase returns"], ["returns.claim.view", "See claims raised on suppliers"], ["returns.debitnote.view", "See debit notes raised on suppliers"], ["returns.purchase.view", "See purchase returns to suppliers"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
@@ -273,3 +273,5 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
   INVENTORY_MANAGER: "Purchases, GRN, batches, expiry, stock audit and transfers.",
   ACCOUNTANT: "Ledgers, receipts, payments, expenses, GST and financial reports.",
 };
+// Doctor master (PTY-05, PTY-32, V202612081200): OW BM PH see and change it.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.doctor.view", "compliance.doctor.manage"];

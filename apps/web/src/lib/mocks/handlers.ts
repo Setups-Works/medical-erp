@@ -3765,6 +3765,39 @@ const SAMPLE_RETURNS: MockReturn[] = [
   },
 ];
 const returnSummary = (r: MockReturn) => ({ id: r.id, branchId: r.branchId, branchName: r.branchName, docNo: r.docNo, docDate: r.docDate, supplierId: r.supplierId, supplierName: r.supplierName, invoiceDocNo: r.invoiceDocNo, reason: r.reason, reasonLabel: RETURN_REASONS.find(([c]) => c === r.reason)?.[1] ?? r.reason, status: r.status, lineCount: r.lines.length, grandTotal: r.grandTotal, version: r.version });
+const RETURN_STORE_KEY = "meno.mock-purchase-returns.v1";
+type SavedReturns = Record<string, { returns: MockReturn[]; keys: Record<string, string> }>;
+const savedReturns = (): SavedReturns => {
+  try {
+    return JSON.parse(sessionStorage.getItem(RETURN_STORE_KEY) ?? "{}") as SavedReturns;
+  } catch {
+    return {};
+  }
+};
+const returnsOf = (t: MockTenant) => [...(savedReturns()[t.id]?.returns ?? []), ...(returnFlag() === "sample" ? SAMPLE_RETURNS : [])];
+const returnDetail = (r: MockReturn) => {
+  const posted = r.status === "POSTED";
+  return {
+    ...returnSummary(r),
+    fyId: "00000000-0000-4000-8000-0000000000f1",
+    supplier: { id: r.supplierId, code: r.supplierCode, name: r.supplierName },
+    invoice: r.invoiceId ? { id: r.invoiceId, docNo: r.invoiceDocNo, supplierInvoiceNo: r.supplierInvoiceNo } : undefined,
+    notes: r.notes,
+    taxableTotal: posted ? "1046.2500" : r.grandTotal,
+    cgstTotal: posted ? "62.7750" : "0.0000",
+    sgstTotal: posted ? "62.7750" : "0.0000",
+    igstTotal: "0.0000",
+    cessTotal: "0.0000",
+    roundOff: "0.0000",
+    postedAt: posted ? "2026-12-03T10:00:00.000Z" : undefined,
+    cancelledAt: r.status === "CANCELLED" ? new Date().toISOString() : undefined,
+    cancelReason: r.cancelReason,
+    createdAt: "2026-11-12T09:00:00.000Z",
+    lines: r.lines,
+  };
+};
+const returnReply = (r: MockReturn, status = 200) => HttpResponse.json(returnDetail(r), { status, headers: { ETag: `"${r.version}"` } });
+const returnProblem = (status: number, code: string, detail: string, field?: string) => problem(status, code, detail, field ? { field } : undefined);
 // ---- supplier debit notes (RET-03). Nothing can raise one yet, so the list is empty unless an E2E / demo sets
 // sessionStorage "meno.mock.debitnotes" = "sample" (two notes) or "error".
 const debitNoteFlag = () => {
@@ -3820,15 +3853,15 @@ const debitNoteHandlers = [
 const purchaseReturnHandlers = [
   http.get(
     `${API}/purchase-returns/options`,
-    withAuth(({ user }) => {
+    withAuth(({ user, tenant }) => {
       if (returnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.purchase.view")) return denied();
-      return HttpResponse.json({ reasons: RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"] });
+      return HttpResponse.json({ reasons: RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", code: "HO", headOffice: true }], maxLines: 200, notesMaxLength: 500, cancelReasonMaxLength: 200 });
     }),
   ),
   http.get(
     `${API}/purchase-returns`,
-    withAuth(({ user, request }) => {
+    withAuth(({ user, tenant, request }) => {
       if (returnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.purchase.view")) return denied();
       const p = new URL(request.url).searchParams;
@@ -3841,7 +3874,7 @@ const purchaseReturnHandlers = [
       const from = p.get("from");
       const to = p.get("to");
       if (from && to && from > to) return invalid("RETURNS_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
-      const all = (returnFlag() === "sample" ? SAMPLE_RETURNS : [])
+      const all = returnsOf(tenant)
         .filter((r) => (!status || r.status === status) && (!reason || r.reason === reason) && (!p.get("supplierId") || r.supplierId === p.get("supplierId")) && (!p.get("branchId") || r.branchId === p.get("branchId")) && (!q || `${r.docNo} ${r.supplierName}`.toLowerCase().includes(q)) && (!from || r.docDate >= from) && (!to || r.docDate <= to))
         .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
         .map(returnSummary);
@@ -3850,33 +3883,58 @@ const purchaseReturnHandlers = [
   ),
   http.get(
     `${API}/purchase-returns/:id`,
-    withAuth(({ user, params }) => {
+    withAuth(({ user, tenant, params }) => {
       if (returnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.purchase.view")) return denied();
-      const r = (returnFlag() === "sample" ? SAMPLE_RETURNS : []).find((x) => x.id === params.id);
+      const r = returnsOf(tenant).find((x) => x.id === params.id);
+      return r ? returnReply(r) : problem(404, "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there.");
+    }),
+  ),
+  http.post(
+    `${API}/purchase-returns`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("returns.purchase.manage")) return denied();
+      const b = (await request.json()) as { supplierId?: string; reason?: string; notes?: string; lines?: { batchId?: string; qty?: string; rate?: string }[] };
+      const mine = savedReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const key = request.headers.get("Idempotency-Key");
+      const earlier = key ? mine.returns.find((r) => r.id === mine.keys[key]) : undefined;
+      if (earlier) return returnReply(earlier);
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return returnProblem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (!supplier.active) return returnProblem(422, "RETURNS_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't return goods to them.`);
+      if (!RETURN_REASONS.some(([c]) => c === b.reason)) return returnProblem(400, "RETURNS_REASON_INVALID", "Choose a reason from the list.", "reason");
+      if (!b.lines?.length) return returnProblem(400, "RETURNS_LINES_REQUIRED", "Add at least one batch to the return.", "lines");
+      const batches = stockItems().flatMap((i) => i.batches.map((x) => ({ i, x })));
+      const lines = [];
+      let total = d(0);
+      for (const [n, l] of b.lines.entries()) {
+        const found = batches.find((y) => y.x.id === l.batchId);
+        if (!found) return returnProblem(404, "RETURNS_BATCH_NOT_FOUND", "This batch doesn't exist.", `lines[${n}].batchId`);
+        if (d(l.qty || "0").gt(found.x.qty.toFixed(4))) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${found.x.qty} in stock.`, `lines[${n}].qty`);
+        const amount = d(l.qty || "0").times(l.rate || "0");
+        total = total.plus(amount);
+        lines.push({ lineNo: n + 1, itemId: found.i.id, itemCode: found.i.code, itemName: found.i.name, batchId: found.x.id, batchNo: found.x.batchNo, expiryDate: stockDay(found.x.expiryInDays), qty: fixed(d(l.qty || "0"), 3), rate: fixed(d(l.rate || "0"), 4), taxable: fixed(amount, 4), gstRate: "0.0000", cgst: "0.0000", sgst: "0.0000", igst: "0.0000", lineTotal: fixed(amount, 4) });
+      }
+      const saved: MockReturn = {
+        id: newId(), branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", docNo: `PR/26-27/${String(mine.returns.length + 1).padStart(6, "0")}`, docDate: today(),
+        supplierId: supplier.id, supplierName: supplier.name, supplierCode: supplier.code ?? "", reason: b.reason ?? "", notes: b.notes, status: "DRAFT", grandTotal: fixed(total, 4), version: 0, lines,
+      };
+      sessionStorage.setItem(RETURN_STORE_KEY, JSON.stringify({ ...savedReturns(), [tenant.id]: { returns: [...mine.returns, saved], keys: key ? { ...mine.keys, [key]: saved.id } : mine.keys } }));
+      return returnReply(saved, 201);
+    }),
+  ),
+  http.post(
+    `${API}/purchase-returns/:id/cancel`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("returns.purchase.manage")) return denied();
+      const mine = savedReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const r = mine.returns.find((x) => x.id === params.id);
       if (!r) return problem(404, "RETURNS_PURCHASE_RETURN_NOT_FOUND", "This return isn't there.");
-      const posted = r.status === "POSTED";
-      return HttpResponse.json(
-        {
-          ...returnSummary(r),
-          fyId: "00000000-0000-4000-8000-0000000000f1",
-          supplier: { id: r.supplierId, code: r.supplierCode, name: r.supplierName },
-          invoice: r.invoiceId ? { id: r.invoiceId, docNo: r.invoiceDocNo, supplierInvoiceNo: r.supplierInvoiceNo } : undefined,
-          notes: r.notes,
-          taxableTotal: posted ? "1046.2500" : "0.0000",
-          cgstTotal: posted ? "62.7750" : "0.0000",
-          sgstTotal: posted ? "62.7750" : "0.0000",
-          igstTotal: "0.0000",
-          cessTotal: "0.0000",
-          roundOff: "0.0000",
-          postedAt: posted ? "2026-12-03T10:00:00.000Z" : undefined,
-          cancelledAt: r.status === "CANCELLED" ? "2026-11-13T10:00:00.000Z" : undefined,
-          cancelReason: r.cancelReason,
-          createdAt: "2026-11-12T09:00:00.000Z",
-          lines: r.lines,
-        },
-        { headers: { ETag: `"${r.version}"` } },
-      );
+      if (r.status !== "DRAFT") return returnProblem(409, "RETURNS_NOT_CANCELLABLE", "Only a draft return can be cancelled.");
+      const { reason } = (await request.json()) as { reason?: string };
+      const next: MockReturn = { ...r, status: "CANCELLED", cancelReason: reason, version: r.version + 1 };
+      sessionStorage.setItem(RETURN_STORE_KEY, JSON.stringify({ ...savedReturns(), [tenant.id]: { ...mine, returns: mine.returns.map((x) => (x.id === r.id ? next : x)) } }));
+      return returnReply(next);
     }),
   ),
 ];
@@ -3985,6 +4043,21 @@ const purchaseOrderHandlers = [
         .orders.filter((o) => (!status || o.status === status) && (!p.get("supplierId") || o.supplierId === p.get("supplierId")) && (!p.get("branchId") || o.branchId === p.get("branchId")) && (!q || `${o.docNo} ${o.supplierName}`.toLowerCase().includes(q)) && (!from || o.docDate >= from) && (!to || o.docDate <= to))
         .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo))
         .map(orderSummary);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/purchase-orders/pending-lines`,
+    withAuth(({ user, tenant, request }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PURCHASE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const ids = p.getAll("orderId").flatMap((v) => v.split(",")).filter(Boolean);
+      const all = pendingOrderLines(tenant, orderStore(tenant).orders).filter(
+        (l) => (!p.get("supplierId") || l.supplierId === p.get("supplierId")) && (!p.get("branchId") || l.branchId === p.get("branchId")) && (ids.length === 0 || ids.includes(l.orderId)) && (!q || `${l.orderNo} ${l.itemName} ${l.itemCode ?? ""}`.toLowerCase().includes(q)),
+      );
       return HttpResponse.json(pageOf(all, p));
     }),
   ),
@@ -5091,11 +5164,12 @@ const bulkHandlers = [
 // "noseries" (create answers 409, no Goods received note series), "branches" (the person works at two branches),
 // "conflict" (the next cancel answers 409, stale). Quantities are added as whole thousandths (BigInt), never as JS numbers.
 type MockGrnLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo: string; mfgDate?: string; expiryDate: string; expired: boolean; mrp: string; receivedQty: string; freeQty: string; shortQty: string; excessQty: string; damagedQty: string; notes?: string };
-type MockGrn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; challanNo?: string; challanDate?: string; notes?: string; status: "DRAFT" | "CANCELLED"; lines: MockGrnLine[]; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string };
+type MockGrn = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; supplierId: string; supplierName: string; supplierCode?: string; challanNo?: string; challanDate?: string; notes?: string; status: "DRAFT" | "CANCELLED"; lines: MockGrnLine[]; cancelledAt?: string; cancelReason?: string; version: number; createdAt: string; orders?: { id: string; docNo: string }[]; allocations?: { orderLineId: string; qty: string }[] };
 type GrnStore = { notes: MockGrn[]; counter: number; keys: Record<string, string> };
 const GRN_KEY = "meno.mock-goods-receipts.v1";
 const GRN_MAX_LINES = 200;
 const GRN_NOTES_MAX = 500;
+const GRN_MAX_ORDERS = 20;
 const GRN_LINE_NOTES_MAX = 200;
 const GRN_CHALLAN_MAX = 40;
 const GRN_BATCH_MAX = 30;
@@ -5147,10 +5221,29 @@ const grnDetail = (n: MockGrn) => ({
   challanDate: n.challanDate,
   notes: n.notes,
   lines: n.lines,
+  orders: n.orders ?? [],
   cancelledAt: n.cancelledAt,
   cancelReason: n.cancelReason,
   createdAt: n.createdAt,
 });
+// Pending = ordered less what live (not cancelled) notes counted against the order line.
+const orderLineKey = (o: MockOrder, lineNo: number) => `${o.id}:${lineNo}`;
+const pendingOrderLines = (t: MockTenant, orders: MockOrder[]) => {
+  const shares = grnStore(t).notes.filter((n) => n.status !== "CANCELLED").flatMap((n) => n.allocations ?? []);
+  return orders
+    .filter((o) => o.status === "ISSUED")
+    .sort((a, b) => a.docDate.localeCompare(b.docDate) || a.docNo.localeCompare(b.docNo))
+    .flatMap((o) =>
+      o.lines.flatMap((l) => {
+        const orderLineId = orderLineKey(o, l.lineNo);
+        const got = shares.filter((x) => x.orderLineId === orderLineId).reduce((sum, x) => sum + grnMilli(x.qty), 0n);
+        const pending = grnMilli(l.qty) - got;
+        if (pending <= 0n) return [];
+        return [{ orderLineId, orderId: o.id, orderNo: o.docNo, orderDate: o.docDate, expectedDate: o.expectedDate, supplierId: o.supplierId, supplierName: o.supplierName, branchId: o.branchId, branchName: o.branchName, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, orderedQty: l.qty, receivedQty: grnQty(got), pendingQty: grnQty(pending), rate: l.rate }];
+      }),
+    );
+};
+const orderProblem = (status: number, code: string, detail: string) => problem(status, code, detail, { field: "purchaseOrderIds" });
 const grnReply = (n: MockGrn, status = 200) => HttpResponse.json(grnDetail(n), { status, headers: { ETag: `"${n.version}"` } });
 const grnVersion = (request: Request) => {
   const h = request.headers.get("If-Match");
@@ -5163,7 +5256,7 @@ const goodsReceiptHandlers = [
     withAuth(({ user, tenant }) => {
       if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
-      return HttpResponse.json({ branches: grnBranches(tenant), maxLines: GRN_MAX_LINES, notesMaxLength: GRN_NOTES_MAX, lineNotesMaxLength: GRN_LINE_NOTES_MAX, challanNoMaxLength: GRN_CHALLAN_MAX, batchNoMaxLength: GRN_BATCH_MAX, reasonMaxLength: GRN_REASON_MAX, statuses: ["DRAFT", "CANCELLED"] });
+      return HttpResponse.json({ branches: grnBranches(tenant), maxLines: GRN_MAX_LINES, maxOrders: GRN_MAX_ORDERS, notesMaxLength: GRN_NOTES_MAX, lineNotesMaxLength: GRN_LINE_NOTES_MAX, challanNoMaxLength: GRN_CHALLAN_MAX, batchNoMaxLength: GRN_BATCH_MAX, reasonMaxLength: GRN_REASON_MAX, statuses: ["DRAFT", "CANCELLED"] });
     }),
   ),
   http.get(
@@ -5201,7 +5294,7 @@ const goodsReceiptHandlers = [
       if (grnFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("purchase.grn.manage")) return denied();
       const store = grnStore(tenant);
-      const b = (await request.json()) as { supplierId?: string; branchId?: string; challanNo?: string; challanDate?: string; notes?: string; lines?: GrnLineBody[] };
+      const b = (await request.json()) as { supplierId?: string; branchId?: string; challanNo?: string; challanDate?: string; notes?: string; lines?: GrnLineBody[]; purchaseOrderIds?: string[] };
       const key = request.headers.get("Idempotency-Key");
       const earlier = key ? store.notes.find((n) => n.id === store.keys[key]) : undefined;
       if (earlier) {
@@ -5271,6 +5364,36 @@ const goodsReceiptHandlers = [
           notes: (l.notes ?? "").trim() || undefined,
         });
       }
+      // PUR-19: check the chosen orders and share the usable quantity (received less damaged), oldest order first.
+      const orderIds = [...new Set((b.purchaseOrderIds ?? []).filter(Boolean))];
+      if (orderIds.length > GRN_MAX_ORDERS) return orderProblem(400, "PURCHASE_GRN_TOO_MANY_ORDERS", `Receive at most ${GRN_MAX_ORDERS} purchase orders in one note.`);
+      const known = orderStore(tenant).orders;
+      const chosen = known.filter((o) => orderIds.includes(o.id));
+      const allocations: { orderLineId: string; qty: string }[] = [];
+      if (orderIds.length) {
+        if (chosen.length !== orderIds.length) return orderProblem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+        for (const o of chosen) {
+          if (o.status !== "ISSUED") return orderProblem(422, "PURCHASE_GRN_ORDER_NOT_OPEN", `${o.docNo} is not an issued order, so goods can't be received against it.`);
+          if (o.supplierId !== supplier.id) return orderProblem(422, "PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH", `${o.docNo} is for a different supplier. One note takes the orders of one supplier.`);
+          if (o.branchId !== branch.id) return orderProblem(422, "PURCHASE_GRN_ORDER_BRANCH_MISMATCH", `${o.docNo} was ordered for a different branch.`);
+        }
+        const open = pendingOrderLines(tenant, chosen);
+        const done = chosen.find((o) => !open.some((l) => l.orderId === o.id));
+        if (done) return orderProblem(422, "PURCHASE_GRN_ORDER_NOTHING_PENDING", `Everything on ${done.docNo} has already been received.`);
+        const left = new Map(open.map((l) => [l.orderLineId, grnMilli(l.pendingQty)]));
+        for (const line of built) {
+          let usable = grnMilli(line.receivedQty) - grnMilli(line.damagedQty);
+          for (const l of open.filter((x) => x.itemId === line.itemId)) {
+            const room = left.get(l.orderLineId) ?? 0n;
+            const take = room < usable ? room : usable;
+            if (take <= 0n) continue;
+            allocations.push({ orderLineId: l.orderLineId, qty: grnQty(take) });
+            left.set(l.orderLineId, room - take);
+            usable -= take;
+          }
+        }
+        if (!allocations.length) return orderProblem(422, "PURCHASE_GRN_ORDER_NO_MATCH", "None of the medicines received is pending on the chosen orders.");
+      }
       if (grnFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Goods received note series for this branch and financial year.");
       const counter = store.counter + 1;
       const note: MockGrn = {
@@ -5287,6 +5410,8 @@ const goodsReceiptHandlers = [
         notes: (b.notes ?? "").trim() || undefined,
         status: "DRAFT",
         lines: built,
+        orders: chosen.map((o) => ({ id: o.id, docNo: o.docNo })),
+        allocations,
         version: 0,
         createdAt: new Date().toISOString(),
       };
@@ -5859,6 +5984,55 @@ const validationHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- doctor master (compliance DoctorController, PTY-05/32)
+type MockDoctor = { id: string; tenantId: string; name: string } & Partial<Record<"qualification" | "regNo" | "councilState" | "specialisation" | "clinic" | "phone" | "line1" | "line2" | "pincode" | "stateCode" | "district" | "city", string | undefined>>;
+const mockDoctors: (MockDoctor & { active: boolean; version: number; updatedAt: string })[] = [];
+const DOCTOR_FIELDS = ["name", "qualification", "regNo", "councilState", "specialisation", "clinic", "phone", "line1", "line2", "pincode", "stateCode", "district", "city"] as const;
+const doctorStateName = (code?: string) => STATES.find((s) => s.code === code)?.name;
+const doctorView = (d: (typeof mockDoctors)[number]) => {
+  const { tenantId: _tenantId, ...rest } = d;
+  return { ...rest, councilStateName: doctorStateName(d.councilState), stateName: doctorStateName(d.stateCode) };
+};
+const regKey = (v?: string) => (v ?? "").replace(/\s/g, "").toLowerCase();
+async function saveDoctor(request: Request, tenantId: string, id?: string) {
+  const existing = id ? mockDoctors.find((d) => d.id === id && d.tenantId === tenantId) : undefined;
+  if (id && !existing) return problem(404, "COMPLIANCE_DOCTOR_NOT_FOUND", "This doctor doesn't exist.");
+  if (existing && ifMatchOf(request) !== existing.version) return conflict();
+  const b = await body(request);
+  const values = Object.fromEntries(DOCTOR_FIELDS.map((f) => [f, str(b[f])])) as Record<(typeof DOCTOR_FIELDS)[number], string | undefined>;
+  if (!values.name) return invalid("COMMON_VALIDATION_FAILED", "Enter the doctor's name.");
+  if (values.regNo && mockDoctors.some((d) => d.tenantId === tenantId && d.id !== id && d.councilState === values.councilState && regKey(d.regNo) === regKey(values.regNo)))
+    return problem(409, "COMPLIANCE_DOCTOR_REGISTRATION_TAKEN", "A doctor with this registration number is already saved for this state council.", { field: "regNo" });
+  const next = { ...values, name: values.name, id: existing?.id ?? newId(), tenantId, active: existing ? b.active !== false : true, version: existing ? existing.version + 1 : 0, updatedAt: new Date().toISOString() };
+  if (existing) mockDoctors[mockDoctors.indexOf(existing)] = next;
+  else mockDoctors.push(next);
+  return HttpResponse.json(doctorView(next), { status: existing ? 200 : 201, headers: { ETag: `"${next.version}"` } });
+}
+const doctorHandlers = [
+  http.get(
+    `${API}/doctors/options`,
+    withAuth(({ user }) => (permissionsOf(user).includes("compliance.doctor.view") ? HttpResponse.json({ states: STATES.map(({ code, name }) => ({ code, name })) }) : denied())),
+  ),
+  http.get(
+    `${API}/doctors`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("compliance.doctor.view")) return denied();
+      const query = new URL(request.url).searchParams;
+      const q = (query.get("q") ?? "").toLowerCase();
+      const active = query.get("active");
+      const page = Number(query.get("page") ?? 0);
+      const size = Number(query.get("size") ?? 25);
+      const rows = mockDoctors
+        .filter((d) => d.tenantId === user.tenantId && (active === null || String(d.active) === active))
+        .filter((d) => !q || [d.name, d.regNo, d.clinic, d.phone].some((v) => v?.toLowerCase().includes(q)))
+        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      return HttpResponse.json({ items: rows.slice(page * size, (page + 1) * size).map(doctorView), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size) });
+    }),
+  ),
+  http.post(`${API}/doctors`, withAuth(({ user, request }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId) : denied()))),
+  http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   ...platformReleaseHandlers,
@@ -6345,6 +6519,7 @@ export const builtHandlers = [
   ...scheduleHandlers,
   ...goodsReceiptHandlers,
   ...supplierClaimHandlers,
+  ...doctorHandlers,
   ...schemeHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

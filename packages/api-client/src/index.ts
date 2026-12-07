@@ -342,3 +342,15 @@ export type SupplierClaimDetail = S["SupplierClaimDetail"];
 export type SupplierClaimLine = S["SupplierClaimLine"];
 export type SupplierClaimOptions = S["SupplierClaimOptions"];
 export type SupplierClaimRequest = S["SupplierClaimCreateRequest"];
+
+// doctor master (PTY-05, PTY-32)
+export type Doctor = S["Doctor"];
+export type DoctorPage = S["DoctorPage"];
+export type DoctorOptions = S["DoctorOptions"];
+export type DoctorRequest = S["DoctorRequest"];
+
+// merge purchase orders (PUR-19)
+export type PendingOrderLine = S["PendingOrderLine"];
+export type PendingOrderLinePage = S["PendingOrderLinePage"];
+
+export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
