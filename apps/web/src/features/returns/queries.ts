@@ -1,6 +1,7 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PurchaseReturnRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -28,3 +29,22 @@ export const useReturn = (id: string | null) =>
 /** The reasons and statuses for the filters. */
 export const useReturnOptions = (enabled = true) =>
   useQuery({ queryKey: keys.purchase.returnOptions, queryFn: () => api.get("/api/v1/purchase-returns/options"), staleTime: 5 * 60_000, enabled });
+
+/** Saves a draft. `idempotencyKey` is made once per form, so a retry returns the same return, not a second one. */
+export function useCreateReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: PurchaseReturnRequest; idempotencyKey: string }) => api.post("/api/v1/purchase-returns", { body, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["purchase", "returns"] }),
+  });
+}
+
+/** Cancels a draft under the version the person saw (If-Match). */
+export function useCancelReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, reason }: { id: string; version: number; reason: string }) => api.post("/api/v1/purchase-returns/{id}/cancel", { params: { id }, ifMatch: version, body: { reason } }),
+    // Settled, not success: a stale-version answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["purchase", "returns"] }),
+  });
+}

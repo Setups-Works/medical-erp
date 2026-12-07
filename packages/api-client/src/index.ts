@@ -339,3 +339,4 @@ export type SupplierClaimDetail = S["SupplierClaimDetail"];
 export type SupplierClaimLine = S["SupplierClaimLine"];
 export type SupplierClaimOptions = S["SupplierClaimOptions"];
 export type SupplierClaimRequest = S["SupplierClaimCreateRequest"];
+export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];

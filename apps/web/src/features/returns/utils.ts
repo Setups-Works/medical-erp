@@ -21,3 +21,5 @@ export function returnStatus(status: string | undefined): { label: string; tint:
 
 /** The friendly sentence for a failed call (the API's Problem Details message when it sent one). */
 export const returnErrorMessage = (error: unknown, fallback: string) => problemMessage(error, fallback);
+
+export const NEW_RETURN_HREF = "/purchase/returns/new/";
