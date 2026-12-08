@@ -2263,7 +2263,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_7
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -3915,7 +3915,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_6
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -8057,7 +8057,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_5
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -8439,7 +8439,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_4
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -8782,7 +8782,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_3
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -9581,7 +9581,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_2
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -9720,7 +9720,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
