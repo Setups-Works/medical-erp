@@ -2433,6 +2433,16 @@ const stockMode = () => {
     return null;
   }
 };
+/** Block / recall / release done in this session (INV-20). */
+const BATCH_STORE_KEY = "meno.mock-batch-status.v1";
+type BatchOverride = { status: string; blockReason?: string; version: number };
+const batchOverrides = (): Record<string, BatchOverride> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(BATCH_STORE_KEY) ?? "{}") as Record<string, BatchOverride>;
+  } catch {
+    return {};
+  }
+};
 const stockItems = (): MockStockItem[] => {
   const mode = stockMode();
   if (mode === "empty") return [];
@@ -2440,7 +2450,8 @@ const stockItems = (): MockStockItem[] => {
     const extra = Array.from({ length: 60 }, (_, i) => ({ id: stockId(1000 + i), code: `MED-${String(100 + i)}`, name: `Sample Medicine ${String(i + 1).padStart(2, "0")}`, batches: [{ id: stockId(5000 + i), batchNo: `SMP-${i + 1}`, expiryInDays: 365, qty: 10 + i, landedCost: 2, mrp: 3 }] }));
     return extra;
   }
-  return MOCK_STOCK_ITEMS;
+  const changed = batchOverrides();
+  return MOCK_STOCK_ITEMS.map((i) => ({ ...i, batches: i.batches.map((b) => (changed[b.id] ? { ...b, ...changed[b.id] } : b)) }));
 };
 const stockDay = (days: number) => {
   const d = new Date();
@@ -2545,6 +2556,85 @@ const stockHandlers = [
       if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
       const p = new URL(request.url).searchParams;
       return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, ...pageOf(stockMovements(item), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])) });
+    }),
+  ),
+];
+// ---- one batch (INV-01, INV-02, INV-20). Registered after the other stock routes so ":id" never takes "/pick".
+// E2E only: sessionStorage "meno.mock.batch" = "twin" adds the same batch in the second shop to the detail.
+const findBatch = (id: string) => stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find((x) => x.b.id === id);
+const batchMissing = () => problem(404, "INVENTORY_BATCH_NOT_FOUND", "This batch doesn't exist.");
+const batchDetail = (i: MockStockItem, b: MockBatch) => {
+  const o = batchOverrides()[b.id];
+  const version = o?.version ?? 0;
+  const twin = sessionStorage.getItem("meno.mock.batch") === "twin";
+  const body = {
+    ...batchView(b), itemId: i.id, itemCode: i.code, itemName: i.name, version,
+    blockReason: o?.blockReason ?? (b.status === "BLOCKED" && !o ? "Seal damaged in transit" : undefined),
+    elsewhere: twin ? [{ id: b.id, branchName: "Second shop", mrp: money(b.mrp), qty: "4.0000", status: b.status ?? "ACTIVE" }] : [],
+  };
+  return HttpResponse.json(body, { headers: { ETag: `"${version}"` } });
+};
+const batchDetailHandlers = [
+  http.get(
+    `${API}/stock/batches/recalls`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      const status = p.get("status");
+      const branchId = p.get("branchId");
+      const overrides = batchOverrides();
+      const all = stockItems()
+        .flatMap((i) => i.batches.map((b) => ({ i, b })))
+        .filter(({ i, b }) => (b.status ?? "ACTIVE") !== "ACTIVE" && (!status || b.status === status) && (!branchId || branchOf(b).id === branchId) && (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q)))
+        .sort((x, y) => Number(y.b.status === "RECALLED") - Number(x.b.status === "RECALLED") || x.i.name.localeCompare(y.i.name))
+        .map(({ i, b }) => ({
+          id: b.id, itemCode: i.code, itemName: i.name, branchName: branchOf(b).name, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), expiryState: expiryStateOf(b.expiryInDays),
+          mrp: money(b.mrp), qty: b.qty.toFixed(4), status: b.status, reason: overrides[b.id]?.blockReason ?? "Seal damaged in transit",
+        }));
+      const body = pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]]));
+      return HttpResponse.json({ ...body, totalQty: all.reduce((n, l) => n + Number(l.qty), 0).toFixed(4) });
+    }),
+  ),
+  http.get(
+    `${API}/stock/batches/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const found = findBatch(String(params.id));
+      return found ? batchDetail(found.i, found.b) : batchMissing();
+    }),
+  ),
+  http.get(
+    `${API}/stock/batches/:id/movements`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      const found = findBatch(String(params.id));
+      if (!found) return batchMissing();
+      const rows = stockMovements(found.i)
+        .filter((m) => m.batchId === found.b.id)
+        .map((m) => ({ id: m.id, occurredAt: m.occurredAt, movementType: m.movementType, qtyChange: m.qtyChange, sourceType: m.sourceType }));
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.post(
+    `${API}/stock/batches/:id/status`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.batch.block")) return denied();
+      const id = String(params.id);
+      const found = findBatch(id);
+      if (!found) return batchMissing();
+      const { status, reason } = (await request.json()) as { status: string; reason: string };
+      const version = batchOverrides()[id]?.version ?? 0;
+      if (request.headers.get("If-Match") !== `"${version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this batch. Check it and try again.");
+      const from = found.b.status ?? "ACTIVE";
+      const allowed: Record<string, string[]> = { ACTIVE: ["BLOCKED", "RECALLED"], BLOCKED: ["RECALLED", "ACTIVE"], RECALLED: ["ACTIVE"] };
+      if (!allowed[from]?.includes(status)) return problem(409, "INVENTORY_BATCH_STATUS_NOT_ALLOWED", "This batch can't be changed that way.");
+      sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
+      const next = findBatch(id);
+      return next ? batchDetail(next.i, next.b) : batchMissing();
     }),
   ),
 ];
@@ -6732,6 +6822,7 @@ export const builtHandlers = [
   ...supplierClaimHandlers,
   ...doctorHandlers,
   ...schemeHandlers,
+  ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))
