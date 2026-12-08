@@ -39,6 +39,24 @@ export function restockLabel(state: string | undefined): string {
   }
 }
 
+/** The details page of one return: served at /sales/returns/detail?id= because the static export can't pre-render ids (ADR-0003). */
+export const SALES_RETURNS_HREF = "/sales/returns/";
+export const salesReturnHref = (id: string): string => `/sales/returns/detail/?id=${encodeURIComponent(id)}`;
+
+/** The short mark on a line of the details page. Only a line marked saleable goes back on the shelf, and only when the return is posted. */
+export function restockMark(state: string | undefined): string {
+  switch (state) {
+    case "SALEABLE":
+      return "Goes back to stock";
+    case "NOT_SALEABLE":
+      return "Not saleable, stays out";
+    case "PENDING":
+      return "Decide at posting";
+    default:
+      return restockLabel(state);
+  }
+}
+
 /** The label of an action the API lists as not available. */
 export function actionLabel(key: string | undefined): string {
   switch (key) {
