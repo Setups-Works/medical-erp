@@ -232,7 +232,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
         </Card>
 
         <Card className="flex flex-col gap-4">
-          <h2 className="text-[13.5px] font-medium text-ink">{mode?.expiredOnly ? "Expired batches going back" : "Batches going back"}</h2>
+          <h2 className="text-[13.5px] font-medium text-ink">{mode?.expiredOnly ? "Expired batches going back" : mode ? "Damaged batches going back" : "Batches going back"}</h2>
           {mode?.expiredOnly && (
             <p className="text-[12.5px] text-ink-3" data-testid="prn-expiry-note">
               Only expired batches that still have stock are listed. See all expiring stock in the{" "}
@@ -240,6 +240,15 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
                 Expiry report
               </Link>
               . Tracking the supplier&rsquo;s credit note is on{" "}
+              <Link href={SUPPLIER_CLAIMS_HREF} className={linkClass}>
+                Supplier claims
+              </Link>
+              .
+            </p>
+          )}
+          {mode && !mode.expiredOnly && (
+            <p className="text-[12.5px] text-ink-3" data-testid="prn-damage-note">
+              Any batch of the branch with stock can be listed. A separate damaged-stock bucket is not built yet, so damaged stock is still counted in the batch&rsquo;s balance. Tracking the supplier&rsquo;s credit note is on{" "}
               <Link href={SUPPLIER_CLAIMS_HREF} className={linkClass}>
                 Supplier claims
               </Link>

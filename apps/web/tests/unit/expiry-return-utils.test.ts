@@ -37,3 +37,11 @@ describe("modeReason", () => {
     expect(modeReason(reasons, null)).toBeUndefined();
   });
 });
+
+describe("damage mode", () => {
+  it("locks to breakage and is not limited to expired batches", () => {
+    expect(returnModeOf("damage")).toBe(RETURN_MODES.damage);
+    expect(returnModeOf("damage")?.reasonCode).toBe("BREAKAGE");
+    expect(returnModeOf("damage")?.expiredOnly).toBe(false);
+  });
+});
