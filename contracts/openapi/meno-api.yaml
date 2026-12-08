@@ -71,6 +71,11 @@ tags:
   name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
+- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
+    \ the history exists so far: creating a return against an invoice, posting it\
+    \ (stock back only if saleable, credit note, GST) and exchange are not built.\
+    \ Money and quantities are decimal text with 4 decimals."
+  name: Sales returns
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -1452,7 +1457,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_7
+      operationId: options_8
       responses:
         "200":
           content:
@@ -2258,7 +2263,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_7
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -3888,7 +3893,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_6
+      operationId: options_7
       responses:
         "200":
           content:
@@ -3910,7 +3915,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_6
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -7089,7 +7094,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_5
+      operationId: options_6
       responses:
         "200":
           content:
@@ -7240,7 +7245,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_4
+      operationId: options_5
       responses:
         "200":
           content:
@@ -7954,7 +7959,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: status
@@ -8032,7 +8037,7 @@ paths:
   /api/v1/purchase-debit-notes/options:
     get:
       description: "The statuses, for the filter. Needs returns.debitnote.view."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -8052,7 +8057,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_5
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -8090,7 +8095,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: status
@@ -8336,7 +8341,7 @@ paths:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
         \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -8434,7 +8439,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_4
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -8757,7 +8762,7 @@ paths:
   /api/v1/purchase-returns/options:
     get:
       description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
-      operationId: options_1
+      operationId: options_2
       responses:
         "200":
           content:
@@ -8777,7 +8782,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_3
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -9446,6 +9451,166 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/sales-returns:
+    get:
+      description: "Returns of every branch of the tenant, newest return date first,\
+        \ drafts included. Filters (all optional): q (return number, customer name\
+        \ or invoice number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any\
+        \ case), partyId (a customer), branchId, reason (a code from /options), from\
+        \ / to (return date, yyyy-MM-dd, inclusive; from not after to). net is the\
+        \ return total after round-off. summary covers the whole filtered set: returnCount,\
+        \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
+        \ done on the page (NEW_RETURN, EXCHANGE); none is built yet so each says\
+        \ available false with a reason. Needs returns.sales.view."
+      operationId: list_7
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: partyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reason
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnPage"
+          description: One page of returns
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnPage"
+          description: "RETURNS_SALES_SEARCH_TOO_SHORT, RETURNS_SALES_STATUS_INVALID,\
+            \ RETURNS_SALES_REASON_INVALID, RETURNS_SALES_DATE_RANGE_INVALID, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnPage"
+          description: "RETURNS_SALES_BRANCH_NOT_FOUND, RETURNS_SALES_CUSTOMER_NOT_FOUND"
+      summary: Sales returns (page envelope)
+      tags:
+      - Sales returns
+  /api/v1/sales-returns/options:
+    get:
+      description: The return reasons and the statuses. Needs returns.sales.view.
+      operationId: options_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the filters need
+      tags:
+      - Sales returns
+  /api/v1/sales-returns/{id}:
+    get:
+      description: ETag = the version. invoice is null when the return names no invoice.
+        Needs returns.sales.view.
+      operationId: get_4
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: The return
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)
+      summary: One sales return with its lines
+      tags:
+      - Sales returns
   /api/v1/sales/invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -9555,7 +9720,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -21506,6 +21671,226 @@ components:
           format: int64
         netTotal:
           type: string
+    SalesReturnAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+          enum:
+          - NEW_RETURN
+          - EXCHANGE
+        reason:
+          type: string
+    SalesReturnDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        customerName:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/SalesReturnInvoiceLink"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnLine"
+        net:
+          type: string
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        postedAt:
+          type: string
+          format: date-time
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        returnDate:
+          type: string
+          format: date
+        returnNo:
+          type: string
+        roundOff:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SalesReturnInvoiceLink:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+    SalesReturnLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        restockState:
+          type: string
+        salesLineId:
+          type: string
+          format: uuid
+        sgst:
+          type: string
+        taxable:
+          type: string
+    SalesReturnOptions:
+      type: object
+      properties:
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnReasonOption"
+        statuses:
+          type: array
+          items:
+            type: string
+    SalesReturnPage:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnAction"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/SalesReturnTotals"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesReturnReasonOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SalesReturnSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        net:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        postedAt:
+          type: string
+          format: date-time
+        reasonCode:
+          type: string
+        reasonLabel:
+          type: string
+        returnDate:
+          type: string
+          format: date
+        returnNo:
+          type: string
+        salesInvoiceId:
+          type: string
+          format: uuid
+        salesInvoiceNo:
+          type: string
+        status:
+          type: string
+    SalesReturnTotals:
+      type: object
+      properties:
+        draftCount:
+          type: integer
+          format: int64
+        netTotal:
+          type: string
+        returnCount:
+          type: integer
+          format: int64
     Salt:
       type: object
       properties:

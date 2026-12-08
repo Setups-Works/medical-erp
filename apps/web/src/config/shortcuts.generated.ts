@@ -16,7 +16,7 @@ export const SHORTCUTS: readonly ShortcutSpec[] = [
   {"id":"nav.goto.p","group":"goto","keys":"G P","action":"POS billing","route":"/sales/pos","live":false},
   {"id":"nav.goto.i","group":"goto","keys":"G I","action":"Sales invoices","route":"/sales/invoices","live":true},
   {"id":"nav.goto.o","group":"goto","keys":"G O","action":"Sales orders (wholesale)","route":"/sales/orders","live":false},
-  {"id":"nav.goto.e","group":"goto","keys":"G E","action":"Sales returns","route":"/sales/returns","live":false},
+  {"id":"nav.goto.e","group":"goto","keys":"G E","action":"Sales returns","route":"/sales/returns","live":true},
   {"id":"nav.goto.q","group":"goto","keys":"G Q","action":"Purchase orders","route":"/purchase/orders","live":true},
   {"id":"nav.goto.u","group":"goto","keys":"G U","action":"Purchase invoices","route":"/purchase/invoices","live":true},
   {"id":"nav.goto.n","group":"goto","keys":"G N","action":"Goods received","route":"/purchase/grn","live":true},
