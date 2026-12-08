@@ -139,6 +139,11 @@ tags:
   name: Purchase dashboard
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED.\
+    \ Settlement: refund, adjust against outstanding or use on future bills. Money\
+    \ is decimal text with 4 decimals. Reading only: raising, settling and printing\
+    \ a credit note are not built yet."
+  name: Sales credit notes
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
@@ -1457,7 +1462,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -2263,7 +2268,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -3893,7 +3898,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_7
+      operationId: options_8
       responses:
         "200":
           content:
@@ -3915,7 +3920,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -7094,7 +7099,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_6
+      operationId: options_7
       responses:
         "200":
           content:
@@ -7245,7 +7250,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_5
+      operationId: options_6
       responses:
         "200":
           content:
@@ -7959,7 +7964,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: status
@@ -8037,7 +8042,7 @@ paths:
   /api/v1/purchase-debit-notes/options:
     get:
       description: "The statuses, for the filter. Needs returns.debitnote.view."
-      operationId: options_4
+      operationId: options_5
       responses:
         "200":
           content:
@@ -8057,7 +8062,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -8095,7 +8100,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: status
@@ -8341,7 +8346,7 @@ paths:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
         \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -8439,7 +8444,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -8762,7 +8767,7 @@ paths:
   /api/v1/purchase-returns/options:
     get:
       description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -8782,7 +8787,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -9451,6 +9456,166 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/sales-credit-notes:
+    get:
+      description: "Notes of every branch of the tenant, newest note date first, drafts\
+        \ included. Filters (all optional): q (note number, customer name or sales\
+        \ return number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any case),\
+        \ partyId (a customer), branchId, settleMode (a code from /options), from\
+        \ / to (note date, yyyy-MM-dd, inclusive; from not after to). net is the note\
+        \ total after round-off. summary covers the whole filtered set: noteCount,\
+        \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
+        \ on the page; none is built yet so each says available false with a reason.\
+        \ Needs returns.creditnote.view."
+      operationId: list_8
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: partyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: settleMode
+        required: false
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNotePage"
+          description: One page of credit notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNotePage"
+          description: "RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT, RETURNS_CREDIT_NOTE_STATUS_INVALID,\
+            \ RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID, RETURNS_CREDIT_NOTE_DATE_RANGE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNotePage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNotePage"
+          description: "RETURNS_CREDIT_NOTE_BRANCH_NOT_FOUND, RETURNS_CREDIT_NOTE_CUSTOMER_NOT_FOUND"
+      summary: Sales credit notes (page envelope)
+      tags:
+      - Sales credit notes
+  /api/v1/sales-credit-notes/options:
+    get:
+      description: The statuses and the settlements (code and label). Needs returns.creditnote.view.
+      operationId: options_2
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNoteOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNoteOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the filters need
+      tags:
+      - Sales credit notes
+  /api/v1/sales-credit-notes/{id}:
+    get:
+      description: ETag = the version. salesReturn and invoice are null when the note
+        names none. Needs returns.creditnote.view.
+      operationId: get_5
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNoteDetail"
+          description: The credit note
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNoteDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesCreditNoteDetail"
+          description: RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note)
+      summary: One sales credit note
+      tags:
+      - Sales credit notes
   /api/v1/sales-returns:
     get:
       description: "Returns of every branch of the tenant, newest return date first,\
@@ -21437,6 +21602,205 @@ components:
           format: int32
         value:
           type: string
+    SalesCreditNoteAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+          enum:
+          - NEW_CREDIT_NOTE
+          - REFUND
+          - ADJUST_OUTSTANDING
+          - CARRY_FORWARD
+          - PRINT
+        reason:
+          type: string
+    SalesCreditNoteDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        cessTotal:
+          type: string
+        cgstTotal:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditNoteNo:
+          type: string
+        customerGstin:
+          type: string
+        customerName:
+          type: string
+        fyId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        invoice:
+          $ref: "#/components/schemas/SalesCreditNoteInvoiceLink"
+        net:
+          type: string
+        noteDate:
+          type: string
+          format: date
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        postedAt:
+          type: string
+          format: date-time
+        roundOff:
+          type: string
+        salesReturn:
+          $ref: "#/components/schemas/SalesCreditNoteReturnLink"
+        settleLabel:
+          type: string
+        settleMode:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        taxableTotal:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SalesCreditNoteInvoiceLink:
+      type: object
+      properties:
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+    SalesCreditNoteOptions:
+      type: object
+      properties:
+        settleModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesCreditNoteSettleOption"
+        statuses:
+          type: array
+          items:
+            type: string
+    SalesCreditNotePage:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesCreditNoteAction"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesCreditNoteSummary"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/SalesCreditNoteTotals"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesCreditNoteReturnLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        returnDate:
+          type: string
+          format: date
+        returnNo:
+          type: string
+    SalesCreditNoteSettleOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SalesCreditNoteSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        creditNoteNo:
+          type: string
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        net:
+          type: string
+        noteDate:
+          type: string
+          format: date
+        partyId:
+          type: string
+          format: uuid
+        postedAt:
+          type: string
+          format: date-time
+        salesInvoiceId:
+          type: string
+          format: uuid
+        salesInvoiceNo:
+          type: string
+        salesReturnId:
+          type: string
+          format: uuid
+        salesReturnNo:
+          type: string
+        settleLabel:
+          type: string
+        settleMode:
+          type: string
+        status:
+          type: string
+    SalesCreditNoteTotals:
+      type: object
+      properties:
+        draftCount:
+          type: integer
+          format: int64
+        netTotal:
+          type: string
+        noteCount:
+          type: integer
+          format: int64
     SalesInvoiceAction:
       type: object
       properties:

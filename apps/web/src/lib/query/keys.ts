@@ -206,6 +206,10 @@ export const keys = {
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
     returnOptions: ["sales", "returns", "options"] as const,
+    // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)
+    creditNotes: (filter: Record<string, string | undefined>, page: number) => ["sales", "credit-notes", filter, page] as const,
+    creditNoteDetail: (id: string) => ["sales", "credit-notes", "detail", id] as const,
+    creditNoteOptions: ["sales", "credit-notes", "options"] as const,
     // document masters (sales /api/v1/document-masters/{kind}, DOC-04) — Nitheesh
     masters: ["sales", "document-masters"] as const,
     masterList: (kind: string, filter: Record<string, string | boolean | undefined>, page: number) => ["sales", "document-masters", kind, filter, page] as const,

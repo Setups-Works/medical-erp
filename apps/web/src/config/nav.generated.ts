@@ -16,7 +16,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Sales","label":"Quotations","route":"/sales/quotations","edition":"B","features":["POS-19","DOC-01"],"live":false},
   {"group":"Sales","label":"Delivery Challans","route":"/sales/challans","edition":"W","features":["DOC-01","WHS-05"],"live":false},
   {"group":"Sales","label":"Sales Returns","route":"/sales/returns","edition":"B","features":["RET-01","POS-12"],"shortcut":"G E","permission":"returns.sales.view","live":true},
-  {"group":"Sales","label":"Credit Notes","route":"/sales/credit-notes","edition":"B","features":["RET-02"],"live":false},
+  {"group":"Sales","label":"Credit Notes","route":"/sales/credit-notes","edition":"B","features":["RET-02"],"permission":"returns.creditnote.view","live":true},
   {"group":"Purchase","label":"Purchase Orders","route":"/purchase/orders","edition":"B","features":["PUR-01","PUR-11","MKT-01"],"shortcut":"G Q","permission":"purchase.order.view","live":true},
   {"group":"Purchase","label":"Purchase Invoices","route":"/purchase/invoices","edition":"B","features":["PUR-02","PUR-05","PUR-07","PUR-08"],"shortcut":"G U","permission":"purchase.invoice.view","live":true},
   {"group":"Purchase","label":"Goods Received","route":"/purchase/grn","edition":"B","features":["PUR-03","DOC-02"],"shortcut":"G N","permission":"purchase.grn.view","live":true},
