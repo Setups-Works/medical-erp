@@ -201,6 +201,7 @@ export const keys = {
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
+    invoice: (id: string) => ["sales", "invoice", id] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,

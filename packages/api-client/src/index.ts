@@ -166,6 +166,11 @@ export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
 export type SalesInvoiceAction = S["SalesInvoiceAction"];
+export type SalesInvoiceDetail = S["SalesInvoiceDetail"];
+export type SalesInvoiceDetailLine = S["SalesInvoiceDetailLine"];
+export type SalesInvoiceDetailCustomer = S["SalesInvoiceDetailCustomer"];
+export type SalesInvoiceDetailTotals = S["SalesInvoiceDetailTotals"];
+export type SalesInvoiceDetailAction = S["SalesInvoiceDetailAction"];
 // sales returns history (RET-01)
 export type SalesReturnSummary = S["SalesReturnSummary"];
 export type SalesReturnPage = S["SalesReturnPage"];

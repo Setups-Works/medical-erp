@@ -3823,10 +3823,12 @@ const purchaseInvoiceHandlers = [
     }),
   ),
 ];
-// ---- sales invoices (POS-20 list, read only): no invoice can exist until counter billing is built, so the default answer is an
+// ---- sales invoices (POS-20 list and details, read only): no invoice can exist until counter billing is built, so the default answer is an
 // empty page. E2E only: sessionStorage "meno.mock.salesinvoices" = "empty" (the default), "many" (30 fake invoices: three
 // cancelled, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status, from, to, page and size, and answers
-// the API's 400s (short search, bad status, from after to, period over 366 days). All names and numbers are made up.
+// the API's 400s (short search, bad status, from after to, period over 366 days). The details (GET /sales/invoices/{id}) resolve
+// the same 30 invoices (every list id), with 1 to 4 lines whose money adds up to the row; any other id is the API's 404 and
+// "error" answers 500. All names and numbers are made up.
 const SALES_MAX_RANGE_DAYS = 366;
 const SALES_ACTION_REASONS: [string, string][] = [
   ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
@@ -3866,7 +3868,76 @@ const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
     postedAt: `${day}T05:30:00Z`,
   };
 });
+const SALES_DETAIL_ACTION_REASONS: [string, string][] = [
+  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["SHARE_WHATSAPP", "Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."],
+  ["SHARE_SMS", "Sharing by SMS needs an SMS provider, which is not set up yet."],
+  ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
+];
+const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
+  const n = row.lineCount;
+  const taxable = Number(row.taxable);
+  const tax = Number(row.tax);
+  const lines = Array.from({ length: n }, (_, k) => {
+    const share = (v: number) => (v / n).toFixed(4);
+    return {
+      id: `${row.id}-l${k + 1}`,
+      lineNo: k + 1,
+      itemId: `00000000-0000-4000-8000-0000000000d${k + 1}`,
+      itemName: ["Amoxycillin 500 Capsule", "Paracetamol 650 Tablet", "Cetirizine 10 Tablet", "ORS Powder"][k]!,
+      batchNo: `B${k + 1}-2601`,
+      expiryDate: "2027-06-30",
+      qty: (k + 1).toFixed(4),
+      freeQty: k === 0 ? "1.0000" : "0.0000",
+      mrp: (Number(share(taxable)) + 5).toFixed(4),
+      rate: share(taxable),
+      discountPct: "0.0000",
+      discount: "0.0000",
+      gstRate: "12.0000",
+      taxable: share(taxable),
+      cgst: share(tax / 2),
+      sgst: share(tax / 2),
+      igst: "0.0000",
+      lineTotal: share(taxable + tax),
+    };
+  });
+  const walkIn = row.partyId === null;
+  const cancelled = row.status === "CANCELLED";
+  return {
+    id: row.id,
+    docNo: row.docNo,
+    docDate: row.docDate,
+    branchId: row.branchId,
+    branchName: row.branchName,
+    companyId: "00000000-0000-4000-8000-0000000000c1",
+    companyName: "Sample Medicals",
+    status: row.status,
+    saleType: "RETAIL",
+    customer: { partyId: row.partyId, name: row.customerName, gstin: row.customerGstin },
+    paymentMode: walkIn ? "Cash" : null,
+    lines,
+    totals: { gross: row.gross, discount: row.discount, taxable: row.taxable, cgst: (tax / 2).toFixed(4), sgst: (tax / 2).toFixed(4), igst: "0.0000", cess: "0.0000", tax: row.tax, roundOff: row.roundOff, net: row.net },
+    postedAt: row.postedAt,
+    cancelledAt: cancelled ? `${row.docDate}T10:00:00Z` : null,
+    cancelReason: cancelled ? "Returned by the customer" : null,
+    createdByName: "Sample Cashier",
+    version: 0,
+    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+  };
+};
 const salesInvoiceHandlers = [
+  http.get(
+    `${API}/sales/invoices/:id`,
+    withAuth(({ user, params }) => {
+      if (salesInvoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.invoice.view")) return denied();
+      const id = String(params.id);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return problem(400, "HTTP_400", "Bad request.");
+      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      return HttpResponse.json(salesInvoiceDetail(row), { headers: { ETag: '"0"' } });
+    }),
+  ),
   http.get(
     `${API}/sales/invoices`,
     withAuth(({ user, request }) => {
