@@ -143,6 +143,9 @@ export const keys = {
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
     batchStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "batch-stock", filter, page] as const,
     branches: ["inventory", "stock", "branches"] as const,
+    batch: (id: string) => ["inventory", "batch", id] as const,
+    batchLedger: (id: string, page: number) => ["inventory", "batch", id, "movements", page] as const,
+    recalls: (filter: Record<string, string | undefined>, page: number) => ["inventory", "recalls", filter, page] as const,
     ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
@@ -198,6 +201,7 @@ export const keys = {
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
+    invoice: (id: string) => ["sales", "invoice", id] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,

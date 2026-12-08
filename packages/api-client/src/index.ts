@@ -166,6 +166,11 @@ export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
 export type SalesInvoiceAction = S["SalesInvoiceAction"];
+export type SalesInvoiceDetail = S["SalesInvoiceDetail"];
+export type SalesInvoiceDetailLine = S["SalesInvoiceDetailLine"];
+export type SalesInvoiceDetailCustomer = S["SalesInvoiceDetailCustomer"];
+export type SalesInvoiceDetailTotals = S["SalesInvoiceDetailTotals"];
+export type SalesInvoiceDetailAction = S["SalesInvoiceDetailAction"];
 // sales returns history (RET-01)
 export type SalesReturnSummary = S["SalesReturnSummary"];
 export type SalesReturnPage = S["SalesReturnPage"];
@@ -215,6 +220,14 @@ export type FreeQtySchemePage = S["FreeQtySchemePage"];
 export type BatchStockLine = S["BatchStockLine"];
 export type BatchStockPage = S["BatchStockPage"];
 export type StockBranch = S["StockBranch"];
+// One batch (INV-01, INV-02, INV-20)
+export type BatchDetail = S["BatchDetail"];
+export type SameBatch = S["SameBatch"];
+export type BatchMovement = S["BatchMovement"];
+export type BatchMovementPage = S["BatchMovementPage"];
+export type BatchStatusRequest = S["BatchStatusRequest"];
+export type RecallLine = S["RecallLine"];
+export type RecallPage = S["RecallPage"];
 export type MovementPage = S["MovementPage"];
 export type MovementEntry = S["MovementEntry"];
 export type MovementSummary = S["MovementSummary"];

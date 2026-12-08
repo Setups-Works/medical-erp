@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -16,7 +17,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Sales invoices, read side (POS-20 list): plain JDBC under the caller's RLS tenant, filtering on tenant_id as well.
+ * Sales invoices, read side (POS-20 list and details): plain JDBC under the caller's RLS tenant, filtering on tenant_id as well.
  * Joins the branch name and, for a named customer, the party. Drafts are never read. Only fixed SQL fragments are
  * joined; every value is a bound parameter.
  */
@@ -34,6 +35,21 @@ public class SalesInvoiceStore {
 
     /** List filters; every one is optional. {@code status} is POSTED or CANCELLED (null = both). */
     public record Filter(String status, UUID partyId, UUID branchId, String pattern, LocalDate from, LocalDate to) {
+    }
+
+    /** One invoice with everything the details page shows besides its lines. */
+    public record Header(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName, UUID companyId,
+            String companyName, String status, String saleType, UUID partyId, String customerName,
+            String customerGstin, String paymentModeLabel, BigDecimal gross, BigDecimal discount, BigDecimal taxable,
+            BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal net,
+            Instant postedAt, Instant cancelledAt, String cancelReason, String createdByName, long version) {
+    }
+
+    /** One invoice line as stored (a snapshot: the item name, batch and tax are what was sold, not today's master). */
+    public record Line(UUID id, int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiryDate,
+            BigDecimal qty, BigDecimal freeQty, BigDecimal mrp, BigDecimal rate, BigDecimal discountPct,
+            BigDecimal discount, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
+            BigDecimal igst, BigDecimal lineTotal) {
     }
 
     private static final String FROM = """
@@ -72,6 +88,32 @@ public class SalesInvoiceStore {
                        i.grand_total, i.posted_at
                 """ + FROM + filter(f, p) + " order by i.doc_date desc, i.id desc offset :offset limit :limit", p,
                 SalesInvoiceStore::row);
+    }
+
+    /** One non-draft invoice of the tenant; empty for an unknown id, another tenant's id or a draft. */
+    public Optional<Header> find(UUID tenantId, UUID id) {
+        MapSqlParameterSource p = tenant(tenantId).addValue("id", id);
+        return jdbc.query("""
+                select i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.company_id,
+                       (select c.legal_name from company c where c.id = i.company_id and c.tenant_id = i.tenant_id)
+                           as company_name,
+                       i.status, i.sale_type, i.party_id, coalesce(i.customer_name, p.name) as customer_name,
+                       i.customer_gstin, i.payment_mode_label, i.gross_total, i.discount_total, i.taxable_total,
+                       i.cgst_total, i.sgst_total, i.igst_total, i.cess_total, i.round_off, i.grand_total,
+                       i.posted_at, i.cancelled_at, i.cancel_reason,
+                       (select u.full_name from app_user u where u.id = i.created_by and u.tenant_id = i.tenant_id)
+                           as created_by_name, i.version
+                """ + FROM + " and i.id = :id", p, SalesInvoiceStore::header).stream().findFirst();
+    }
+
+    /** The lines of an invoice in the order they were entered. */
+    public List<Line> lines(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select id, line_no, item_id, item_name, batch_no, expiry_date, qty, free_qty, mrp, rate, discount_pct,
+                       discount, gst_rate, taxable, cgst, sgst, igst, line_total
+                  from sales_line
+                 where tenant_id = :tenantId and invoice_id = :id
+                 order by line_no""", tenant(tenantId).addValue("id", invoiceId), SalesInvoiceStore::line);
     }
 
     public boolean branchExists(UUID tenantId, UUID branchId) {
@@ -125,6 +167,34 @@ public class SalesInvoiceStore {
             p.addValue("to", f.to());
         }
         return c.isEmpty() ? "" : " and " + String.join(" and ", c);
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp t = rs.getTimestamp(column);
+        return t == null ? null : t.toInstant();
+    }
+
+    private static Header header(ResultSet rs, int n) throws SQLException {
+        return new Header(rs.getObject("id", UUID.class), rs.getString("doc_no"), rs.getDate("doc_date").toLocalDate(),
+                rs.getObject("branch_id", UUID.class), rs.getString("branch_name"),
+                rs.getObject("company_id", UUID.class), rs.getString("company_name"), rs.getString("status"),
+                rs.getString("sale_type"), rs.getObject("party_id", UUID.class), rs.getString("customer_name"),
+                rs.getString("customer_gstin"), rs.getString("payment_mode_label"), rs.getBigDecimal("gross_total"),
+                rs.getBigDecimal("discount_total"), rs.getBigDecimal("taxable_total"), rs.getBigDecimal("cgst_total"),
+                rs.getBigDecimal("sgst_total"), rs.getBigDecimal("igst_total"), rs.getBigDecimal("cess_total"),
+                rs.getBigDecimal("round_off"), rs.getBigDecimal("grand_total"), instant(rs, "posted_at"),
+                instant(rs, "cancelled_at"), rs.getString("cancel_reason"), rs.getString("created_by_name"),
+                rs.getLong("version"));
+    }
+
+    private static Line line(ResultSet rs, int n) throws SQLException {
+        java.sql.Date expiry = rs.getDate("expiry_date");
+        return new Line(rs.getObject("id", UUID.class), rs.getInt("line_no"), rs.getObject("item_id", UUID.class),
+                rs.getString("item_name"), rs.getString("batch_no"), expiry == null ? null : expiry.toLocalDate(),
+                rs.getBigDecimal("qty"), rs.getBigDecimal("free_qty"), rs.getBigDecimal("mrp"),
+                rs.getBigDecimal("rate"), rs.getBigDecimal("discount_pct"), rs.getBigDecimal("discount"),
+                rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"), rs.getBigDecimal("cgst"),
+                rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"), rs.getBigDecimal("line_total"));
     }
 
     private static Row row(ResultSet rs, int n) throws SQLException {

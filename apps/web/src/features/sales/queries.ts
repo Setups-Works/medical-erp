@@ -63,3 +63,7 @@ export function useSalesInvoices(filter: SalesInvoiceFilter, page: number, enabl
     retry: false,
   });
 }
+
+/** One sales invoice with its lines and totals (the details page). Not retried: a 404 or 403 is the answer, not a glitch. */
+export const useSalesInvoice = (id: string | null) =>
+  useQuery({ queryKey: keys.sales.invoice(id ?? ""), queryFn: () => api.get("/api/v1/sales/invoices/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id), retry: false });

@@ -58,6 +58,20 @@ public class SalesInvoiceService {
         }
     }
 
+    /** Actions of the details page. Share is split by channel (POS-11 WhatsApp and SMS). None is built yet. */
+    public enum DetailActionKey {
+        REPRINT("Reprinting needs the print layouts, which are not built yet."),
+        SHARE_WHATSAPP("Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."),
+        SHARE_SMS("Sharing by SMS needs an SMS provider, which is not set up yet."),
+        CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
+
+        private final String reason;
+
+        DetailActionKey(String reason) {
+            this.reason = reason;
+        }
+    }
+
     private final SalesInvoiceStore store;
     private final PermissionChecker permissions;
     private final SalesProperties properties;
@@ -86,6 +100,33 @@ public class SalesInvoiceService {
     @Schema(name = "SalesInvoicePage")
     public record InvoicePage(List<InvoiceSummary> items, int page, int size, long totalItems, int totalPages,
             Totals summary, List<Action> actions) {
+    }
+
+    @Schema(name = "SalesInvoiceDetailCustomer")
+    public record DetailCustomer(UUID partyId, String name, String gstin) {
+    }
+
+    @Schema(name = "SalesInvoiceDetailLine")
+    public record DetailLine(UUID id, int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiryDate,
+            String qty, String freeQty, String mrp, String rate, String discountPct, String discount, String gstRate,
+            String taxable, String cgst, String sgst, String igst, String lineTotal) {
+    }
+
+    /** {@code tax} = CGST + SGST + IGST + cess; {@code net} = grand total after round-off (same as the list). */
+    @Schema(name = "SalesInvoiceDetailTotals")
+    public record DetailTotals(String gross, String discount, String taxable, String cgst, String sgst, String igst,
+            String cess, String tax, String roundOff, String net) {
+    }
+
+    @Schema(name = "SalesInvoiceDetailAction")
+    public record DetailAction(DetailActionKey key, boolean available, String reason) {
+    }
+
+    @Schema(name = "SalesInvoiceDetail")
+    public record InvoiceDetail(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName,
+            UUID companyId, String companyName, String status, String saleType, DetailCustomer customer,
+            String paymentMode, List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
+            String cancelReason, String createdByName, long version, List<DetailAction> actions) {
     }
 
     public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
@@ -129,6 +170,32 @@ public class SalesInvoiceService {
                         .toList();
         return new InvoicePage(rows, page, size, total, (int) ((total + size - 1) / size),
                 new Totals(total, money(sum.netTotal()), sum.cancelledCount()), actions());
+    }
+
+    /** One invoice with its lines. A draft, an unknown id and another tenant's id are all the same 404. */
+    @Transactional(readOnly = true)
+    public InvoiceDetail get(UUID id) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        SalesInvoiceStore.Header h = store.find(tenantId, id).orElseThrow(() -> new MenoException(
+                HttpStatus.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
+        List<DetailLine> lines = store.lines(tenantId, id).stream().map(SalesInvoiceService::detailLine).toList();
+        BigDecimal tax = h.cgst().add(h.sgst()).add(h.igst()).add(h.cess());
+        DetailTotals totals = new DetailTotals(money(h.gross()), money(h.discount()), money(h.taxable()),
+                money(h.cgst()), money(h.sgst()), money(h.igst()), money(h.cess()), money(tax), money(h.roundOff()),
+                money(h.net()));
+        return new InvoiceDetail(h.id(), h.docNo(), h.docDate(), h.branchId(), h.branchName(), h.companyId(),
+                h.companyName(), h.status(), h.saleType(),
+                new DetailCustomer(h.partyId(), h.customerName(), h.customerGstin()), h.paymentModeLabel(), lines,
+                totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
+                Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k, false, k.reason)).toList());
+    }
+
+    private static DetailLine detailLine(SalesInvoiceStore.Line l) {
+        return new DetailLine(l.id(), l.lineNo(), l.itemId(), l.itemName(), l.batchNo(), l.expiryDate(),
+                money(l.qty()), money(l.freeQty()), l.mrp() == null ? null : money(l.mrp()), money(l.rate()),
+                money(l.discountPct()), money(l.discount()), money(l.gstRate()), money(l.taxable()), money(l.cgst()),
+                money(l.sgst()), money(l.igst()), money(l.lineTotal()));
     }
 
     private static List<Action> actions() {

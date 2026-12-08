@@ -24,7 +24,7 @@ const STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
  * server paging and the Invoices / Net sales / Cancelled figures of the whole filtered set. Zod `salesInvoiceFilter` checks
  * from <= to; the longest period is a server setting, so the API's own message is shown. Read only: needs
  * sales.invoice.view, the API checks every call. "/" focuses search. Not built yet: counter billing (so the list is empty
- * until then), opening an invoice, Reprint, Share and Cancel (shown disabled with the API's reason). No branch filter: the
+ * until then), Reprint, Share and Cancel (shown disabled with the API's reason). No branch filter: the
  * branch list needs a permission a counter user does not have.
  */
 export function SalesInvoicesScreen() {
@@ -132,7 +132,7 @@ export function SalesInvoicesScreen() {
           ))}
         </ul>
         <p className="text-[12.5px] text-ink-3" data-testid="si-not-built">
-          Not built yet: counter billing, opening a single invoice and the actions above. This list is read only.
+          Not built yet: counter billing and the actions above. Open an invoice by its number to see its lines. This list is read only.
         </p>
       </section>
     </ReportPage>

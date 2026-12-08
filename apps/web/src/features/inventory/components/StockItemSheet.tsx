@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { StockBatch, StockLine, StockMovement } from "@meno/api-client";
 import { Badge, Button, Callout, Pagination, Sheet, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { formatDateTime } from "@/features/reports/utils";
 import { MOVEMENT_PAGE_SIZE, useStockBatches, useStockMovements } from "../queries";
-import { batchStatusLabel, batchValueText, daysToExpiryText, expiryBadge, formatQty, isStockOut, movementLabel, signedQty, sourceLabel } from "../utils";
+import { batchHref, batchStatusLabel, batchValueText, daysToExpiryText, expiryBadge, formatQty, isStockOut, movementLabel, signedQty, sourceLabel } from "../utils";
 
 /**
  * The drawer of one medicine on the Stock overview and Batch stock: its batches (with expiry state in words, value or "No cost recorded")
@@ -83,6 +84,11 @@ function BatchCard({ batch }: { batch: StockBatch }) {
         <Fact label="Landed cost" value={batch.landedCost ? formatMoney(batch.landedCost) : "Not recorded"} />
         <Fact label="Value" value={batchValueText(batch.value)} muted={!batch.value} />
       </dl>
+      {batch.id && (
+        <Link href={batchHref(batch.id)} className="self-start text-[12.5px] font-medium text-ink underline underline-offset-2 pointer-coarse:py-2" data-testid="stock-batch-link">
+          Batch details<span className="sr-only"> of {batch.batchNo}</span>
+        </Link>
+      )}
     </div>
   );
 }
