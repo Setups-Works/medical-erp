@@ -3,10 +3,13 @@ package com.setupsworks.meno.modules.inventory.web;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.inventory.domain.BatchStatus;
 import com.setupsworks.meno.modules.inventory.domain.BatchStatusRules;
 import com.setupsworks.meno.modules.inventory.service.BatchDetailService;
 import com.setupsworks.meno.modules.inventory.service.BatchDetailService.BatchDetail;
 import com.setupsworks.meno.modules.inventory.service.BatchDetailService.BatchMovementPage;
+import com.setupsworks.meno.modules.inventory.service.BatchRecallService;
+import com.setupsworks.meno.modules.inventory.service.BatchRecallService.RecallPage;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,9 +42,27 @@ import org.springframework.web.bind.annotation.RestController;
 class BatchController {
 
     private final BatchDetailService service;
+    private final BatchRecallService recalls;
 
-    BatchController(BatchDetailService service) {
+    BatchController(BatchDetailService service, BatchRecallService recalls) {
         this.service = service;
+        this.recalls = recalls;
+    }
+
+    @Operation(summary = "Blocked and recalled batches (page envelope)",
+            description = "One row per batch and branch, recalled first. q searches medicine name, code and batch "
+                    + "number (2+ characters); status is BLOCKED or RECALLED; totalItems and totalQty cover the whole "
+                    + "filtered list. Needs inventory.stock.view.")
+    @ApiResponse(responseCode = "200", description = "One page")
+    @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, INVENTORY_BATCH_STATUS_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @GetMapping("/recalls")
+    RecallPage listRecalls(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) UUID branchId, @RequestParam(required = false) BatchStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+        return recalls.list(q, branchId, status, page, size);
     }
 
     @Operation(summary = "One batch", description = "With the same batch (medicine, batch number, expiry date) in "

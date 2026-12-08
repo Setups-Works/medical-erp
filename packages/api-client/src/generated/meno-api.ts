@@ -3920,6 +3920,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/batches/recalls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Blocked and recalled batches (page envelope)
+         * @description One row per batch and branch, recalled first. q searches medicine name, code and batch number (2+ characters); status is BLOCKED or RECALLED; totalItems and totalQty cover the whole filtered list. Needs inventory.stock.view.
+         */
+        get: operations["listRecalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/batches/{id}": {
         parameters: {
             query?: never;
@@ -8172,6 +8192,34 @@ export interface components {
             label?: string;
             /** Format: int32 */
             sortOrder?: number;
+        };
+        RecallLine: {
+            batchNo?: string;
+            branchName?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** @enum {string} */
+            expiryState?: "EXPIRED" | "NEAR_EXPIRY" | "OK";
+            /** Format: uuid */
+            id?: string;
+            itemCode?: string;
+            itemName?: string;
+            mrp?: string;
+            qty?: string;
+            reason?: string;
+            status?: string;
+        };
+        RecallPage: {
+            items?: components["schemas"]["RecallLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totalQty?: string;
         };
         RecentJobView: {
             /** Format: date-time */
@@ -20084,6 +20132,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickableBatchPage"];
+                };
+            };
+        };
+    };
+    listRecalls: {
+        parameters: {
+            query?: {
+                q?: string;
+                branchId?: string;
+                status?: "ACTIVE" | "BLOCKED" | "RECALLED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallPage"];
+                };
+            };
+            /** @description INVENTORY_SEARCH_TOO_SHORT, INVENTORY_BATCH_STATUS_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecallPage"];
                 };
             };
         };

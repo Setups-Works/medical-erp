@@ -50,6 +50,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class BatchDetailIntegrationTest {
 
     private static final String BASE = "/api/v1/stock/batches/";
+    private static final String RECALLS = "/api/v1/stock/batches/recalls";
 
     @Autowired
     MockMvc mvc;
@@ -143,6 +144,39 @@ class BatchDetailIntegrationTest {
         Integer audited = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.queryForObject(
                 "select count(*) from audit_log where entity_type = 'BATCH' and entity_id = ?", Integer.class, w.twin().toString()));
         assertThat(audited).isEqualTo(3);
+    }
+
+    @Test
+    void listsBlockedAndRecalledBatchesAcrossBranches() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "bd-list", "items-terms");
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "bd-list-b", "items-terms");
+        World w = world(owner);
+        call(get(RECALLS), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0))
+                .andExpect(jsonPath("$.totalQty").value("0.0000"));
+        call(change(w.main(), "BLOCKED", "Seal broken", 0), owner).andExpect(status().isOk());
+        call(change(w.other(), "RECALLED", "Maker notice", 0), owner).andExpect(status().isOk());
+
+        call(get(RECALLS), owner).andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.totalQty").value("21.0000"))
+                .andExpect(jsonPath("$.items[0].batchNo").value("AM2"))
+                .andExpect(jsonPath("$.items[0].status").value("RECALLED"))
+                .andExpect(jsonPath("$.items[0].reason").value("Maker notice"))
+                .andExpect(jsonPath("$.items[1].branchName").value("Main shop"))
+                .andExpect(jsonPath("$.items[2].branchName").value("Second shop"));
+        call(get(RECALLS + "?status=BLOCKED"), owner).andExpect(jsonPath("$.totalItems").value(2));
+        call(get(RECALLS + "?q=am2"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(RECALLS + "?page=1&size=2"), owner).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        call(get(RECALLS + "?q=a"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVENTORY_SEARCH_TOO_SHORT"));
+        call(get(RECALLS + "?status=ACTIVE"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVENTORY_BATCH_STATUS_INVALID"));
+        call(get(RECALLS + "?branchId=" + UUID.randomUUID()), owner).andExpect(status().isNotFound());
+
+        mvc.perform(get(RECALLS)).andExpect(status().isUnauthorized());
+        mvc.perform(get(RECALLS).header("Authorization", fx().staffBearer(owner, "BILLING_OPERATOR")))
+                .andExpect(status().isForbidden());
+        call(get(RECALLS), stranger).andExpect(jsonPath("$.totalItems").value(0));
     }
 
     @Test
