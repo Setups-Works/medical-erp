@@ -102,6 +102,10 @@ export const keys = {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+    // NPPA ceiling prices and the MRP check (CMP-12)
+    ceilingOptions: ["compliance", "ceiling", "options"] as const,
+    ceilings: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "ceiling", "list", filter, page] as const,
+    mrpCheck: (status: string, page: number) => ["compliance", "ceiling", "mrp-check", status, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)

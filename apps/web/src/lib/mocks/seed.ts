@@ -285,3 +285,5 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
 };
 // Doctor master (PTY-05, PTY-32, V202612081200): OW BM PH see and change it.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.doctor.view", "compliance.doctor.manage"];
+// NPPA ceiling prices and the MRP check (CMP-12, V202612091200): OW PH only (no auditor role yet).
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.ceiling.view", "compliance.ceiling.manage"];
