@@ -23,6 +23,13 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
   },
 
+  // return inspection (returns /api/v1/return-inspections, RET-08) — Ashok
+  returnInspection: {
+    all: ["return-inspection"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["return-inspection", "list", filter, page] as const,
+    options: ["return-inspection", "options"] as const,
+  },
+
   // devices (sync /api/v1/sync/devices, AUT-11) — Nitheesh
   devices: {
     options: ["devices", "options"] as const,

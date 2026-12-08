@@ -26,6 +26,7 @@ export * from "./unitConversions";
 export * from "./documentMasters";
 export * from "./doctor";
 export * from "./salesInvoice";
+export * from "./returnInspection";
 export * from "./salesReturn";
 export * from "./salesCreditNote";
 export * from "./heldBill";

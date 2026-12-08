@@ -4107,6 +4107,124 @@ const salesReturnHandlers = [
     }),
   ),
 ];
+// ---- return inspection (RET-08, /return-inspections): the pharmacist records saleable / damaged / expired per returned line before
+// stock goes back; the decision is all that is recorded (no stock moves). Default answer: an empty worklist. E2E only: sessionStorage
+// "meno.mock.returninspection" = "sample" (six made-up lines: three on one draft return, two on another, plus a line of a posted
+// return that was inspected earlier), or "error" (500); sessionStorage "meno.mock.returninspection.conflict" = "1" makes the next save answer 409 (someone else saved first). Saved results
+// are kept in sessionStorage "meno.mock.returninspection.saved" so a reload resumes. Honours status (PENDING / INSPECTED / ALL), q,
+// page and size, If-Match, and the API's 400s / 404 / 409 (not draft). All names and numbers are made up.
+const INSPECTION_RESULTS: [string, string, string][] = [
+  ["SALEABLE", "Saleable", "SALEABLE"],
+  ["DAMAGED", "Damaged", "NOT_SALEABLE"],
+  ["EXPIRED", "Expired", "NOT_SALEABLE"],
+];
+const INSPECTION_NOTE_MAX = 200;
+const returnInspectionFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.returninspection") ?? "";
+  } catch {
+    return "";
+  }
+};
+type InspectionSaved = { result: string; note: string | null; version: number; inspectedAt: string };
+const INSPECTION_SAVED_KEY = "meno.mock.returninspection.saved";
+const inspectionSaved = (): Record<string, InspectionSaved> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(INSPECTION_SAVED_KEY) ?? "{}") as Record<string, InspectionSaved>;
+  } catch {
+    return {};
+  }
+};
+const INSPECTION_BRANCH = { branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop" };
+const SAMPLE_INSPECTION_LINES = [
+  { n: 1, returnNo: "SR/26-27/3101", returnDate: "2026-12-07", returnStatus: "DRAFT", customerName: "Sample Customer", salesInvoiceNo: "INV/26-27/2101", itemName: "Sample Tablet 500", batchNo: "B-1001", batchExpiry: "2027-03-31", qty: "2.0000" },
+  { n: 2, returnNo: "SR/26-27/3101", returnDate: "2026-12-07", returnStatus: "DRAFT", customerName: "Sample Customer", salesInvoiceNo: "INV/26-27/2101", itemName: "Example Syrup 100 ml", batchNo: "B-2002", batchExpiry: "2026-11-30", qty: "1.0000" },
+  { n: 3, returnNo: "SR/26-27/3101", returnDate: "2026-12-07", returnStatus: "DRAFT", customerName: "Sample Customer", salesInvoiceNo: "INV/26-27/2101", itemName: "Demo Ointment 15 g", batchNo: null, batchExpiry: null, qty: "3.0000" },
+  { n: 4, returnNo: "SR/26-27/3102", returnDate: "2026-12-06", returnStatus: "DRAFT", customerName: "Example Retailers", salesInvoiceNo: null, itemName: "Sample Capsule 250", batchNo: "B-3003", batchExpiry: "2028-01-31", qty: "10.0000" },
+  { n: 5, returnNo: "SR/26-27/3102", returnDate: "2026-12-06", returnStatus: "DRAFT", customerName: "Example Retailers", salesInvoiceNo: null, itemName: "Example Drops 10 ml", batchNo: "B-4004", batchExpiry: "2027-06-30", qty: "4.0000" },
+  { n: 6, returnNo: "SR/26-27/3090", returnDate: "2026-12-01", returnStatus: "POSTED", customerName: "Sample Customer", salesInvoiceNo: "INV/26-27/2090", itemName: "Demo Cream 30 g", batchNo: "B-5005", batchExpiry: "2026-10-31", qty: "1.0000" },
+];
+const inspectionLine = (l: (typeof SAMPLE_INSPECTION_LINES)[number]) => {
+  const saved = inspectionSaved()[String(l.n)];
+  const result = saved?.result ?? (l.returnStatus === "POSTED" ? "EXPIRED" : null);
+  const meta = INSPECTION_RESULTS.find(([c]) => c === result);
+  return {
+    lineId: `00000000-0000-4000-8000-0000000900${String(l.n).padStart(2, "0")}`,
+    version: saved?.version ?? 0,
+    lineNo: l.n,
+    returnId: `00000000-0000-4000-8000-0000000310${l.returnNo.slice(-1)}`,
+    returnNo: l.returnNo,
+    returnDate: l.returnDate,
+    returnStatus: l.returnStatus,
+    ...INSPECTION_BRANCH,
+    customerName: l.customerName,
+    salesInvoiceNo: l.salesInvoiceNo,
+    itemId: `00000000-0000-4000-8000-00000004000${l.n}`,
+    itemName: l.itemName,
+    batchNo: l.batchNo,
+    batchExpiry: l.batchExpiry,
+    qty: l.qty,
+    restockState: meta ? meta[2] : "PENDING",
+    inspectionResult: result,
+    inspectedAt: result ? (saved?.inspectedAt ?? "2026-12-02T05:30:00Z") : null,
+    inspectedBy: result ? "00000000-0000-4000-8000-0000000000a1" : null,
+    inspectedByName: result ? "Sample Pharmacist" : null,
+    inspectionNote: saved ? saved.note : result ? "Past its date." : null,
+    canInspect: l.returnStatus === "DRAFT",
+  };
+};
+const returnInspectionHandlers = [
+  http.get(
+    `${API}/return-inspections/options`,
+    withAuth(({ user }) => {
+      if (returnInspectionFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.inspection.view")) return denied();
+      return HttpResponse.json({ results: INSPECTION_RESULTS.map(([code, label, restockState]) => ({ code, label, restockState })), noteMaxLength: INSPECTION_NOTE_MAX, statuses: ["PENDING", "INSPECTED", "ALL"] });
+    }),
+  ),
+  http.get(
+    `${API}/return-inspections`,
+    withAuth(({ user, request }) => {
+      if (returnInspectionFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.inspection.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_INSPECTION_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "").toUpperCase() || "PENDING";
+      if (!["PENDING", "INSPECTED", "ALL"].includes(status)) return invalid("RETURNS_INSPECTION_STATUS_INVALID", "Choose Pending, Inspected or All.");
+      const lines = (returnInspectionFlag() === "sample" ? SAMPLE_INSPECTION_LINES : []).map(inspectionLine).filter((l) => !q || `${l.returnNo} ${l.customerName} ${l.salesInvoiceNo ?? ""} ${l.itemName} ${l.batchNo ?? ""}`.toLowerCase().includes(q));
+      const pending = lines.filter((l) => l.returnStatus === "DRAFT" && !l.inspectionResult).length;
+      const inspected = lines.filter((l) => l.inspectionResult).length;
+      const shown = lines.filter((l) => (status === "PENDING" ? l.returnStatus === "DRAFT" && !l.inspectionResult : status === "INSPECTED" ? Boolean(l.inspectionResult) : l.returnStatus === "DRAFT" || Boolean(l.inspectionResult)));
+      return HttpResponse.json({ ...pageOf(shown, p), summary: { pending, inspected } });
+    }),
+  ),
+  http.post(
+    `${API}/return-inspections/lines/:lineId`,
+    withAuth(async ({ user, params, request }) => {
+      if (returnInspectionFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.inspection.manage")) return denied();
+      const line = (returnInspectionFlag() === "sample" ? SAMPLE_INSPECTION_LINES : []).find((l) => inspectionLine(l).lineId === params.lineId);
+      if (!line) return problem(404, "RETURNS_INSPECTION_LINE_NOT_FOUND", "This returned item isn't there.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      const before = inspectionLine(line);
+      if (returnInspectionFlag() === "sample" && sessionStorage.getItem("meno.mock.returninspection.conflict") === "1") {
+        sessionStorage.removeItem("meno.mock.returninspection.conflict");
+        return conflict();
+      }
+      if (ifMatchOf(request) !== before.version) return conflict();
+      if (before.returnStatus !== "DRAFT") return problem(409, "RETURNS_INSPECTION_NOT_DRAFT", "This return is already closed, so its items can't be inspected again.");
+      const body = (await request.json()) as { result?: string; note?: string };
+      const result = String(body.result ?? "").toUpperCase();
+      if (!INSPECTION_RESULTS.some(([c]) => c === result)) return invalid("RETURNS_INSPECTION_RESULT_INVALID", "Choose Saleable, Damaged or Expired.");
+      const note = (body.note ?? "").trim();
+      if (note.length > INSPECTION_NOTE_MAX) return invalid("RETURNS_INSPECTION_NOTE_INVALID", `The note can be up to ${INSPECTION_NOTE_MAX} characters.`);
+      sessionStorage.setItem(INSPECTION_SAVED_KEY, JSON.stringify({ ...inspectionSaved(), [String(line.n)]: { result, note: note || null, version: before.version + 1, inspectedAt: new Date().toISOString() } }));
+      const after = inspectionLine(line);
+      return HttpResponse.json(after, { headers: { ETag: `"${after.version}"` } });
+    }),
+  ),
+];
 // ---- sales credit notes (RET-02, read only): no posted sales return exists until counter billing and returns are built, so the
 // default answer is an empty page. E2E only: sessionStorage "meno.mock.salescreditnotes" = "empty" (the default), "many" (30
 // fake notes: three cancelled, three drafts, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status,
@@ -7166,6 +7284,7 @@ export const builtHandlers = [
   ...purchaseInvoiceHandlers,
   ...salesInvoiceHandlers,
   ...salesReturnHandlers,
+  ...returnInspectionHandlers,
   ...salesCreditNoteHandlers,
   ...purchaseReturnHandlers,
   ...debitNoteHandlers,
