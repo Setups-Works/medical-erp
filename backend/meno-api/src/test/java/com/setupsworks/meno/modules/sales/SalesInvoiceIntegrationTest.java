@@ -2,6 +2,7 @@ package com.setupsworks.meno.modules.sales;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -268,6 +269,114 @@ class SalesInvoiceIntegrationTest {
             mvc.perform(get(BASE).header("Authorization", staffBearer(owner, role))).andExpect(status().isOk());
         }
         mvc.perform(get(BASE).header("Authorization", staffBearer(owner, "INVENTORY_MANAGER")))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
+    }
+
+    @Test
+    void detailShowsHeaderCustomerLinesTotalsAndEtag() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sdetown", "items-terms");
+        Books books = books(owner);
+        UUID ravi = party(owner, "CUSTOMER", "Ravi Stores", "33ABCDE1234F1Z5");
+        UUID inv = invoice(owner, books, books.branch(), ravi, "Ravi Stores", "33ABCDE1234F1Z5", "INV/D1",
+                "2026-04-10", "POSTED", "1000", "950", "47.5", "0.5", "998");
+        // Entered out of order: the lines still come back by line number.
+        line(owner, books.branch(), inv, 2);
+        line(owner, books.branch(), inv, 1);
+
+        call(get(BASE + "/" + inv), owner).andExpect(status().isOk()).andExpect(header().string("ETag", "\"0\""))
+                .andExpect(jsonPath("$.id").value(inv.toString())).andExpect(jsonPath("$.docNo").value("INV/D1"))
+                .andExpect(jsonPath("$.docDate").value("2026-04-10"))
+                .andExpect(jsonPath("$.branchId").value(books.branch().toString()))
+                .andExpect(jsonPath("$.branchName").value("Main shop"))
+                .andExpect(jsonPath("$.companyId").value(books.company().toString()))
+                .andExpect(jsonPath("$.companyName").value("Test Medicals"))
+                .andExpect(jsonPath("$.status").value("POSTED")).andExpect(jsonPath("$.saleType").value("RETAIL"))
+                .andExpect(jsonPath("$.customer.partyId").value(ravi.toString()))
+                .andExpect(jsonPath("$.customer.name").value("Ravi Stores"))
+                .andExpect(jsonPath("$.customer.gstin").value("33ABCDE1234F1Z5"))
+                .andExpect(jsonPath("$.lines.length()").value(2)).andExpect(jsonPath("$.lines[0].lineNo").value(1))
+                .andExpect(jsonPath("$.lines[1].lineNo").value(2))
+                .andExpect(jsonPath("$.lines[0].itemName").value("Test tablet 1"))
+                .andExpect(jsonPath("$.lines[0].qty").value("1.0000"))
+                .andExpect(jsonPath("$.lines[0].freeQty").value("0.0000"))
+                .andExpect(jsonPath("$.lines[0].mrp").value((Object) null))
+                .andExpect(jsonPath("$.lines[0].batchNo").value((Object) null))
+                .andExpect(jsonPath("$.lines[0].rate").value("10.0000"))
+                .andExpect(jsonPath("$.lines[0].gstRate").value("5.0000"))
+                .andExpect(jsonPath("$.lines[0].taxable").value("10.0000"))
+                .andExpect(jsonPath("$.lines[0].lineTotal").value("10.5000"))
+                .andExpect(jsonPath("$.totals.gross").value("1000.0000"))
+                .andExpect(jsonPath("$.totals.discount").value("50.0000"))
+                .andExpect(jsonPath("$.totals.taxable").value("950.0000"))
+                .andExpect(jsonPath("$.totals.cgst").value("23.7500"))
+                .andExpect(jsonPath("$.totals.sgst").value("23.7500"))
+                .andExpect(jsonPath("$.totals.igst").value("0.0000"))
+                .andExpect(jsonPath("$.totals.cess").value("0.0000"))
+                .andExpect(jsonPath("$.totals.tax").value("47.5000"))
+                .andExpect(jsonPath("$.totals.roundOff").value("0.5000"))
+                .andExpect(jsonPath("$.totals.net").value("998.0000"))
+                .andExpect(jsonPath("$.postedAt").isNotEmpty()).andExpect(jsonPath("$.cancelledAt").value((Object) null))
+                .andExpect(jsonPath("$.cancelReason").value((Object) null)).andExpect(jsonPath("$.version").value(0))
+                .andExpect(jsonPath("$.actions.length()").value(4))
+                .andExpect(jsonPath("$.actions[0].key").value("REPRINT"))
+                .andExpect(jsonPath("$.actions[1].key").value("SHARE_WHATSAPP"))
+                .andExpect(jsonPath("$.actions[2].key").value("SHARE_SMS"))
+                .andExpect(jsonPath("$.actions[3].key").value("CANCEL"))
+                .andExpect(jsonPath("$.actions[3].available").value(false))
+                .andExpect(jsonPath("$.actions[3].reason").isNotEmpty());
+    }
+
+    @Test
+    void detailOfAWalkInAndACancelledInvoice() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sdetcan", "items-terms");
+        Books books = books(owner);
+        UUID walkIn = invoice(owner, books, books.branch(), null, null, null, "INV/W1", "2026-05-10", "POSTED", "200",
+                "180", "9", "0", "189");
+        UUID cancelled = invoice(owner, books, books.branch(), null, "Asha", null, "INV/C1", "2026-06-10",
+                "CANCELLED", "300", "300", "15", "0", "315");
+        call(get(BASE + "/" + walkIn), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.customer.partyId").value((Object) null))
+                .andExpect(jsonPath("$.customer.name").value((Object) null))
+                .andExpect(jsonPath("$.lines.length()").value(0));
+        call(get(BASE + "/" + cancelled), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.customer.name").value("Asha"))
+                .andExpect(jsonPath("$.cancelReason").value("Returned by the customer"))
+                .andExpect(jsonPath("$.cancelledAt").isNotEmpty());
+    }
+
+    @Test
+    void detailDraftUnknownAndMalformedIdsAndAnotherTenantsInvoice() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "sdeta", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "sdetb", "items-terms");
+        Books books = books(a);
+        UUID posted = invoice(a, books, books.branch(), null, null, null, "INV/X1", "2026-05-10", "POSTED", "10",
+                "10", "0", "0", "10");
+        UUID draft = invoice(a, books, books.branch(), null, null, null, "INV/X2", "2026-05-11", "DRAFT", "10", "10",
+                "0", "0", "10");
+        call(get(BASE + "/" + draft), a).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_INVOICE_NOT_FOUND"));
+        call(get(BASE + "/" + UUID.randomUUID()), a).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_INVOICE_NOT_FOUND"));
+        call(get(BASE + "/not-a-uuid"), a).andExpect(status().isBadRequest());
+        // Cross tenant: tenant B asking for tenant A's real invoice gets the same 404 as for an unknown id.
+        call(get(BASE + "/" + posted), a).andExpect(status().isOk());
+        call(get(BASE + "/" + posted), b).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_INVOICE_NOT_FOUND"));
+    }
+
+    @Test
+    void detailPermissionMatrix() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sdetperm", "items-terms");
+        Books books = books(owner);
+        UUID inv = invoice(owner, books, books.branch(), null, null, null, "INV/P1", "2026-05-10", "POSTED", "10",
+                "10", "0", "0", "10");
+        String url = BASE + "/" + inv;
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        for (String role : new String[] { "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR", "ACCOUNTANT" }) {
+            mvc.perform(get(url).header("Authorization", staffBearer(owner, role))).andExpect(status().isOk());
+        }
+        mvc.perform(get(url).header("Authorization", staffBearer(owner, "INVENTORY_MANAGER")))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
     }
 

@@ -19,11 +19,6 @@ tags:
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
-- description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
-    \ are never listed). Only the list exists so far: billing, posting, credit notes\
-    \ and printing are not built, so no invoice can be created yet. Money is decimal\
-    \ text with 4 decimals."
-  name: Sales invoices
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
@@ -38,6 +33,11 @@ tags:
   name: Tax rates
 - description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
   name: Free-quantity schemes
+- description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
+    \ are never listed). Only the list and the details exist so far: billing, posting,\
+    \ credit notes and printing are not built, so no invoice can be created yet. Money\
+    \ is decimal text with 4 decimals."
+  name: Sales invoices
 - description: "Salesmen and agents, transporters, terms and conditions, narrations\
     \ and payment modes: what sales and purchase documents pick from."
   name: Document masters
@@ -9544,6 +9544,51 @@ paths:
                 $ref: "#/components/schemas/SalesInvoicePage"
           description: "SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND"
       summary: Sales invoices (page envelope)
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}:
+    get:
+      description: "A posted or cancelled invoice of the tenant: header, customer\
+        \ (partyId null = walk-in), lines in entry order (a snapshot of what was sold),\
+        \ totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting\
+        \ and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS,\
+        \ CANCEL; none is built yet so each says available false with a reason). Money\
+        \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
+        \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
+      operationId: get_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: The invoice
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: The id is not a UUID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: SALES_INVOICE_NOT_FOUND
+      summary: One sales invoice with its lines
       tags:
       - Sales invoices
   /api/v1/salts:
@@ -21239,6 +21284,148 @@ components:
           - SHARE
           - CANCEL
         reason:
+          type: string
+    SalesInvoiceDetail:
+      type: object
+      properties:
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceDetailAction"
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cancelReason:
+          type: string
+        cancelledAt:
+          type: string
+          format: date-time
+        companyId:
+          type: string
+          format: uuid
+        companyName:
+          type: string
+        createdByName:
+          type: string
+        customer:
+          $ref: "#/components/schemas/SalesInvoiceDetailCustomer"
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceDetailLine"
+        paymentMode:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        saleType:
+          type: string
+        status:
+          type: string
+        totals:
+          $ref: "#/components/schemas/SalesInvoiceDetailTotals"
+        version:
+          type: integer
+          format: int64
+    SalesInvoiceDetailAction:
+      type: object
+      properties:
+        available:
+          type: boolean
+        key:
+          type: string
+          enum:
+          - REPRINT
+          - SHARE_WHATSAPP
+          - SHARE_SMS
+          - CANCEL
+        reason:
+          type: string
+    SalesInvoiceDetailCustomer:
+      type: object
+      properties:
+        gstin:
+          type: string
+        name:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+    SalesInvoiceDetailLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        discount:
+          type: string
+        discountPct:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        freeQty:
+          type: string
+        gstRate:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igst:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        lineTotal:
+          type: string
+        mrp:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    SalesInvoiceDetailTotals:
+      type: object
+      properties:
+        cess:
+          type: string
+        cgst:
+          type: string
+        discount:
+          type: string
+        gross:
+          type: string
+        igst:
+          type: string
+        net:
+          type: string
+        roundOff:
+          type: string
+        sgst:
+          type: string
+        tax:
+          type: string
+        taxable:
           type: string
     SalesInvoicePage:
       type: object

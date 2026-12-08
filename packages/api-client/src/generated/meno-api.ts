@@ -3671,6 +3671,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One sales invoice with its lines
+         * @description A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS, CANCEL; none is built yet so each says available false with a reason). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an unknown id and another tenant's id are all 404. Needs sales.invoice.view.
+         */
+        get: operations["get_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/salts": {
         parameters: {
             query?: never;
@@ -8680,6 +8700,82 @@ export interface components {
             /** @enum {string} */
             key?: "REPRINT" | "SHARE" | "CANCEL";
             reason?: string;
+        };
+        SalesInvoiceDetail: {
+            actions?: components["schemas"]["SalesInvoiceDetailAction"][];
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            cancelReason?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            /** Format: uuid */
+            companyId?: string;
+            companyName?: string;
+            createdByName?: string;
+            customer?: components["schemas"]["SalesInvoiceDetailCustomer"];
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["SalesInvoiceDetailLine"][];
+            paymentMode?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            saleType?: string;
+            status?: string;
+            totals?: components["schemas"]["SalesInvoiceDetailTotals"];
+            /** Format: int64 */
+            version?: number;
+        };
+        SalesInvoiceDetailAction: {
+            available?: boolean;
+            /** @enum {string} */
+            key?: "REPRINT" | "SHARE_WHATSAPP" | "SHARE_SMS" | "CANCEL";
+            reason?: string;
+        };
+        SalesInvoiceDetailCustomer: {
+            gstin?: string;
+            name?: string;
+            /** Format: uuid */
+            partyId?: string;
+        };
+        SalesInvoiceDetailLine: {
+            batchNo?: string;
+            cgst?: string;
+            discount?: string;
+            discountPct?: string;
+            /** Format: date */
+            expiryDate?: string;
+            freeQty?: string;
+            gstRate?: string;
+            /** Format: uuid */
+            id?: string;
+            igst?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            lineTotal?: string;
+            mrp?: string;
+            qty?: string;
+            rate?: string;
+            sgst?: string;
+            taxable?: string;
+        };
+        SalesInvoiceDetailTotals: {
+            cess?: string;
+            cgst?: string;
+            discount?: string;
+            gross?: string;
+            igst?: string;
+            net?: string;
+            roundOff?: string;
+            sgst?: string;
+            tax?: string;
+            taxable?: string;
         };
         SalesInvoicePage: {
             actions?: components["schemas"]["SalesInvoiceAction"][];
@@ -19421,6 +19517,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesInvoicePage"];
+                };
+            };
+        };
+    };
+    get_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDetail"];
+                };
+            };
+            /** @description The id is not a UUID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDetail"];
+                };
+            };
+            /** @description SALES_INVOICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDetail"];
                 };
             };
         };
