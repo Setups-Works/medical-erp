@@ -78,7 +78,7 @@ class SalesReturnIntegrationTest {
     }
 
     @Test
-    void anEmptyTenantSeesAnEmptyListWithTheNotBuiltActions() throws Exception {
+    void anEmptyTenantSeesAnEmptyListWithNewReturnOpenAndExchangeNotBuilt() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "sret-empty", "items-terms");
         books(owner);
         call(get(BASE), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0))
@@ -87,8 +87,7 @@ class SalesReturnIntegrationTest {
                 .andExpect(jsonPath("$.summary.netTotal").value("0.0000"))
                 .andExpect(jsonPath("$.summary.draftCount").value(0))
                 .andExpect(jsonPath("$.actions[0].key").value("NEW_RETURN"))
-                .andExpect(jsonPath("$.actions[0].available").value(false))
-                .andExpect(jsonPath("$.actions[0].reason").isNotEmpty())
+                .andExpect(jsonPath("$.actions[0].available").value(true))
                 .andExpect(jsonPath("$.actions[1].key").value("EXCHANGE"))
                 .andExpect(jsonPath("$.actions[1].available").value(false));
     }

@@ -4,8 +4,8 @@ import { signUpThroughForm } from "./fixtures";
 /**
  * Sales returns history (RET-01, read only) on the MSW mocks: the honest empty state, thirty made-up returns over two pages
  * with the figures of the whole filtered set, the search, status, reason and date filters, the date-range message, a details
- * drawer with lines and totals, "New sales return" and "Exchange" disabled as "Not built yet" with the API's reason, a failed
- * load with Try again, a person without the permission and the keyboard. Nothing can be created here: no posted invoice exists.
+ * drawer with lines and totals, "New sales return" a link to the new-return form and "Exchange" disabled as "Not built yet" with the API's reason, a failed
+ * load with Try again, a person without the permission and the keyboard. Creating a draft is in sales-return-new.spec.ts.
  */
 const rowsOf = (page: Page) => page.locator('[data-testid="sr-table"] tbody tr, [data-testid="sr-row"]');
 const setFlag = (page: Page, value: string | null) =>
@@ -21,7 +21,7 @@ test.describe("sales returns", () => {
     await expect(figures(page)).toContainText("Returns");
     await expect(figures(page)).toContainText("₹0.00");
     await expect(page.getByTestId("sr-not-built")).toContainText("Not built yet");
-    await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "New sales return" })).toBeDisabled();
+    await expect(page.getByTestId("sr-header-actions").getByRole("link", { name: "New sales return" })).toHaveAttribute("href", "/sales/returns/new/");
     await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeDisabled();
   });
 
@@ -125,15 +125,15 @@ test.describe("sales returns", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("New sales return and Exchange are disabled and say Not built yet with the API's reason", async ({ page }) => {
+  test("New sales return is a link to the form and Exchange is disabled and says Not built yet with the API's reason", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/returns/");
     const actions = page.getByTestId("sr-actions");
-    await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "New sales return" })).toBeDisabled();
+    await expect(page.getByTestId("sr-header-actions").getByRole("link", { name: "New sales return" })).toHaveAttribute("href", "/sales/returns/new/");
     await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeDisabled();
     await expect(actions).toContainText("Not built yet");
-    await expect(actions.getByTestId("sr-action-new_return")).toContainText("against a posted sales invoice");
+    await expect(actions.getByTestId("sr-action-new_return")).toHaveCount(0);
     await expect(actions.getByTestId("sr-action-exchange")).toContainText("An exchange needs counter billing");
   });
 

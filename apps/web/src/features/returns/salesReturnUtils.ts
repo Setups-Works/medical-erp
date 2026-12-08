@@ -1,5 +1,6 @@
-import { d } from "@meno/billing-engine";
+import { d, fixed } from "@meno/billing-engine";
 import { isApiError } from "@meno/api-client";
+import { SALES_RETURN_QTY_PATTERN, isUnreturned } from "@meno/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const SALES_RETURN_PERMISSION = "returns.sales.view";
@@ -16,7 +17,8 @@ export const linesText = (count: number | undefined): string => `${count ?? 0} $
 
 /** meno-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesReturnErrorMessage(error: unknown, fallback: string): string {
-  if (isApiError(error) && error.code.startsWith("RETURNS_SALES_") && error.detail) return error.detail;
+  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD") && error.detail) return error.detail;
+  if (isApiError(error) && error.code === "COMMON_IDEMPOTENCY_MISMATCH") return "This return was already sent with different details. Check it and save again.";
   return problemMessage(error, fallback);
 }
 
@@ -55,3 +57,34 @@ export function actionLabel(key: string | undefined): string {
 
 /** "12.0000" → "12", "2.5000" → "2.5": quantities and rates are stored at 4 decimals but read without the trailing zeros. */
 export const plainNumber = (v: string | undefined): string => (v ? d(v).toString() : "");
+
+export const SALES_RETURNS_HREF = "/sales/returns/";
+export const NEW_SALES_RETURN_HREF = "/sales/returns/new/";
+export const SALES_RETURN_MANAGE_PERMISSION = "returns.sales.manage";
+
+/** What each restock choice is called on the new-return form (the codes come from the API's options). */
+export function restockChoiceLabel(state: string | undefined): string {
+  switch (state) {
+    case "SALEABLE":
+      return "Goes back to stock";
+    case "NOT_SALEABLE":
+      return "Not saleable";
+    case "PENDING":
+      return "Decide at posting";
+    default:
+      return restockLabel(state);
+  }
+}
+
+/**
+ * Estimated refund for one line: quantity x rate, plus the line's GST, at 4 decimals; "" until the quantity is a valid
+ * amount above 0. Exact decimals (billing-engine); the API works out the real figures, with rounding, when the return is posted.
+ */
+export function estimatedLineRefund(qty: string, rate: string | undefined, gstRate: string | undefined): string {
+  const q = qty.trim();
+  if (!SALES_RETURN_QTY_PATTERN.test(q) || isUnreturned(q) || !rate) return "";
+  return fixed(d(q).times(rate).times(d(1).plus(d(gstRate || "0").div(100))), 4);
+}
+
+/** The total of the lines' estimates, as 4-decimal text. */
+export const estimatedRefundTotal = (parts: readonly string[]): string => fixed(parts.reduce((sum, p) => sum.plus(p || "0"), d(0)), 4);

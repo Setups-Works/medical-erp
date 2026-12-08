@@ -23,9 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sales returns (RET-01, POS-12): the history ("Return management", /sales/returns), read side only. Creating a return
- * against an invoice, posting it (stock back only if saleable, credit note, GST) and exchange are not built, because no
- * posted sales invoice exists yet; in practice the list is empty outside tests.
+ * Sales returns (RET-01, POS-12): the history ("Return management", /sales/returns), read side. Draft returns are
+ * written by {@link SalesReturnDraftService}. Posting (stock back only if saleable, credit note, GST) and exchange are
+ * not built.
  *
  * <p>Rules this task set itself (Prakalya to confirm; also in the module AGENTS.md):
  * <ul>
@@ -41,13 +41,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class SalesReturnService {
 
     public static final String VIEW = "returns.sales.view";
+    public static final String MANAGE = "returns.sales.manage";
     /** Money is shown at the stored scale: numeric(18,4). */
     static final int MONEY_SCALE = 4;
 
-    /** The things a person will be able to do on this page. None is built yet, and the API says so. */
+    /**
+     * The things a person can do on this page. NEW_RETURN (a draft against a posted invoice) is built and needs
+     * returns.sales.manage; EXCHANGE is not built, and the API says so.
+     */
     public enum ActionKey {
-        NEW_RETURN("A return is made against a posted sales invoice, and counter billing is not built yet."),
-        EXCHANGE("An exchange needs counter billing and sales returns, which are not built yet.");
+        NEW_RETURN("You don't have permission to make a sales return."),
+        EXCHANGE("An exchange needs counter billing and sales returns to be posted, which are not built yet.");
 
         private final String reason;
 
@@ -58,10 +62,12 @@ public class SalesReturnService {
 
     private final SalesReturnStore store;
     private final PermissionChecker permissions;
+    private final SalesReturnProperties properties;
 
-    SalesReturnService(SalesReturnStore store, PermissionChecker permissions) {
+    SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties) {
         this.store = store;
         this.permissions = permissions;
+        this.properties = properties;
     }
 
     // ------------------------------------------------------------------ what the screens receive (money as text)
@@ -108,9 +114,13 @@ public class SalesReturnService {
     public record ReasonOption(String code, String label) {
     }
 
-    /** What the filters need: the reasons and the statuses, never hard-coded in the screen. */
+    /**
+     * What the screens need, never hard-coded in them: the reasons, statuses and restock marks, and the limits of a
+     * new return.
+     */
     @Schema(name = "SalesReturnOptions")
-    public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses) {
+    public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses, List<String> restockStates,
+            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength) {
     }
 
     /** The list filters as the API receives them (all optional). */
@@ -171,22 +181,36 @@ public class SalesReturnService {
     public ReturnDetail get(UUID id) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        Header h = store.find(tenantId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
-                "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there."));
+        return read(tenantId, id);
+    }
+
+    /** The return without a permission check, for the draft service that has checked its own. */
+    ReturnDetail read(UUID tenantId, UUID id) {
+        Header h = store.find(tenantId, id).orElseThrow(SalesReturnService::notFound);
         return detail(h, store.lines(tenantId, id));
+    }
+
+    static MenoException notFound() {
+        return new MenoException(HttpStatus.NOT_FOUND, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
     }
 
     @Transactional(readOnly = true)
     public ReturnOptions options() {
         permissions.require(VIEW);
         return new ReturnOptions(store.reasons().stream().map(r -> new ReasonOption(r.code(), r.label())).toList(),
-                Arrays.stream(SalesReturnStatus.values()).map(Enum::name).toList());
+                Arrays.stream(SalesReturnStatus.values()).map(Enum::name).toList(),
+                Arrays.stream(SalesReturnRules.RestockState.values()).map(Enum::name).toList(),
+                properties.maxLines(), properties.invoiceSearchLimit(), SalesReturnRules.NOTES_MAX,
+                SalesReturnRules.CANCEL_REASON_MAX);
     }
 
     // ------------------------------------------------------------------ mapping
 
-    private static List<Action> actions() {
-        return Arrays.stream(ActionKey.values()).map(k -> new Action(k, false, k.reason)).toList();
+    private List<Action> actions() {
+        boolean canCreate = permissions.has(MANAGE);
+        return Arrays.stream(ActionKey.values()).map(k -> k == ActionKey.NEW_RETURN
+                ? new Action(k, canCreate, canCreate ? null : k.reason)
+                : new Action(k, false, k.reason)).toList();
     }
 
     private static ReturnSummary summary(Header h) {

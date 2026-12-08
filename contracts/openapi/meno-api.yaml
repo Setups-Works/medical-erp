@@ -69,11 +69,6 @@ tags:
   name: Inventory dashboard
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
-- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
-    \ the history exists so far: creating a return against an invoice, posting it\
-    \ (stock back only if saleable, credit note, GST) and exchange are not built.\
-    \ Money and quantities are decimal text with 4 decimals."
-  name: Sales returns
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -85,6 +80,12 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
+    \ the history and draft returns against a posted invoice exist. A draft is a record\
+    \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
+    \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
+    \ are decimal text with 4 decimals."
+  name: Sales returns
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
@@ -233,6 +234,7 @@ paths:
           - PARTIES
           - DOCUMENTS
           - PURCHASING
+          - SALES
           - INVENTORY
           - DATA
           - DEVICES
@@ -1095,6 +1097,7 @@ paths:
           - PURCHASE_ORDER
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
+          - SALES_RETURN
           - FREE_QTY_SCHEME
           - RACK
           - STOCK_ADJUSTMENT
@@ -1125,6 +1128,7 @@ paths:
           - PARTIES
           - DOCUMENTS
           - PURCHASING
+          - SALES
           - INVENTORY
           - DATA
           - DEVICES
@@ -2123,7 +2127,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -2172,7 +2176,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_5
+      operationId: create_6
       requestBody:
         content:
           application/json:
@@ -3497,7 +3501,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: q
@@ -3570,7 +3574,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_4
+      operationId: create_5
       requestBody:
         content:
           application/json:
@@ -3721,7 +3725,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -3814,7 +3818,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_3
+      operationId: create_4
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -3947,7 +3951,7 @@ paths:
       description: DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match
         = the version. The note stays on record and can't be changed again. Needs
         purchase.grn.manage.
-      operationId: cancel_4
+      operationId: cancel_5
       parameters:
       - in: path
         name: id
@@ -8178,7 +8182,7 @@ paths:
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: status
@@ -8268,7 +8272,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create_2
+      operationId: create_3
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -8471,7 +8475,7 @@ paths:
       description: DRAFT or ISSUED to CANCELLED with a reason (1 to 200 characters).
         If-Match = the version. The order stays on record and can't be changed again.
         Needs purchase.order.manage.
-      operationId: cancel_3
+      operationId: cancel_4
       parameters:
       - in: path
         name: id
@@ -8595,7 +8599,7 @@ paths:
         \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
         \ (a code from /options), q (return number or supplier name, 2+ characters),\
         \ from / to (return date, inclusive). Needs returns.purchase.view."
-      operationId: list_1
+      operationId: list_2
       parameters:
       - in: query
         name: status
@@ -8690,7 +8694,7 @@ paths:
         \ line is a batch of that branch, once, for no more than it has on hand; the\
         \ rate is per unit before GST. Nothing leaves stock. Send an Idempotency-Key\
         \ (UUID): the same key returns the same return (200)."
-      operationId: create_1
+      operationId: create_2
       parameters:
       - in: header
         name: Idempotency-Key
@@ -8813,7 +8817,7 @@ paths:
     post:
       description: Needs returns.purchase.manage and If-Match. Only a draft; the reason
         is kept.
-      operationId: cancel_2
+      operationId: cancel_3
       parameters:
       - in: path
         name: id
@@ -9457,9 +9461,9 @@ paths:
         \ / to (return date, yyyy-MM-dd, inclusive; from not after to). net is the\
         \ return total after round-off. summary covers the whole filtered set: returnCount,\
         \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
-        \ done on the page (NEW_RETURN, EXCHANGE); none is built yet so each says\
-        \ available false with a reason. Needs returns.sales.view."
-      operationId: list_7
+        \ done on the page (NEW_RETURN, available when the person has returns.sales.manage;\
+        \ EXCHANGE, not built so available false with a reason). Needs returns.sales.view."
+      operationId: list_1
       parameters:
       - in: query
         name: q
@@ -9554,9 +9558,85 @@ paths:
       summary: Sales returns (page envelope)
       tags:
       - Sales returns
+    post:
+      description: "Needs returns.sales.manage. Made against one POSTED invoice of\
+        \ a branch the person works at; the return takes the invoice's branch and\
+        \ customer, the next number of that branch's Sales return (SR) series for\
+        \ today's financial year, and today's date. Each line names an invoice line\
+        \ once, with a quantity (above 0, up to 4 decimals) of at most what is still\
+        \ returnable; restockState is SALEABLE, NOT_SALEABLE or PENDING (default).\
+        \ Amounts are a pro-rated snapshot of the sold line. A draft is a record only:\
+        \ no stock comes back, no credit note. Send an Idempotency-Key (UUID): the\
+        \ same key returns the same return (200)."
+      operationId: create_1
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesReturnCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "Field errors, RETURNS_SALES_INVOICE_REQUIRED, RETURNS_SALES_REASON_INVALID,\
+            \ RETURNS_SALES_LINES_REQUIRED, RETURNS_SALES_TOO_MANY_LINES, RETURNS_SALES_LINE_REQUIRED,\
+            \ RETURNS_SALES_QTY_INVALID, RETURNS_SALES_RESTOCK_STATE_INVALID, RETURNS_SALES_NOTES_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_SALES_INVOICE_NOT_FOUND (also another tenant's or\
+            \ an unposted invoice), RETURNS_SALES_LINE_NOT_ON_INVOICE"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: TENANCY_NUMBER_SERIES_*
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE, RETURNS_SALES_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Save a draft sales return
+      tags:
+      - Sales returns
   /api/v1/sales-returns/options:
     get:
-      description: The return reasons and the statuses. Needs returns.sales.view.
+      description: "The return reasons, statuses and restock marks, and the limits\
+        \ of a new return (maxLines, invoiceSearchLimit, notesMaxLength, cancelReasonMaxLength).\
+        \ Needs returns.sales.view."
       operationId: options_1
       responses:
         "200":
@@ -9572,6 +9652,90 @@ paths:
                 $ref: "#/components/schemas/SalesReturnOptions"
           description: COMMON_PERMISSION_DENIED
       summary: What the filters need
+      tags:
+      - Sales returns
+  /api/v1/sales-returns/returnable-invoices:
+    get:
+      description: "Needs returns.sales.manage. Only POSTED invoices of the branches\
+        \ the person works at, newest first, at most `limit` (see /options). q (2+\
+        \ characters) matches the invoice number or the customer name; leave it out\
+        \ for the latest invoices. branchId narrows to one branch."
+      operationId: returnableInvoices
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoicePage"
+          description: The invoices
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoicePage"
+          description: RETURNS_SALES_SEARCH_TOO_SHORT
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoicePage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoicePage"
+          description: RETURNS_SALES_BRANCH_NOT_FOUND
+      summary: Posted invoices a return can be made against
+      tags:
+      - Sales returns
+  /api/v1/sales-returns/returnable-invoices/{invoiceId}:
+    get:
+      description: "Needs returns.sales.manage. Each line has soldQty, returnedQty\
+        \ (DRAFT and POSTED returns, not cancelled ones) and returnableQty."
+      operationId: returnableInvoice
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoiceDetail"
+          description: The invoice and its lines
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoiceDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnableInvoiceDetail"
+          description: RETURNS_SALES_INVOICE_NOT_FOUND (also another tenant's or an
+            unposted invoice)
+      summary: One posted invoice with what can still be returned
       tags:
       - Sales returns
   /api/v1/sales-returns/{id}:
@@ -9608,6 +9772,63 @@ paths:
       summary: One sales return with its lines
       tags:
       - Sales returns
+  /api/v1/sales-returns/{id}/cancel:
+    post:
+      description: Needs returns.sales.manage and If-Match. Only a draft; the reason
+        is kept and the quantities it held become returnable again.
+      operationId: cancel_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesReturnCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Cancelled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: RETURNS_SALES_CANCEL_REASON_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_SALES_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT"
+      summary: Cancel a draft sales return
+      tags:
+      - Sales returns
   /api/v1/sales/invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -9622,7 +9843,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: q
@@ -20884,6 +21105,80 @@ components:
           format: uuid
         name:
           type: string
+    ReturnableInvoice:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+    ReturnableInvoiceDetail:
+      type: object
+      properties:
+        invoice:
+          $ref: "#/components/schemas/ReturnableInvoice"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnableInvoiceLine"
+    ReturnableInvoiceLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        gstRate:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        rate:
+          type: string
+        returnableQty:
+          type: string
+        returnedQty:
+          type: string
+        salesLineId:
+          type: string
+          format: uuid
+        soldQty:
+          type: string
+    ReturnableInvoicePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnableInvoice"
+        limit:
+          type: integer
+          format: int32
     RoleColumn:
       type: object
       properties:
@@ -21114,6 +21409,41 @@ components:
           - EXCHANGE
         reason:
           type: string
+    SalesReturnCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - reason
+    SalesReturnCreateRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        reasonCode:
+          type: string
+          description: A code from the reasons in /options
+          maxLength: 30
+          minLength: 1
+        salesInvoiceId:
+          type: string
+          format: uuid
+          description: A POSTED sales invoice; this build only returns against an
+            invoice
+      required:
+      - lines
+      - reasonCode
+      - salesInvoiceId
     SalesReturnDetail:
       type: object
       properties:
@@ -21228,13 +21558,47 @@ components:
           type: string
         taxable:
           type: string
+    SalesReturnLineRequest:
+      type: object
+      properties:
+        qty:
+          type: string
+          description: "Above 0, up to 4 decimals, decimal text"
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+        restockState:
+          type: string
+          description: "SALEABLE, NOT_SALEABLE or PENDING (default)"
+          maxLength: 12
+          minLength: 0
+        salesLineId:
+          type: string
+          format: uuid
+      required:
+      - qty
+      - salesLineId
     SalesReturnOptions:
       type: object
       properties:
+        cancelReasonMaxLength:
+          type: integer
+          format: int32
+        invoiceSearchLimit:
+          type: integer
+          format: int32
+        maxLines:
+          type: integer
+          format: int32
+        notesMaxLength:
+          type: integer
+          format: int32
         reasons:
           type: array
           items:
             $ref: "#/components/schemas/SalesReturnReasonOption"
+        restockStates:
+          type: array
+          items:
+            type: string
         statuses:
           type: array
           items:

@@ -1,6 +1,7 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SalesReturnCreateRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -29,3 +30,32 @@ export const useSalesReturn = (id: string | null) =>
 /** The reasons and statuses for the filters: never hard-coded in the screen. */
 export const useSalesReturnOptions = (enabled = true) =>
   useQuery({ queryKey: keys.sales.returnOptions, queryFn: () => api.get("/api/v1/sales-returns/options"), staleTime: 5 * 60_000, enabled });
+
+// ---------------------------------------------------------------- new sales return (RET-01, needs returns.sales.manage)
+
+/** Posted invoices a return can be made against, newest first. No previous-page placeholder: Enter in the search box picks the first hit, so stale hits must not stay on screen. `q` is invoice number or customer (2+ letters), blank lists the latest. */
+export const useReturnableInvoices = (q: string | undefined, branchId: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: keys.sales.returnableInvoices(q ?? "", branchId ?? ""),
+    queryFn: () => api.get("/api/v1/sales-returns/returnable-invoices", { query: { q, branchId } }),
+    enabled,
+    retry: false,
+  });
+
+/** One posted invoice with, for each line, how much was sold, already returned and can still go back. */
+export const useReturnableInvoice = (invoiceId: string | null) =>
+  useQuery({
+    queryKey: keys.sales.returnableInvoice(invoiceId ?? ""),
+    queryFn: () => api.get("/api/v1/sales-returns/returnable-invoices/{invoiceId}", { params: { invoiceId: invoiceId ?? "" } }),
+    enabled: Boolean(invoiceId),
+    retry: false,
+  });
+
+/** Saves a draft. `idempotencyKey` is made once per form attempt, so a retry returns the same return, not a second one. */
+export function useCreateSalesReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: SalesReturnCreateRequest; idempotencyKey: string }) => api.post("/api/v1/sales-returns", { body, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sales", "returns"] }),
+  });
+}
