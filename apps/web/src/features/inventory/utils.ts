@@ -535,3 +535,21 @@ export function movementSourceText(m: { sourceType?: string; sourceNo?: string }
   const label = sourceLabel(m.sourceType);
   return [label, m.sourceNo?.trim()].filter(Boolean).join(" ");
 }
+
+// ---------------------------------------------------------------- one batch (INV-20)
+
+export const BATCH_BLOCK_PERMISSION = "inventory.batch.block";
+export const BATCH_LIST_HREF = "/inventory/batches/";
+export const batchHref = (id: string) => `/inventory/batches/detail/?id=${encodeURIComponent(id)}`;
+
+export type BatchMove = { status: "ACTIVE" | "BLOCKED" | "RECALLED"; label: string; done: string };
+const RELEASE: BatchMove = { status: "ACTIVE", label: "Release", done: "released" };
+const BLOCK: BatchMove = { status: "BLOCKED", label: "Block", done: "blocked" };
+const RECALL: BatchMove = { status: "RECALLED", label: "Mark recalled", done: "marked recalled" };
+
+/** The moves the API allows from a status (BatchStatusRules). A recalled batch can only be released. */
+export function batchMoves(status: string | null | undefined): BatchMove[] {
+  if (status === "BLOCKED") return [RECALL, RELEASE];
+  if (status === "RECALLED") return [RELEASE];
+  return [BLOCK, RECALL];
+}
