@@ -220,6 +220,8 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]
 
 // sales invoice list (POS-20, V202612082000): OW BM PH BO AC (no auditor role yet).
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.invoice.view"];
+// suspended bills (POS-09, V202612083000): OW BM PH BO hold, see and discard them.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.held.manage", "sales.held.view"];
 
 // document masters (DOC-04, V202612074000): the owner manages; branch manager and accountant can look.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.master.manage", "sales.master.view"];
@@ -244,7 +246,7 @@ export const PERMISSION_MODULES = [
     ],
   },
   { code: "notification", label: "Notifications", permissions: [["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
-  { code: "sales", label: "Sales", permissions: [["sales.dashboard.view", "See the retail dashboard"], ["sales.invoice.view", "See sales invoices"], ["sales.master.manage", "Add and change salesmen, transporters, terms, narrations and payment modes"], ["sales.master.view", "See salesmen, transporters, terms, narrations and payment modes"]] },
+  { code: "sales", label: "Sales", permissions: [["sales.dashboard.view", "See the retail dashboard"], ["sales.invoice.view", "See sales invoices"], ["sales.held.manage", "Hold bills and discard held bills"], ["sales.held.view", "See suspended (held) bills"], ["sales.master.manage", "Add and change salesmen, transporters, terms, narrations and payment modes"], ["sales.master.view", "See salesmen, transporters, terms, narrations and payment modes"]] },
   { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.grn.manage", "Record and cancel goods received notes"], ["purchase.grn.view", "See goods received notes and their lines"], ["purchase.invoice.view", "See the list of purchase invoices"], ["purchase.order.manage", "Create, issue and cancel purchase orders"], ["purchase.order.view", "See purchase orders and their lines"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
   { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },

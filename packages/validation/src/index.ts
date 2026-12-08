@@ -28,3 +28,4 @@ export * from "./doctor";
 export * from "./salesInvoice";
 export * from "./salesReturn";
 export * from "./salesCreditNote";
+export * from "./heldBill";

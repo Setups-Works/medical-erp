@@ -58,7 +58,8 @@ public enum AuditEntity {
     TERMS_CONDITION("Terms and conditions"),
     NARRATION("Narration"),
     PAYMENT_MODE("Payment mode"),
-    DOCTOR("Doctor");
+    DOCTOR("Doctor"),
+    HELD_BILL("Held bill");
 
     private final String label;
 
