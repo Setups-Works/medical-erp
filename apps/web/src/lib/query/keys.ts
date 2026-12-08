@@ -185,6 +185,12 @@ export const keys = {
     invoice: (id: string) => ["gst-validation", "invoice", id] as const,
     masters: ["gst-validation", "masters"] as const,
   },
+  // HSN summary (taxation /api/v1/gst/hsn-summary, GST-02)
+  hsnSummary: {
+    all: ["hsn-summary"] as const,
+    options: ["hsn-summary", "options"] as const,
+    report: (filter: Record<string, string | undefined>) => ["hsn-summary", "report", filter] as const,
+  },
 
   reports: {
     all: ["reports"] as const,
