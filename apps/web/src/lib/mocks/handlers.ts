@@ -6697,6 +6697,111 @@ const doctorHandlers = [
   http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
 ];
 
+// ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)
+// The list starts empty: MENO ships no statutory entries. E2E only: sessionStorage "meno.mock.banned" = "error" makes the list fail
+// (the error state and Try again); "conflict" makes the next lift answer 409 (someone else changed the entry first).
+type MockBanned = { id: string; tenantId: string; kind: "BANNED" | "RECALLED"; title: string; itemId?: string; itemName?: string; batchNo?: string; referenceNo: string; notifiedOn: string; sourceNote?: string; reason?: string; status: "ACTIVE" | "LIFTED"; liftedOn?: string; liftedNote?: string; key?: string; createdAt: string; updatedAt: string; version: number };
+const mockBanned: MockBanned[] = [];
+const bannedFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.banned");
+  } catch {
+    return null;
+  }
+};
+const bannedView = ({ tenantId: _t, key: _k, ...rest }: MockBanned) => rest;
+// The calendar day in the browser's zone (the API uses the business day, Asia/Kolkata): toISOString would be UTC.
+const bannedToday = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const bannedHandlers = [
+  http.get(`${API}/compliance/banned-drugs/options`, withAuth(({ user }) => !permissionsOf(user).includes("compliance.banned.view") ? denied() : HttpResponse.json({
+    kinds: [{ code: "BANNED", label: "Banned" }, { code: "RECALLED", label: "Recalled" }],
+    statuses: [{ code: "ACTIVE", label: "Active" }, { code: "LIFTED", label: "Lifted" }],
+    limits: { minSearchLength: 2, defaultPageSize: 25, maxPageSize: 100, titleMax: 200, batchNoMax: 40, referenceNoMax: 100, sourceNoteMax: 300, reasonMax: 300, liftNoteMin: 3, liftNoteMax: 200 },
+    mode: "ADVISORY",
+  }))),
+  http.get(`${API}/compliance/banned-drugs/check`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.banned.view")) return denied();
+    const query = new URL(request.url).searchParams;
+    const itemId = query.get("itemId") ?? "";
+    const batchNo = query.get("batchNo")?.trim() || undefined;
+    const matches = mockBanned.filter((e) => e.tenantId === user.tenantId && e.status === "ACTIVE" && e.itemId === itemId && (!e.batchNo || e.batchNo.toLowerCase() === batchNo?.toLowerCase()));
+    return HttpResponse.json({ itemId, batchNo, blocked: matches.length > 0, mode: "ADVISORY", matches: matches.map(bannedView) });
+  })),
+  http.get(`${API}/compliance/banned-drugs`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.banned.view")) return denied();
+    if (bannedFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+    const query = new URL(request.url).searchParams;
+    const q = (query.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return problem(400, "COMPLIANCE_BANNED_SEARCH_TOO_SHORT", "Type at least 2 characters to search.", { field: "q" });
+    const kind = (query.get("kind") ?? "").toUpperCase();
+    const status = (query.get("status") ?? "ACTIVE").toUpperCase();
+    const page = Number(query.get("page") ?? 0);
+    const size = Number(query.get("size") ?? 25);
+    const mine = mockBanned.filter((e) => e.tenantId === user.tenantId);
+    const rows = mine
+      .filter((e) => (status === "ALL" || e.status === status) && (!kind || e.kind === kind))
+      .filter((e) => !q || [e.title, e.referenceNo, e.batchNo, e.itemName].some((v) => v?.toLowerCase().includes(q)))
+      .sort((a, b) => b.notifiedOn.localeCompare(a.notifiedOn) || b.createdAt.localeCompare(a.createdAt));
+    return HttpResponse.json({
+      items: rows.slice(page * size, (page + 1) * size).map(bannedView),
+      page,
+      size,
+      totalItems: rows.length,
+      totalPages: Math.ceil(rows.length / size),
+      summary: { activeBanned: mine.filter((e) => e.status === "ACTIVE" && e.kind === "BANNED").length, activeRecalled: mine.filter((e) => e.status === "ACTIVE" && e.kind === "RECALLED").length, lifted: mine.filter((e) => e.status === "LIFTED").length },
+    });
+  })),
+  http.get(`${API}/compliance/banned-drugs/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("compliance.banned.view")) return denied();
+    const e = mockBanned.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+    return e ? HttpResponse.json(bannedView(e), { headers: { ETag: `"${e.version}"` } }) : problem(404, "COMPLIANCE_BANNED_NOT_FOUND", "This entry doesn't exist.");
+  })),
+  http.post(`${API}/compliance/banned-drugs`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.banned.manage")) return denied();
+    const b = await body(request);
+    const key = request.headers.get("Idempotency-Key") ?? undefined;
+    const earlier = key ? mockBanned.find((e) => e.tenantId === user.tenantId && e.key === key) : undefined;
+    if (earlier) return HttpResponse.json(bannedView(earlier), { status: 200, headers: { ETag: `"${earlier.version}"`, "Idempotent-Replayed": "true" } });
+    const kind = String(b.kind ?? "").toUpperCase();
+    if (kind !== "BANNED" && kind !== "RECALLED") return invalid("COMMON_VALIDATION_FAILED", "Choose banned or recalled.");
+    const title = str(b.title);
+    const referenceNo = str(b.referenceNo);
+    const notifiedOn = str(b.notifiedOn);
+    if (!title || !referenceNo || !notifiedOn) return invalid("COMMON_VALIDATION_FAILED", "Some request values are not valid.");
+    const batchNo = str(b.batchNo);
+    if (batchNo && kind !== "RECALLED") return problem(422, "COMPLIANCE_BANNED_BATCH_ONLY_FOR_RECALL", "A batch number can only be given for a recall.", { field: "batchNo" });
+    if (notifiedOn > bannedToday()) return problem(422, "COMPLIANCE_BANNED_NOTIFIED_DATE_INVALID", "The notice date can't be in the future.", { field: "notifiedOn" });
+    const itemId = str(b.itemId);
+    const item = itemId ? mockItems().find((i) => i.id === itemId) : undefined;
+    if (itemId && !item) return problem(404, "COMPLIANCE_BANNED_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field: "itemId" });
+    if (mockBanned.some((e) => e.tenantId === user.tenantId && e.status === "ACTIVE" && e.kind === kind && e.title.toLowerCase() === title.toLowerCase() && (e.batchNo ?? "") === (batchNo ?? "") && e.referenceNo.toLowerCase() === referenceNo.toLowerCase()))
+      return problem(409, "COMPLIANCE_BANNED_DUPLICATE", "This notice is already on the list for this medicine and batch.");
+    const now = new Date().toISOString();
+    const next: MockBanned = { id: newId(), tenantId: user.tenantId, kind, title, itemId, itemName: item?.name, batchNo, referenceNo, notifiedOn, sourceNote: str(b.sourceNote), reason: str(b.reason), status: "ACTIVE", key, createdAt: now, updatedAt: now, version: 0 };
+    mockBanned.push(next);
+    return HttpResponse.json(bannedView(next), { status: 201, headers: { ETag: `"0"`, Location: `/api/v1/compliance/banned-drugs/${next.id}` } });
+  })),
+  http.post(`${API}/compliance/banned-drugs/:id/lift`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("compliance.banned.manage")) return denied();
+    const e = mockBanned.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+    if (!e) return problem(404, "COMPLIANCE_BANNED_NOT_FOUND", "This entry doesn't exist.");
+    if (e.status === "LIFTED") return problem(409, "COMPLIANCE_BANNED_ALREADY_LIFTED", "This entry has already been lifted.");
+    if (bannedFlag() === "conflict" || ifMatchOf(request) !== e.version) return conflict();
+    const b = await body(request);
+    const liftedOn = str(b.liftedOn);
+    const note = str(b.note);
+    if (!liftedOn || !note || note.length < 3 || note.length > 200) return invalid("COMMON_VALIDATION_FAILED", "Write a note of 3 to 200 characters.");
+    if (liftedOn > bannedToday()) return problem(422, "COMPLIANCE_BANNED_LIFT_DATE_INVALID", "The date it was lifted can't be in the future.", { field: "liftedOn" });
+    if (liftedOn < e.notifiedOn) return problem(422, "COMPLIANCE_BANNED_LIFT_DATE_INVALID", "The date it was lifted can't be before the notice date.", { field: "liftedOn" });
+    Object.assign(e, { status: "LIFTED", liftedOn, liftedNote: note, version: e.version + 1, updatedAt: new Date().toISOString() });
+    return HttpResponse.json(bannedView(e), { headers: { ETag: `"${e.version}"` } });
+  })),
+];
+
 export const builtHandlers = [
   ...platformHandlers,
   ...platformReleaseHandlers,
@@ -7188,6 +7293,7 @@ export const builtHandlers = [
   ...supplierClaimHandlers,
   ...heldBillHandlers,
   ...doctorHandlers,
+  ...bannedHandlers,
   ...schemeHandlers,
   ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)

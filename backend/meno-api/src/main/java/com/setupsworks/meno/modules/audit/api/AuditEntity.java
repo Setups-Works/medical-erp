@@ -59,7 +59,8 @@ public enum AuditEntity {
     NARRATION("Narration"),
     PAYMENT_MODE("Payment mode"),
     DOCTOR("Doctor"),
-    HELD_BILL("Held bill");
+    HELD_BILL("Held bill"),
+    BANNED_DRUG("Banned or recalled drug");
 
     private final String label;
 

@@ -389,6 +389,14 @@ export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
 
+// banned and recalled drugs (CAT-12, CMP-06)
+export type BannedDrug = S["BannedDrug"];
+export type BannedDrugPage = S["BannedDrugPage"];
+export type BannedDrugOptions = S["BannedDrugOptions"];
+export type BannedDrugCheck = S["BannedDrugCheck"];
+export type BannedDrugRequest = S["BannedDrugRequest"];
+export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
+
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];
 export type PendingOrderLinePage = S["PendingOrderLinePage"];
