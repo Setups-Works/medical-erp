@@ -3196,7 +3196,7 @@ export interface paths {
          * Supplier debit notes (page envelope)
          * @description Every branch of the tenant, newest first. Filters (all optional): status, supplierId, q (debit note number or supplier name, 2+ characters), from / to (note date, inclusive). Needs returns.debitnote.view.
          */
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3256,7 +3256,7 @@ export interface paths {
          * Purchase invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Drafts and reversed invoices are included (see status). Filters (all optional): status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our document number, the supplier's invoice number or the supplier's name, 2+ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST + IGST + cess. Needs purchase.invoice.view.
          */
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3643,6 +3643,26 @@ export interface paths {
          * @description Posted invoices only, biggest taxable value first.
          */
         get: operations["items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales invoices (page envelope)
+         * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available false with a reason. Needs sales.invoice.view.
+         */
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8654,6 +8674,57 @@ export interface components {
             /** Format: int32 */
             rowNumber?: number;
             value?: string;
+        };
+        SalesInvoiceAction: {
+            available?: boolean;
+            /** @enum {string} */
+            key?: "REPRINT" | "SHARE" | "CANCEL";
+            reason?: string;
+        };
+        SalesInvoicePage: {
+            actions?: components["schemas"]["SalesInvoiceAction"][];
+            items?: components["schemas"]["SalesInvoiceSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["SalesInvoiceTotals"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesInvoiceSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            customerGstin?: string;
+            customerName?: string;
+            discount?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            gross?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            lineCount?: number;
+            net?: string;
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            roundOff?: string;
+            status?: string;
+            tax?: string;
+            taxable?: string;
+        };
+        SalesInvoiceTotals: {
+            /** Format: int64 */
+            cancelledCount?: number;
+            /** Format: int64 */
+            invoiceCount?: number;
+            netTotal?: string;
         };
         Salt: {
             active?: boolean;
@@ -18007,7 +18078,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 status?: string;
@@ -18122,7 +18193,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 status?: string;
@@ -19294,6 +19365,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierItemPage"];
+                };
+            };
+        };
+    };
+    list_6: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                partyId?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of invoices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoicePage"];
+                };
+            };
+            /** @description SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoicePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoicePage"];
+                };
+            };
+            /** @description SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoicePage"];
                 };
             };
         };

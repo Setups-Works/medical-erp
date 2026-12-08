@@ -162,6 +162,10 @@ export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
 export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
+export type SalesInvoicePage = S["SalesInvoicePage"];
+export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
+export type SalesInvoiceAction = S["SalesInvoiceAction"];
 export type PurchaseItemRow = S["PurchaseItemRow"];
 export type SupplierPrice = S["SupplierPrice"];
 // purchase orders (PUR-01)

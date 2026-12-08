@@ -1,4 +1,6 @@
-import type { RetailTile } from "@meno/api-client";
+import type { Tint } from "@meno/ui";
+import { isApiError, type RetailTile } from "@meno/api-client";
+import { problemMessage } from "@/lib/problem";
 
 /** Tile order and titles. Tiles the server doesn't send are not drawn; keys we don't know are shown after these, titled from the key. */
 export const TILE_TITLES: Record<string, string> = {
@@ -39,4 +41,57 @@ export function tileView(tile: RetailTile): TileView {
   const value = tile.value?.trim();
   if (value) return { kind: "value", value: tile.value as string };
   return { kind: "unavailable", reason: tile.reason?.trim() || undefined };
+}
+
+// ---------------------------------------------------------------- sales invoice list (POS-20)
+
+export const SALES_INVOICE_PERMISSION = "sales.invoice.view";
+export const WALK_IN_CUSTOMER = "Walk-in customer";
+export const SALES_INVOICE_EMPTY = "No sales invoices yet. Invoices appear here once counter billing is in.";
+export const SALES_INVOICE_EMPTY_FILTERED = "No sales invoices match.";
+export const NOT_BUILT_YET = "Not built yet";
+
+/** Invoice status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
+export function salesInvoiceStatus(status: string | undefined): { label: string; tint: Tint } {
+  switch (status) {
+    case "POSTED":
+      return { label: "Posted", tint: "green" };
+    case "CANCELLED":
+      return { label: "Cancelled", tint: "red" };
+    default: {
+      const t = (status ?? "").toLowerCase();
+      return { label: t ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown", tint: "slate" };
+    }
+  }
+}
+
+/** The name kept on the invoice; a walk-in with no name (no customer) reads "Walk-in customer". */
+export const customerLabel = (name: string | null | undefined): string => (name && name.trim() ? name.trim() : WALK_IN_CUSTOMER);
+
+/** "1 line" / "3 lines" for the invoice's line count. */
+export const linesText = (count: number | undefined): string => `${count ?? 0} ${count === 1 ? "line" : "lines"}`;
+
+/** meno-api writes the SALES_* messages for people, so they are shown as sent; the shared codes get their usual wording. */
+export function salesInvoiceErrorMessage(error: unknown, fallback: string): string {
+  if (isApiError(error) && error.code.startsWith("SALES_") && error.detail) return error.detail;
+  return problemMessage(error, fallback);
+}
+
+/** A bad date range is a problem with what was picked, not a failed load, so the screen says so and offers no "Try again". */
+export const isDateRangeError = (error: unknown): boolean => isApiError(error) && error.code === "SALES_DATE_RANGE_INVALID";
+
+/** What an action the API lists as not available shows: the word "Not built yet" and the API's reason. */
+export function actionLabel(key: string | undefined): string {
+  switch (key) {
+    case "REPRINT":
+      return "Reprint";
+    case "SHARE":
+      return "Share";
+    case "CANCEL":
+      return "Cancel invoice";
+    default: {
+      const t = (key ?? "").replaceAll("_", " ").toLowerCase().trim();
+      return t ? t.charAt(0).toUpperCase() + t.slice(1) : "Action";
+    }
+  }
 }

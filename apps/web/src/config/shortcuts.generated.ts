@@ -14,7 +14,7 @@ export const SHORTCUTS: readonly ShortcutSpec[] = [
   {"id":"global.close-dialog-cancel","group":"global","keys":"Esc","action":"Close dialog, cancel the current edit, or leave the field"},
   {"id":"nav.goto.h","group":"goto","keys":"G H","action":"Home dashboard","route":"/dashboard","live":true},
   {"id":"nav.goto.p","group":"goto","keys":"G P","action":"POS billing","route":"/sales/pos","live":false},
-  {"id":"nav.goto.i","group":"goto","keys":"G I","action":"Sales invoices","route":"/sales/invoices","live":false},
+  {"id":"nav.goto.i","group":"goto","keys":"G I","action":"Sales invoices","route":"/sales/invoices","live":true},
   {"id":"nav.goto.o","group":"goto","keys":"G O","action":"Sales orders (wholesale)","route":"/sales/orders","live":false},
   {"id":"nav.goto.e","group":"goto","keys":"G E","action":"Sales returns","route":"/sales/returns","live":false},
   {"id":"nav.goto.q","group":"goto","keys":"G Q","action":"Purchase orders","route":"/purchase/orders","live":true},
