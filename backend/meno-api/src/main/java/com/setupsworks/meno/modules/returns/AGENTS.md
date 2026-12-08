@@ -9,7 +9,7 @@ Sales returns, purchase returns, expiry/breakage returns and claims, credit/debi
 Built (V202612080900): `purchase_return` + `purchase_return_line` (RLS, status DRAFT|POSTED|CANCELLED, reason from lookup list `purchase_return_reason`, batch-wise lines).
 Built (V202612081000): `supplier_claim` + `supplier_claim_line` (RLS, status OPEN|SUBMITTED|SETTLED|REJECTED|CANCELLED, type from lookup list `supplier_claim_type`).
 Built (V202612082200): `sales_return` + `sales_return_line` (RLS, status DRAFT|POSTED|CANCELLED, reason from lookup list `sales_return_reason`, per-line restock mark).
-Built (V202612082400): `sales_credit_note` (RLS, status DRAFT|POSTED|CANCELLED, settlement from lookup list `credit_note_settle_mode`, nullable until posted).
+Built (V202612082400): `sales_credit_note` (RLS, status DRAFT|POSTED|CANCELLED, settlement from lookup list `credit_note_settle_mode`, nullable until posted). The K. Accounting & finance row **Credit notes** (`/sales/credit-notes`, RET-02, Hub BE #1236 / FE #1237) is this same screen: nothing more to build for the list; raising and settling a credit note stay unbuilt (R-08).
 Planned: expiry_return(+line)
 
 ## Public API (`returns.api`)
