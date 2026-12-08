@@ -4133,7 +4133,7 @@ export interface paths {
         };
         /**
          * Batches to pick from when writing a stock adjustment (page envelope)
-         * @description Every batch of the tenant, with or without stock, by medicine name then expiry. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.
+         * @description Every batch of the tenant, with or without stock, by medicine name then expiry. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. expiredOnly=true keeps only batches whose expiry date is before today (server date) and that still have stock; q is then optional. Needs inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.
          */
         get: operations["pickBatches"];
         put?: never;
@@ -21393,6 +21393,7 @@ export interface operations {
             query?: {
                 q?: string;
                 branchId?: string;
+                expiredOnly?: boolean;
                 page?: number;
                 size?: number;
             };

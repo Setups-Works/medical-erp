@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -19,7 +19,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateReturn, useReturnOptions } from "../queries";
-import { RETURNS_HREF, returnErrorMessage } from "../utils";
+import { EXPIRY_REPORT_HREF, RETURNS_HREF, SUPPLIER_CLAIMS_HREF, modeReason, returnErrorMessage, returnModeOf, type ReturnMode } from "../utils";
 
 const NUMBER_SERIES_HREF = "/admin/number-series/";
 
@@ -34,14 +34,21 @@ const header = (
 );
 
 /** Quantity x rate at 4 decimals, empty until both are numbers. The server works it out again. */
+const linkClass = "text-ink underline underline-offset-2 hover:text-ink-2";
+
 const lineAmount = (qty: string, rate: string) => (RETURN_QTY_PATTERN.test(qty) && RETURN_RATE_PATTERN.test(rate) ? fixed(d(qty).times(rate), 4) : "");
 
 /**
  * New purchase return (/purchase/returns/new, RET-03): supplier, reason, then the stock batches going back with their
  * quantity and rate. It saves a draft only: no stock leaves, no debit note is raised and no GST is worked out. Needs
  * returns.purchase.manage; the API checks everything again. Ctrl+Enter saves, Esc leaves.
+ *
+ * `?type=expiry` (RET-04) is the same form for expired batches: the reason is locked to the API's "expired" option and the
+ * batch picker lists only expired batches that still have stock. Both are conveniences; the API stays the authority and
+ * accepts what it always accepted. An unknown `type` is the normal form.
  */
 export function NewReturnScreen() {
+  const mode = returnModeOf(useSearchParams().get("type"));
   const permissions = usePermissions();
   const canManage = permissions.has("returns.purchase.manage");
   const options = useReturnOptions(canManage);
@@ -68,18 +75,21 @@ export function NewReturnScreen() {
     );
   }
   if (!options.data) return <Skeleton className="h-64" />;
-  return <NewReturnForm options={options.data} />;
+  return <NewReturnForm key={mode?.type ?? "normal"} options={options.data} mode={mode} />;
 }
 
-function NewReturnForm({ options }: { options: PurchaseReturnOptions }) {
+function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode: ReturnMode | null }) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = options.branches ?? [];
   const reasons = options.reasons ?? [];
+  const lockedReason = modeReason(reasons, mode);
+  // A locked form with no such option can't be saved: say so, never fall back to another reason.
+  const reasonMissing = Boolean(mode) && !lockedReason;
   const maxLines = options.maxLines ?? 200;
   const notesMax = options.notesMaxLength ?? 500;
   const schema = useMemo(() => purchaseReturnFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: branches.length > 1 }), [maxLines, notesMax, branches.length]);
-  const form = useForm<PurchaseReturnForm, unknown, PurchaseReturnValues>({ resolver: zodResolver(schema), defaultValues: { supplierId: "", branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "", reason: "", notes: "", lines: [] } });
+  const form = useForm<PurchaseReturnForm, unknown, PurchaseReturnValues>({ resolver: zodResolver(schema), defaultValues: { supplierId: "", branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "", reason: lockedReason?.code ?? "", notes: "", lines: [] } });
   const { fields, append, remove, replace } = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
@@ -134,11 +144,12 @@ function NewReturnForm({ options }: { options: PurchaseReturnOptions }) {
     <>
       <FormPage
         eyebrow={header}
-        title="New purchase return"
-        description="List the batches going back to a supplier. This saves a draft: stock does not change yet."
+        title={mode?.title ?? "New purchase return"}
+        description={mode?.description ?? "List the batches going back to a supplier. This saves a draft: stock does not change yet."}
         onSubmit={(e) => void onSubmit(e)}
         onCancel={() => (dirty ? setLeaving(true) : router.push(RETURNS_HREF))}
         submitLabel="Save draft"
+        canSubmit={!reasonMissing}
         saving={isSubmitting}
         error={formError}
         data-testid="prn-form"
@@ -156,6 +167,12 @@ function NewReturnForm({ options }: { options: PurchaseReturnOptions }) {
             }
           >
             <span data-testid="prn-series-error">{seriesError}</span>
+          </Callout>
+        )}
+
+        {reasonMissing && mode && (
+          <Callout tone="critical" title={`The "${mode.reasonName}" reason isn't available`}>
+            <span data-testid="prn-reason-missing">This return can&rsquo;t be saved because the reason list has no &ldquo;{mode.reasonName}&rdquo; option. Ask the business owner to check the return reasons.</span>
           </Callout>
         )}
 
@@ -192,8 +209,12 @@ function NewReturnForm({ options }: { options: PurchaseReturnOptions }) {
             />
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Reason" error={errors.reason?.message} required>
-              <Controller control={form.control} name="reason" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={reasons.map((r) => ({ value: r.code ?? "", label: r.label ?? "" }))} placeholder="Choose" />} />
+            <Field label="Reason" error={errors.reason?.message} hint={mode && !reasonMissing ? `Fixed for ${mode.title.toLowerCase()}s.` : undefined} required>
+              <Controller
+                control={form.control}
+                name="reason"
+                render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={reasons.map((r) => ({ value: r.code ?? "", label: r.label ?? "" }))} placeholder="Choose" disabled={Boolean(mode)} />}
+              />
             </Field>
             {branches.length > 1 && (
               <Field label="Branch" hint="Changing it clears the batches." error={errors.branchId?.message} required>
@@ -211,7 +232,20 @@ function NewReturnForm({ options }: { options: PurchaseReturnOptions }) {
         </Card>
 
         <Card className="flex flex-col gap-4">
-          <h2 className="text-[13.5px] font-medium text-ink">Batches going back</h2>
+          <h2 className="text-[13.5px] font-medium text-ink">{mode?.expiredOnly ? "Expired batches going back" : "Batches going back"}</h2>
+          {mode?.expiredOnly && (
+            <p className="text-[12.5px] text-ink-3" data-testid="prn-expiry-note">
+              Only expired batches that still have stock are listed. See all expiring stock in the{" "}
+              <Link href={EXPIRY_REPORT_HREF} className={linkClass}>
+                Expiry report
+              </Link>
+              . Tracking the supplier&rsquo;s credit note is on{" "}
+              <Link href={SUPPLIER_CLAIMS_HREF} className={linkClass}>
+                Supplier claims
+              </Link>
+              .
+            </p>
+          )}
           {!branchId ? (
             <p className="text-[13px] text-ink-3">Choose the branch first.</p>
           ) : (
@@ -219,6 +253,8 @@ function NewReturnForm({ options }: { options: PurchaseReturnOptions }) {
               branchId={branchId}
               taken={new Set((lines ?? []).map((l) => l.batchId))}
               inputRef={batchInput}
+              expiredOnly={mode?.expiredOnly}
+              emptyText={mode?.emptyPickerText}
               onPick={(b) => {
                 if (!b.batchId || fields.length >= maxLines) return;
                 append({ batchId: b.batchId, itemName: b.itemName ?? "This medicine", batchNo: b.batchNo ?? "", onHand: d(b.qty || "0").toString(), qty: "", rate: "" }, { focusName: `lines.${fields.length}.qty` });
