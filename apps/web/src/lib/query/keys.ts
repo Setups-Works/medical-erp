@@ -143,6 +143,9 @@ export const keys = {
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
     batchStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "batch-stock", filter, page] as const,
     branches: ["inventory", "stock", "branches"] as const,
+    batch: (id: string) => ["inventory", "batch", id] as const,
+    batchLedger: (id: string, page: number) => ["inventory", "batch", id, "movements", page] as const,
+    recalls: (filter: Record<string, string | undefined>, page: number) => ["inventory", "recalls", filter, page] as const,
     ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
@@ -196,6 +199,17 @@ export const keys = {
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
   sales: {
     dashboard: ["sales", "dashboard"] as const,
+    // sales invoice list (sales /api/v1/sales/invoices, POS-20)
+    invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
+    invoice: (id: string) => ["sales", "invoice", id] as const,
+    // sales returns history (returns /api/v1/sales-returns, RET-01)
+    returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
+    returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
+    returnOptions: ["sales", "returns", "options"] as const,
+    // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)
+    creditNotes: (filter: Record<string, string | undefined>, page: number) => ["sales", "credit-notes", filter, page] as const,
+    creditNoteDetail: (id: string) => ["sales", "credit-notes", "detail", id] as const,
+    creditNoteOptions: ["sales", "credit-notes", "options"] as const,
     // document masters (sales /api/v1/document-masters/{kind}, DOC-04) — Nitheesh
     masters: ["sales", "document-masters"] as const,
     masterList: (kind: string, filter: Record<string, string | boolean | undefined>, page: number) => ["sales", "document-masters", kind, filter, page] as const,

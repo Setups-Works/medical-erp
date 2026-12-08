@@ -20,12 +20,12 @@ Rules:
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` |  |
-| Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` |  |
+| Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` |  |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
-| Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` |  |
-| Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  |  |
+| Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` | `returns.sales.view` |
+| Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  | `returns.creditnote.view` |
 | Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
 | Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` | `purchase.invoice.view` |
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
@@ -38,6 +38,7 @@ Rules:
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |
+| Inventory | Batch Recalls | /inventory/recalls | B | INV-20, RPT-14 |  |  | `inventory.stock.view` |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  |  |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  | `inventory.adjustment.view` |
 | Inventory | Expiry Management | /inventory/expiry | B | INV-04, INV-05, RPT-05 |  | `G X` | `inventory.stock.view` |

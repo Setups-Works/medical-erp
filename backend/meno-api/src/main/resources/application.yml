@@ -70,6 +70,9 @@ meno:
       enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
+  sales:
+    # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
+    invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
   sync:
     # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
     # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.

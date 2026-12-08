@@ -2437,6 +2437,16 @@ const stockMode = () => {
     return null;
   }
 };
+/** Block / recall / release done in this session (INV-20). */
+const BATCH_STORE_KEY = "meno.mock-batch-status.v1";
+type BatchOverride = { status: string; blockReason?: string; version: number };
+const batchOverrides = (): Record<string, BatchOverride> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(BATCH_STORE_KEY) ?? "{}") as Record<string, BatchOverride>;
+  } catch {
+    return {};
+  }
+};
 const stockItems = (): MockStockItem[] => {
   const mode = stockMode();
   if (mode === "empty") return [];
@@ -2444,7 +2454,8 @@ const stockItems = (): MockStockItem[] => {
     const extra = Array.from({ length: 60 }, (_, i) => ({ id: stockId(1000 + i), code: `MED-${String(100 + i)}`, name: `Sample Medicine ${String(i + 1).padStart(2, "0")}`, batches: [{ id: stockId(5000 + i), batchNo: `SMP-${i + 1}`, expiryInDays: 365, qty: 10 + i, landedCost: 2, mrp: 3 }] }));
     return extra;
   }
-  return MOCK_STOCK_ITEMS;
+  const changed = batchOverrides();
+  return MOCK_STOCK_ITEMS.map((i) => ({ ...i, batches: i.batches.map((b) => (changed[b.id] ? { ...b, ...changed[b.id] } : b)) }));
 };
 const stockDay = (days: number) => {
   const d = new Date();
@@ -2549,6 +2560,85 @@ const stockHandlers = [
       if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
       const p = new URL(request.url).searchParams;
       return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, ...pageOf(stockMovements(item), new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])) });
+    }),
+  ),
+];
+// ---- one batch (INV-01, INV-02, INV-20). Registered after the other stock routes so ":id" never takes "/pick".
+// E2E only: sessionStorage "meno.mock.batch" = "twin" adds the same batch in the second shop to the detail.
+const findBatch = (id: string) => stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find((x) => x.b.id === id);
+const batchMissing = () => problem(404, "INVENTORY_BATCH_NOT_FOUND", "This batch doesn't exist.");
+const batchDetail = (i: MockStockItem, b: MockBatch) => {
+  const o = batchOverrides()[b.id];
+  const version = o?.version ?? 0;
+  const twin = sessionStorage.getItem("meno.mock.batch") === "twin";
+  const body = {
+    ...batchView(b), itemId: i.id, itemCode: i.code, itemName: i.name, version,
+    blockReason: o?.blockReason ?? (b.status === "BLOCKED" && !o ? "Seal damaged in transit" : undefined),
+    elsewhere: twin ? [{ id: b.id, branchName: "Second shop", mrp: money(b.mrp), qty: "4.0000", status: b.status ?? "ACTIVE" }] : [],
+  };
+  return HttpResponse.json(body, { headers: { ETag: `"${version}"` } });
+};
+const batchDetailHandlers = [
+  http.get(
+    `${API}/stock/batches/recalls`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      const status = p.get("status");
+      const branchId = p.get("branchId");
+      const overrides = batchOverrides();
+      const all = stockItems()
+        .flatMap((i) => i.batches.map((b) => ({ i, b })))
+        .filter(({ i, b }) => (b.status ?? "ACTIVE") !== "ACTIVE" && (!status || b.status === status) && (!branchId || branchOf(b).id === branchId) && (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q)))
+        .sort((x, y) => Number(y.b.status === "RECALLED") - Number(x.b.status === "RECALLED") || x.i.name.localeCompare(y.i.name))
+        .map(({ i, b }) => ({
+          id: b.id, itemCode: i.code, itemName: i.name, branchName: branchOf(b).name, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), expiryState: expiryStateOf(b.expiryInDays),
+          mrp: money(b.mrp), qty: b.qty.toFixed(4), status: b.status, reason: overrides[b.id]?.blockReason ?? "Seal damaged in transit",
+        }));
+      const body = pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]]));
+      return HttpResponse.json({ ...body, totalQty: all.reduce((n, l) => n + Number(l.qty), 0).toFixed(4) });
+    }),
+  ),
+  http.get(
+    `${API}/stock/batches/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const found = findBatch(String(params.id));
+      return found ? batchDetail(found.i, found.b) : batchMissing();
+    }),
+  ),
+  http.get(
+    `${API}/stock/batches/:id/movements`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      const found = findBatch(String(params.id));
+      if (!found) return batchMissing();
+      const rows = stockMovements(found.i)
+        .filter((m) => m.batchId === found.b.id)
+        .map((m) => ({ id: m.id, occurredAt: m.occurredAt, movementType: m.movementType, qtyChange: m.qtyChange, sourceType: m.sourceType }));
+      const p = new URL(request.url).searchParams;
+      return HttpResponse.json(pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.post(
+    `${API}/stock/batches/:id/status`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.batch.block")) return denied();
+      const id = String(params.id);
+      const found = findBatch(id);
+      if (!found) return batchMissing();
+      const { status, reason } = (await request.json()) as { status: string; reason: string };
+      const version = batchOverrides()[id]?.version ?? 0;
+      if (request.headers.get("If-Match") !== `"${version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this batch. Check it and try again.");
+      const from = found.b.status ?? "ACTIVE";
+      const allowed: Record<string, string[]> = { ACTIVE: ["BLOCKED", "RECALLED"], BLOCKED: ["RECALLED", "ACTIVE"], RECALLED: ["ACTIVE"] };
+      if (!allowed[from]?.includes(status)) return problem(409, "INVENTORY_BATCH_STATUS_NOT_ALLOWED", "This batch can't be changed that way.");
+      sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
+      const next = findBatch(id);
+      return next ? batchDetail(next.i, next.b) : batchMissing();
     }),
   ),
 ];
@@ -3734,6 +3824,409 @@ const purchaseInvoiceHandlers = [
         .filter((i) => (!status || i.status === status) && (!p.get("supplierId") || i.supplierId === p.get("supplierId")) && (!p.get("branchId") || i.branchId === p.get("branchId")) && (!q || `${i.docNo} ${i.supplierInvoiceNo} ${i.supplierName}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
         .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
       return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+];
+// ---- sales invoices (POS-20 list and details, read only): no invoice can exist until counter billing is built, so the default answer is an
+// empty page. E2E only: sessionStorage "meno.mock.salesinvoices" = "empty" (the default), "many" (30 fake invoices: three
+// cancelled, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status, from, to, page and size, and answers
+// the API's 400s (short search, bad status, from after to, period over 366 days). The details (GET /sales/invoices/{id}) resolve
+// the same 30 invoices (every list id), with 1 to 4 lines whose money adds up to the row; any other id is the API's 404 and
+// "error" answers 500. All names and numbers are made up.
+const SALES_MAX_RANGE_DAYS = 366;
+const SALES_ACTION_REASONS: [string, string][] = [
+  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["SHARE", "Sharing an invoice is not built yet."],
+  ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
+];
+const salesInvoiceFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salesinvoices") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
+  const i = k + 1; // 1 = newest
+  const day = new Date(Date.UTC(2026, 11, 5) - (i - 1) * 86_400_000).toISOString().slice(0, 10);
+  const net = 100 + i * 10;
+  const tax = i * 1.5;
+  const named = i % 3 !== 0;
+  return {
+    id: `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}`,
+    docNo: `INV/26-27/${2000 + (31 - i)}`,
+    docDate: day,
+    branchId: "00000000-0000-4000-8000-0000000000b1",
+    branchName: "Main shop",
+    customerName: !named ? null : i % 3 === 1 ? "Sample Customer" : "Example Retailers",
+    customerGstin: named && i % 3 === 2 ? "33ABCDE1234F1Z5" : null,
+    partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
+    status: i % 10 === 0 ? "CANCELLED" : "POSTED",
+    lineCount: (i % 4) + 1,
+    gross: (net + 5).toFixed(4),
+    discount: "5.0000",
+    taxable: (net - tax).toFixed(4),
+    tax: tax.toFixed(4),
+    roundOff: "0.0000",
+    net: net.toFixed(4),
+    postedAt: `${day}T05:30:00Z`,
+  };
+});
+const SALES_DETAIL_ACTION_REASONS: [string, string][] = [
+  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["SHARE_WHATSAPP", "Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."],
+  ["SHARE_SMS", "Sharing by SMS needs an SMS provider, which is not set up yet."],
+  ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
+];
+const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
+  const n = row.lineCount;
+  const taxable = Number(row.taxable);
+  const tax = Number(row.tax);
+  const lines = Array.from({ length: n }, (_, k) => {
+    const share = (v: number) => (v / n).toFixed(4);
+    return {
+      id: `${row.id}-l${k + 1}`,
+      lineNo: k + 1,
+      itemId: `00000000-0000-4000-8000-0000000000d${k + 1}`,
+      itemName: ["Amoxycillin 500 Capsule", "Paracetamol 650 Tablet", "Cetirizine 10 Tablet", "ORS Powder"][k]!,
+      batchNo: `B${k + 1}-2601`,
+      expiryDate: "2027-06-30",
+      qty: (k + 1).toFixed(4),
+      freeQty: k === 0 ? "1.0000" : "0.0000",
+      mrp: (Number(share(taxable)) + 5).toFixed(4),
+      rate: share(taxable),
+      discountPct: "0.0000",
+      discount: "0.0000",
+      gstRate: "12.0000",
+      taxable: share(taxable),
+      cgst: share(tax / 2),
+      sgst: share(tax / 2),
+      igst: "0.0000",
+      lineTotal: share(taxable + tax),
+    };
+  });
+  const walkIn = row.partyId === null;
+  const cancelled = row.status === "CANCELLED";
+  return {
+    id: row.id,
+    docNo: row.docNo,
+    docDate: row.docDate,
+    branchId: row.branchId,
+    branchName: row.branchName,
+    companyId: "00000000-0000-4000-8000-0000000000c1",
+    companyName: "Sample Medicals",
+    status: row.status,
+    saleType: "RETAIL",
+    customer: { partyId: row.partyId, name: row.customerName, gstin: row.customerGstin },
+    paymentMode: walkIn ? "Cash" : null,
+    lines,
+    totals: { gross: row.gross, discount: row.discount, taxable: row.taxable, cgst: (tax / 2).toFixed(4), sgst: (tax / 2).toFixed(4), igst: "0.0000", cess: "0.0000", tax: row.tax, roundOff: row.roundOff, net: row.net },
+    postedAt: row.postedAt,
+    cancelledAt: cancelled ? `${row.docDate}T10:00:00Z` : null,
+    cancelReason: cancelled ? "Returned by the customer" : null,
+    createdByName: "Sample Cashier",
+    version: 0,
+    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+  };
+};
+const salesInvoiceHandlers = [
+  http.get(
+    `${API}/sales/invoices/:id`,
+    withAuth(({ user, params }) => {
+      if (salesInvoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.invoice.view")) return denied();
+      const id = String(params.id);
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return problem(400, "HTTP_400", "Bad request.");
+      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      return HttpResponse.json(salesInvoiceDetail(row), { headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.get(
+    `${API}/sales/invoices`,
+    withAuth(({ user, request }) => {
+      if (salesInvoiceFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("sales.invoice.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "ALL").toUpperCase();
+      if (!["ALL", "POSTED", "CANCELLED"].includes(status)) return invalid("SALES_STATUS_INVALID", "Status must be one of ALL, POSTED, CANCELLED.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("SALES_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+      if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > SALES_MAX_RANGE_DAYS) return invalid("SALES_DATE_RANGE_INVALID", `Pick a period of at most ${SALES_MAX_RANGE_DAYS} days.`);
+      const all = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES : [])
+        .filter((i) => (status === "ALL" || i.status === status) && (!q || `${i.docNo} ${i.customerName ?? ""} ${i.customerGstin ?? ""}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
+      const net = all.filter((i) => i.status !== "CANCELLED").reduce((sum, i) => sum + Number(i.net), 0);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        summary: { invoiceCount: all.length, netTotal: net.toFixed(4), cancelledCount: all.filter((i) => i.status === "CANCELLED").length },
+        actions: SALES_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+      });
+    }),
+  ),
+];
+// ---- sales returns, the history (RET-01, read only): no posted sales invoice exists until counter billing is built, so the
+// default answer is an empty page. E2E only: sessionStorage "meno.mock.salesreturns" = "empty" (the default), "many" (30 fake
+// returns: three cancelled, three drafts, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status,
+// reason, from, to, page and size, and answers the API's 400s (short search, bad status, bad reason, from after to) and the 404
+// of a return that isn't there. All names and numbers are made up.
+const SALES_RETURN_REASONS: [string, string][] = [
+  ["CUSTOMER_CHANGED_MIND", "Customer changed mind"],
+  ["WRONG_ITEM", "Wrong item given"],
+  ["DAMAGED", "Damaged"],
+  ["EXPIRED", "Expired"],
+];
+const SALES_RETURN_ACTION_REASONS: [string, string][] = [
+  ["NEW_RETURN", "A return is made against a posted sales invoice, and counter billing is not built yet."],
+  ["EXCHANGE", "An exchange needs counter billing and sales returns, which are not built yet."],
+];
+const salesReturnFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salesreturns") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_SALES_RETURNS = Array.from({ length: 30 }, (_, k) => {
+  const i = k + 1; // 1 = newest
+  const day = new Date(Date.UTC(2026, 11, 5) - (i - 1) * 86_400_000).toISOString().slice(0, 10);
+  const status = i % 10 === 0 ? "CANCELLED" : i % 10 === 5 ? "DRAFT" : "POSTED";
+  const net = 50 + i * 5;
+  const named = i % 3 !== 0;
+  const [reasonCode, reasonLabel] = SALES_RETURN_REASONS[i % 4]!;
+  return {
+    id: `00000000-0000-4000-8000-0000000300${String(i).padStart(2, "0")}`,
+    returnNo: `SR/26-27/${3000 + (31 - i)}`,
+    returnDate: day,
+    branchId: "00000000-0000-4000-8000-0000000000b1",
+    branchName: "Main shop",
+    customerName: named ? (i % 3 === 1 ? "Sample Customer" : "Example Retailers") : null,
+    partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
+    salesInvoiceId: i % 2 === 0 ? null : `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}`,
+    salesInvoiceNo: i % 2 === 0 ? null : `INV/26-27/${2000 + (31 - i)}`,
+    status,
+    reasonCode,
+    reasonLabel,
+    lineCount: (i % 3) + 1,
+    net: net.toFixed(4),
+    postedAt: status === "DRAFT" ? null : `${day}T05:30:00Z`,
+  };
+});
+const salesReturnDetail = (r: (typeof SAMPLE_SALES_RETURNS)[number]) => {
+  const lines = Array.from({ length: r.lineCount }, (_, n) => ({
+    lineNo: n + 1,
+    salesLineId: null,
+    itemId: `00000000-0000-4000-8000-00000004000${n + 1}`,
+    itemName: n === 0 ? "Sample Tablet 500" : "Example Syrup 100 ml",
+    batchId: n === 1 ? null : "00000000-0000-4000-8000-000000000501",
+    batchNo: n === 1 ? null : "B-1001",
+    qty: n === 0 ? "2.0000" : "1.5000",
+    rate: "10.0000",
+    gstRate: "12.0000",
+    taxable: "10.0000",
+    cgst: "0.6000",
+    sgst: "0.6000",
+    igst: "0.0000",
+    lineTotal: "11.2000",
+    restockState: ["SALEABLE", "NOT_SALEABLE", "PENDING"][n % 3],
+  }));
+  return {
+    id: r.id,
+    returnNo: r.returnNo,
+    returnDate: r.returnDate,
+    branchId: r.branchId,
+    branchName: r.branchName,
+    fyId: "00000000-0000-4000-8000-0000000000f1",
+    partyId: r.partyId,
+    customerName: r.customerName,
+    invoice: r.salesInvoiceId ? { id: r.salesInvoiceId, docNo: r.salesInvoiceNo, docDate: r.returnDate } : null,
+    reasonCode: r.reasonCode,
+    reasonLabel: r.reasonLabel,
+    notes: r.status === "DRAFT" ? "Customer will come back tomorrow." : null,
+    status: r.status,
+    taxableTotal: "20.0000",
+    cgstTotal: "1.2000",
+    sgstTotal: "1.2000",
+    igstTotal: "0.0000",
+    cessTotal: "0.0000",
+    roundOff: "0.0000",
+    net: r.net,
+    postedAt: r.postedAt,
+    cancelledAt: r.status === "CANCELLED" ? `${r.returnDate}T06:00:00Z` : null,
+    cancelReason: r.status === "CANCELLED" ? "Entered by mistake." : null,
+    createdAt: `${r.returnDate}T05:00:00Z`,
+    version: 0,
+    lines,
+  };
+};
+const salesReturnHandlers = [
+  http.get(
+    `${API}/sales-returns/options`,
+    withAuth(({ user }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"] });
+    }),
+  ),
+  http.get(
+    `${API}/sales-returns`,
+    withAuth(({ user, request }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "").toUpperCase();
+      if (status && !["DRAFT", "POSTED", "CANCELLED"].includes(status)) return invalid("RETURNS_SALES_STATUS_INVALID", "Choose a status from the list.");
+      const reason = p.get("reason");
+      if (reason && !SALES_RETURN_REASONS.some(([c]) => c === reason)) return invalid("RETURNS_SALES_REASON_INVALID", "Choose a reason from the list.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("RETURNS_SALES_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+      const all = (salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS : [])
+        .filter((r) => (!status || r.status === status) && (!reason || r.reasonCode === reason) && (!q || `${r.returnNo} ${r.customerName ?? ""} ${r.salesInvoiceNo ?? ""}`.toLowerCase().includes(q)) && (!from || r.returnDate >= from) && (!to || r.returnDate <= to))
+        .sort((a, b) => b.returnDate.localeCompare(a.returnDate) || b.returnNo.localeCompare(a.returnNo));
+      const net = all.filter((r) => r.status === "POSTED").reduce((sum, r) => sum + Number(r.net), 0);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        summary: { returnCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((r) => r.status === "DRAFT").length },
+        actions: SALES_RETURN_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/sales-returns/:id`,
+    withAuth(({ user, params }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      const r = salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS.find((x) => x.id === params.id) : undefined;
+      return r ? HttpResponse.json(salesReturnDetail(r), { headers: { ETag: '"0"' } }) : problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+    }),
+  ),
+];
+// ---- sales credit notes (RET-02, read only): no posted sales return exists until counter billing and returns are built, so the
+// default answer is an empty page. E2E only: sessionStorage "meno.mock.salescreditnotes" = "empty" (the default), "many" (30
+// fake notes: three cancelled, three drafts, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status,
+// settleMode, from, to, page and size, and answers the API's 400s (short search, bad status, bad settlement, from after to) and
+// the 404 of a note that isn't there. All names and numbers are made up.
+const SALES_CREDIT_NOTE_SETTLES: [string, string][] = [
+  ["REFUND", "Refund"],
+  ["ADJUST_OUTSTANDING", "Adjust against outstanding"],
+  ["CARRY_FORWARD", "Use on future bills"],
+];
+const SALES_CREDIT_NOTE_ACTION_REASONS: [string, string][] = [
+  ["NEW_CREDIT_NOTE", "A credit note is raised from a posted sales return, and returns are not posted yet."],
+  ["REFUND", "Refunds need posted credit notes and the cash and bank books, which are not built yet."],
+  ["ADJUST_OUTSTANDING", "Adjusting against what the customer owes needs posted credit notes and the customer ledger, which are not built yet."],
+  ["CARRY_FORWARD", "Keeping the credit for future bills needs posted credit notes and counter billing, which are not built yet."],
+  ["PRINT", "Printing needs posted credit notes and the print templates, which are not built yet."],
+];
+const salesCreditNoteFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salescreditnotes") ?? "";
+  } catch {
+    return "";
+  }
+};
+const SAMPLE_SALES_CREDIT_NOTES = Array.from({ length: 30 }, (_, k) => {
+  const i = k + 1; // 1 = newest
+  const day = new Date(Date.UTC(2026, 11, 5) - (i - 1) * 86_400_000).toISOString().slice(0, 10);
+  const status = i % 10 === 0 ? "CANCELLED" : i % 10 === 5 ? "DRAFT" : "POSTED";
+  const named = i % 3 !== 0;
+  const settle = status === "DRAFT" ? null : SALES_CREDIT_NOTE_SETTLES[i % 3]!;
+  return {
+    id: `00000000-0000-4000-8000-0000000700${String(i).padStart(2, "0")}`,
+    creditNoteNo: `CN/26-27/${4000 + (31 - i)}`,
+    noteDate: day,
+    branchId: "00000000-0000-4000-8000-0000000000b1",
+    branchName: "Main shop",
+    customerName: named ? (i % 3 === 1 ? "Sample Customer" : "Example Retailers") : null,
+    partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
+    salesReturnId: i % 2 === 0 ? null : `00000000-0000-4000-8000-0000000300${String(i).padStart(2, "0")}`,
+    salesReturnNo: i % 2 === 0 ? null : `SR/26-27/${3000 + (31 - i)}`,
+    salesInvoiceId: i % 4 === 1 ? `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}` : null,
+    salesInvoiceNo: i % 4 === 1 ? `INV/26-27/${2000 + (31 - i)}` : null,
+    status,
+    settleMode: settle ? settle[0] : null,
+    settleLabel: settle ? settle[1] : null,
+    net: (50 + i * 5).toFixed(4),
+    postedAt: status === "DRAFT" ? null : `${day}T05:30:00Z`,
+  };
+});
+const salesCreditNoteDetail = (n: (typeof SAMPLE_SALES_CREDIT_NOTES)[number]) => ({
+  id: n.id,
+  creditNoteNo: n.creditNoteNo,
+  noteDate: n.noteDate,
+  branchId: n.branchId,
+  branchName: n.branchName,
+  fyId: "00000000-0000-4000-8000-0000000000f1",
+  partyId: n.partyId,
+  customerName: n.customerName,
+  customerGstin: null,
+  salesReturn: n.salesReturnId ? { id: n.salesReturnId, returnNo: n.salesReturnNo, returnDate: n.noteDate } : null,
+  invoice: n.salesInvoiceId ? { id: n.salesInvoiceId, docNo: n.salesInvoiceNo, docDate: n.noteDate } : null,
+  settleMode: n.settleMode,
+  settleLabel: n.settleLabel,
+  notes: n.status === "DRAFT" ? "Customer will come back tomorrow." : null,
+  status: n.status,
+  taxableTotal: "20.0000",
+  cgstTotal: "1.2000",
+  sgstTotal: "1.2000",
+  igstTotal: "0.0000",
+  cessTotal: "0.0000",
+  roundOff: "0.0000",
+  net: n.net,
+  postedAt: n.postedAt,
+  cancelledAt: n.status === "CANCELLED" ? `${n.noteDate}T06:00:00Z` : null,
+  cancelReason: n.status === "CANCELLED" ? "Entered by mistake." : null,
+  createdAt: `${n.noteDate}T05:00:00Z`,
+  version: 0,
+});
+const salesCreditNoteHandlers = [
+  http.get(
+    `${API}/sales-credit-notes/options`,
+    withAuth(({ user }) => {
+      if (salesCreditNoteFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.creditnote.view")) return denied();
+      return HttpResponse.json({ statuses: ["DRAFT", "POSTED", "CANCELLED"], settleModes: SALES_CREDIT_NOTE_SETTLES.map(([code, label]) => ({ code, label })) });
+    }),
+  ),
+  http.get(
+    `${API}/sales-credit-notes`,
+    withAuth(({ user, request }) => {
+      if (salesCreditNoteFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.creditnote.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const status = (p.get("status") ?? "").toUpperCase();
+      if (status && !["DRAFT", "POSTED", "CANCELLED"].includes(status)) return invalid("RETURNS_CREDIT_NOTE_STATUS_INVALID", "Choose a status from the list.");
+      const settle = p.get("settleMode");
+      if (settle && !SALES_CREDIT_NOTE_SETTLES.some(([c]) => c === settle)) return invalid("RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID", "Choose a settlement from the list.");
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("RETURNS_CREDIT_NOTE_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+      const all = (salesCreditNoteFlag() === "many" ? SAMPLE_SALES_CREDIT_NOTES : [])
+        .filter((n) => (!status || n.status === status) && (!settle || n.settleMode === settle) && (!q || `${n.creditNoteNo} ${n.customerName ?? ""} ${n.salesReturnNo ?? ""}`.toLowerCase().includes(q)) && (!from || n.noteDate >= from) && (!to || n.noteDate <= to))
+        .sort((a, b) => b.noteDate.localeCompare(a.noteDate) || b.creditNoteNo.localeCompare(a.creditNoteNo));
+      const net = all.filter((n) => n.status === "POSTED").reduce((sum, n) => sum + Number(n.net), 0);
+      return HttpResponse.json({
+        ...pageOf(all, p),
+        summary: { noteCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((n) => n.status === "DRAFT").length },
+        actions: SALES_CREDIT_NOTE_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+      });
+    }),
+  ),
+  http.get(
+    `${API}/sales-credit-notes/:id`,
+    withAuth(({ user, params }) => {
+      if (salesCreditNoteFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.creditnote.view")) return denied();
+      const n = salesCreditNoteFlag() === "many" ? SAMPLE_SALES_CREDIT_NOTES.find((x) => x.id === params.id) : undefined;
+      return n ? HttpResponse.json(salesCreditNoteDetail(n), { headers: { ETag: '"0"' } }) : problem(404, "RETURNS_CREDIT_NOTE_NOT_FOUND", "This credit note isn't there.");
     }),
   ),
 ];
@@ -6671,6 +7164,9 @@ export const builtHandlers = [
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,
+  ...salesInvoiceHandlers,
+  ...salesReturnHandlers,
+  ...salesCreditNoteHandlers,
   ...purchaseReturnHandlers,
   ...debitNoteHandlers,
   ...customerHandlers,
@@ -6693,6 +7189,7 @@ export const builtHandlers = [
   ...heldBillHandlers,
   ...doctorHandlers,
   ...schemeHandlers,
+  ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>
     params.token === MOCK_INVITE_TOKEN && !db.get().usedInvites.includes(String(params.token))
