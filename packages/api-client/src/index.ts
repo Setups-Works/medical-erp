@@ -197,6 +197,12 @@ export type FreeQtySchemePage = S["FreeQtySchemePage"];
 export type BatchStockLine = S["BatchStockLine"];
 export type BatchStockPage = S["BatchStockPage"];
 export type StockBranch = S["StockBranch"];
+// One batch (INV-01, INV-02, INV-20)
+export type BatchDetail = S["BatchDetail"];
+export type SameBatch = S["SameBatch"];
+export type BatchMovement = S["BatchMovement"];
+export type BatchMovementPage = S["BatchMovementPage"];
+export type BatchStatusRequest = S["BatchStatusRequest"];
 export type MovementPage = S["MovementPage"];
 export type MovementEntry = S["MovementEntry"];
 export type MovementSummary = S["MovementSummary"];
