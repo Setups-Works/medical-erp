@@ -152,4 +152,53 @@ class SalesInvoiceServiceTest {
         assertThat(page.totalPages()).isEqualTo(1);
         verify(store, never()).page(any(), any(), anyInt(), anyInt());
     }
+
+    @Test
+    void detailNeedsThePermissionAndTouchesNothingWithout() {
+        doThrow(new MenoException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no")).when(permissions)
+                .require(SalesInvoiceService.VIEW);
+        assertCode(() -> asUser(() -> service.get(UUID.randomUUID())), "COMMON_PERMISSION_DENIED", 403);
+        verifyNoInteractions(store);
+    }
+
+    @Test
+    void detailOfAnUnknownDraftOrOtherTenantsInvoiceIsA404() {
+        UUID id = UUID.randomUUID();
+        when(store.find(tenant, id)).thenReturn(java.util.Optional.empty());
+        assertCode(() -> asUser(() -> service.get(id)), "SALES_INVOICE_NOT_FOUND", 404);
+        verify(store, never()).lines(any(), any());
+    }
+
+    @Test
+    void detailMapsMoneyTextTaxSumLinesAndTheUnbuiltActions() {
+        UUID id = UUID.randomUUID();
+        var h = new SalesInvoiceStore.Header(id, "INV/1", LocalDate.of(2026, 12, 1), UUID.randomUUID(), "Main",
+                UUID.randomUUID(), "Test Medicals", "CANCELLED", "RETAIL", null, null, null, null,
+                new BigDecimal("100"), new BigDecimal("5"), new BigDecimal("95"), new BigDecimal("2.375"),
+                new BigDecimal("2.375"), BigDecimal.ZERO, new BigDecimal("1"), new BigDecimal("0.25"),
+                new BigDecimal("100"), Instant.parse("2026-12-01T05:00:00Z"), Instant.parse("2026-12-02T05:00:00Z"),
+                "Returned", "Asha", 4);
+        var l = new SalesInvoiceStore.Line(UUID.randomUUID(), 1, UUID.randomUUID(), "Tab", null, null,
+                new BigDecimal("2"), BigDecimal.ZERO, null, new BigDecimal("50"), BigDecimal.ZERO, BigDecimal.ZERO,
+                new BigDecimal("5"), new BigDecimal("95"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO,
+                new BigDecimal("100"));
+        when(store.find(tenant, id)).thenReturn(java.util.Optional.of(h));
+        when(store.lines(tenant, id)).thenReturn(List.of(l));
+        var d = asUser(() -> service.get(id));
+        assertThat(d.totals().tax()).isEqualTo("5.7500");
+        assertThat(d.totals().cess()).isEqualTo("1.0000");
+        assertThat(d.totals().net()).isEqualTo("100.0000");
+        assertThat(d.customer().partyId()).isNull();
+        assertThat(d.lines()).hasSize(1);
+        assertThat(d.lines().get(0).qty()).isEqualTo("2.0000");
+        assertThat(d.lines().get(0).mrp()).isNull();
+        assertThat(d.cancelReason()).isEqualTo("Returned");
+        assertThat(d.version()).isEqualTo(4);
+        assertThat(d.actions()).extracting(a -> a.key().name())
+                .containsExactly("REPRINT", "SHARE_WHATSAPP", "SHARE_SMS", "CANCEL");
+        assertThat(d.actions()).allSatisfy(a -> {
+            assertThat(a.available()).isFalse();
+            assertThat(a.reason()).isNotBlank();
+        });
+    }
 }
