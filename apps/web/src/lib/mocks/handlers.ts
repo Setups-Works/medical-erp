@@ -3500,7 +3500,6 @@ const notificationHandlers = [
     }),
   ),
 ];
-<<<<<<< ours
 // ---- item-wise sales report (RPT-02). Empty unless sessionStorage "meno.mock.salesitems" is "sample" (or "error" for the error state).
 type MockSalesItem = { itemId: string; itemCode: string; itemName: string; qty: string; freeQty: string; invoiceCount: number; taxable: string; total: string };
 const MOCK_SALES_ITEMS: MockSalesItem[] = [
@@ -3529,8 +3528,10 @@ const salesReportHandlers = [
       if (q && q.length < 2) return invalid("REPORTING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
       const rows = (mode === "sample" ? MOCK_SALES_ITEMS : []).filter((r) => !q || r.itemName.toLowerCase().includes(q) || r.itemCode.toLowerCase().includes(q));
       return HttpResponse.json(pageOf(rows, p));
-=======
-<<<<<<< ours
+    }),
+  ),
+];
+
 // ---- Reports centre (RPT-13). In memory per page load; the catalogue follows permissions like the API.
 type MockReportType = { code: string; group: string; label: string; description: string; route: string; permission: string; supportsDateRange: boolean; supportsSearch: boolean };
 const REPORT_TYPES: MockReportType[] = [
@@ -3623,7 +3624,10 @@ const reportCentreHandlers = [
       if (i < 0) return problem(404, "REPORTING_FILTER_NOT_FOUND", "We couldn't find this saved filter.");
       mockReportFilters.splice(i, 1);
       return new HttpResponse(null, { status: 204 });
-=======
+    }),
+  ),
+];
+
 // ---- email notification settings (NTF-02). In memory per page load; owner only like the API.
 type MockEmailSetting = { enabled: boolean; senderName?: string; replyTo?: string; invoices: boolean; reports: boolean; alerts: boolean; version: number };
 const mockEmailSettings: Record<string, MockEmailSetting> = {};
@@ -3663,8 +3667,6 @@ const emailSettingHandlers = [
       if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
       mockEmailTestAt = Date.now();
       return HttpResponse.json({ serverConfigured: false, sentTo: to });
->>>>>>> theirs
->>>>>>> theirs
     }),
   ),
 ];
@@ -7909,15 +7911,9 @@ export const builtHandlers = [
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
-<<<<<<< ours
   ...salesReportHandlers,
-=======
-<<<<<<< ours
   ...reportCentreHandlers,
-=======
   ...emailSettingHandlers,
->>>>>>> theirs
->>>>>>> theirs
   ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
