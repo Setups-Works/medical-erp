@@ -46,7 +46,7 @@ const header = (
   <>
     Purchase /{" "}
     <Link href={CLAIMS_HREF} className="hover:text-ink">
-      Supplier claims
+      Supplier return claims
     </Link>{" "}
     / New
   </>
