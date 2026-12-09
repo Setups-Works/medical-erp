@@ -1,0 +1,69 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DocumentMasterUpdateRequest, NewDocumentMasterRequest } from "@meno/api-client";
+import type { DocumentMasterKind } from "@meno/validation";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+/** The five headline tiles of the Retail dashboard (DSH-02). Needs sales.dashboard.view; the API checks it. */
+export const useRetailDashboard = () => useQuery({ queryKey: keys.sales.dashboard, queryFn: () => api.get("/api/v1/dashboard/retail") });
+
+// ---------------------------------------------------------------- document masters (DOC-04)
+
+export const MASTER_PAGE_SIZE = 50;
+
+/** Filters as the screen holds them: a search text (name or code) and active / inactive. */
+export type MasterFilter = { q?: string; active?: boolean };
+
+/** One page of one kind of master (salesmen, transporters, terms-and-conditions, narrations, payment-modes). */
+export function useDocumentMasters(kind: DocumentMasterKind, filter: MasterFilter, page: number) {
+  return useQuery({
+    queryKey: keys.sales.masterList(kind, filter, page),
+    queryFn: () => api.get("/api/v1/document-masters/{kind}", { params: { kind }, query: { ...filter, page, size: MASTER_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Documents pick from these lists later, so every list reloads after a change. */
+function useMasterInvalidation() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: keys.sales.masters });
+}
+
+export function useCreateDocumentMaster(kind: DocumentMasterKind) {
+  const done = useMasterInvalidation();
+  return useMutation({ mutationFn: (body: NewDocumentMasterRequest) => api.post("/api/v1/document-masters/{kind}", { params: { kind }, body }), onSuccess: done });
+}
+
+/** Sends the version the master was read at as If-Match. Reloads also after a failed save: a 409 means it changed. */
+export function useUpdateDocumentMaster(kind: DocumentMasterKind) {
+  const done = useMasterInvalidation();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: DocumentMasterUpdateRequest; version: number }) =>
+      api.put("/api/v1/document-masters/{kind}/{id}", { params: { kind, id }, body, ifMatch: version }),
+    onSettled: done,
+  });
+}
+
+// ---------------------------------------------------------------- sales invoice list (sales /api/v1/sales/invoices, POS-20, read only)
+
+export const SALES_INVOICE_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
+export type SalesInvoiceFilter = { q?: string; status?: string; partyId?: string; branchId?: string; from?: string; to?: string };
+
+/** One page of sales invoices, newest first, with the summary of the whole filtered set. The previous page stays on screen while the next loads. */
+export function useSalesInvoices(filter: SalesInvoiceFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.sales.invoices(filter, page),
+    queryFn: () => api.get("/api/v1/sales/invoices", { query: { ...filter, page, size: SALES_INVOICE_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+    retry: false,
+  });
+}
+
+/** One sales invoice with its lines and totals (the details page). Not retried: a 404 or 403 is the answer, not a glitch. */
+export const useSalesInvoice = (id: string | null) =>
+  useQuery({ queryKey: keys.sales.invoice(id ?? ""), queryFn: () => api.get("/api/v1/sales/invoices/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id), retry: false });

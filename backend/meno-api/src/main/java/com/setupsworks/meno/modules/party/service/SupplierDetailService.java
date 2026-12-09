@@ -24,17 +24,20 @@ public class SupplierDetailService {
     private final SupplierQueries queries;
     private final TenantFacade tenants;
     private final PermissionChecker permissions;
+    private final PartyProfile profile;
 
-    SupplierDetailService(SupplierQueries queries, TenantFacade tenants, PermissionChecker permissions) {
+    SupplierDetailService(SupplierQueries queries, TenantFacade tenants, PermissionChecker permissions,
+            PartyProfile profile) {
         this.queries = queries;
         this.tenants = tenants;
         this.permissions = permissions;
+        this.profile = profile;
     }
 
     /** Everything the list shows plus the state's name and when the supplier was created. */
     public record SupplierDetail(UUID id, String code, String name, String printName, String gstin,
             String stateCode, String stateName, String phone, Integer creditDays, boolean active,
-            Instant createdAt, Instant updatedAt, long version) {
+            Instant createdAt, Instant updatedAt, long version, PartyProfile.Parts profile) {
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +49,7 @@ public class SupplierDetailService {
         SupplierQueries.Row r = d.row();
         String stateName = r.stateCode() == null ? null : tenants.stateName(r.stateCode()).orElse(null);
         return new SupplierDetail(r.id(), r.code(), r.name(), r.printName(), r.gstin(), r.stateCode(), stateName,
-                r.phone(), r.creditDays(), r.active(), d.createdAt(), r.updatedAt(), r.version());
+                r.phone(), r.creditDays(), r.active(), d.createdAt(), r.updatedAt(), r.version(),
+                profile.load(TenantContext.requireTenantId(), r.id()));
     }
 }

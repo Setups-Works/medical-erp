@@ -39,6 +39,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | `MENO_PASSWORD_RESET_TTL`, `MENO_PASSWORD_RESET_COOLDOWN`, `MENO_RATE_LIMIT_PASSWORD_FORGOT`, `MENO_RATE_LIMIT_PASSWORD_RESET` | api | no | Reset link lifetime (30 min, AUT-01), one email per user per cooldown, per-IP limits. Links use `MENO_PUBLIC_WEB_URL` + `/reset-password/?token=` |
 | `MENO_RATE_LIMIT_ENABLED`, `MENO_RATE_LIMIT_LOGIN|REFRESH|SIGNUP|VERIFY|RESEND` | api | no | Per-IP limits in the API (SEC-10) |
 | `MENO_FY_START_MONTH`, `MENO_GO_LIVE_MAX_DAYS_AHEAD` | api | no | Onboarding: FY start month (4 = April), latest go-live date (today + N) |
+| `MENO_MEDICINE_PROVIDER`, `MENO_MEDICINE_BASE_URL`, `MENO_MEDICINE_API_KEY`, `MENO_MEDICINE_TIMEOUT`, `MENO_MEDICINE_PRODUCT_CACHE_TTL`, `MENO_MEDICINE_LOOKUPS_PER_MINUTE` | api | key yes | Medicine reference (INT-12 / CAT-24): `none` (default) or `drugdb`; keyless access is evaluation only, production needs the paid plan (R-46) |
 | `MENO_GSTIN_PROVIDER`, `MENO_GSTIN_BASE_URL`, `MENO_GSTIN_API_KEY`, `MENO_GSTIN_TIMEOUT`, `MENO_GSTIN_CACHE_TTL`, `MENO_GSTIN_LOOKUPS_PER_MINUTE` | api | key yes | GSTIN fetch: `none` (default) or `gstverify` (candidate, R-31 ⚠) |
 | `MENO_SIGNUP_ENABLED`, `MENO_SIGNUP_START_OPTIONS`, `MENO_SIGNUP_TERMS_VERSION` | api | no | Public sign-up switch (off in production until OTP + rate limits), "start with" options, version of the terms + privacy notice |
 | `PORT` / `SERVER_PORT` | api | no | HTTP port (8080 locally, 80 on App Service) |

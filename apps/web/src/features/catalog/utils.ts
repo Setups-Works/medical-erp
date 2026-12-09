@@ -89,6 +89,7 @@ export function formToItemRequest(v: ItemForm): ItemUpdateRequest {
 export const editItemHref = (id: string) => `/masters/items/edit/?id=${encodeURIComponent(id)}`;
 
 /** Where to open a medicine's details (same static-export reason as {@link editItemHref}). */
+export const itemSubstitutesHref = (id: string) => `/masters/items/substitutes/?id=${encodeURIComponent(id)}`;
 export const itemHref = (id: string) => `/masters/items/detail/?id=${encodeURIComponent(id)}`;
 
 /** The audit entry's value names (ItemEditService) in words. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADJUSTMENT_QTY_MESSAGE, RACK_CODE_MESSAGE, adjustmentForm, approveForm, isZeroQty, newRackForm, rackForm, rejectForm } from "../src/inventory";
+import { batchStatusSchema, ADJUSTMENT_QTY_MESSAGE, RACK_CODE_MESSAGE, adjustmentForm, approveForm, isZeroQty, newRackForm, rackForm, rejectForm } from "../src/inventory";
 
 const rack = { branchId: "b1", code: "a-1", name: "Front shelf", note: "", active: true };
 
@@ -149,5 +149,17 @@ describe("movementFilter", () => {
   it("a search is blank or 2 letters or more", () => {
     expect(issues({ from: "", to: "", q: "a" })).toEqual([`q:${MOVEMENT_SEARCH_MESSAGE}`]);
     expect(issues({ from: "", to: "", q: "am" })).toEqual([]);
+  });
+});
+
+describe("batchStatusSchema", () => {
+  it("tidies the reason", () => {
+    expect(batchStatusSchema.parse({ status: "BLOCKED", reason: "  Seal   broken " }).reason).toBe("Seal broken");
+  });
+  it("needs a known status and a reason of 3 to 200 characters", () => {
+    expect(batchStatusSchema.safeParse({ status: "BLOCKED", reason: " a " }).success).toBe(false);
+    expect(batchStatusSchema.safeParse({ status: "RECALLED", reason: "x".repeat(201) }).success).toBe(false);
+    expect(batchStatusSchema.safeParse({ status: "GONE", reason: "Seal broken" }).success).toBe(false);
+    expect(batchStatusSchema.safeParse({ status: "ACTIVE", reason: "x".repeat(200) }).success).toBe(true);
   });
 });

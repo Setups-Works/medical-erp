@@ -1,0 +1,134 @@
+package com.setupsworks.meno.modules.audit.service;
+
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditPeople;
+import com.setupsworks.meno.modules.audit.repository.AuditLogStore;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The Activity timeline (/activity, DSH-07): recent activity of the people in the business, newest first, narrowed by
+ * person, area of the product and period. It reads the same append-only trail as the Audit report but shows only
+ * the one-line summary: before / after values and addresses stay behind {@code audit.log.view}.
+ *
+ * <p>Not built: a branch filter. Audit rows record no branch, so a branch manager sees the whole business's activity.
+ */
+@Service
+public class ActivityTimelineService {
+
+    public static final String VIEW = "audit.activity.view";
+
+    private final AuditLogStore store;
+    private final ObjectProvider<AuditPeople> people;
+    private final PermissionChecker permissions;
+
+    ActivityTimelineService(AuditLogStore store, ObjectProvider<AuditPeople> people, PermissionChecker permissions) {
+        this.store = store;
+        this.people = people;
+        this.permissions = permissions;
+    }
+
+    public record ActivityChoice(String code, String label) {
+    }
+
+    public record ActivityPerson(UUID id, String name) {
+    }
+
+    public record ActivityOptions(List<ActivityPerson> people, List<ActivityChoice> modules) {
+    }
+
+    /** {@code userName} is null for system work (no person). */
+    public record ActivityItem(UUID id, Instant at, UUID userId, String userName, String action, String actionLabel,
+            String entityType, String entityLabel, String module, String moduleLabel, String summary) {
+    }
+
+    /** API_GUIDELINES.md page envelope. */
+    public record ActivityPage(List<ActivityItem> items, int page, int size, long totalItems, int totalPages) {
+    }
+
+    public record Query(UUID userId, ActivityModule module, Instant from, Instant to, int page, int size) {
+    }
+
+    @Transactional(readOnly = true)
+    public ActivityOptions options() {
+        permissions.require(VIEW);
+        List<ActivityPerson> persons = names(TenantContext.requireTenantId()).entrySet().stream()
+                .map(e -> new ActivityPerson(e.getKey(), e.getValue()))
+                .sorted(Comparator.comparing((ActivityPerson p) -> p.name().toLowerCase(Locale.ROOT)).thenComparing(ActivityPerson::id))
+                .toList();
+        List<ActivityChoice> modules = Arrays.stream(ActivityModule.values()).map(m -> new ActivityChoice(m.name(), m.label()))
+                .toList();
+        return new ActivityOptions(persons, modules);
+    }
+
+    @Transactional(readOnly = true)
+    public ActivityPage recent(Query q) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        if (q.from() != null && q.to() != null && !q.from().isBefore(q.to())) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "AUDIT_RANGE_INVALID",
+                    "The start of the period must be before its end.");
+        }
+        AuditLogStore.Filter filter = new AuditLogStore.Filter(tenantId, q.userId(), null, null, null, q.from(),
+                q.to(), q.module() == null ? null : q.module().entityNames());
+        if (q.module() == ActivityModule.OTHER) {
+            // "Other" is everything no area claims, which is an exclusion rather than a list.
+            filter = new AuditLogStore.Filter(tenantId, q.userId(), null, null, null, q.from(), q.to(), null);
+        }
+        long total = count(filter, q.module());
+        long offset = (long) q.page() * q.size();
+        List<AuditLogStore.Row> rows = offset >= total ? List.of() : page(filter, q.module(), (int) offset, q.size());
+        Map<UUID, String> names = rows.isEmpty() ? Map.of() : names(tenantId);
+        List<ActivityItem> items = rows.stream().map(r -> activity(r, names)).toList();
+        int totalPages = (int) ((total + q.size() - 1) / q.size());
+        return new ActivityPage(items, q.page(), q.size(), total, totalPages);
+    }
+
+    private long count(AuditLogStore.Filter f, ActivityModule module) {
+        return module == ActivityModule.OTHER ? store.countExcluding(f, ActivityModule.claimedNames())
+                : store.count(f);
+    }
+
+    private List<AuditLogStore.Row> page(AuditLogStore.Filter f, ActivityModule module, int offset, int limit) {
+        return module == ActivityModule.OTHER ? store.pageExcluding(f, ActivityModule.claimedNames(), offset, limit)
+                : store.page(f, offset, limit);
+    }
+
+    private Map<UUID, String> names(UUID tenantId) {
+        AuditPeople directory = people.getIfAvailable();
+        return directory == null ? Map.of() : directory.names(tenantId);
+    }
+
+    private static ActivityItem activity(AuditLogStore.Row r, Map<UUID, String> names) {
+        ActivityModule module = ActivityModule.of(r.entityType());
+        return new ActivityItem(r.id(), r.at(), r.userId(), r.userId() == null ? null : names.get(r.userId()),
+                r.action(), actionLabel(r.action()), r.entityType(), entityLabel(r.entityType()), module.name(),
+                module.label(), r.summary());
+    }
+
+    // Entries outlive code: a name no longer in the enum still shows, as itself.
+    private static String actionLabel(String name) {
+        return Arrays.stream(AuditAction.values()).filter(a -> a.name().equals(name)).map(AuditAction::label)
+                .findFirst().orElse(name);
+    }
+
+    private static String entityLabel(String name) {
+        return Arrays.stream(AuditEntity.values()).filter(e -> e.name().equals(name)).map(AuditEntity::label)
+                .findFirst().orElse(name);
+    }
+}

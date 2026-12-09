@@ -33,10 +33,14 @@ A failed run is logged, never fatal: entries still land in the default partition
 ## Endpoints
 | Method | Path | Permission |
 |---|---|---|
+| GET | `/api/v1/activity/options` | `audit.activity.view` |
+| GET | `/api/v1/activity?userId&module&from&to&page&size` | `audit.activity.view` |
 | GET | `/api/v1/audit-events/options` | `audit.log.view` |
 | GET | `/api/v1/audit-events?userId&action&entityType&entityId&from&to&page&size` | `audit.log.view` |
 
 `from` inclusive, `to` exclusive (ISO-8601 instants; the client turns the user's local days into instants).
+
+Activity timeline (`/activity`, DSH-07): `ActivityTimelineService` reads the same trail as one-line summaries (no before / after / ip) and groups kinds of record into areas with `ActivityModule` (a presentation grouping the builder chose, Prakalya to confirm; `OTHER` = anything unlisted). `audit.activity.view` (V202612061500): OWNER and BRANCH_MANAGER; Auditor gets it when that role exists. No branch filter: `audit_log` has no branch column, so a branch manager sees the whole business.
 
 ## Who records today
 auth (sign-in, sign out everywhere), identity (user access / deactivate / reactivate, roles, permission grants,
@@ -66,5 +70,7 @@ settings, skipped steps, go-live), catalog (medicine changes, manufacturers adde
 - Archiving old months (detach + export) is not built; retention comes with ADM-18.
 - Failed sign-ins aren't recorded: identity doesn't reveal which account an unknown identifier belongs to.
 - Export (Excel / PDF) and streaming to a SIEM come with ADM-18.
+
+- PLT-12: `module` filter on `/api/v1/audit-events` (areas derived from the record type; OTHER = every type not mapped), `modules` in `/options`, `module` / `moduleLabel` on each entry. Also served at `/admin/audit`.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4.

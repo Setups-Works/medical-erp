@@ -25,6 +25,7 @@ public enum AuditEntity {
     BRAND("Brand"),
     SCHEDULE_RULE("Schedule rule"),
     UNIT("Unit"),
+    UNIT_CONVERSION("Unit conversion"),
     NUMBER_SERIES("Number series"),
     TAX_RATE("Tax rate"),
     HSN_TAX("HSN rate"),
@@ -37,17 +38,37 @@ public enum AuditEntity {
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
+    SUPPLIER_CLAIM("Supplier claim"),
+    PURCHASE_RETURN("Purchase return"),
+    SALES_RETURN("Sales return"),
     FREE_QTY_SCHEME("Free-quantity scheme"),
 
     RACK("Rack"),
     STOCK_ADJUSTMENT("Stock adjustment"),
     ITEM_BRANCH_SETTING("Reorder level"),
+    BATCH("Batch"),
     STOCK_RECONCILIATION("Stock reconciliation"),
     IMPORT_TEMPLATE_JOB("Import template check"),
     PRESCRIPTION("Prescription record"),
     PRESCRIPTION_ACCESS("Prescription access"),
     PRESCRIPTION_ATTACHMENT("Prescription attachment"),
-    PRESCRIPTION_VAULT_POLICY("Prescription legal hold");
+    PRESCRIPTION_VAULT_POLICY("Prescription legal hold"),
+
+    DEVICE("Device"),
+    PRINTER_PROFILE("Printer profile"),
+    COUNTER("Counter"),
+    PRACTICE_SESSION("Practice session"),
+    ALERT_RULE("Alert rule"),
+    SALESMAN("Salesman or agent"),
+    TRANSPORTER("Transporter"),
+    TERMS_CONDITION("Terms and conditions"),
+    NARRATION("Narration"),
+    PAYMENT_MODE("Payment mode"),
+    DOCTOR("Doctor"),
+    HELD_BILL("Held bill"),
+    BANNED_DRUG("Banned or recalled drug"),
+    RETURN_INSPECTION("Return inspection"),
+    CEILING_PRICE("Ceiling price");
 
     private final String label;
 

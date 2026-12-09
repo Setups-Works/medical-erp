@@ -1,6 +1,6 @@
 # Module `integrations` — AGENTS.md
 
-**Owner:** Nitheesh · **QA:** Ashok · **Features:** INT-17 (GSTIN), PLT-22 (online PIN directory, ADR-0021), later INT-01 (GSP), INT-02 (WhatsApp / SMS)
+**Owner:** Nitheesh · **QA:** Ashok · **Features:** INT-11 / INT-12 (medicine reference, DrugDB), INT-17 (GSTIN), PLT-22 (online PIN directory, ADR-0021), later INT-01 (GSP), INT-02 (WhatsApp / SMS)
 
 ## Purpose
 Adapters to outside services behind ports in `integrations.api`. Other modules never call a provider directly; swapping a provider is a new adapter.
@@ -10,9 +10,10 @@ Adapters to outside services behind ports in `integrations.api`. Other modules n
 - `gst/GstVerifyAdapter` — candidate provider from GSTIN_FETCH.md §2 (basic details, no key), 8 s timeout, provider codes → ours. Chosen by `MENO_GSTIN_PROVIDER` = `none` (default: every lookup UNAVAILABLE → manual entry) or `gstverify`. Provider **not decided** (R-31, Hub #999) ⚠: don't enable in production until it is.
 - Tests: `GstVerifyAdapterTest` against a local stub server (no live calls in CI).
 - `api/PincodeDirectory` port (post offices of a PIN; `PincodeLookupException` when the directory can't be reached) and `pincode/PostalPincodeAdapter` for api.postalpincode.in (`GET /pincode/{pin}`, keyless, 5 s timeout; HTTP 200 with `Status: Error` = unknown PIN). Chosen by `MENO_PINCODE_PROVIDER` = `postalpincode` (default) or `none` (tests). Used by `platform` only for PINs missing from `ref_pincode`. Test: `PostalPincodeAdapterTest` (stub server).
+- `api/MedicineReference` port (INT-11: `search(q, limit)` → hits + notes `fuzzy` / `searchedAs` / `unitIgnored` / `ignored`, `product(id)`; `MedicineLookupException` NOT_FOUND / RATE_LIMITED (with Retry-After) / UNAVAILABLE) and `drugdb/DrugDbAdapter` (INT-12, drugdb.in `GET /v1/search?q=&limit=` and `GET /v1/products/{DDID…}`): `X-Api-Key` from `MENO_MEDICINE_API_KEY`, 5 s timeout, search never cached, product cached 1 h with ETag / `If-None-Match` (bounded), 429 → RATE_LIMITED, 403 / 5xx / timeout → UNAVAILABLE. Reply read as a tree: a new provider field never breaks it; only the form fields are kept, never the leaflet text or the catalogue (R-46). Chosen by `MENO_MEDICINE_PROVIDER` = `none` (default) or `drugdb`. Provider and paid plan **not decided** (Hub #758) ⚠: keyless access is evaluation only. Tests: `DrugDbAdapterTest` (stub server).
 
 ## Rules
-1. Only the GSTIN or the PIN leaves MENO; never personal data.
+1. Only the GSTIN, the PIN or the typed medicine search text / product id leaves MENO; never personal data.
 2. Keys come from Key Vault / app settings, never git.
 3. Every adapter has timeouts and maps provider errors to the port's failures.
 

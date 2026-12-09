@@ -11,5 +11,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface CompanyRepository extends JpaRepository<Company, UUID> {
     List<Company> findByTenantIdOrderByPrimaryDescCreatedAtAscIdAsc(UUID tenantId);
 
+    Optional<Company> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    Optional<Company> findFirstByTenantIdAndGstin(UUID tenantId, String gstin);
+
     Optional<Company> findFirstByTenantIdAndPrimaryTrue(UUID tenantId);
 }

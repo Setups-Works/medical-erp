@@ -1,37 +1,29 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import type { OnboardingOptions, SettingInfo } from "@meno/api-client";
-import { Field, Input, Segmented, Select } from "@meno/ui";
+import { Field, Input, Segmented, Select, Textarea } from "@meno/ui";
 import { configurationStep, type SettingDefinition } from "@meno/validation";
 import { applyApiError } from "@/lib/problem";
 import { useConfiguration, useOnboardingOptions, useSaveConfiguration } from "../queries";
 import { useGoNext } from "../useGoNext";
 import { toSelect } from "../utils";
+import { InvoicePreview } from "./InvoicePreview";
 import { StepFrame } from "./StepFrame";
 
 const FORM_ID = "configuration-form";
 
-/**
- * Labels for the setting keys the API defines (setting_definition). A new key from the API still renders, with
- * a label made from the key, so adding a setting never needs a frontend release.
- */
-const LABELS: Record<string, { label: string; hint?: string }> = {
-  "stock.negative_policy": { label: "When stock runs out", hint: "Block the sale, or warn and allow it." },
-  "stock.fefo_default": { label: "Sell the earliest-expiring batch first (FEFO)" },
-  "stock.near_expiry_days": { label: "Near-expiry warning (days)", hint: "Batches expiring within this many days are shown in amber." },
-  "pricing.round_grand_total": { label: "Round the bill total to the nearest rupee" },
-  "invoice.paper_size": { label: "Bill paper" },
-};
 /** react-hook-form reads "." as nesting, so setting keys (stock.near_expiry_days) become flat field names. */
 const toField = (key: string) => key.replaceAll(".", "__");
 const toKey = (field: string) => field.replaceAll("__", ".");
 
-const labelFor = (key: string) => LABELS[key] ?? { label: key.split(".").pop()!.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) };
+/** Label and help come from the API (setting_definition); a key without one still renders, named after the key. */
+const labelFor = (d: SettingInfo & { key: string }) => ({ label: d.label || d.key.split(".").pop()!.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), hint: d.help || undefined });
 
-/** /onboarding/configuration (AUT-02 subset, AUT-08): a form built from the setting definitions. */
+/** /onboarding/configuration (AUT-02, AUT-08): a form built from the setting definitions, grouped, with a live sample bill. */
 export function ConfigurationStep() {
   const options = useOnboardingOptions();
   const current = useConfiguration();
@@ -54,19 +46,28 @@ export function ConfigurationStep() {
 
 function ConfigurationFormView({ options, current, save, onError }: { options: OnboardingOptions; current: Record<string, string>; save: ReturnType<typeof useSaveConfiguration>; onError: (m: string | null) => void }) {
   const goNext = useGoNext("CONFIGURATION");
-  const defs = (options.settings ?? []).filter((d): d is SettingInfo & { key: string } => Boolean(d.key));
-  const lists = options.lists ?? {};
+  const defs = useMemo(() => (options.settings ?? []).filter((d): d is SettingInfo & { key: string } => Boolean(d.key)), [options.settings]);
+  const lists = useMemo(() => options.lists ?? {}, [options.lists]);
   const schema = useMemo(() => configurationStep(defs.map((d) => ({ ...d, key: toField(d.key) })) as SettingDefinition[], lists), [defs, lists]);
   const form = useForm<Record<string, string>>({
     resolver: zodResolver(schema),
     defaultValues: Object.fromEntries(defs.map((d) => [toField(d.key), current[d.key] ?? d.defaultValue ?? ""])),
   });
   const { errors } = form.formState;
+  const values = useWatch({ control: form.control });
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  // Groups in the platform's order (setting_group list); a setting whose group is not listed yet still shows, under its code.
+  const groups = useMemo(() => {
+    const order = (lists.setting_group ?? []).map((g) => ({ code: g.code ?? "", label: g.label ?? "" }));
+    const known = new Set(order.map((g) => g.code));
+    const extra = [...new Set(defs.map((d) => d.groupCode ?? "").filter((c) => !known.has(c)))].map((c) => ({ code: c, label: c }));
+    return [...order, ...extra].map((g) => ({ ...g, defs: defs.filter((d) => (d.groupCode ?? "") === g.code) })).filter((g) => g.defs.length > 0);
+  }, [defs, lists]);
+
+  const onSubmit = form.handleSubmit(async (submitted) => {
     onError(null);
     try {
-      await save.mutateAsync(Object.fromEntries(Object.entries(values).map(([f, v]) => [toKey(f), v])));
+      await save.mutateAsync(Object.fromEntries(Object.entries(submitted).map(([f, v]) => [toKey(f), v])));
     } catch (e) {
       onError(applyApiError(e, form.setError));
       return;
@@ -78,50 +79,85 @@ function ConfigurationFormView({ options, current, save, onError }: { options: O
     { value: "true", label: "Yes" },
     { value: "false", label: "No" },
   ];
+  const text = (key: string) => (values[toField(key)] ?? "").trim();
+  const paper = values[toField("invoice.paper_size")] ?? "";
+  const upi = text("invoice.upi_id");
+  const upiDef = defs.find((d) => d.key === "invoice.upi_id");
+  const upiOk = !upiDef?.pattern || new RegExp(upiDef.pattern).test(upi);
 
   return (
-    <form id={FORM_ID} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-      {defs.map((d) => {
-        const { label, hint } = labelFor(d.key);
-        const name = toField(d.key);
-        const error = errors[name]?.message;
-        if (d.type === "BOOLEAN")
-          return (
-            <Field key={d.key} label={label} hint={hint} error={error}>
-              <Controller control={form.control} name={name} render={({ field }) => <Segmented ref={field.ref} value={field.value} onValueChange={field.onChange} options={yesNo} aria-label={label} />} />
-            </Field>
-          );
-        if (d.type === "INTEGER")
-          return (
-            <Field key={d.key} label={label} hint={hint ?? (d.min !== undefined && d.max !== undefined ? `${d.min} to ${d.max}.` : undefined)} error={error}>
-              <Input inputMode="numeric" className="font-mono sm:max-w-[140px]" {...form.register(name)} />
-            </Field>
-          );
-        if (d.type === "LIST") {
-          const opts = toSelect(lists[d.listCode ?? ""]);
-          return (
-            <Field key={d.key} label={label} hint={hint} error={error}>
-              <Controller
-                control={form.control}
-                name={name}
-                render={({ field }) =>
-                  opts.length <= 3 ? (
-                    <Segmented ref={field.ref} value={field.value} onValueChange={field.onChange} options={opts} aria-label={label} />
-                  ) : (
-                    <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={opts} className="sm:max-w-[280px]" />
-                  )
-                }
-              />
-            </Field>
-          );
-        }
-        return (
-          <Field key={d.key} label={label} hint={hint} error={error}>
-            <Input {...form.register(name)} />
-          </Field>
-        );
-      })}
-      <p className="text-[12.5px] text-ink-3">Document numbering, invoice look with preview, and discount limits arrive in a later release; the defaults above can be changed in Settings at any time.</p>
-    </form>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <form id={FORM_ID} onSubmit={onSubmit} noValidate className="flex flex-col gap-7">
+        {groups.map((g) => (
+          <fieldset key={g.code} className="flex flex-col gap-5" data-testid={`config-group-${g.code}`}>
+            <legend className="mb-1 text-[14px] font-medium text-ink">{g.label}</legend>
+            {g.defs.map((d) => {
+              const { label, hint } = labelFor(d);
+              const name = toField(d.key);
+              const error = errors[name]?.message;
+              if (d.type === "BOOLEAN")
+                return (
+                  <Field key={d.key} label={label} hint={hint} error={error}>
+                    <Controller control={form.control} name={name} render={({ field }) => <Segmented ref={field.ref} value={field.value} onValueChange={field.onChange} options={yesNo} aria-label={label} />} />
+                  </Field>
+                );
+              if (d.type === "INTEGER")
+                return (
+                  <Field key={d.key} label={label} hint={hint ?? (d.min !== undefined && d.max !== undefined ? `${d.min} to ${d.max}.` : undefined)} error={error}>
+                    <Input inputMode="numeric" className="font-mono sm:max-w-[140px]" {...form.register(name)} />
+                  </Field>
+                );
+              if (d.type === "LIST") {
+                const opts = toSelect(lists[d.listCode ?? ""]);
+                return (
+                  <Field key={d.key} label={label} hint={hint} error={error}>
+                    <Controller
+                      control={form.control}
+                      name={name}
+                      render={({ field }) =>
+                        opts.length <= 3 ? (
+                          <Segmented ref={field.ref} value={field.value} onValueChange={field.onChange} options={opts} aria-label={label} />
+                        ) : (
+                          <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={opts} className="sm:max-w-[280px]" />
+                        )
+                      }
+                    />
+                  </Field>
+                );
+              }
+              if (d.type === "TEXT")
+                return (
+                  <Field key={d.key} label={label} hint={hint} error={error}>
+                    {(d.max ?? 0) > 100 ? <Textarea rows={3} maxLength={d.max} {...form.register(name)} /> : <Input maxLength={d.max} {...form.register(name)} />}
+                  </Field>
+                );
+              return (
+                <Field key={d.key} label={label} hint={hint} error={error}>
+                  <Input {...form.register(name)} />
+                </Field>
+              );
+            })}
+          </fieldset>
+        ))}
+        <p className="text-[12.5px] text-ink-3">
+          Bill numbers are set per branch in <Link href="/admin/number-series/" className="underline underline-offset-2 hover:text-ink">Number series</Link>, and a discount limit for each role in Settings. Logo and signature images come in a later release. Everything here can be changed in Settings at any time.
+        </p>
+      </form>
+      <div className="lg:sticky lg:top-4 lg:self-start">
+        <InvoicePreview
+          v={{
+            paper,
+            paperLabel: toSelect(lists.paper_size).find((o) => o.value === paper)?.label ?? "",
+            headerLines: text("invoice.header_lines"),
+            terms: text("invoice.terms"),
+            bankDetails: text("invoice.bank_details"),
+            upiId: upiOk ? upi : "",
+            declaration: text("invoice.declaration"),
+            roundTotal: values[toField("pricing.round_grand_total")] === "true",
+            mrpInclusive: values[toField("pricing.mrp_inclusive")] !== "false",
+          }}
+        />
+      </div>
+    </div>
   );
 }

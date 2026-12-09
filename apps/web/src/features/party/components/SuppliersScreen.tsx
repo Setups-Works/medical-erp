@@ -11,7 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SUPPLIER_PAGE_SIZE, useSuppliers } from "../queries";
 import { importHref } from "@/features/imports/utils";
-import { creditText, supplierHref } from "../utils";
+import { ADD_SUPPLIER_HREF, creditText, supplierHref } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 const STATUS_OPTIONS = [
@@ -51,7 +51,13 @@ export function SuppliersScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const header = <PageHeader eyebrow="Masters" title="Suppliers" description="Everyone you buy medicines from, with their GSTIN and credit days." className="mb-0" actions={permissions.has("party.supplier.create") && permissions.has("imports.job.manage") ? <Button variant="outline" onClick={() => router.push(importHref("suppliers"))} data-testid="import-suppliers">Import suppliers</Button> : undefined} />;
+  const addActions = permissions.has("party.supplier.create") ? (
+    <>
+      {permissions.has("imports.job.manage") && <Button variant="outline" onClick={() => router.push(importHref("suppliers"))} data-testid="import-suppliers">Import suppliers</Button>}
+      <Button onClick={() => router.push(ADD_SUPPLIER_HREF)} data-testid="add-supplier">Add supplier</Button>
+    </>
+  ) : undefined;
+  const header = <PageHeader eyebrow="Masters" title="Suppliers" description="Everyone you buy medicines from, with their GSTIN and credit days." className="mb-0" actions={addActions} />;
 
   if (denied) {
     return (

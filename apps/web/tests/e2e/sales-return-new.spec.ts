@@ -1,0 +1,177 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/**
+ * Create sales return (RET-01, POS-12, /sales/returns/new) on the MSW mocks: the honest empty state while counter billing is
+ * not built, finding a posted invoice, the lines with sold / already returned / can return, quantity checks in the Zod words,
+ * the exact-decimal estimate, restock choices from the API, saving a draft (return number, plain "draft only" words), the
+ * API's refusal shown under the line, a retry with the same Idempotency-Key, and the keyboard. Invoices and names are made up.
+ */
+const setFlag = (page: Page, value: string | null) =>
+  page.evaluate((v) => (v === null ? sessionStorage.removeItem("meno.mock.salesreturns") : sessionStorage.setItem("meno.mock.salesreturns", v)), value);
+
+const openInvoice = async (page: Page, docNo = "INV/26-27/2001") => {
+  await page.goto("/sales/returns/new/");
+  await expect(page.getByRole("heading", { level: 1, name: "Create sales return" })).toBeVisible();
+  await page.getByTestId("srn-invoice-picker-results").getByRole("button", { name: new RegExp(docNo.replaceAll("/", "\\/")) }).click();
+  await expect(page.getByTestId("srn-form")).toBeVisible();
+};
+/**
+ * MSW answers inside the page, so Playwright's route() never sees these calls: wrap fetch instead. The first save
+ * answers with `problem` (when given), every save's Idempotency-Key is recorded in window.__saveKeys.
+ */
+const watchSaves = (page: Page, problem?: { status: number; body: Record<string, unknown> }) =>
+  page.evaluate((refusal) => {
+    const real = window.fetch.bind(window);
+    const w = window as unknown as { __saveKeys: (string | null)[] };
+    w.__saveKeys = [];
+    let refused = !refusal;
+    window.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      if (method === "POST" && /\/api\/v1\/sales-returns$/.test(url)) {
+        w.__saveKeys.push(new Headers(init?.headers).get("Idempotency-Key"));
+        if (!refused && refusal) {
+          refused = true;
+          return Promise.resolve(new Response(JSON.stringify(refusal.body), { status: refusal.status, headers: { "Content-Type": "application/problem+json" } }));
+        }
+      }
+      return real(input, init);
+    };
+  }, problem);
+const line = (page: Page, n: number) => page.getByTestId("srn-line").nth(n);
+
+test.describe("create sales return", () => {
+  test("with no posted invoices it says so, and that return without a bill and exchange are not available", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/returns/new/");
+    await expect(page.getByText("No posted sales invoices yet. Invoices appear once counter billing is live.")).toBeVisible();
+    await expect(page.getByTestId("srn-not-available")).toContainText("return without the original bill");
+  });
+
+  test("the list's New sales return button opens the form", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/returns/");
+    await page.getByTestId("sr-header-actions").getByRole("link", { name: "New sales return" }).click();
+    await expect(page).toHaveURL(/\/sales\/returns\/new\/?$/);
+  });
+
+  test("search finds an invoice by number or customer and shows its lines with what can still be returned", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await page.goto("/sales/returns/new/");
+    const search = page.getByTestId("srn-invoice-picker-search");
+    await search.fill("example");
+    await expect(page.getByTestId("srn-invoice-picker-results")).toContainText("INV/26-27/2002");
+    await expect(page.getByTestId("srn-invoice-picker-results")).not.toContainText("INV/26-27/2001");
+    await search.fill("2001");
+    await expect(page.getByTestId("srn-invoice-picker-results")).toContainText("INV/26-27/2001");
+    await search.press("Enter");
+    await expect(page.getByTestId("srn-invoice")).toContainText("INV/26-27/2001");
+    await expect(page.getByTestId("srn-lines").getByTestId("srn-line-figures").first()).toContainText("Sold 10 · Already returned 2 · Can return 8");
+    await expect(line(page, 2).getByTestId("srn-qty")).toBeDisabled();
+    await expect(line(page, 2)).toContainText("Nothing left to return");
+    await expect(page.getByTestId("srn-draft-note")).toContainText("Stock and the credit note are not touched");
+  });
+
+  test("quantities are checked in plain words and the estimate is exact decimal maths", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    await line(page, 0).getByTestId("srn-qty").fill("9");
+    await line(page, 1).getByTestId("srn-qty").fill("1.00001");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(line(page, 0)).toContainText("Only 8 can still be returned.");
+    await expect(line(page, 1)).toContainText("up to 4 decimals");
+    await expect(page.getByTestId("srn-draft-note")).toBeVisible();
+    await line(page, 0).getByTestId("srn-qty").fill("2");
+    await line(page, 1).getByTestId("srn-qty").fill("1.5");
+    // 2 x 10.00 + 12% = 22.40; 1.5 x 45.50 + 5% = 71.6625
+    await expect(line(page, 0).getByTestId("srn-amount")).toContainText("22.40");
+    await expect(page.getByTestId("srn-total")).toContainText("94.06");
+    await expect(page.getByTestId("srn-estimate-note")).toContainText("Final amounts are set when the return is posted");
+  });
+
+  test("a return needs a line and a reason", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByTestId("srn-lines-error")).toContainText("Add at least one line to the return.");
+    await expect(page.getByText("Choose a reason from the list.")).toBeVisible();
+  });
+
+  test("saving shows the draft number and says stock and the credit note are untouched", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    await line(page, 0).getByTestId("srn-qty").fill("2");
+    await line(page, 0).getByRole("combobox", { name: /Stock for/ }).click();
+    await page.getByRole("option", { name: "Goes back to stock" }).click();
+    await page.getByRole("combobox", { name: /Reason/ }).click();
+    await page.getByRole("option", { name: "Damaged" }).click();
+    await page.getByTestId("srn-notes").fill("Box was crushed.");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByTestId("srn-saved")).toBeVisible();
+    await expect(page.getByTestId("srn-saved-no")).toContainText("SR/26-27/");
+    await expect(page.getByTestId("srn-saved")).toContainText("Stock has not moved and no credit note is raised");
+    await page.getByTestId("srn-saved-link").click();
+    await expect(page).toHaveURL(/\/sales\/returns\/?$/);
+  });
+
+  test("Ctrl+Enter saves from the quantity box and Esc asks before leaving a started return", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    await line(page, 1).getByTestId("srn-qty").fill("1");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toContainText("Leave without saving?");
+    await page.keyboard.press("Escape");
+    await page.getByRole("combobox", { name: /Reason/ }).click();
+    await page.getByRole("option", { name: "Wrong item given" }).click();
+    await line(page, 1).getByTestId("srn-qty").press("Control+Enter");
+    await expect(page.getByTestId("srn-saved")).toBeVisible();
+  });
+
+  test("the API's refusal of a quantity shows under that line", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page, "INV/26-27/2003");
+    // Someone returned the goods from another till after this form was opened: the API refuses the quantity.
+    await watchSaves(page, { status: 422, body: { status: 422, code: "RETURNS_QTY_EXCEEDS_SOLD", detail: "Example Syrup 100 ml: only 0 can still be returned (sold 1, already returned 1).", field: "lines[0].qty" } });
+    await page.getByRole("combobox", { name: /Reason/ }).click();
+    await page.getByRole("option", { name: "Expired" }).click();
+    await line(page, 0).getByTestId("srn-qty").fill("1");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(line(page, 0)).toContainText("only 0 can still be returned");
+    await expect(page.getByTestId("srn-saved")).toHaveCount(0);
+  });
+
+  test("a failed save keeps the form and a retry sends the same Idempotency-Key", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    await watchSaves(page, { status: 500, body: { status: 500, code: "HTTP_500" } });
+    await page.getByRole("combobox", { name: /Reason/ }).click();
+    await page.getByRole("option", { name: "Damaged" }).click();
+    await line(page, 0).getByTestId("srn-qty").fill("1");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByText("Something went wrong on our side. Try again in a moment.")).toBeVisible();
+    await expect(line(page, 0).getByTestId("srn-qty")).toHaveValue("1");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByTestId("srn-saved")).toBeVisible();
+    const keys = await page.evaluate(() => (window as unknown as { __saveKeys: (string | null)[] }).__saveKeys);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  test("the form fits a 375 px phone", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});

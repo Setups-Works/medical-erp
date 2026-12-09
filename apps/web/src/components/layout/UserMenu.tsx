@@ -28,6 +28,10 @@ export function UserMenu() {
           {user?.roles?.length ? <p className="mt-0.5 text-[12px] text-ink-4">{user.roles.join(", ").toLowerCase()}</p> : null}
         </div>
         <div className="flex flex-col pt-1.5">
+          <Button variant="ghost" className="justify-start" onClick={() => router.push("/me/shortcuts/")} data-testid="my-shortcuts-link">
+            <Icon name="key" />
+            Keyboard shortcuts
+          </Button>
           <Button variant="ghost" className="justify-start" onClick={() => logout.mutate(undefined, toLogin)} loading={logout.isPending} data-testid="sign-out">
             <Icon name="log-out" />
             Sign out

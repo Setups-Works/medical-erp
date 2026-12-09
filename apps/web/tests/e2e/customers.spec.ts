@@ -18,8 +18,8 @@ test.describe("customer list", () => {
     await expect(list).toContainText("33FFFFF5555F1Z5");
     await expect(list).toContainText("30 days credit");
     await expect(list.getByText("Closed Sample Customer")).toBeHidden();
-    // No write actions yet.
-    await expect(page.getByRole("button", { name: /add customer/i })).toHaveCount(0);
+    // The owner can add one.
+    await expect(page.getByRole("button", { name: /add customer/i })).toHaveCount(1);
 
     // "/" focuses search; name, GSTIN and phone all match.
     await page.keyboard.press("/");

@@ -19,7 +19,6 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
-import com.setupsworks.meno.common.gst.Gstin;
 import com.setupsworks.meno.modules.tenancy.api.GoLiveCheck;
 import com.setupsworks.meno.modules.tenancy.api.OnboardingSteps;
 import com.setupsworks.meno.modules.tenancy.api.TenantWentLive;
@@ -80,6 +79,7 @@ public class OnboardingService implements OnboardingSteps {
     private final AuditRecorder audit;
     private final TenantSettingsService tenantSettings;
     private final Clock clock;
+    private final CompanyRules companyRules;
 
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
             BranchRepository branches, FinancialYearRepository financialYears, TenantSettingRepository settings,
@@ -88,7 +88,8 @@ public class OnboardingService implements OnboardingSteps {
             SettingDefinitionRepository settingDefinitions, OnboardingStepRepository steps,
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
             OnboardingProperties properties, AuditRecorder audit, TenantSettingsService tenantSettings,
-            Clock clock) {
+            Clock clock, CompanyRules companyRules) {
+        this.companyRules = companyRules;
         this.audit = audit;
         this.tenantSettings = tenantSettings;
         this.tenants = tenants;
@@ -115,7 +116,8 @@ public class OnboardingService implements OnboardingSteps {
     public record Option(String code, String label) {
     }
 
-    public record SettingInfo(String key, String type, String listCode, String defaultValue, Integer min, Integer max) {
+    public record SettingInfo(String key, String type, String listCode, String defaultValue, Integer min, Integer max,
+            String label, String help, String groupCode, String pattern) {
     }
 
     public record StateInfo(String code, String name) {
@@ -132,7 +134,7 @@ public class OnboardingService implements OnboardingSteps {
                 lists.computeIfAbsent(o.getListCode(), k -> new ArrayList<>()).add(new Option(o.getCode(), o.getLabel())));
         List<SettingInfo> defs = settingDefinitions.findAllByOrderBySortOrderAsc().stream()
                 .map(d -> new SettingInfo(d.getKey(), d.getValueType(), d.getListCode(), d.getDefaultValue(),
-                        d.getMinValue(), d.getMaxValue()))
+                        d.getMinValue(), d.getMaxValue(), d.getLabel(), d.getHelp(), d.getGroupCode(), d.getPattern()))
                 .toList();
         List<StateInfo> states = tenantService.activeStates().stream()
                 .map(s -> new StateInfo(s.code(), s.name())).toList();
@@ -221,30 +223,7 @@ public class OnboardingService implements OnboardingSteps {
     @Transactional
     public Company.Details saveCompany(Company.Details d) {
         Tenant tenant = editableTenant();
-        requireOption("registration_type", d.registrationType(), "registrationType");
-        boolean gstinRequired = registrationTypes.findById(d.registrationType())
-                .map(ReferenceData.RegistrationTypeRule::isGstinRequired).orElse(true);
-        if (!tenantService.isActiveState(d.stateCode())) {
-            throw invalid("TENANCY_STATE_UNKNOWN", "Choose your state.");
-        }
-        if (gstinRequired && d.gstin() == null) {
-            throw invalid("TENANCY_GSTIN_REQUIRED", "Enter the GSTIN for a registered business.");
-        }
-        if (!gstinRequired && d.gstin() != null) {
-            throw invalid("TENANCY_GSTIN_NOT_ALLOWED", "Remove the GSTIN or choose a registered type.");
-        }
-        if (d.gstin() != null) {
-            if (!Gstin.hasValidCheckCharacter(d.gstin())) {
-                throw invalid("TENANCY_GSTIN_INVALID", "This GSTIN is not valid. Check it on the GST certificate.");
-            }
-            // The most common set-up mistake (ONBOARDING.md): the state must be the GSTIN's state.
-            if (!Gstin.stateCode(d.gstin()).equals(d.stateCode())) {
-                throw invalid("TENANCY_GSTIN_STATE_MISMATCH", "The state must match the GSTIN (first two digits).");
-            }
-            if (!Gstin.pan(d.gstin()).equals(d.pan())) {
-                throw invalid("TENANCY_PAN_GSTIN_MISMATCH", "PAN must match characters 3–12 of the GSTIN.");
-            }
-        }
+        companyRules.check(d);
         Instant now = clock.instant();
         UUID by = TenantContext.userId().orElse(null);
         Optional<Company> found = companies.findFirstByTenantIdAndPrimaryTrue(tenant.getId());

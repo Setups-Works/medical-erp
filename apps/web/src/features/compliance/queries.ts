@@ -1,10 +1,133 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PrescriptionCaptureRequest, PrescriptionDetail, PrescriptionOptions, PrescriptionPage, PrescriptionPolicy, PrescriptionSummary } from "@meno/api-client";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
 import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { BANNED_PAGE_SIZE } from "./bannedDrugs";
+
+export const DOCTOR_PAGE_SIZE = 50;
+
+export type DoctorFilter = { q?: string; active?: boolean };
+
+export function useDoctors(filter: DoctorFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.doctors(filter, page),
+    queryFn: () => api.get("/api/v1/doctors", { query: { ...filter, page, size: DOCTOR_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The states for the council and the address; they change rarely. */
+export const useDoctorOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.doctorOptions, queryFn: () => api.get("/api/v1/doctors/options"), staleTime: 60 * 60_000, enabled });
+
+export function useSaveDoctor() {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: keys.compliance.all });
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id?: string; version?: number; body: DoctorRequest }) =>
+      id ? api.put("/api/v1/doctors/{id}", { params: { id }, body, ifMatch: version ?? 0 }) : api.post("/api/v1/doctors", { body }),
+    onSuccess: reload,
+    // Someone else saved first: reload so the list shows what they wrote.
+    onError: (e) => (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? reload() : undefined),
+  });
+}
+
+// ---------------------------------------------------------------- banned and recalled drugs (CAT-12)
+
+export type BannedFilter = { q?: string; kind?: string; status: string };
+
+/** `status` is ACTIVE, LIFTED or ALL; the summary counts in the answer cover the whole list whatever the filter. */
+export function useBannedDrugs(filter: BannedFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.banned(filter, page),
+    queryFn: () => api.get("/api/v1/compliance/banned-drugs", { query: { ...filter, page, size: BANNED_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The kinds, the limits and the mode (ADVISORY until billing and purchase check the list). */
+export const useBannedDrugOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.bannedOptions, queryFn: () => api.get("/api/v1/compliance/banned-drugs/options"), staleTime: 60 * 60_000, enabled });
+
+/** One Idempotency-Key per open form, so a retry after a dropped connection never records the notice twice. */
+export function useRecordBannedDrug() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: BannedDrugRequest; key: string }) => api.post("/api/v1/compliance/banned-drugs", { body, idempotencyKey: key }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.compliance.all }),
+  });
+}
+
+export function useLiftBannedDrug() {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: keys.compliance.all });
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: BannedDrugLiftRequest }) =>
+      api.post("/api/v1/compliance/banned-drugs/{id}/lift", { params: { id }, body, ifMatch: version }),
+    onSuccess: reload,
+    // Someone else changed or lifted it first: reload so the list shows what they did.
+    onError: (e) => (isApiError(e) && (e.code === "COMMON_VERSION_CONFLICT" || e.code === "COMPLIANCE_BANNED_ALREADY_LIFTED") ? reload() : undefined),
+  });
+}
+
+// ---------------------------------------------------------------- NPPA ceiling prices (CMP-12)
+
+export const CEILING_PAGE_SIZE = 25;
+export const MRP_PAGE_SIZE = 25;
+
+export type CeilingFilter = { q?: string; active?: boolean };
+export type MrpStatus = "OVER" | "WITHIN" | "NO_RATE";
+
+export function useCeilingPrices(filter: CeilingFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.ceilings(filter, page),
+    queryFn: () => api.get("/api/v1/compliance/ceiling-prices", { query: { ...filter, page, size: CEILING_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The limits the form shows (from configuration); they change rarely. */
+export const useCeilingOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.ceilingOptions, queryFn: () => api.get("/api/v1/compliance/ceiling-prices/options"), staleTime: 60 * 60_000, enabled });
+
+/** The MRP check results: batches in stock whose medicine has a ceiling in force today. Advisory only. */
+export function useMrpCheck(status: MrpStatus | undefined, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.mrpCheck(status ?? "ALL", page),
+    queryFn: () => api.get("/api/v1/compliance/ceiling-prices/mrp-check", { query: { status, page, size: MRP_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** `idempotencyKey`: one per open form, so a retried submit never records the entry twice. */
+export function useCreateCeilingPrice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: NewCeilingPriceRequest; idempotencyKey: string }) =>
+      api.post("/api/v1/compliance/ceiling-prices", { body, idempotencyKey }),
+    onSuccess: () => client.invalidateQueries({ queryKey: [...keys.compliance.all, "ceiling"] }),
+  });
+}
+
+export function useEndCeilingPrice() {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: [...keys.compliance.all, "ceiling"] });
+  return useMutation({
+    mutationFn: ({ id, version, validTo }: { id: string; version: number; validTo: string }) =>
+      api.post("/api/v1/compliance/ceiling-prices/{id}/end", { params: { id }, body: { validTo }, ifMatch: version }),
+    onSuccess: reload,
+    // Someone else ended or changed it first: reload so the list shows what they did.
+    onError: (e) => (isApiError(e) && (e.code === "COMMON_VERSION_CONFLICT" || e.code === "COMPLIANCE_CEILING_ALREADY_ENDED") ? reload() : undefined),
+  });
+}
+
 
 export type { PrescriptionSummary, PrescriptionPage, PrescriptionOptions, PrescriptionDetail };
 export type PrescriptionFilter = { purpose: string; q?: string; schedule?: string; from?: string; to?: string };

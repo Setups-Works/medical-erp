@@ -8,6 +8,7 @@ import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.repository.ItemHsnQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.modules.catalog.repository.ScheduleRuleStore;
+import com.setupsworks.meno.modules.catalog.repository.ItemSubstituteQueries;
 import com.setupsworks.meno.security.TenantContext;
 
 import org.springframework.stereotype.Service;
@@ -24,11 +25,13 @@ class CatalogFacadeService implements CatalogFacade {
     private final ItemStore store;
     private final ItemHsnQueries hsn;
     private final ScheduleRuleStore scheduleRules;
+    private final ItemSubstituteQueries substitutes;
 
-    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ScheduleRuleStore scheduleRules) {
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ScheduleRuleStore scheduleRules, ItemSubstituteQueries substitutes) {
         this.store = store;
         this.hsn = hsn;
         this.scheduleRules = scheduleRules;
+        this.substitutes = substitutes;
     }
 
     @Override
@@ -67,5 +70,15 @@ class CatalogFacadeService implements CatalogFacade {
     public List<ScheduleOption> drugSchedules() {
         return scheduleRules.list(TenantContext.requireTenantId()).stream()
                 .map(r -> new ScheduleOption(r.code(), r.label())).toList();
+    }
+
+    @Override
+    public List<UUID> substituteIds(UUID itemId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return store.find(tenantId, itemId, false)
+                .filter(d -> d.values().dosageForm() != null && !d.values().dosageForm().isBlank())
+                .map(d -> substitutes.find(tenantId, itemId, ItemSubstituteService.LIMIT).stream()
+                        .filter(s -> !s.discontinued()).map(ItemSubstituteService.Substitute::id).toList())
+                .orElse(List.of());
     }
 }

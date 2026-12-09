@@ -22,6 +22,8 @@ type SelectProps = {
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
   "aria-required"?: boolean;
+  /** Name for a select that has no visible label (for example one inside a list row). */
+  "aria-label"?: string;
 };
 
 /** Radix select styled with tokens (never a native <select>, DESIGN_LANGUAGE §4). */

@@ -18,7 +18,7 @@ GstCalculator.calculate(TaxRequest), EInvoiceService
 audit::api (every write is recorded), tenancy::api (`CompanyDirectory`: the GST registrations list)
 
 ## Error codes
-TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: taxRateId` when an HSN rate names an unknown rate), TAX_HSN_RATE_NOT_FOUND (404), TAX_PERCENT_INVALID / TAX_HSN_INVALID / TAX_PERIOD_INVALID (400, with `field`; normally caught earlier as COMMON_VALIDATION_FAILED), TAX_RATE_DUPLICATE / TAX_RATE_OVERLAP / TAX_HSN_OVERLAP / TAX_RATE_PERIOD_MISMATCH (409); GST rate changes: TAX_CHANGE_HSN_DUPLICATE, TAX_CHANGE_HSN_COUNT, TAX_CHANGE_DATE_PAST (400, `field`), TAX_CHANGE_NOT_APPLICABLE (409, property `hsns`), TAX_CHANGE_NOT_FOUND (404); TAX_EINVOICE_FAILED (planned)
+TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: taxRateId` when an HSN rate names an unknown rate), TAX_HSN_RATE_NOT_FOUND (404), TAX_PERCENT_INVALID / TAX_HSN_INVALID / TAX_PERIOD_INVALID (400, with `field`; normally caught earlier as COMMON_VALIDATION_FAILED), TAX_RATE_DUPLICATE / TAX_RATE_OVERLAP / TAX_HSN_OVERLAP / TAX_RATE_PERIOD_MISMATCH (409); GST rate changes: TAX_CHANGE_HSN_DUPLICATE, TAX_CHANGE_HSN_COUNT, TAX_CHANGE_DATE_PAST (400, `field`), TAX_CHANGE_NOT_APPLICABLE (409, property `hsns`), TAX_CHANGE_NOT_FOUND (404); HSN summary: TAX_HSN_SUMMARY_RANGE_INVALID, TAX_HSN_SUMMARY_WINDOW_TOO_LONG (400, `field`), TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, TAX_HSN_SUMMARY_BRANCH_NOT_FOUND (404, also another tenant's); TAX_EINVOICE_FAILED (planned)
 
 ## Module rules
 1. Must pass contracts/test-vectors/gst.
@@ -70,6 +70,9 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
   (add `taxation.api` when the first consumer needs it); an item's HSN is not validated against `hsn_tax` yet (VALIDATION §4 says it
   should be once rates exist).
 
+## Implements `catalog.api.TaxRateDirectory` (Add medicine, Hub BE #1176)
+`service/TaxRateDirectoryService` (read only) answers catalog's questions "which GST does this HSN carry on this date", "this rate id" and "rates in force" from `HsnRateStore` / `TaxRateStore`. catalog depends on its own interface, not on taxation (taxation already depends on `catalog::api`), so the module graph stays acyclic.
+
 ## Built: GST rate changes (P3, GST-15, Hub BE #1128, 05-12-2026)
 **R-50 ("rolling out a GST rate change") is "CA to confirm". The developer chose to build the mechanics now; questions
 for Prakalya are on Hub #1128.** Builder's rules, in `domain/RateChangeRules` and V202612051000:
@@ -120,5 +123,42 @@ for Prakalya are on Hub #1128.** Builder's rules, in `domain/RateChangeRules` an
   unregistered supplier charging GST is a warning; grand total = taxable + taxes + cess + round-off. Not checked: the 4 / 6 digit HSN
   turnover rule (open CA question), cess per line (lines have none), reverse charge and composition suppliers, sales invoices (no
   sales module yet), e-invoice fields.
+
+## HSN summary (/gst/hsn-summary, GST-02, P4, Hub BE #1240)
+
+**A read-only report that PREPARES a summary for review. It does not file or claim filing (root rule 15).** The rules below are
+the builder's own (Prakalya / CA to confirm; RESEARCHED_ANSWERS R-04 on 4 / 6 digit HSN is "CA to confirm").
+
+- `V202612091000__taxation_report_view_permission.sql`: permission `taxation.report.view` ("See GST reports") for OWNER and
+  ACCOUNTANT (PAGES roles OW AC). No schema change, no audit entry (nothing is written).
+- `HsnSummaryController` -> `GET /api/v1/gst/hsn-summary?from&to&companyId&branchId` (from / to required ISO dates) and
+  `GET /api/v1/gst/hsn-summary/options` -> `{ maxDays, companies:[{ id, name, gstin, primary }], branches:[{ id, companyId, name,
+  code, headOffice }] }` (companies through `tenancy.api.CompanyDirectory`, branches by JDBC because the directory has no company).
+  Not paged: the window is capped by `meno.taxation.hsn-summary.max-days` (default 366, `HsnSummaryProperties`) and a row is one
+  HSN + unit + rate. Response `{ from, to, companyId, branchId, items:[{ hsn, missing, description, itemCount, unitCode, unitLabel,
+  rate, lineCount, totalQty, totalValue, taxable, cgst, sgst, igst, cess }], totals:{ totalValue, taxable, cgst, sgst, igst, cess,
+  totalTax, invoiceCount, lineCount, missingHsnLines } }`. Money and quantities are 4 dp decimal strings, `rate` text (2 dp).
+- `HsnSummaryService` (permission `taxation.report.view`), `HsnSummaryStore` (JDBC, read-only SQL over `sales_invoice`, `sales_line`,
+  `item`, `unit`, `branch`, `company`: there is **no facade for these yet**, like the other report read-sides), `domain/HsnSummaryRules`
+  (pure grouping with `BigDecimal`, unit-tested).
+- Rules (mine):
+  1. Only `status = 'POSTED'` invoices dated from..to (`doc_date`, both ends included); DRAFT and CANCELLED are left out.
+  2. A row is one (HSN, unit, GST rate). HSN is the medicine's CURRENT `item.hsn_code` as stored (`sales_line` keeps no HSN snapshot
+     yet), shown with all its digits: no 4 / 6 digit truncation until the turnover-band setting exists. The unit is the medicine's
+     pack unit (`item.pack_unit_id`; none = null `unitCode`), the rate is the line's `gst_rate`.
+  3. Lines whose medicine has no HSN form one row per unit + rate with `hsn: null`, `missing: true` so they can be fixed; they are
+     counted in `totals.missingHsnLines` and sort last.
+  4. `totalQty` = qty + free_qty. `totalValue` = sum of `line_total`. `taxable`, `cgst`, `sgst`, `igst` are sums of the line columns.
+     `cess` is always 0: `sales_line` has no cess column. `totalTax` = cgst + sgst + igst. Quantities across units are not added.
+  5. `description`: the medicine's name when the row holds one medicine, else "N medicines".
+  6. Rows are sorted by HSN, then rate, then unit; the no-HSN rows last.
+  7. Not netted / not included: credit notes and sales returns (not built), inward (purchase) HSN, a B2B / B2C split, nil-rated /
+     exempt / non-GST separation.
+  8. `from` after `to` = 400 TAX_HSN_SUMMARY_RANGE_INVALID; more days than the window = 400 TAX_HSN_SUMMARY_WINDOW_TOO_LONG; an unknown
+     company or branch (or another tenant's, or a branch not in the chosen company) = 404, never 403.
+- Nothing creates a sales invoice yet (billing is not built), so real tenants get an empty report; tests insert rows.
+- **Not built:** truncation to 4 / 6 digits by turnover band, a per-line HSN snapshot, credit-note / return netting, inward HSN
+  summary, export (CSV / JSON) for GSTR-1, a branch filter limited to the person's own branches (the report is tenant-wide for the
+  two roles), HSN description from a master.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.

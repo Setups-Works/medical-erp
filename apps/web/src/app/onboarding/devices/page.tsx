@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { LaterStep } from "@/features/onboarding/components/LaterStep";
+import { DevicesStep } from "@/features/onboarding/components/DevicesStep";
 
 export const metadata: Metadata = { title: "Devices" };
 
 export default function Page() {
-  return <LaterStep code="DEVICES" />;
+  return <DevicesStep />;
 }
