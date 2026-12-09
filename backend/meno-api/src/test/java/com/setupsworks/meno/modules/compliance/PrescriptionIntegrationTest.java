@@ -1,0 +1,124 @@
+package com.setupsworks.meno.modules.compliance;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.security.TenantContext;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/** PostgreSQL coverage for vault encryption, access-purpose logging, encrypted files and cross-tenant isolation. */
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=prescription-terms",
+        "meno.compliance.vault.wrapping-keyring=test:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "meno.compliance.vault.key-id=test"
+})
+@AutoConfigureMockMvc
+class PrescriptionIntegrationTest {
+
+    private static final String BASE = "/api/v1/prescriptions";
+    private static final String JSON = MediaType.APPLICATION_JSON_VALUE;
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+
+    @Test
+    void encryptsAndLogsRestrictedReadsAndKeepsOtherTenantsOut() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rx-owner", "prescription-terms");
+        UUID branch = branch(owner);
+        mvc.perform(put("/api/v1/drug-schedules/H").header("Authorization", owner.bearer())
+                .header("If-Match", "\"0\"").contentType(JSON)
+                .content("{\"rxRequired\":true,\"registerRequired\":true,\"retentionYears\":7,\"source\":\"synthetic test setting\"}"))
+                .andExpect(status().isOk());
+
+        String response = mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content("{\"branchId\":\"%s\",\"schedule\":\"H\",\"rxNumber\":\"RX-TEST-1\",\"patientName\":\"Synthetic Patient\"}".formatted(branch)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.retentionYears").value(7))
+                .andReturn().getResponse().getContentAsString();
+        UUID prescriptionId = UUID.fromString(JsonPath.read(response, "$.id"));
+
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            byte[] ciphertext = jdbc.queryForObject("select patient_ciphertext from prescription where id = ?", byte[].class, prescriptionId);
+            assertThat(new String(ciphertext, StandardCharsets.UTF_8)).doesNotContain("Synthetic Patient");
+            assertThat(jdbc.queryForObject("select count(*) from prescription where id = ? and patient_ciphertext <> patient_nonce", Integer.class, prescriptionId)).isEqualTo(1);
+            return null;
+        });
+
+        mvc.perform(get(BASE).header("Authorization", owner.bearer()).queryParam("purpose", "PHARMACY_AUDIT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].patientName").doesNotExist());
+        mvc.perform(get(BASE + "/" + prescriptionId).header("Authorization", owner.bearer()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(BASE + "/" + prescriptionId).header("Authorization", owner.bearer()).queryParam("purpose", "CUSTOMER_REQUEST"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.patientName").value("Synthetic Patient"));
+
+        byte[] pdf = "%PDF-1.4 synthetic attachment".getBytes(StandardCharsets.US_ASCII);
+        MvcResult upload = mvc.perform(multipart(BASE + "/" + prescriptionId + "/attachments")
+                .file(new MockMultipartFile("file", "private-name.pdf", "application/pdf", pdf))
+                .header("Authorization", owner.bearer())).andExpect(status().isCreated()).andReturn();
+        UUID attachmentId = UUID.fromString(JsonPath.read(upload.getResponse().getContentAsString(), "$.id"));
+        mvc.perform(get(BASE + "/" + prescriptionId + "/attachments/" + attachmentId + "/content")
+                .header("Authorization", owner.bearer()).queryParam("purpose", "DISPENSING"))
+                .andExpect(status().isOk());
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            assertThat(jdbc.queryForObject("select original_name from prescription_attachment where id = ?", String.class, attachmentId))
+                    .isEqualTo("prescription.pdf");
+            assertThat(jdbc.queryForObject("select count(*) from prescription_access_event where prescription_id = ?", Integer.class, prescriptionId))
+                    .isGreaterThanOrEqualTo(3);
+            return null;
+        });
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rx-other", "prescription-terms");
+        mvc.perform(get(BASE + "/" + prescriptionId).header("Authorization", other.bearer()).queryParam("purpose", "LEGAL_INSPECTION"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/" + prescriptionId + "/attachments/" + attachmentId + "/content")
+                .header("Authorization", other.bearer()).queryParam("purpose", "LEGAL_INSPECTION"))
+                .andExpect(status().isNotFound());
+    }
+
+    private UUID branch(SignedUp owner) {
+        UUID company = Uuids.v7();
+        UUID branch = Uuids.v7();
+        Instant now = Instant.now();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            jdbc.update("""
+                    insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at)
+                    values (?, ?, 'UNREGISTERED', 'Synthetic Test Pharmacy', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33', ?, ?)
+                    """, company, owner.tenantId(), java.sql.Timestamp.from(now), java.sql.Timestamp.from(now));
+            jdbc.update("""
+                    insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at)
+                    values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', ?, ?)
+                    """, branch, owner.tenantId(), company, java.sql.Timestamp.from(now), java.sql.Timestamp.from(now));
+            return null;
+        });
+        return branch;
+    }
+}

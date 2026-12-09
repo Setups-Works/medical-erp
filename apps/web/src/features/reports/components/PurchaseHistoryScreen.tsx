@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { startingFilter } from "@/features/reportsCentre/utils";
 import { isApiError, type PurchaseReportInvoiceRow, type PurchaseReportItemRow, type PurchaseReportSupplierRow } from "@meno/api-client";
 import { Badge, Button, Callout, DataList, DataTable, DatePicker, Field, FilterBar, Icon, Input, Pagination, ReportPage, Segmented, formatCount, formatDate, formatMoney, type DataColumn, type TableColumn } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
@@ -110,11 +112,13 @@ function InvoiceCard({ r, withBranch }: { r: PurchaseReportInvoiceRow; withBranc
 export function PurchaseHistoryScreen() {
   const permissions = usePermissions();
   const [view, setView] = useState<HistoryView>("INVOICES");
-  const [search, setSearch] = useState("");
+  // A saved filter from the Reports centre opens this report with ?from=&to=&q=.
+  const start = startingFilter(useSearchParams());
+  const [search, setSearch] = useState(start.q);
   const q = searchTerm(useDebouncedValue(search));
   const [status, setStatus] = useState<HistoryStatus>("ALL");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState(start.from);
+  const [to, setTo] = useState(start.to);
   const [page, setPage] = useState(0);
   const range = { from: from || undefined, to: to || undefined };
   const filter: PurchaseHistoryFilter = { ...range, q, status: status === "ALL" ? undefined : status };

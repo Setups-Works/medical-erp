@@ -55,7 +55,8 @@ class AgentGuardsTest {
             Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
-            Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"));
+            Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),
+            Map.entry("reporting.service.ReportCentreService", "a person's own favourites, recent reports and saved filters, not business data"));
 
     /** Controller base paths without a tenant (public or MENO staff), with why. */
     private static final Map<String, String> NO_TENANT = Map.of(

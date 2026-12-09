@@ -84,13 +84,29 @@ export function useStockLedger(filter: LedgerFilter, page: number, enabled = tru
 export const EXPIRY_PAGE_SIZE = 25;
 
 /** "30" / "60" / "90" (from the API's `windows`) or "EXPIRED". Nothing here knows which windows exist. */
-export type ExpiryFilter = { window?: string; q?: string };
+export type ExpiryFilter = { window?: string; q?: string; branchId?: string };
 
 /** One page of batches in a window, with a summary of every window. The first call (no window) asks for the API's default. */
 export function useExpiry(filter: ExpiryFilter, page: number) {
   return useQuery({
     queryKey: keys.inventory.expiry(filter, page),
     queryFn: () => api.get("/api/v1/stock/expiry", { query: { ...filter, page, size: EXPIRY_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- damaged stock bucket (MKT-04)
+
+export const DAMAGED_PAGE_SIZE = 25;
+
+export type DamagedView = "ALL" | "UNCLAIMED";
+export type DamagedFilter = { q?: string; branchId?: string; view?: DamagedView };
+
+/** One page of batches written off as damaged, with what breakage claims already cover and totals for the whole filtered list. */
+export function useDamagedStock(filter: DamagedFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.damaged(filter, page),
+    queryFn: () => api.get("/api/v1/stock/damaged", { query: { ...filter, page, size: DAMAGED_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   });
 }
