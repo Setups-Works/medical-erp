@@ -561,7 +561,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_9"];
+        get: operations["options_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -921,7 +921,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_10"];
+        get: operations["get_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1551,7 +1551,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_8"];
+        get: operations["options_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1571,7 +1571,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_9"];
+        get: operations["get_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1594,6 +1594,46 @@ export interface paths {
          * @description DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match = the version. The note stays on record and can't be changed again. Needs purchase.grn.manage.
          */
         post: operations["cancel_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/hsn-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HSN summary of posted sales invoices
+         * @description Lines of POSTED sales invoices dated from..to (a draft or cancelled invoice is left out), grouped by HSN, unit and GST rate as GSTR-1 table 12 does. Quantity is paid plus free quantity. HSN is the medicine's current HSN as stored; lines without one form a row with missing = true. Credit notes and returns are not netted; purchases are not included. Money and quantities are decimal strings at 4 dp. This is a summary for review, not a return.
+         */
+        get: operations["get_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/hsn-summary/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Companies and branches for the HSN summary filters
+         * @description Also the longest period in days one report covers (configuration).
+         */
+        get: operations["options_8"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4237,7 +4277,7 @@ export interface paths {
         };
         /**
          * Batches to pick from when writing a stock adjustment (page envelope)
-         * @description Every batch of the tenant, with or without stock, by medicine name then expiry. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.
+         * @description Every batch of the tenant, with or without stock, by medicine name then expiry. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. expiredOnly=true keeps only batches whose expiry date is before today (server date) and that still have stock; q is then optional. Needs inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.
          */
         get: operations["pickBatches"];
         put?: never;
@@ -7026,6 +7066,22 @@ export interface components {
             /** Format: int64 */
             openCount?: number;
         };
+        HsnBranchOption: {
+            code?: string;
+            /** Format: uuid */
+            companyId?: string;
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        HsnCompanyOption: {
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            primary?: boolean;
+        };
         HsnRate: {
             cess?: string;
             hsn?: string;
@@ -7057,6 +7113,58 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        HsnSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            companyId?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["HsnSummaryRow"][];
+            /** Format: date */
+            to?: string;
+            totals?: components["schemas"]["HsnSummaryTotals"];
+        };
+        HsnSummaryOptions: {
+            branches?: components["schemas"]["HsnBranchOption"][];
+            companies?: components["schemas"]["HsnCompanyOption"][];
+            /** Format: int32 */
+            maxDays?: number;
+        };
+        HsnSummaryRow: {
+            cess?: string;
+            cgst?: string;
+            description?: string;
+            hsn?: string;
+            igst?: string;
+            /** Format: int32 */
+            itemCount?: number;
+            /** Format: int64 */
+            lineCount?: number;
+            missing?: boolean;
+            rate?: string;
+            sgst?: string;
+            taxable?: string;
+            totalQty?: string;
+            totalValue?: string;
+            unitCode?: string;
+            unitLabel?: string;
+        };
+        HsnSummaryTotals: {
+            cess?: string;
+            cgst?: string;
+            igst?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            /** Format: int64 */
+            lineCount?: number;
+            /** Format: int64 */
+            missingHsnLines?: number;
+            sgst?: string;
+            taxable?: string;
+            totalTax?: string;
+            totalValue?: string;
         };
         HsnTax: {
             cess?: string;
@@ -11726,7 +11834,7 @@ export interface operations {
             };
         };
     };
-    options_9: {
+    options_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -12639,7 +12747,7 @@ export interface operations {
             };
         };
     };
-    get_10: {
+    get_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -14665,7 +14773,7 @@ export interface operations {
             };
         };
     };
-    options_8: {
+    options_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -14694,7 +14802,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    get_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -14803,6 +14911,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
+                };
+            };
+        };
+    };
+    get_9: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                companyId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rows (HSN then rate) and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+            /** @description TAX_HSN_SUMMARY_RANGE_INVALID, TAX_HSN_SUMMARY_WINDOW_TOO_LONG, COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+            /** @description TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, TAX_HSN_SUMMARY_BRANCH_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+        };
+    };
+    options_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummaryOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummaryOptions"];
                 };
             };
         };
@@ -21919,6 +22108,7 @@ export interface operations {
             query?: {
                 q?: string;
                 branchId?: string;
+                expiredOnly?: boolean;
                 page?: number;
                 size?: number;
             };

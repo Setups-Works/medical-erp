@@ -92,3 +92,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 2. consume() locks stock_balance rows FOR UPDATE in a consistent order (by batch id) to avoid deadlocks.
 3. Nightly reconciliation per tenant compares ledger sum with balance (built, INV-12).
 4. No business threshold in code: the near-expiry window comes from `InventoryProperties`.
+
+## Built: expired-only batch pick (RET-04, Hub BE #1226)
+`GET /api/v1/stock/batches/pick` takes an optional `expiredOnly` (boolean, default false, anything else is a 400). When true it keeps only batches whose `expiry_date` is before the server's today (`StockRules.today(clock)`, never the browser's) that still have stock (`stock_balance.qty > 0`); `q` stays optional, `branchId` still checks the branch (another tenant's is a 404). Same permission (stock view OR adjustment create) and same tenant scope. Used by the Expiry return form. Test: `StockAdjustmentIntegrationTest.theBatchPickerListsBatchesWithOrWithoutStock` and the cross-tenant test. No schema change.

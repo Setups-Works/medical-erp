@@ -133,6 +133,8 @@ tags:
 - description: "The business's GST registrations (its companies), read-only. They\
     \ are changed in company set-up, not here."
   name: GST registrations
+- description: "Outward supplies by HSN, for review. Prepares data; files nothing."
+  name: HSN summary
 - description: "The customer and retailer master: list and search."
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
@@ -1476,7 +1478,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -2282,7 +2284,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -4236,7 +4238,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -4258,7 +4260,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -4352,6 +4354,91 @@ paths:
       summary: Cancel a goods received note
       tags:
       - Goods received notes
+  /api/v1/gst/hsn-summary:
+    get:
+      description: "Lines of POSTED sales invoices dated from..to (a draft or cancelled\
+        \ invoice is left out), grouped by HSN, unit and GST rate as GSTR-1 table\
+        \ 12 does. Quantity is paid plus free quantity. HSN is the medicine's current\
+        \ HSN as stored; lines without one form a row with missing = true. Credit\
+        \ notes and returns are not netted; purchases are not included. Money and\
+        \ quantities are decimal strings at 4 dp. This is a summary for review, not\
+        \ a return."
+      operationId: get_9
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: Rows (HSN then rate) and totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: "TAX_HSN_SUMMARY_RANGE_INVALID, TAX_HSN_SUMMARY_WINDOW_TOO_LONG,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: "TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, TAX_HSN_SUMMARY_BRANCH_NOT_FOUND\
+            \ (also another tenant's)"
+      summary: HSN summary of posted sales invoices
+      tags:
+      - HSN summary
+  /api/v1/gst/hsn-summary/options:
+    get:
+      description: Also the longest period in days one report covers (configuration).
+      operationId: options_8
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummaryOptions"
+          description: The options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummaryOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Companies and branches for the HSN summary filters
+      tags:
+      - HSN summary
   /api/v1/gst/rate-changes:
     get:
       description: "Newest change date first. hsn = 2 to 8 digits: changes that touched\
@@ -11314,7 +11401,9 @@ paths:
     get:
       description: "Every batch of the tenant, with or without stock, by medicine\
         \ name then expiry. q searches medicine name, code and batch number (2+ characters);\
-        \ branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create.\
+        \ branchId limits to one branch. expiredOnly=true keeps only batches whose\
+        \ expiry date is before today (server date) and that still have stock; q is\
+        \ then optional. Needs inventory.stock.view OR inventory.adjustment.create.\
         \ qty is decimal text with 4 decimals."
       operationId: pickBatches
       parameters:
@@ -11331,6 +11420,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: expiredOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: page
         required: false
@@ -18135,6 +18230,33 @@ components:
         openCount:
           type: integer
           format: int64
+    HsnBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        companyId:
+          type: string
+          format: uuid
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    HsnCompanyOption:
+      type: object
+      properties:
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        primary:
+          type: boolean
     HsnRate:
       type: object
       properties:
@@ -18189,6 +18311,102 @@ components:
         totalPages:
           type: integer
           format: int32
+    HsnSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnSummaryRow"
+        to:
+          type: string
+          format: date
+        totals:
+          $ref: "#/components/schemas/HsnSummaryTotals"
+    HsnSummaryOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnBranchOption"
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnCompanyOption"
+        maxDays:
+          type: integer
+          format: int32
+    HsnSummaryRow:
+      type: object
+      properties:
+        cess:
+          type: string
+        cgst:
+          type: string
+        description:
+          type: string
+        hsn:
+          type: string
+        igst:
+          type: string
+        itemCount:
+          type: integer
+          format: int32
+        lineCount:
+          type: integer
+          format: int64
+        missing:
+          type: boolean
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+        totalQty:
+          type: string
+        totalValue:
+          type: string
+        unitCode:
+          type: string
+        unitLabel:
+          type: string
+    HsnSummaryTotals:
+      type: object
+      properties:
+        cess:
+          type: string
+        cgst:
+          type: string
+        igst:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        lineCount:
+          type: integer
+          format: int64
+        missingHsnLines:
+          type: integer
+          format: int64
+        sgst:
+          type: string
+        taxable:
+          type: string
+        totalTax:
+          type: string
+        totalValue:
+          type: string
     HsnTax:
       type: object
       properties:

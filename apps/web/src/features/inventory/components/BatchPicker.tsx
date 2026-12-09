@@ -16,6 +16,10 @@ type Props = {
   taken: ReadonlySet<string>;
   onPick: (batch: PickableBatch) => void;
   inputRef: RefObject<HTMLInputElement | null>;
+  /** Offer only expired batches that still have stock, listed at once (no search needed). */
+  expiredOnly?: boolean;
+  /** Said when `expiredOnly` finds nothing and nothing is typed. */
+  emptyText?: string;
 };
 
 /**
@@ -23,10 +27,10 @@ type Props = {
  * box, each with its expiry and what is on hand. Keyboard: type, Enter picks the first free match, ↓ / ↑ walk the matches,
  * Enter picks one. A batch already on the list is shown but can't be added twice.
  */
-export function BatchPicker({ branchId, taken, onPick, inputRef }: Props) {
+export function BatchPicker({ branchId, taken, onPick, inputRef, expiredOnly = false, emptyText }: Props) {
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
-  const found = usePickBatches(q, branchId, 0, Boolean(q));
+  const found = usePickBatches(q, branchId, 0, Boolean(q) || expiredOnly, expiredOnly);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   // The list belongs to the text only once the debounce has settled and the answer is in: until then Enter must not pick from an older search.
   const settled = searchTerm(text) === q && !found.isFetching && !found.isPending;
@@ -52,7 +56,7 @@ export function BatchPicker({ branchId, taken, onPick, inputRef }: Props) {
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault(); // never submits the form behind the picker
-            if (settled && free[0]) pick(free[0]);
+            if (settled && q && free[0]) pick(free[0]);
           } else if (e.key === "ArrowDown" && options.length) {
             e.preventDefault();
             refs.current[0]?.focus();
@@ -63,13 +67,15 @@ export function BatchPicker({ branchId, taken, onPick, inputRef }: Props) {
         }}
       />
       {isSearchTooShort(text) && <p className="text-[12.5px] text-ink-3">Type at least 2 letters to search.</p>}
-      {q && found.isError && <p className="text-[12.5px] text-critical">{problemMessage(found.error, "Couldn't search the batches.")}</p>}
-      {q && !found.isError && (
+      {(q || expiredOnly) && found.isError && <p className="text-[12.5px] text-critical">{problemMessage(found.error, "Couldn't search the batches.")}</p>}
+      {(q || expiredOnly) && !found.isError && (
         <ul role="listbox" aria-label="Matching batches" className="max-h-56 overflow-y-auto rounded-ctl border border-line p-1" data-testid="batch-results">
           {!settled ? (
             <li className="px-2.5 py-1.5 text-[13px] text-ink-3">Searching…</li>
           ) : options.length === 0 ? (
-            <li className="px-2.5 py-1.5 text-[13px] text-ink-3">No batch matches.</li>
+            <li className="px-2.5 py-1.5 text-[13px] text-ink-3" data-testid="batch-empty">
+              {!expiredOnly ? "No batch matches." : q ? "No expired batch matches." : (emptyText ?? "No expired stock.")}
+            </li>
           ) : (
             options.map((b, i) => {
               const already = Boolean(b.batchId && taken.has(b.batchId));
@@ -118,6 +124,11 @@ export function BatchPicker({ branchId, taken, onPick, inputRef }: Props) {
             })
           )}
         </ul>
+      )}
+      {expiredOnly && settled && (found.data?.totalItems ?? 0) > options.length && (
+        <p className="text-[12.5px] text-ink-3" data-testid="batch-more">
+          Showing {options.length} of {found.data?.totalItems}. Type a medicine or batch to narrow the list.
+        </p>
       )}
     </div>
   );
