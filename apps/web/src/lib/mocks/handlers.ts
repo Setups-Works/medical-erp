@@ -3500,6 +3500,100 @@ const notificationHandlers = [
     }),
   ),
 ];
+<<<<<<< ours
+// ---- Reports centre (RPT-13). In memory per page load; the catalogue follows permissions like the API.
+type MockReportType = { code: string; group: string; label: string; description: string; route: string; permission: string; supportsDateRange: boolean; supportsSearch: boolean };
+const REPORT_TYPES: MockReportType[] = [
+  { code: "PURCHASE_HISTORY", group: "Purchase", label: "Purchase history", description: "Every purchase invoice, with item-wise totals.", route: "/reports/purchase", permission: "reporting.purchase.view", supportsDateRange: true, supportsSearch: true },
+  { code: "PURCHASE_SUPPLIERS", group: "Purchase", label: "Supplier-wise purchase", description: "What you bought from each supplier.", route: "/reports/purchase/suppliers", permission: "reporting.purchase.view", supportsDateRange: true, supportsSearch: false },
+  { code: "STOCK", group: "Stock", label: "Stock report", description: "Stock position by medicine and branch.", route: "/reports/stock", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
+  { code: "EXPIRY", group: "Stock", label: "Expiry report", description: "Batches that are expired or about to expire.", route: "/reports/expiry", permission: "inventory.stock.view", supportsDateRange: false, supportsSearch: false },
+  { code: "AUDIT", group: "Administration", label: "Audit report", description: "Who changed what, and when.", route: "/reports/audit", permission: "audit.log.view", supportsDateRange: false, supportsSearch: false },
+];
+type MockReportFilter = { id: string; userId: string; reportCode: string; name: string; from?: string; to?: string; search?: string };
+const mockReportFavourites: Record<string, string[]> = {};
+const mockReportRecent: Record<string, { code: string; openedAt: string }[]> = {};
+const mockReportFilters: MockReportFilter[] = [];
+const visibleReports = (user: MockUser) => REPORT_TYPES.filter((t) => permissionsOf(user).includes(t.permission));
+const reportCentreHandlers = [
+  http.get(
+    `${API}/report-centre`,
+    withAuth(({ user }) => {
+      // E2E only: sessionStorage "meno.mock.reportcentre" = "error" makes the centre fail (the error state and Try again).
+      try {
+        if (sessionStorage.getItem("meno.mock.reportcentre") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const visible = visibleReports(user);
+      const favs = mockReportFavourites[user.id] ?? [];
+      const codes = new Set(visible.map((t) => t.code));
+      return HttpResponse.json({
+        reports: visible.map(({ permission: _p, ...t }) => ({ ...t, favourite: favs.includes(t.code) })),
+        recent: (mockReportRecent[user.id] ?? []).filter((r) => codes.has(r.code)),
+        filters: mockReportFilters.filter((f) => f.userId === user.id && codes.has(f.reportCode)).map(({ userId: _u, ...f }) => f),
+        nameMax: 60,
+        searchMax: 100,
+        filtersPerReport: 20,
+      });
+    }),
+  ),
+  http.put(
+    `${API}/report-centre/favourites/:code`,
+    withAuth(({ user, params }) => {
+      if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
+      const favs = mockReportFavourites[user.id] ?? [];
+      if (!favs.includes(String(params.code))) mockReportFavourites[user.id] = [...favs, String(params.code)];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.delete(
+    `${API}/report-centre/favourites/:code`,
+    withAuth(({ user, params }) => {
+      if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
+      mockReportFavourites[user.id] = (mockReportFavourites[user.id] ?? []).filter((c) => c !== params.code);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.post(
+    `${API}/report-centre/recent/:code`,
+    withAuth(({ user, params }) => {
+      if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
+      const rest = (mockReportRecent[user.id] ?? []).filter((r) => r.code !== params.code);
+      mockReportRecent[user.id] = [{ code: String(params.code), openedAt: new Date().toISOString() }, ...rest].slice(0, 8);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.post(
+    `${API}/report-centre/saved-filters`,
+    withAuth(async ({ user, request }) => {
+      const b = await body(request);
+      const type = visibleReports(user).find((t) => t.code === b.reportCode);
+      if (!type) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
+      const name = String(b.name ?? "").trim();
+      const search = String(b.search ?? "").trim();
+      const from = b.from ? String(b.from) : undefined;
+      const to = b.to ? String(b.to) : undefined;
+      if (name.length < 2 || name.length > 60) return problem(400, "REPORTING_FILTER_NAME_INVALID", "Enter a name of 2 to 60 characters.");
+      if (search && (search.length < 2 || search.length > 100)) return problem(400, "REPORTING_FILTER_SEARCH_INVALID", "Search with 2 to 100 characters.");
+      if (((from || to) && !type.supportsDateRange) || (search && !type.supportsSearch)) return problem(400, "REPORTING_FILTER_NOT_SUPPORTED", "This report can't be filtered that way.");
+      if (from && to && from > to) return problem(400, "REPORTING_RANGE_INVALID", "The start date can't be after the end date.");
+      if (!from && !to && !search) return problem(400, "REPORTING_FILTER_EMPTY", "Choose at least one thing to filter by.");
+      if (mockReportFilters.some((f) => f.userId === user.id && f.reportCode === type.code && f.name.toLowerCase() === name.toLowerCase())) return problem(409, "REPORTING_FILTER_NAME_TAKEN", "You already saved a filter with this name for this report.");
+      const row: MockReportFilter = { id: newId(), userId: user.id, reportCode: type.code, name, from, to, search: search || undefined };
+      mockReportFilters.unshift(row);
+      const { userId: _u, ...out } = row;
+      return HttpResponse.json(out, { status: 201 });
+    }),
+  ),
+  http.delete(
+    `${API}/report-centre/saved-filters/:id`,
+    withAuth(({ user, params }) => {
+      const i = mockReportFilters.findIndex((f) => f.id === params.id && f.userId === user.id);
+      if (i < 0) return problem(404, "REPORTING_FILTER_NOT_FOUND", "We couldn't find this saved filter.");
+      mockReportFilters.splice(i, 1);
+      return new HttpResponse(null, { status: 204 });
+=======
 // ---- email notification settings (NTF-02). In memory per page load; owner only like the API.
 type MockEmailSetting = { enabled: boolean; senderName?: string; replyTo?: string; invoices: boolean; reports: boolean; alerts: boolean; version: number };
 const mockEmailSettings: Record<string, MockEmailSetting> = {};
@@ -3539,6 +3633,7 @@ const emailSettingHandlers = [
       if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
       mockEmailTestAt = Date.now();
       return HttpResponse.json({ serverConfigured: false, sentTo: to });
+>>>>>>> theirs
     }),
   ),
 ];
@@ -7783,7 +7878,11 @@ export const builtHandlers = [
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
+<<<<<<< ours
+  ...reportCentreHandlers,
+=======
   ...emailSettingHandlers,
+>>>>>>> theirs
   ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,
