@@ -46,10 +46,10 @@ public class DamagedStockService {
         this.permissions = permissions;
     }
 
-    /** Quantities and money are decimal text with 4 decimals; value is null when no cost is known for the batch. */
-    public record DamagedLine(UUID batchId, String itemCode, String itemName, String branchName, String batchNo,
-            LocalDate expiryDate, String damagedQty, String claimedQty, String unclaimedQty, String value,
-            Instant lastDamagedAt) {
+    /** Quantities and money are decimal text with 4 decimals; unitCost and value are null when no cost is known. */
+    public record DamagedLine(UUID batchId, UUID itemId, UUID branchId, String itemCode, String itemName, String branchName, String batchNo,
+            LocalDate expiryDate, String damagedQty, String claimedQty, String unclaimedQty, String unitCost,
+            String value, Instant lastDamagedAt) {
     }
 
     public record DamagedTotals(String damagedQty, String unclaimedQty, String value) {
@@ -81,8 +81,10 @@ public class DamagedStockService {
     private static DamagedLine line(Row r) {
         BigDecimal unclaimed = r.damagedQty().subtract(r.claimedQty()).max(BigDecimal.ZERO);
         BigDecimal value = StockRules.batchValue(r.damagedQty(), StockRules.unitCost(r.landedCost(), r.purchaseRate()));
-        return new DamagedLine(r.batchId(), r.itemCode(), r.itemName(), r.branchName(), r.batchNo(), r.expiryDate(),
-                StockRules.text(r.damagedQty()), StockRules.text(r.claimedQty()), StockRules.text(unclaimed),
+        BigDecimal cost = StockRules.unitCost(r.landedCost(), r.purchaseRate());
+        return new DamagedLine(r.batchId(), r.itemId(), r.branchId(), r.itemCode(), r.itemName(), r.branchName(),
+                r.batchNo(), r.expiryDate(), StockRules.text(r.damagedQty()), StockRules.text(r.claimedQty()),
+                StockRules.text(unclaimed), cost == null ? null : StockRules.text(cost),
                 value == null ? null : StockRules.text(value), r.lastDamagedAt());
     }
 }

@@ -17454,6 +17454,9 @@ components:
           format: uuid
         batchNo:
           type: string
+        branchId:
+          type: string
+          format: uuid
         branchName:
           type: string
         claimedQty:
@@ -17465,12 +17468,17 @@ components:
           format: date
         itemCode:
           type: string
+        itemId:
+          type: string
+          format: uuid
         itemName:
           type: string
         lastDamagedAt:
           type: string
           format: date-time
         unclaimedQty:
+          type: string
+        unitCost:
           type: string
         value:
           type: string

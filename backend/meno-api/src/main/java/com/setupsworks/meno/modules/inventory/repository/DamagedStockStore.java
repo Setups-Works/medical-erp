@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class DamagedStockStore {
 
-    public record Row(UUID batchId, String itemCode, String itemName, String branchName, String batchNo,
+    public record Row(UUID batchId, UUID itemId, UUID branchId, String itemCode, String itemName, String branchName, String batchNo,
             LocalDate expiryDate, BigDecimal damagedQty, BigDecimal claimedQty, BigDecimal landedCost,
             BigDecimal purchaseRate, Instant lastDamagedAt) {
     }
@@ -73,13 +73,14 @@ public class DamagedStockStore {
     public List<Row> page(UUID tenantId, String reason, String claimType, UUID branchId, String search,
             DamagedStockView view, int offset, int limit) {
         return jdbc.query("""
-                select b.id, m.code as item_code, m.name as item_name, br.name as branch_name, b.batch_no,
+                select b.id, b.item_id, b.branch_id, m.code as item_code, m.name as item_name, br.name as branch_name, b.batch_no,
                        b.expiry_date, d.qty as damaged_qty, coalesce(k.qty, 0) as claimed_qty, b.landed_cost,
                        b.purchase_rate, d.last_at""" + "\n" + FROM + filters(branchId, search, view)
                 + " order by d.last_at desc, lower(m.name), b.batch_no, b.id offset :offset limit :limit",
                 params(tenantId, reason, claimType, branchId, search).addValue("offset", offset)
                         .addValue("limit", limit),
-                (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getString("item_code"),
+                (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class), rs.getString("item_code"),
                         rs.getString("item_name"), rs.getString("branch_name"), rs.getString("batch_no"),
                         rs.getObject("expiry_date", LocalDate.class), rs.getBigDecimal("damaged_qty"),
                         rs.getBigDecimal("claimed_qty"), rs.getBigDecimal("landed_cost"),

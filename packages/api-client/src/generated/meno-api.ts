@@ -6538,16 +6538,21 @@ export interface components {
             /** Format: uuid */
             batchId?: string;
             batchNo?: string;
+            /** Format: uuid */
+            branchId?: string;
             branchName?: string;
             claimedQty?: string;
             damagedQty?: string;
             /** Format: date */
             expiryDate?: string;
             itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
             itemName?: string;
             /** Format: date-time */
             lastDamagedAt?: string;
             unclaimedQty?: string;
+            unitCost?: string;
             value?: string;
         };
         DamagedPage: {

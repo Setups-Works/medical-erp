@@ -2756,7 +2756,7 @@ const damagedRows = () =>
     const { i, b } = hit;
     const branchId = batchBranch(b.id);
     return [{
-      batchId: b.id, itemCode: i.code, itemName: i.name, branchId, branchName: MOCK_BRANCH_NAMES[branchId]!, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays),
+      batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, branchId, branchName: MOCK_BRANCH_NAMES[branchId]!, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), unitCost: b.landedCost === undefined ? undefined : money(b.landedCost),
       damagedQty: d.damaged.toFixed(4), claimedQty: d.claimed.toFixed(4), unclaimedQty: Math.max(d.damaged - d.claimed, 0).toFixed(4),
       value: b.landedCost === undefined ? undefined : money(b.landedCost * d.damaged), lastDamagedAt: new Date(Date.now() - d.daysAgo * 86_400_000).toISOString(),
     }];

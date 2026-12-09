@@ -77,6 +77,30 @@ test.describe("damage management", () => {
     await expect(page).toHaveURL(/\/inventory\/adjustments\/new\/$/);
   });
 
+  test("Raise claim opens a breakage claim with the batch, quantity and cost filled in", async ({ page }) => {
+    await signUpThroughForm(page);
+    await openDamaged(page);
+    // The fully claimed batch has nothing left to claim, so it has no action.
+    await expect(page.getByTestId("damaged-raise-claim")).toHaveCount(2);
+    await expect(rows(page).nth(1).getByTestId("damaged-raise-claim")).toHaveCount(0);
+    await rows(page).first().getByTestId("damaged-raise-claim").click();
+    await expect(page).toHaveURL(/\/purchase\/claims\/new\/\?type=BREAKAGE/);
+    await expect(page.getByRole("heading", { level: 1, name: "New supplier claim" })).toBeVisible();
+    await expect(page.getByTestId("clm-lines")).toContainText("Paracetamol 500 mg Tablet");
+    await expect(page.getByTestId("clm-batch")).toHaveValue("PCM-B2");
+    await expect(page.getByTestId("clm-qty")).toHaveValue("5");
+    await expect(page.getByTestId("clm-rate")).toHaveValue("1.4");
+    await expect(page.getByTestId("clm-total")).toContainText("₹7.00");
+    await expect(page.getByRole("combobox", { name: "Claim for" })).toContainText("Breakage");
+  });
+
+  test("a claim address that does not look right opens an empty form", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/claims/new/?type=BREAKAGE&item=nope&name=X&batch=B1&expiry=2026-01-01&qty=1");
+    await expect(page.getByRole("heading", { level: 1, name: "New supplier claim" })).toBeVisible();
+    await expect(page.getByTestId("clm-total")).toContainText("₹0.00");
+  });
+
   test("with nothing damaged the empty state says so", async ({ page }) => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.stock", "empty"));

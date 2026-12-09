@@ -5,12 +5,13 @@ import { useState } from "react";
 import type { DamagedLine } from "@meno/api-client";
 import { Badge, Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, type DataColumn } from "@meno/ui";
 import { searchTerm } from "@/features/catalog/utils";
+import { BREAKAGE_CLAIM_TYPE, claimFromBatchHref } from "@/features/returns/claimUtils";
 import { NEW_RETURN_HREF, SUPPLIER_CLAIMS_HREF } from "@/features/returns/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { DAMAGED_PAGE_SIZE, useDamagedStock, useStockBranches, type DamagedView } from "../queries";
-import { ANY, DAMAGED_PERMISSION, DAMAGED_VIEW_OPTIONS, NEW_ADJUSTMENT_HREF, batchHref, claimCoverage, countText, formatQty, isSearchTooShort } from "../utils";
+import { ANY, DAMAGED_PERMISSION, DAMAGED_VIEW_OPTIONS, NEW_ADJUSTMENT_HREF, batchHref, claimCoverage, countText, formatQty, isSearchTooShort, plainQty } from "../utils";
 
 const DAMAGE_RETURN_HREF = `${NEW_RETURN_HREF}?type=damage`;
 
@@ -18,7 +19,8 @@ const DAMAGE_RETURN_HREF = `${NEW_RETURN_HREF}?type=damage`;
  * Damage management (/inventory/damaged, MKT-04): the damaged stock bucket. Stock counts as damaged once an approved
  * stock adjustment with the damage reason took it off the shelves, so it is already out of saleable stock. Each row is
  * a batch with the quantity written off and how much of it a breakage claim already covers, so what is left can be
- * claimed from the supplier. Filters: search, branch, and "Not yet claimed". Links: "Claim from supplier" opens the damage
+ * claimed from the supplier. A row with something left shows "Raise claim" (returns.claim.manage), which opens a new
+ * breakage claim with that batch, the quantity left and its cost as the rate. Filters: search, branch, and "Not yet claimed". Links: "Claim from supplier" opens the damage
  * return (returns.purchase.manage), "Claims" the supplier claims (returns.claim.view) and "Write off damaged stock" a new
  * stock adjustment (inventory.adjustment.create). Read-only; needs inventory.adjustment.view. Not built: the destruction
  * record (CMP-14). Keyboard: "/" focuses search, Esc clears it.
@@ -36,6 +38,7 @@ export function DamageManagementScreen() {
 
   const canReturn = permissions.has("returns.purchase.manage");
   const canClaims = permissions.has("returns.claim.view");
+  const canRaise = permissions.has("returns.claim.manage");
   const canWriteOff = permissions.has("inventory.adjustment.create");
   const linkClass = "inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10";
   const header = {
@@ -120,8 +123,8 @@ export function DamageManagementScreen() {
     <DataList
       items={data?.items ?? []}
       getKey={(l) => l.batchId ?? ""}
-      columns={COLUMNS}
-      stacked={stacked}
+      columns={columns(canRaise)}
+      stacked={(l) => stacked(l, canRaise)}
       loading={damaged.isPending}
       emptyTitle={filtered ? "No batches match." : "No damaged stock. Stock written off with the damage reason appears here once it is approved."}
       data-testid="damaged-list"
@@ -161,28 +164,40 @@ function MedicineCell({ line }: { line: DamagedLine }) {
   );
 }
 
-function CoverageCell({ line }: { line: DamagedLine }) {
+/** Starts a breakage claim for what is left of this batch; only when something is left. */
+function raiseClaimHref(line: DamagedLine): string | undefined {
+  if (!line.itemId || !line.itemName || !line.batchNo || !line.expiryDate || !/[1-9]/.test(line.unclaimedQty ?? "")) return undefined;
+  return claimFromBatchHref({ claimType: BREAKAGE_CLAIM_TYPE, branchId: line.branchId ?? "", itemId: line.itemId, itemName: line.itemName, batchNo: line.batchNo, expiryDate: line.expiryDate, qty: plainQty(line.unclaimedQty), rate: plainQty(line.unitCost) });
+}
+
+function CoverageCell({ line, canRaise }: { line: DamagedLine; canRaise: boolean }) {
   const c = claimCoverage(line);
+  const href = canRaise ? raiseClaimHref(line) : undefined;
   return (
     <span className="flex flex-col items-start gap-1">
       <Badge tint={c.tint}>{c.label}</Badge>
       <span className="text-[12px] text-ink-3">{formatQty(line.claimedQty) || "0"} claimed</span>
+      {href && (
+        <Link href={href} className="text-[12.5px] font-medium text-ink underline underline-offset-2" data-testid="damaged-raise-claim">
+          Raise claim
+        </Link>
+      )}
     </span>
   );
 }
 
 const valueText = (line: DamagedLine) => (line.value?.trim() ? formatMoney(line.value) : "No cost recorded");
 
-const COLUMNS: DataColumn<DamagedLine>[] = [
+const columns = (canRaise: boolean): DataColumn<DamagedLine>[] => [
   { id: "item", header: "Medicine", track: "minmax(0,2fr)", cell: (l) => <MedicineCell line={l} /> },
   { id: "batch", header: "Batch", track: "110px", className: "font-mono text-[13px]", cell: (l) => l.batchNo },
   { id: "written", header: "Last written off", track: "130px", className: "tabular-nums text-ink-2", cell: (l) => (l.lastDamagedAt ? formatDate(l.lastDamagedAt) : "") },
   { id: "qty", header: "Damaged", track: "90px", className: "text-right tabular-nums", cell: (l) => formatQty(l.damagedQty) },
-  { id: "claim", header: "Claim", track: "minmax(0,1.3fr)", cell: (l) => <CoverageCell line={l} /> },
+  { id: "claim", header: "Claim", track: "minmax(0,1.3fr)", cell: (l) => <CoverageCell line={l} canRaise={canRaise} /> },
   { id: "value", header: "Value", track: "130px", className: "text-right tabular-nums", cell: (l) => <span className={l.value ? undefined : "text-ink-3"}>{valueText(l)}</span> },
 ];
 
-function stacked(l: DamagedLine) {
+function stacked(l: DamagedLine, canRaise: boolean) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
@@ -198,7 +213,7 @@ function stacked(l: DamagedLine) {
         <span className="tabular-nums">{valueText(l)}</span>
         {l.lastDamagedAt && <span className="tabular-nums">{formatDate(l.lastDamagedAt)}</span>}
       </span>
-      <CoverageCell line={l} />
+      <CoverageCell line={l} canRaise={canRaise} />
     </>
   );
 }

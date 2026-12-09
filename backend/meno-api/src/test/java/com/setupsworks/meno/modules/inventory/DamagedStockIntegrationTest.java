@@ -182,9 +182,14 @@ class DamagedStockIntegrationTest {
                 .andExpect(jsonPath("$.items[0].damagedQty").value("4.0000"))
                 .andExpect(jsonPath("$.items[0].claimedQty").value("3.0000"))
                 .andExpect(jsonPath("$.items[0].unclaimedQty").value("1.0000"))
+                .andExpect(jsonPath("$.items[0].itemId").value(w.item().toString()))
+                .andExpect(jsonPath("$.items[0].branchId").value(w.br().main().toString()))
+                .andExpect(jsonPath("$.items[0].expiryDate").value(TODAY.plusDays(365).toString()))
+                .andExpect(jsonPath("$.items[0].unitCost").value("2.0000"))
                 .andExpect(jsonPath("$.items[0].value").value("8.0000"));
         call(get(BASE + "?q=pcm"), owner).andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].damagedQty").value("2.0000"))
+                .andExpect(jsonPath("$.items[0].unitCost").doesNotExist())
                 .andExpect(jsonPath("$.items[0].value").doesNotExist());
         // UNCLAIMED hides the batch whose damage is fully claimed: cover the second shop's Amoxicillin too.
         claim(owner, w, w.br().second(), "BREAKAGE", "SUBMITTED", "CLM-4", w.item(), "AM1", "2");
