@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,7 +20,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useClaimOptions, useCreateClaim } from "../claimQueries";
-import { CLAIMS_HREF, CLAIM_NOT_BUILT, CLAIM_NUMBER_SERIES_HREF, claimErrorMessage, isClaimNumberSeriesMissing } from "../claimUtils";
+import { CLAIMS_HREF, CLAIM_NOT_BUILT, CLAIM_NUMBER_SERIES_HREF, claimErrorMessage, isClaimNumberSeriesMissing, parseClaimPrefill, type ClaimPrefill } from "../claimUtils";
 import { ClaimLinesGrid, lineAmount } from "./ClaimLinesGrid";
 
 /** Error codes that belong to a field when the API did not say which (it normally sends `field`). */
@@ -33,6 +33,14 @@ const CODE_FIELD: Partial<Record<string, string>> = {
   RETURNS_CLAIM_LINES_REQUIRED: "lines",
   RETURNS_CLAIM_TOO_MANY_LINES: "lines",
 };
+
+/** The form's starting values: a prefill only fills what the API's own lists offer (an unknown type or branch is left to choose). */
+function initialValues(types: { code?: string }[], branches: { id?: string }[], prefill: ClaimPrefill | null): SupplierClaimForm {
+  const claimType = types.length === 1 ? (types[0]?.code ?? "") : (types.find((t) => t.code === prefill?.claimType)?.code ?? "");
+  const branchId = branches.find((b) => b.id === prefill?.branchId)?.id ?? "";
+  const lines = prefill ? [{ itemId: prefill.itemId, itemName: prefill.itemName, batchNo: prefill.batchNo, expiryDate: prefill.expiryDate, qty: prefill.qty, rate: prefill.rate, notes: "" }] : [];
+  return { supplierId: "", branchId, claimType, notes: "", lines };
+}
 
 const header = (
   <>
@@ -49,12 +57,15 @@ const header = (
  * add each batch with its expiry, quantity and the rate you want credited, see the running total, and save. The claim
  * starts Open; marking it sent and recording the credit note happen on the list. It is a record only: no stock moves and
  * no voucher is posted. The number comes from the branch's Supplier claim series. Needs returns.claim.manage; the API
- * checks everything again. Ctrl+Enter saves, Esc leaves (asks first when something was entered).
+ * checks everything again. Ctrl+Enter saves, Esc leaves (asks first when something was entered). Opened from Damage management
+ * (?type, branch, item, name, batch, expiry, qty, rate) it starts with that batch as the first line and the type and branch
+ * chosen; the supplier is still picked here, and the rate (the batch's cost) can be changed.
  */
 export function NewClaimScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has("returns.claim.manage");
   const options = useClaimOptions(canManage);
+  const prefill = parseClaimPrefill(useSearchParams());
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
   if (denied) {
@@ -79,10 +90,10 @@ export function NewClaimScreen() {
     );
   }
   if (!options.data) return <Skeleton className="h-64" />;
-  return <NewClaimForm options={options.data} />;
+  return <NewClaimForm options={options.data} prefill={prefill} />;
 }
 
-function NewClaimForm({ options }: { options: SupplierClaimOptions }) {
+function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; prefill: ClaimPrefill | null }) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = options.branches ?? [];
@@ -95,7 +106,7 @@ function NewClaimForm({ options }: { options: SupplierClaimOptions }) {
     () => supplierClaimFormFor({ maxLines, notesMaxLength: notesMax, lineNotesMaxLength: lineNotesMax, batchNoMaxLength: batchMax, branchRequired: branches.length > 1 }),
     [maxLines, notesMax, lineNotesMax, batchMax, branches.length],
   );
-  const form = useForm<SupplierClaimForm, unknown, SupplierClaimValues>({ resolver: zodResolver(schema), defaultValues: { supplierId: "", branchId: "", claimType: types.length === 1 ? (types[0]?.code ?? "") : "", notes: "", lines: [] } });
+  const form = useForm<SupplierClaimForm, unknown, SupplierClaimValues>({ resolver: zodResolver(schema), defaultValues: initialValues(types, branches, prefill) });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });

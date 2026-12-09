@@ -4736,6 +4736,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock/damaged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Damaged stock bucket (page envelope)
+         * @description One row per batch that an approved stock adjustment with the damage reason took stock out of, latest first. damagedQty is the total taken out; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
+         */
+        get: operations["list_7"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock/expiry": {
         parameters: {
             query?: never;
@@ -6663,6 +6683,44 @@ export interface components {
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        DamagedLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            claimedQty?: string;
+            damagedQty?: string;
+            /** Format: date */
+            expiryDate?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date-time */
+            lastDamagedAt?: string;
+            unclaimedQty?: string;
+            unitCost?: string;
+            value?: string;
+        };
+        DamagedPage: {
+            items?: components["schemas"]["DamagedLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["DamagedTotals"];
+        };
+        DamagedTotals: {
+            damagedQty?: string;
+            unclaimedQty?: string;
+            value?: string;
         };
         DebitNoteDetail: {
             /** Format: uuid */
@@ -24107,6 +24165,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockBranch"][];
+                };
+            };
+        };
+    };
+    list_7: {
+        parameters: {
+            query?: {
+                q?: string;
+                branchId?: string;
+                view?: "ALL" | "UNCLAIMED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedPage"];
+                };
+            };
+            /** @description INVENTORY_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedPage"];
                 };
             };
         };

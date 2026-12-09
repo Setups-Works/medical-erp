@@ -234,6 +234,9 @@ tags:
   name: Purchase returns
 - description: "The supplier master: list and search."
   name: Suppliers
+- description: "Stock written off as damaged, per batch, against supplier breakage\
+    \ claims."
+  name: Damaged stock
 paths:
   /api/v1/activity:
     get:
@@ -12744,6 +12747,86 @@ paths:
       summary: Branches for the stock filters
       tags:
       - Stock
+  /api/v1/stock/damaged:
+    get:
+      description: "One row per batch that an approved stock adjustment with the damage\
+        \ reason took stock out of, latest first. damagedQty is the total taken out;\
+        \ claimedQty is what open, submitted or settled breakage claims of the same\
+        \ branch already ask for; unclaimedQty is the rest. q searches medicine name,\
+        \ code and batch number (2+ characters); view is ALL or UNCLAIMED. totals\
+        \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
+        \ and money are decimal text with 4 decimals; value is null for a batch with\
+        \ no cost."
+      operationId: list_7
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: ALL
+          enum:
+          - ALL
+          - UNCLAIMED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Damaged stock bucket (page envelope)
+      tags:
+      - Damaged stock
   /api/v1/stock/expiry:
     get:
       description: "window is one of the configured windows (meno.inventory.expiry-windows-days,\
@@ -17731,6 +17814,72 @@ components:
         version:
           type: integer
           format: int64
+    DamagedLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        claimedQty:
+          type: string
+        damagedQty:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastDamagedAt:
+          type: string
+          format: date-time
+        unclaimedQty:
+          type: string
+        unitCost:
+          type: string
+        value:
+          type: string
+    DamagedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DamagedLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/DamagedTotals"
+    DamagedTotals:
+      type: object
+      properties:
+        damagedQty:
+          type: string
+        unclaimedQty:
+          type: string
+        value:
+          type: string
     DebitNoteDetail:
       type: object
       properties:

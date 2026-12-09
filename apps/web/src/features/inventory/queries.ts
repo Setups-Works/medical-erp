@@ -95,6 +95,22 @@ export function useExpiry(filter: ExpiryFilter, page: number) {
   });
 }
 
+// ---------------------------------------------------------------- damaged stock bucket (MKT-04)
+
+export const DAMAGED_PAGE_SIZE = 25;
+
+export type DamagedView = "ALL" | "UNCLAIMED";
+export type DamagedFilter = { q?: string; branchId?: string; view?: DamagedView };
+
+/** One page of batches written off as damaged, with what breakage claims already cover and totals for the whole filtered list. */
+export function useDamagedStock(filter: DamagedFilter, page: number) {
+  return useQuery({
+    queryKey: keys.inventory.damaged(filter, page),
+    queryFn: () => api.get("/api/v1/stock/damaged", { query: { ...filter, page, size: DAMAGED_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** The tenant's branches for the branch filter (needs inventory.stock.view, like the stock itself). */
 export const useStockBranches = () =>
   useQuery({ queryKey: keys.inventory.branches, queryFn: () => api.get("/api/v1/stock/branches"), staleTime: 5 * 60_000 });
