@@ -71,11 +71,6 @@ tags:
   name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
-- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
-    \ the history exists so far: creating a return against an invoice, posting it\
-    \ (stock back only if saleable, credit note, GST) and exchange are not built.\
-    \ Money and quantities are decimal text with 4 decimals."
-  name: Sales returns
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -83,10 +78,19 @@ tags:
   name: Invoice validation
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
+    \ MRP check."
+  name: Ceiling prices
 - description: "Recent activity of the people in the business, one line each."
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
+    \ the history and draft returns against a posted invoice exist. A draft is a record\
+    \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
+    \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
+    \ are decimal text with 4 decimals."
+  name: Sales returns
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
@@ -99,9 +103,6 @@ tags:
   name: Return inspection
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
-- description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
-    \ MRP check."
-  name: Ceiling prices
 - description: The signed-in person's in-app notifications.
   name: Notifications
 - description: Which features MENO has switched on for this business.
@@ -134,6 +135,9 @@ tags:
   name: Medicine categories
 - description: "What each role may do, permission by permission."
   name: Permissions
+- description: "The report catalogue for the signed-in person, their favourites, recently\
+    \ opened reports and saved filters."
+  name: Reports centre
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -9850,6 +9854,135 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/report-centre:
+    get:
+      description: "Reports this person may open (grouped by `group`), with favourite\
+        \ marks, up to 8 recently opened reports (newest first) and saved filters."
+      operationId: getReportCentre
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCentre"
+          description: The centre
+      summary: The Reports centre
+      tags:
+      - Reports centre
+  /api/v1/report-centre/favourites/{code}:
+    delete:
+      description: Repeating it changes nothing.
+      operationId: removeReportFavourite
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: REPORTING_REPORT_UNKNOWN
+      summary: Remove a favourite
+      tags:
+      - Reports centre
+    put:
+      description: Repeating it changes nothing.
+      operationId: addReportFavourite
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Marked
+        "404":
+          description: REPORTING_REPORT_UNKNOWN (also when the person may not open
+            it)
+      summary: Mark a favourite
+      tags:
+      - Reports centre
+  /api/v1/report-centre/recent/{code}:
+    post:
+      description: Keeps the 8 most recent per person.
+      operationId: noteReportOpened
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Noted
+        "404":
+          description: REPORTING_REPORT_UNKNOWN
+      summary: Note that a report was opened
+      tags:
+      - Reports centre
+  /api/v1/report-centre/saved-filters:
+    post:
+      description: "Only what the report reads: date range (from / to) and search.\
+        \ At least one is needed. The name is unique per person and report; 20 per\
+        \ report."
+      operationId: saveReportFilter
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavedFilterRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCentreFilter"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCentreFilter"
+          description: "COMMON_VALIDATION_FAILED, REPORTING_FILTER_NAME_INVALID, REPORTING_FILTER_SEARCH_INVALID,\
+            \ REPORTING_FILTER_NOT_SUPPORTED, REPORTING_FILTER_EMPTY, REPORTING_RANGE_INVALID"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCentreFilter"
+          description: REPORTING_REPORT_UNKNOWN
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCentreFilter"
+          description: "REPORTING_FILTER_NAME_TAKEN, REPORTING_FILTER_LIMIT"
+      summary: Save a filter
+      tags:
+      - Reports centre
+  /api/v1/report-centre/saved-filters/{id}:
+    delete:
+      description: Only your own.
+      operationId: deleteReportFilter
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: REPORTING_FILTER_NOT_FOUND
+      summary: Delete a saved filter
+      tags:
+      - Reports centre
   /api/v1/reports/purchase:
     get:
       description: "Newest invoice date first. from / to are inclusive dates on the\
@@ -23396,6 +23529,75 @@ components:
           format: uuid
         name:
           type: string
+    ReportCentre:
+      type: object
+      properties:
+        filters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportCentreFilter"
+        filtersPerReport:
+          type: integer
+          format: int32
+        nameMax:
+          type: integer
+          format: int32
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportCentreRecent"
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportCentreReport"
+        searchMax:
+          type: integer
+          format: int32
+    ReportCentreFilter:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        reportCode:
+          type: string
+        search:
+          type: string
+        to:
+          type: string
+          format: date
+    ReportCentreRecent:
+      type: object
+      properties:
+        code:
+          type: string
+        openedAt:
+          type: string
+          format: date-time
+    ReportCentreReport:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        favourite:
+          type: boolean
+        group:
+          type: string
+        label:
+          type: string
+        route:
+          type: string
+        supportsDateRange:
+          type: boolean
+        supportsSearch:
+          type: boolean
     ResetPasswordRequest:
       type: object
       properties:
@@ -24774,6 +24976,30 @@ components:
             type: string
       required:
       - values
+    SavedFilterRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+        reportCode:
+          type: string
+          maxLength: 40
+          minLength: 0
+        search:
+          type: string
+          maxLength: 100
+          minLength: 0
+        to:
+          type: string
+          format: date
+      required:
+      - name
+      - reportCode
     ScheduleOption:
       type: object
       properties:

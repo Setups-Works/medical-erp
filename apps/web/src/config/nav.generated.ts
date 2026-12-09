@@ -78,7 +78,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"CRM & Engagement","label":"Loyalty","route":"/crm/loyalty","edition":"R","features":["PTY-08"],"live":false},
   {"group":"CRM & Engagement","label":"Complaints","route":"/crm/complaints","edition":"B","features":["CRM-02"],"live":false},
   {"group":"CRM & Engagement","label":"Notifications","route":"/notifications","edition":"B","features":["NTF-01","NTF-05","ENG-01"],"permission":"all","live":true},
-  {"group":"Reports","label":"Reports Centre","route":"/reports","edition":"B","features":["RPT-13","RPT-16"],"shortcut":"G R","live":false},
+  {"group":"Reports","label":"Reports Centre","route":"/reports","edition":"B","features":["RPT-13","RPT-16"],"shortcut":"G R","permission":"all","live":true},
   {"group":"Reports","label":"Sales Reports","route":"/reports/sales","edition":"B","features":["RPT-02","ANX-03","ANX-06"],"also":["/reports/sales-performance"],"live":false},
   {"group":"Reports","label":"Purchase Reports","route":"/reports/purchase","edition":"B","features":["RPT-03"],"permission":"reporting.purchase.view","live":true},
   {"group":"Reports","label":"Stock Reports","route":"/reports/stock","edition":"B","features":["RPT-04","INV-13"],"permission":"inventory.stock.view","also":["/reports/dead-stock"],"live":true},

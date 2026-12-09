@@ -208,6 +208,7 @@ export const keys = {
 
   reports: {
     all: ["reports"] as const,
+    centre: ["reports", "centre"] as const,
     supplierPurchases: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "invoices", filter, page] as const,
     supplierPurchaseItems: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "items", filter, page] as const,
     // purchase history, all suppliers (RPT-03)

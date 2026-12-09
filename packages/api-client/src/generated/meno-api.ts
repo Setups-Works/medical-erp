@@ -3799,6 +3799,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/report-centre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Reports centre
+         * @description Reports this person may open (grouped by `group`), with favourite marks, up to 8 recently opened reports (newest first) and saved filters.
+         */
+        get: operations["getReportCentre"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-centre/favourites/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a favourite
+         * @description Repeating it changes nothing.
+         */
+        put: operations["addReportFavourite"];
+        post?: never;
+        /**
+         * Remove a favourite
+         * @description Repeating it changes nothing.
+         */
+        delete: operations["removeReportFavourite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-centre/recent/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Note that a report was opened
+         * @description Keeps the 8 most recent per person.
+         */
+        post: operations["noteReportOpened"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-centre/saved-filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a filter
+         * @description Only what the report reads: date range (from / to) and search. At least one is needed. The name is unique per person and report; 20 per report.
+         */
+        post: operations["saveReportFilter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-centre/saved-filters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved filter
+         * @description Only your own.
+         */
+        delete: operations["deleteReportFilter"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/purchase": {
         parameters: {
             query?: never;
@@ -9476,6 +9580,43 @@ export interface components {
             id?: string;
             name?: string;
         };
+        ReportCentre: {
+            filters?: components["schemas"]["ReportCentreFilter"][];
+            /** Format: int32 */
+            filtersPerReport?: number;
+            /** Format: int32 */
+            nameMax?: number;
+            recent?: components["schemas"]["ReportCentreRecent"][];
+            reports?: components["schemas"]["ReportCentreReport"][];
+            /** Format: int32 */
+            searchMax?: number;
+        };
+        ReportCentreFilter: {
+            /** Format: date */
+            from?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            reportCode?: string;
+            search?: string;
+            /** Format: date */
+            to?: string;
+        };
+        ReportCentreRecent: {
+            code?: string;
+            /** Format: date-time */
+            openedAt?: string;
+        };
+        ReportCentreReport: {
+            code?: string;
+            description?: string;
+            favourite?: boolean;
+            group?: string;
+            label?: string;
+            route?: string;
+            supportsDateRange?: boolean;
+            supportsSearch?: boolean;
+        };
         ResetPasswordRequest: {
             password: string;
             token: string;
@@ -10222,6 +10363,15 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        SavedFilterRequest: {
+            /** Format: date */
+            from?: string;
+            name: string;
+            reportCode: string;
+            search?: string;
+            /** Format: date */
+            to?: string;
         };
         ScheduleOption: {
             code?: string;
@@ -21289,6 +21439,185 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
+            };
+        };
+    };
+    getReportCentre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The centre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCentre"];
+                };
+            };
+        };
+    };
+    addReportFavourite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_REPORT_UNKNOWN (also when the person may not open it) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeReportFavourite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_REPORT_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    noteReportOpened: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Noted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_REPORT_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveReportFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedFilterRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCentreFilter"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, REPORTING_FILTER_NAME_INVALID, REPORTING_FILTER_SEARCH_INVALID, REPORTING_FILTER_NOT_SUPPORTED, REPORTING_FILTER_EMPTY, REPORTING_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCentreFilter"];
+                };
+            };
+            /** @description REPORTING_REPORT_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCentreFilter"];
+                };
+            };
+            /** @description REPORTING_FILTER_NAME_TAKEN, REPORTING_FILTER_LIMIT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCentreFilter"];
+                };
+            };
+        };
+    };
+    deleteReportFilter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_FILTER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
