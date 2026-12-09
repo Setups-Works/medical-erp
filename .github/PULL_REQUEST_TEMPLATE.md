@@ -16,7 +16,8 @@ Hub tasks: <!-- the page's BE + FE card numbers, e.g. 'Hub tasks: #<BE> #<FE>'. 
 - [ ] Stayed within my owned paths (or the owner approved)
 - [ ] Money uses BigDecimal / decimal.js; stock only via movements
 - [ ] New migration is new (no edits to applied ones); RLS + indexes added
-- [ ] OpenAPI / api-client regenerated if the API changed
+- [ ] OpenAPI / api-client regenerated if the API changed (never hand-merged)
+- [ ] Merged the latest `develop` (`pnpm sync:develop`), conflicts resolved, `pnpm check:hygiene` passes (no duplicate migration version, no CRLF, no conflict markers)
 - [ ] UI: tokens only, `pnpm check:design` passes, keyboard-operable
 - [ ] Docs updated (folder AGENTS.md, CURRENT_STATE, DATA_MODEL, ADR if architectural)
 - [ ] No secrets, no real customer/patient data
