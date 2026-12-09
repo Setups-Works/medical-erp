@@ -81,13 +81,13 @@ Rules:
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
 | Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
 | Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
-| CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, CMP-08 |  |  |  |
+| CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  |  |
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  |  |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
-| Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` |  |
+| Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
 | Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  | `inventory.stock.view` |

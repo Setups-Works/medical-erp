@@ -1,6 +1,6 @@
 /**
- * Pharmacy compliance (Kamesh). Today: the Doctor master (PTY-05, PTY-32) the banned / recalled drug list (CAT-12, CMP-06) and NPPA ceiling prices (CMP-12). Prescriptions, schedule registers and licence
+ * Pharmacy compliance (Kamesh). Today: patient prescriptions (CMP-03, SEC-17), the Doctor master (PTY-05, PTY-32), the banned / recalled drug list (CAT-12, CMP-06) and NPPA ceiling prices (CMP-12). Schedule registers and licence
  * checks come later, and only from rules confirmed in docs/compliance/COMPLIANCE.md.
  */
-@org.springframework.modulith.ApplicationModule(id = "compliance", allowedDependencies = { "audit::api", "catalog::api", "tenancy::api" })
+@org.springframework.modulith.ApplicationModule(id = "compliance", allowedDependencies = { "audit::api", "catalog::api", "identity::api", "tenancy::api" })
 package com.setupsworks.meno.modules.compliance;

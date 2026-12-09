@@ -74,6 +74,12 @@ meno:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
   compliance:
+    vault:
+      # Key-id and KEK ring from Key Vault / app settings; entries are key-id:base64(32-byte AES key), separated by ';'.
+      # Retain older key ids during rotation until all wrapped tenant keys have been rewrapped.
+      wrapping-keyring: ${MENO_COMPLIANCE_VAULT_KEYRING:}
+      key-id: ${MENO_COMPLIANCE_VAULT_KEY_ID:}
+      max-file-bytes: ${MENO_COMPLIANCE_VAULT_MAX_FILE_BYTES:5242880}
     # Banned / recalled drug list (CAT-12): letters before a search runs and the list page sizes. Builder's choices,
     # Prakalya to confirm (modules/compliance/AGENTS.md).
     banned:

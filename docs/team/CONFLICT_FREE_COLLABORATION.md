@@ -57,13 +57,16 @@ Need a shared component? Open a Hub task for Meyyarivu; she builds it in `packag
 
 | File | Rule |
 |---|---|
-| `db/migration/V*.sql` | Name with full timestamp `V202612081430__inventory_batch.sql` → no number clashes. Never edit merged migrations. If order collides, the later PR renames its file. |
+| `db/migration/V*.sql` | Name with full timestamp `V202612081430__inventory_batch.sql` → no number clashes. Never edit merged migrations. If order collides, the later PR renames its file. `pnpm check:hygiene` (and CI) fails on two files with the same version: run it after you fetch `develop`, before you push. |
 | `contracts/openapi/meno-api.yaml` | **Generated** — never hand-edit. After rebasing, regenerate; conflicts are resolved by regenerating. |
 | `packages/api-client/src/generated/**` | Generated — same rule. |
 | `pom.xml`, root `package.json`, `pnpm-lock.yaml` | Dependency changes in a **separate tiny PR** approved by Nitheesh. Lockfile conflicts: take `develop`'s version and re-run install. |
 | `application*.yml` | Add keys under your module's prefix (`meno.inventory.*`). |
 | Design tokens (`packages/ui/src/tokens`) | Meyyarivu only; changes need Nitheesh. |
-| `docs/planning/CURRENT_STATE.md` | Edit only your own row; add rows at the end of a section. |
+| `docs/planning/CURRENT_STATE.md`, `docs/database/DATA_MODEL.md`, folder `AGENTS.md` | **Add a NEW row / paragraph for your page; never extend another page's row** (two PRs editing one long line always conflict). Add at the end of a section. |
+| `packages/*/src/index.ts`, `apps/web/src/lib/mocks/handlers.ts`, `seed.ts` | One shared list. Put your code in **your own file** (`mocks/<feature>.ts`, `features/<name>/…`) and add only the single `export` / `...handlers,` line to the shared one. Keep both sides on a conflict. `index.ts` files merge by `merge=union` locally (see `.gitattributes`). |
+| `RoleAdminIntegrationTest` and other tests that list a role's permissions | Never assert the exact permission count or full list (every new permission breaks it). Assert `hasItems(...)` of the codes the test is about. |
+| Line endings | Always LF (`.gitattributes` enforces it). A CRLF file looks 100% changed and conflicts everywhere; `pnpm check:hygiene` fails on it. |
 | Permission seed | One new migration per module adding its permissions — never edit the shared seed. |
 | `.github/workflows/*`, `infrastructure/**` | Jeeva only. |
 | `docs/product/FEATURES.md` | Prakalya only; others suggest via issue. |
@@ -88,7 +91,23 @@ Merge unfinished features behind a flag (`meno.features.<name>=false` / `NEXT_PU
 
 ## 10. If a conflict happens
 
-1. Rebase; don't merge `develop` into your branch.
+1. Run `pnpm sync:develop` (fetch + `git merge origin/develop`). The team merges `develop` into the branch, not rebases, because the branch is shared with an open PR. It prints the rule for every conflicting file.
 2. Generated files: regenerate. Lockfiles: take theirs, reinstall.
 3. Code you don't own: ask its owner on the PR before resolving.
 4. Run the full test suite after resolving.
+5. After resolving, **open every file you touched** and search for `<<<<<<<` / `>>>>>>>`; `pnpm check:hygiene` does it for you. Never commit a file straight out of `git checkout -m` / `git merge-file` without reading it: both write markers that are easy to miss (PRs #235 and #236 went to `develop` that way and broke the mock handlers).
+
+## 11. The routine for every developer and every AI agent
+
+Conflicts come from branches that fall behind `develop` while other PRs merge. Do this every time:
+
+1. **Start** from a fresh `develop`: `git switch develop && git pull && git switch -c feature/<n>-<name>`.
+2. **Before the first push and again before you open the PR**: `pnpm sync:develop`. Conflicts are cheapest while your branch is small.
+3. **Pick migration versions late**: create your `V<yyyyMMddHHmm>__…sql` after the sync, with a timestamp later than every file already in `db/migration/`.
+4. **Regenerate, never hand-merge**, `contracts/openapi/meno-api.yaml` and `packages/api-client/src/generated/**` (`pnpm gen:api`).
+5. **Full checks**: `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav` (+ `./mvnw verify`).
+6. **After another PR merges while yours is open**, run `pnpm sync:develop` again and push. A GitHub "has conflicts" banner is only a late alert.
+7. **Keep PRs small and short-lived** (days, not weeks). One page per branch; no drive-by edits to shared files.
+8. **The reviewer merges one PR at a time**, oldest first, and the next author syncs immediately.
+
+AI agents: do exactly this, and when you resolve a conflict, say in the PR which files you merged and how.

@@ -34,6 +34,9 @@ jobs:
       # Rule 13 / ADR-0014: no hard-coded GST rates, state or schedule lists, role-name checks or float money.
       - name: No hard-coded business values
         run: node scripts/guards/check-hardcode.mjs
+      # Parallel-PR collisions (docs/team/CONFLICT_FREE_COLLABORATION.md): duplicate Flyway versions, CRLF, leftover conflict markers.
+      - name: Repo hygiene
+        run: node scripts/guards/check-repo-hygiene.mjs
       # SEC-04: scan repo history/diff for accidentally committed secrets, keys or tokens.
       - name: Secret scan (gitleaks)
         run: |
