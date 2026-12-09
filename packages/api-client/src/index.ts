@@ -300,6 +300,8 @@ export type PurchaseReportInvoicePage = S["PurchaseReportInvoicePage"];
 export type PurchaseReportInvoiceRow = S["PurchaseReportInvoiceRow"];
 export type PurchaseReportItemPage = S["PurchaseReportItemPage"];
 export type PurchaseReportItemRow = S["PurchaseReportItemRow"];
+export type SalesReportItemRow = S["SalesReportItemRow"];
+export type SalesReportItemPage = S["SalesReportItemPage"];
 export type PurchaseReportSupplierPage = S["PurchaseReportSupplierPage"];
 export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
 // invoice validation (GST-11)

@@ -3830,7 +3830,7 @@ export interface paths {
          * What was bought, medicine by medicine (page envelope)
          * @description Posted invoices only (reversed are excluded), biggest taxable amount first, then name. amount is the sum of the lines' taxable values.
          */
-        get: operations["items_1"];
+        get: operations["items_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3889,6 +3889,26 @@ export interface paths {
         /**
          * What was bought from a supplier, item by item (page envelope)
          * @description Posted invoices only, biggest taxable value first.
+         */
+        get: operations["items_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What sold, medicine by medicine (page envelope)
+         * @description Posted invoices only (drafts and cancelled invoices are excluded), biggest taxable value first, then name. from / to are inclusive dates on the invoice date; q (2+ letters) matches the medicine name or code. taxable and total are sums of the lines' values (total includes GST).
          */
         get: operations["items"];
         put?: never;
@@ -10027,6 +10047,29 @@ export interface components {
             /** Format: int64 */
             invoiceCount?: number;
             netTotal?: string;
+        };
+        SalesReportItemPage: {
+            items?: components["schemas"]["SalesReportItemRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        SalesReportItemRow: {
+            freeQty?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qty?: string;
+            taxable?: string;
+            total?: string;
         };
         SalesReturnAction: {
             available?: boolean;
@@ -21339,7 +21382,7 @@ export interface operations {
             };
         };
     };
-    items_1: {
+    items_2: {
         parameters: {
             query?: {
                 supplierId?: string;
@@ -21483,7 +21526,7 @@ export interface operations {
             };
         };
     };
-    items: {
+    items_1: {
         parameters: {
             query?: {
                 from?: string;
@@ -21533,6 +21576,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierItemPage"];
+                };
+            };
+        };
+    };
+    items: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReportItemPage"];
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReportItemPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReportItemPage"];
                 };
             };
         };

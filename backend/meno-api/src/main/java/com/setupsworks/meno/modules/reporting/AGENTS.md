@@ -2,6 +2,10 @@
 
 **Owner:** Nitheesh · **QA:** Ashok · **Phase:** P3+ · **Features:** RPT-01…12
 
+## Built so far (09-12-2026, Item-wise sales, RPT-02 first slice, Hub BE #1260)
+- `GET /api/v1/reports/sales/items?branchId&from&to&q&page&size` (`SalesReportController`, `SalesReportService`): one row per medicine from POSTED sales invoices only, `qty`, `freeQty`, `invoiceCount`, `taxable`, `total` (with GST), exact decimal text (4 dp), biggest taxable first. Permission `reporting.sales.view` (V202612091600: OWNER, BRANCH_MANAGER, INVENTORY_MANAGER; the Auditor role is not seeded yet). Reads only through `sales::api` (`SalesHistory`; reporting now allows `sales::api`). Codes `REPORTING_RANGE_INVALID`, `REPORTING_SEARCH_TOO_SHORT` (400); an unknown or another tenant's branch id gives an empty result. No schema change.
+- Rules (mine, Prakalya to confirm): cancelled and draft invoices excluded; dates filter on the invoice date, inclusive; all branches unless `branchId`; `total` = sum of line totals (round-off is per invoice, so not included); `q` matches name or code. Empty until billing posts invoices. **Not built:** the other RPT-02 views (day / month, bill-wise, customer-wise, doctor-wise, user-wise, branch-wise), export, returns netted off, margin.
+
 ## Built so far (05-12-2026, Purchase report supplier-wise, RPT-03, Hub BE #1130)
 - `GET /api/v1/reports/purchase/suppliers?branchId&from&to&page&size` (`PurchaseReportController.suppliers`, `PurchaseReportService.suppliers`): one row per supplier from POSTED invoices only (`supplierId`, `supplierName`, `invoiceCount`, `taxable`, `tax`, `grandTotal`, `lastPurchaseDate`), biggest grand total first then name. Same permission `reporting.purchase.view`, same `REPORTING_RANGE_INVALID`; reads through `purchase::api` (`PurchaseHistory.supplierTotals*`). No schema change. Rules mine (Prakalya to confirm): reversed and drafts excluded, all branches unless `branchId` is given. The `/reports/purchase/suppliers` page (Hub #1138 / #1139) uses this endpoint as is.
 
