@@ -2743,6 +2743,54 @@ const expiryHandlers = [
   ),
 ];
 
+// ---- damaged stock bucket (MKT-04): approved damage write-offs per batch against live breakage claims
+const DAMAGED_SEED = [
+  { batchId: stockId(102), damaged: 5, claimed: 0, daysAgo: 2 },
+  { batchId: stockId(201), damaged: 4, claimed: 4, daysAgo: 9 },
+  { batchId: stockId(301), damaged: 2, claimed: 1, daysAgo: 20 },
+];
+const damagedRows = () =>
+  DAMAGED_SEED.flatMap((d) => {
+    const hit = stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find(({ b }) => b.id === d.batchId);
+    if (!hit) return [];
+    const { i, b } = hit;
+    const branchId = batchBranch(b.id);
+    return [{
+      batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, branchId, branchName: MOCK_BRANCH_NAMES[branchId]!, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), unitCost: b.landedCost === undefined ? undefined : money(b.landedCost),
+      damagedQty: d.damaged.toFixed(4), claimedQty: d.claimed.toFixed(4), unclaimedQty: Math.max(d.damaged - d.claimed, 0).toFixed(4),
+      value: b.landedCost === undefined ? undefined : money(b.landedCost * d.damaged), lastDamagedAt: new Date(Date.now() - d.daysAgo * 86_400_000).toISOString(),
+    }];
+  });
+const damagedHandlers = [
+  http.get(
+    `${API}/stock/damaged`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.adjustment.view")) return denied();
+      try {
+        if (sessionStorage.getItem("meno.mock.damaged") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const branchId = p.get("branchId");
+      const view = p.get("view") ?? "ALL";
+      const empty = (() => {
+        try {
+          return sessionStorage.getItem("meno.mock.stock") === "empty";
+        } catch {
+          return false;
+        }
+      })();
+      const rows = (empty ? [] : damagedRows()).filter((r) => (!q || `${r.itemName} ${r.itemCode} ${r.batchNo}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId) && (view !== "UNCLAIMED" || Number(r.unclaimedQty) > 0));
+      const costed = rows.filter((r) => r.value !== undefined);
+      const totals = { damagedQty: rows.reduce((n, r) => n + Number(r.damagedQty), 0).toFixed(4), unclaimedQty: rows.reduce((n, r) => n + Number(r.unclaimedQty), 0).toFixed(4), value: money(costed.reduce((n, r) => n + Number(r.value), 0)) };
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+    }),
+  ),
+];
+
 // ---- stock adjustments
 const ADJ_REASONS = [
   { code: "DAMAGE", label: "Damaged", direction: "DECREASE", sortOrder: 1 },
@@ -7725,6 +7773,7 @@ export const builtHandlers = [
   ...customerHandlers,
   ...stockHandlers,
   ...expiryHandlers,
+  ...damagedHandlers,
   ...adjustmentHandlers,
   ...rackHandlers,
   ...lowStockHandlers,

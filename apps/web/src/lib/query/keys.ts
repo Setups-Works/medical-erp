@@ -167,6 +167,7 @@ export const keys = {
     recalls: (filter: Record<string, string | undefined>, page: number) => ["inventory", "recalls", filter, page] as const,
     ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
+    damaged: (filter: Record<string, string | undefined>, page: number) => ["inventory", "damaged", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
     adjustmentList: (filter: Record<string, string | undefined>, page: number) => ["inventory", "adjustments", "list", filter, page] as const,
     adjustment: (id: string) => ["inventory", "adjustments", "detail", id] as const,
@@ -184,6 +185,15 @@ export const keys = {
   pricing: {
     schemesAll: ["pricing", "free-qty-schemes"] as const,
     schemes: (filter: Record<string, string | undefined>, page: number) => ["pricing", "free-qty-schemes", filter, page] as const,
+  },
+
+  // prescription vault (compliance /api/v1/prescriptions, CMP-03 / SEC-17)
+  prescriptions: {
+    all: ["prescriptions"] as const,
+    options: ["prescriptions", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
+    detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
+    policy: ["prescriptions", "policy"] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya

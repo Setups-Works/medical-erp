@@ -18,6 +18,7 @@ export * from "./purchaseReturn";
 export * from "./supplierClaim";
 export * from "./pricing";
 export * from "./inventory";
+export * from "./prescriptions";
 export * from "./devices";
 export * from "./notifications";
 export * from "./party";

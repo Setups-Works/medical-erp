@@ -254,6 +254,15 @@ export type EmailTestResult = S["EmailTestResult"];
 export type RetailDashboard = S["RetailDashboard"];
 export type RetailTile = S["RetailTile"];
 export type CustomerPage = S["CustomerPage"];
+// prescription compliance vault (CMP-03, SEC-17)
+export type PrescriptionSummary = S["PrescriptionSummary"];
+export type PrescriptionPage = S["PrescriptionPage"];
+export type PrescriptionDetail = S["PrescriptionDetail"];
+export type PrescriptionOptions = S["PrescriptionOptions"];
+export type PrescriptionAttachment = S["AttachmentSummary"];
+export type PrescriptionPolicy = S["VaultPolicy"];
+export type PrescriptionCaptureRequest = S["CaptureRequest"];
+export type PrescriptionLegalHoldRequest = S["LegalHoldRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
@@ -331,6 +340,7 @@ export type NewRackRequest = S["NewRackRequest"];
 export type RackUpdateRequest = S["RackUpdateRequest"];
 export type ExpiryPage = S["ExpiryPage"];
 export type ExpiryBatch = S["ExpiryBatch"];
+export type DamagedLine = S["DamagedLine"];
 export type ExpirySummary = S["ExpirySummary"];
 export type ExpiryAction = S["ExpiryAction"];
 export type AdjustmentPage = S["AdjustmentPage"];

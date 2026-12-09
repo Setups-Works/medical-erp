@@ -1,0 +1,361 @@
+package com.setupsworks.meno.modules.compliance.service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
+import com.setupsworks.meno.modules.compliance.domain.PatientVaultCipher;
+import com.setupsworks.meno.modules.compliance.domain.PrescriptionAccessPurpose;
+import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore;
+import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.Attachment;
+import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.Filter;
+import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.NewAttachment;
+import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.NewPrescription;
+import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.Row;
+import com.setupsworks.meno.modules.identity.api.BranchAccess;
+import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** List, capture and purpose-logged access to encrypted prescription data. */
+@Service
+public class PrescriptionService {
+
+    public static final String VIEW = "compliance.prescription.view";
+    public static final String MANAGE = "compliance.prescription.manage";
+    public static final String ATTACH = "compliance.prescription.attach";
+    public static final String READ = "compliance.prescription.read";
+    public static final String LEGAL_HOLD = "compliance.prescription.legalhold";
+
+    private static final int MIN_SEARCH = 2;
+    private final PrescriptionStore store;
+    private final CatalogFacade catalog;
+    private final BranchAccess branchAccess;
+    private final BranchDirectory branchDirectory;
+    private final PermissionChecker permissions;
+    private final AuditRecorder audit;
+    private final PatientVaultCipher cipher;
+    private final Clock clock;
+    private final long maxAttachmentBytes;
+
+    public PrescriptionService(PrescriptionStore store, CatalogFacade catalog, BranchAccess branchAccess,
+            BranchDirectory branchDirectory,
+            PermissionChecker permissions, AuditRecorder audit, PatientVaultCipher cipher, Clock clock,
+            @Value("${meno.compliance.vault.max-file-bytes:5242880}") long maxAttachmentBytes) {
+        this.store = store;
+        this.catalog = catalog;
+        this.branchAccess = branchAccess;
+        this.branchDirectory = branchDirectory;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.cipher = cipher;
+        this.clock = clock;
+        this.maxAttachmentBytes = maxAttachmentBytes;
+    }
+
+    public record PrescriptionSummary(UUID id, UUID branchId, UUID invoiceId, String invoiceNumber,
+            String schedule, String rxNumber, LocalDate rxDate, Integer retentionYears, String retentionSource,
+            LocalDate retentionStartDate, long attachments, Instant createdAt, long version) { }
+
+    public record PrescriptionPage(List<PrescriptionSummary> items, int page, int size, long totalItems,
+            int totalPages, boolean legalHold) { }
+
+    public record PrescriptionDetail(UUID id, UUID branchId, UUID invoiceId, String invoiceNumber,
+            String schedule, String rxNumber, LocalDate rxDate, String patientName, Integer retentionYears,
+            String retentionSource, LocalDate retentionStartDate, List<AttachmentSummary> attachments,
+            Instant createdAt, long version) { }
+
+    public record AttachmentSummary(UUID id, String originalName, String contentType, long sizeBytes,
+            String sha256, Instant createdAt) { }
+
+    public record NewPrescription(UUID branchId, UUID invoiceId, String invoiceNumber, String schedule,
+            String rxNumber, LocalDate rxDate, String patientName) { }
+
+    public record UploadedAttachment(UUID id, String originalName, String contentType, long sizeBytes,
+            String sha256, Instant createdAt) { }
+
+    public record AttachmentContent(String name, String contentType, byte[] bytes) { }
+
+    public record VaultPolicy(boolean legalHold) { }
+    public record PrescriptionOptions(List<CatalogFacade.ScheduleOption> schedules,
+            List<BranchDirectory.BranchSummary> branches, List<String> accessPurposes) { }
+
+    @Transactional
+    public PrescriptionPage list(String q, String schedule, LocalDate from, LocalDate to, int page, int size,
+            String purpose) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        String reason = accessPurpose(purpose);
+        String search = normalize(q);
+        if (search != null && search.length() < MIN_SEARCH) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_SEARCH_TOO_SHORT",
+                    "Type at least " + MIN_SEARCH + " characters to search.");
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_DATE_RANGE_INVALID",
+                    "The start date must be on or before the end date.");
+        }
+        String scheduleCode = schedule == null || schedule.isBlank() ? null : normalizeCode(schedule);
+        UUID actor = TenantContext.userId().orElseThrow();
+        List<UUID> usableBranches = usableBranchIds(tenantId, actor);
+        if (usableBranches.isEmpty()) {
+            return new PrescriptionPage(List.of(), page, size, 0, 0, store.legalHold(tenantId));
+        }
+        Filter filter = new Filter(tenantId, usableBranches, search, scheduleCode, from, to);
+        long total = store.count(filter);
+        long offset = (long) page * size;
+        List<PrescriptionSummary> items = offset >= total ? List.of()
+                : store.page(filter, (int) offset, size).stream().map(PrescriptionService::summary).toList();
+        for (PrescriptionSummary item : items) {
+            store.logAccess(tenantId, item.id(), actor, reason, clock.instant());
+            audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, item.id(),
+                    "Listed prescription metadata for a recorded purpose").after(Map.of("purpose", reason)));
+        }
+        return new PrescriptionPage(items, page, size, total, (int) ((total + size - 1) / size), store.legalHold(tenantId));
+    }
+
+    @Transactional(readOnly = true)
+    public PrescriptionOptions options() {
+        permissions.require(VIEW);
+        TenantContext.requireTenantId();
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElse(null);
+        List<BranchDirectory.BranchSummary> branches = branchDirectory.branches(tenantId);
+        Set<UUID> usable = Set.copyOf(usableBranchIds(tenantId, actor));
+        List<BranchDirectory.BranchSummary> usableBranches = branches.stream()
+                .filter(b -> usable.contains(b.id())).toList();
+        return new PrescriptionOptions(catalog.drugSchedules(), usableBranches,
+                java.util.Arrays.stream(PrescriptionAccessPurpose.values()).map(Enum::name).toList());
+    }
+
+    @Transactional
+    public PrescriptionSummary create(NewPrescription command) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElse(null);
+        if (!usableBranchIds(tenantId, actor).contains(command.branchId())) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_BRANCH_UNAVAILABLE",
+                    "Choose a branch you work at.");
+        }
+        String schedule = normalizeCode(command.schedule());
+        CatalogFacade.ScheduleRetention retention = catalog.scheduleRetention(schedule).orElseThrow(() ->
+                new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_SCHEDULE_NOT_FOUND",
+                        "Choose a drug schedule from the configured list."));
+        String name = patientName(command.patientName());
+        String rxNumber = optionalText(command.rxNumber(), 80, "The prescription number must be 80 characters or fewer.");
+        String invoiceNumber = optionalText(command.invoiceNumber(), 40, "The invoice number must be 40 characters or fewer.");
+        if ((command.invoiceId() == null) != (invoiceNumber == null)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                    "Enter both invoice ID and invoice number, or leave both blank.");
+        }
+        UUID id = Uuids.v7();
+        PatientVaultCipher.Sealed sealed = cipher.seal(tenantId, id, name.getBytes(StandardCharsets.UTF_8));
+        Instant now = clock.instant();
+        // TODO(SEC-17, R-09): set the retention start date and schedule deletion only after the trigger and exceptions are signed off.
+        store.insert(new PrescriptionStore.NewPrescription(id, tenantId, command.branchId(), command.invoiceId(), invoiceNumber,
+                schedule, rxNumber, command.rxDate(), sealed.ciphertext(), sealed.nonce(), (short) name.length(),
+                sealed.wrappedKey(), sealed.keyId(), retention.retentionYears(), retention.source(), null, actor, now));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PRESCRIPTION, id,
+                "Captured a prescription record").after(Map.of("schedule", schedule,
+                        "retentionYears", retention.retentionYears() == null ? "not configured" : retention.retentionYears())));
+        return summary(store.find(tenantId, id).orElseThrow());
+    }
+
+    @Transactional
+    public PrescriptionDetail get(UUID id, String purpose) {
+        permissions.require(READ);
+        UUID tenantId = TenantContext.requireTenantId();
+        String reason = accessPurpose(purpose);
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        store.logAccess(tenantId, id, actor, reason, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, id,
+                "Read prescription details for a recorded purpose").after(Map.of("purpose", reason)));
+        String patientName = new String(cipher.open(tenantId, row.id(), row.patientCiphertext(), row.patientNonce(),
+                row.wrappedDataKey(), row.wrappingKeyId()), StandardCharsets.UTF_8);
+        return detail(row, patientName, attachments(row));
+    }
+
+    @Transactional
+    public UploadedAttachment addAttachment(UUID id, byte[] bytes) {
+        permissions.require(ATTACH);
+        UUID tenantId = TenantContext.requireTenantId();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, TenantContext.userId().orElseThrow(), row.branchId());
+        if (bytes.length == 0 || bytes.length > maxAttachmentBytes) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_ATTACHMENT_SIZE_INVALID",
+                    "Choose a non-empty file within the configured upload limit.");
+        }
+        String contentType = sniff(bytes);
+        if (contentType == null) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_ATTACHMENT_TYPE_INVALID",
+                    "Upload a PDF, JPEG or PNG image.");
+        }
+        String name = safeAttachmentName(contentType);
+        UUID attachmentId = Uuids.v7();
+        PatientVaultCipher.Sealed sealed = cipher.seal(tenantId, attachmentId, bytes);
+        Instant now = clock.instant();
+        String hash = sha256(bytes);
+        store.addAttachment(new NewAttachment(attachmentId, tenantId, id, name, contentType, bytes.length, hash,
+                sealed.ciphertext(), sealed.nonce(), sealed.wrappedKey(), sealed.keyId(),
+                TenantContext.userId().orElse(null), now));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PRESCRIPTION_ATTACHMENT, attachmentId,
+                "Added an encrypted prescription attachment").after(Map.of("prescriptionId", id,
+                        "contentType", contentType, "sizeBytes", bytes.length)));
+        return new UploadedAttachment(attachmentId, name, contentType, bytes.length, hash, now);
+    }
+
+    @Transactional
+    public AttachmentContent downloadAttachment(UUID prescriptionId, UUID attachmentId, String purpose) {
+        permissions.require(READ);
+        UUID tenantId = TenantContext.requireTenantId();
+        String reason = accessPurpose(purpose);
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, prescriptionId).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        Attachment a = store.attachment(tenantId, prescriptionId, attachmentId).orElseThrow(PrescriptionService::notFound);
+        store.logAccess(tenantId, prescriptionId, actor, reason, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, prescriptionId,
+                "Downloaded a prescription attachment for a recorded purpose").after(Map.of("purpose", reason,
+                        "attachmentId", attachmentId)));
+        byte[] content = cipher.open(tenantId, a.id(), a.ciphertext(), a.nonce(), a.wrappedDataKey(), a.wrappingKeyId());
+        if (!sha256(content).equals(a.sha256())) {
+            throw new MenoException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_ATTACHMENT_INTEGRITY_FAILED",
+                    "This attachment is temporarily unavailable. Contact your administrator.");
+        }
+        return new AttachmentContent(a.originalName(), a.contentType(), content);
+    }
+
+    @Transactional(readOnly = true)
+    public VaultPolicy policy() {
+        permissions.require(VIEW);
+        return new VaultPolicy(store.legalHold(TenantContext.requireTenantId()));
+    }
+
+    @Transactional
+    public VaultPolicy setLegalHold(boolean hold) {
+        permissions.require(LEGAL_HOLD);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElse(null);
+        boolean before = store.legalHold(tenantId);
+        if (before != hold) {
+            store.setLegalHold(tenantId, hold, actor, clock.instant());
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRESCRIPTION_VAULT_POLICY, tenantId,
+                    "Changed the tenant prescription legal hold").before(Map.of("legalHold", before))
+                    .after(Map.of("legalHold", hold)));
+        }
+        return new VaultPolicy(hold);
+    }
+
+    private List<AttachmentSummary> attachments(Row row) {
+        return store.attachments(row.tenantId(), row.id()).stream().map(a -> new AttachmentSummary(a.id(),
+                a.originalName(), a.contentType(), a.sizeBytes(), a.sha256(), a.createdAt())).toList();
+    }
+
+    private List<UUID> usableBranchIds(UUID tenantId, UUID actor) {
+        List<UUID> tenantBranchIds = branchDirectory.branches(tenantId).stream()
+                .map(BranchDirectory.BranchSummary::id).toList();
+        return branchAccess.usable(tenantId, actor, tenantBranchIds).stream()
+                .filter(tenantBranchIds::contains).toList();
+    }
+
+    private void requireBranchAccess(UUID tenantId, UUID actor, UUID branchId) {
+        if (!branchAccess.usable(tenantId, actor, List.of(branchId)).contains(branchId)) {
+            throw notFound();
+        }
+    }
+
+    private static PrescriptionSummary summary(Row r) {
+        return new PrescriptionSummary(r.id(), r.branchId(), r.invoiceId(), r.invoiceNumber(), r.schedule(),
+                r.rxNumber(), r.rxDate(), r.retentionYears(), r.retentionSource(), r.retentionStartDate(),
+                r.attachmentCount(), r.createdAt(), r.version());
+    }
+
+    private static PrescriptionDetail detail(Row r, String name, List<AttachmentSummary> attachments) {
+        return new PrescriptionDetail(r.id(), r.branchId(), r.invoiceId(), r.invoiceNumber(), r.schedule(),
+                r.rxNumber(), r.rxDate(), name, r.retentionYears(), r.retentionSource(), r.retentionStartDate(),
+                attachments, r.createdAt(), r.version());
+    }
+
+    private static String normalize(String value) {
+        if (value == null) return null;
+        String text = value.trim().replaceAll("\\s+", " ");
+        return text.isEmpty() ? null : text;
+    }
+
+    private static String normalizeCode(String value) {
+        return value == null ? "" : value.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private static String patientName(String value) {
+        String text = normalize(value);
+        if (text == null) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", "Enter the patient name.");
+        if (text.length() > 120) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                "The patient name must be 120 characters or fewer.");
+        return text;
+    }
+
+    private static String optionalText(String value, int max, String message) {
+        if (value == null || value.isBlank()) return null;
+        String text = normalize(value);
+        if (text.length() > max) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", message);
+        return text;
+    }
+
+    private static String safeAttachmentName(String contentType) {
+        return switch (contentType) {
+            case "application/pdf" -> "prescription.pdf";
+            case "image/jpeg" -> "prescription.jpg";
+            case "image/png" -> "prescription.png";
+            default -> "prescription-file";
+        };
+    }
+
+    private static String accessPurpose(String value) {
+        try {
+            return PrescriptionAccessPurpose.valueOf(value == null ? "" : value.trim().toUpperCase(java.util.Locale.ROOT)).name();
+        } catch (IllegalArgumentException e) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_ACCESS_PURPOSE_INVALID",
+                    "Choose a purpose for viewing restricted prescription data.");
+        }
+    }
+
+    private static String sniff(byte[] b) {
+        if (b.length >= 5 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F' && b[4] == '-') return "application/pdf";
+        if (b.length >= 3 && (b[0] & 255) == 0xff && (b[1] & 255) == 0xd8 && (b[2] & 255) == 0xff) return "image/jpeg";
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+        if (b.length >= png.length && MessageDigest.isEqual(png, java.util.Arrays.copyOf(b, png.length))) return "image/png";
+        return null;
+    }
+
+    private static String sha256(byte[] bytes) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
+        catch (NoSuchAlgorithmException e) { throw new IllegalStateException("SHA-256 is part of every Java runtime", e); }
+    }
+
+    private static MenoException notFound() {
+        return new MenoException(HttpStatus.NOT_FOUND, "COMPLIANCE_PRESCRIPTION_NOT_FOUND",
+                "This prescription record wasn't found.");
+    }
+}
