@@ -60,3 +60,30 @@ export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, 
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- discount report (reporting, RPT-15)
+
+export const DISCOUNT_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type DiscountFilter = { q?: string; from?: string; to?: string };
+
+/** One page of discount given, medicine by medicine (posted invoices only). The previous page stays while the next loads. */
+export function useDiscountItems(filter: DiscountFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.discountItems(filter, page),
+    queryFn: () => api.get("/api/v1/reports/discounts/items", { query: { ...filter, page, size: DISCOUNT_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of discount given, user by user (the user who made the bill). */
+export function useDiscountUsers(filter: DiscountFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.discountUsers(filter, page),
+    queryFn: () => api.get("/api/v1/reports/discounts/users", { query: { ...filter, page, size: DISCOUNT_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}

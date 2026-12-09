@@ -12,6 +12,8 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "How much discount was given, by medicine and by user."
+  name: Discount report
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
 - description: Headline counter numbers for the retail dashboard.
@@ -71,11 +73,6 @@ tags:
   name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
-- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
-    \ the history exists so far: creating a return against an invoice, posting it\
-    \ (stock back only if saleable, credit note, GST) and exchange are not built.\
-    \ Money and quantities are decimal text with 4 decimals."
-  name: Sales returns
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -83,10 +80,19 @@ tags:
   name: Invoice validation
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
+    \ MRP check."
+  name: Ceiling prices
 - description: "Recent activity of the people in the business, one line each."
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
+    \ the history and draft returns against a posted invoice exist. A draft is a record\
+    \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
+    \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
+    \ are decimal text with 4 decimals."
+  name: Sales returns
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
@@ -99,9 +105,6 @@ tags:
   name: Return inspection
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
-- description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
-    \ MRP check."
-  name: Ceiling prices
 - description: The signed-in person's in-app notifications.
   name: Notifications
 - description: Which features MENO has switched on for this business.
@@ -9850,6 +9853,147 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/reports/discounts/items:
+    get:
+      description: "Posted invoices only, lines with a discount only; biggest discount\
+        \ first. gross is the value before discount (qty x rate), discountPct is discount\
+        \ over gross. from / to are inclusive dates on the invoice date; q (2+ letters)\
+        \ matches the medicine name or code."
+      operationId: items_2
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountItemPage"
+          description: One page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountItemPage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Discount given, medicine by medicine (page envelope)"
+      tags:
+      - Discount report
+  /api/v1/reports/discounts/users:
+    get:
+      description: "Posted invoices with a bill discount, grouped by the user who\
+        \ created the bill; biggest discount first. userName is empty for bills with\
+        \ no recorded user. q (2+ letters) matches the user's name."
+      operationId: users
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountUserPage"
+          description: One page of users
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountUserPage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscountUserPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Discount given, user by user (page envelope)"
+      tags:
+      - Discount report
   /api/v1/reports/purchase:
     get:
       description: "Newest invoice date first. from / to are inclusive dates on the\
@@ -17709,6 +17853,47 @@ components:
         totalPages:
           type: integer
           format: int32
+    DiscountItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscountItemRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DiscountItemRow:
+      type: object
+      properties:
+        discount:
+          type: string
+        discountPct:
+          type: string
+        gross:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineCount:
+          type: integer
+          format: int64
     DiscountLimitRequest:
       type: object
       properties:
@@ -17716,6 +17901,42 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    DiscountUserPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiscountUserRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DiscountUserRow:
+      type: object
+      properties:
+        discount:
+          type: string
+        discountPct:
+          type: string
+        gross:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
     Doctor:
       type: object
       properties:
