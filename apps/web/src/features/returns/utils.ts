@@ -52,6 +52,15 @@ export const RETURN_MODES: Record<string, ReturnMode> = {
     expiredOnly: true,
     emptyPickerText: "No expired stock to return.",
   },
+  damage: {
+    type: "damage",
+    reasonCode: "BREAKAGE",
+    title: "Damage return",
+    description: "Broken or damaged batches go back to the supplier. This saves a draft: stock does not change yet, and posting is not built.",
+    reasonName: "Breakage",
+    expiredOnly: false,
+    emptyPickerText: "No stock to return.",
+  },
 };
 
 /** The variant for a `type` query value; a missing or unknown value is the normal form (null). */
