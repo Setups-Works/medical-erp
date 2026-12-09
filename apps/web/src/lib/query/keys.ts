@@ -228,6 +228,8 @@ export const keys = {
     supplierPurchaseItems: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "items", filter, page] as const,
     // purchase history, all suppliers (RPT-03)
     purchaseInvoices: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "invoices", filter, page] as const,
+    discountItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "discounts", "items", filter, page] as const,
+    discountUsers: (filter: Record<string, string | undefined>, page: number) => ["reports", "discounts", "users", filter, page] as const,
     batchSales: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "batches", filter, page] as const,
     batchRecipients: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "batches", "recipients", filter, page] as const,
     purchaseItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "items", filter, page] as const,

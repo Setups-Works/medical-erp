@@ -3550,6 +3550,44 @@ const batchSalesHandlers = [
     }),
   ),
 ];
+// ---- discount report (RPT-15). Empty unless sessionStorage "meno.mock.discounts" is "sample" (or "error").
+type MockDiscountRow = { key: string; name: string; code?: string; lineCount: number; invoiceCount: number; gross: string; discount: string; discountPct: string };
+const MOCK_DISCOUNT_ITEMS: MockDiscountRow[] = [
+  { key: "00000000-0000-4000-8000-0000000054a1", code: "PARA500", name: "Paracetamol 500", lineCount: 3, invoiceCount: 3, gross: "280.0000", discount: "58.0000", discountPct: "20.71" },
+  { key: "00000000-0000-4000-8000-0000000054a2", code: "AMOX250", name: "Amoxicillin 250", lineCount: 2, invoiceCount: 2, gross: "150.0000", discount: "10.0000", discountPct: "6.67" },
+];
+const MOCK_DISCOUNT_USERS: MockDiscountRow[] = [
+  { key: "00000000-0000-4000-8000-0000000055a1", name: "Asha Kumar", lineCount: 0, invoiceCount: 2, gross: "300.0000", discount: "60.0000", discountPct: "20.00" },
+  { key: "00000000-0000-4000-8000-0000000055a2", name: "Ravi Das", lineCount: 0, invoiceCount: 1, gross: "50.0000", discount: "5.0000", discountPct: "10.00" },
+];
+const discountMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.discounts");
+  } catch {
+    return null; // no sessionStorage: behave normally
+  }
+};
+const discountHandler = (path: string, rows: MockDiscountRow[], shape: (r: MockDiscountRow) => object) =>
+  http.get(
+    `${API}/reports/discounts/${path}`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.discount.view")) return denied();
+      const mode = discountMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("REPORTING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const found = (mode === "sample" ? rows : []).filter((r) => !q || [r.name, r.code ?? ""].some((t) => t.toLowerCase().includes(q)));
+      return HttpResponse.json(pageOf(found.map(shape), p));
+    }),
+  );
+const discountHandlers = [
+  discountHandler("items", MOCK_DISCOUNT_ITEMS, (r) => ({ itemId: r.key, itemCode: r.code, itemName: r.name, lineCount: r.lineCount, invoiceCount: r.invoiceCount, gross: r.gross, discount: r.discount, discountPct: r.discountPct })),
+  discountHandler("users", MOCK_DISCOUNT_USERS, (r) => ({ userId: r.key, userName: r.name, invoiceCount: r.invoiceCount, gross: r.gross, discount: r.discount, discountPct: r.discountPct })),
+];
 // ---- item-wise sales report (RPT-02). Empty unless sessionStorage "meno.mock.salesitems" is "sample" (or "error" for the error state).
 type MockSalesItem = { itemId: string; itemCode: string; itemName: string; qty: string; freeQty: string; invoiceCount: number; taxable: string; total: string };
 const MOCK_SALES_ITEMS: MockSalesItem[] = [
@@ -7963,6 +8001,7 @@ export const builtHandlers = [
   ...notificationHandlers,
   ...salesReportHandlers,
   ...batchSalesHandlers,
+  ...discountHandlers,
   ...reportCentreHandlers,
   ...emailSettingHandlers,
   ...retailDashboardHandlers,
