@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@meno/api-client";
-import { estimatedLineRefund, estimatedRefundTotal, restockChoiceLabel, actionLabel, customerLabel, isDateRangeError, linesText, plainNumber, restockLabel, salesReturnErrorMessage } from "@/features/returns/salesReturnUtils";
+import { actionLabel, customerLabel, estimatedLineRefund, estimatedRefundTotal, isDateRangeError, linesText, plainNumber, restockChoiceLabel, restockLabel, restockMark, salesReturnErrorMessage, salesReturnHref } from "@/features/returns/salesReturnUtils";
 import { returnStatus } from "@/features/returns/utils";
 
 describe("returnStatus on a sales return", () => {
@@ -66,6 +66,23 @@ describe("errors", () => {
     expect(isDateRangeError(err(400, "RETURNS_SALES_DATE_RANGE_INVALID", "x"))).toBe(true);
     expect(isDateRangeError(err(500, "HTTP_500", "x"))).toBe(false);
     expect(isDateRangeError(null)).toBe(false);
+  });
+});
+
+describe("restockMark", () => {
+  it("says in words whether a line goes back to stock", () => {
+    expect(restockMark("SALEABLE")).toBe("Goes back to stock");
+    expect(restockMark("NOT_SALEABLE")).toBe("Not saleable, stays out");
+    expect(restockMark("PENDING")).toBe("Decide at posting");
+    expect(restockMark("QUARANTINE")).toBe("Quarantine");
+    expect(restockMark(undefined)).toBe("Unknown");
+  });
+});
+
+describe("salesReturnHref", () => {
+  it("points at the static details route with the id encoded", () => {
+    expect(salesReturnHref("abc")).toBe("/sales/returns/detail/?id=abc");
+    expect(salesReturnHref("a b")).toBe("/sales/returns/detail/?id=a%20b");
   });
 });
 

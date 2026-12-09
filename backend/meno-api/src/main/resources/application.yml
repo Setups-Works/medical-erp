@@ -73,6 +73,13 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+  compliance:
+    # Banned / recalled drug list (CAT-12): letters before a search runs and the list page sizes. Builder's choices,
+    # Prakalya to confirm (modules/compliance/AGENTS.md).
+    banned:
+      min-search-length: ${MENO_COMPLIANCE_BANNED_MIN_SEARCH_LENGTH:2}
+      default-page-size: ${MENO_COMPLIANCE_BANNED_DEFAULT_PAGE_SIZE:25}
+      max-page-size: ${MENO_COMPLIANCE_BANNED_MAX_PAGE_SIZE:100}
   sync:
     # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
     # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.

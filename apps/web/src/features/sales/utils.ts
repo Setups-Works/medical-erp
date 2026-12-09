@@ -50,6 +50,16 @@ export const WALK_IN_CUSTOMER = "Walk-in customer";
 export const SALES_INVOICE_EMPTY = "No sales invoices yet. Invoices appear here once counter billing is in.";
 export const SALES_INVOICE_EMPTY_FILTERED = "No sales invoices match.";
 export const NOT_BUILT_YET = "Not built yet";
+export const SALES_INVOICES_HREF = "/sales/invoices/";
+
+/** PAGES.md route /sales/invoices/[id]; served as /sales/invoices/detail?id= because the static export can't pre-render ids (ADR-0003). */
+export const salesInvoiceHref = (id: string): string => `/sales/invoices/detail/?id=${encodeURIComponent(id)}`;
+
+/** True when an API money text is not zero ("0.0000" and blanks are zero), by digits only so no number maths touches money. */
+export const hasAmount = (value: string | null | undefined): boolean => /[1-9]/.test(value ?? "");
+
+/** An unknown, draft or other tenant's invoice (404) or a link that is not an id (400): both read "This invoice wasn't found". */
+export const isInvoiceNotFound = (error: unknown): boolean => isApiError(error) && (error.status === 404 || error.status === 400);
 
 /** Invoice status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
 export function salesInvoiceStatus(status: string | undefined): { label: string; tint: Tint } {
@@ -87,6 +97,10 @@ export function actionLabel(key: string | undefined): string {
       return "Reprint";
     case "SHARE":
       return "Share";
+    case "SHARE_WHATSAPP":
+      return "Share on WhatsApp";
+    case "SHARE_SMS":
+      return "Share by SMS";
     case "CANCEL":
       return "Cancel invoice";
     default: {

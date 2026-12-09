@@ -42,6 +42,14 @@ test.describe("sales invoices", () => {
     await expect(first).toContainText("₹");
   });
 
+  test("the invoice number links to the invoice's own page", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto("/sales/invoices/");
+    const link = page.getByTestId("si-open").first();
+    await expect(link).toHaveAttribute("href", /\/sales\/invoices\/detail\/\?id=00000000-0000-4000-8000-000000010001$/);
+  });
+
   test("server paging shows the second page of five", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");

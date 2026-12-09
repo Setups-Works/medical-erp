@@ -23,6 +23,13 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
   },
 
+  // return inspection (returns /api/v1/return-inspections, RET-08) — Ashok
+  returnInspection: {
+    all: ["return-inspection"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["return-inspection", "list", filter, page] as const,
+    options: ["return-inspection", "options"] as const,
+  },
+
   // devices (sync /api/v1/sync/devices, AUT-11) — Nitheesh
   devices: {
     options: ["devices", "options"] as const,
@@ -102,6 +109,13 @@ export const keys = {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+    // NPPA ceiling prices and the MRP check (CMP-12)
+    ceilingOptions: ["compliance", "ceiling", "options"] as const,
+    ceilings: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "ceiling", "list", filter, page] as const,
+    mrpCheck: (status: string, page: number) => ["compliance", "ceiling", "mrp-check", status, page] as const,
+    // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
+    bannedOptions: ["compliance", "banned-drugs", "options"] as const,
+    banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -143,6 +157,9 @@ export const keys = {
     movements: (itemId: string, page: number) => ["inventory", "stock", "movements", itemId, page] as const,
     batchStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "batch-stock", filter, page] as const,
     branches: ["inventory", "stock", "branches"] as const,
+    batch: (id: string) => ["inventory", "batch", id] as const,
+    batchLedger: (id: string, page: number) => ["inventory", "batch", id, "movements", page] as const,
+    recalls: (filter: Record<string, string | undefined>, page: number) => ["inventory", "recalls", filter, page] as const,
     ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
@@ -182,6 +199,12 @@ export const keys = {
     invoice: (id: string) => ["gst-validation", "invoice", id] as const,
     masters: ["gst-validation", "masters"] as const,
   },
+  // HSN summary (taxation /api/v1/gst/hsn-summary, GST-02)
+  hsnSummary: {
+    all: ["hsn-summary"] as const,
+    options: ["hsn-summary", "options"] as const,
+    report: (filter: Record<string, string | undefined>) => ["hsn-summary", "report", filter] as const,
+  },
 
   reports: {
     all: ["reports"] as const,
@@ -198,6 +221,7 @@ export const keys = {
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
+    invoice: (id: string) => ["sales", "invoice", id] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
@@ -205,6 +229,10 @@ export const keys = {
     // new sales return: posted invoices that can still be returned against (RET-01)
     returnableInvoices: (q: string, branchId: string) => ["sales", "returns", "returnable", q, branchId] as const,
     returnableInvoice: (id: string) => ["sales", "returns", "returnable", "invoice", id] as const,
+    // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)
+    creditNotes: (filter: Record<string, string | undefined>, page: number) => ["sales", "credit-notes", filter, page] as const,
+    creditNoteDetail: (id: string) => ["sales", "credit-notes", "detail", id] as const,
+    creditNoteOptions: ["sales", "credit-notes", "options"] as const,
     // document masters (sales /api/v1/document-masters/{kind}, DOC-04) — Nitheesh
     masters: ["sales", "document-masters"] as const,
     masterList: (kind: string, filter: Record<string, string | boolean | undefined>, page: number) => ["sales", "document-masters", kind, filter, page] as const,
@@ -278,6 +306,12 @@ export const keys = {
     options: ["goods-receipts", "options"] as const,
     // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
     pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
+  },
+  // suspended / held bills (sales /api/v1/sales/held-bills, POS-09)
+  heldBills: {
+    all: ["held-bills"] as const,
+    list: (filter: Record<string, string | boolean | undefined>, page: number) => ["held-bills", "list", filter, page] as const,
+    one: (id: string) => ["held-bills", "one", id] as const,
   },
   // supplier claims (returns /api/v1/supplier-claims, RET-04)
   supplierClaims: {

@@ -177,3 +177,22 @@ export const movementFilter = (today: string) =>
       }
     });
 export type MovementFilterValues = z.input<ReturnType<typeof movementFilter>>;
+
+// ---------------------------------------------------------------- block / recall / release a batch (INV-20)
+
+/** Mirrors BatchStatusRules and ck_batch_block_reason. */
+export const BATCH_REASON_MIN = 3;
+export const BATCH_REASON_MAX = 200;
+
+export const batchStatusSchema = z.object({
+  status: z.enum(["ACTIVE", "BLOCKED", "RECALLED"]),
+  reason: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .min(BATCH_REASON_MIN, `Give a reason of at least ${BATCH_REASON_MIN} characters.`)
+        .max(BATCH_REASON_MAX, `Keep the reason within ${BATCH_REASON_MAX} characters.`),
+    ),
+});
