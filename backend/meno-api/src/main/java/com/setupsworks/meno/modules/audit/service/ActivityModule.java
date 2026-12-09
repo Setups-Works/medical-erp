@@ -28,6 +28,7 @@ public enum ActivityModule {
             AuditEntity.SUPPLIER_PRICE)),
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE)),
+    COMPLIANCE("Compliance", EnumSet.of(AuditEntity.DOCTOR, AuditEntity.BANNED_DRUG)),
     SALES("Sales", EnumSet.of(AuditEntity.HELD_BILL, AuditEntity.RETURN_INSPECTION)),
     PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER, AuditEntity.SUPPLIER_CLAIM,
             AuditEntity.PURCHASE_RETURN,

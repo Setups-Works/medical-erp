@@ -561,7 +561,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_10"];
+        get: operations["options_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -921,7 +921,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_10"];
+        get: operations["get_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -964,6 +964,110 @@ export interface paths {
          * @description Same rules as approve. Nothing is changed. The reason (up to 200 characters) is optional.
          */
         post: operations["reject_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/banned-drugs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Banned and recalled drugs (page envelope)
+         * @description Newest notice first. Filters (all optional): q (2+ characters over title, reference number, batch number and medicine name), kind (BANNED or RECALLED), status (ACTIVE, LIFTED or ALL; default ACTIVE), itemId, from / to (notice date, yyyy-MM-dd, inclusive). size defaults to meno.compliance.banned.default-page-size and may be at most max-page-size. summary counts the whole list: activeBanned, activeRecalled, lifted. Needs compliance.banned.view.
+         */
+        get: operations["listEntries"];
+        put?: never;
+        /**
+         * Record a banned or recalled drug
+         * @description kind, title, referenceNo (gazette or notice number) and notifiedOn (not in the future) are required. itemId links a medicine of the business; batchNo only for a recall (null = every batch). The same active notice (kind, title, batch, reference) can't be entered twice. Entries can't be edited or deleted: lift a wrong one with a note and enter it again. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same entry (200, Idempotent-Replayed: true).
+         */
+        post: operations["recordEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/banned-drugs/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is this medicine (and batch) on the list?
+         * @description The ACTIVE entries covering the medicine: linked to it and either naming no batch or naming this batch (case ignored; without batchNo only whole-medicine entries match). blocked = any match. mode is always ADVISORY: nothing refuses a sale or purchase on this yet; billing will call it. Needs compliance.banned.view.
+         */
+        get: operations["checkMedicine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/banned-drugs/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices and limits for the banned drug screen
+         * @description The kinds and statuses, the text limits, and mode: ADVISORY while billing and purchase do not check the list.
+         */
+        get: operations["getBannedDrugOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/banned-drugs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One entry
+         * @description ETag = version. Another business's id is 404.
+         */
+        get: operations["getEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/banned-drugs/{id}/lift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift an entry
+         * @description ACTIVE to LIFTED, once. If-Match = the version. liftedOn is not in the future and not before the notice date; note is 3 to 200 characters. The entry stays on record as Lifted.
+         */
+        post: operations["liftEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1447,7 +1551,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_9"];
+        get: operations["options_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1467,7 +1571,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_9"];
+        get: operations["get_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1490,6 +1594,46 @@ export interface paths {
          * @description DRAFT to CANCELLED with a reason (1 to 200 characters). If-Match = the version. The note stays on record and can't be changed again. Needs purchase.grn.manage.
          */
         post: operations["cancel_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/hsn-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HSN summary of posted sales invoices
+         * @description Lines of POSTED sales invoices dated from..to (a draft or cancelled invoice is left out), grouped by HSN, unit and GST rate as GSTR-1 table 12 does. Quantity is paid plus free quantity. HSN is the medicine's current HSN as stored; lines without one form a row with missing = true. Credit notes and returns are not netted; purchases are not included. Money and quantities are decimal strings at 4 dp. This is a summary for review, not a return.
+         */
+        get: operations["get_9"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/hsn-summary/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Companies and branches for the HSN summary filters
+         * @description Also the longest period in days one report covers (configuration).
+         */
+        get: operations["options_9"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4193,7 +4337,7 @@ export interface paths {
         };
         /**
          * Batches to pick from when writing a stock adjustment (page envelope)
-         * @description Every batch of the tenant, with or without stock, by medicine name then expiry. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.
+         * @description Every batch of the tenant, with or without stock, by medicine name then expiry. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. expiredOnly=true keeps only batches whose expiry date is before today (server date) and that still have stock; q is then optional. Needs inventory.stock.view OR inventory.adjustment.create. qty is decimal text with 4 decimals.
          */
         get: operations["pickBatches"];
         put?: never;
@@ -5375,6 +5519,108 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BannedDrug: {
+            batchNo?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            kind?: string;
+            liftedNote?: string;
+            /** Format: date */
+            liftedOn?: string;
+            /** Format: date */
+            notifiedOn?: string;
+            reason?: string;
+            referenceNo?: string;
+            sourceNote?: string;
+            status?: string;
+            title?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        BannedDrugCheck: {
+            batchNo?: string;
+            blocked?: boolean;
+            /** Format: uuid */
+            itemId?: string;
+            matches?: components["schemas"]["BannedDrug"][];
+            mode?: string;
+        };
+        BannedDrugChoice: {
+            code?: string;
+            label?: string;
+        };
+        BannedDrugLiftRequest: {
+            /** Format: date */
+            liftedOn: string;
+            note: string;
+        };
+        BannedDrugLimits: {
+            /** Format: int32 */
+            batchNoMax?: number;
+            /** Format: int32 */
+            defaultPageSize?: number;
+            /** Format: int32 */
+            liftNoteMax?: number;
+            /** Format: int32 */
+            liftNoteMin?: number;
+            /** Format: int32 */
+            maxPageSize?: number;
+            /** Format: int32 */
+            minSearchLength?: number;
+            /** Format: int32 */
+            reasonMax?: number;
+            /** Format: int32 */
+            referenceNoMax?: number;
+            /** Format: int32 */
+            sourceNoteMax?: number;
+            /** Format: int32 */
+            titleMax?: number;
+        };
+        BannedDrugOptions: {
+            kinds?: components["schemas"]["BannedDrugChoice"][];
+            limits?: components["schemas"]["BannedDrugLimits"];
+            mode?: string;
+            statuses?: components["schemas"]["BannedDrugChoice"][];
+        };
+        BannedDrugPage: {
+            items?: components["schemas"]["BannedDrug"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["BannedDrugSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BannedDrugRequest: {
+            batchNo?: string;
+            /** Format: uuid */
+            itemId?: string;
+            kind: string;
+            /** Format: date */
+            notifiedOn: string;
+            reason?: string;
+            referenceNo: string;
+            sourceNote?: string;
+            title: string;
+        };
+        BannedDrugSummary: {
+            /** Format: int64 */
+            activeBanned?: number;
+            /** Format: int64 */
+            activeRecalled?: number;
+            /** Format: int64 */
+            lifted?: number;
         };
         BarcodePage: {
             items?: components["schemas"]["BarcodeView"][];
@@ -6880,6 +7126,22 @@ export interface components {
             /** Format: int64 */
             openCount?: number;
         };
+        HsnBranchOption: {
+            code?: string;
+            /** Format: uuid */
+            companyId?: string;
+            headOffice?: boolean;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        HsnCompanyOption: {
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            primary?: boolean;
+        };
         HsnRate: {
             cess?: string;
             hsn?: string;
@@ -6911,6 +7173,58 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        HsnSummary: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            companyId?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["HsnSummaryRow"][];
+            /** Format: date */
+            to?: string;
+            totals?: components["schemas"]["HsnSummaryTotals"];
+        };
+        HsnSummaryOptions: {
+            branches?: components["schemas"]["HsnBranchOption"][];
+            companies?: components["schemas"]["HsnCompanyOption"][];
+            /** Format: int32 */
+            maxDays?: number;
+        };
+        HsnSummaryRow: {
+            cess?: string;
+            cgst?: string;
+            description?: string;
+            hsn?: string;
+            igst?: string;
+            /** Format: int32 */
+            itemCount?: number;
+            /** Format: int64 */
+            lineCount?: number;
+            missing?: boolean;
+            rate?: string;
+            sgst?: string;
+            taxable?: string;
+            totalQty?: string;
+            totalValue?: string;
+            unitCode?: string;
+            unitLabel?: string;
+        };
+        HsnSummaryTotals: {
+            cess?: string;
+            cgst?: string;
+            igst?: string;
+            /** Format: int64 */
+            invoiceCount?: number;
+            /** Format: int64 */
+            lineCount?: number;
+            /** Format: int64 */
+            missingHsnLines?: number;
+            sgst?: string;
+            taxable?: string;
+            totalTax?: string;
+            totalValue?: string;
         };
         HsnTax: {
             cess?: string;
@@ -10381,7 +10695,7 @@ export interface operations {
         parameters: {
             query?: {
                 userId?: string;
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 from?: string;
                 to?: string;
                 page?: number;
@@ -11268,8 +11582,8 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "DOCTOR" | "HELD_BILL" | "RETURN_INSPECTION";
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "RETURN_INSPECTION";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -11648,7 +11962,7 @@ export interface operations {
             };
         };
     };
-    options_10: {
+    options_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -12561,7 +12875,7 @@ export interface operations {
             };
         };
     };
-    get_10: {
+    get_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -12757,6 +13071,326 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkJobView"];
+                };
+            };
+        };
+    };
+    listEntries: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: string;
+                status?: string;
+                itemId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries and the counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugPage"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_SEARCH_TOO_SHORT, COMPLIANCE_BANNED_KIND_INVALID, COMPLIANCE_BANNED_STATUS_INVALID, COMPLIANCE_BANNED_DATE_RANGE_INVALID, COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugPage"];
+                };
+            };
+        };
+    };
+    recordEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; repeat it when retrying the same entry */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BannedDrugRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier create with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description Recorded; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_ITEM_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_DUPLICATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_BATCH_ONLY_FOR_RECALL, COMPLIANCE_BANNED_NOTIFIED_DATE_INVALID, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+        };
+    };
+    checkMedicine: {
+        parameters: {
+            query: {
+                itemId: string;
+                batchNo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matching entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugCheck"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED (itemId missing or not a UUID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugCheck"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugCheck"];
+                };
+            };
+        };
+    };
+    getBannedDrugOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugOptions"];
+                };
+            };
+        };
+    };
+    getEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+        };
+    };
+    liftEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BannedDrugLiftRequest"];
+            };
+        };
+        responses: {
+            /** @description Lifted; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_ALREADY_LIFTED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMPLIANCE_BANNED_LIFT_DATE_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrug"];
                 };
             };
         };
@@ -14267,7 +14901,7 @@ export interface operations {
             };
         };
     };
-    options_9: {
+    options_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -14296,7 +14930,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    get_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -14405,6 +15039,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoodsReceiptDetail"];
+                };
+            };
+        };
+    };
+    get_9: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                companyId?: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rows (HSN then rate) and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+            /** @description TAX_HSN_SUMMARY_RANGE_INVALID, TAX_HSN_SUMMARY_WINDOW_TOO_LONG, COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+            /** @description TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, TAX_HSN_SUMMARY_BRANCH_NOT_FOUND (also another tenant's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummary"];
+                };
+            };
+        };
+    };
+    options_9: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummaryOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnSummaryOptions"];
                 };
             };
         };
@@ -21678,6 +22393,7 @@ export interface operations {
             query?: {
                 q?: string;
                 branchId?: string;
+                expiredOnly?: boolean;
                 page?: number;
                 size?: number;
             };

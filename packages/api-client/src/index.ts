@@ -301,6 +301,10 @@ export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
 export type InvoiceCheck = S["InvoiceCheck"];
 export type InvoiceCheckPage = S["InvoiceCheckPage"];
 export type InvoiceCheckDetail = S["InvoiceCheckDetail"];
+export type HsnSummary = S["HsnSummary"];
+export type HsnSummaryRow = S["HsnSummaryRow"];
+export type HsnSummaryTotals = S["HsnSummaryTotals"];
+export type HsnSummaryOptions = S["HsnSummaryOptions"];
 export type IssueView = S["IssueView"];
 export type LineCheck = S["LineCheck"];
 export type MastersCheck = S["MastersCheck"];
@@ -395,6 +399,14 @@ export type Doctor = S["Doctor"];
 export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
+
+// banned and recalled drugs (CAT-12, CMP-06)
+export type BannedDrug = S["BannedDrug"];
+export type BannedDrugPage = S["BannedDrugPage"];
+export type BannedDrugOptions = S["BannedDrugOptions"];
+export type BannedDrugCheck = S["BannedDrugCheck"];
+export type BannedDrugRequest = S["BannedDrugRequest"];
+export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
 
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];
