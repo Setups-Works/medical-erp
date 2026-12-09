@@ -6649,6 +6649,82 @@ const validationHandlers = [
   ),
 ];
 
+// ---- HSN summary (GST-02): synthetic grouped rows of this month's posted sales, dated today so the default range shows them.
+// Rates, HSN codes and amounts are placeholders. E2E / dev switch, sessionStorage "meno.mock.hsn": "empty" (no posted invoices),
+// "clean" (every medicine has an HSN), "error" (the report fails with a 500).
+const MOCK_HSN_MAX_DAYS = 366;
+const MOCK_HSN_BRANCHES = [
+  { id: "00000000-0000-4000-8000-000000000d01", companyId: "00000000-0000-4000-8000-000000000e01", name: "Head office", code: "HO", headOffice: true },
+  { id: "00000000-0000-4000-8000-000000000d02", companyId: "00000000-0000-4000-8000-000000000e02", name: "Dispensary counter", code: "DC", headOffice: false },
+];
+const MOCK_HSN_ROWS = [
+  { hsn: "1234", missing: false, description: "2 medicines", itemCount: 2, unitCode: "STRIP", unitLabel: "Strip", rate: "2.25", lineCount: 3, totalQty: "16.0000", totalValue: "1022.5000", taxable: "1000.0000", cgst: "11.2500", sgst: "11.2500", igst: "0.0000", cess: "0.0000" },
+  { hsn: "1234", missing: false, description: "Sample Syrup", itemCount: 1, unitCode: "BTL", unitLabel: "Bottle", rate: "6.75", lineCount: 1, totalQty: "2.5000", totalValue: "533.7500", taxable: "500.0000", cgst: "0.0000", sgst: "0.0000", igst: "33.7500", cess: "0.0000" },
+  { hsn: "5678", missing: false, description: "Sample Cream", itemCount: 1, unitCode: "TUBE", unitLabel: "Tube", rate: "9.00", lineCount: 1, totalQty: "4.0000", totalValue: "218.0000", taxable: "200.0000", cgst: "9.0000", sgst: "9.0000", igst: "0.0000", cess: "0.0000" },
+  { missing: true, description: "Sample Lotion", itemCount: 1, rate: "2.25", lineCount: 2, totalQty: "3.0000", totalValue: "102.2500", taxable: "100.0000", cgst: "1.1250", sgst: "1.1250", igst: "0.0000", cess: "0.0000" },
+];
+const hsnSumMoney = (rows: typeof MOCK_HSN_ROWS, key: "taxable" | "cgst" | "sgst" | "igst" | "totalValue") => {
+  // cents in integers: the amounts are 4 dp strings and are never added as JS floats
+  const cents = rows.reduce((n, r) => n + Math.round(Number(r[key]) * 10_000), 0);
+  return `${Math.floor(cents / 10_000)}.${String(cents % 10_000).padStart(4, "0")}`;
+};
+const hsnSummaryHandlers = [
+  http.get(
+    `${API}/gst/hsn-summary/options`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("taxation.report.view")) return denied();
+      return HttpResponse.json({
+        maxDays: MOCK_HSN_MAX_DAYS,
+        companies: MOCK_REGISTRATIONS.map((r) => ({ id: r.id, name: r.tradeName ?? r.legalName, gstin: r.gstin, primary: r.primary })),
+        branches: MOCK_HSN_BRANCHES,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/gst/hsn-summary`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("taxation.report.view")) return denied();
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from") ?? "";
+      const to = p.get("to") ?? "";
+      if (!from || !to) return invalid("COMMON_VALIDATION_FAILED", "Pick the dates.");
+      if (from > to) return fieldProblem(400, "TAX_HSN_SUMMARY_RANGE_INVALID", "The 'from' date can't be after the 'to' date.", "from");
+      if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > MOCK_HSN_MAX_DAYS) return fieldProblem(400, "TAX_HSN_SUMMARY_WINDOW_TOO_LONG", `Pick a period of at most ${MOCK_HSN_MAX_DAYS} days.`, "to");
+      const companyId = p.get("companyId");
+      const branchId = p.get("branchId");
+      if (companyId && !MOCK_REGISTRATIONS.some((r) => r.id === companyId)) return problem(404, "TAX_HSN_SUMMARY_COMPANY_NOT_FOUND", "This company doesn't exist.");
+      const branch = branchId ? MOCK_HSN_BRANCHES.find((b) => b.id === branchId) : undefined;
+      if (branchId && (!branch || (companyId && branch.companyId !== companyId))) return problem(404, "TAX_HSN_SUMMARY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const mode = sessionStorage.getItem("meno.mock.hsn");
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const day = localToday();
+      // The sample sales belong to the head office of the primary company.
+      const home = MOCK_HSN_BRANCHES[0];
+      const mine = (!companyId || companyId === home?.companyId) && (!branchId || branchId === home?.id);
+      const shown = mode === "empty" || day < from || day > to || !mine ? [] : MOCK_HSN_ROWS.filter((r) => mode !== "clean" || !r.missing);
+      return HttpResponse.json({
+        from,
+        to,
+        companyId: companyId ?? undefined,
+        branchId: branchId ?? undefined,
+        items: shown,
+        totals: {
+          totalValue: hsnSumMoney(shown, "totalValue"),
+          taxable: hsnSumMoney(shown, "taxable"),
+          cgst: hsnSumMoney(shown, "cgst"),
+          sgst: hsnSumMoney(shown, "sgst"),
+          igst: hsnSumMoney(shown, "igst"),
+          cess: "0.0000",
+          totalTax: hsnSumMoney(shown.map((r) => ({ ...r, taxable: String(Number(r.cgst) + Number(r.sgst) + Number(r.igst)) })), "taxable"),
+          invoiceCount: shown.length ? 2 : 0,
+          lineCount: shown.reduce((n, r) => n + r.lineCount, 0),
+          missingHsnLines: shown.filter((r) => r.missing).reduce((n, r) => n + r.lineCount, 0),
+        },
+      });
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- doctor master (compliance DoctorController, PTY-05/32)
 type MockDoctor = { id: string; tenantId: string; name: string } & Partial<Record<"qualification" | "regNo" | "councilState" | "specialisation" | "clinic" | "phone" | "line1" | "line2" | "pincode" | "stateCode" | "district" | "city", string | undefined>>;
 const mockDoctors: (MockDoctor & { active: boolean; version: number; updatedAt: string })[] = [];
@@ -7158,6 +7234,7 @@ export const builtHandlers = [
   ...settingsHandlers,
   ...gstHandlers,
   ...validationHandlers,
+  ...hsnSummaryHandlers,
   ...rateChangeHandlers, // /gst/rate-changes/preview is registered before /gst/rate-changes/:id
   ...supplierHandlers,
   ...partyAddHandlers,

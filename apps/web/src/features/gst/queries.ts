@@ -129,3 +129,20 @@ export function useInvoiceCheck(id: string | null) {
 export function useMastersCheck(enabled: boolean) {
   return useQuery({ queryKey: keys.gstValidation.masters, queryFn: () => api.get("/api/v1/gst/validation/masters"), enabled });
 }
+
+// HSN summary (GST-02, /gst/hsn-summary). Needs taxation.report.view; the API checks each call. Read-only.
+
+export type HsnSummaryFilter = { from: string; to: string; companyId?: string; branchId?: string };
+
+/** Companies and branches for the filters, and the longest period (days) one report covers. */
+export const useHsnSummaryOptions = () => useQuery({ queryKey: keys.hsnSummary.options, queryFn: () => api.get("/api/v1/gst/hsn-summary/options") });
+
+/** The summary of posted sales invoices for the applied filters (not paged: the window is capped). */
+export function useHsnSummary(filter: HsnSummaryFilter, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.hsnSummary.report(filter),
+    queryFn: () => api.get("/api/v1/gst/hsn-summary", { query: filter }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
