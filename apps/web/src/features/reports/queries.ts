@@ -60,3 +60,31 @@ export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, 
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- batch-wise sales and traceability (reporting, RPT-14)
+
+export const BATCH_SALES_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type BatchSalesFilter = { q?: string; from?: string; to?: string };
+
+/** One page of what sold, batch by batch (posted invoices only). The previous page stays while the next loads. */
+export function useBatchSales(filter: BatchSalesFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports.batchSales(filter, page),
+    queryFn: () => api.get("/api/v1/reports/sales/batches", { query: { ...filter, page, size: BATCH_SALES_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Who received one batch of one medicine (posted invoices only), newest invoice first. Only runs once a batch is picked. */
+export function useBatchRecipients(batch: { itemId: string; batchNo: string } | null, range: Pick<BatchSalesFilter, "from" | "to">, page: number) {
+  const filter = { itemId: batch?.itemId, batchNo: batch?.batchNo, ...range };
+  return useQuery({
+    queryKey: keys.reports.batchRecipients(filter, page),
+    queryFn: () => api.get("/api/v1/reports/sales/batches/recipients", { query: { itemId: batch?.itemId ?? "", batchNo: batch?.batchNo ?? "", ...range, page, size: BATCH_SALES_PAGE_SIZE } }),
+    enabled: batch !== null,
+    placeholderData: keepPreviousData,
+  });
+}
