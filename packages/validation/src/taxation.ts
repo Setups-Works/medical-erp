@@ -116,3 +116,21 @@ export const validationRangeForm = z
     else if (dayNumber(v.to) - dayNumber(v.from) >= VALIDATION_MAX_DAYS) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["to"], message: `Choose at most ${VALIDATION_MAX_DAYS} days.` });
   });
 export type ValidationRangeForm = z.input<typeof validationRangeForm>;
+
+// ---------------------------------------------------------------- HSN summary (/gst/hsn-summary, GST-02)
+
+/**
+ * The dates one HSN summary covers: both required, From on or before To, at most `maxDays` days counting both ends.
+ * `maxDays` is the API's configured window (GET /gst/hsn-summary/options), never a constant here. Messages match the API's
+ * TAX_HSN_SUMMARY_RANGE_INVALID and TAX_HSN_SUMMARY_WINDOW_TOO_LONG.
+ */
+export function hsnSummaryRangeForm(maxDays: number) {
+  return z
+    .object({ from: z.string().min(1, "Pick the dates."), to: z.string().min(1, "Pick the dates.") })
+    .superRefine((v, ctx) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.from) || !/^\d{4}-\d{2}-\d{2}$/.test(v.to)) return;
+      if (v.from > v.to) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["from"], message: "The 'from' date can't be after the 'to' date." });
+      else if (dayNumber(v.to) - dayNumber(v.from) + 1 > maxDays) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["to"], message: `Pick a period of at most ${maxDays} days.` });
+    });
+}
+export type HsnSummaryRangeForm = z.input<ReturnType<typeof hsnSummaryRangeForm>>;

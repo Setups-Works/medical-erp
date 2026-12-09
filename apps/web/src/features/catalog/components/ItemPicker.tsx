@@ -15,6 +15,8 @@ type Props = {
   onChange: (value: PickedItem | null) => void;
   /** A medicine that can't be chosen here (the one being discontinued can't replace itself). */
   excludeId?: string;
+  /** A discontinued medicine can still be picked (the banned / recalled list records one that is still on the shelf). */
+  includeDiscontinued?: boolean;
   placeholder?: string;
   testId: string;
   /** Wired in by <Field>. */
@@ -33,6 +35,7 @@ export function ItemPicker({
   value,
   onChange,
   excludeId,
+  includeDiscontinued = false,
   placeholder = "Search name, salt or code",
   testId,
   id,
@@ -41,7 +44,7 @@ export function ItemPicker({
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
   const found = useItemPicker(q);
-  const options = pickableMedicines(found.data?.items ?? [], excludeId);
+  const options = pickableMedicines(found.data?.items ?? [], excludeId, includeDiscontinued);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // Set when a pick just happened: the "Change" button that replaces the search box takes the focus the moment it mounts.
   const focusChange = useRef(false);

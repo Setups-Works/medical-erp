@@ -92,6 +92,8 @@ tags:
   name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: The banned and recalled drugs a pharmacy records from official notices.
+  name: Banned drugs
 - description: The signed-in person's in-app notifications.
   name: Notifications
 - description: Which features MENO has switched on for this business.
@@ -131,6 +133,8 @@ tags:
 - description: "The business's GST registrations (its companies), read-only. They\
     \ are changed in company set-up, not here."
   name: GST registrations
+- description: "Outward supplies by HSN, for review. Prepares data; files nothing."
+  name: HSN summary
 - description: "The customer and retailer master: list and search."
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
@@ -245,6 +249,7 @@ paths:
           - CATALOGUE
           - PARTIES
           - DOCUMENTS
+          - COMPLIANCE
           - SALES
           - PURCHASING
           - INVENTORY
@@ -1128,6 +1133,7 @@ paths:
           - PAYMENT_MODE
           - DOCTOR
           - HELD_BILL
+          - BANNED_DRUG
       - in: query
         name: module
         required: false
@@ -1140,6 +1146,7 @@ paths:
           - CATALOGUE
           - PARTIES
           - DOCUMENTS
+          - COMPLIANCE
           - SALES
           - PURCHASING
           - INVENTORY
@@ -1471,7 +1478,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -2277,7 +2284,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -2440,6 +2447,330 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/compliance/banned-drugs:
+    get:
+      description: "Newest notice first. Filters (all optional): q (2+ characters\
+        \ over title, reference number, batch number and medicine name), kind (BANNED\
+        \ or RECALLED), status (ACTIVE, LIFTED or ALL; default ACTIVE), itemId, from\
+        \ / to (notice date, yyyy-MM-dd, inclusive). size defaults to meno.compliance.banned.default-page-size\
+        \ and may be at most max-page-size. summary counts the whole list: activeBanned,\
+        \ activeRecalled, lifted. Needs compliance.banned.view."
+      operationId: listEntries
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: itemId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugPage"
+          description: One page of entries and the counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugPage"
+          description: "COMPLIANCE_BANNED_SEARCH_TOO_SHORT, COMPLIANCE_BANNED_KIND_INVALID,\
+            \ COMPLIANCE_BANNED_STATUS_INVALID, COMPLIANCE_BANNED_DATE_RANGE_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Banned and recalled drugs (page envelope)
+      tags:
+      - Banned drugs
+    post:
+      description: "kind, title, referenceNo (gazette or notice number) and notifiedOn\
+        \ (not in the future) are required. itemId links a medicine of the business;\
+        \ batchNo only for a recall (null = every batch). The same active notice (kind,\
+        \ title, batch, reference) can't be entered twice. Entries can't be edited\
+        \ or deleted: lift a wrong one with a note and enter it again. Send an Idempotency-Key\
+        \ (UUID): repeating the request with the same key returns the same entry (200,\
+        \ Idempotent-Replayed: true)."
+      operationId: recordEntry
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same entry
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BannedDrugRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Recorded; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_ITEM_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_DUPLICATE
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: "COMPLIANCE_BANNED_BATCH_ONLY_FOR_RECALL, COMPLIANCE_BANNED_NOTIFIED_DATE_INVALID,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a banned or recalled drug
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/check:
+    get:
+      description: "The ACTIVE entries covering the medicine: linked to it and either\
+        \ naming no batch or naming this batch (case ignored; without batchNo only\
+        \ whole-medicine entries match). blocked = any match. mode is always ADVISORY:\
+        \ nothing refuses a sale or purchase on this yet; billing will call it. Needs\
+        \ compliance.banned.view."
+      operationId: checkMedicine
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: batchNo
+        required: false
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugCheck"
+          description: The matching entries
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugCheck"
+          description: COMMON_VALIDATION_FAILED (itemId missing or not a UUID)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugCheck"
+          description: COMMON_PERMISSION_DENIED
+      summary: Is this medicine (and batch) on the list?
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/options:
+    get:
+      description: "The kinds and statuses, the text limits, and mode: ADVISORY while\
+        \ billing and purchase do not check the list."
+      operationId: getBannedDrugOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices and limits for the banned drug screen
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/{id}:
+    get:
+      description: ETag = version. Another business's id is 404.
+      operationId: getEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: The entry
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_NOT_FOUND
+      summary: One entry
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/{id}/lift:
+    post:
+      description: "ACTIVE to LIFTED, once. If-Match = the version. liftedOn is not\
+        \ in the future and not before the notice date; note is 3 to 200 characters.\
+        \ The entry stays on record as Lifted."
+      operationId: liftEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BannedDrugLiftRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Lifted; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: "COMPLIANCE_BANNED_ALREADY_LIFTED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_LIFT_DATE_INVALID
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Lift an entry
+      tags:
+      - Banned drugs
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -3907,7 +4238,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -3929,7 +4260,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -4023,6 +4354,91 @@ paths:
       summary: Cancel a goods received note
       tags:
       - Goods received notes
+  /api/v1/gst/hsn-summary:
+    get:
+      description: "Lines of POSTED sales invoices dated from..to (a draft or cancelled\
+        \ invoice is left out), grouped by HSN, unit and GST rate as GSTR-1 table\
+        \ 12 does. Quantity is paid plus free quantity. HSN is the medicine's current\
+        \ HSN as stored; lines without one form a row with missing = true. Credit\
+        \ notes and returns are not netted; purchases are not included. Money and\
+        \ quantities are decimal strings at 4 dp. This is a summary for review, not\
+        \ a return."
+      operationId: get_9
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: Rows (HSN then rate) and totals
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: "TAX_HSN_SUMMARY_RANGE_INVALID, TAX_HSN_SUMMARY_WINDOW_TOO_LONG,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummary"
+          description: "TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, TAX_HSN_SUMMARY_BRANCH_NOT_FOUND\
+            \ (also another tenant's)"
+      summary: HSN summary of posted sales invoices
+      tags:
+      - HSN summary
+  /api/v1/gst/hsn-summary/options:
+    get:
+      description: Also the longest period in days one report covers (configuration).
+      operationId: options_8
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummaryOptions"
+          description: The options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnSummaryOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Companies and branches for the HSN summary filters
+      tags:
+      - HSN summary
   /api/v1/gst/rate-changes:
     get:
       description: "Newest change date first. hsn = 2 to 8 digits: changes that touched\
@@ -10985,7 +11401,9 @@ paths:
     get:
       description: "Every batch of the tenant, with or without stock, by medicine\
         \ name then expiry. q searches medicine name, code and batch number (2+ characters);\
-        \ branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create.\
+        \ branchId limits to one branch. expiredOnly=true keeps only batches whose\
+        \ expiry date is before today (server date) and that still have stock; q is\
+        \ then optional. Needs inventory.stock.view OR inventory.adjustment.create.\
         \ qty is decimal text with 4 decimals."
       operationId: pickBatches
       parameters:
@@ -11002,6 +11420,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: expiredOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: page
         required: false
@@ -14542,6 +14966,209 @@ components:
           format: uuid
         name:
           type: string
+    BannedDrug:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          type: string
+        liftedNote:
+          type: string
+        liftedOn:
+          type: string
+          format: date
+        notifiedOn:
+          type: string
+          format: date
+        reason:
+          type: string
+        referenceNo:
+          type: string
+        sourceNote:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BannedDrugCheck:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        blocked:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrug"
+        mode:
+          type: string
+    BannedDrugChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    BannedDrugLiftRequest:
+      type: object
+      properties:
+        liftedOn:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - liftedOn
+      - note
+    BannedDrugLimits:
+      type: object
+      properties:
+        batchNoMax:
+          type: integer
+          format: int32
+        defaultPageSize:
+          type: integer
+          format: int32
+        liftNoteMax:
+          type: integer
+          format: int32
+        liftNoteMin:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        minSearchLength:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+        referenceNoMax:
+          type: integer
+          format: int32
+        sourceNoteMax:
+          type: integer
+          format: int32
+        titleMax:
+          type: integer
+          format: int32
+    BannedDrugOptions:
+      type: object
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrugChoice"
+        limits:
+          $ref: "#/components/schemas/BannedDrugLimits"
+        mode:
+          type: string
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrugChoice"
+    BannedDrugPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrug"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/BannedDrugSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BannedDrugRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        itemId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          minLength: 1
+          pattern: (?i)BANNED|RECALLED
+        notifiedOn:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        referenceNo:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        sourceNote:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - kind
+      - notifiedOn
+      - referenceNo
+      - title
+    BannedDrugSummary:
+      type: object
+      properties:
+        activeBanned:
+          type: integer
+          format: int64
+        activeRecalled:
+          type: integer
+          format: int64
+        lifted:
+          type: integer
+          format: int64
     BarcodePage:
       type: object
       properties:
@@ -17603,6 +18230,33 @@ components:
         openCount:
           type: integer
           format: int64
+    HsnBranchOption:
+      type: object
+      properties:
+        code:
+          type: string
+        companyId:
+          type: string
+          format: uuid
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    HsnCompanyOption:
+      type: object
+      properties:
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        primary:
+          type: boolean
     HsnRate:
       type: object
       properties:
@@ -17657,6 +18311,102 @@ components:
         totalPages:
           type: integer
           format: int32
+    HsnSummary:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        companyId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnSummaryRow"
+        to:
+          type: string
+          format: date
+        totals:
+          $ref: "#/components/schemas/HsnSummaryTotals"
+    HsnSummaryOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnBranchOption"
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/HsnCompanyOption"
+        maxDays:
+          type: integer
+          format: int32
+    HsnSummaryRow:
+      type: object
+      properties:
+        cess:
+          type: string
+        cgst:
+          type: string
+        description:
+          type: string
+        hsn:
+          type: string
+        igst:
+          type: string
+        itemCount:
+          type: integer
+          format: int32
+        lineCount:
+          type: integer
+          format: int64
+        missing:
+          type: boolean
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+        totalQty:
+          type: string
+        totalValue:
+          type: string
+        unitCode:
+          type: string
+        unitLabel:
+          type: string
+    HsnSummaryTotals:
+      type: object
+      properties:
+        cess:
+          type: string
+        cgst:
+          type: string
+        igst:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        lineCount:
+          type: integer
+          format: int64
+        missingHsnLines:
+          type: integer
+          format: int64
+        sgst:
+          type: string
+        taxable:
+          type: string
+        totalTax:
+          type: string
+        totalValue:
+          type: string
     HsnTax:
       type: object
       properties:

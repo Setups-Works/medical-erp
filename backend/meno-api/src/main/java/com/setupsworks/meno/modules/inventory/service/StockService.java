@@ -176,10 +176,11 @@ public class StockService {
     /**
      * Batches (with or without stock) to pick from when writing an adjustment. Either {@code inventory.stock.view} or
      * {@code inventory.adjustment.create} is enough, because the person who writes an adjustment must be able to find
-     * the batch even without the right to browse stock.
+     * the batch even without the right to browse stock. {@code expiredOnly} keeps only batches whose expiry date is
+     * before today and that still have stock (the supplier expiry return picks from these).
      */
     @Transactional(readOnly = true)
-    public PickableBatchPage pickBatches(String q, UUID branchId, int page, int size) {
+    public PickableBatchPage pickBatches(String q, UUID branchId, boolean expiredOnly, int page, int size) {
         if (!permissions.has(VIEW) && !permissions.has(StockAdjustmentService.CREATE)) {
             permissions.require(VIEW); // answers 403 COMMON_PERMISSION_DENIED
         }
@@ -187,10 +188,12 @@ public class StockService {
         String search = search(q);
         checkBranch(tenantId, branchId);
         LocalDate today = StockRules.today(clock);
-        long total = store.countPickable(tenantId, branchId, search);
+        // "Today" is the server's (the shop's time zone), never the browser's.
+        LocalDate expiredBefore = expiredOnly ? today : null;
+        long total = store.countPickable(tenantId, branchId, search, expiredBefore);
         long offset = (long) page * size;
         List<PickableBatch> rows = offset >= total ? List.of()
-                : store.pickable(tenantId, branchId, search, (int) offset, size).stream()
+                : store.pickable(tenantId, branchId, search, expiredBefore, (int) offset, size).stream()
                         .map(r -> new PickableBatch(r.batchId(), r.itemId(), r.itemCode(), r.itemName(), r.batchNo(),
                                 r.branchId(), r.branchName(), r.expiryDate(),
                                 StockRules.daysToExpiry(r.expiryDate(), today),

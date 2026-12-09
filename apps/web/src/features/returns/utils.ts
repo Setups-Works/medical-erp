@@ -23,3 +23,52 @@ export function returnStatus(status: string | undefined): { label: string; tint:
 export const returnErrorMessage = (error: unknown, fallback: string) => problemMessage(error, fallback);
 
 export const NEW_RETURN_HREF = "/purchase/returns/new/";
+
+/**
+ * Variants of the New purchase return form, chosen by `?type=` (static export: read on the client). A variant fixes the
+ * reason (by its API option code; the label always comes from the API options) and may narrow the batch picker.
+ * Rules chosen by the builder, Prakalya to confirm. A `damage` variant (the breakage claim, RET-04) is one more entry here.
+ */
+export type ReturnMode = {
+  type: string;
+  /** Code of the reason in `GET /purchase-returns/options` this variant locks the form to. */
+  reasonCode: string;
+  title: string;
+  description: string;
+  /** The label shown when the API has no option with `reasonCode`. */
+  reasonName: string;
+  /** Only batches past their expiry date that still have stock are offered. */
+  expiredOnly: boolean;
+  emptyPickerText: string;
+};
+
+export const RETURN_MODES: Record<string, ReturnMode> = {
+  expiry: {
+    type: "expiry",
+    reasonCode: "EXPIRED",
+    title: "Expiry return",
+    description: "Expired batches go back to the supplier. This saves a draft: stock does not change yet, and posting is not built.",
+    reasonName: "Expired",
+    expiredOnly: true,
+    emptyPickerText: "No expired stock to return.",
+  },
+  damage: {
+    type: "damage",
+    reasonCode: "BREAKAGE",
+    title: "Damage return",
+    description: "Broken or damaged batches go back to the supplier. This saves a draft: stock does not change yet, and posting is not built.",
+    reasonName: "Breakage",
+    expiredOnly: false,
+    emptyPickerText: "No stock to return.",
+  },
+};
+
+/** The variant for a `type` query value; a missing or unknown value is the normal form (null). */
+export const returnModeOf = (type: string | null | undefined): ReturnMode | null =>
+  type && Object.prototype.hasOwnProperty.call(RETURN_MODES, type) ? (RETURN_MODES[type] ?? null) : null;
+
+/** The API option a variant locks to, or undefined when the list does not have it. */
+export const modeReason = <R extends { code?: string }>(reasons: readonly R[], mode: ReturnMode | null): R | undefined => (mode ? reasons.find((r) => r.code === mode.reasonCode) : undefined);
+
+export const EXPIRY_REPORT_HREF = "/inventory/expiry/";
+export const SUPPLIER_CLAIMS_HREF = "/purchase/claims/";
