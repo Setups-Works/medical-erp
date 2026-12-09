@@ -28,6 +28,8 @@ tags:
   name: Stock
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
+- description: "How sales went: item-wise first."
+  name: Sales reports
 - description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
   name: Unit conversions
 - description: "The business's own GST rates (rate and cess percentages) with the\
@@ -10495,7 +10497,7 @@ paths:
     get:
       description: "Posted invoices only (reversed are excluded), biggest taxable\
         \ amount first, then name. amount is the sum of the lines' taxable values."
-      operationId: items_1
+      operationId: items_2
       parameters:
       - in: query
         name: supplierId
@@ -10702,7 +10704,7 @@ paths:
   /api/v1/reports/purchase/suppliers/{supplierId}/items:
     get:
       description: "Posted invoices only, biggest taxable value first."
-      operationId: items
+      operationId: items_1
       parameters:
       - in: path
         name: supplierId
@@ -10767,6 +10769,77 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/reports/sales/items:
+    get:
+      description: "Posted invoices only (drafts and cancelled invoices are excluded),\
+        \ biggest taxable value first, then name. from / to are inclusive dates on\
+        \ the invoice date; q (2+ letters) matches the medicine name or code. taxable\
+        \ and total are sums of the lines' values (total includes GST)."
+      operationId: items
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReportItemPage"
+          description: One page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReportItemPage"
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReportItemPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What sold, medicine by medicine (page envelope)"
+      tags:
+      - Sales reports
   /api/v1/return-inspections:
     get:
       description: "Lines of sales returns, newest return first. status: PENDING (default;\
@@ -25431,6 +25504,46 @@ components:
           type: integer
           format: int64
         netTotal:
+          type: string
+    SalesReportItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReportItemRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SalesReportItemRow:
+      type: object
+      properties:
+        freeQty:
+          type: string
+        invoiceCount:
+          type: integer
+          format: int64
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        taxable:
+          type: string
+        total:
           type: string
     SalesReturnAction:
       type: object

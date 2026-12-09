@@ -229,6 +229,7 @@ export const keys = {
     // purchase history, all suppliers (RPT-03)
     purchaseInvoices: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "invoices", filter, page] as const,
     purchaseItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "items", filter, page] as const,
+    salesItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "items", filter, page] as const,
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
 

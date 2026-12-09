@@ -60,3 +60,20 @@ export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, 
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- item-wise sales (reporting, RPT-02)
+
+export const SALES_ITEMS_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type SalesItemsFilter = { q?: string; from?: string; to?: string };
+
+/** One page of what sold, medicine by medicine (posted invoices only). The previous page stays while the next loads. */
+export function useSalesItems(filter: SalesItemsFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports.salesItems(filter, page),
+    queryFn: () => api.get("/api/v1/reports/sales/items", { query: { ...filter, page, size: SALES_ITEMS_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}

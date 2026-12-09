@@ -3501,6 +3501,36 @@ const notificationHandlers = [
   ),
 ];
 <<<<<<< ours
+// ---- item-wise sales report (RPT-02). Empty unless sessionStorage "meno.mock.salesitems" is "sample" (or "error" for the error state).
+type MockSalesItem = { itemId: string; itemCode: string; itemName: string; qty: string; freeQty: string; invoiceCount: number; taxable: string; total: string };
+const MOCK_SALES_ITEMS: MockSalesItem[] = [
+  { itemId: "00000000-0000-4000-8000-0000000051a1", itemCode: "PARA500", itemName: "Paracetamol 500", qty: "30.0000", freeQty: "2.0000", invoiceCount: 2, taxable: "350.0000", total: "367.5000" },
+  { itemId: "00000000-0000-4000-8000-0000000051a2", itemCode: "AMOX250", itemName: "Amoxicillin 250", qty: "5.0000", freeQty: "0.0000", invoiceCount: 1, taxable: "300.0000", total: "315.0000" },
+];
+const salesItemsMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.salesitems");
+  } catch {
+    return null; // no sessionStorage: behave normally
+  }
+};
+const salesReportHandlers = [
+  http.get(
+    `${API}/reports/sales/items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.sales.view")) return denied();
+      const mode = salesItemsMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("REPORTING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const rows = (mode === "sample" ? MOCK_SALES_ITEMS : []).filter((r) => !q || r.itemName.toLowerCase().includes(q) || r.itemCode.toLowerCase().includes(q));
+      return HttpResponse.json(pageOf(rows, p));
+=======
+<<<<<<< ours
 // ---- Reports centre (RPT-13). In memory per page load; the catalogue follows permissions like the API.
 type MockReportType = { code: string; group: string; label: string; description: string; route: string; permission: string; supportsDateRange: boolean; supportsSearch: boolean };
 const REPORT_TYPES: MockReportType[] = [
@@ -3633,6 +3663,7 @@ const emailSettingHandlers = [
       if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
       mockEmailTestAt = Date.now();
       return HttpResponse.json({ serverConfigured: false, sentTo: to });
+>>>>>>> theirs
 >>>>>>> theirs
     }),
   ),
@@ -7879,9 +7910,13 @@ export const builtHandlers = [
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
 <<<<<<< ours
+  ...salesReportHandlers,
+=======
+<<<<<<< ours
   ...reportCentreHandlers,
 =======
   ...emailSettingHandlers,
+>>>>>>> theirs
 >>>>>>> theirs
   ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
