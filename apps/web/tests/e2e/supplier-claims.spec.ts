@@ -71,7 +71,7 @@ test.describe("supplier claims", () => {
   test("an empty list says so, offers a new claim and says nothing moves yet", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/claims/");
-    await expect(page.getByRole("heading", { level: 1, name: "Supplier claims" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Supplier return claims" })).toBeVisible();
     await expect(page.getByText("No supplier claims yet.")).toBeVisible();
     await expect(page.getByTestId("clm-not-built")).toContainText("Stock is not changed and no voucher is posted");
     await page.getByTestId("clm-new").click();

@@ -216,6 +216,8 @@ for (const role of ["PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = 
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "notification.rule.manage", "notification.rule.view"];
 // item-wise sales report (RPT-02, V202612091600): owner, branch manager, inventory manager.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.sales.view"];
+// email notification settings (NTF-02, V202612091400): owner only.
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "notification.email.manage", "notification.email.view"];
 // firms and branch settings (PLT-02 / PLT-03, V202612073000): owner changes both, a branch manager may look at branches.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "tenancy.branch.manage", "tenancy.branch.view", "tenancy.firm.manage", "tenancy.firm.view"];
 ROLE_PERMISSIONS.BRANCH_MANAGER = [...(ROLE_PERMISSIONS.BRANCH_MANAGER ?? []), "tenancy.branch.view"];
@@ -251,7 +253,7 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
-  { code: "notification", label: "Notifications", permissions: [["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
+  { code: "notification", label: "Notifications", permissions: [["notification.email.manage", "Switch email notifications on or off and choose what is emailed"], ["notification.email.view", "See the email notification settings"], ["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
   { code: "sales", label: "Sales", permissions: [["sales.dashboard.view", "See the retail dashboard"], ["sales.invoice.view", "See sales invoices"], ["sales.held.manage", "Hold bills and discard held bills"], ["sales.held.view", "See suspended (held) bills"], ["sales.master.manage", "Add and change salesmen, transporters, terms, narrations and payment modes"], ["sales.master.view", "See salesmen, transporters, terms, narrations and payment modes"]] },
   { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.grn.manage", "Record and cancel goods received notes"], ["purchase.grn.view", "See goods received notes and their lines"], ["purchase.invoice.view", "See the list of purchase invoices"], ["purchase.order.manage", "Create, issue and cancel purchase orders"], ["purchase.order.view", "See purchase orders and their lines"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
   { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"], ["reporting.sales.view", "See sales reports (item-wise sales)"]] },

@@ -23,7 +23,8 @@ const skipExport = args.has("--skip-export");
 const check = args.has("--check");
 
 function run(cmd, cmdArgs, cwd = root) {
-  execFileSync(cmd, cmdArgs, { cwd, stdio: "inherit" });
+  // Windows cannot spawn .cmd shims directly without a shell; these calls use only fixed repo tool names/arguments.
+  execFileSync(cmd, cmdArgs, { cwd, stdio: "inherit", shell: process.platform === "win32" && /\.(?:cmd|bat)$/i.test(cmd) });
 }
 
 if (!skipExport) {
@@ -41,14 +42,16 @@ if (check) {
     ? ["packages/api-client/src/generated"]
     : ["contracts/openapi/meno-api.yaml", "packages/api-client/src/generated"];
 
-  const status = execFileSync("git", ["status", "--porcelain", "--", ...paths], {
+  // `git status` marks generated LF files modified on Windows with core.autocrlf=true even when the normalized content
+  // is unchanged; compare the generated content against HEAD instead.
+  const diff = execFileSync("git", ["diff", "HEAD", "--", ...paths], {
     cwd: root,
     encoding: "utf8",
   }).trim();
 
-  if (status) {
+  if (diff) {
     console.error(
-      `\n✗ OpenAPI / api-client out of date:\n${status}\n\nRun "${skipExport ? "pnpm gen:api" : "pnpm gen:api:all"}" and commit the changes.`
+      `\n✗ OpenAPI / api-client out of date:\n${diff}\n\nRun "${skipExport ? "pnpm gen:api" : "pnpm gen:api:all"}" and commit the changes.`
     );
     process.exit(1);
   }

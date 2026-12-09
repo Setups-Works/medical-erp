@@ -23,6 +23,11 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
   },
 
+  // email notification settings (notification /api/v1/email-settings, NTF-02)
+  emailSettings: {
+    all: ["email-settings"] as const,
+  },
+
   // return inspection (returns /api/v1/return-inspections, RET-08) — Ashok
   returnInspection: {
     all: ["return-inspection"] as const,
@@ -162,6 +167,7 @@ export const keys = {
     recalls: (filter: Record<string, string | undefined>, page: number) => ["inventory", "recalls", filter, page] as const,
     ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
+    damaged: (filter: Record<string, string | undefined>, page: number) => ["inventory", "damaged", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
     adjustmentList: (filter: Record<string, string | undefined>, page: number) => ["inventory", "adjustments", "list", filter, page] as const,
     adjustment: (id: string) => ["inventory", "adjustments", "detail", id] as const,
@@ -179,6 +185,15 @@ export const keys = {
   pricing: {
     schemesAll: ["pricing", "free-qty-schemes"] as const,
     schemes: (filter: Record<string, string | undefined>, page: number) => ["pricing", "free-qty-schemes", filter, page] as const,
+  },
+
+  // prescription vault (compliance /api/v1/prescriptions, CMP-03 / SEC-17)
+  prescriptions: {
+    all: ["prescriptions"] as const,
+    options: ["prescriptions", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
+    detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
+    policy: ["prescriptions", "policy"] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
@@ -208,6 +223,7 @@ export const keys = {
 
   reports: {
     all: ["reports"] as const,
+    centre: ["reports", "centre"] as const,
     supplierPurchases: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "invoices", filter, page] as const,
     supplierPurchaseItems: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", supplierId, "items", filter, page] as const,
     // purchase history, all suppliers (RPT-03)

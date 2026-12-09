@@ -171,6 +171,22 @@ All API validation failures return RFC 9457 Problem Details with `errors: [{ fie
 
 ---
 
+## Prescription records (`CMP-03`, `SEC-17`)
+
+| Field | Type & storage | Required | Exact validation rules | Default / normalisation | Notes |
+|---|---|---|---|---|---|
+| Branch | UUID FK to same-tenant `branch` | Yes | Must be a branch the signed-in user can use; tenant is from the token | None | RLS plus composite tenant FK |
+| Schedule | `lookup_option` code (`drug_schedule`) | Yes | Must be an active schedule code returned by `/prescriptions/options` | Upper-case code | No schedule list is hard-coded in the UI |
+| Patient name | Encrypted text, max 120 chars | Yes | Trimmed length 1–120 | Trim surrounding whitespace | Never returned in list, audit detail, or logs; details require an access purpose |
+| Prescription number | Vault record metadata, max 80 chars | No | If supplied, trimmed length 1–80 | Trim surrounding whitespace | Searchable on the list; no patient name search |
+| Prescription date | Date | No | ISO `yyyy-MM-dd` | None | Retention start trigger is unresolved; do not calculate a deletion date |
+| Invoice reference | UUID + number snapshot | No | Both must be present or both absent; number max 40 chars | Trim surrounding whitespace | Sales API/table is not built yet; cross-reference existence remains a documented integration gap |
+| Access purpose | Closed code from `/prescriptions/options` | Required for list, detail, and attachment reads | `DISPENSING`, `CUSTOMER_REQUEST`, `LEGAL_INSPECTION`, `PHARMACY_AUDIT`, or `OTHER` | Upper-case code | Actor, tenant, record, purpose, and timestamp are logged; free-text reasons are not accepted |
+| Attachment | Encrypted bytes | Yes when uploaded | Content-sniffed PDF, JPEG, or PNG; non-empty; no larger than configured `MENO_COMPLIANCE_VAULT_MAX_FILE_BYTES` | Client MIME and filename are ignored | Stored name is generic so filenames cannot leak patient details |
+| Tenant legal hold | Boolean in tenant vault policy | Yes (default false) | Boolean only | False | Owner permission required to change |
+
+Retention years are copied from the tenant's `schedule_rule.retention_years`; null means not configured. Values in [`examples/prescription-retention.placeholders.json`](../../compliance/examples/prescription-retention.placeholders.json) are research placeholders only, not tenant defaults. The start trigger and exceptions are open; automatic deletion is excluded until R-09 is confirmed.
+
 ## 9. Open questions (`⚠ VERIFY`)
 
 | # | Question | Who confirms | Target phase |

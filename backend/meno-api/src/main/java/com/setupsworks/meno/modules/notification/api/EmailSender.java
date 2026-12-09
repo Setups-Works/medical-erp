@@ -6,6 +6,10 @@ public interface EmailSender {
     void send(OutgoingEmail email);
 
     /** Plain-text email. Never put passwords in it; links with one-time tokens are fine (they expire). */
-    record OutgoingEmail(String to, String subject, String text) {
+    record OutgoingEmail(String to, String subject, String text, String senderName, String replyTo) {
+
+        public OutgoingEmail(String to, String subject, String text) {
+            this(to, subject, text, null, null);
+        }
     }
 }
