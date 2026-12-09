@@ -84,7 +84,7 @@ export function useStockLedger(filter: LedgerFilter, page: number, enabled = tru
 export const EXPIRY_PAGE_SIZE = 25;
 
 /** "30" / "60" / "90" (from the API's `windows`) or "EXPIRED". Nothing here knows which windows exist. */
-export type ExpiryFilter = { window?: string; q?: string };
+export type ExpiryFilter = { window?: string; q?: string; branchId?: string };
 
 /** One page of batches in a window, with a summary of every window. The first call (no window) asks for the API's default. */
 export function useExpiry(filter: ExpiryFilter, page: number) {
