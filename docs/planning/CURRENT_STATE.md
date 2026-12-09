@@ -53,6 +53,8 @@
 | Sprint 0 review pack | live | `docs/planning/sprint-0/`: architecture review held, all 14 ADRs accepted; BRD / ER / wireframe review checklists |
 | Product study | building | `docs/product/research/PRODUCT_STUDY.md`: desk study of 2 products; pain points to confirm in pharmacy visits |
 
+| Prescription compliance | building | `/compliance/prescriptions` (CMP-03 + SEC-17, Hub BE #1246 / FE #1247): encrypted prescription payload and PDF/JPEG/PNG attachments; list omits patient data; every list/detail/download read records a closed access purpose; tenant legal-hold flag; retention years copied from tenant `schedule_rule`. Research values are placeholders only, start trigger/exceptions remain unconfirmed, and no auto-delete job is scheduled. Invoice UUID/number remains a snapshot until the sales module exists. `mvn verify` passes against PostgreSQL 17 (758 tests); SpringDoc OpenAPI and API-client are generated. Tech-lead review of the keyring design remains pending. |
+
 ## Known decisions pending
 
 - GSP/IRP provider for e-invoice (P5) — Jeeva compares providers, Nitheesh decides.

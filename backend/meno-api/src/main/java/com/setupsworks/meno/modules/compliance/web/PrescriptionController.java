@@ -1,0 +1,164 @@
+package com.setupsworks.meno.modules.compliance.web;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService.AttachmentContent;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService.PrescriptionDetail;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService.PrescriptionOptions;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService.PrescriptionPage;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService.PrescriptionSummary;
+import com.setupsworks.meno.modules.compliance.service.PrescriptionService.VaultPolicy;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/** Prescription list, capture, purpose-logged detail and attachment endpoints. */
+@RestController
+@RequestMapping(path = "/api/v1/prescriptions", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Prescriptions", description = "Tenant-scoped, encrypted prescription records and attachments.")
+class PrescriptionController {
+
+    private final PrescriptionService service;
+    private final long maxFileBytes;
+
+    PrescriptionController(PrescriptionService service,
+            @Value("${meno.compliance.vault.max-file-bytes:5242880}") long maxFileBytes) {
+        this.service = service;
+        this.maxFileBytes = maxFileBytes;
+    }
+
+    record CaptureRequest(@NotNull(message = "Choose a branch you work at.") UUID branchId, UUID invoiceId,
+            @Size(max = 40, message = "The invoice number must be 40 characters or fewer.") String invoiceNumber,
+            @NotBlank(message = "Choose a drug schedule.") @Size(max = 50, message = "The schedule code must be 50 characters or fewer.") String schedule,
+            @Size(max = 80, message = "The prescription number must be 80 characters or fewer.") String rxNumber,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rxDate,
+            @NotBlank(message = "Enter the patient name.") @Size(max = 120, message = "The patient name must be 120 characters or fewer.") String patientName) {
+        @AssertTrue(message = "Enter both invoice ID and invoice number, or leave both blank.")
+        boolean invoiceReferenceConsistent() {
+            return (invoiceId == null) == (invoiceNumber == null || invoiceNumber.isBlank());
+        }
+    }
+
+    record LegalHoldRequest(@NotNull Boolean legalHold) { }
+
+    @Operation(summary = "List prescription records without patient fields")
+    @ApiResponse(responseCode = "200", description = "Page of prescription records; patient details are excluded")
+    @ApiResponse(responseCode = "400", description = "Search or query validation failed")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping
+    PrescriptionPage list(@RequestParam @NotBlank(message = "Choose a purpose for viewing prescription data.")
+            @jakarta.validation.constraints.Pattern(regexp = "DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER",
+                    message = "Choose a purpose for viewing prescription data.") String purpose,
+            @RequestParam(required = false) @Size(max = 100, message = "Search text must be 100 characters or fewer.") String q,
+            @RequestParam(required = false) @Size(max = 50, message = "The schedule code must be 50 characters or fewer.") String schedule,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0) int page,
+            @RequestParam(defaultValue = "25") @jakarta.validation.constraints.Min(1) @Max(200) int size) {
+        return service.list(q, schedule, from, to, page, size, purpose);
+    }
+
+    @Operation(summary = "Prescription form choices from the tenant configuration")
+    @GetMapping("/options")
+    PrescriptionOptions options() { return service.options(); }
+
+    @Operation(summary = "Capture an encrypted prescription record")
+    @ApiResponse(responseCode = "201", description = "Prescription captured")
+    @ApiResponse(responseCode = "400", description = "Field validation failed")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "422", description = "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<PrescriptionSummary> create(@Valid @RequestBody CaptureRequest request) {
+        PrescriptionSummary created = service.create(new PrescriptionService.NewPrescription(request.branchId(),
+                request.invoiceId(), request.invoiceNumber(), request.schedule(), request.rxNumber(), request.rxDate(),
+                request.patientName()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @Operation(summary = "Read restricted prescription details; every read needs a purpose")
+    @ApiResponse(responseCode = "200", description = "Prescription details and attachment metadata")
+    @ApiResponse(responseCode = "400", description = "COMPLIANCE_ACCESS_PURPOSE_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "COMPLIANCE_PRESCRIPTION_NOT_FOUND")
+    @GetMapping("/{id}")
+    PrescriptionDetail get(@PathVariable UUID id, @RequestParam @NotBlank(message = "Choose a purpose for viewing prescription data.")
+            @jakarta.validation.constraints.Pattern(regexp = "DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER",
+                    message = "Choose a purpose for viewing prescription data.") String purpose) {
+        return service.get(id, purpose);
+    }
+
+    @Operation(summary = "Add a PDF or image attachment to an encrypted prescription record")
+    @ApiResponse(responseCode = "201", description = "Encrypted attachment stored")
+    @ApiResponse(responseCode = "400", description = "COMPLIANCE_ATTACHMENT_SIZE_INVALID or type invalid")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @PostMapping(path = "/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ResponseEntity<?> upload(@PathVariable UUID id, @RequestPart("file") MultipartFile file) {
+        if (file.getSize() > maxFileBytes) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_ATTACHMENT_SIZE_INVALID",
+                    "Choose a file within the configured upload limit.");
+        }
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.addAttachment(id, file.getBytes()));
+        } catch (IOException e) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMPLIANCE_ATTACHMENT_UNREADABLE",
+                    "This file couldn't be read. Choose it again and retry.");
+        }
+    }
+
+    @Operation(summary = "Download an encrypted attachment for a recorded purpose")
+    @ApiResponse(responseCode = "200", description = "The verified attachment bytes")
+    @ApiResponse(responseCode = "400", description = "COMPLIANCE_ACCESS_PURPOSE_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "COMPLIANCE_PRESCRIPTION_NOT_FOUND")
+    @GetMapping(path = "/{id}/attachments/{attachmentId}/content", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    ResponseEntity<ByteArrayResource> download(@PathVariable UUID id, @PathVariable UUID attachmentId,
+            @RequestParam @NotBlank(message = "Choose a purpose for viewing prescription data.")
+            @jakarta.validation.constraints.Pattern(regexp = "DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER",
+                    message = "Choose a purpose for viewing prescription data.") String purpose) {
+        AttachmentContent file = service.downloadAttachment(id, attachmentId, purpose);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name()).build().toString())
+                .body(new ByteArrayResource(file.bytes()));
+    }
+
+    @Operation(summary = "Read the tenant legal-hold flag")
+    @GetMapping(path = "/policy")
+    VaultPolicy policy() { return service.policy(); }
+
+    @Operation(summary = "Set or clear the tenant legal hold")
+    @PutMapping(path = "/policy/legal-hold", consumes = MediaType.APPLICATION_JSON_VALUE)
+    VaultPolicy setLegalHold(@Valid @RequestBody LegalHoldRequest request) {
+        return service.setLegalHold(request.legalHold());
+    }
+}
