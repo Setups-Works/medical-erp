@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@meno/api-client";
-import { actionLabel, customerLabel, isDateRangeError, linesText, plainNumber, restockLabel, restockMark, salesReturnHref, salesReturnErrorMessage } from "@/features/returns/salesReturnUtils";
+import { actionLabel, customerLabel, estimatedLineRefund, estimatedRefundTotal, isDateRangeError, linesText, plainNumber, restockChoiceLabel, restockLabel, restockMark, salesReturnErrorMessage, salesReturnHref } from "@/features/returns/salesReturnUtils";
 import { returnStatus } from "@/features/returns/utils";
 
 describe("returnStatus on a sales return", () => {
@@ -83,5 +83,28 @@ describe("salesReturnHref", () => {
   it("points at the static details route with the id encoded", () => {
     expect(salesReturnHref("abc")).toBe("/sales/returns/detail/?id=abc");
     expect(salesReturnHref("a b")).toBe("/sales/returns/detail/?id=a%20b");
+  });
+});
+
+describe("new sales return helpers", () => {
+  it("names the restock choices", () => {
+    expect(restockChoiceLabel("SALEABLE")).toBe("Goes back to stock");
+    expect(restockChoiceLabel("NOT_SALEABLE")).toBe("Not saleable");
+    expect(restockChoiceLabel("PENDING")).toBe("Decide at posting");
+  });
+  it("estimates a line as quantity x rate plus GST, in exact decimals", () => {
+    expect(estimatedLineRefund("2", "10.0000", "12.0000")).toBe("22.4000");
+    expect(estimatedLineRefund("0.1", "0.2", "0")).toBe("0.0200");
+    expect(estimatedLineRefund("3", "33.3333", "5.0000")).toBe("104.9999");
+  });
+  it("gives no estimate for a blank, zero or malformed quantity", () => {
+    for (const qty of ["", "0", "0.0000", "abc", "1.00001"]) expect(estimatedLineRefund(qty, "10", "12")).toBe("");
+  });
+  it("adds the lines without drift", () => {
+    expect(estimatedRefundTotal(["0.1000", "0.2000", ""])).toBe("0.3000");
+    expect(estimatedRefundTotal([])).toBe("0.0000");
+  });
+  it("shows the idempotency clash in plain words", () => {
+    expect(salesReturnErrorMessage(new ApiError(409, { code: "COMMON_IDEMPOTENCY_MISMATCH", detail: "x" }), "f")).toContain("different details");
   });
 });

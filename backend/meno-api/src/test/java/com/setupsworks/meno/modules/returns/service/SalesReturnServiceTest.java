@@ -37,7 +37,7 @@ class SalesReturnServiceTest {
     private final UUID user = UUID.randomUUID();
     private final SalesReturnStore store = mock(SalesReturnStore.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final SalesReturnService service = new SalesReturnService(store, permissions);
+    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -119,6 +119,27 @@ class SalesReturnServiceTest {
         verify(store).summary(eq(tenant), captor.capture());
         assertThat(captor.getValue().status()).isEqualTo("POSTED");
         assertThat(captor.getValue().pattern()).isEqualTo("%asha%");
+    }
+
+    @Test
+    void newReturnIsAvailableOnlyWithTheManagePermissionAndExchangeNever() {
+        when(store.summary(eq(tenant), any())).thenReturn(new Summary(0, BigDecimal.ZERO, 0));
+        when(permissions.has("returns.sales.manage")).thenReturn(true);
+        var open = asUser(() -> service.list(only(null, null, null), 0, 25));
+        assertThat(open.actions().get(0).available()).isTrue();
+        assertThat(open.actions().get(0).reason()).isNull();
+        assertThat(open.actions().get(1).available()).isFalse();
+    }
+
+    @Test
+    void optionsCarryTheLimitsAndTheRestockMarks() {
+        when(store.reasons()).thenReturn(List.of(new Reason("DAMAGED", "Damaged")));
+        var o = asUser(service::options);
+        assertThat(o.restockStates()).containsExactly("SALEABLE", "NOT_SALEABLE", "PENDING");
+        assertThat(o.maxLines()).isEqualTo(200);
+        assertThat(o.invoiceSearchLimit()).isEqualTo(20);
+        assertThat(o.notesMaxLength()).isEqualTo(500);
+        assertThat(o.cancelReasonMaxLength()).isEqualTo(200);
     }
 
     @Test

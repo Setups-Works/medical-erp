@@ -179,6 +179,11 @@ export type SalesReturnAction = S["SalesReturnAction"];
 export type SalesReturnDetail = S["SalesReturnDetail"];
 export type SalesReturnLine = S["SalesReturnLine"];
 export type SalesReturnOptions = S["SalesReturnOptions"];
+export type SalesReturnCreateRequest = S["SalesReturnCreateRequest"];
+export type SalesReturnLineRequest = S["SalesReturnLineRequest"];
+export type ReturnableInvoice = S["ReturnableInvoice"];
+export type ReturnableInvoiceDetail = S["ReturnableInvoiceDetail"];
+export type ReturnableInvoiceLine = S["ReturnableInvoiceLine"];
 // return inspection (RET-08)
 export type ReturnInspectionLine = S["ReturnInspectionLine"];
 export type ReturnInspectionPage = S["ReturnInspectionPage"];

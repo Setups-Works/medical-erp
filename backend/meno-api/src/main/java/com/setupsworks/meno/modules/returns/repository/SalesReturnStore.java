@@ -7,6 +7,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +49,25 @@ public class SalesReturnStore {
     public record Filter(String status, UUID partyId, UUID branchId, String reason, String pattern, LocalDate from,
             LocalDate to) {
     }
+
+    /** A posted invoice a return can be made against. */
+    public record InvoiceRef(UUID id, String docNo, LocalDate docDate, UUID partyId, String customerName,
+            UUID branchId, String branchName, BigDecimal grandTotal) {
+    }
+
+    /** A sold line with how much has already come back (DRAFT and POSTED returns, not CANCELLED). */
+    public record InvoiceLine(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
+            LocalDate expiryDate, BigDecimal qty, BigDecimal rate, BigDecimal gstRate, BigDecimal taxable,
+            BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, BigDecimal returnedQty) {
+    }
+
+    private static final String INVOICE_SELECT = """
+            select i.id, i.doc_no, i.doc_date, i.party_id, coalesce(i.customer_name, p.name) as customer_name,
+                   i.branch_id, b.name as branch_name, i.grand_total
+              from sales_invoice i
+              join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
+              left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id
+             where i.tenant_id = :tenantId and i.status = 'POSTED' and i.branch_id in (:branchIds)""";
 
     private static final String FROM = """
               from sales_return r
@@ -119,6 +139,57 @@ public class SalesReturnStore {
         return jdbc.query(SELECT + FROM + filter(f, p)
                 + " order by r.return_date desc, r.created_at desc, r.id desc offset :offset limit :limit", p,
                 SalesReturnStore::header);
+    }
+
+    /**
+     * Posted invoices of the given branches, newest first. {@code pattern} (already-escaped LIKE text, may be null)
+     * matches the invoice number or the customer name. The caller passes at least one branch.
+     */
+    public List<InvoiceRef> searchInvoices(UUID tenantId, Collection<UUID> branchIds, String pattern, int limit) {
+        MapSqlParameterSource p = tenant(tenantId).addValue("branchIds", branchIds).addValue("limit", limit);
+        String match = "";
+        if (pattern != null) {
+            match = " and (lower(i.doc_no) like :pattern escape '\\' "
+                    + "or lower(coalesce(i.customer_name, p.name, '')) like :pattern escape '\\')";
+            p.addValue("pattern", pattern);
+        }
+        return jdbc.query(INVOICE_SELECT + match + " order by i.doc_date desc, i.id desc limit :limit", p,
+                SalesReturnStore::invoice);
+    }
+
+    /** One posted invoice of the given branches; empty for any other id (also another tenant's). */
+    public Optional<InvoiceRef> invoice(UUID tenantId, UUID invoiceId, Collection<UUID> branchIds) {
+        return jdbc.query(INVOICE_SELECT + " and i.id = :id",
+                tenant(tenantId).addValue("branchIds", branchIds).addValue("id", invoiceId),
+                SalesReturnStore::invoice).stream().findFirst();
+    }
+
+    public List<InvoiceLine> invoiceLines(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select l.id, l.line_no, l.item_id, l.item_name, l.batch_id, l.batch_no, l.expiry_date, l.qty, l.rate,
+                       l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst, l.line_total,
+                       (select coalesce(sum(rl.qty), 0)
+                          from sales_return_line rl
+                          join sales_return r on r.id = rl.return_id and r.tenant_id = rl.tenant_id
+                         where rl.tenant_id = l.tenant_id and rl.sales_line_id = l.id
+                           and r.status in ('DRAFT', 'POSTED')) as returned_qty
+                  from sales_line l
+                 where l.tenant_id = :tenantId and l.invoice_id = :invoiceId order by l.line_no""",
+                tenant(tenantId).addValue("invoiceId", invoiceId),
+                (rs, n) -> new InvoiceLine(rs.getObject("id", UUID.class), rs.getInt("line_no"),
+                        rs.getObject("item_id", UUID.class), rs.getString("item_name"),
+                        rs.getObject("batch_id", UUID.class), rs.getString("batch_no"),
+                        rs.getObject("expiry_date", LocalDate.class), rs.getBigDecimal("qty"),
+                        rs.getBigDecimal("rate"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"),
+                        rs.getBigDecimal("cgst"), rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"),
+                        rs.getBigDecimal("line_total"), rs.getBigDecimal("returned_qty")));
+    }
+
+    private static InvoiceRef invoice(ResultSet rs, int n) throws SQLException {
+        return new InvoiceRef(rs.getObject("id", UUID.class), rs.getString("doc_no"),
+                rs.getObject("doc_date", LocalDate.class), rs.getObject("party_id", UUID.class),
+                rs.getString("customer_name"), rs.getObject("branch_id", UUID.class), rs.getString("branch_name"),
+                rs.getBigDecimal("grand_total"));
     }
 
     public boolean branchExists(UUID tenantId, UUID branchId) {

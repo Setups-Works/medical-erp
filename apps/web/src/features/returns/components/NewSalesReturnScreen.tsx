@@ -1,0 +1,92 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useReturnableInvoice, useSalesReturnOptions } from "../salesReturnQueries";
+import { SALES_RETURNS_HREF, SALES_RETURN_MANAGE_PERMISSION, salesReturnErrorMessage } from "../salesReturnUtils";
+import { NewSalesReturnForm } from "./NewSalesReturnForm";
+import { SalesReturnInvoicePicker } from "./SalesReturnInvoicePicker";
+
+const header = (
+  <>
+    Sales /{" "}
+    <Link href={SALES_RETURNS_HREF} className="hover:text-ink">
+      Sales returns
+    </Link>{" "}
+    / New
+  </>
+);
+
+/**
+ * Create sales return (/sales/returns/new, RET-01, POS-12): pick a posted invoice, say how much of each line comes back,
+ * why, and whether it goes back on the shelf. It saves a draft only: stock and the credit note are not touched, because
+ * posting a return is not built yet. Needs returns.sales.manage; the API checks everything again. Not here: a return
+ * without the original bill (RET-09, the rule is not confirmed) and exchange.
+ */
+export function NewSalesReturnScreen() {
+  const permissions = usePermissions();
+  const canManage = permissions.has(SALES_RETURN_MANAGE_PERMISSION);
+  const options = useSalesReturnOptions(canManage);
+  const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  const detail = useReturnableInvoice(invoiceId);
+
+  if (!permissions.isPending && !permissions.isError && !canManage) {
+    return (
+      <div data-testid="srn-denied">
+        <Callout tone="warning">You don&rsquo;t have permission to make sales returns. Ask the business owner if you need it.</Callout>
+      </div>
+    );
+  }
+  if (options.isError) {
+    return (
+      <Callout
+        tone="critical"
+        action={
+          <Button variant="outline" size="sm" onClick={() => void options.refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        {salesReturnErrorMessage(options.error, "Couldn't open the new return form.")}
+      </Callout>
+    );
+  }
+  if (!options.data) return <Skeleton className="h-64" />;
+
+  if (invoiceId && detail.data) return <NewSalesReturnForm key={invoiceId} options={options.data} detail={detail.data} onChangeInvoice={() => setInvoiceId(null)} />;
+
+  return (
+    <div className="flex flex-col gap-5" data-testid="srn-step-invoice">
+      <PageHeader eyebrow={header} title="Create sales return" description="Choose the posted invoice the goods came from. This saves a draft: stock and the credit note do not change yet." className="mb-0" />
+      <Card className="flex flex-col gap-4">
+        <h2 className="text-[13.5px] font-medium text-ink">Step 1. Find the invoice</h2>
+        {invoiceId && detail.isError ? (
+          <Callout
+            tone="critical"
+            action={
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>
+                  Try again
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setInvoiceId(null)}>
+                  Choose another
+                </Button>
+              </div>
+            }
+          >
+            <span data-testid="srn-invoice-error">{salesReturnErrorMessage(detail.error, "Couldn't open this invoice.")}</span>
+          </Callout>
+        ) : invoiceId ? (
+          <Skeleton className="h-24" />
+        ) : (
+          <SalesReturnInvoicePicker onPick={setInvoiceId} />
+        )}
+      </Card>
+      <p className="text-[12.5px] text-ink-3" data-testid="srn-not-available">
+        Not available yet: a return without the original bill (the rule is not confirmed) and exchange.
+      </p>
+    </div>
+  );
+}

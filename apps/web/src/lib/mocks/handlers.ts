@@ -3981,7 +3981,7 @@ const SALES_RETURN_REASONS: [string, string][] = [
   ["EXPIRED", "Expired"],
 ];
 const SALES_RETURN_ACTION_REASONS: [string, string][] = [
-  ["NEW_RETURN", "A return is made against a posted sales invoice, and counter billing is not built yet."],
+  ["NEW_RETURN", "You don't have permission to make a sales return."],
   ["EXCHANGE", "An exchange needs counter billing and sales returns, which are not built yet."],
 ];
 const salesReturnFlag = () => {
@@ -4063,13 +4063,113 @@ const salesReturnDetail = (r: (typeof SAMPLE_SALES_RETURNS)[number]) => {
     lines,
   };
 };
+// ---- new sales return (RET-01, returns.sales.manage): a draft against a posted invoice. No posted invoice exists until
+// counter billing is built, so the search is empty unless sessionStorage "meno.mock.salesreturns" is "many" or "invoices"
+// (three made-up posted invoices; INV/26-27/2001 has a line already fully returned). Drafts are kept per tenant in
+// sessionStorage, and the same Idempotency-Key returns the same draft. Answers the API's 4xx for a short search, an unknown
+// invoice, reason or line, a quantity over what is returnable and a reused key with other details.
+type MockReturnableLine = { salesLineId: string; lineNo: number; itemId: string; itemName: string; batchId: string; batchNo: string; expiryDate: string; soldQty: string; returnedQty: string; returnableQty: string; rate: string; gstRate: string };
+const RETURNABLE_INVOICES = [
+  { id: "00000000-0000-4000-8000-0000000b0001", docNo: "INV/26-27/2001", docDate: "2026-12-02", partyId: "00000000-0000-4000-8000-0000000200a1", customerName: "Sample Customer", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", grandTotal: "245.6000" },
+  { id: "00000000-0000-4000-8000-0000000b0002", docNo: "INV/26-27/2002", docDate: "2026-12-04", partyId: "00000000-0000-4000-8000-0000000200a2", customerName: "Example Retailers", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", grandTotal: "1180.0000" },
+  { id: "00000000-0000-4000-8000-0000000b0003", docNo: "INV/26-27/2003", docDate: "2026-12-05", partyId: "00000000-0000-4000-8000-0000000200a1", customerName: "Sample Customer", branchId: "00000000-0000-4000-8000-0000000000b1", branchName: "Main shop", grandTotal: "56.0000" },
+];
+const RETURNABLE_LINES: Record<string, MockReturnableLine[]> = {
+  [RETURNABLE_INVOICES[0]!.id]: [
+    { salesLineId: "00000000-0000-4000-8000-0000000c0101", lineNo: 1, itemId: "00000000-0000-4000-8000-00000004000a", itemName: "Sample Tablet 500", batchId: "00000000-0000-4000-8000-000000000501", batchNo: "B-1001", expiryDate: "2027-08-31", soldQty: "10.0000", returnedQty: "2.0000", returnableQty: "8.0000", rate: "10.0000", gstRate: "12.0000" },
+    { salesLineId: "00000000-0000-4000-8000-0000000c0102", lineNo: 2, itemId: "00000000-0000-4000-8000-00000004000b", itemName: "Example Syrup 100 ml", batchId: "00000000-0000-4000-8000-000000000502", batchNo: "S-77", expiryDate: "2027-03-31", soldQty: "3.0000", returnedQty: "0.0000", returnableQty: "3.0000", rate: "45.5000", gstRate: "5.0000" },
+    { salesLineId: "00000000-0000-4000-8000-0000000c0103", lineNo: 3, itemId: "00000000-0000-4000-8000-00000004000c", itemName: "Sample Ointment 15 g", batchId: "00000000-0000-4000-8000-000000000503", batchNo: "O-12", expiryDate: "2027-01-31", soldQty: "1.0000", returnedQty: "1.0000", returnableQty: "0.0000", rate: "30.0000", gstRate: "12.0000" },
+  ],
+  [RETURNABLE_INVOICES[1]!.id]: [
+    { salesLineId: "00000000-0000-4000-8000-0000000c0201", lineNo: 1, itemId: "00000000-0000-4000-8000-00000004000a", itemName: "Sample Tablet 500", batchId: "00000000-0000-4000-8000-000000000501", batchNo: "B-1001", expiryDate: "2027-08-31", soldQty: "100.0000", returnedQty: "0.0000", returnableQty: "100.0000", rate: "10.0000", gstRate: "12.0000" },
+  ],
+  [RETURNABLE_INVOICES[2]!.id]: [
+    { salesLineId: "00000000-0000-4000-8000-0000000c0301", lineNo: 1, itemId: "00000000-0000-4000-8000-00000004000b", itemName: "Example Syrup 100 ml", batchId: "00000000-0000-4000-8000-000000000502", batchNo: "S-77", expiryDate: "2027-03-31", soldQty: "1.0000", returnedQty: "0.0000", returnableQty: "1.0000", rate: "50.0000", gstRate: "12.0000" },
+  ],
+};
+const hasReturnableInvoices = () => ["many", "invoices"].includes(salesReturnFlag());
+const SALES_RETURN_STORE_KEY = "meno.mock-sales-returns.v1";
+type SavedSalesReturns = Record<string, { returns: Json[]; keys: Record<string, { id: string; fingerprint: string }> }>;
+const savedSalesReturns = (): SavedSalesReturns => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SALES_RETURN_STORE_KEY) ?? "{}") as SavedSalesReturns;
+  } catch {
+    return {};
+  }
+};
+const salesReturnWriteHandlers = [
+  http.get(
+    `${API}/sales-returns/returnable-invoices`,
+    withAuth(({ user, request }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      const q = tidyName(new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("RETURNS_SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const items = (hasReturnableInvoices() ? RETURNABLE_INVOICES : []).filter((i) => !q || `${i.docNo} ${i.customerName}`.toLowerCase().includes(q)).sort((a, b) => b.docDate.localeCompare(a.docDate));
+      return HttpResponse.json({ items, limit: 20 });
+    }),
+  ),
+  http.get(
+    `${API}/sales-returns/returnable-invoices/:invoiceId`,
+    withAuth(({ user, params }) => {
+      if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      const invoice = hasReturnableInvoices() ? RETURNABLE_INVOICES.find((i) => i.id === params.invoiceId) : undefined;
+      return invoice ? HttpResponse.json({ invoice, lines: RETURNABLE_LINES[invoice.id] ?? [] }) : problem(404, "RETURNS_SALES_INVOICE_NOT_FOUND", "This invoice isn't there, or it isn't posted.");
+    }),
+  ),
+  http.post(
+    `${API}/sales-returns`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      const b = (await request.json()) as { salesInvoiceId?: string; reasonCode?: string; notes?: string; lines?: { salesLineId?: string; qty?: string; restockState?: string }[] };
+      const mine = savedSalesReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const key = request.headers.get("Idempotency-Key");
+      const fingerprint = JSON.stringify(b);
+      const earlier = key ? mine.keys[key] : undefined;
+      if (earlier) {
+        if (earlier.fingerprint !== fingerprint) return returnProblem(409, "COMMON_IDEMPOTENCY_MISMATCH", "This Idempotency-Key was used with a different request.");
+        return HttpResponse.json(mine.returns.find((r) => r.id === earlier.id), { status: 200, headers: { ETag: '"0"' } });
+      }
+      const invoice = hasReturnableInvoices() ? RETURNABLE_INVOICES.find((i) => i.id === b.salesInvoiceId) : undefined;
+      if (!b.salesInvoiceId) return returnProblem(400, "RETURNS_SALES_INVOICE_REQUIRED", "Choose the invoice to return.", "salesInvoiceId");
+      if (!invoice) return returnProblem(404, "RETURNS_SALES_INVOICE_NOT_FOUND", "This invoice isn't there, or it isn't posted.");
+      if (!SALES_RETURN_REASONS.some(([c]) => c === b.reasonCode)) return returnProblem(400, "RETURNS_SALES_REASON_INVALID", "Choose a reason from the list.", "reasonCode");
+      if (!b.lines?.length) return returnProblem(400, "RETURNS_SALES_LINES_REQUIRED", "Add at least one line to the return.", "lines");
+      if ((b.notes ?? "").length > 500) return returnProblem(400, "RETURNS_SALES_NOTES_INVALID", "Notes can be up to 500 characters.", "notes");
+      const sold = RETURNABLE_LINES[invoice.id] ?? [];
+      const lines = [];
+      let net = d(0);
+      for (const [n, l] of b.lines.entries()) {
+        const s = sold.find((x) => x.salesLineId === l.salesLineId);
+        if (!s) return returnProblem(404, "RETURNS_SALES_LINE_NOT_ON_INVOICE", "This line is not on the invoice.", `lines[${n}].salesLineId`);
+        if (!/^(0|[1-9][0-9]{0,4})(\.[0-9]{1,4})?$/.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return returnProblem(400, "RETURNS_SALES_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 4 decimals.", `lines[${n}].qty`);
+        if (d(l.qty ?? "0").gt(s.returnableQty)) return returnProblem(422, "RETURNS_QTY_EXCEEDS_SOLD", `${s.itemName}: only ${d(s.returnableQty).toString()} can still be returned (sold ${d(s.soldQty).toString()}, already returned ${d(s.returnedQty).toString()}).`, `lines[${n}].qty`);
+        const state = l.restockState ?? "PENDING";
+        if (!["SALEABLE", "NOT_SALEABLE", "PENDING"].includes(state)) return returnProblem(400, "RETURNS_SALES_RESTOCK_STATE_INVALID", "Choose saleable, not saleable or decide later.", `lines[${n}].restockState`);
+        const taxable = d(l.qty ?? "0").times(s.rate);
+        const lineTotal = taxable.times(d(1).plus(d(s.gstRate).div(100)));
+        net = net.plus(lineTotal);
+        lines.push({ lineNo: n + 1, salesLineId: s.salesLineId, itemId: s.itemId, itemName: s.itemName, batchId: s.batchId, batchNo: s.batchNo, qty: fixed(d(l.qty ?? "0"), 4), rate: s.rate, gstRate: s.gstRate, taxable: fixed(taxable, 4), cgst: "0.0000", sgst: "0.0000", igst: "0.0000", lineTotal: fixed(lineTotal, 4), restockState: state });
+      }
+      const reason = SALES_RETURN_REASONS.find(([c]) => c === b.reasonCode)!;
+      const saved = {
+        id: newId(), returnNo: `SR/26-27/${String(mine.returns.length + 1).padStart(6, "0")}`, returnDate: today(), branchId: invoice.branchId, branchName: invoice.branchName, fyId: "00000000-0000-4000-8000-0000000000f1",
+        partyId: invoice.partyId, customerName: invoice.customerName, invoice: { id: invoice.id, docNo: invoice.docNo, docDate: invoice.docDate }, reasonCode: reason[0], reasonLabel: reason[1], notes: b.notes || undefined, status: "DRAFT",
+        taxableTotal: fixed(net, 4), cgstTotal: "0.0000", sgstTotal: "0.0000", igstTotal: "0.0000", cessTotal: "0.0000", roundOff: "0.0000", net: fixed(net, 4), createdAt: new Date().toISOString(), version: 0, lines,
+      };
+      sessionStorage.setItem(SALES_RETURN_STORE_KEY, JSON.stringify({ ...savedSalesReturns(), [tenant.id]: { returns: [...mine.returns, saved], keys: key ? { ...mine.keys, [key]: { id: saved.id as string, fingerprint } } : mine.keys } }));
+      return HttpResponse.json(saved, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+];
 const salesReturnHandlers = [
   http.get(
     `${API}/sales-returns/options`,
     withAuth(({ user }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
-      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"] });
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200 });
     }),
   ),
   http.get(
@@ -4094,10 +4194,11 @@ const salesReturnHandlers = [
       return HttpResponse.json({
         ...pageOf(all, p),
         summary: { returnCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((r) => r.status === "DRAFT").length },
-        actions: SALES_RETURN_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+        actions: SALES_RETURN_ACTION_REASONS.map(([key, reason]) => (key === "NEW_RETURN" ? { key, available: permissionsOf(user).includes("returns.sales.manage"), reason: permissionsOf(user).includes("returns.sales.manage") ? undefined : "You don't have permission to make a sales return." } : { key, available: false, reason })),
       });
     }),
   ),
+  ...salesReturnWriteHandlers,
   http.get(
     `${API}/sales-returns/:id`,
     withAuth(({ user, params }) => {

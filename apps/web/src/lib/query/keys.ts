@@ -226,6 +226,9 @@ export const keys = {
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
     returnOptions: ["sales", "returns", "options"] as const,
+    // new sales return: posted invoices that can still be returned against (RET-01)
+    returnableInvoices: (q: string, branchId: string) => ["sales", "returns", "returnable", q, branchId] as const,
+    returnableInvoice: (id: string) => ["sales", "returns", "returnable", "invoice", id] as const,
     // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)
     creditNotes: (filter: Record<string, string | undefined>, page: number) => ["sales", "credit-notes", filter, page] as const,
     creditNoteDetail: (id: string) => ["sales", "credit-notes", "detail", id] as const,
