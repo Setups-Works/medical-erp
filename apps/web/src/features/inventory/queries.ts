@@ -123,11 +123,14 @@ export function useAdjustments(filter: AdjustmentFilter, page: number) {
 export const useAdjustment = (id: string) =>
   useQuery({ queryKey: keys.inventory.adjustment(id), queryFn: () => api.get("/api/v1/stock-adjustments/{id}", { params: { id } }), enabled: Boolean(id) });
 
-/** Batches to pick from (search 2+ letters). No previous-page placeholder: a pick must never be made from the last search's list. */
-export function usePickBatches(q: string | undefined, branchId: string | undefined, page: number, enabled = true) {
+/**
+ * Batches to pick from (search 2+ letters). No previous-page placeholder: a pick must never be made from the last search's list.
+ * `expiredOnly` asks the server for batches past their expiry date that still have stock (its date, not the browser's).
+ */
+export function usePickBatches(q: string | undefined, branchId: string | undefined, page: number, enabled = true, expiredOnly = false) {
   return useQuery({
-    queryKey: [...keys.inventory.pickBatches(q ?? "", branchId ?? ""), page],
-    queryFn: () => api.get("/api/v1/stock/batches/pick", { query: { q, branchId, page, size: PICK_BATCH_PAGE_SIZE } }),
+    queryKey: [...keys.inventory.pickBatches(q ?? "", branchId ?? ""), page, expiredOnly],
+    queryFn: () => api.get("/api/v1/stock/batches/pick", { query: { q, branchId, expiredOnly: expiredOnly || undefined, page, size: PICK_BATCH_PAGE_SIZE } }),
     enabled,
   });
 }

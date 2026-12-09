@@ -545,6 +545,18 @@ class StockAdjustmentIntegrationTest {
         call(get(PICKER + "?size=4&page=1"), owner).andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.totalPages").value(2));
         call(get(PICKER + "?size=101"), owner).andExpect(status().isBadRequest());
+
+        // expiredOnly: expired AND still in stock, by the server's date; an expired batch with no stock is left out.
+        UUID expiredEmpty = Uuids.v7();
+        batch(owner, w.main(), item(owner, "Cetirizine 10", null), expiredEmpty, "EXP-EMPTY", TODAY.minusDays(9), "ACTIVE", null);
+        call(get(PICKER + "?expiredOnly=true"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].batchId").value(w.expired().toString()))
+                .andExpect(jsonPath("$.items[0].expiryState").value("EXPIRED"));
+        call(get(PICKER + "?expiredOnly=true&q=amox"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(get(PICKER + "?expiredOnly=true&q=paracetamol"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(PICKER + "?expiredOnly=true&branchId=" + w.second()), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(PICKER + "?expiredOnly=false"), owner).andExpect(jsonPath("$.totalItems").value(7));
+        call(get(PICKER + "?expiredOnly=maybe"), owner).andExpect(status().isBadRequest());
     }
 
     // ================================================================ database
@@ -643,6 +655,9 @@ class StockAdjustmentIntegrationTest {
         call(get(URL + "?branchId=" + wa.main()), b).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INVENTORY_BRANCH_NOT_FOUND"));
         call(get(PICKER + "?branchId=" + wa.main()), b).andExpect(status().isNotFound());
+        call(get(PICKER + "?branchId=" + wa.main() + "&expiredOnly=true"), b).andExpect(status().isNotFound());
+        call(get(PICKER + "?expiredOnly=true"), b).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].batchId").value(wb.expired().toString()));
         call(get(REASONS), b).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(4));
         create(b.bearer(), body("CORRECTION", "Into A's batch", line(wa.b1(), "1")), null).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("INVENTORY_BATCH_NOT_FOUND"));

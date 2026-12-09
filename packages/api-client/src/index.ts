@@ -179,6 +179,13 @@ export type SalesReturnAction = S["SalesReturnAction"];
 export type SalesReturnDetail = S["SalesReturnDetail"];
 export type SalesReturnLine = S["SalesReturnLine"];
 export type SalesReturnOptions = S["SalesReturnOptions"];
+// return inspection (RET-08)
+export type ReturnInspectionLine = S["ReturnInspectionLine"];
+export type ReturnInspectionPage = S["ReturnInspectionPage"];
+export type ReturnInspectionSummary = S["ReturnInspectionSummary"];
+export type ReturnInspectionOptions = S["ReturnInspectionOptions"];
+export type ReturnInspectionResultOption = S["ReturnInspectionResultOption"];
+export type ReturnInspectionRequest = S["ReturnInspectionRequest"];
 export type SalesCreditNoteSummary = S["SalesCreditNoteSummary"];
 export type SalesCreditNotePage = S["SalesCreditNotePage"];
 export type SalesCreditNoteTotals = S["SalesCreditNoteTotals"];
@@ -294,6 +301,10 @@ export type PurchaseReportSupplierRow = S["PurchaseReportSupplierRow"];
 export type InvoiceCheck = S["InvoiceCheck"];
 export type InvoiceCheckPage = S["InvoiceCheckPage"];
 export type InvoiceCheckDetail = S["InvoiceCheckDetail"];
+export type HsnSummary = S["HsnSummary"];
+export type HsnSummaryRow = S["HsnSummaryRow"];
+export type HsnSummaryTotals = S["HsnSummaryTotals"];
+export type HsnSummaryOptions = S["HsnSummaryOptions"];
 export type IssueView = S["IssueView"];
 export type LineCheck = S["LineCheck"];
 export type MastersCheck = S["MastersCheck"];
@@ -396,6 +407,13 @@ export type CeilingOptions = S["CeilingOptions"];
 export type CeilingBatchResult = S["CeilingBatchResult"];
 export type CeilingMrpCheckPage = S["CeilingMrpCheckPage"];
 export type NewCeilingPriceRequest = S["NewCeilingPriceRequest"];
+// banned and recalled drugs (CAT-12, CMP-06)
+export type BannedDrug = S["BannedDrug"];
+export type BannedDrugPage = S["BannedDrugPage"];
+export type BannedDrugOptions = S["BannedDrugOptions"];
+export type BannedDrugCheck = S["BannedDrugCheck"];
+export type BannedDrugRequest = S["BannedDrugRequest"];
+export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
 
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];

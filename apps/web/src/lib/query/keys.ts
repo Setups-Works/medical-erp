@@ -23,6 +23,13 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
   },
 
+  // return inspection (returns /api/v1/return-inspections, RET-08) — Ashok
+  returnInspection: {
+    all: ["return-inspection"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["return-inspection", "list", filter, page] as const,
+    options: ["return-inspection", "options"] as const,
+  },
+
   // devices (sync /api/v1/sync/devices, AUT-11) — Nitheesh
   devices: {
     options: ["devices", "options"] as const,
@@ -106,6 +113,9 @@ export const keys = {
     ceilingOptions: ["compliance", "ceiling", "options"] as const,
     ceilings: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "ceiling", "list", filter, page] as const,
     mrpCheck: (status: string, page: number) => ["compliance", "ceiling", "mrp-check", status, page] as const,
+    // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
+    bannedOptions: ["compliance", "banned-drugs", "options"] as const,
+    banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -188,6 +198,12 @@ export const keys = {
     invoices: (filter: Record<string, string | undefined>, page: number) => ["gst-validation", "invoices", filter, page] as const,
     invoice: (id: string) => ["gst-validation", "invoice", id] as const,
     masters: ["gst-validation", "masters"] as const,
+  },
+  // HSN summary (taxation /api/v1/gst/hsn-summary, GST-02)
+  hsnSummary: {
+    all: ["hsn-summary"] as const,
+    options: ["hsn-summary", "options"] as const,
+    report: (filter: Record<string, string | undefined>) => ["hsn-summary", "report", filter] as const,
   },
 
   reports: {
