@@ -84,7 +84,7 @@ class PermissionAdminIntegrationTest {
         call(get("/api/v1/admin/roles/PHARMACIST"), bearer, null)
                 .andExpect(jsonPath("$.customised").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.rack.view",
-                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.doctor.manage", "compliance.doctor.view", "identity.user.view", "inventory.adjustment.create",
+                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.ceiling.manage", "compliance.ceiling.view", "compliance.doctor.manage", "compliance.doctor.view", "identity.user.view", "inventory.adjustment.create",
                         "inventory.adjustment.view", "inventory.lowstock.view", "inventory.stock.view", "party.customer.view", "returns.inspection.manage", "returns.inspection.view", "returns.sales.view", "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "tenancy.practice.view")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)

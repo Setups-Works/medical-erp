@@ -61,7 +61,8 @@ public enum AuditEntity {
     DOCTOR("Doctor"),
     HELD_BILL("Held bill"),
     BANNED_DRUG("Banned or recalled drug"),
-    RETURN_INSPECTION("Return inspection");
+    RETURN_INSPECTION("Return inspection"),
+    CEILING_PRICE("Ceiling price");
 
     private final String label;
 

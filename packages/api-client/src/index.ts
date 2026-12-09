@@ -400,6 +400,13 @@ export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
 
+// NPPA / DPCO ceiling prices and the advisory MRP check (CMP-12)
+export type CeilingEntry = S["CeilingEntry"];
+export type CeilingEntryPage = S["CeilingEntryPage"];
+export type CeilingOptions = S["CeilingOptions"];
+export type CeilingBatchResult = S["CeilingBatchResult"];
+export type CeilingMrpCheckPage = S["CeilingMrpCheckPage"];
+export type NewCeilingPriceRequest = S["NewCeilingPriceRequest"];
 // banned and recalled drugs (CAT-12, CMP-06)
 export type BannedDrug = S["BannedDrug"];
 export type BannedDrugPage = S["BannedDrugPage"];

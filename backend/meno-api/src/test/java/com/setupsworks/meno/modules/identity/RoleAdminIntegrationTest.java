@@ -203,7 +203,7 @@ class RoleAdminIntegrationTest {
         // catalog.schedule.manage and, since V202612031100, catalog.item.discontinue; party.customer.view since V202612012300, inventory.stock.view since V202612031900), not tenant A's changes.
         call(get("/api/v1/admin/roles/PHARMACIST"), b.bearer(), null)
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.rack.view",
-                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.doctor.manage", "compliance.doctor.view", "inventory.adjustment.create", "inventory.adjustment.view",
+                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.ceiling.manage", "compliance.ceiling.view", "compliance.doctor.manage", "compliance.doctor.view", "inventory.adjustment.create", "inventory.adjustment.view",
                         "inventory.lowstock.view", "inventory.stock.view", "party.customer.view", "returns.inspection.manage", "returns.inspection.view", "returns.sales.view", "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "tenancy.practice.view")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.roles[?(@.code == '%s')]".formatted(code)).isEmpty())

@@ -1,5 +1,6 @@
-import type { Doctor, DoctorRequest } from "@meno/api-client";
-import type { DoctorForm, DoctorValues } from "@meno/validation";
+import type { CeilingBatchResult, CeilingEntry, Doctor, DoctorRequest, NewCeilingPriceRequest } from "@meno/api-client";
+import { formatMoney } from "@meno/ui";
+import type { CeilingPriceForm, CeilingPriceValues, DoctorForm, DoctorValues } from "@meno/validation";
 
 export const MIN_SEARCH = 2;
 
@@ -55,3 +56,53 @@ export const registrationText = (d: Doctor) => (d.regNo ? `${d.regNo} · ${d.cou
 export const doctorSubtitle = (d: Doctor) => [d.qualification, d.specialisation].filter(Boolean).join(" · ");
 
 export const clinicText = (d: Doctor) => [d.clinic, d.city].filter(Boolean).join(", ") || "—";
+
+// ---------------------------------------------------------------- NPPA ceiling prices (CMP-12)
+
+
+/** The words the page uses for what it is, kept in one place so the banners and the empty states agree. */
+export const CEILING_SOURCE_NOTE = "Ceiling prices are entered by your pharmacy from NPPA notifications. MENO does not supply or update them.";
+export const CEILING_ADVISORY_NOTE = "Advisory only: purchase and billing do not check these prices until they are built.";
+export const CEILING_EMPTY = "No ceiling prices recorded.";
+export const MRP_EMPTY = "Nothing to check yet.";
+
+export const emptyCeilingForm: CeilingPriceForm = { itemId: "", ceilingPrice: "", validFrom: "", notificationNo: "", notificationDate: "", note: "" };
+
+/** Empty note is left out: the API stores it as not given. */
+export function formToCeilingRequest(v: CeilingPriceValues): NewCeilingPriceRequest {
+  return { itemId: v.itemId, ceilingPrice: v.ceilingPrice, validFrom: v.validFrom, notificationNo: v.notificationNo, notificationDate: v.notificationDate, note: v.note || undefined };
+}
+
+/**
+ * A price as the API holds it (4 decimals): rupees and paise as usual, the extra decimals only when they are not zero,
+ * so an entry copied as 12.5050 is not shown as 12.50.
+ */
+export function formatPrice(value: string | undefined): string {
+  if (!value) return "—";
+  const [whole = "0", frac = ""] = value.split(".");
+  const extra = frac.slice(2).replace(/0+$/, "");
+  const base = formatMoney(`${whole}.${frac.slice(0, 2).padEnd(2, "0")}`);
+  return extra ? `${base}${extra}` : base;
+}
+
+export type EntryStatus = "ACTIVE" | "UPCOMING" | "ENDED";
+export const ENTRY_STATUS: Record<EntryStatus, { label: string; tint: "green" | "amber" | "slate" }> = {
+  ACTIVE: { label: "In force", tint: "green" },
+  UPCOMING: { label: "Not started", tint: "amber" },
+  ENDED: { label: "Ended", tint: "slate" },
+};
+export const entryStatus = (e: CeilingEntry) => ENTRY_STATUS[(e.status as EntryStatus | undefined) ?? "ACTIVE"] ?? ENTRY_STATUS.ACTIVE;
+
+/** "01 Apr 2026 to 31 Mar 2027", or "from 01 Apr 2026" while open-ended. */
+export const periodText = (e: CeilingEntry, date: (d: string | undefined) => string) => (e.validTo ? `${date(e.validFrom)} to ${date(e.validTo)}` : `from ${date(e.validFrom)}`);
+
+export type MrpResult = "OVER" | "WITHIN" | "NO_RATE";
+export const MRP_RESULT: Record<MrpResult, { label: string; tint: "red" | "green" | "amber" }> = {
+  OVER: { label: "Over ceiling", tint: "red" },
+  WITHIN: { label: "Within ceiling", tint: "green" },
+  NO_RATE: { label: "No GST rate", tint: "amber" },
+};
+export const mrpResult = (r: CeilingBatchResult) => MRP_RESULT[(r.result as MrpResult | undefined) ?? "NO_RATE"] ?? MRP_RESULT.NO_RATE;
+
+/** The ceiling search follows the same rule as the doctor search: nothing is sent until there are enough characters. */
+export const ceilingSearchTerm = doctorSearchTerm;

@@ -6892,6 +6892,114 @@ const doctorHandlers = [
   http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
 ];
 
+// ---------------------------------------------------------------- NPPA ceiling prices (compliance CeilingPriceController, CMP-12)
+// E2E / dev switch: sessionStorage "meno.mock.ceiling" = "sample" starts with three entries and three batches in stock (one OVER,
+// one WITHIN, one NO_RATE); otherwise the list starts empty (the pharmacy records every price itself). Synthetic numbers only.
+type MockCeiling = { id: string; tenantId: string; itemId: string; itemName: string; ceilingPrice: string; validFrom: string; validTo?: string; notificationNo: string; notificationDate: string; note?: string; version: number; updatedAt: string };
+const mockCeilings: MockCeiling[] = [];
+const ceilingKeys = new Map<string, string>();
+const seededCeilingTenants = new Set<string>();
+const CEILING_TODAY = () => new Date().toISOString().slice(0, 10);
+const ceilingStatus = (c: MockCeiling) => (c.validFrom > CEILING_TODAY() ? "UPCOMING" : c.validTo && c.validTo < CEILING_TODAY() ? "ENDED" : "ACTIVE");
+const ceilingView = (c: MockCeiling) => {
+  const { tenantId: _tenantId, ...rest } = c;
+  return { ...rest, status: ceilingStatus(c) };
+};
+const CEILING_SAMPLE_BATCHES = [
+  { itemIndex: 0, batchNo: "PCM-B1", mrp: "224.0000", gstRate: "12.0000", mrpExGst: "200.0000", ceilingPrice: "100.0000", excess: "100.0000", result: "OVER" },
+  { itemIndex: 3, batchNo: "CTZ-B1", mrp: "100.0000", gstRate: "12.0000", mrpExGst: "89.2857", ceilingPrice: "100.0000", excess: "0.0000", result: "WITHIN" },
+  { itemIndex: 5, batchNo: "ORS-B1", mrp: "30.0000", gstRate: undefined, mrpExGst: undefined, ceilingPrice: "25.0000", excess: undefined, result: "NO_RATE" },
+] as const;
+function seedCeilings(tenantId: string) {
+  if (seededCeilingTenants.has(tenantId)) return;
+  seededCeilingTenants.add(tenantId);
+  if (sessionStorage.getItem("meno.mock.ceiling") !== "sample") return;
+  for (const b of CEILING_SAMPLE_BATCHES) {
+    const item = mockItems()[b.itemIndex]!;
+    mockCeilings.push({ id: newId(), tenantId, itemId: item.id, itemName: item.name, ceilingPrice: b.ceilingPrice, validFrom: "2026-04-01", notificationNo: "S.O. 1234(E) SAMPLE", notificationDate: "2026-03-20", version: 0, updatedAt: new Date().toISOString() });
+  }
+}
+const ceilingFieldProblem = (status: number, code: string, detail: string, field: string) => problem(status, code, detail, { field });
+async function createCeiling(request: Request, tenantId: string) {
+  const key = request.headers.get("Idempotency-Key");
+  if (key && ceilingKeys.has(`${tenantId}:${key}`)) {
+    const earlier = mockCeilings.find((c) => c.id === ceilingKeys.get(`${tenantId}:${key}`));
+    if (earlier) return HttpResponse.json(ceilingView(earlier), { status: 200, headers: { ETag: `"${earlier.version}"`, "Idempotent-Replayed": "true" } });
+  }
+  const b = await body(request);
+  const item = mockItems().find((i) => i.id === b.itemId);
+  const notificationNo = str(b.notificationNo);
+  if (!item) return ceilingFieldProblem(404, "COMPLIANCE_CEILING_ITEM_NOT_FOUND", "This medicine doesn't exist.", "itemId");
+  if (!notificationNo || !str(b.validFrom) || !str(b.notificationDate) || b.ceilingPrice === undefined) return invalid("COMMON_VALIDATION_FAILED", "Some details need a fix. Check the highlighted fields.");
+  const price = String(b.ceilingPrice).trim();
+  if (!/^\d{1,10}(\.\d{1,4})?$/.test(price) || !/[1-9]/.test(price)) return ceilingFieldProblem(422, "COMPLIANCE_CEILING_PRICE_INVALID", "Enter a ceiling price above zero.", "ceilingPrice");
+  const from = String(b.validFrom);
+  if (from < "2000-01-01") return ceilingFieldProblem(422, "COMPLIANCE_CEILING_DATE_INVALID", "Choose a start date from 2000 onwards.", "validFrom");
+  if (mockCeilings.some((c) => c.tenantId === tenantId && c.itemId === item.id && (c.validTo ?? "9999-12-31") >= from))
+    return ceilingFieldProblem(409, "COMPLIANCE_CEILING_OVERLAP", "This medicine already has a ceiling price for these dates. End the current entry first.", "validFrom");
+  const row: MockCeiling = { id: newId(), tenantId, itemId: item.id, itemName: item.name, ceilingPrice: Number(price).toFixed(4), validFrom: from, notificationNo, notificationDate: String(b.notificationDate), note: str(b.note), version: 0, updatedAt: new Date().toISOString() };
+  mockCeilings.push(row);
+  if (key) ceilingKeys.set(`${tenantId}:${key}`, row.id);
+  return HttpResponse.json(ceilingView(row), { status: 201, headers: { ETag: `"0"` } });
+}
+const ceilingHandlers = [
+  http.get(
+    `${API}/compliance/ceiling-prices/options`,
+    withAuth(({ user }) => (permissionsOf(user).includes("compliance.ceiling.view") ? HttpResponse.json({ mode: "ADVISORY", limits: { notificationNoMax: 100, noteMax: 300, maxPrice: "10000000", earliestDate: "2000-01-01", maxFutureDays: 366, searchMinChars: 2 } }) : denied())),
+  ),
+  http.get(
+    `${API}/compliance/ceiling-prices/mrp-check`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("compliance.ceiling.view")) return denied();
+      seedCeilings(user.tenantId);
+      const query = new URL(request.url).searchParams;
+      const status = query.get("status");
+      const page = Number(query.get("page") ?? 0);
+      const size = Number(query.get("size") ?? 25);
+      const all = mockCeilings.some((c) => c.tenantId === user.tenantId && ceilingStatus(c) === "ACTIVE")
+        ? CEILING_SAMPLE_BATCHES.map((b, i) => ({ itemId: mockItems()[b.itemIndex]!.id, itemName: mockItems()[b.itemIndex]!.name, batchId: `00000000-0000-4000-8000-0000000c1${i}`, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", batchNo: b.batchNo, expiryDate: "2027-12-31", qty: "10.0000", mrp: b.mrp, gstRate: b.gstRate, mrpExGst: b.mrpExGst, ceilingPrice: b.ceilingPrice, excess: b.excess, result: b.result }))
+        : [];
+      const rows = all.filter((r) => !status || r.result === status);
+      const count = (result: string) => all.filter((r) => r.result === result).length;
+      return HttpResponse.json({ mode: "ADVISORY", asOf: CEILING_TODAY(), items: rows.slice(page * size, (page + 1) * size), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size), summary: { overCount: count("OVER"), withinCount: count("WITHIN"), noRateCount: count("NO_RATE") } });
+    }),
+  ),
+  http.get(
+    `${API}/compliance/ceiling-prices`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("compliance.ceiling.view")) return denied();
+      seedCeilings(user.tenantId);
+      const query = new URL(request.url).searchParams;
+      const q = (query.get("q") ?? "").toLowerCase();
+      const active = query.get("active");
+      const page = Number(query.get("page") ?? 0);
+      const size = Number(query.get("size") ?? 25);
+      const mine = mockCeilings.filter((c) => c.tenantId === user.tenantId);
+      const rows = mine
+        .filter((c) => active === null || (ceilingStatus(c) === "ACTIVE") === (active === "true"))
+        .filter((c) => !q || c.itemName.toLowerCase().includes(q) || c.notificationNo.toLowerCase().includes(q))
+        .sort((a, b) => b.validFrom.localeCompare(a.validFrom) || a.itemName.localeCompare(b.itemName));
+      const count = (s: string) => mine.filter((c) => ceilingStatus(c) === s).length;
+      return HttpResponse.json({ items: rows.slice(page * size, (page + 1) * size).map(ceilingView), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size), summary: { activeCount: count("ACTIVE"), upcomingCount: count("UPCOMING"), endedCount: count("ENDED") } });
+    }),
+  ),
+  http.post(`${API}/compliance/ceiling-prices/:id/end`, withAuth(async ({ user, request, params }) => {
+    if (!permissionsOf(user).includes("compliance.ceiling.manage")) return denied();
+    const row = mockCeilings.find((c) => c.id === params.id && c.tenantId === user.tenantId);
+    if (!row) return problem(404, "COMPLIANCE_CEILING_NOT_FOUND", "This ceiling price doesn't exist.");
+    if (row.validTo) return problem(409, "COMPLIANCE_CEILING_ALREADY_ENDED", "This ceiling price has already ended.");
+    if (ifMatchOf(request) !== row.version) return conflict();
+    const validTo = str((await body(request)).validTo);
+    if (!validTo) return invalid("COMMON_VALIDATION_FAILED", "Choose the last day this ceiling price applies.");
+    if (validTo < row.validFrom) return ceilingFieldProblem(422, "COMPLIANCE_CEILING_END_DATE_INVALID", `The end date can't be before the start date (${row.validFrom}).`, "validTo");
+    row.validTo = validTo;
+    row.version += 1;
+    row.updatedAt = new Date().toISOString();
+    return HttpResponse.json(ceilingView(row), { headers: { ETag: `"${row.version}"` } });
+  })),
+  http.post(`${API}/compliance/ceiling-prices`, withAuth(({ user, request }) => (permissionsOf(user).includes("compliance.ceiling.manage") ? createCeiling(request, user.tenantId) : denied()))),
+];
+
 // ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)
 // The list starts empty: MENO ships no statutory entries. E2E only: sessionStorage "meno.mock.banned" = "error" makes the list fail
 // (the error state and Try again); "conflict" makes the next lift answer 409 (someone else changed the entry first).
@@ -7490,6 +7598,7 @@ export const builtHandlers = [
   ...supplierClaimHandlers,
   ...heldBillHandlers,
   ...doctorHandlers,
+  ...ceilingHandlers,
   ...bannedHandlers,
   ...schemeHandlers,
   ...batchDetailHandlers,
