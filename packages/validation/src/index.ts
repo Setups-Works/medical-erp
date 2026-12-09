@@ -24,6 +24,7 @@ export * from "./party";
 export * from "./releases";
 export * from "./unitConversions";
 export * from "./documentMasters";
+export * from "./bannedDrug";
 export * from "./doctor";
 export * from "./salesInvoice";
 export * from "./salesReturn";

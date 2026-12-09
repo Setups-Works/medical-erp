@@ -92,6 +92,8 @@ tags:
   name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: The banned and recalled drugs a pharmacy records from official notices.
+  name: Banned drugs
 - description: The signed-in person's in-app notifications.
   name: Notifications
 - description: Which features MENO has switched on for this business.
@@ -247,6 +249,7 @@ paths:
           - CATALOGUE
           - PARTIES
           - DOCUMENTS
+          - COMPLIANCE
           - SALES
           - PURCHASING
           - INVENTORY
@@ -1130,6 +1133,7 @@ paths:
           - PAYMENT_MODE
           - DOCTOR
           - HELD_BILL
+          - BANNED_DRUG
       - in: query
         name: module
         required: false
@@ -1142,6 +1146,7 @@ paths:
           - CATALOGUE
           - PARTIES
           - DOCUMENTS
+          - COMPLIANCE
           - SALES
           - PURCHASING
           - INVENTORY
@@ -2442,6 +2447,330 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/compliance/banned-drugs:
+    get:
+      description: "Newest notice first. Filters (all optional): q (2+ characters\
+        \ over title, reference number, batch number and medicine name), kind (BANNED\
+        \ or RECALLED), status (ACTIVE, LIFTED or ALL; default ACTIVE), itemId, from\
+        \ / to (notice date, yyyy-MM-dd, inclusive). size defaults to meno.compliance.banned.default-page-size\
+        \ and may be at most max-page-size. summary counts the whole list: activeBanned,\
+        \ activeRecalled, lifted. Needs compliance.banned.view."
+      operationId: listEntries
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: itemId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugPage"
+          description: One page of entries and the counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugPage"
+          description: "COMPLIANCE_BANNED_SEARCH_TOO_SHORT, COMPLIANCE_BANNED_KIND_INVALID,\
+            \ COMPLIANCE_BANNED_STATUS_INVALID, COMPLIANCE_BANNED_DATE_RANGE_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Banned and recalled drugs (page envelope)
+      tags:
+      - Banned drugs
+    post:
+      description: "kind, title, referenceNo (gazette or notice number) and notifiedOn\
+        \ (not in the future) are required. itemId links a medicine of the business;\
+        \ batchNo only for a recall (null = every batch). The same active notice (kind,\
+        \ title, batch, reference) can't be entered twice. Entries can't be edited\
+        \ or deleted: lift a wrong one with a note and enter it again. Send an Idempotency-Key\
+        \ (UUID): repeating the request with the same key returns the same entry (200,\
+        \ Idempotent-Replayed: true)."
+      operationId: recordEntry
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same entry
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BannedDrugRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Recorded; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_ITEM_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_DUPLICATE
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: "COMPLIANCE_BANNED_BATCH_ONLY_FOR_RECALL, COMPLIANCE_BANNED_NOTIFIED_DATE_INVALID,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a banned or recalled drug
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/check:
+    get:
+      description: "The ACTIVE entries covering the medicine: linked to it and either\
+        \ naming no batch or naming this batch (case ignored; without batchNo only\
+        \ whole-medicine entries match). blocked = any match. mode is always ADVISORY:\
+        \ nothing refuses a sale or purchase on this yet; billing will call it. Needs\
+        \ compliance.banned.view."
+      operationId: checkMedicine
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: batchNo
+        required: false
+        schema:
+          type: string
+          maxLength: 40
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugCheck"
+          description: The matching entries
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugCheck"
+          description: COMMON_VALIDATION_FAILED (itemId missing or not a UUID)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugCheck"
+          description: COMMON_PERMISSION_DENIED
+      summary: Is this medicine (and batch) on the list?
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/options:
+    get:
+      description: "The kinds and statuses, the text limits, and mode: ADVISORY while\
+        \ billing and purchase do not check the list."
+      operationId: getBannedDrugOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices and limits for the banned drug screen
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/{id}:
+    get:
+      description: ETag = version. Another business's id is 404.
+      operationId: getEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: The entry
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_NOT_FOUND
+      summary: One entry
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/{id}/lift:
+    post:
+      description: "ACTIVE to LIFTED, once. If-Match = the version. liftedOn is not\
+        \ in the future and not before the notice date; note is 3 to 200 characters.\
+        \ The entry stays on record as Lifted."
+      operationId: liftEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BannedDrugLiftRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Lifted; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: "COMPLIANCE_BANNED_ALREADY_LIFTED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMPLIANCE_BANNED_LIFT_DATE_INVALID
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrug"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Lift an entry
+      tags:
+      - Banned drugs
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -14637,6 +14966,209 @@ components:
           format: uuid
         name:
           type: string
+    BannedDrug:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          type: string
+        liftedNote:
+          type: string
+        liftedOn:
+          type: string
+          format: date
+        notifiedOn:
+          type: string
+          format: date
+        reason:
+          type: string
+        referenceNo:
+          type: string
+        sourceNote:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BannedDrugCheck:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        blocked:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrug"
+        mode:
+          type: string
+    BannedDrugChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    BannedDrugLiftRequest:
+      type: object
+      properties:
+        liftedOn:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - liftedOn
+      - note
+    BannedDrugLimits:
+      type: object
+      properties:
+        batchNoMax:
+          type: integer
+          format: int32
+        defaultPageSize:
+          type: integer
+          format: int32
+        liftNoteMax:
+          type: integer
+          format: int32
+        liftNoteMin:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        minSearchLength:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+        referenceNoMax:
+          type: integer
+          format: int32
+        sourceNoteMax:
+          type: integer
+          format: int32
+        titleMax:
+          type: integer
+          format: int32
+    BannedDrugOptions:
+      type: object
+      properties:
+        kinds:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrugChoice"
+        limits:
+          $ref: "#/components/schemas/BannedDrugLimits"
+        mode:
+          type: string
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrugChoice"
+    BannedDrugPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrug"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/BannedDrugSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BannedDrugRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        itemId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          minLength: 1
+          pattern: (?i)BANNED|RECALLED
+        notifiedOn:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        referenceNo:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        sourceNote:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - kind
+      - notifiedOn
+      - referenceNo
+      - title
+    BannedDrugSummary:
+      type: object
+      properties:
+        activeBanned:
+          type: integer
+          format: int64
+        activeRecalled:
+          type: integer
+          format: int64
+        lifted:
+          type: integer
+          format: int64
     BarcodePage:
       type: object
       properties:

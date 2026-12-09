@@ -102,6 +102,9 @@ export const keys = {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+    // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
+    bannedOptions: ["compliance", "banned-drugs", "options"] as const,
+    banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
