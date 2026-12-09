@@ -2806,9 +2806,10 @@ const adjustmentHandlers = [
       const q = (p.get("q") ?? "").trim().toLowerCase();
       if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
       const branchId = p.get("branchId");
+      const expiredOnly = p.get("expiredOnly") === "true"; // expired (before today) and still in stock, like the API
       const all = stockItems()
         .flatMap((i) => i.batches.map((b) => ({ i, b })))
-        .filter(({ i, b }) => (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q)) && (!branchId || batchBranch(b.id) === branchId))
+        .filter(({ i, b }) => (!q || `${i.name} ${i.code} ${b.batchNo}`.toLowerCase().includes(q)) && (!branchId || batchBranch(b.id) === branchId) && (!expiredOnly || (b.expiryInDays < 0 && b.qty > 0)))
         .sort((x, y) => x.i.name.localeCompare(y.i.name) || x.b.expiryInDays - y.b.expiryInDays)
         .map(({ i, b }) => ({
           batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, batchNo: b.batchNo, branchId: batchBranch(b.id), branchName: MOCK_BRANCH_NAMES[batchBranch(b.id)], expiryDate: stockDay(b.expiryInDays),

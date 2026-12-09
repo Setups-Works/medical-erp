@@ -11072,7 +11072,9 @@ paths:
     get:
       description: "Every batch of the tenant, with or without stock, by medicine\
         \ name then expiry. q searches medicine name, code and batch number (2+ characters);\
-        \ branchId limits to one branch. Needs inventory.stock.view OR inventory.adjustment.create.\
+        \ branchId limits to one branch. expiredOnly=true keeps only batches whose\
+        \ expiry date is before today (server date) and that still have stock; q is\
+        \ then optional. Needs inventory.stock.view OR inventory.adjustment.create.\
         \ qty is decimal text with 4 decimals."
       operationId: pickBatches
       parameters:
@@ -11089,6 +11091,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: expiredOnly
+        required: false
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: page
         required: false
