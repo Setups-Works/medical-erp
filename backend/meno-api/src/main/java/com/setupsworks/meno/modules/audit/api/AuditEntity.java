@@ -43,7 +43,11 @@ public enum AuditEntity {
     STOCK_ADJUSTMENT("Stock adjustment"),
     ITEM_BRANCH_SETTING("Reorder level"),
     STOCK_RECONCILIATION("Stock reconciliation"),
-    IMPORT_TEMPLATE_JOB("Import template check");
+    IMPORT_TEMPLATE_JOB("Import template check"),
+    PRESCRIPTION("Prescription record"),
+    PRESCRIPTION_ACCESS("Prescription access"),
+    PRESCRIPTION_ATTACHMENT("Prescription attachment"),
+    PRESCRIPTION_VAULT_POLICY("Prescription legal hold");
 
     private final String label;
 

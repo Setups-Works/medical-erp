@@ -34,8 +34,19 @@ public interface CatalogFacade {
 
     long countItemsWithoutHsn();
 
+    /** The tenant-recorded retention setting for a drug schedule; null years means it has not been confirmed. */
+    Optional<ScheduleRetention> scheduleRetention(String scheduleCode);
+
+    /** Active schedule choices for the signed-in tenant's prescription form. */
+    List<ScheduleOption> drugSchedules();
+
     record HsnUse(String hsn, long itemCount) {
     }
+
+    record ScheduleRetention(String scheduleCode, Integer retentionYears, String source) {
+    }
+
+    record ScheduleOption(String code, String label) { }
 
     /** The little other modules need to point at a medicine. */
     record ItemRef(UUID id, String name, boolean active, boolean discontinued) {

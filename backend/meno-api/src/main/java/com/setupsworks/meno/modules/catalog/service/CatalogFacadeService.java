@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.repository.ItemHsnQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.modules.catalog.repository.ScheduleRuleStore;
 import com.setupsworks.meno.security.TenantContext;
 
 import org.springframework.stereotype.Service;
@@ -22,10 +23,12 @@ class CatalogFacadeService implements CatalogFacade {
 
     private final ItemStore store;
     private final ItemHsnQueries hsn;
+    private final ScheduleRuleStore scheduleRules;
 
-    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn) {
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ScheduleRuleStore scheduleRules) {
         this.store = store;
         this.hsn = hsn;
+        this.scheduleRules = scheduleRules;
     }
 
     @Override
@@ -52,5 +55,17 @@ class CatalogFacadeService implements CatalogFacade {
     @Override
     public long countItemsWithoutHsn() {
         return hsn.countWithoutHsn(TenantContext.requireTenantId());
+    }
+
+    @Override
+    public Optional<ScheduleRetention> scheduleRetention(String scheduleCode) {
+        return scheduleRules.find(TenantContext.requireTenantId(), scheduleCode, false)
+                .map(r -> new ScheduleRetention(scheduleCode, r.values().retentionYears(), r.values().source()));
+    }
+
+    @Override
+    public List<ScheduleOption> drugSchedules() {
+        return scheduleRules.list(TenantContext.requireTenantId()).stream()
+                .map(r -> new ScheduleOption(r.code(), r.label())).toList();
     }
 }

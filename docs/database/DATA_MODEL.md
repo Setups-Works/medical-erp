@@ -184,7 +184,10 @@ Common line columns: `id, doc_id, line_no, item_id, batch_id, qty, free_qty, rat
 - `sales_return`, `purchase_return`, `expiry_return` (+lines), `credit_note`, `debit_note`
 
 ### compliance
-- `prescription(id, tenant_id, branch_id, doctor_id, patient_name, patient_age, rx_number, rx_date, file_id)`
+- `prescription(id, tenant_id, branch_id, invoice_id, invoice_number_snapshot, schedule_code, rx_number, rx_date, patient_ciphertext, patient_nonce, patient_name_length, wrapped_data_key, wrapping_key_id, retention_years, retention_source, retention_start_date)` — patient name is AES-GCM encrypted with tenant + record AAD; schedule FK to `lookup_option`; retention copied from tenant `schedule_rule` and may be null. Invoice FK waits for sales module.
+- `prescription_attachment(id, tenant_id, prescription_id, original_name, content_type, size_bytes, sha256, content_ciphertext, content_nonce, wrapped_data_key, wrapping_key_id)` — generic filename, sniffed PDF/JPEG/PNG, encrypted bytes, same-tenant composite FK.
+- `prescription_access_event(id, tenant_id, prescription_id, actor_id, purpose, accessed_at)` — append-only closed purpose codes for list/detail/download access.
+- `tenant_prescription_vault_policy(tenant_id, legal_hold, audit cols, version)` — per-tenant legal hold. Automatic deletion is not scheduled until R-09 confirms its start trigger and exceptions.
 - `schedule_register_entry(id, tenant_id, branch_id, sales_line_id, schedule, item_name, batch_no, qty, patient_name, patient_address, doctor_name, doctor_reg_no, sold_at)` ⚠ fields per legal review
 
 ### payment / accounting

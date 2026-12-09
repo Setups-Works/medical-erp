@@ -155,6 +155,15 @@ export type MovementSummary = S["MovementSummary"];
 export type PurchaseDashboard = S["PurchaseDashboard"];
 export type PurchaseTile = S["PurchaseTile"];
 export type CustomerPage = S["CustomerPage"];
+// prescription compliance vault (CMP-03, SEC-17)
+export type PrescriptionSummary = S["PrescriptionSummary"];
+export type PrescriptionPage = S["PrescriptionPage"];
+export type PrescriptionDetail = S["PrescriptionDetail"];
+export type PrescriptionOptions = S["PrescriptionOptions"];
+export type PrescriptionAttachment = S["AttachmentSummary"];
+export type PrescriptionPolicy = S["VaultPolicy"];
+export type PrescriptionCaptureRequest = S["CaptureRequest"];
+export type PrescriptionLegalHoldRequest = S["LegalHoldRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];

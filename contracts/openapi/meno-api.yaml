@@ -12,12 +12,63 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Tenant-scoped, encrypted prescription records and attachments."
+  name: Prescriptions
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: "Download smart Excel templates, dry-run validate uploads, and export\
+    \ failed rows."
+  name: Import templates
+- description: "Upload a CSV or Excel file, check it without writing anything, review\
+    \ the errors, approve, and see every import as a job."
+  name: Data import
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
+- description: "Who changed what and when: the append-only audit trail."
+  name: Audit
+- description: "The business's own GST rates (rate and cess percentages) with the\
+    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
+  name: Tax rates
+- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
+  name: Free-quantity schemes
+- description: "A record of what arrived from a supplier: per medicine the batch,\
+    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
+    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
+    \ 4."
+  name: Goods received notes
+- description: "Ledger against balance per batch, and the runs that checked it."
+  name: Stock reconciliation
+- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
+    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
+    \ text with 4 decimals."
+  name: Purchase invoices
+- description: "The companies that make or sell medicines: GSTIN and contact details."
+  name: Manufacturers
+- description: Headline stock numbers for the inventory dashboard.
+  name: Inventory dashboard
+- description: "The generic / salt master: active ingredients by name."
+  name: Salts
+- description: "Change the GST rate of several HSN codes from one date, with an impact\
+    \ report."
+  name: GST rate changes
+- description: GST field checks of invoices and the masters they depend on.
+  name: Invoice validation
+- description: Create a pharmacy business (tenant) and its owner account.
+  name: Sign-up
+- description: Confirm the owner's email (one-time link) and mobile (SMS code).
+  name: Verification
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
+- description: Forgot and reset password with a single-use emailed link.
+  name: Password
+- description: "The business's stock, pricing and printing settings, grouped for the\
+    \ Settings page. Labels, help, limits and options come from data."
+  name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
   name: Roles
-- description: "Value of the stock as on a date, by branch or by medicine."
-  name: Stock valuation
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -25,13 +76,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
-- description: "Upload a CSV or Excel file, check it without writing anything, review\
-    \ the errors, approve, and see every import as a job."
-  name: Data import
 - description: "What each role may do, permission by permission."
   name: Permissions
-- description: "Current stock per medicine, its batches and its movement history."
-  name: Stock
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
@@ -39,38 +85,19 @@ tags:
 - description: "The business's GST registrations (its companies), read-only. They\
     \ are changed in company set-up, not here."
   name: GST registrations
-- description: "Who changed what and when: the append-only audit trail."
-  name: Audit
 - description: "The customer and retailer master: list and search."
   name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
 - description: Headline purchase numbers for the purchase dashboard.
   name: Purchase dashboard
-- description: "The business's own GST rates (rate and cess percentages) with the\
-    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
-  name: Tax rates
-- description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
-  name: Free-quantity schemes
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
-- description: "A record of what arrived from a supplier: per medicine the batch,\
-    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
-    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
-    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
-    \ 4."
-  name: Goods received notes
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
     \ with 4 decimals, quantities decimal text with 3."
   name: Purchase orders
-- description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
-    \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
-    \ text with 4 decimals."
-  name: Purchase invoices
-- description: "Ledger against balance per batch, and the runs that checked it."
-  name: Stock reconciliation
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -80,28 +107,17 @@ tags:
   name: Role discount limits
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
-- description: "The companies that make or sell medicines: GSTIN and contact details."
-  name: Manufacturers
-- description: Headline stock numbers for the inventory dashboard.
-  name: Inventory dashboard
-- description: "The generic / salt master: active ingredients by name."
-  name: Salts
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: Open a staff invitation link and join the business.
   name: Invitations
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
-- description: "Change the GST rate of several HSN codes from one date, with an impact\
-    \ report."
-  name: GST rate changes
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
-- description: GST field checks of invoices and the masters they depend on.
-  name: Invoice validation
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
@@ -109,16 +125,10 @@ tags:
   name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
-- description: Create a pharmacy business (tenant) and its owner account.
-  name: Sign-up
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
-- description: Confirm the owner's email (one-time link) and mobile (SMS code).
-  name: Verification
 - description: Verify a GSTIN and fetch its registration details.
   name: GSTIN
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -130,13 +140,6 @@ tags:
   name: Stock movements
 - description: "The supplier master: list and search."
   name: Suppliers
-- description: Forgot and reset password with a single-use emailed link.
-  name: Password
-- description: "The business's stock, pricing and printing settings, grouped for the\
-    \ Settings page. Labels, help, limits and options come from data."
-  name: Settings
-- description: Download smart Excel templates, dry-run validate uploads, and export failed rows.
-  name: Import templates
 paths:
   /api/v1/admin/permissions:
     get:
@@ -844,6 +847,10 @@ paths:
           - ITEM_BRANCH_SETTING
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
+          - PRESCRIPTION
+          - PRESCRIPTION_ACCESS
+          - PRESCRIPTION_ATTACHMENT
+          - PRESCRIPTION_VAULT_POLICY
       - in: query
         name: entityId
         required: false
@@ -1169,7 +1176,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -1489,7 +1496,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -1538,7 +1545,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_3
+      operationId: create_4
       requestBody:
         content:
           application/json:
@@ -1626,7 +1633,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -2188,7 +2195,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: q
@@ -2261,7 +2268,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_2
+      operationId: create_3
       requestBody:
         content:
           application/json:
@@ -2412,7 +2419,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_1
+      operationId: list_2
       parameters:
       - in: query
         name: status
@@ -2503,7 +2510,7 @@ paths:
         \ received, and a line is short or excess, not both. Nothing is added to stock.\
         \ Send an Idempotency-Key (UUID): repeating the request with the same key\
         \ returns the same note (200) instead of a second one."
-      operationId: create_1
+      operationId: create_2
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -2576,7 +2583,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_2
+      operationId: options_3
       responses:
         "200":
           content:
@@ -2598,7 +2605,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -3230,121 +3237,6 @@ paths:
       summary: Set the end date of an HSN rate
       tags:
       - HSN rates
-  /api/v1/imports/jobs/{jobId}/failed-rows:
-    get:
-      operationId: downloadFailedRows
-      parameters:
-      - in: path
-        name: jobId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-          description: Excel .xlsx workbook of failed rows
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_JOB_NOT_FOUND
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_NO_FAILED_ROWS
-      summary: Download an Excel (.xlsx) workbook containing only the failed rows from a validation job
-      tags:
-      - Import templates
-  /api/v1/imports/templates/{code}/download:
-    get:
-      operationId: downloadTemplate
-      parameters:
-      - in: path
-        name: code
-        required: true
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-          description: Excel .xlsx template
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
-      summary: Download an Excel (.xlsx) import template
-      tags:
-      - Import templates
-  /api/v1/imports/templates/{code}/validate:
-    post:
-      operationId: validateUpload
-      parameters:
-      - in: path
-        name: code
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-              required:
-              - file
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationResultView"
-          description: Row-level validation report
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
-      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered errors
-      tags:
-      - Import templates
-  /api/v1/imports/templates:
-    get:
-      operationId: listTemplates
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TemplatesOverview"
-          description: Templates and recent validation jobs
-      summary: "List import templates (columns, hints, tooltips, defaults, dropdown options) and recent jobs"
-      tags:
-      - Import templates
   /api/v1/imports:
     get:
       operationId: listJobs
@@ -3407,7 +3299,7 @@ paths:
       description: "Accepts CSV (UTF-8) or Excel .xlsx, found from the content. The\
         \ job comes back as UPLOADED; poll GET /{id} until it is VALIDATED. Nothing\
         \ is written to your data yet."
-      operationId: upload
+      operationId: upload_1
       requestBody:
         content:
           multipart/form-data:
@@ -3443,6 +3335,126 @@ paths:
       summary: "Upload a file (multipart: type + file); it is checked in the background"
       tags:
       - Data import
+  /api/v1/imports/jobs/{jobId}/failed-rows:
+    get:
+      operationId: downloadFailedRows
+      parameters:
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx workbook of failed rows
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_JOB_NOT_FOUND
+        "409":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_NO_FAILED_ROWS
+      summary: Download an Excel (.xlsx) workbook containing only the failed rows
+        from a validation job
+      tags:
+      - Import templates
+  /api/v1/imports/templates:
+    get:
+      operationId: listTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesOverview"
+          description: Templates and recent validation jobs
+      summary: "List import templates (columns, hints, tooltips, defaults, dropdown\
+        \ options) and recent jobs"
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/download:
+    get:
+      operationId: downloadTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: Excel .xlsx template
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: byte
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Download an Excel (.xlsx) import template
+      tags:
+      - Import templates
+  /api/v1/imports/templates/{code}/validate:
+    post:
+      operationId: validateUpload
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: Row-level validation report
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: "TENANCY_IMPORT_FILE_INVALID, TENANCY_IMPORT_EMPTY, TENANCY_IMPORT_FILE_TOO_LARGE"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationResultView"
+          description: TENANCY_IMPORT_TEMPLATE_UNKNOWN
+      summary: Dry-run validate a filled Excel (.xlsx) workbook and return row-numbered
+        errors
+      tags:
+      - Import templates
   /api/v1/imports/types:
     get:
       operationId: listTypes
@@ -5241,7 +5253,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_1
+      operationId: options_2
       responses:
         "200":
           content:
@@ -5427,6 +5439,306 @@ paths:
       summary: Load a new file for a list (replaces the whole list)
       tags:
       - Platform
+  /api/v1/prescriptions:
+    get:
+      operationId: list_1
+      parameters:
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionPage"
+          description: Page of prescription records; patient details are excluded
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionPage"
+          description: Search or query validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: List prescription records without patient fields
+      tags:
+      - Prescriptions
+    post:
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptureRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: Prescription captured
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND"
+      summary: Capture an encrypted prescription record
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/options:
+    get:
+      operationId: options_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionOptions"
+          description: OK
+      summary: Prescription form choices from the tenant configuration
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/policy:
+    get:
+      operationId: policy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VaultPolicy"
+          description: OK
+      summary: Read the tenant legal-hold flag
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/policy/legal-hold:
+    put:
+      operationId: setLegalHold
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalHoldRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VaultPolicy"
+          description: OK
+      summary: Set or clear the tenant legal hold
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}:
+    get:
+      operationId: get_2
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: Prescription details and attachment metadata
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: COMPLIANCE_ACCESS_PURPOSE_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+      summary: Read restricted prescription details; every read needs a purpose
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/attachments:
+    post:
+      operationId: upload
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: Encrypted attachment stored
+        "400":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: COMPLIANCE_ATTACHMENT_SIZE_INVALID or type invalid
+        "403":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: COMMON_PERMISSION_DENIED
+      summary: Add a PDF or image attachment to an encrypted prescription record
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/attachments/{attachmentId}/content:
+    get:
+      operationId: download
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: The verified attachment bytes
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: COMPLIANCE_ACCESS_PURPOSE_INVALID
+        "403":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+      summary: Download an encrypted attachment for a recorded purpose
+      tags:
+      - Prescriptions
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -5435,7 +5747,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -9158,6 +9470,24 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AttachmentSummary:
+      type: object
+      properties:
+        contentType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        originalName:
+          type: string
+        sha256:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
     AuditChoice:
       type: object
       properties:
@@ -9406,6 +9736,18 @@ components:
       - name
       - pin
       - stateCode
+    BranchSummary:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     BranchView:
       type: object
       properties:
@@ -9676,6 +10018,38 @@ components:
       - catalogueSize
       - currentSoftware
       - language
+    CaptureRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+          maxLength: 40
+          minLength: 0
+        patientName:
+          type: string
+          maxLength: 120
+          minLength: 0
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+          maxLength: 80
+          minLength: 0
+        schedule:
+          type: string
+          maxLength: 50
+          minLength: 0
+      required:
+      - branchId
+      - patientName
+      - schedule
     Category:
       type: object
       properties:
@@ -11522,6 +11896,13 @@ components:
           format: uuid
         name:
           type: string
+    LegalHoldRequest:
+      type: object
+      properties:
+        legalHold:
+          type: boolean
+      required:
+      - legalHold
     LicenceEntry:
       type: object
       properties:
@@ -12653,6 +13034,121 @@ components:
           type: array
           items:
             type: string
+    PrescriptionDetail:
+      type: object
+      properties:
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentSummary"
+        branchId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        patientName:
+          type: string
+        retentionSource:
+          type: string
+        retentionStartDate:
+          type: string
+          format: date
+        retentionYears:
+          type: integer
+          format: int32
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PrescriptionOptions:
+      type: object
+      properties:
+        accessPurposes:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    PrescriptionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionSummary"
+        legalHold:
+          type: boolean
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PrescriptionSummary:
+      type: object
+      properties:
+        attachments:
+          type: integer
+          format: int64
+        branchId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        retentionSource:
+          type: string
+        retentionStartDate:
+          type: string
+          format: date
+        retentionYears:
+          type: integer
+          format: int32
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        version:
+          type: integer
+          format: int64
     PreviewRequest:
       type: object
       properties:
@@ -14986,6 +15482,11 @@ components:
           type: string
         value:
           type: string
+    VaultPolicy:
+      type: object
+      properties:
+        legalHold:
+          type: boolean
     VerifyMobileRequest:
       type: object
       properties:
