@@ -23,6 +23,11 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
   },
 
+  // email notification settings (notification /api/v1/email-settings, NTF-02)
+  emailSettings: {
+    all: ["email-settings"] as const,
+  },
+
   // return inspection (returns /api/v1/return-inspections, RET-08) — Ashok
   returnInspection: {
     all: ["return-inspection"] as const,

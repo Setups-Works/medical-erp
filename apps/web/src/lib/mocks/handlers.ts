@@ -3452,6 +3452,48 @@ const notificationHandlers = [
     }),
   ),
 ];
+// ---- email notification settings (NTF-02). In memory per page load; owner only like the API.
+type MockEmailSetting = { enabled: boolean; senderName?: string; replyTo?: string; invoices: boolean; reports: boolean; alerts: boolean; version: number };
+const mockEmailSettings: Record<string, MockEmailSetting> = {};
+let mockEmailTestAt = 0;
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const emailView = (tenantId: string) => {
+  const c = mockEmailSettings[tenantId];
+  return { enabled: c?.enabled ?? false, senderName: c?.senderName, replyTo: c?.replyTo, invoices: c?.invoices ?? true, reports: c?.reports ?? true, alerts: c?.alerts ?? true, serverConfigured: false, customised: Boolean(c), version: c?.version ?? 0, senderNameMax: 60, emailMax: 254 };
+};
+const emailSettingHandlers = [
+  http.get(`${API}/email-settings`, withAuth(({ user }) => (permissionsOf(user).includes("notification.email.view") ? HttpResponse.json(emailView(user.tenantId)) : denied()))),
+  http.put(
+    `${API}/email-settings`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("notification.email.manage")) return denied();
+      const b = await body(request);
+      const stored = mockEmailSettings[user.tenantId];
+      if ((stored?.version ?? 0) !== Number(String(request.headers.get("If-Match") ?? "").replace(/\D/g, ""))) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const name = String(b.senderName ?? "").trim();
+      const reply = String(b.replyTo ?? "").trim().toLowerCase();
+      if (name && (name.length < 2 || name.length > 60 || /[<>"@,;: -]/.test(name))) return problem(400, "NOTIFICATION_EMAIL_SENDER_NAME_INVALID", 'Enter a name of 2 to 60 letters or numbers, without < > " @ , ; :');
+      if (reply && (reply.length > 254 || !EMAIL_RE.test(reply))) return problem(400, "NOTIFICATION_EMAIL_ADDRESS_INVALID", "Enter a valid email address.");
+      const next = { enabled: Boolean(b.enabled), senderName: name || undefined, replyTo: reply || undefined, invoices: Boolean(b.invoices), reports: Boolean(b.reports), alerts: Boolean(b.alerts) };
+      const now = emailView(user.tenantId);
+      const same = next.enabled === now.enabled && next.senderName === now.senderName && next.replyTo === now.replyTo && next.invoices === now.invoices && next.reports === now.reports && next.alerts === now.alerts;
+      if (!same) mockEmailSettings[user.tenantId] = { ...next, version: (stored?.version ?? 0) + 1 };
+      const v = emailView(user.tenantId);
+      return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/email-settings/test`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("notification.email.manage")) return denied();
+      const to = String((await body(request)).to ?? "").trim().toLowerCase();
+      if (!to || to.length > 254 || !EMAIL_RE.test(to)) return problem(400, "NOTIFICATION_EMAIL_ADDRESS_INVALID", "Enter a valid email address.");
+      if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
+      mockEmailTestAt = Date.now();
+      return HttpResponse.json({ serverConfigured: false, sentTo: to });
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -7692,6 +7734,7 @@ export const builtHandlers = [
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
+  ...emailSettingHandlers,
   ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,

@@ -32,3 +32,4 @@ export * from "./salesReturn";
 export * from "./salesCreditNote";
 export * from "./heldBill";
 export * from "./ceilingPrice";
+export * from "./emailNotifications";
