@@ -553,3 +553,22 @@ export function batchMoves(status: string | null | undefined): BatchMove[] {
   if (status === "RECALLED") return [RELEASE];
   return [BLOCK, RECALL];
 }
+
+// ---------------------------------------------------------------- damage management (MKT-04)
+
+export const DAMAGED_HREF = "/inventory/damaged/";
+export const DAMAGED_PERMISSION = "inventory.adjustment.view";
+
+export const DAMAGED_VIEW_OPTIONS = [
+  { value: "ALL", label: "All" },
+  { value: "UNCLAIMED", label: "Not yet claimed" },
+] as const;
+
+/** How much of a batch's damaged stock a breakage claim already covers, in words (the colour is never the only signal). */
+export function claimCoverage(line: { damagedQty?: string | null; claimedQty?: string | null; unclaimedQty?: string | null }): { label: string; tint: Tint } {
+  const left = (line.unclaimedQty ?? "").trim();
+  const claimed = (line.claimedQty ?? "").trim();
+  if (left && !/[1-9]/.test(left)) return { label: "Fully claimed", tint: "green" };
+  if (claimed && /[1-9]/.test(claimed)) return { label: `${formatQty(line.unclaimedQty)} left to claim`, tint: "amber" };
+  return { label: "Not claimed", tint: "red" };
+}

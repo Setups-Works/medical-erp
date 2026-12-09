@@ -71,11 +71,6 @@ tags:
   name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
-- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
-    \ the history exists so far: creating a return against an invoice, posting it\
-    \ (stock back only if saleable, credit note, GST) and exchange are not built.\
-    \ Money and quantities are decimal text with 4 decimals."
-  name: Sales returns
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -83,10 +78,19 @@ tags:
   name: Invoice validation
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
+- description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
+    \ MRP check."
+  name: Ceiling prices
 - description: "Recent activity of the people in the business, one line each."
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
+    \ the history and draft returns against a posted invoice exist. A draft is a record\
+    \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
+    \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
+    \ are decimal text with 4 decimals."
+  name: Sales returns
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
@@ -99,9 +103,6 @@ tags:
   name: Return inspection
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
-- description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
-    \ MRP check."
-  name: Ceiling prices
 - description: The signed-in person's in-app notifications.
   name: Notifications
 - description: Which features MENO has switched on for this business.
@@ -231,6 +232,9 @@ tags:
   name: Purchase returns
 - description: "The supplier master: list and search."
   name: Suppliers
+- description: "Stock written off as damaged, per batch, against supplier breakage\
+    \ claims."
+  name: Damaged stock
 paths:
   /api/v1/activity:
     get:
@@ -8717,7 +8721,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_11
+      operationId: list_12
       parameters:
       - in: query
         name: status
@@ -8853,7 +8857,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_10
+      operationId: list_11
       parameters:
       - in: query
         name: status
@@ -10218,7 +10222,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: status
@@ -10398,7 +10402,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -11172,7 +11176,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: q
@@ -12437,6 +12441,86 @@ paths:
       summary: Branches for the stock filters
       tags:
       - Stock
+  /api/v1/stock/damaged:
+    get:
+      description: "One row per batch that an approved stock adjustment with the damage\
+        \ reason took stock out of, latest first. damagedQty is the total taken out;\
+        \ claimedQty is what open, submitted or settled breakage claims of the same\
+        \ branch already ask for; unclaimedQty is the rest. q searches medicine name,\
+        \ code and batch number (2+ characters); view is ALL or UNCLAIMED. totals\
+        \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
+        \ and money are decimal text with 4 decimals; value is null for a batch with\
+        \ no cost."
+      operationId: list_7
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: view
+        required: false
+        schema:
+          type: string
+          default: ALL
+          enum:
+          - ALL
+          - UNCLAIMED
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: One page
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Damaged stock bucket (page envelope)
+      tags:
+      - Damaged stock
   /api/v1/stock/expiry:
     get:
       description: "window is one of the configured windows (meno.inventory.expiry-windows-days,\
@@ -17362,6 +17446,64 @@ components:
         version:
           type: integer
           format: int64
+    DamagedLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchName:
+          type: string
+        claimedQty:
+          type: string
+        damagedQty:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemName:
+          type: string
+        lastDamagedAt:
+          type: string
+          format: date-time
+        unclaimedQty:
+          type: string
+        value:
+          type: string
+    DamagedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DamagedLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/DamagedTotals"
+    DamagedTotals:
+      type: object
+      properties:
+        damagedQty:
+          type: string
+        unclaimedQty:
+          type: string
+        value:
+          type: string
     DebitNoteDetail:
       type: object
       properties:

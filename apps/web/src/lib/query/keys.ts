@@ -162,6 +162,7 @@ export const keys = {
     recalls: (filter: Record<string, string | undefined>, page: number) => ["inventory", "recalls", filter, page] as const,
     ledger: (filter: Record<string, string | undefined>, page: number) => ["inventory", "ledger", filter, page] as const,
     expiry: (filter: Record<string, string | undefined>, page: number) => ["inventory", "expiry", filter, page] as const,
+    damaged: (filter: Record<string, string | undefined>, page: number) => ["inventory", "damaged", filter, page] as const,
     adjustments: ["inventory", "adjustments"] as const,
     adjustmentList: (filter: Record<string, string | undefined>, page: number) => ["inventory", "adjustments", "list", filter, page] as const,
     adjustment: (id: string) => ["inventory", "adjustments", "detail", id] as const,

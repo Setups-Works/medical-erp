@@ -329,6 +329,7 @@ export type NewRackRequest = S["NewRackRequest"];
 export type RackUpdateRequest = S["RackUpdateRequest"];
 export type ExpiryPage = S["ExpiryPage"];
 export type ExpiryBatch = S["ExpiryBatch"];
+export type DamagedLine = S["DamagedLine"];
 export type ExpirySummary = S["ExpirySummary"];
 export type ExpiryAction = S["ExpiryAction"];
 export type AdjustmentPage = S["AdjustmentPage"];
