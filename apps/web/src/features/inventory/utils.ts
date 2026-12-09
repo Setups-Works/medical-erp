@@ -553,3 +553,14 @@ export function batchMoves(status: string | null | undefined): BatchMove[] {
   if (status === "RECALLED") return [RELEASE];
   return [BLOCK, RECALL];
 }
+
+// ---------------------------------------------------------------- expired stock (/inventory/expired; RPT-05)
+
+export const EXPIRED_HREF = "/inventory/expired/";
+
+/** How long ago a batch expired, from the API's days left (negative once expired): "10 days past expiry". */
+export function daysPastExpiryText(days: number | null | undefined): string {
+  if (days === null || days === undefined || days >= 0) return "";
+  const n = Math.abs(days);
+  return `${formatCount(n)} ${n === 1 ? "day" : "days"} past expiry`;
+}
