@@ -92,6 +92,11 @@ tags:
   name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: "A pharmacist decides, for each line of a returned sale, whether it\
+    \ is saleable, damaged or expired, before stock goes back. Only the decision is\
+    \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
+    \ the ledger entry are not built. Quantities are decimal text with 4 decimals."
+  name: Return inspection
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -1134,6 +1139,7 @@ paths:
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
+          - RETURN_INSPECTION
       - in: query
         name: module
         required: false
@@ -1478,7 +1484,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_10
+      operationId: options_11
       responses:
         "200":
           content:
@@ -4238,7 +4244,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -4422,7 +4428,7 @@ paths:
   /api/v1/gst/hsn-summary/options:
     get:
       description: Also the longest period in days one report covers (configuration).
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -7524,7 +7530,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_7
+      operationId: options_8
       responses:
         "200":
           content:
@@ -7675,7 +7681,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_6
+      operationId: options_7
       responses:
         "200":
           content:
@@ -8389,7 +8395,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_10
+      operationId: list_11
       parameters:
       - in: query
         name: status
@@ -8467,7 +8473,7 @@ paths:
   /api/v1/purchase-debit-notes/options:
     get:
       description: "The statuses, for the filter. Needs returns.debitnote.view."
-      operationId: options_5
+      operationId: options_6
       responses:
         "200":
           content:
@@ -8525,7 +8531,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: status
@@ -8771,7 +8777,7 @@ paths:
     get:
       description: "The branches the signed-in person may order for, the limits (maximum\
         \ lines, notes and reason length) and the statuses. Needs purchase.order.manage."
-      operationId: options_4
+      operationId: options_5
       responses:
         "200":
           content:
@@ -9192,7 +9198,7 @@ paths:
   /api/v1/purchase-returns/options:
     get:
       description: "The return reasons and the statuses, for the filters. Needs returns.purchase.view."
-      operationId: options_3
+      operationId: options_4
       responses:
         "200":
           content:
@@ -9881,6 +9887,184 @@ paths:
       summary: "What was bought from a supplier, item by item (page envelope)"
       tags:
       - Purchase register
+  /api/v1/return-inspections:
+    get:
+      description: "Lines of sales returns, newest return first. status: PENDING (default;\
+        \ lines of DRAFT returns with no result yet), INSPECTED (lines with a result)\
+        \ or ALL; a posted or cancelled return's lines show only once inspected, read\
+        \ only (canInspect false). Filters (optional): q (return number, customer,\
+        \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
+        \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
+        \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
+      operationId: list_9
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionPage"
+          description: One page of lines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionPage"
+          description: "RETURNS_INSPECTION_STATUS_INVALID, RETURNS_INSPECTION_SEARCH_TOO_SHORT,\
+            \ RETURNS_INSPECTION_DATE_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionPage"
+          description: RETURNS_INSPECTION_BRANCH_NOT_FOUND
+      summary: Returned items to inspect (page envelope)
+      tags:
+      - Return inspection
+  /api/v1/return-inspections/lines/{lineId}:
+    post:
+      description: "result: SALEABLE, DAMAGED or EXPIRED; note optional (up to 200\
+        \ characters). If-Match = the line's version (the version in the list). Allowed\
+        \ while the return is a DRAFT. Sets the line's restock mark (SALEABLE, or\
+        \ NOT_SALEABLE for DAMAGED / EXPIRED); nothing is restocked and no stock moves.\
+        \ Answers the line with ETag = the new version. Needs returns.inspection.manage."
+      operationId: record
+      parameters:
+      - in: path
+        name: lineId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReturnInspectionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionLine"
+          description: Recorded; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionLine"
+          description: "RETURNS_INSPECTION_RESULT_INVALID, RETURNS_INSPECTION_NOTE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionLine"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionLine"
+          description: RETURNS_INSPECTION_LINE_NOT_FOUND (also another tenant's line)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionLine"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_INSPECTION_NOT_DRAFT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionLine"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Record or change the result of one returned line
+      tags:
+      - Return inspection
+  /api/v1/return-inspections/options:
+    get:
+      description: "The three results with labels and the restock mark each sets,\
+        \ the longest note and the status filters. Needs returns.inspection.view."
+      operationId: options_3
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReturnInspectionOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the screen needs
+      tags:
+      - Return inspection
   /api/v1/sales-credit-notes:
     get:
       description: "Notes of every branch of the tenant, newest note date first, drafts\
@@ -22570,6 +22754,131 @@ components:
         taxableTotal:
           type: string
         version:
+          type: integer
+          format: int64
+    ReturnInspectionLine:
+      type: object
+      properties:
+        batchExpiry:
+          type: string
+          format: date
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        canInspect:
+          type: boolean
+        customerName:
+          type: string
+        inspectedAt:
+          type: string
+          format: date-time
+        inspectedBy:
+          type: string
+          format: uuid
+        inspectedByName:
+          type: string
+        inspectionNote:
+          type: string
+        inspectionResult:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineId:
+          type: string
+          format: uuid
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        restockState:
+          type: string
+        returnDate:
+          type: string
+          format: date
+        returnId:
+          type: string
+          format: uuid
+        returnNo:
+          type: string
+        returnStatus:
+          type: string
+        salesInvoiceNo:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ReturnInspectionOptions:
+      type: object
+      properties:
+        noteMaxLength:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnInspectionResultOption"
+        statuses:
+          type: array
+          items:
+            type: string
+    ReturnInspectionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReturnInspectionLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/ReturnInspectionSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    ReturnInspectionRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          minLength: 0
+        result:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - result
+    ReturnInspectionResultOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        restockState:
+          type: string
+    ReturnInspectionSummary:
+      type: object
+      properties:
+        inspected:
+          type: integer
+          format: int64
+        pending:
           type: integer
           format: int64
     ReturnInvoice:

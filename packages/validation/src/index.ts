@@ -27,6 +27,7 @@ export * from "./documentMasters";
 export * from "./bannedDrug";
 export * from "./doctor";
 export * from "./salesInvoice";
+export * from "./returnInspection";
 export * from "./salesReturn";
 export * from "./salesCreditNote";
 export * from "./heldBill";
