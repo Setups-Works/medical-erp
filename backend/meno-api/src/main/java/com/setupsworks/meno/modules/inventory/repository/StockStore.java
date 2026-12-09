@@ -164,26 +164,31 @@ public class StockStore {
               left join stock_balance s on s.tenant_id = b.tenant_id and s.batch_id = b.id
              where b.tenant_id = :tenantId""";
 
-    private static String pickFilters(UUID branchId, String search) {
+    /** {@code expiredBefore} set = only batches that expired before that day and still have stock. */
+    private static String pickFilters(UUID branchId, String search, LocalDate expiredBefore) {
         return (branchId == null ? "" : " and b.branch_id = :branchId")
+                + (expiredBefore == null ? "" : " and b.expiry_date < :today and coalesce(s.qty, 0) > 0")
                 + (search == null ? "" : " and (lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern "
                         + "escape '\\' or lower(b.batch_no) like :pattern escape '\\')");
     }
 
-    public long countPickable(UUID tenantId, UUID branchId, String search) {
-        MapSqlParameterSource p = scope(tenantId, branchId, search, LocalDate.EPOCH, LocalDate.EPOCH);
-        Long n = jdbc.queryForObject("select count(*)" + PICK_FROM + pickFilters(branchId, search), p, Long.class);
+    public long countPickable(UUID tenantId, UUID branchId, String search, LocalDate expiredBefore) {
+        MapSqlParameterSource p = scope(tenantId, branchId, search, expiredBefore == null ? LocalDate.EPOCH : expiredBefore,
+                LocalDate.EPOCH);
+        Long n = jdbc.queryForObject("select count(*)" + PICK_FROM + pickFilters(branchId, search, expiredBefore), p,
+                Long.class);
         return n == null ? 0 : n;
     }
 
     /** By medicine name, then earliest expiry; ties by id so pages never overlap. */
-    public List<PickRow> pickable(UUID tenantId, UUID branchId, String search, int offset, int limit) {
-        MapSqlParameterSource p = scope(tenantId, branchId, search, LocalDate.EPOCH, LocalDate.EPOCH)
-                .addValue("offset", offset).addValue("limit", limit);
+    public List<PickRow> pickable(UUID tenantId, UUID branchId, String search, LocalDate expiredBefore, int offset,
+            int limit) {
+        MapSqlParameterSource p = scope(tenantId, branchId, search, expiredBefore == null ? LocalDate.EPOCH : expiredBefore,
+                LocalDate.EPOCH).addValue("offset", offset).addValue("limit", limit);
         return jdbc.query("""
                 select b.id, b.item_id, m.code, m.name, b.batch_no, b.branch_id, br.name as branch_name,
                        b.expiry_date, b.mrp, coalesce(s.qty, 0) as qty, b.status"""
-                + PICK_FROM + pickFilters(branchId, search)
+                + PICK_FROM + pickFilters(branchId, search, expiredBefore)
                 + " order by lower(m.name), b.expiry_date, lower(b.batch_no), b.id offset :offset limit :limit", p,
                 (rs, n) -> new PickRow(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
                         rs.getString("code"), rs.getString("name"), rs.getString("batch_no"),
