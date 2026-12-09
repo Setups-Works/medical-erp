@@ -227,6 +227,9 @@ tags:
   name: Stock movements
 - description: "Barcodes of the medicines: search, scan lookup and the kinds."
   name: Barcodes
+- description: "Whether the business emails, the sender name and reply-to address,\
+    \ and which kinds of email (invoices, reports, alerts) are allowed."
+  name: Email notifications
 - description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
     \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
     \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
@@ -1145,6 +1148,7 @@ paths:
           - COUNTER
           - PRACTICE_SESSION
           - ALERT_RULE
+          - EMAIL_SETTING
           - SALESMAN
           - TRANSPORTER
           - TERMS_CONDITION
@@ -3954,6 +3958,118 @@ paths:
       summary: Record the rules of one schedule (whole set of values)
       tags:
       - Drug schedules
+  /api/v1/email-settings:
+    get:
+      description: Email is off until the business first saves. version is 0 until
+        then. serverConfigured is false when MENO has no mail server.
+      operationId: getEmailSettings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: The settings; ETag = the version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: COMMON_PERMISSION_DENIED
+      summary: The email settings
+      tags:
+      - Email notifications
+    put:
+      description: "If-Match: the version (0 if never saved). Blank sender name or\
+        \ reply-to means none. Saving the same values again keeps the version."
+      operationId: updateEmailSettings
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailSettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: "COMMON_VALIDATION_FAILED, NOTIFICATION_EMAIL_SENDER_NAME_INVALID,\
+            \ NOTIFICATION_EMAIL_ADDRESS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailSettingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change the email settings
+      tags:
+      - Email notifications
+  /api/v1/email-settings/test:
+    post:
+      description: Sends one short test message to the address. Without a mail server
+        on MENO it is only logged and serverConfigured is false. One per business
+        per 30 seconds.
+      operationId: sendTestEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTestResult"
+          description: Handed to the mail server (or logged)
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTestResult"
+          description: "COMMON_VALIDATION_FAILED, NOTIFICATION_EMAIL_ADDRESS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTestResult"
+          description: COMMON_PERMISSION_DENIED
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTestResult"
+          description: NOTIFICATION_EMAIL_TEST_TOO_SOON
+      summary: Send a test email
+      tags:
+      - Email notifications
   /api/v1/feature-flags:
     get:
       operationId: myFeatureFlags
@@ -18533,6 +18649,74 @@ components:
           type: string
         label:
           type: string
+    EmailSettingRequest:
+      type: object
+      properties:
+        alerts:
+          type: boolean
+        enabled:
+          type: boolean
+        invoices:
+          type: boolean
+        replyTo:
+          type: string
+          maxLength: 254
+          minLength: 0
+        reports:
+          type: boolean
+        senderName:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - alerts
+      - enabled
+      - invoices
+      - reports
+    EmailSettingView:
+      type: object
+      properties:
+        alerts:
+          type: boolean
+        customised:
+          type: boolean
+        emailMax:
+          type: integer
+          format: int32
+        enabled:
+          type: boolean
+        invoices:
+          type: boolean
+        replyTo:
+          type: string
+        reports:
+          type: boolean
+        senderName:
+          type: string
+        senderNameMax:
+          type: integer
+          format: int32
+        serverConfigured:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    EmailTestRequest:
+      type: object
+      properties:
+        to:
+          type: string
+          maxLength: 254
+          minLength: 0
+      required:
+      - to
+    EmailTestResult:
+      type: object
+      properties:
+        sentTo:
+          type: string
+        serverConfigured:
+          type: boolean
     EndCeilingRequest:
       type: object
       properties:

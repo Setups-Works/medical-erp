@@ -59,6 +59,7 @@ public enum AuditEntity {
     COUNTER("Counter"),
     PRACTICE_SESSION("Practice session"),
     ALERT_RULE("Alert rule"),
+    EMAIL_SETTING("Email notification settings"),
     SALESMAN("Salesman or agent"),
     TRANSPORTER("Transporter"),
     TERMS_CONDITION("Terms and conditions"),
