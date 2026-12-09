@@ -7,6 +7,7 @@ import {
   batchStatusLabel,
   batchValueText,
   claimCoverage,
+  daysPastExpiryText,
   daysToExpiryText,
   expiryBadge,
   formatQty,
@@ -185,5 +186,15 @@ describe("claimCoverage", () => {
   });
   it("says not claimed when no claim covers the batch", () => {
     expect(claimCoverage({ damagedQty: "5.0000", claimedQty: "0.0000", unclaimedQty: "5.0000" })).toEqual({ label: "Not claimed", tint: "red" });
+  });
+});
+
+describe("daysPastExpiryText", () => {
+  it("words how long ago a batch expired, and says nothing for one still in date", () => {
+    expect(daysPastExpiryText(-1)).toBe("1 day past expiry");
+    expect(daysPastExpiryText(-30)).toBe("30 days past expiry");
+    expect(daysPastExpiryText(0)).toBe("");
+    expect(daysPastExpiryText(12)).toBe("");
+    expect(daysPastExpiryText(undefined)).toBe("");
   });
 });

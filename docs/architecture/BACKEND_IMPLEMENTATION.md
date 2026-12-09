@@ -147,8 +147,9 @@ Each block: **owns** (tables) · **endpoints** · **use cases** · **rules → e
 - Events: `ReturnPosted`, `ClaimSettled`.
 
 ### 6.12 `compliance` (Kamesh)
-- Owns: schedule_register_entry (hash-chained), prescription (vault), destruction_record, licence_alert, inspection_pack.
+- Owns: schedule_register_entry (hash-chained), prescription (vault), prescription_attachment, prescription_access_event, tenant_prescription_vault_policy, destruction_record, licence_alert, inspection_pack.
 - API: `ComplianceGuard.checkSale(lines, rx)`; register entries written from `InvoicePosted`.
+- Prescription records: `/api/v1/prescriptions` list/capture/options, `/{id}` purpose-logged detail, `/{id}/attachments` encrypted upload/download, `/policy` legal hold. List omits patient fields; read purpose is a closed API-provided code. Retention years come from the tenant's `schedule_rule`; start trigger/exceptions remain open, so auto-delete is not scheduled (SEC-17 / R-09). Invoice UUID/number is a snapshot until the sales module exposes a facade/table.
 - Rules: H1 fields per `schedule.h1.register_fields` setting (R-18); NDPS sale off unless licensed (`COMPLIANCE_NDPS_DISABLED`, R-27); ceiling price warning (`COMPLIANCE_ABOVE_CEILING`, R-21).
 
 ### 6.13 `payment` (Nitheesh)

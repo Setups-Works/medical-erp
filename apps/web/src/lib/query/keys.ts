@@ -182,6 +182,15 @@ export const keys = {
     schemes: (filter: Record<string, string | undefined>, page: number) => ["pricing", "free-qty-schemes", filter, page] as const,
   },
 
+  // prescription vault (compliance /api/v1/prescriptions, CMP-03 / SEC-17)
+  prescriptions: {
+    all: ["prescriptions"] as const,
+    options: ["prescriptions", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
+    detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
+    policy: ["prescriptions", "policy"] as const,
+  },
+
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,

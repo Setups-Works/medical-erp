@@ -49,6 +49,11 @@ public enum AuditEntity {
     BATCH("Batch"),
     STOCK_RECONCILIATION("Stock reconciliation"),
     IMPORT_TEMPLATE_JOB("Import template check"),
+    PRESCRIPTION("Prescription record"),
+    PRESCRIPTION_ACCESS("Prescription access"),
+    PRESCRIPTION_ATTACHMENT("Prescription attachment"),
+    PRESCRIPTION_VAULT_POLICY("Prescription legal hold"),
+
     DEVICE("Device"),
     PRINTER_PROFILE("Printer profile"),
     COUNTER("Counter"),

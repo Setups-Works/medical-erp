@@ -72,7 +72,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Finance","label":"Loans","route":"/finance/loans","edition":"B","features":["ACX-05"],"live":false},
   {"group":"Finance","label":"Bank Reconciliation","route":"/finance/bank-reconciliation","edition":"B","features":["ACC-07"],"live":false},
   {"group":"Finance","label":"Financial Statements","route":"/finance/statements","edition":"B","features":["ACC-08","ACX-07"],"also":["/finance/balance-sheet","/finance/profit-and-loss","/finance/trial-balance"],"live":false},
-  {"group":"CRM & Engagement","label":"Prescription Records","route":"/compliance/prescriptions","edition":"R","features":["CMP-03","CMP-08"],"live":false},
+  {"group":"CRM & Engagement","label":"Prescription Records","route":"/compliance/prescriptions","edition":"R","features":["CMP-03","SEC-17"],"permission":"compliance.prescription.view","live":true},
   {"group":"CRM & Engagement","label":"Customer History","route":"/crm/customers","edition":"B","features":["CRM-01"],"live":false},
   {"group":"CRM & Engagement","label":"Reminders","route":"/crm/reminders","edition":"B","features":["PTY-09","ACC-09"],"live":false},
   {"group":"CRM & Engagement","label":"Loyalty","route":"/crm/loyalty","edition":"R","features":["PTY-08"],"live":false},

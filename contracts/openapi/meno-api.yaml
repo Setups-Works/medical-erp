@@ -12,6 +12,8 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
+- description: "Tenant-scoped, encrypted prescription records and attachments."
+  name: Prescriptions
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
 - description: Headline counter numbers for the retail dashboard.
@@ -1134,6 +1136,10 @@ paths:
           - BATCH
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
+          - PRESCRIPTION
+          - PRESCRIPTION_ACCESS
+          - PRESCRIPTION_ATTACHMENT
+          - PRESCRIPTION_VAULT_POLICY
           - DEVICE
           - PRINTER_PROFILE
           - COUNTER
@@ -1493,7 +1499,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_11
+      operationId: options_12
       responses:
         "200":
           content:
@@ -2162,7 +2168,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: status
@@ -2211,7 +2217,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_6
+      operationId: create_7
       requestBody:
         content:
           application/json:
@@ -2299,7 +2305,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -4177,7 +4183,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: q
@@ -4250,7 +4256,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_5
+      operationId: create_6
       requestBody:
         content:
           application/json:
@@ -4401,7 +4407,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -4494,7 +4500,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_4
+      operationId: create_5
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -4570,7 +4576,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_10
+      operationId: options_11
       responses:
         "200":
           content:
@@ -4592,7 +4598,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -4695,7 +4701,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: query
         name: from
@@ -4754,7 +4760,7 @@ paths:
   /api/v1/gst/hsn-summary/options:
     get:
       description: Also the longest period in days one report covers (configuration).
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -5371,7 +5377,7 @@ paths:
       description: "Accepts CSV (UTF-8) or Excel .xlsx, found from the content. The\
         \ job comes back as UPLOADED; poll GET /{id} until it is VALIDATED. Nothing\
         \ is written to your data yet."
-      operationId: upload
+      operationId: upload_1
       requestBody:
         content:
           multipart/form-data:
@@ -7856,7 +7862,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -8007,7 +8013,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_7
+      operationId: options_8
       responses:
         "200":
           content:
@@ -8716,6 +8722,306 @@ paths:
       summary: Move a business to a release channel
       tags:
       - Platform releases
+  /api/v1/prescriptions:
+    get:
+      operationId: list_4
+      parameters:
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionPage"
+          description: Page of prescription records; patient details are excluded
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionPage"
+          description: Search or query validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: List prescription records without patient fields
+      tags:
+      - Prescriptions
+    post:
+      operationId: create_4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptureRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: Prescription captured
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionSummary"
+          description: "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND"
+      summary: Capture an encrypted prescription record
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/options:
+    get:
+      operationId: options_7
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionOptions"
+          description: OK
+      summary: Prescription form choices from the tenant configuration
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/policy:
+    get:
+      operationId: policy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VaultPolicy"
+          description: OK
+      summary: Read the tenant legal-hold flag
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/policy/legal-hold:
+    put:
+      operationId: setLegalHold
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalHoldRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VaultPolicy"
+          description: OK
+      summary: Set or clear the tenant legal hold
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}:
+    get:
+      operationId: get_9
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: Prescription details and attachment metadata
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: COMPLIANCE_ACCESS_PURPOSE_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionDetail"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+      summary: Read restricted prescription details; every read needs a purpose
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/attachments:
+    post:
+      operationId: upload
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: Encrypted attachment stored
+        "400":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: COMPLIANCE_ATTACHMENT_SIZE_INVALID or type invalid
+        "403":
+          content:
+            application/json:
+              schema:
+                type: object
+          description: COMMON_PERMISSION_DENIED
+      summary: Add a PDF or image attachment to an encrypted prescription record
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/attachments/{attachmentId}/content:
+    get:
+      operationId: download
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: The verified attachment bytes
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: COMPLIANCE_ACCESS_PURPOSE_INVALID
+        "403":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+      summary: Download an encrypted attachment for a recorded purpose
+      tags:
+      - Prescriptions
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -15682,6 +15988,24 @@ components:
         version:
           type: integer
           format: int64
+    AttachmentSummary:
+      type: object
+      properties:
+        contentType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        originalName:
+          type: string
+        sha256:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
     AuditChoice:
       type: object
       properties:
@@ -16479,6 +16803,18 @@ components:
         version:
           type: integer
           format: int64
+    BranchSummary:
+      type: object
+      properties:
+        code:
+          type: string
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     BranchView:
       type: object
       properties:
@@ -16749,6 +17085,38 @@ components:
       - catalogueSize
       - currentSoftware
       - language
+    CaptureRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+          maxLength: 40
+          minLength: 0
+        patientName:
+          type: string
+          maxLength: 120
+          minLength: 0
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+          maxLength: 80
+          minLength: 0
+        schedule:
+          type: string
+          maxLength: 50
+          minLength: 0
+      required:
+      - branchId
+      - patientName
+      - schedule
     Category:
       type: object
       properties:
@@ -20376,6 +20744,13 @@ components:
           type: string
         label:
           type: string
+    LegalHoldRequest:
+      type: object
+      properties:
+        legalHold:
+          type: boolean
+      required:
+      - legalHold
     LicenceEntry:
       type: object
       properties:
@@ -22214,6 +22589,121 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PracticeStepView"
+    PrescriptionDetail:
+      type: object
+      properties:
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttachmentSummary"
+        branchId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        patientName:
+          type: string
+        retentionSource:
+          type: string
+        retentionStartDate:
+          type: string
+          format: date
+        retentionYears:
+          type: integer
+          format: int32
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PrescriptionOptions:
+      type: object
+      properties:
+        accessPurposes:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    PrescriptionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionSummary"
+        legalHold:
+          type: boolean
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PrescriptionSummary:
+      type: object
+      properties:
+        attachments:
+          type: integer
+          format: int64
+        branchId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        retentionSource:
+          type: string
+        retentionStartDate:
+          type: string
+          format: date
+        retentionYears:
+          type: integer
+          format: int32
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        version:
+          type: integer
+          format: int64
     PreviewRequest:
       type: object
       properties:
@@ -26501,6 +26991,11 @@ components:
           type: string
         value:
           type: string
+    VaultPolicy:
+      type: object
+      properties:
+        legalHold:
+          type: boolean
     VerifyMobileRequest:
       type: object
       properties:

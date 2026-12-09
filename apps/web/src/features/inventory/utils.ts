@@ -572,3 +572,14 @@ export function claimCoverage(line: { damagedQty?: string | null; claimedQty?: s
   if (claimed && /[1-9]/.test(claimed)) return { label: `${formatQty(line.unclaimedQty)} left to claim`, tint: "amber" };
   return { label: "Not claimed", tint: "red" };
 }
+
+// ---------------------------------------------------------------- expired stock (/inventory/expired; RPT-05)
+
+export const EXPIRED_HREF = "/inventory/expired/";
+
+/** How long ago a batch expired, from the API's days left (negative once expired): "10 days past expiry". */
+export function daysPastExpiryText(days: number | null | undefined): string {
+  if (days === null || days === undefined || days >= 0) return "";
+  const n = Math.abs(days);
+  return `${formatCount(n)} ${n === 1 ? "day" : "days"} past expiry`;
+}
