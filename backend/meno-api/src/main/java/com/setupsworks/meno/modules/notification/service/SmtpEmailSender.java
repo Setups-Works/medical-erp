@@ -43,7 +43,10 @@ class SmtpEmailSender implements EmailSender {
             return;
         }
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(properties.from());
+        message.setFrom(fromHeader(email.senderName()));
+        if (email.replyTo() != null && !email.replyTo().isBlank()) {
+            message.setReplyTo(email.replyTo());
+        }
         message.setTo(email.to());
         message.setSubject(email.subject());
         message.setText(email.text());
@@ -53,6 +56,18 @@ class SmtpEmailSender implements EmailSender {
         } catch (MailException e) {
             log.error("Email '{}' to *@{} failed: {}", email.subject(), domainOf(email.to()), e.getMessage());
         }
+    }
+
+    /** The business's sender name in front of MENO's own address (we never send from the business's domain). The name was checked when it was saved; a name that could break the header is dropped. */
+    private String fromHeader(String senderName) {
+        String from = properties.from();
+        if (senderName == null || senderName.isBlank() || !senderName.matches("[^<>\"@,;:\\p{Cntrl}]+")) {
+            return from;
+        }
+        int open = from.indexOf('<');
+        int close = from.lastIndexOf('>');
+        String address = open >= 0 && close > open ? from.substring(open + 1, close) : from;
+        return senderName.trim() + " <" + address + ">";
     }
 
     private static String domainOf(String address) {

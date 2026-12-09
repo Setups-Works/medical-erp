@@ -6,7 +6,7 @@
 Prescriptions, doctors, Schedule H/H1/X registers, licence checks, banned-drug guard.
 
 ## Owns tables
-doctor, compliance_banned_drug, compliance_ceiling_price (built). Planned: prescription, schedule_register_entry
+doctor, compliance_banned_drug, compliance_ceiling_price, `prescription`, `prescription_attachment`, `prescription_access_event`, `tenant_prescription_vault_policy` (built). Planned: `schedule_register_entry`
 
 ## Public API (`compliance.api`)
 ComplianceGuard.checkSale(lines, rx)
@@ -15,10 +15,11 @@ ComplianceGuard.checkSale(lines, rx)
 —
 
 ## Allowed dependencies
-Today: audit::api, catalog::api (medicine exists, `CatalogFacade.findItem`), tenancy::api (package-info.java). The MRP check also reads item, batch, stock_balance, branch, hsn_tax and tax_rate by JDBC, read-only (see rule 5). Planned as features arrive: catalog::api, files::api, party::api
+audit::api, catalog::api (`findItem`, `scheduleRetention`, `drugSchedules`), identity::api, tenancy::api (package-info.java). The MRP check also reads item, batch, stock_balance, branch, hsn_tax and tax_rate by JDBC
 
 ## Error codes
 Built: COMPLIANCE_DOCTOR_NOT_FOUND, COMPLIANCE_DOCTOR_REGISTRATION_TAKEN, COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE, COMPLIANCE_STATE_UNKNOWN, COMPLIANCE_SEARCH_TOO_SHORT, and for the banned list COMPLIANCE_BANNED_NOT_FOUND (404), _DUPLICATE (409), _ITEM_NOT_FOUND (404), _BATCH_ONLY_FOR_RECALL (422), _NOTIFIED_DATE_INVALID (422), _ALREADY_LIFTED (409), _LIFT_DATE_INVALID (422), _SEARCH_TOO_SHORT (400), _KIND_INVALID / _STATUS_INVALID / _DATE_RANGE_INVALID (400); ceiling prices: COMPLIANCE_CEILING_NOT_FOUND (404), _ITEM_NOT_FOUND (404), _OVERLAP (409), _ALREADY_ENDED (409), _END_DATE_INVALID (422), _DATE_INVALID (422), _PRICE_INVALID (422), _SEARCH_TOO_SHORT (400), plus COMMON_IDEMPOTENCY_MISMATCH. Planned: COMPLIANCE_RX_REQUIRED, COMPLIANCE_ITEM_BANNED, COMPLIANCE_LICENCE_EXPIRED
+Prescriptions: COMPLIANCE_RX_REQUIRED, COMPLIANCE_ITEM_BANNED, COMPLIANCE_LICENCE_EXPIRED, COMPLIANCE_PRESCRIPTION_NOT_FOUND, COMPLIANCE_SCHEDULE_NOT_FOUND, COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_ATTACHMENT_SIZE_INVALID, COMPLIANCE_ATTACHMENT_TYPE_INVALID, COMPLIANCE_ATTACHMENT_UNREADABLE, COMPLIANCE_ATTACHMENT_INTEGRITY_FAILED, COMPLIANCE_VAULT_NOT_CONFIGURED, COMPLIANCE_VAULT_KEY_UNAVAILABLE, COMPLIANCE_VAULT_DECRYPT_FAILED
 
 ## Module rules
 1. All rules come from docs/compliance/COMPLIANCE.md confirmed items only.
@@ -38,5 +39,9 @@ Built: COMPLIANCE_DOCTOR_NOT_FOUND, COMPLIANCE_DOCTOR_REGISTRATION_TAKEN, COMPLI
    - *Periods:* one medicine has at most one entry on any day (service check + trigger under an advisory lock; no btree_gist). An entry is created open-ended; a new notification = end the old entry (the last day it applies) and add a new one starting the day after. A saved entry can only be ended (`POST /{id}/end`, If-Match), once; never edited, never deleted (DB triggers back this).
    - *Limits* are configuration `meno.compliance.ceiling.*`: `max-price` (10000000), `earliest-date` (2000-01-01), `max-future-days` (366), `search-min-chars` (2); the form reads them from `/options`. "Today" is the server clock's date, like the HSN rates.
    - *MRP check report* (`GET /mrp-check`): batches with a stock balance above zero of medicines whose entry is in force today, optional `branchId` and `status` (OVER / WITHIN / NO_RATE); filtered and paged in memory (only medicines with a ceiling are read); the summary counts the branch filter before the status filter. Audit entity `CEILING_PRICE` (activity area Compliance). Idempotency-Key on create: same key and same values replays (200), other values 422.
+6. Prescription payloads and attachments are AES-GCM encrypted before persistence; KEKs come from Key Vault/app settings and never source control.
+7. Reads of prescription metadata, details, and attachment bytes require a closed access-purpose code and append an immutable access event. Never include patient fields or original filenames in audit summaries/logs.
+8. Retention years are read from the tenant's `schedule_rule`; null means not configured. The placeholder example is not applied to tenant data. No automatic deletion runs until R-09 confirms the start trigger and exceptions (TODO: SEC-17 / R-09).
+9. Invoice IDs are snapshots until the sales module publishes a facade and invoice table; cross-reference existence is not yet verified.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.

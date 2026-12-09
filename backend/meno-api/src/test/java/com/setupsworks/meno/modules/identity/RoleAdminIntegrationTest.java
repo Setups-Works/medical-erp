@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.identity;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -82,7 +83,7 @@ class RoleAdminIntegrationTest {
                 // identity.user.view (V202611271500), catalog.item.view (V202611301000) and
                 // catalog.item.manage (V202611301200), tenancy.settings.view (V202612021200) and
                 // catalog.rack.view and inventory.adjustment.view / create / approve (stock adjustments), inventory.dashboard.view (V202612021400), reporting.purchase.view, purchase.dashboard.view (V202612031500), purchase.order.view / .manage (V202612031600), purchase.grn.view / .manage (V202612031800), inventory.stock.view (V202612031900), inventory.lowstock.view and inventory.reconciliation.view (V202612051600), sync.device.view / .manage (V202612052100), tenancy.practice.view / .manage (V202612061100), sales.dashboard.view (V202612061300), notification.rule.view / .manage (V202612061400), returns.purchase.view (V202612080900), returns.claim.view / .manage (V202612081000), compliance.doctor.view / .manage (V202612081200), returns.purchase.manage (V202612081600), sales.held.view / .manage (V202612083000), sales.invoice.view (V202612082000), returns.sales.view (V202612082200), returns.creditnote.view (V202612082400), inventory.batch.block (V202612081900), returns.inspection.view / .manage (V202612083200).
-                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(48))
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(51))
                 .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].custom").value(false));
 
         call(get("/api/v1/admin/permissions"), bearer, null)
@@ -99,7 +100,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.custom").value(true))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("audit.activity.view", "catalog.item.manage", "catalog.item.view",
-                        "catalog.rack.view", "compliance.doctor.manage", "compliance.doctor.view", "identity.user.view", "inventory.adjustment.approve",
+                        "catalog.rack.view", "compliance.doctor.manage", "compliance.doctor.view", "compliance.prescription.manage", "compliance.prescription.read", "compliance.prescription.view", "identity.user.view", "inventory.adjustment.approve",
                         "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "notification.rule.manage", "notification.rule.view", "party.customer.create", "party.customer.view", "party.supplier.create", "party.supplier.view", "purchase.dashboard.view", "purchase.grn.manage", "purchase.grn.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "returns.claim.manage", "returns.claim.view", "returns.creditnote.view", "returns.inspection.manage", "returns.inspection.view", "returns.purchase.manage", "returns.purchase.view", "returns.sales.manage", "returns.sales.view", "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "sales.master.view", "sync.device.manage", "sync.device.view", "tenancy.branch.view", "tenancy.practice.manage", "tenancy.practice.view", "tenancy.settings.view")))
                 .andExpect(jsonPath("$.permissionsVersion").value(1))
                 .andReturn().getResponse().getContentAsString();
@@ -149,7 +150,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customised").value(false))
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("audit.activity.view", "catalog.item.manage", "catalog.item.view",
-                        "catalog.rack.view", "compliance.doctor.manage", "compliance.doctor.view", "identity.user.view", "inventory.adjustment.approve",
+                        "catalog.rack.view", "compliance.doctor.manage", "compliance.doctor.view", "compliance.prescription.manage", "compliance.prescription.read", "compliance.prescription.view", "identity.user.view", "inventory.adjustment.approve",
                         "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "notification.rule.manage", "notification.rule.view", "party.customer.create", "party.customer.view", "party.supplier.create", "party.supplier.view", "purchase.dashboard.view", "purchase.grn.manage", "purchase.grn.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "returns.claim.manage", "returns.claim.view", "returns.creditnote.view", "returns.inspection.manage", "returns.inspection.view", "returns.purchase.manage", "returns.purchase.view", "returns.sales.manage", "returns.sales.view", "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "sales.master.view", "sync.device.manage", "sync.device.view", "tenancy.branch.view", "tenancy.practice.manage", "tenancy.practice.view", "tenancy.settings.view")));
         call(get("/api/v1/admin/users"), bm, null).andExpect(status().isOk());
         call(post("/api/v1/admin/roles/" + code + "/reset"), bearer, null)
@@ -203,7 +204,7 @@ class RoleAdminIntegrationTest {
         // catalog.schedule.manage and, since V202612031100, catalog.item.discontinue; party.customer.view since V202612012300, inventory.stock.view since V202612031900), not tenant A's changes.
         call(get("/api/v1/admin/roles/PHARMACIST"), b.bearer(), null)
                 .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.rack.view",
-                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.ceiling.manage", "compliance.ceiling.view", "compliance.doctor.manage", "compliance.doctor.view", "inventory.adjustment.create", "inventory.adjustment.view",
+                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.ceiling.manage", "compliance.ceiling.view", "compliance.doctor.manage", "compliance.doctor.view", "compliance.prescription.attach", "compliance.prescription.manage", "compliance.prescription.read", "compliance.prescription.view", "inventory.adjustment.create", "inventory.adjustment.view",
                         "inventory.lowstock.view", "inventory.stock.view", "party.customer.view", "returns.inspection.manage", "returns.inspection.view", "returns.sales.manage", "returns.sales.view", "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "tenancy.practice.view")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.roles[?(@.code == '%s')]".formatted(code)).isEmpty())

@@ -1,5 +1,6 @@
 import { isApiError } from "@meno/api-client";
 import type { Tint } from "@meno/ui";
+import { CLAIM_QTY_PATTERN, CLAIM_RATE_PATTERN } from "@meno/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const CLAIMS_HREF = "/purchase/claims/";
@@ -79,3 +80,26 @@ export function claimErrorMessage(error: unknown, fallback: string): string {
 const STALE = new Set(["COMMON_VERSION_CONFLICT", "RETURNS_CLAIM_NOT_SUBMITTABLE", "RETURNS_CLAIM_NOT_CANCELLABLE", "RETURNS_CLAIM_NOT_ANSWERABLE"]);
 export const isClaimStale = (error: unknown) => isApiError(error) && STALE.has(error.code);
 export const isClaimNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
+
+/** The claim type for damaged stock: the code of the platform list's breakage option (the form only uses it if the API lists it). */
+export const BREAKAGE_CLAIM_TYPE = "BREAKAGE";
+
+/** One batch to start a claim with, carried in the address from Damage management; the form and the API check it all again. */
+export type ClaimPrefill = { claimType: string; branchId: string; itemId: string; itemName: string; batchNo: string; expiryDate: string; qty: string; rate: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function claimFromBatchHref(p: ClaimPrefill): string {
+  const q = new URLSearchParams({ type: p.claimType, branch: p.branchId, item: p.itemId, name: p.itemName, batch: p.batchNo, expiry: p.expiryDate, qty: p.qty });
+  if (p.rate) q.set("rate", p.rate);
+  return `${NEW_CLAIM_HREF}?${q.toString()}`;
+}
+
+/** Reads a prefill from the address; anything that does not look right means no prefill (the form simply opens empty). */
+export function parseClaimPrefill(params: URLSearchParams): ClaimPrefill | null {
+  const get = (k: string) => (params.get(k) ?? "").trim();
+  const p: ClaimPrefill = { claimType: get("type"), branchId: get("branch"), itemId: get("item"), itemName: get("name"), batchNo: get("batch"), expiryDate: get("expiry"), qty: get("qty"), rate: get("rate") };
+  const ok = UUID.test(p.itemId) && (!p.branchId || UUID.test(p.branchId)) && p.itemName.length > 0 && p.itemName.length <= 200 && p.batchNo.length > 0 && p.batchNo.length <= 60 && DAY.test(p.expiryDate) && CLAIM_QTY_PATTERN.test(p.qty) && (!p.rate || CLAIM_RATE_PATTERN.test(p.rate));
+  return ok ? p : null;
+}

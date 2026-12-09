@@ -2743,6 +2743,54 @@ const expiryHandlers = [
   ),
 ];
 
+// ---- damaged stock bucket (MKT-04): approved damage write-offs per batch against live breakage claims
+const DAMAGED_SEED = [
+  { batchId: stockId(102), damaged: 5, claimed: 0, daysAgo: 2 },
+  { batchId: stockId(201), damaged: 4, claimed: 4, daysAgo: 9 },
+  { batchId: stockId(301), damaged: 2, claimed: 1, daysAgo: 20 },
+];
+const damagedRows = () =>
+  DAMAGED_SEED.flatMap((d) => {
+    const hit = stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find(({ b }) => b.id === d.batchId);
+    if (!hit) return [];
+    const { i, b } = hit;
+    const branchId = batchBranch(b.id);
+    return [{
+      batchId: b.id, itemId: i.id, itemCode: i.code, itemName: i.name, branchId, branchName: MOCK_BRANCH_NAMES[branchId]!, batchNo: b.batchNo, expiryDate: stockDay(b.expiryInDays), unitCost: b.landedCost === undefined ? undefined : money(b.landedCost),
+      damagedQty: d.damaged.toFixed(4), claimedQty: d.claimed.toFixed(4), unclaimedQty: Math.max(d.damaged - d.claimed, 0).toFixed(4),
+      value: b.landedCost === undefined ? undefined : money(b.landedCost * d.damaged), lastDamagedAt: new Date(Date.now() - d.daysAgo * 86_400_000).toISOString(),
+    }];
+  });
+const damagedHandlers = [
+  http.get(
+    `${API}/stock/damaged`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.adjustment.view")) return denied();
+      try {
+        if (sessionStorage.getItem("meno.mock.damaged") === "error") return problem(500, "HTTP_500", "Server error.");
+      } catch {
+        // no sessionStorage: behave normally
+      }
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const branchId = p.get("branchId");
+      const view = p.get("view") ?? "ALL";
+      const empty = (() => {
+        try {
+          return sessionStorage.getItem("meno.mock.stock") === "empty";
+        } catch {
+          return false;
+        }
+      })();
+      const rows = (empty ? [] : damagedRows()).filter((r) => (!q || `${r.itemName} ${r.itemCode} ${r.batchNo}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId) && (view !== "UNCLAIMED" || Number(r.unclaimedQty) > 0));
+      const costed = rows.filter((r) => r.value !== undefined);
+      const totals = { damagedQty: rows.reduce((n, r) => n + Number(r.damagedQty), 0).toFixed(4), unclaimedQty: rows.reduce((n, r) => n + Number(r.unclaimedQty), 0).toFixed(4), value: money(costed.reduce((n, r) => n + Number(r.value), 0)) };
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+    }),
+  ),
+];
+
 // ---- stock adjustments
 const ADJ_REASONS = [
   { code: "DAMAGE", label: "Damaged", direction: "DECREASE", sortOrder: 1 },
@@ -3452,6 +3500,7 @@ const notificationHandlers = [
     }),
   ),
 ];
+<<<<<<< ours
 // ---- Reports centre (RPT-13). In memory per page load; the catalogue follows permissions like the API.
 type MockReportType = { code: string; group: string; label: string; description: string; route: string; permission: string; supportsDateRange: boolean; supportsSearch: boolean };
 const REPORT_TYPES: MockReportType[] = [
@@ -3544,6 +3593,47 @@ const reportCentreHandlers = [
       if (i < 0) return problem(404, "REPORTING_FILTER_NOT_FOUND", "We couldn't find this saved filter.");
       mockReportFilters.splice(i, 1);
       return new HttpResponse(null, { status: 204 });
+=======
+// ---- email notification settings (NTF-02). In memory per page load; owner only like the API.
+type MockEmailSetting = { enabled: boolean; senderName?: string; replyTo?: string; invoices: boolean; reports: boolean; alerts: boolean; version: number };
+const mockEmailSettings: Record<string, MockEmailSetting> = {};
+let mockEmailTestAt = 0;
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const emailView = (tenantId: string) => {
+  const c = mockEmailSettings[tenantId];
+  return { enabled: c?.enabled ?? false, senderName: c?.senderName, replyTo: c?.replyTo, invoices: c?.invoices ?? true, reports: c?.reports ?? true, alerts: c?.alerts ?? true, serverConfigured: false, customised: Boolean(c), version: c?.version ?? 0, senderNameMax: 60, emailMax: 254 };
+};
+const emailSettingHandlers = [
+  http.get(`${API}/email-settings`, withAuth(({ user }) => (permissionsOf(user).includes("notification.email.view") ? HttpResponse.json(emailView(user.tenantId)) : denied()))),
+  http.put(
+    `${API}/email-settings`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("notification.email.manage")) return denied();
+      const b = await body(request);
+      const stored = mockEmailSettings[user.tenantId];
+      if ((stored?.version ?? 0) !== Number(String(request.headers.get("If-Match") ?? "").replace(/\D/g, ""))) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const name = String(b.senderName ?? "").trim();
+      const reply = String(b.replyTo ?? "").trim().toLowerCase();
+      if (name && (name.length < 2 || name.length > 60 || /[<>"@,;: -]/.test(name))) return problem(400, "NOTIFICATION_EMAIL_SENDER_NAME_INVALID", 'Enter a name of 2 to 60 letters or numbers, without < > " @ , ; :');
+      if (reply && (reply.length > 254 || !EMAIL_RE.test(reply))) return problem(400, "NOTIFICATION_EMAIL_ADDRESS_INVALID", "Enter a valid email address.");
+      const next = { enabled: Boolean(b.enabled), senderName: name || undefined, replyTo: reply || undefined, invoices: Boolean(b.invoices), reports: Boolean(b.reports), alerts: Boolean(b.alerts) };
+      const now = emailView(user.tenantId);
+      const same = next.enabled === now.enabled && next.senderName === now.senderName && next.replyTo === now.replyTo && next.invoices === now.invoices && next.reports === now.reports && next.alerts === now.alerts;
+      if (!same) mockEmailSettings[user.tenantId] = { ...next, version: (stored?.version ?? 0) + 1 };
+      const v = emailView(user.tenantId);
+      return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/email-settings/test`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("notification.email.manage")) return denied();
+      const to = String((await body(request)).to ?? "").trim().toLowerCase();
+      if (!to || to.length > 254 || !EMAIL_RE.test(to)) return problem(400, "NOTIFICATION_EMAIL_ADDRESS_INVALID", "Enter a valid email address.");
+      if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
+      mockEmailTestAt = Date.now();
+      return HttpResponse.json({ serverConfigured: false, sentTo: to });
+>>>>>>> theirs
     }),
   ),
 ];
@@ -7778,6 +7868,7 @@ export const builtHandlers = [
   ...customerHandlers,
   ...stockHandlers,
   ...expiryHandlers,
+  ...damagedHandlers,
   ...adjustmentHandlers,
   ...rackHandlers,
   ...lowStockHandlers,
@@ -7787,7 +7878,11 @@ export const builtHandlers = [
   ...inventoryDashboardHandlers,
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
+<<<<<<< ours
   ...reportCentreHandlers,
+=======
+  ...emailSettingHandlers,
+>>>>>>> theirs
   ...retailDashboardHandlers,
   ...purchaseHistoryHandlers,
   ...scheduleHandlers,

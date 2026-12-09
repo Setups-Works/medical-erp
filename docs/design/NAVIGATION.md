@@ -81,7 +81,7 @@ Rules:
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
 | Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
 | Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
-| CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, CMP-08 |  |  |  |
+| CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  |  |
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  |  |

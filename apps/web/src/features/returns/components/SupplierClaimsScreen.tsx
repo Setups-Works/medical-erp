@@ -19,7 +19,7 @@ const ALL = "ALL";
 const FALLBACK_STATUSES = ["OPEN", "SUBMITTED", "SETTLED", "REJECTED", "CANCELLED"];
 
 /**
- * Supplier claims (/purchase/claims, RET-04): expiry and breakage claims raised on suppliers, newest first, tracked until
+ * Supplier return claims (/purchase/claims, RET-04; the Hub rows "Supplier claims" and "Expiry claims" are this one page): expiry and breakage claims raised on suppliers, newest first, tracked until
  * the credit note arrives. Filter by status, what it is for, text (claim number, credit note number or supplier name,
  * 2+ letters) and date, with server paging. A row opens a drawer; people with returns.claim.manage can raise a claim
  * (its own page), mark it as sent, record the credit note, mark it refused or cancel it. Needs returns.claim.view; the
@@ -56,8 +56,8 @@ export function SupplierClaimsScreen() {
 
   const header = {
     eyebrow: "Purchase",
-    title: "Supplier claims",
-    description: "Expiry and breakage claims on your suppliers, tracked until their credit note arrives.",
+    title: "Supplier return claims",
+    description: "All your return claims on suppliers, expiry and breakage, tracked until their credit note arrives.",
     actions: canManage ? (
       <Button onClick={() => router.push(NEW_CLAIM_HREF)} data-testid="clm-new">
         New claim
