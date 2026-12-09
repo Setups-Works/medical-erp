@@ -17,6 +17,8 @@ InvoicePosted, InvoiceCancelled, OrderConfirmed
 ## Allowed dependencies
 catalog::api, party::api, pricing::api, taxation::api, inventory::api, compliance::api, tenancy::api
 
+## Built so far (P4, Batch-wise sales read side, RPT-14, Hub BE #1262, 09-12-2026)
+- **Public API `sales.api.SalesBatchHistory`** (`batches` / `batchesCount`, `recipients` / `recipientsCount`, filter `BatchFilter(branchId, from, to, q)`): POSTED invoices only, lines that name a `batch_no` only. A batch is medicine + batch number (case-insensitive) across all branches, because a recall does not stop at a shop; the spelling shown is the one on the latest sale. `recipients` gives one row per bill line of one batch (doc no, date, shop, customer snapshot name else the party's name, qty, free qty), newest first. `SalesBatchHistoryService` over `SalesBatchQueries` (JDBC under RLS, tenant filtered too). No permission check: reporting does that (`reporting.batch.view`). No schema change. `sales.api` is a named interface (`package-info`).
 ## Built so far (P4, Item-wise sales report read side, RPT-02, Hub BE #1260, 09-12-2026)
 - **Public API `sales.api.SalesHistory`** (`itemSales`, `itemSalesCount`, filter `ItemFilter(branchId, from, to, q)`): per medicine across POSTED invoices only (drafts and cancelled never count): `qty`, `freeQty`, distinct `invoiceCount`, sum of line `taxable` and `line_total`; biggest taxable first, then name. `SalesHistoryService` over `SalesReportQueries` (JDBC under RLS, tenant filtered too). No permission check: reporting does that (`reporting.sales.view`). No schema change. `package-info` of `sales.api` is now a named interface.
 

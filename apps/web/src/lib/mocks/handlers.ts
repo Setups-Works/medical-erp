@@ -3500,6 +3500,56 @@ const notificationHandlers = [
     }),
   ),
 ];
+// ---- batch-wise sales and traceability (RPT-14). Empty unless sessionStorage "meno.mock.batchsales" is "sample" (or "error").
+type MockBatchSale = { itemId: string; itemCode: string; itemName: string; batchNo: string; expiryDate: string; qty: string; freeQty: string; invoiceCount: number; lastSoldOn: string };
+type MockRecipient = { invoiceId: string; docNo: string; docDate: string; branchName: string; customerName?: string; qty: string; freeQty: string };
+const MOCK_BATCH_SALES: MockBatchSale[] = [
+  { itemId: "00000000-0000-4000-8000-0000000052a1", itemCode: "PARA500", itemName: "Paracetamol 500", batchNo: "PB-01", expiryDate: "2027-03-31", qty: "14.0000", freeQty: "2.0000", invoiceCount: 3, lastSoldOn: "2026-06-20" },
+  { itemId: "00000000-0000-4000-8000-0000000052a2", itemCode: "AMOX250", itemName: "Amoxicillin 250", batchNo: "AB-07", expiryDate: "2027-01-31", qty: "5.0000", freeQty: "0.0000", invoiceCount: 1, lastSoldOn: "2026-05-10" },
+];
+const MOCK_RECIPIENTS: MockRecipient[] = [
+  { invoiceId: "00000000-0000-4000-8000-0000000053a3", docNo: "INV-3", docDate: "2026-06-20", branchName: "Main shop", qty: "1.0000", freeQty: "0.0000" },
+  { invoiceId: "00000000-0000-4000-8000-0000000053a2", docNo: "INV-2", docDate: "2026-06-15", branchName: "Second shop", customerName: "Walk-in Meena", qty: "3.0000", freeQty: "0.0000" },
+  { invoiceId: "00000000-0000-4000-8000-0000000053a1", docNo: "INV-1", docDate: "2026-05-10", branchName: "Main shop", customerName: "Ravi Medicals", qty: "10.0000", freeQty: "2.0000" },
+];
+const batchSalesMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.batchsales");
+  } catch {
+    return null; // no sessionStorage: behave normally
+  }
+};
+const batchSalesHandlers = [
+  http.get(
+    `${API}/reports/sales/batches`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.batch.view")) return denied();
+      const mode = batchSalesMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      if (from && to && from > to) return invalid("REPORTING_RANGE_INVALID", "The From date must be on or before the To date.");
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("REPORTING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const rows = (mode === "sample" ? MOCK_BATCH_SALES : []).filter((r) => (!q || [r.batchNo, r.itemName, r.itemCode].some((t) => t.toLowerCase().includes(q))) && (!to || r.lastSoldOn <= to) && (!from || r.lastSoldOn >= from));
+      return HttpResponse.json(pageOf(rows, p));
+    }),
+  ),
+  http.get(
+    `${API}/reports/sales/batches/recipients`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("reporting.batch.view")) return denied();
+      const mode = batchSalesMode();
+      if (mode === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const batchNo = (p.get("batchNo") ?? "").trim();
+      if (!p.get("itemId") || !batchNo || batchNo.length > 40) return invalid("REPORTING_BATCH_NO_INVALID", "Enter a batch number of 1 to 40 characters.");
+      const rows = mode === "sample" && batchNo.toLowerCase() === "pb-01" ? MOCK_RECIPIENTS : [];
+      return HttpResponse.json(pageOf(rows, p));
+    }),
+  ),
+];
 // ---- item-wise sales report (RPT-02). Empty unless sessionStorage "meno.mock.salesitems" is "sample" (or "error" for the error state).
 type MockSalesItem = { itemId: string; itemCode: string; itemName: string; qty: string; freeQty: string; invoiceCount: number; taxable: string; total: string };
 const MOCK_SALES_ITEMS: MockSalesItem[] = [
@@ -7912,6 +7962,7 @@ export const builtHandlers = [
   ...purchaseDashboardHandlers,
   ...notificationHandlers,
   ...salesReportHandlers,
+  ...batchSalesHandlers,
   ...reportCentreHandlers,
   ...emailSettingHandlers,
   ...retailDashboardHandlers,
