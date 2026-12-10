@@ -256,6 +256,8 @@ export type EmailSettings = S["EmailSettingView"];
 export type EmailTestResult = S["EmailTestResult"];
 export type RetailDashboard = S["RetailDashboard"];
 export type RetailTile = S["RetailTile"];
+export type WholesaleDashboard = S["WholesaleDashboard"];
+export type WholesaleTile = S["WholesaleTile"];
 export type CustomerPage = S["CustomerPage"];
 // prescription compliance vault (CMP-03, SEC-17)
 export type PrescriptionSummary = S["PrescriptionSummary"];

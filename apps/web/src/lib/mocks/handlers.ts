@@ -3848,6 +3848,21 @@ const choiceHandlers = [
     }),
   ),
 ];
+// ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
+const wholesaleHandlers = [
+  http.get(
+    `${API}/dashboard/wholesale`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("sales.wholesale.view")) return denied();
+      const ready = (key: string, value: string) => ({ key, status: "READY", value, reason: null });
+      const missing = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", value: null, reason });
+      return HttpResponse.json({
+        tiles: [ready("SALES_TODAY", "0.00"), ready("BILLS_TODAY", "0"), ready("SALES_THIS_MONTH", "0.00"), missing("ORDERS_BY_STATUS", "Needs sales orders (not built yet)."), missing("DISPATCH", "Needs dispatch (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("CREDIT_LIMIT_BREACHES", "Needs outstanding balances (not built yet)."), missing("SALESMAN_PERFORMANCE", "Bills don't record a salesman yet.")],
+        topCustomers: [],
+      });
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -8062,6 +8077,7 @@ export const builtHandlers = [
   ...settingsHandlers,
   ...bankHandlers,
   ...choiceHandlers,
+  ...wholesaleHandlers,
   ...gstHandlers,
   ...validationHandlers,
   ...hsnSummaryHandlers,

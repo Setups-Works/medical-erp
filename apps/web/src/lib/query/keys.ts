@@ -241,6 +241,9 @@ export const keys = {
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
 
+  // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)
+  wholesaleDashboard: ["wholesale-dashboard"] as const,
+
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
   sales: {
     dashboard: ["sales", "dashboard"] as const,

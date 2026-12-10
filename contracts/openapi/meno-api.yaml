@@ -77,6 +77,8 @@ tags:
   name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
+- description: Headline numbers for a distributor.
+  name: Wholesale dashboard
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -3639,6 +3641,28 @@ paths:
       summary: Retail dashboard tiles
       tags:
       - Retail dashboard
+  /api/v1/dashboard/wholesale:
+    get:
+      description: "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal\
+        \ strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE\
+        \ with a reason. Top 5 customers this month."
+      operationId: getWholesaleDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDashboard"
+          description: The dashboard
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Wholesale dashboard tiles and top customers
+      tags:
+      - Wholesale dashboard
   /api/v1/doctors:
     get:
       description: "q (2+ characters) finds names, registration numbers, clinics and\
@@ -28379,6 +28403,41 @@ components:
           minLength: 0
       required:
       - token
+    WholesaleCustomer:
+      type: object
+      properties:
+        invoices:
+          type: integer
+          format: int64
+        name:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        total:
+          type: string
+    WholesaleDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleTile"
+        topCustomers:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCustomer"
+    WholesaleTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

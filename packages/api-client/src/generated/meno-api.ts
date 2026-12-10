@@ -1370,6 +1370,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/wholesale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wholesale dashboard tiles and top customers
+         * @description SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE with a reason. Top 5 customers this month.
+         */
+        get: operations["getWholesaleDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/doctors": {
         parameters: {
             query?: never;
@@ -11944,6 +11964,24 @@ export interface components {
         VerifyRequest: {
             token: string;
         };
+        WholesaleCustomer: {
+            /** Format: int64 */
+            invoices?: number;
+            name?: string;
+            /** Format: uuid */
+            partyId?: string;
+            total?: string;
+        };
+        WholesaleDashboard: {
+            tiles?: components["schemas"]["WholesaleTile"][];
+            topCustomers?: components["schemas"]["WholesaleCustomer"][];
+        };
+        WholesaleTile: {
+            key?: string;
+            reason?: string;
+            status?: string;
+            value?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -15500,6 +15538,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetailDashboard"];
+                };
+            };
+        };
+    };
+    getWholesaleDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDashboard"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDashboard"];
                 };
             };
         };
