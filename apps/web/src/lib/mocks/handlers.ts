@@ -3758,6 +3758,59 @@ const emailSettingHandlers = [
     }),
   ),
 ];
+// ---- the business's bank accounts and IFSC lookup (ADM-02). Kept per business in memory; only the last four digits are stored.
+type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; active: boolean; version: number; fingerprint: string };
+const mockBankAccounts: Record<string, MockBankAccount[]> = {};
+const MOCK_IFSC: Record<string, { bank: string; branch: string }> = { HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" } };
+const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
+const bankHandlers = [
+  http.get(
+    `${API}/reference/ifsc/:ifsc`,
+    withAuth(({ params }) => {
+      const code = String(params.ifsc).toUpperCase();
+      const found = MOCK_IFSC[code];
+      return found ? HttpResponse.json({ ifsc: code, ...found }) : problem(404, "REFERENCE_IFSC_NOT_FOUND", "We don't know this IFSC.");
+    }),
+  ),
+  http.get(
+    `${API}/bank-accounts`,
+    withAuth(({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("payment.bank.view")) return denied();
+      return HttpResponse.json(pageOf((mockBankAccounts[tenant.id] ?? []).map(publicAccount), new URL(request.url).searchParams));
+    }),
+  ),
+  http.post(
+    `${API}/bank-accounts`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("payment.bank.manage")) return denied();
+      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string };
+      if (b.accountNumber !== b.confirmAccountNumber) return invalid("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
+      const known = MOCK_IFSC[b.ifsc.toUpperCase()];
+      const bank = known?.bank ?? b.bankName?.trim();
+      const branch = known?.branch ?? b.branchName?.trim();
+      if (!bank) return invalid("PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name.");
+      if (!branch) return invalid("PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch.");
+      const rows = (mockBankAccounts[tenant.id] ??= []);
+      const fingerprint = `${b.ifsc.toUpperCase()}:${b.accountNumber}`;
+      if (rows.some((r) => r.fingerprint === fingerprint)) return problem(409, "PAYMENT_BANK_ACCOUNT_TAKEN", "This account is already in the list.");
+      const row: MockBankAccount = { id: crypto.randomUUID(), holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName: bank, branchName: branch, accountLast4: b.accountNumber.slice(-4), active: true, version: 0, fingerprint };
+      rows.push(row);
+      return HttpResponse.json(publicAccount(row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/bank-accounts/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("payment.bank.manage")) return denied();
+      const row = (mockBankAccounts[tenant.id] ?? []).find((r) => r.id === params.id);
+      if (!row) return problem(404, "PAYMENT_BANK_NOT_FOUND", "This bank account doesn't exist.");
+      if (request.headers.get("If-Match") !== `"${row.version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now.");
+      const b = (await request.json()) as { holderName: string; active: boolean };
+      Object.assign(row, { holderName: b.holderName.trim(), active: b.active, version: row.version + 1 });
+      return HttpResponse.json(publicAccount(row));
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -7970,6 +8023,7 @@ export const builtHandlers = [
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
+  ...bankHandlers,
   ...gstHandlers,
   ...validationHandlers,
   ...hsnSummaryHandlers,

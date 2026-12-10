@@ -7,12 +7,15 @@ import { DocumentMasterList } from "@/features/sales/components/DocumentMasterLi
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSaveSettings, useSettings } from "../queries";
+import { BankAccountsSection } from "./BankAccountsSection";
 
 const UPI_KEY = "invoice.upi_id";
 const SETTINGS_VIEW = "tenancy.settings.view";
 const SETTINGS_MANAGE = "tenancy.settings.manage";
 const MODES_VIEW = "sales.master.view";
 const MODES_MANAGE = "sales.master.manage";
+const BANK_VIEW = "payment.bank.view";
+const BANK_MANAGE = "payment.bank.manage";
 
 /** The business's UPI ID (setting `invoice.upi_id`, printed as the QR on bills). Blank clears it. */
 function UpiCard({ canManage }: { canManage: boolean }) {
@@ -68,17 +71,18 @@ function UpiCard({ canManage }: { canManage: boolean }) {
 
 /**
  * Payment settings (/admin/payment-modes, ADM-02): the business UPI ID and the list of payment modes. Each part shows
- * only with its view permission (tenancy.settings.view, sales.master.view) and changes need the matching manage one;
- * the API checks every call. Not built: card terminals (no fields defined yet) and the business's bank accounts.
+ * only with its view permission (tenancy.settings.view, sales.master.view, payment.bank.view) and changes need the matching
+ * manage one; the API checks every call. Not built: card terminals (no fields defined yet).
  */
 export function PaymentSettingsScreen() {
   const permissions = usePermissions();
-  const header = <PageHeader eyebrow="Administration" title="Payment settings" description="How you take and make payments: your UPI ID and your payment modes." className="mb-0" />;
+  const header = <PageHeader eyebrow="Administration" title="Payment settings" description="How you take and make payments: your UPI ID, your payment modes and your bank accounts." className="mb-0" />;
 
   if (permissions.isPending) return <div className="flex flex-col gap-4">{header}<Skeleton className="h-48" /></div>;
   const showUpi = permissions.isError || permissions.has(SETTINGS_VIEW);
   const showModes = permissions.isError || permissions.has(MODES_VIEW);
-  if (!showUpi && !showModes) {
+  const showBanks = permissions.isError || permissions.has(BANK_VIEW);
+  if (!showUpi && !showModes && !showBanks) {
     return (
       <div className="flex flex-col gap-4" data-testid="payment-settings-denied">
         {header}
@@ -100,6 +104,12 @@ export function PaymentSettingsScreen() {
         <section className="flex flex-col gap-3" aria-labelledby="modes-heading">
           <h2 id="modes-heading" className="font-display text-[15px] font-semibold text-ink">Payment modes</h2>
           <DocumentMasterList kind="payment-modes" canManage={permissions.has(MODES_MANAGE)} />
+        </section>
+      )}
+      {showBanks && (
+        <section className="flex flex-col gap-3" aria-labelledby="banks-heading">
+          <h2 id="banks-heading" className="font-display text-[15px] font-semibold text-ink">Bank accounts</h2>
+          <BankAccountsSection canManage={permissions.has(BANK_MANAGE)} />
         </section>
       )}
     </div>

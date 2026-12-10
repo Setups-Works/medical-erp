@@ -274,3 +274,5 @@ All effective-dated values are read for the **document date** and snapshotted on
 | Selling price ≤ MRP | `CHECK (rate <= mrp)` on sales lines |
 | Positive quantities | `CHECK (qty > 0)` on document lines; returns are separate documents |
 | Valid GSTIN/HSN shape | `CHECK` with regex as a backstop to API validation |
+
+- **Built (V202612092200, business bank accounts, ADM-02):** `bank_account(id, tenant_id, holder_name 1-200, ifsc char(11) pattern-checked, bank_name, branch_name, account_ciphertext / account_nonce / account_wrapped_key bytea, key_id, account_last4 char(4), is_active, audit cols, version)`, RLS, index `(tenant_id, ifsc, account_last4)`. The full account number exists only encrypted (AES-256-GCM envelope, bound to tenant and row). Permission module `payment`, `payment.bank.view` (OWNER, ACCOUNTANT) and `payment.bank.manage` (OWNER).
