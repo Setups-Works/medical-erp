@@ -66,7 +66,7 @@ export function PrescriptionCaptureScreen() {
   return <ReportPage {...header}>
     <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-panel border border-line bg-raised p-4 sm:p-6">
       {error && <Callout tone="critical">{error}</Callout>}
-      <Callout tone="warning">Retention requirements are pending pharmacist and compliance sign-off. The schedule rule is read from tenant configuration; this page does not automatically delete records.</Callout>
+      <Callout tone="warning">The retention period follows the configured drug-schedule policy. This form records the prescription; it does not delete records.</Callout>
       <Field label="Branch" required error={errors.branchId?.message}>
         <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value || "CHOOSE_BRANCH"} onValueChange={(v) => field.onChange(v === "CHOOSE_BRANCH" ? "" : v)} options={[{ value: "CHOOSE_BRANCH", label: "Choose a branch" }, ...(options.data?.branches ?? []).flatMap((b) => b.id && b.name ? [{ value: b.id, label: b.name }] : [])]} />} />
       </Field>
