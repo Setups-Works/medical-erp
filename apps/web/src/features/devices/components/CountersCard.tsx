@@ -8,7 +8,7 @@ import { useCounters, usePrinterProfiles } from "../queries";
 import { CounterForm } from "./CounterForm";
 
 /** The billing counters of each branch, each with an optional default printer profile (DSK-03). Nothing is deleted. */
-export function CountersCard({ options }: { options: DeviceOptions }) {
+export function CountersCard({ options, canManage = true }: { options: DeviceOptions; canManage?: boolean }) {
   const counters = useCounters();
   const profiles = usePrinterProfiles();
   const [editing, setEditing] = useState<Counter | "new" | null>(null);
@@ -25,9 +25,11 @@ export function CountersCard({ options }: { options: DeviceOptions }) {
           </h2>
           <p className="text-[12.5px] text-ink-3">A billing point of a branch. Choose a counter for each device below.</p>
         </div>
-        <Button variant="outline" size="sm" disabled={!hasBranches} onClick={() => setEditing("new")} data-testid="counter-add">
-          Add counter
-        </Button>
+        {canManage && (
+          <Button variant="outline" size="sm" disabled={!hasBranches} onClick={() => setEditing("new")} data-testid="counter-add">
+            Add counter
+          </Button>
+        )}
       </div>
 
       {counters.isPending ? (
@@ -54,9 +56,11 @@ export function CountersCard({ options }: { options: DeviceOptions }) {
                   {c.hasCashDrawer ? " · Cash drawer" : ""}
                 </p>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
-                Edit
-              </Button>
+              {canManage && (
+                <Button variant="ghost" size="sm" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`}>
+                  Edit
+                </Button>
+              )}
             </li>
           ))}
         </ul>
