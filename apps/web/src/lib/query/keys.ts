@@ -223,6 +223,8 @@ export const keys = {
     report: (filter: Record<string, string | undefined>) => ["hsn-summary", "report", filter] as const,
   },
 
+  customerGroups: ["customer-groups"] as const,
+  partyTerms: (id: string) => ["party-terms", id] as const,
   bankAccounts: ["bank-accounts"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {
