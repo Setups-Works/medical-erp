@@ -35,14 +35,14 @@ export function useCreatePrescription() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.prescriptions.all }),
   });
 }
-export function useUploadPrescriptionAttachment(id: string) {
+export function useUploadPrescriptionAttachment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: ({ id, file }: { id: string; file: File }) => {
       const formData = new FormData(); formData.set("file", file);
       return api.post("/api/v1/prescriptions/{id}/attachments", { params: { id }, formData });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["prescriptions", "detail", id] }),
+    onSuccess: (_data, { id }) => queryClient.invalidateQueries({ queryKey: ["prescriptions", "detail", id] }),
   });
 }
 export function usePrescriptionPolicy() {
