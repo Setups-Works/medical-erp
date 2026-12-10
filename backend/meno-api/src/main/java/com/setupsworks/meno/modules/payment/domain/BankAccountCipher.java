@@ -1,6 +1,6 @@
 package com.setupsworks.meno.modules.payment.domain;
 
-import java.nio.ByteBuffer;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
@@ -59,8 +59,11 @@ public final class BankAccountCipher {
             byte[] ciphertext = crypt(Cipher.ENCRYPT_MODE, dataKey, nonce, aad,
                     number.getBytes(StandardCharsets.UTF_8));
             byte[] wrapped = crypt(Cipher.ENCRYPT_MODE, wrapping, keyNonce, aad, dataKey);
-            return new Sealed(ciphertext, nonce,
-                    ByteBuffer.allocate(keyNonce.length + wrapped.length).put(keyNonce).put(wrapped).array(), keyId);
+            // The key's own nonce travels in front of the wrapped key.
+            ByteArrayOutputStream wrappedKey = new ByteArrayOutputStream();
+            wrappedKey.writeBytes(keyNonce);
+            wrappedKey.writeBytes(wrapped);
+            return new Sealed(ciphertext, nonce, wrappedKey.toByteArray(), keyId);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Bank account encryption failed", e);
         }
