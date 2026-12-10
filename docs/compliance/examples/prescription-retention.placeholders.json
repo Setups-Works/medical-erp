@@ -1,0 +1,11 @@
+{
+  "status": "PLACEHOLDER_NOT_CONFIRMED",
+  "source": "Secondary-source research only; Prakalya and pharmacist sign-off pending",
+  "startTrigger": null,
+  "exceptions": null,
+  "autoDeleteEnabled": false,
+  "recordTypes": {
+    "PRESCRIPTION": { "H": 2, "H1": 2, "X": 2 },
+    "REGISTER": { "GENERAL": 2, "H1": 3 }
+  }
+}

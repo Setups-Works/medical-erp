@@ -9,9 +9,9 @@ Follow `docs/team/BUILD_A_PAGE.md` exactly. In short:
 
 1. A pasted Hub row: take the **route** from it (e.g. `/masters/items/[id]`). From `project-management/`: `npm run agent-task -- start-page "<route>"`. Taken by someone else → tell the developer who has it and suggest `next`. `.env.local` / `HUB_AGENT_AS` missing → stop and tell the developer.
 2. Read every file under **READ BEFORE CODING** in the brief, the folder `AGENTS.md` of every folder you will touch, and the code under **WHAT EXISTS**.
-3. `git switch develop && git pull && git switch -c feature/<BE#>-<page-name>`.
+3. Always start from the LATEST develop (never a stale local copy): `git fetch origin && git switch -c feature/<BE#>-<page-name> origin/develop`. Take your SQL migration timestamp only after this, later than every file already in `db/migration/`.
 4. Build **everything on the brief's DONE WHEN list**: every feature on the page; every field rule in Zod + Bean Validation + service + DB constraint; SQL (only if the data model changes) → backend (module rules, audit, cross-tenant integration test, OpenAPI + `packages/api-client` regenerated) → frontend (`apps/web`, `packages/ui`, TanStack Query, real API, keyboard, 1280 / 375, Light / Dark) → docs. Use the backend-engineer / frontend-engineer sub-agents for their halves if helpful.
-5. `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav` must pass.
+5. **Pull the latest develop again first: `pnpm sync:develop`** (do it before the first push, before the PR, and whenever another PR merged). Resolve conflicts per `docs/team/CONFLICT_FREE_COLLABORATION.md` §5; never commit conflict markers. Then `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav` must pass.
 6. Commit (Conventional Commits), push, open **one PR into `develop`** containing `Hub tasks: #<BE#> #<FE#>` and the DONE WHEN list ticked. **No AI attribution.**
 7. `npm run agent-task -- finish-page "<route>" "what changed · PR link · how verified"` (add `--partial` if a later-phase feature on the page is not built). Then stop.
 

@@ -6,6 +6,8 @@ import {
   parseBatchStatus,
   batchStatusLabel,
   batchValueText,
+  claimCoverage,
+  daysPastExpiryText,
   daysToExpiryText,
   expiryBadge,
   formatQty,
@@ -172,5 +174,27 @@ describe("batch stock helpers", () => {
     expect(batchCost({ landedCost: "8.0000", purchaseRate: "9.0000" })).toEqual({ amount: "₹8.00", basis: "Landed cost" });
     expect(batchCost({ landedCost: null, purchaseRate: "5.5000" })).toEqual({ amount: "₹5.50", basis: "Purchase rate" });
     expect(batchCost({ landedCost: " ", purchaseRate: undefined })).toBeNull();
+  });
+});
+
+describe("claimCoverage", () => {
+  it("says fully claimed when nothing is left", () => {
+    expect(claimCoverage({ damagedQty: "4.0000", claimedQty: "4.0000", unclaimedQty: "0.0000" })).toEqual({ label: "Fully claimed", tint: "green" });
+  });
+  it("says how much is left when part is claimed", () => {
+    expect(claimCoverage({ damagedQty: "4.0000", claimedQty: "3.0000", unclaimedQty: "1.0000" })).toEqual({ label: "1 left to claim", tint: "amber" });
+  });
+  it("says not claimed when no claim covers the batch", () => {
+    expect(claimCoverage({ damagedQty: "5.0000", claimedQty: "0.0000", unclaimedQty: "5.0000" })).toEqual({ label: "Not claimed", tint: "red" });
+  });
+});
+
+describe("daysPastExpiryText", () => {
+  it("words how long ago a batch expired, and says nothing for one still in date", () => {
+    expect(daysPastExpiryText(-1)).toBe("1 day past expiry");
+    expect(daysPastExpiryText(-30)).toBe("30 days past expiry");
+    expect(daysPastExpiryText(0)).toBe("");
+    expect(daysPastExpiryText(12)).toBe("");
+    expect(daysPastExpiryText(undefined)).toBe("");
   });
 });

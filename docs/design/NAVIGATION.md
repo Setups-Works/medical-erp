@@ -20,24 +20,25 @@ Rules:
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` |  |
-| Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` |  |
+| Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` |  |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
 | Sales | Delivery Challans | /sales/challans | W | DOC-01, WHS-05 |  |  |  |
-| Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` |  |
-| Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  |  |
+| Sales | Sales Returns | /sales/returns | B | RET-01, POS-12 |  | `G E` | `returns.sales.view` |
+| Sales | Credit Notes | /sales/credit-notes | B | RET-02 |  |  | `returns.creditnote.view` |
 | Purchase | Purchase Orders | /purchase/orders | B | PUR-01, PUR-11, MKT-01 |  | `G Q` | `purchase.order.view` |
 | Purchase | Purchase Invoices | /purchase/invoices | B | PUR-02, PUR-05, PUR-07, PUR-08 |  | `G U` | `purchase.invoice.view` |
 | Purchase | Goods Received | /purchase/grn | B | PUR-03, DOC-02 |  | `G N` | `purchase.grn.view` |
 | Purchase | Purchase Returns | /purchase/returns | B | RET-03 |  |  | `returns.purchase.view` |
 | Purchase | Supplier Claims | /purchase/claims | B | RET-04 |  |  | `returns.claim.view` |
-| Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  |  |
+| Purchase | Debit Notes | /purchase/debit-notes | B | RET-03 |  |  | `returns.debitnote.view` |
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |
+| Inventory | Batch Recalls | /inventory/recalls | B | INV-20, RPT-14 |  |  | `inventory.stock.view` |
 | Inventory | Stock Transfers | /inventory/transfers | B | INV-08 |  |  |  |
 | Inventory | Stock Adjustments | /inventory/adjustments | B | INV-07, MKT-04 |  |  | `inventory.adjustment.view` |
 | Inventory | Expiry Management | /inventory/expiry | B | INV-04, INV-05, RPT-05 |  | `G X` | `inventory.stock.view` |
@@ -57,7 +58,7 @@ Rules:
 | Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` | `party.supplier.view` |
 | Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` | `party.customer.view` |
 | Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  |  |
-| Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` |  |
+| Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` | `compliance.doctor.view` |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |
 | Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` |  |
@@ -80,13 +81,13 @@ Rules:
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
 | Finance | Bank Reconciliation | /finance/bank-reconciliation | B | ACC-07 |  |  |  |
 | Finance | Financial Statements | /finance/statements | B | ACC-08, ACX-07 |  |  |  |
-| CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, CMP-08 |  |  |  |
+| CRM & Engagement | Prescription Records | /compliance/prescriptions | R | CMP-03, SEC-17 |  |  | `compliance.prescription.view` |
 | CRM & Engagement | Customer History | /crm/customers | B | CRM-01 |  |  |  |
 | CRM & Engagement | Reminders | /crm/reminders | B | PTY-09, ACC-09 |  |  |  |
 | CRM & Engagement | Loyalty | /crm/loyalty | R | PTY-08 |  |  |  |
 | CRM & Engagement | Complaints | /crm/complaints | B | CRM-02 |  |  |  |
 | CRM & Engagement | Notifications | /notifications | B | NTF-01, NTF-05, ENG-01 |  |  | `all` |
-| Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` |  |
+| Reports | Reports Centre | /reports | B | RPT-13, RPT-16 |  | `G R` | `all` |
 | Reports | Sales Reports | /reports/sales | B | RPT-02, ANX-03, ANX-06 |  |  |  |
 | Reports | Purchase Reports | /reports/purchase | B | RPT-03 |  |  | `reporting.purchase.view` |
 | Reports | Stock Reports | /reports/stock | B | RPT-04, INV-13 |  |  | `inventory.stock.view` |

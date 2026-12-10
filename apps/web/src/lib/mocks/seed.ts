@@ -154,6 +154,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "inventory.adjustment.approve",
     "inventory.adjustment.create",
     "inventory.adjustment.view",
+    "inventory.batch.block",
     "inventory.dashboard.view",
     "inventory.lowstock.view",
     "inventory.reconciliation.run",
@@ -179,8 +180,8 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.settings.manage",
     "tenancy.settings.view",
   ],
-  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
-  INVENTORY_MANAGER: ["catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
+  BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
+  INVENTORY_MANAGER: ["catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
 };
 
 // goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
@@ -193,7 +194,17 @@ for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(RO
 // practice mode (AUT-12, V202612061100): everyone on the page can look, owner and branch manager can change.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "tenancy.practice.manage", "tenancy.practice.view"];
 // Supplier returns, the history (RET-03, V202612080900): OW BM IM.
-for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.purchase.view"];
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.purchase.view", "returns.purchase.manage"];
+// Supplier debit notes (RET-03, V202612081800): OW AC.
+for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.debitnote.view"];
+// sales returns history (RET-01, V202612082200): OW BM PH BO.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.sales.view", "returns.sales.manage"];
+// return inspection (RET-08, V202612083200): OW BM IM PH see and save.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.inspection.view", "returns.inspection.manage"];
+// sales credit notes (RET-02, V202612082400): OW BM AC.
+for (const role of ["OWNER", "BRANCH_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.creditnote.view"];
+// HSN summary (GST-02, V202612091000): OW AC.
+for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "taxation.report.view"];
 // Supplier claims (RET-04, V202612081000): OW BM IM AC see and manage them.
 for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "returns.claim.view", "returns.claim.manage"];
 // Add supplier / Add customer (PTY-01/02/03, V202612072000): OW BM IM add suppliers, OW BM BO add customers.
@@ -203,6 +214,14 @@ for (const role of ["PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = 
 
 // alert rules (NTF-05, V202612061400): owner and branch manager. The notification centre itself needs no permission.
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "notification.rule.manage", "notification.rule.view"];
+// discount report (RPT-15, V202612091800): owner and branch manager.
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.discount.view"];
+// batch-wise sales and traceability (RPT-14, V202612091700): owner, branch manager, inventory manager.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.batch.view"];
+// item-wise sales report (RPT-02, V202612091600): owner, branch manager, inventory manager.
+for (const role of ["OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "reporting.sales.view"];
+// email notification settings (NTF-02, V202612091400): owner only.
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "notification.email.manage", "notification.email.view"];
 // firms and branch settings (PLT-02 / PLT-03, V202612073000): owner changes both, a branch manager may look at branches.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "tenancy.branch.manage", "tenancy.branch.view", "tenancy.firm.manage", "tenancy.firm.view"];
 ROLE_PERMISSIONS.BRANCH_MANAGER = [...(ROLE_PERMISSIONS.BRANCH_MANAGER ?? []), "tenancy.branch.view"];
@@ -210,6 +229,11 @@ ROLE_PERMISSIONS.BRANCH_MANAGER = [...(ROLE_PERMISSIONS.BRANCH_MANAGER ?? []), "
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.activity.view"];
 // retail dashboard (DSH-02, V202612061300): OW BM PH BO.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.dashboard.view"];
+
+// sales invoice list (POS-20, V202612082000): OW BM PH BO AC (no auditor role yet).
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.invoice.view"];
+// suspended bills (POS-09, V202612083000): OW BM PH BO hold, see and discard them.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.held.manage", "sales.held.view"];
 
 // document masters (DOC-04, V202612074000): the owner manages; branch manager and accountant can look.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.master.manage", "sales.master.view"];
@@ -233,13 +257,13 @@ export const PERMISSION_MODULES = [
       ["identity.user.view", "See staff accounts, their roles and branches"],
     ],
   },
-  { code: "notification", label: "Notifications", permissions: [["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
-  { code: "sales", label: "Sales", permissions: [["sales.dashboard.view", "See the retail dashboard"], ["sales.master.manage", "Add and change salesmen, transporters, terms, narrations and payment modes"], ["sales.master.view", "See salesmen, transporters, terms, narrations and payment modes"]] },
+  { code: "notification", label: "Notifications", permissions: [["notification.email.manage", "Switch email notifications on or off and choose what is emailed"], ["notification.email.view", "See the email notification settings"], ["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
+  { code: "sales", label: "Sales", permissions: [["sales.dashboard.view", "See the retail dashboard"], ["sales.invoice.view", "See sales invoices"], ["sales.held.manage", "Hold bills and discard held bills"], ["sales.held.view", "See suspended (held) bills"], ["sales.master.manage", "Add and change salesmen, transporters, terms, narrations and payment modes"], ["sales.master.view", "See salesmen, transporters, terms, narrations and payment modes"]] },
   { code: "purchase", label: "Purchases", permissions: [["purchase.dashboard.view", "See the purchase dashboard"], ["purchase.grn.manage", "Record and cancel goods received notes"], ["purchase.grn.view", "See goods received notes and their lines"], ["purchase.invoice.view", "See the list of purchase invoices"], ["purchase.order.manage", "Create, issue and cancel purchase orders"], ["purchase.order.view", "See purchase orders and their lines"], ["purchase.supplierprice.manage", "Set and remove the agreed rate of a medicine for a supplier"], ["purchase.supplierprice.view", "See the agreed and last rates of a supplier"]] },
-  { code: "reporting", label: "Reports", permissions: [["reporting.purchase.view", "See purchase history and the purchase register"]] },
-  { code: "taxation", label: "GST settings", permissions: [["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
-  { code: "inventory", label: "Inventory", permissions: [["inventory.adjustment.approve", "Approve or reject stock adjustments made by someone else"], ["inventory.adjustment.create", "Record a stock adjustment and cancel your own"], ["inventory.adjustment.view", "See stock adjustments"], ["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.lowstock.view", "See medicines at or below their reorder level"], ["inventory.reconciliation.run", "Run the stock ledger check now"], ["inventory.reconciliation.view", "See stock ledger drift and past reconciliation runs"], ["inventory.reorder.manage", "Set and remove reorder levels"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"], ["inventory.valuation.view", "See stock value as on a date"]] },
-  { code: "returns", label: "Returns", permissions: [["returns.claim.manage", "Raise supplier claims and record what the supplier answers"], ["returns.claim.view", "See claims raised on suppliers"], ["returns.purchase.view", "See purchase returns to suppliers"]] },
+  { code: "reporting", label: "Reports", permissions: [["reporting.batch.view", "See batch-wise sales and who received a batch"], ["reporting.discount.view", "See the discount report"], ["reporting.purchase.view", "See purchase history and the purchase register"], ["reporting.sales.view", "See sales reports (item-wise sales)"]] },
+  { code: "taxation", label: "GST settings", permissions: [["taxation.report.view", "See GST reports"], ["taxation.settings.manage", "Set up GST rates and HSN rates"]] },
+  { code: "inventory", label: "Inventory", permissions: [["inventory.adjustment.approve", "Approve or reject stock adjustments made by someone else"], ["inventory.adjustment.create", "Record a stock adjustment and cancel your own"], ["inventory.adjustment.view", "See stock adjustments"], ["inventory.batch.block", "Block, recall and release batches"], ["inventory.dashboard.view", "See the inventory dashboard"], ["inventory.lowstock.view", "See medicines at or below their reorder level"], ["inventory.reconciliation.run", "Run the stock ledger check now"], ["inventory.reconciliation.view", "See stock ledger drift and past reconciliation runs"], ["inventory.reorder.manage", "Set and remove reorder levels"], ["inventory.stock.view", "See stock on hand, batches, valuation and movement history"], ["inventory.valuation.view", "See stock value as on a date"]] },
+  { code: "returns", label: "Returns", permissions: [["returns.claim.manage", "Raise supplier claims and record what the supplier answers"], ["returns.inspection.manage", "Record the condition of a returned item"], ["returns.inspection.view", "See returned items waiting for inspection"], ["returns.purchase.manage", "Write and cancel draft purchase returns"], ["returns.claim.view", "See claims raised on suppliers"], ["returns.creditnote.view", "See credit notes given to customers"], ["returns.debitnote.view", "See debit notes raised on suppliers"], ["returns.purchase.view", "See purchase returns to suppliers"], ["returns.sales.manage", "Write and cancel draft sales returns"], ["returns.sales.view", "See sales returns from customers"]] },
   { code: "party", label: "Customers and suppliers", permissions: [["party.customer.create", "Create customers"], ["party.customer.view", "See the customer and retailer list and details"], ["party.supplier.create", "Create suppliers"], ["party.supplier.view", "See the supplier list and details"]] },
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
@@ -271,3 +295,9 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
   INVENTORY_MANAGER: "Purchases, GRN, batches, expiry, stock audit and transfers.",
   ACCOUNTANT: "Ledgers, receipts, payments, expenses, GST and financial reports.",
 };
+// Doctor master (PTY-05, PTY-32, V202612081200): OW BM PH see and change it.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.doctor.view", "compliance.doctor.manage"];
+// NPPA ceiling prices and the MRP check (CMP-12, V202612091200): OW PH only (no auditor role yet).
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.ceiling.view", "compliance.ceiling.manage"];
+// Banned and recalled drugs (CAT-12, V202612091100): OW PH see and change it (no auditor role yet).
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.banned.view", "compliance.banned.manage"];

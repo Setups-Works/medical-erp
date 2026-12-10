@@ -39,8 +39,8 @@ export function reasonCounter(reason: string): string {
  * The medicines that may be picked: active and not already discontinued, and never `excludeId` (a medicine can't replace
  * itself). The API repeats every check; this keeps impossible choices out of the list.
  */
-export function pickableMedicines(items: readonly ItemSummary[], excludeId?: string): ItemSummary[] {
-  return items.filter((i) => Boolean(i.id) && i.active !== false && !i.discontinued && i.id !== excludeId);
+export function pickableMedicines(items: readonly ItemSummary[], excludeId?: string, includeDiscontinued = false): ItemSummary[] {
+  return items.filter((i) => Boolean(i.id) && i.active !== false && (includeDiscontinued || !i.discontinued) && i.id !== excludeId);
 }
 
 /** Where an API problem is shown: under a field, or as a sentence on the form. */

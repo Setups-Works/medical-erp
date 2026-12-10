@@ -55,9 +55,10 @@ const MESSAGES: Record<string, string> = {
   PURCHASE_GRN_CHALLAN_DATE_INVALID: "The challan date can't be after today.",
   PURCHASE_GRN_DUPLICATE_BATCH: "This medicine with the same batch and expiry is already on the note. Add its quantities to that line instead.",
   PURCHASE_GRN_BATCH_INVALID: "Enter the batch number.",
+  PURCHASE_ORDER_NOT_FOUND: "A chosen purchase order doesn't exist any more.",
 };
 /** Codes whose server text names a limit or a medicine, so it is more useful than a generic line (all user-written). */
-const SERVER_TEXT = new Set(["PURCHASE_GRN_TOO_MANY_LINES", "PURCHASE_GRN_REASON_INVALID", "PURCHASE_GRN_STATUS_INVALID", "PURCHASE_GRN_DATE_RANGE_INVALID", "PURCHASE_GRN_NOTES_INVALID", "PURCHASE_GRN_CHALLAN_NO_INVALID", "PURCHASE_GRN_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["PURCHASE_GRN_TOO_MANY_LINES", "PURCHASE_GRN_REASON_INVALID", "PURCHASE_GRN_STATUS_INVALID", "PURCHASE_GRN_DATE_RANGE_INVALID", "PURCHASE_GRN_NOTES_INVALID", "PURCHASE_GRN_CHALLAN_NO_INVALID", "PURCHASE_GRN_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_SEARCH_TOO_SHORT", "PURCHASE_GRN_TOO_MANY_ORDERS", "PURCHASE_GRN_ORDER_NOT_OPEN", "PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH", "PURCHASE_GRN_ORDER_BRANCH_MISMATCH", "PURCHASE_GRN_ORDER_NOTHING_PENDING", "PURCHASE_GRN_ORDER_NO_MATCH"]);
 
 export function grnErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;
