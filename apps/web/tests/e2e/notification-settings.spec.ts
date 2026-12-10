@@ -8,6 +8,15 @@ test.describe("notification settings", () => {
     await page.goto("/admin/notifications/");
     await expect(page.getByRole("heading", { level: 1, name: "Notification settings" })).toBeVisible();
     await expect(page.getByTestId("alert-rule-list")).toBeVisible();
+
+    const mine = page.getByTestId("my-alert-LOW_STOCK");
+    await expect(mine).toBeChecked();
+    await mine.click();
+    await expect(mine).not.toBeChecked();
+
+    const pharmacist = page.getByTestId("role-alert-NEAR_EXPIRY-PHARMACIST");
+    await pharmacist.click();
+    await expect(pharmacist).not.toBeChecked();
     await page.getByTestId("email-settings-link").click();
     await expect(page).toHaveURL(/\/admin\/notifications\/email\/$/);
   });

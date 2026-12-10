@@ -13,7 +13,7 @@ export const ADMIN_TILES: { href: string; label: string; description: string; ic
   { href: "/admin/number-series/", label: "Number series", description: "How invoices and other documents are numbered.", icon: "receipt", permission: "tenancy.numbering.manage" },
   { href: "/admin/payment-modes/", label: "Payment settings", description: "Your UPI ID, payment modes and bank accounts.", icon: "receipt", permission: "sales.master.view" },
   { href: "/admin/printing/", label: "Printer settings", description: "What bills say, printer profiles and counters.", icon: "printer", permission: "sync.device.view" },
-  { href: "/admin/notifications/", label: "Notification settings", description: "Alert rules and email.", icon: "alert", permission: "notification.rule.view" },
+  { href: "/admin/notifications/", label: "Notification settings", description: "Alert rules, who gets them, and email.", icon: "alert", permission: "notification.rule.view" },
   { href: "/gst/settings/", label: "GST configuration", description: "GST registrations, tax rates and HSN rates.", icon: "landmark", permission: "taxation.settings.manage" },
   { href: "/admin/imports/", label: "Import centre", description: "Bring in medicines from a spreadsheet and review the results.", icon: "upload", permission: "imports.job.view" },
   { href: "/reports/audit/", label: "Audit log", description: "Who changed what, and when.", icon: "books", permission: "audit.log.view" },

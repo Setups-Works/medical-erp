@@ -2770,6 +2770,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-choices/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My own alert choices */
+        get: operations["getMyAlertChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-choices/mine/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch one of my alerts on or off */
+        put: operations["setMyAlertChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-choices/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which roles get which alert */
+        get: operations["getRoleAlertChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-choices/roles/{role}/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch an alert on or off for a role */
+        put: operations["setRoleAlertChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -6043,6 +6111,10 @@ export interface components {
         AgreedRateRequest: {
             agreedRate: string;
         };
+        AlertRole: {
+            code?: string;
+            label?: string;
+        };
         AlertRuleList: {
             rules?: components["schemas"]["AlertRuleView"][];
         };
@@ -6069,6 +6141,9 @@ export interface components {
             thresholdUnit?: string;
             /** Format: int64 */
             version?: number;
+        };
+        AlertSwitchRequest: {
+            enabled: boolean;
         };
         AttachmentSummary: {
             contentType?: string;
@@ -8814,6 +8889,16 @@ export interface components {
             netQty?: string;
             outQty?: string;
         };
+        MyAlert: {
+            code?: string;
+            description?: string;
+            enabled?: boolean;
+            label?: string;
+            offForMyRoles?: boolean;
+        };
+        MyAlerts: {
+            alerts?: components["schemas"]["MyAlert"][];
+        };
         Named: {
             /** Format: uuid */
             id?: string;
@@ -10492,6 +10577,15 @@ export interface components {
             items?: components["schemas"]["ReturnableInvoice"][];
             /** Format: int32 */
             limit?: number;
+        };
+        RoleAlert: {
+            code?: string;
+            label?: string;
+            offRoles?: string[];
+        };
+        RoleAlerts: {
+            alerts?: components["schemas"]["RoleAlert"][];
+            roles?: components["schemas"]["AlertRole"][];
         };
         RoleColumn: {
             code?: string;
@@ -19542,6 +19636,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+        };
+    };
+    getMyAlertChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every alert with my choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlerts"];
+                };
+            };
+        };
+    };
+    setMyAlertChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description My choices after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlerts"];
+                };
+            };
+            /** @description NOTIFICATION_RULE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlerts"];
+                };
+            };
+        };
+    };
+    getRoleAlertChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles, and per alert the roles that don't get it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+        };
+    };
+    setRoleAlertChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description The choices after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+            /** @description NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
                 };
             };
         };
