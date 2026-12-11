@@ -53,6 +53,8 @@ class AgentGuardsTest {
             Map.entry("tenancy.service.TenantService", "creates the tenant row at sign-up (follow-up with SignupService)"),
             Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),
             Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
+            Map.entry("subscription.service.PlanService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.PlatformChangeLogService", "writes platform_change itself: the staff realm audit"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
             Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),
@@ -67,6 +69,7 @@ class AgentGuardsTest {
             "/api/v1/platform/auth", "MENO staff realm (ADR-0020)",
             "/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)",
             "/api/v1/platform/releases", "MENO staff realm (ADR-0020)",
+            "/api/v1/platform/plans", "MENO staff realm (ADR-0020)",
             "/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant");
 
     @Test

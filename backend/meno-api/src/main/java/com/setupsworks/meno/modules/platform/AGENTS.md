@@ -9,7 +9,7 @@ MENO staff realm (sign-in, platform permissions) and shared reference lists ever
 platform_user, platform_permission, platform_user_permission, reference_dataset, reference_dataset_load, ref_pincode, ref_ifsc (V202611272000); release_channel, rollout_stage, feature_flag, feature_flag_tenant, tenant_release_channel, desktop_release, platform_change (V202612061600)
 
 ## Public API (`platform.api`)
-`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
+`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `PlatformChangeLog.record(action, subject, summary)` writes a staff change for another module's platform endpoints. `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
 
 ## Endpoints
 - `POST /api/v1/platform/auth/login`, `GET /api/v1/platform/auth/me` (staff; token `realm=platform`, 1 h, no refresh)

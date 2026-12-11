@@ -10,35 +10,146 @@ servers:
 security:
 - bearerAuth: []
 tags:
-- description: The drug schedules and the rules the pharmacy has recorded for each.
-  name: Drug schedules
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
-- description: "How much discount was given, by medicine and by user."
-  name: Discount report
-- description: "Value of the stock as on a date, by branch or by medicine."
-  name: Stock valuation
-- description: Headline counter numbers for the retail dashboard.
-  name: Retail dashboard
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
-- description: "Current stock per medicine, its batches and its movement history."
-  name: Stock
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
   name: Sales reports
-- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
-  name: Unit conversions
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
 - description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
   name: Free-quantity schemes
+- description: "A record of what arrived from a supplier: per medicine the batch,\
+    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
+    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
+    \ 4."
+  name: Goods received notes
+- description: "Expiry and breakage claims raised on a supplier for a list of batches,\
+    \ tracked until the supplier's credit note arrives. A claim is a record: it takes\
+    \ no stock out and posts no voucher. Status: OPEN, SUBMITTED, SETTLED, REJECTED,\
+    \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
+    \ 4."
+  name: Supplier claims
+- description: Headline stock numbers for the inventory dashboard.
+  name: Inventory dashboard
+- description: "The generic / salt master: active ingredients by name."
+  name: Salts
+- description: Headline numbers for a distributor.
+  name: Wholesale dashboard
+- description: GST field checks of invoices and the masters they depend on.
+  name: Invoice validation
+- description: Search an Indian medicine data source to pre-fill the Add medicine
+    form.
+  name: Medicine reference
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
+- description: The banned and recalled drugs a pharmacy records from official notices.
+  name: Banned drugs
+- description: The signed-in person's in-app notifications.
+  name: Notifications
+- description: Which features MENO has switched on for this business.
+  name: Feature flags
+- description: Forgot and reset password with a single-use emailed link.
+  name: Password
+- description: "MENO's default roles and your own: names, permissions, reset, archive."
+  name: Roles
+- description: "MENO staff only (ADR-0020): feature flags, release channels and the\
+    \ staged desktop rollout."
+  name: Platform releases
+- description: Practice session and the guided tour. No sample data is created yet.
+  name: Practice mode
+- description: Medicines at or below their reorder level.
+  name: Low stock
+- description: "Prefix, digits and next number of each document type, per branch and\
+    \ financial year (GST Rule 46: at most 16 characters)."
+  name: Number series
+- description: "Categories and therapeutic classes: two levels each."
+  name: Medicine categories
+- description: "What each role may do, permission by permission."
+  name: Permissions
+- description: "The report catalogue for the signed-in person, their favourites, recently\
+    \ opened reports and saved filters."
+  name: Reports centre
+- description: "The business's GST registrations (its companies), read-only. They\
+    \ are changed in company set-up, not here."
+  name: GST registrations
+- description: "Outward supplies by HSN, for review. Prepares data; files nothing."
+  name: HSN summary
+- description: "The customer and retailer master: list and search."
+  name: Customers
+- description: Headline purchase numbers for the purchase dashboard.
+  name: Purchase dashboard
+- description: "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED.\
+    \ Settlement: refund, adjust against outstanding or use on future bills. Money\
+    \ is decimal text with 4 decimals. Reading only: raising, settling and printing\
+    \ a credit note are not built yet."
+  name: Sales credit notes
+- description: "Billing points of a branch, each with an optional default printer\
+    \ profile."
+  name: Counters
+- description: "MENO staff only (ADR-0020): the plan catalogue."
+  name: Platform plans
+- description: Invite staff with a role and branches; resend or revoke open invitations.
+  name: Team
+- description: "The medicine master: list, search, filters, read and change one."
+  name: Medicines
+- description: Open a staff invitation link and join the business.
+  name: Invitations
+- description: "The rate agreed with a supplier for each medicine, next to the last\
+    \ rate actually bought at."
+  name: Supplier prices
+- description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
+  name: Auth
+- description: The business's own bank accounts. The number is stored encrypted and
+    only its last four digits come back.
+  name: Bank accounts
+- description: "Shops and warehouses: name, code, address, contact and their own licences."
+  name: Branches
+- description: Verify a GSTIN and fetch its registration details.
+  name: GSTIN
+- description: "How a branch prints a bill: paper size, copies, auto cut."
+  name: Printer profiles
+- description: What sold from each batch and who received a batch (recalls).
+  name: Batch-wise sales
+- description: "Purchases across all suppliers, by invoice and by item."
+  name: Purchase history
+- description: "The units stock is counted and sold in (tablet, strip, ml)."
+  name: Units
+- description: "The movement ledger of a period, newest first."
+  name: Stock movements
+- description: "Barcodes of the medicines: search, scan lookup and the kinds."
+  name: Barcodes
+- description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
+    \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
+    \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
+    \ posting is not built."
+  name: Purchase returns
+- description: "The supplier master: list and search."
+  name: Suppliers
+- description: "Stock written off as damaged, per batch, against supplier breakage\
+    \ claims."
+  name: Damaged stock
+- description: The drug schedules and the rules the pharmacy has recorded for each.
+  name: Drug schedules
+- description: "How much discount was given, by medicine and by user."
+  name: Discount report
+- description: "Value of the stock as on a date, by branch or by medicine."
+  name: Stock valuation
+- description: Headline counter numbers for the retail dashboard.
+  name: Retail dashboard
+- description: "Current stock per medicine, its batches and its movement history."
+  name: Stock
+- description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
+  name: Unit conversions
 - description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
     \ are never listed). Only the list and the details exist so far: billing, posting,\
     \ credit notes and printing are not built, so no invoice can be created yet. Money\
@@ -47,20 +158,8 @@ tags:
 - description: "Salesmen and agents, transporters, terms and conditions, narrations\
     \ and payment modes: what sales and purchase documents pick from."
   name: Document masters
-- description: "A record of what arrived from a supplier: per medicine the batch,\
-    \ expiry, MRP and the received, free, short, excess and damaged quantities. It\
-    \ does NOT change stock yet (no batches or stock ledger exist). Status: DRAFT,\
-    \ CANCELLED. Quantities are decimal text with 3 decimals, MRP decimal text with\
-    \ 4."
-  name: Goods received notes
 - description: "Ledger against balance per batch, and the runs that checked it."
   name: Stock reconciliation
-- description: "Expiry and breakage claims raised on a supplier for a list of batches,\
-    \ tracked until the supplier's credit note arrives. A claim is a record: it takes\
-    \ no stock out and posts no voucher. Status: OPEN, SUBMITTED, SETTLED, REJECTED,\
-    \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
-    \ 4."
-  name: Supplier claims
 - description: "Supplier bills entered into the books. Status: DRAFT, POSTED, REVERSED.\
     \ Only the list exists so far: nothing can create an invoice yet. Money is decimal\
     \ text with 4 decimals."
@@ -71,19 +170,11 @@ tags:
   name: Purchase debit notes
 - description: "The companies that make or sell medicines: GSTIN and contact details."
   name: Manufacturers
-- description: Headline stock numbers for the inventory dashboard.
-  name: Inventory dashboard
 - description: "One batch: facts and stock, movement ledger, block / recall / release."
   name: Batches
-- description: "The generic / salt master: active ingredients by name."
-  name: Salts
-- description: Headline numbers for a distributor.
-  name: Wholesale dashboard
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
-- description: GST field checks of invoices and the masters they depend on.
-  name: Invoice validation
 - description: Create a pharmacy business (tenant) and its owner account.
   name: Sign-up
 - description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
@@ -99,11 +190,6 @@ tags:
     \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
     \ are decimal text with 4 decimals."
   name: Sales returns
-- description: Search an Indian medicine data source to pre-fill the Add medicine
-    form.
-  name: Medicine reference
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
 - description: "A pharmacist decides, for each line of a returned sale, whether it\
     \ is saleable, damaged or expired, before stock goes back. Only the decision is\
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
@@ -111,14 +197,6 @@ tags:
   name: Return inspection
 - description: Groups of customers with default discount and credit terms.
   name: Customer groups
-- description: The banned and recalled drugs a pharmacy records from official notices.
-  name: Banned drugs
-- description: The signed-in person's in-app notifications.
-  name: Notifications
-- description: Which features MENO has switched on for this business.
-  name: Feature flags
-- description: Forgot and reset password with a single-use emailed link.
-  name: Password
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
@@ -127,61 +205,23 @@ tags:
   name: Settings
 - description: "Record, approve, reject and cancel manual stock changes."
   name: Stock adjustments
-- description: "MENO's default roles and your own: names, permissions, reset, archive."
-  name: Roles
-- description: "MENO staff only (ADR-0020): feature flags, release channels and the\
-    \ staged desktop rollout."
-  name: Platform releases
-- description: Practice session and the guided tour. No sample data is created yet.
-  name: Practice mode
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
-- description: Medicines at or below their reorder level.
-  name: Low stock
-- description: "Prefix, digits and next number of each document type, per branch and\
-    \ financial year (GST Rule 46: at most 16 characters)."
-  name: Number series
-- description: "Categories and therapeutic classes: two levels each."
-  name: Medicine categories
-- description: "What each role may do, permission by permission."
-  name: Permissions
-- description: "The report catalogue for the signed-in person, their favourites, recently\
-    \ opened reports and saved filters."
-  name: Reports centre
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
-- description: "The business's GST registrations (its companies), read-only. They\
-    \ are changed in company set-up, not here."
-  name: GST registrations
-- description: "Outward supplies by HSN, for review. Prepares data; files nothing."
-  name: HSN summary
-- description: "The customer and retailer master: list and search."
-  name: Customers
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
-- description: Headline purchase numbers for the purchase dashboard.
-  name: Purchase dashboard
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
-- description: "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED.\
-    \ Settlement: refund, adjust against outstanding or use on future bills. Money\
-    \ is decimal text with 4 decimals. Reading only: raising, settling and printing\
-    \ a credit note are not built yet."
-  name: Sales credit notes
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
     \ with 4 decimals, quantities decimal text with 3."
   name: Purchase orders
-- description: "Billing points of a branch, each with an optional default printer\
-    \ profile."
-  name: Counters
 - description: Opening balance and customer group of one supplier or customer.
   name: Party terms
-- description: Invite staff with a role and branches; resend or revoke open invitations.
-  name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
   name: Reference data
 - description: The most discount each role may give. A role without a limit has no
@@ -194,72 +234,34 @@ tags:
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
-- description: "The medicine master: list, search, filters, read and change one."
-  name: Medicines
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
-- description: Open a staff invitation link and join the business.
-  name: Invitations
 - description: "Minimum, maximum and reorder quantity per medicine and branch."
   name: Reorder levels
-- description: "The rate agreed with a supplier for each medicine, next to the last\
-    \ rate actually bought at."
-  name: Supplier prices
 - description: "Which of the business's tax rates applies to an HSN code, and from\
     \ when."
   name: HSN rates
 - description: "Purchases from one supplier, by invoice and by item."
   name: Purchase register
-- description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
-  name: Auth
-- description: The business's own bank accounts. The number is stored encrypted and
-    only its last four digits come back.
-  name: Bank accounts
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
-- description: "Shops and warehouses: name, code, address, contact and their own licences."
-  name: Branches
-- description: Verify a GSTIN and fetch its registration details.
-  name: GSTIN
-- description: "How a branch prints a bill: paper size, copies, auto cut."
-  name: Printer profiles
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
     \ DISCARDED, RESUMED (set by the POS later). Quantities and amounts are decimal\
     \ text."
   name: Held bills
-- description: What sold from each batch and who received a batch (recalls).
-  name: Batch-wise sales
 - description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
     \ licence expiry, device not synced) and how early."
   name: Alert rules
-- description: "Purchases across all suppliers, by invoice and by item."
-  name: Purchase history
-- description: "The units stock is counted and sold in (tablet, strip, ml)."
-  name: Units
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
 - description: In-app alerts switched off per role or by a person for themselves.
   name: Notification choices
-- description: "The movement ledger of a period, newest first."
-  name: Stock movements
-- description: "Barcodes of the medicines: search, scan lookup and the kinds."
-  name: Barcodes
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
-- description: "Goods returned to a supplier. A return is batch-wise. Status: DRAFT,\
-    \ POSTED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal\
-    \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
-    \ posting is not built."
-  name: Purchase returns
-- description: "The supplier master: list and search."
-  name: Suppliers
-- description: "Stock written off as damaged, per batch, against supplier breakage\
-    \ claims."
-  name: Damaged stock
 paths:
   /api/v1/activity:
     get:
@@ -8664,6 +8666,87 @@ paths:
       summary: The signed-in staff member and their permissions
       tags:
       - Platform
+  /api/v1/platform/plans:
+    get:
+      operationId: listPlans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plans"
+          description: "Active first, then by code"
+      summary: All plans
+      tags:
+      - Platform plans
+    post:
+      operationId: createPlan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+          description: Added; ETag = its version
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+          description: SUBSCRIPTION_PLAN_EXISTS
+      summary: Add a plan
+      tags:
+      - Platform plans
+  /api/v1/platform/plans/{id}:
+    put:
+      description: "If-Match: its version. The code cannot change."
+      operationId: updatePlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+          description: SUBSCRIPTION_PLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Plan"
+          description: COMMON_VERSION_CONFLICT
+      summary: Change a plan
+      tags:
+      - Platform plans
   /api/v1/platform/reference-data:
     get:
       operationId: referenceDatasets
@@ -9608,7 +9691,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_13
+      operationId: list_12
       parameters:
       - in: query
         name: status
@@ -9744,7 +9827,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_12
+      operationId: list_11
       parameters:
       - in: query
         name: status
@@ -11598,7 +11681,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_11
+      operationId: list_10
       parameters:
       - in: query
         name: status
@@ -11778,7 +11861,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_10
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -12552,7 +12635,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_9
+      operationId: list_8
       parameters:
       - in: query
         name: q
@@ -13827,7 +13910,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_8
+      operationId: list_7
       parameters:
       - in: query
         name: q
@@ -23920,6 +24003,127 @@ components:
           type: string
         stateCode:
           type: string
+    Plan:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        currency:
+          type: string
+        durationMonths:
+          type: integer
+          format: int32
+        edition:
+          type: string
+        features:
+          type: array
+          items:
+            type: string
+        graceDays:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        listPrice:
+          type: string
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+        name:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    PlanRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+          maxLength: 40
+          minLength: 0
+        currency:
+          type: string
+          maxLength: 3
+          minLength: 0
+        durationMonths:
+          type: integer
+          format: int32
+        edition:
+          type: string
+          maxLength: 10
+          minLength: 0
+        features:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+            minLength: 0
+          maxItems: 30
+          minItems: 0
+        graceDays:
+          type: integer
+          format: int32
+        listPrice:
+          type: string
+          maxLength: 20
+          minLength: 0
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - active
+      - durationMonths
+      - edition
+      - graceDays
+      - listPrice
+      - name
+      - validFrom
+    Plans:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Plan"
     PlatformChange:
       type: object
       properties:
