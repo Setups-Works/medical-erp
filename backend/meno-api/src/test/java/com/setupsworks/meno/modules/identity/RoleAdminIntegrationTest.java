@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.identity;
 
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasItems;
@@ -81,7 +82,7 @@ class RoleAdminIntegrationTest {
                 .andExpect(jsonPath("$[0].locked").value(true))
                 .andExpect(jsonPath("$[0].activeUsers").value(1))
                 // The exact count changes with every new permission, so only a floor is asserted (see docs/team/CONFLICT_FREE_COLLABORATION.md).
-                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(greaterThanOrEqualTo(12)))
+                .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].permissionCount").value(everyItem(greaterThanOrEqualTo(12))))
                 .andExpect(jsonPath("$[?(@.code == 'BRANCH_MANAGER')].custom").value(false));
 
         call(get("/api/v1/admin/permissions"), bearer, null)
