@@ -77,6 +77,8 @@ tags:
   name: Batches
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
+- description: Headline numbers for a distributor.
+  name: Wholesale dashboard
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -107,6 +109,8 @@ tags:
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
     \ the ledger entry are not built. Quantities are decimal text with 4 decimals."
   name: Return inspection
+- description: Groups of customers with default discount and credit terms.
+  name: Customer groups
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -174,6 +178,8 @@ tags:
 - description: "Billing points of a branch, each with an optional default printer\
     \ profile."
   name: Counters
+- description: Opening balance and customer group of one supplier or customer.
+  name: Party terms
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -206,6 +212,9 @@ tags:
   name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
+- description: The business's own bank accounts. The number is stored encrypted and
+    only its last four digits come back.
+  name: Bank accounts
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
 - description: "Shops and warehouses: name, code, address, contact and their own licences."
@@ -232,6 +241,8 @@ tags:
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
+- description: In-app alerts switched off per role or by a person for themselves.
+  name: Notification choices
 - description: "The movement ledger of a period, newest first."
   name: Stock movements
 - description: "Barcodes of the medicines: search, scan lookup and the kinds."
@@ -1135,6 +1146,7 @@ paths:
           - BULK_UPDATE_JOB
           - SUPPLIER
           - CUSTOMER
+          - CUSTOMER_GROUP
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
@@ -1168,6 +1180,7 @@ paths:
           - BANNED_DRUG
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - BANK_ACCOUNT
       - in: query
         name: module
         required: false
@@ -1647,6 +1660,138 @@ paths:
       summary: Send the 6-digit SMS code
       tags:
       - Verification
+  /api/v1/bank-accounts:
+    get:
+      description: "Active ones first, then by holder name."
+      operationId: listBankAccounts
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccountPage"
+          description: One page
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccountPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Bank accounts (page envelope)
+      tags:
+      - Bank accounts
+    post:
+      description: The number is typed twice. For an IFSC in the directory the bank
+        and branch are filled from it; otherwise send bankName and branchName.
+      operationId: createBankAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBankAccountRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: "COMMON_VALIDATION_FAILED, PAYMENT_BANK_*"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: PAYMENT_BANK_ACCOUNT_TAKEN
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: "PAYMENT_VAULT_NOT_CONFIGURED, PAYMENT_VAULT_DECRYPT_FAILED"
+      summary: Add a bank account
+      tags:
+      - Bank accounts
+  /api/v1/bank-accounts/{id}:
+    put:
+      description: "If-Match: its version. The number and IFSC cannot change."
+      operationId: updateBankAccount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: Saved; ETag = the new version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: PAYMENT_BANK_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename the holder or switch an account on or off
+      tags:
+      - Bank accounts
   /api/v1/barcodes:
     get:
       description: "q (2+ letters) matches the code or the medicine's name or code\
@@ -3276,6 +3421,87 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/customer-groups:
+    get:
+      operationId: listCustomerGroups
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroups"
+          description: "Active first, then by name"
+      summary: All customer groups
+      tags:
+      - Customer groups
+    post:
+      operationId: createCustomerGroup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerGroupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: Added; ETag = its version
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: PARTY_GROUP_NAME_TAKEN
+      summary: Add a customer group
+      tags:
+      - Customer groups
+  /api/v1/customer-groups/{id}:
+    put:
+      description: "If-Match: its version."
+      operationId: updateCustomerGroup
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerGroupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: Saved; ETag = the new version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: PARTY_GROUP_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: "COMMON_VERSION_CONFLICT, PARTY_GROUP_NAME_TAKEN"
+      summary: Change a customer group
+      tags:
+      - Customer groups
   /api/v1/customers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -3501,6 +3727,28 @@ paths:
       summary: Retail dashboard tiles
       tags:
       - Retail dashboard
+  /api/v1/dashboard/wholesale:
+    get:
+      description: "SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal\
+        \ strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE\
+        \ with a reason. Top 5 customers this month."
+      operationId: getWholesaleDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDashboard"
+          description: The dashboard
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Wholesale dashboard tiles and top customers
+      tags:
+      - Wholesale dashboard
   /api/v1/doctors:
     get:
       description: "q (2+ characters) finds names, registration numbers, clinics and\
@@ -7399,6 +7647,111 @@ paths:
       summary: "Search the medicine reference by brand, salt or pack"
       tags:
       - Medicine reference
+  /api/v1/notification-choices/mine:
+    get:
+      operationId: getMyAlertChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAlerts"
+          description: Every alert with my choice
+      summary: My own alert choices
+      tags:
+      - Notification choices
+  /api/v1/notification-choices/mine/{code}:
+    put:
+      operationId: setMyAlertChoice
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAlerts"
+          description: My choices after the change
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAlerts"
+          description: NOTIFICATION_RULE_UNKNOWN
+      summary: Switch one of my alerts on or off
+      tags:
+      - Notification choices
+  /api/v1/notification-choices/roles:
+    get:
+      operationId: getRoleAlertChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: "The roles, and per alert the roles that don't get it"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: COMMON_PERMISSION_DENIED
+      summary: Which roles get which alert
+      tags:
+      - Notification choices
+  /api/v1/notification-choices/roles/{role}/{code}:
+    put:
+      operationId: setRoleAlertChoice
+      parameters:
+      - in: path
+        name: role
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: The choices after the change
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: "NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN"
+      summary: Switch an alert on or off for a role
+      tags:
+      - Notification choices
   /api/v1/notifications:
     get:
       description: Newest first. unread=true keeps only the ones not read yet. Every
@@ -8133,6 +8486,109 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/parties/{id}/group:
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyGroup
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyGroupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: COMMON_VERSION_CONFLICT
+      summary: "Put a customer in a group, or take them out"
+      tags:
+      - Party terms
+  /api/v1/parties/{id}/opening-balance:
+    put:
+      description: "If-Match: the party's version."
+      operationId: setOpeningBalance
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningBalanceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: COMMON_VERSION_CONFLICT
+      summary: Set or clear the opening balance
+      tags:
+      - Party terms
+  /api/v1/parties/{id}/terms:
+    get:
+      description: ETag = the party's version.
+      operationId: getPartyTerms
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: The terms
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: Opening balance and group
+      tags:
+      - Party terms
   /api/v1/party-options:
     get:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
@@ -9152,7 +9608,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_12
+      operationId: list_13
       parameters:
       - in: query
         name: status
@@ -9288,7 +9744,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_11
+      operationId: list_12
       parameters:
       - in: query
         name: status
@@ -11142,7 +11598,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_10
+      operationId: list_11
       parameters:
       - in: query
         name: status
@@ -11322,7 +11778,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -12096,7 +12552,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -13371,7 +13827,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: q
@@ -16553,6 +17009,13 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AlertRole:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     AlertRuleList:
       type: object
       properties:
@@ -16602,6 +17065,13 @@ components:
         version:
           type: integer
           format: int64
+    AlertSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     AttachmentSummary:
       type: object
       properties:
@@ -16711,6 +17181,61 @@ components:
           format: uuid
         name:
           type: string
+    BankAccount:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        active:
+          type: boolean
+        bankName:
+          type: string
+        branchName:
+          type: string
+        holderName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ifsc:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BankAccountPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankAccount"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BankAccountUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        holderName:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - active
+      - holderName
     BannedDrug:
       type: object
       properties:
@@ -18465,6 +18990,59 @@ components:
         version:
           type: integer
           format: int64
+    CustomerGroup:
+      type: object
+      properties:
+        active:
+          type: boolean
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        customers:
+          type: integer
+          format: int64
+        discountPct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CustomerGroupRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+          maxLength: 20
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - active
+      - name
+    CustomerGroups:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerGroup"
     CustomerPage:
       type: object
       properties:
@@ -22083,6 +22661,26 @@ components:
           type: string
         outQty:
           type: string
+    MyAlert:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        label:
+          type: string
+        offForMyRoles:
+          type: boolean
+    MyAlerts:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyAlert"
     Named:
       type: object
       properties:
@@ -22120,6 +22718,38 @@ components:
       - lines
       - note
       - reasonCode
+    NewBankAccountRequest:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+          minLength: 1
+          pattern: "\\s*[0-9]{9,18}\\s*"
+        bankName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        branchName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        confirmAccountNumber:
+          type: string
+          maxLength: 20
+          minLength: 0
+        holderName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        ifsc:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z]{4}0[A-Za-z0-9]{6}\\s*"
+      required:
+      - accountNumber
+      - confirmAccountNumber
+      - holderName
+      - ifsc
     NewBranchRequest:
       type: object
       properties:
@@ -22575,6 +23205,17 @@ components:
       - nextValue
       - padding
       - prefix
+    OpeningBalanceRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+        side:
+          type: string
+          maxLength: 2
+          minLength: 0
     Option:
       type: object
       properties:
@@ -22967,6 +23608,12 @@ components:
         version:
           type: integer
           format: int64
+    PartyGroupRequest:
+      type: object
+      properties:
+        groupId:
+          type: string
+          format: uuid
     PartyIssue:
       type: object
       properties:
@@ -23092,6 +23739,23 @@ components:
           type: string
         registrationType:
           type: string
+    PartyTerms:
+      type: object
+      properties:
+        groupId:
+          type: string
+        groupName:
+          type: string
+        openingBalance:
+          type: string
+        openingSide:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
     PendingOrderLine:
       type: object
       properties:
@@ -25403,6 +26067,28 @@ components:
         limit:
           type: integer
           format: int32
+    RoleAlert:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        offRoles:
+          type: array
+          items:
+            type: string
+    RoleAlerts:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleAlert"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertRole"
     RoleColumn:
       type: object
       properties:
@@ -27993,6 +28679,41 @@ components:
           minLength: 0
       required:
       - token
+    WholesaleCustomer:
+      type: object
+      properties:
+        invoices:
+          type: integer
+          format: int64
+        name:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        total:
+          type: string
+    WholesaleDashboard:
+      type: object
+      properties:
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleTile"
+        topCustomers:
+          type: array
+          items:
+            $ref: "#/components/schemas/WholesaleCustomer"
+    WholesaleTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

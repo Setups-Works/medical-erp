@@ -9,7 +9,7 @@ import { describeProfile } from "../utils";
 import { PrinterProfileForm } from "./PrinterProfileForm";
 
 /** How each branch prints a bill: paper size, copies, auto cut (DSK-03). Add and edit in a drawer; nothing is deleted. */
-export function PrinterProfilesCard({ options }: { options: DeviceOptions }) {
+export function PrinterProfilesCard({ options, canManage = true }: { options: DeviceOptions; canManage?: boolean }) {
   const profiles = usePrinterProfiles();
   const [editing, setEditing] = useState<PrinterProfile | "new" | null>(null);
   const list = profiles.data?.items ?? [];
@@ -25,9 +25,11 @@ export function PrinterProfilesCard({ options }: { options: DeviceOptions }) {
           </h2>
           <p className="text-[12.5px] text-ink-3">The paper and copies a branch prints its bills with.</p>
         </div>
-        <Button variant="outline" size="sm" disabled={!hasBranches} onClick={() => setEditing("new")} data-testid="printer-profile-add">
-          Add printer profile
-        </Button>
+        {canManage && (
+          <Button variant="outline" size="sm" disabled={!hasBranches} onClick={() => setEditing("new")} data-testid="printer-profile-add">
+            Add printer profile
+          </Button>
+        )}
       </div>
 
       {profiles.isPending ? (
@@ -53,9 +55,11 @@ export function PrinterProfilesCard({ options }: { options: DeviceOptions }) {
                   {p.branchName} · {describeProfile(p)}
                 </p>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`}>
-                Edit
-              </Button>
+              {canManage && (
+                <Button variant="ghost" size="sm" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`}>
+                  Edit
+                </Button>
+              )}
             </li>
           ))}
         </ul>

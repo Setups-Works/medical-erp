@@ -667,6 +667,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bank accounts (page envelope)
+         * @description Active ones first, then by holder name.
+         */
+        get: operations["listBankAccounts"];
+        put?: never;
+        /**
+         * Add a bank account
+         * @description The number is typed twice. For an IFSC in the directory the bank and branch are filled from it; otherwise send bankName and branchName.
+         */
+        post: operations["createBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bank-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename the holder or switch an account on or off
+         * @description If-Match: its version. The number and IFSC cannot change.
+         */
+        put: operations["updateBankAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/barcodes": {
         parameters: {
             query?: never;
@@ -1222,6 +1266,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All customer groups */
+        get: operations["listCustomerGroups"];
+        put?: never;
+        /** Add a customer group */
+        post: operations["createCustomerGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a customer group
+         * @description If-Match: its version.
+         */
+        put: operations["updateCustomerGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -1318,6 +1400,26 @@ export interface paths {
          * @description Tiles COUNTER_SALES, BILLS_TODAY, COLLECTIONS_BY_MODE, RETURNS and TOP_ITEMS. While sales invoices, collections and returns don't exist each tile has status NOT_AVAILABLE, a null value and a reason; value is a decimal string once a tile is real, never a number.
          */
         get: operations["getRetailDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/wholesale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wholesale dashboard tiles and top customers
+         * @description SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH are READY (decimal strings, posted wholesale invoices, India time). The other tiles are NOT_AVAILABLE with a reason. Top 5 customers this month.
+         */
+        get: operations["getWholesaleDashboard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2726,6 +2828,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-choices/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My own alert choices */
+        get: operations["getMyAlertChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-choices/mine/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch one of my alerts on or off */
+        put: operations["setMyAlertChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-choices/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which roles get which alert */
+        get: operations["getRoleAlertChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-choices/roles/{role}/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch an alert on or off for a role */
+        put: operations["setRoleAlertChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -3145,6 +3315,66 @@ export interface paths {
         put?: never;
         /** Skip an optional step (team, data, devices, plan, practice) */
         post: operations["skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put a customer in a group, or take them out
+         * @description If-Match: the party's version.
+         */
+        put: operations["setPartyGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the opening balance
+         * @description If-Match: the party's version.
+         */
+        put: operations["setOpeningBalance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opening balance and group
+         * @description ETag = the party's version.
+         */
+        get: operations["getPartyTerms"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3608,7 +3838,7 @@ export interface paths {
          * Supplier debit notes (page envelope)
          * @description Every branch of the tenant, newest first. Filters (all optional): status, supplierId, q (debit note number or supplier name, 2+ characters), from / to (note date, inclusive). Needs returns.debitnote.view.
          */
-        get: operations["list_12"];
+        get: operations["list_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3668,7 +3898,7 @@ export interface paths {
          * Purchase invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Drafts and reversed invoices are included (see status). Filters (all optional): status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our document number, the supplier's invoice number or the supplier's name, 2+ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST + IGST + cess. Needs purchase.invoice.view.
          */
-        get: operations["list_11"];
+        get: operations["list_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4278,7 +4508,7 @@ export interface paths {
          * Returned items to inspect (page envelope)
          * @description Lines of sales returns, newest return first. status: PENDING (default; lines of DRAFT returns with no result yet), INSPECTED (lines with a result) or ALL; a posted or cancelled return's lines show only once inspected, read only (canInspect false). Filters (optional): q (return number, customer, invoice number, medicine or batch, 2+ characters), branchId, from / to (return date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines for the same q / branch / dates whatever the status. Needs returns.inspection.view.
          */
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4338,7 +4568,7 @@ export interface paths {
          * Sales credit notes (page envelope)
          * @description Notes of every branch of the tenant, newest note date first, drafts included. Filters (all optional): q (note number, customer name or sales return number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any case), partyId (a customer), branchId, settleMode (a code from /options), from / to (note date, yyyy-MM-dd, inclusive; from not after to). net is the note total after round-off. summary covers the whole filtered set: noteCount, netTotal (POSTED notes only) and draftCount. actions lists what can be done on the page; none is built yet so each says available false with a reason. Needs returns.creditnote.view.
          */
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4586,7 +4816,7 @@ export interface paths {
          * Sales invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available false with a reason. Needs sales.invoice.view.
          */
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4995,7 +5225,7 @@ export interface paths {
          * Damaged stock bucket (page envelope)
          * @description One row per batch that an approved stock adjustment with the damage reason took stock out of, latest first. damagedQty is the total taken out; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
          */
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5999,6 +6229,10 @@ export interface components {
         AgreedRateRequest: {
             agreedRate: string;
         };
+        AlertRole: {
+            code?: string;
+            label?: string;
+        };
         AlertRuleList: {
             rules?: components["schemas"]["AlertRuleView"][];
         };
@@ -6025,6 +6259,9 @@ export interface components {
             thresholdUnit?: string;
             /** Format: int64 */
             version?: number;
+        };
+        AlertSwitchRequest: {
+            enabled: boolean;
         };
         AttachmentSummary: {
             contentType?: string;
@@ -6086,6 +6323,35 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BankAccount: {
+            accountLast4?: string;
+            active?: boolean;
+            bankName?: string;
+            branchName?: string;
+            holderName?: string;
+            /** Format: uuid */
+            id?: string;
+            ifsc?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        BankAccountPage: {
+            items?: components["schemas"]["BankAccount"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BankAccountUpdateRequest: {
+            active: boolean;
+            holderName: string;
         };
         BannedDrug: {
             batchNo?: string;
@@ -6953,6 +7219,31 @@ export interface components {
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        CustomerGroup: {
+            active?: boolean;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            /** Format: int64 */
+            customers?: number;
+            discountPct?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        CustomerGroupRequest: {
+            active: boolean;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            discountPct?: string;
+            name: string;
+        };
+        CustomerGroups: {
+            groups?: components["schemas"]["CustomerGroup"][];
         };
         CustomerPage: {
             items?: components["schemas"]["CustomerSummary"][];
@@ -8741,6 +9032,16 @@ export interface components {
             netQty?: string;
             outQty?: string;
         };
+        MyAlert: {
+            code?: string;
+            description?: string;
+            enabled?: boolean;
+            label?: string;
+            offForMyRoles?: boolean;
+        };
+        MyAlerts: {
+            alerts?: components["schemas"]["MyAlert"][];
+        };
         Named: {
             /** Format: uuid */
             id?: string;
@@ -8755,6 +9056,14 @@ export interface components {
             lines: components["schemas"]["NewStockAdjustmentLine"][];
             note: string;
             reasonCode: string;
+        };
+        NewBankAccountRequest: {
+            accountNumber: string;
+            bankName?: string;
+            branchName?: string;
+            confirmAccountNumber: string;
+            holderName: string;
+            ifsc: string;
         };
         NewBranchRequest: {
             branch: components["schemas"]["BranchSettingsRequest"];
@@ -8943,6 +9252,10 @@ export interface components {
             padding: number;
             prefix: string;
         };
+        OpeningBalanceRequest: {
+            amount?: string;
+            side?: string;
+        };
         Option: {
             code?: string;
             label?: string;
@@ -9117,6 +9430,10 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        PartyGroupRequest: {
+            /** Format: uuid */
+            groupId?: string;
+        };
         PartyIssue: {
             code?: string;
             gstin?: string;
@@ -9167,6 +9484,16 @@ export interface components {
             licences?: components["schemas"]["PartyLicenceView"][];
             rateMode?: string;
             registrationType?: string;
+        };
+        PartyTerms: {
+            groupId?: string;
+            groupName?: string;
+            openingBalance?: string;
+            openingSide?: string;
+            /** Format: uuid */
+            partyId?: string;
+            /** Format: int64 */
+            version?: number;
         };
         PendingOrderLine: {
             /** Format: uuid */
@@ -10411,6 +10738,15 @@ export interface components {
             items?: components["schemas"]["ReturnableInvoice"][];
             /** Format: int32 */
             limit?: number;
+        };
+        RoleAlert: {
+            code?: string;
+            label?: string;
+            offRoles?: string[];
+        };
+        RoleAlerts: {
+            alerts?: components["schemas"]["RoleAlert"][];
+            roles?: components["schemas"]["AlertRole"][];
         };
         RoleColumn: {
             code?: string;
@@ -11769,6 +12105,24 @@ export interface components {
         VerifyRequest: {
             token: string;
         };
+        WholesaleCustomer: {
+            /** Format: int64 */
+            invoices?: number;
+            name?: string;
+            /** Format: uuid */
+            partyId?: string;
+            total?: string;
+        };
+        WholesaleDashboard: {
+            tiles?: components["schemas"]["WholesaleTile"][];
+            topCustomers?: components["schemas"]["WholesaleCustomer"][];
+        };
+        WholesaleTile: {
+            key?: string;
+            reason?: string;
+            status?: string;
+            value?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -12669,7 +13023,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "RETURN_INSPECTION" | "CEILING_PRICE";
+                entityType?: "USER" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -13246,6 +13600,153 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listBankAccounts: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountPage"];
+                };
+            };
+        };
+    };
+    createBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBankAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, PAYMENT_BANK_* */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description PAYMENT_BANK_ACCOUNT_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description PAYMENT_VAULT_NOT_CONFIGURED, PAYMENT_VAULT_DECRYPT_FAILED */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+        };
+    };
+    updateBankAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description PAYMENT_BANK_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccount"];
                 };
             };
         };
@@ -14951,6 +15452,105 @@ export interface operations {
             };
         };
     };
+    listCustomerGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active first, then by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroups"];
+                };
+            };
+        };
+    };
+    createCustomerGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+            /** @description PARTY_GROUP_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+        };
+    };
+    updateCustomerGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+            /** @description PARTY_GROUP_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, PARTY_GROUP_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerGroup"];
+                };
+            };
+        };
+    };
     listCustomers: {
         parameters: {
             query?: {
@@ -15178,6 +15778,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetailDashboard"];
+                };
+            };
+        };
+    };
+    getWholesaleDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDashboard"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleDashboard"];
                 };
             };
         };
@@ -19318,6 +19947,135 @@ export interface operations {
             };
         };
     };
+    getMyAlertChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every alert with my choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlerts"];
+                };
+            };
+        };
+    };
+    setMyAlertChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description My choices after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlerts"];
+                };
+            };
+            /** @description NOTIFICATION_RULE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAlerts"];
+                };
+            };
+        };
+    };
+    getRoleAlertChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The roles, and per alert the roles that don't get it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+        };
+    };
+    setRoleAlertChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description The choices after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+            /** @description NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleAlerts"];
+                };
+            };
+        };
+    };
     listNotifications: {
         parameters: {
             query?: {
@@ -20215,6 +20973,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
+    setPartyGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+        };
+    };
+    setOpeningBalance: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningBalanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+        };
+    };
+    getPartyTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The terms */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND (also a doctor or another tenant's party) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
                 };
             };
         };
@@ -21422,7 +22285,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_13: {
         parameters: {
             query?: {
                 status?: string;
@@ -21537,7 +22400,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_12: {
         parameters: {
             query?: {
                 status?: string;
@@ -23118,7 +23981,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: {
                 status?: string;
@@ -23275,7 +24138,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 q?: string;
@@ -23987,7 +24850,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 q?: string;
@@ -25160,7 +26023,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 q?: string;

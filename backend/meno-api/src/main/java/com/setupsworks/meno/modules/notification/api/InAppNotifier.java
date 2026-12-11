@@ -20,6 +20,9 @@ public interface InAppNotifier {
     record Notice(String kind, Severity severity, String title, String body, String link) {
     }
 
-    /** Returns the id of the new notification. */
+    /**
+     * Returns the id of the new notification, or null when the person has that alert switched off (themselves or
+     * through their roles, ADM-04). Kinds that are not alert rules are always delivered.
+     */
     UUID notify(UUID userId, Notice notice);
 }

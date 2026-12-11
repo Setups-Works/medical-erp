@@ -74,3 +74,8 @@ SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDIT
 3. Retail vs wholesale behaviour switched by edition, not by duplicated code.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: Wholesale dashboard (DSH-03, Hub BE #1274, 10-12-2026, partial)
+- `GET /api/v1/dashboard/wholesale` (`sales.wholesale.view`, owner only: PAGES.md says OW WM but there is no wholesale manager role). `WholesaleDashboardService` + `WholesaleDashboardQueries`; V202612101200 adds the permission only.
+- READY: SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, top 5 customers this month: POSTED + sale_type WHOLESALE, India business day. Cancelled and draft left out; sales returns not netted off (none exist).
+- NOT_AVAILABLE: orders, dispatch, receivables, credit-limit breaches, salesman performance. Nothing posts wholesale invoices yet, so real figures are zero until billing is built.
