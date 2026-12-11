@@ -21,9 +21,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const MIGRATIONS = "backend/meno-api/src/main/resources/db/migration";
-const KNOWN_DUPLICATE_MIGRATION_VERSIONS = new Set([
-  "V202612091400", // compliance_prescription_vault + notification_email_setting: two PRs picked the same timestamp. TODO rename one.
-]);
+const KNOWN_DUPLICATE_MIGRATION_VERSIONS = new Set([]);
 const TEXT_EXT = /\.(ts|tsx|mts|cts|js|mjs|cjs|json|java|sql|md|mdx|yml|yaml|css|html|xml|properties|toml|sh|gitattributes|gitignore)$/i;
 const problems = [];
 

@@ -3768,6 +3768,169 @@ const emailSettingHandlers = [
     }),
   ),
 ];
+// ---- the business's bank accounts and IFSC lookup (ADM-02). Kept per business in memory; only the last four digits are stored.
+type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; active: boolean; version: number; fingerprint: string };
+const mockBankAccounts: Record<string, MockBankAccount[]> = {};
+const MOCK_IFSC: Record<string, { bank: string; branch: string }> = { HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" } };
+const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
+const bankHandlers = [
+  http.get(
+    `${API}/reference/ifsc/:ifsc`,
+    withAuth(({ params }) => {
+      const code = String(params.ifsc).toUpperCase();
+      const found = MOCK_IFSC[code];
+      return found ? HttpResponse.json({ ifsc: code, ...found }) : problem(404, "REFERENCE_IFSC_NOT_FOUND", "We don't know this IFSC.");
+    }),
+  ),
+  http.get(
+    `${API}/bank-accounts`,
+    withAuth(({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("payment.bank.view")) return denied();
+      return HttpResponse.json(pageOf((mockBankAccounts[tenant.id] ?? []).map(publicAccount), new URL(request.url).searchParams));
+    }),
+  ),
+  http.post(
+    `${API}/bank-accounts`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("payment.bank.manage")) return denied();
+      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string };
+      if (b.accountNumber !== b.confirmAccountNumber) return invalid("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
+      const known = MOCK_IFSC[b.ifsc.toUpperCase()];
+      const bank = known?.bank ?? b.bankName?.trim();
+      const branch = known?.branch ?? b.branchName?.trim();
+      if (!bank) return invalid("PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name.");
+      if (!branch) return invalid("PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch.");
+      const rows = (mockBankAccounts[tenant.id] ??= []);
+      const fingerprint = `${b.ifsc.toUpperCase()}:${b.accountNumber}`;
+      if (rows.some((r) => r.fingerprint === fingerprint)) return problem(409, "PAYMENT_BANK_ACCOUNT_TAKEN", "This account is already in the list.");
+      const row: MockBankAccount = { id: crypto.randomUUID(), holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName: bank, branchName: branch, accountLast4: b.accountNumber.slice(-4), active: true, version: 0, fingerprint };
+      rows.push(row);
+      return HttpResponse.json(publicAccount(row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/bank-accounts/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("payment.bank.manage")) return denied();
+      const row = (mockBankAccounts[tenant.id] ?? []).find((r) => r.id === params.id);
+      if (!row) return problem(404, "PAYMENT_BANK_NOT_FOUND", "This bank account doesn't exist.");
+      if (request.headers.get("If-Match") !== `"${row.version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now.");
+      const b = (await request.json()) as { holderName: string; active: boolean };
+      Object.assign(row, { holderName: b.holderName.trim(), active: b.active, version: row.version + 1 });
+      return HttpResponse.json(publicAccount(row));
+    }),
+  ),
+];
+// ---- who gets which alert (ADM-04). A key in the set means "off".
+const mockMutes = new Set<string>();
+const myAlertList = (tenantId: string, userId: string, roles: string[]) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({
+    code,
+    label,
+    description: "",
+    enabled: !mockMutes.has(`${tenantId}:user:${userId}:${code}`),
+    offForMyRoles: roles.length > 0 && roles.every((r) => mockMutes.has(`${tenantId}:role:${r}:${code}`)),
+  })),
+});
+const roleAlertList = (tenantId: string) => ({
+  roles: MOCK_ALERT_ROLES.map(([code, label]) => ({ code, label })),
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({ code, label, offRoles: MOCK_ALERT_ROLES.map(([r]) => r).filter((r) => mockMutes.has(`${tenantId}:role:${r}:${code}`)) })),
+});
+const MOCK_ALERT_CHOICES = [["LOW_STOCK", "Low stock"], ["NEAR_EXPIRY", "Near expiry"], ["CREDIT_OVERDUE", "Credit overdue"], ["LICENCE_EXPIRY", "Licence expiry"], ["DEVICE_NOT_SYNCED", "Device not synced"]] as const;
+const MOCK_ALERT_ROLES = [["OWNER", "Business Owner"], ["BRANCH_MANAGER", "Branch Manager"], ["PHARMACIST", "Pharmacist"]] as const;
+const setMute = (key: string, enabled: boolean) => void (enabled ? mockMutes.delete(key) : mockMutes.add(key));
+const choiceHandlers = [
+  http.get(`${API}/notification-choices/mine`, withAuth(({ tenant, user }) => HttpResponse.json(myAlertList(tenant.id, user.id, user.roles)))),
+  http.put(
+    `${API}/notification-choices/mine/:code`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      setMute(`${tenant.id}:user:${user.id}:${params.code}`, ((await request.json()) as { enabled: boolean }).enabled);
+      return HttpResponse.json(myAlertList(tenant.id, user.id, user.roles));
+    }),
+  ),
+  http.get(`${API}/notification-choices/roles`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("notification.rule.view") ? HttpResponse.json(roleAlertList(tenant.id)) : denied()))),
+  http.put(
+    `${API}/notification-choices/roles/:role/:code`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      setMute(`${tenant.id}:role:${params.role}:${params.code}`, ((await request.json()) as { enabled: boolean }).enabled);
+      return HttpResponse.json(roleAlertList(tenant.id));
+    }),
+  ),
+];
+// ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
+const wholesaleHandlers = [
+  http.get(
+    `${API}/dashboard/wholesale`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("sales.wholesale.view")) return denied();
+      const ready = (key: string, value: string) => ({ key, status: "READY", value, reason: null });
+      const missing = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", value: null, reason });
+      return HttpResponse.json({
+        tiles: [ready("SALES_TODAY", "0.00"), ready("BILLS_TODAY", "0"), ready("SALES_THIS_MONTH", "0.00"), missing("ORDERS_BY_STATUS", "Needs sales orders (not built yet)."), missing("DISPATCH", "Needs dispatch (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("CREDIT_LIMIT_BREACHES", "Needs outstanding balances (not built yet)."), missing("SALESMAN_PERFORMANCE", "Bills don't record a salesman yet.")],
+        topCustomers: [],
+      });
+    }),
+  ),
+];
+// ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
+const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number }> = {};
+const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
+const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
+const termsView = (tenantId: string, partyId: string) => {
+  const t = termsOf(tenantId, partyId);
+  return { partyId, ...t, groupName: (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId)?.name ?? null };
+};
+const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
+const partyTermHandlers = [
+  http.get(`${API}/customer-groups`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ groups: (mockCustomerGroups[tenant.id] ?? []).map((g) => groupView(tenant.id, g)) }) : denied()))),
+  http.post(
+    `${API}/customer-groups`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const rows = (mockCustomerGroups[tenant.id] ??= []);
+      if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      rows.push(row);
+      return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/customer-groups/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
+      if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
+      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      return HttpResponse.json(groupView(tenant.id, row));
+    }),
+  ),
+  http.get(`${API}/parties/:id/terms`, withAuth(({ tenant, params }) => HttpResponse.json(termsView(tenant.id, String(params.id))))),
+  http.put(
+    `${API}/parties/:id/opening-balance`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.opening.manage")) return denied();
+      const b = (await request.json()) as { amount?: string; side?: string };
+      const t = termsOf(tenant.id, String(params.id));
+      const amount = twoDp(b.amount);
+      Object.assign(t, { openingBalance: amount, openingSide: amount ? (b.side ?? null) : null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/group`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const t = termsOf(tenant.id, String(params.id));
+      Object.assign(t, { groupId: ((await request.json()) as { groupId?: string }).groupId ?? null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -7980,6 +8143,10 @@ export const builtHandlers = [
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
+  ...bankHandlers,
+  ...choiceHandlers,
+  ...wholesaleHandlers,
+  ...partyTermHandlers,
   ...gstHandlers,
   ...validationHandlers,
   ...hsnSummaryHandlers,

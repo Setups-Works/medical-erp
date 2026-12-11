@@ -10,6 +10,7 @@ import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
 import { creditDaysText, stateText, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
 import { PartyProfileCards } from "./PartyProfileCards";
+import { PartyTermsCard } from "./PartyTermsCard";
 
 const LIST = "/masters/suppliers/";
 
@@ -140,6 +141,7 @@ export function SupplierDetailsScreen() {
         <Business supplier={data} />
       </div>
       <PartyProfileCards profile={data.profile} />
+      <PartyTermsCard id={id} customer={false} />
       <NotBuilt />
     </div>
   );

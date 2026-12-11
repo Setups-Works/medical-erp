@@ -1,0 +1,117 @@
+package com.setupsworks.meno.modules.party.repository;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/** {@code party_group} rows and the group / opening-balance columns of {@code party}, under the RLS tenant. */
+@Repository
+public class PartyGroupStore {
+
+    private static final String GROUPS = "select g.id, g.name, g.discount_pct, g.credit_limit, g.credit_days, "
+            + "g.is_active, g.version, (select count(*) from party p where p.tenant_id = g.tenant_id "
+            + "and p.party_group_id = g.id) as members from party_group g where g.tenant_id = :tenantId";
+
+    public record Group(UUID id, String name, BigDecimal discountPct, BigDecimal creditLimit, Integer creditDays,
+            boolean active, long version, long members) {
+    }
+
+    public record Terms(String partyType, UUID groupId, String groupName, BigDecimal openingBalance,
+            String openingSide, long version) {
+    }
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    PartyGroupStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** Active first, then by name. */
+    public List<Group> groups(UUID tenantId) {
+        return jdbc.query(GROUPS + " order by g.is_active desc, lower(g.name), g.id",
+                new MapSqlParameterSource("tenantId", tenantId), PartyGroupStore::group);
+    }
+
+    public Optional<Group> group(UUID tenantId, UUID id) {
+        return jdbc.query(GROUPS + " and g.id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id), PartyGroupStore::group).stream()
+                .findFirst();
+    }
+
+    /** False when the name is taken (the unique index, ignoring case). */
+    public boolean insert(UUID tenantId, Group g, UUID by, Instant now) {
+        return jdbc.update("""
+                insert into party_group (id, tenant_id, name, discount_pct, credit_limit, credit_days, is_active,
+                    created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :name, :discount, :limit, :days, :active, :now, :by, :now, :by)
+                on conflict do nothing""", params(tenantId, g, by, now)) == 1;
+    }
+
+    /** False when the version moved on. A taken name raises the unique index's violation. */
+    public boolean update(UUID tenantId, Group g, UUID by, Instant now) {
+        return jdbc.update("""
+                update party_group set name = :name, discount_pct = :discount, credit_limit = :limit,
+                       credit_days = :days, is_active = :active, updated_at = :now, updated_by = :by,
+                       version = version + 1
+                 where tenant_id = :tenantId and id = :id and version = :version""",
+                params(tenantId, g, by, now).addValue("version", g.version())) == 1;
+    }
+
+    public Optional<Terms> terms(UUID tenantId, UUID partyId) {
+        return jdbc.query("""
+                select p.party_type, p.party_group_id, g.name, p.opening_balance, p.opening_side, p.version
+                  from party p
+                  left join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
+                 where p.tenant_id = :tenantId and p.id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
+                (rs, n) -> new Terms(rs.getString("party_type"), rs.getObject("party_group_id", UUID.class),
+                        rs.getString("name"), rs.getBigDecimal("opening_balance"), rs.getString("opening_side"),
+                        rs.getLong("version")))
+                .stream().findFirst();
+    }
+
+    public boolean setOpening(UUID tenantId, UUID partyId, BigDecimal amount, String side, long version, UUID by,
+            Instant now) {
+        return jdbc.update("""
+                update party set opening_balance = :amount, opening_side = :side, updated_at = :now,
+                       updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id and version = :version""",
+                partyParams(tenantId, partyId, version, by, now).addValue("amount", amount, Types.NUMERIC)
+                        .addValue("side", side, Types.VARCHAR)) == 1;
+    }
+
+    public boolean setGroup(UUID tenantId, UUID partyId, UUID groupId, long version, UUID by, Instant now) {
+        return jdbc.update("""
+                update party set party_group_id = :group, updated_at = :now, updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id and version = :version""",
+                partyParams(tenantId, partyId, version, by, now).addValue("group", groupId, Types.OTHER)) == 1;
+    }
+
+    private static MapSqlParameterSource partyParams(UUID tenantId, UUID partyId, long version, UUID by, Instant now) {
+        return new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId).addValue("version", version)
+                .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now));
+    }
+
+    private static MapSqlParameterSource params(UUID tenantId, Group g, UUID by, Instant now) {
+        return new MapSqlParameterSource("tenantId", tenantId).addValue("id", g.id()).addValue("name", g.name())
+                .addValue("discount", g.discountPct(), Types.NUMERIC).addValue("limit", g.creditLimit(), Types.NUMERIC)
+                .addValue("days", g.creditDays(), Types.INTEGER).addValue("active", g.active())
+                .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now));
+    }
+
+    private static Group group(ResultSet rs, int n) throws SQLException {
+        return new Group(rs.getObject("id", UUID.class), rs.getString("name"), rs.getBigDecimal("discount_pct"),
+                rs.getBigDecimal("credit_limit"), rs.getObject("credit_days", Integer.class),
+                rs.getBoolean("is_active"), rs.getLong("version"), rs.getLong("members"));
+    }
+}

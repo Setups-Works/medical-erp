@@ -6,6 +6,9 @@ import type { DocumentMasterKind } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
+/** Wholesale dashboard (DSH-03). Needs sales.wholesale.view; the API checks it. */
+export const useWholesaleDashboard = () => useQuery({ queryKey: keys.wholesaleDashboard, queryFn: () => api.get("/api/v1/dashboard/wholesale") });
+
 /** The five headline tiles of the Retail dashboard (DSH-02). Needs sales.dashboard.view; the API checks it. */
 export const useRetailDashboard = () => useQuery({ queryKey: keys.sales.dashboard, queryFn: () => api.get("/api/v1/dashboard/retail") });
 

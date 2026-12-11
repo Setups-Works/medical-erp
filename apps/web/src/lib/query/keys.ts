@@ -21,6 +21,8 @@ export const keys = {
     list: (unread: boolean, page: number) => ["notifications", "list", unread, page] as const,
     unread: ["notifications", "unread-count"] as const,
     rules: ["notifications", "rules"] as const,
+    myChoices: ["notifications", "rules", "mine"] as const,
+    roleChoices: ["notifications", "rules", "roles"] as const,
   },
 
   // email notification settings (notification /api/v1/email-settings, NTF-02)
@@ -221,6 +223,10 @@ export const keys = {
     report: (filter: Record<string, string | undefined>) => ["hsn-summary", "report", filter] as const,
   },
 
+  customerGroups: ["customer-groups"] as const,
+  partyTerms: (id: string) => ["party-terms", id] as const,
+  bankAccounts: ["bank-accounts"] as const,
+  ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {
     all: ["reports"] as const,
     centre: ["reports", "centre"] as const,
@@ -236,6 +242,9 @@ export const keys = {
     salesItems: (filter: Record<string, string | undefined>, page: number) => ["reports", "sales", "items", filter, page] as const,
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
+
+  // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)
+  wholesaleDashboard: ["wholesale-dashboard"] as const,
 
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
   sales: {
