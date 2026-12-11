@@ -63,7 +63,7 @@ export function DataTable<T>({ rows, getKey, columns, sort, onSortChange, onRowC
     );
   }
   if (rows.length === 0) {
-    return <div className="flex flex-col items-center gap-3 rounded-tile py-10 text-center text-[13.5px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line)]">{emptyTitle}</div>;
+    return <div data-testid={testId} className="flex flex-col items-center gap-3 rounded-tile py-10 text-center text-[13.5px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line)]">{emptyTitle}</div>;
   }
   return (
     <Table aria-label={label} data-testid={testId}>

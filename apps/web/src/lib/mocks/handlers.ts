@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
-import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -3630,9 +3630,9 @@ const REPORT_TYPES: MockReportType[] = [
   { code: "AUDIT", group: "Administration", label: "Audit report", description: "Who changed what, and when.", route: "/reports/audit", permission: "audit.log.view", supportsDateRange: false, supportsSearch: false },
 ];
 type MockReportFilter = { id: string; userId: string; reportCode: string; name: string; from?: string; to?: string; search?: string };
-const mockReportFavourites: Record<string, string[]> = {};
-const mockReportRecent: Record<string, { code: string; openedAt: string }[]> = {};
-const mockReportFilters: MockReportFilter[] = [];
+const mockReportFavourites = persistedMockStorage.get<Record<string, string[]>>("report-centre.favourites", {});
+const mockReportRecent = persistedMockStorage.get<Record<string, { code: string; openedAt: string }[]>>("report-centre.recent", {});
+const mockReportFilters = persistedMockStorage.get<MockReportFilter[]>("report-centre.filters", []);
 const visibleReports = (user: MockUser) => REPORT_TYPES.filter((t) => permissionsOf(user).includes(t.permission));
 const reportCentreHandlers = [
   http.get(
@@ -3662,7 +3662,10 @@ const reportCentreHandlers = [
     withAuth(({ user, params }) => {
       if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
       const favs = mockReportFavourites[user.id] ?? [];
-      if (!favs.includes(String(params.code))) mockReportFavourites[user.id] = [...favs, String(params.code)];
+      if (!favs.includes(String(params.code))) {
+        mockReportFavourites[user.id] = [...favs, String(params.code)];
+        persistedMockStorage.set("report-centre.favourites", mockReportFavourites);
+      }
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3671,6 +3674,7 @@ const reportCentreHandlers = [
     withAuth(({ user, params }) => {
       if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
       mockReportFavourites[user.id] = (mockReportFavourites[user.id] ?? []).filter((c) => c !== params.code);
+      persistedMockStorage.set("report-centre.favourites", mockReportFavourites);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3680,6 +3684,7 @@ const reportCentreHandlers = [
       if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
       const rest = (mockReportRecent[user.id] ?? []).filter((r) => r.code !== params.code);
       mockReportRecent[user.id] = [{ code: String(params.code), openedAt: new Date().toISOString() }, ...rest].slice(0, 8);
+      persistedMockStorage.set("report-centre.recent", mockReportRecent);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3701,6 +3706,7 @@ const reportCentreHandlers = [
       if (mockReportFilters.some((f) => f.userId === user.id && f.reportCode === type.code && f.name.toLowerCase() === name.toLowerCase())) return problem(409, "REPORTING_FILTER_NAME_TAKEN", "You already saved a filter with this name for this report.");
       const row: MockReportFilter = { id: newId(), userId: user.id, reportCode: type.code, name, from, to, search: search || undefined };
       mockReportFilters.unshift(row);
+      persistedMockStorage.set("report-centre.filters", mockReportFilters);
       const { userId: _u, ...out } = row;
       return HttpResponse.json(out, { status: 201 });
     }),
@@ -3711,6 +3717,7 @@ const reportCentreHandlers = [
       const i = mockReportFilters.findIndex((f) => f.id === params.id && f.userId === user.id);
       if (i < 0) return problem(404, "REPORTING_FILTER_NOT_FOUND", "We couldn't find this saved filter.");
       mockReportFilters.splice(i, 1);
+      persistedMockStorage.set("report-centre.filters", mockReportFilters);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3718,8 +3725,7 @@ const reportCentreHandlers = [
 
 // ---- email notification settings (NTF-02). In memory per page load; owner only like the API.
 type MockEmailSetting = { enabled: boolean; senderName?: string; replyTo?: string; invoices: boolean; reports: boolean; alerts: boolean; version: number };
-const mockEmailSettings: Record<string, MockEmailSetting> = {};
-let mockEmailTestAt = 0;
+const mockEmailSettings = persistedMockStorage.get<Record<string, MockEmailSetting>>("email-settings", {});
 const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const emailView = (tenantId: string) => {
   const c = mockEmailSettings[tenantId];
@@ -3741,7 +3747,10 @@ const emailSettingHandlers = [
       const next = { enabled: Boolean(b.enabled), senderName: name || undefined, replyTo: reply || undefined, invoices: Boolean(b.invoices), reports: Boolean(b.reports), alerts: Boolean(b.alerts) };
       const now = emailView(user.tenantId);
       const same = next.enabled === now.enabled && next.senderName === now.senderName && next.replyTo === now.replyTo && next.invoices === now.invoices && next.reports === now.reports && next.alerts === now.alerts;
-      if (!same) mockEmailSettings[user.tenantId] = { ...next, version: (stored?.version ?? 0) + 1 };
+      if (!same) {
+        mockEmailSettings[user.tenantId] = { ...next, version: (stored?.version ?? 0) + 1 };
+        persistedMockStorage.set("email-settings", mockEmailSettings);
+      }
       const v = emailView(user.tenantId);
       return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
     }),
@@ -3752,8 +3761,9 @@ const emailSettingHandlers = [
       if (!permissionsOf(user).includes("notification.email.manage")) return denied();
       const to = String((await body(request)).to ?? "").trim().toLowerCase();
       if (!to || to.length > 254 || !EMAIL_RE.test(to)) return problem(400, "NOTIFICATION_EMAIL_ADDRESS_INVALID", "Enter a valid email address.");
-      if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
-      mockEmailTestAt = Date.now();
+      const lastTestAt = persistedMockStorage.get<number>("email-settings.last-test-at", 0);
+      if (Date.now() - lastTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
+      persistedMockStorage.set("email-settings.last-test-at", Date.now());
       return HttpResponse.json({ serverConfigured: false, sentTo: to });
     }),
   ),
