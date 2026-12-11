@@ -1,7 +1,12 @@
 "use client";
 
-import { isApiError, type WholesaleTile } from "@meno/api-client";
-import { Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatMoney } from "@meno/ui";
+import { isApiError } from "@meno/api-client";
+import { Callout, PageHeader, formatMoney } from "@meno/ui";
+import { DashboardError } from "@/features/dashboard/components/DashboardError";
+import { DashboardSkeleton } from "@/features/dashboard/components/DashboardSkeleton";
+import { KpiGrid } from "@/features/dashboard/components/KpiGrid";
+import { KpiTile } from "@/features/dashboard/components/KpiTile";
+import { TopList } from "@/features/dashboard/components/TopList";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useWholesaleDashboard } from "../queries";
 
@@ -41,9 +46,7 @@ export function WholesaleDashboardScreen() {
     return (
       <div className="flex flex-col gap-4">
         {header}
-        <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void dashboard.refetch()}>Try again</Button>}>
-          Couldn&rsquo;t load the wholesale dashboard.
-        </Callout>
+        <DashboardError message="Couldn’t load the wholesale dashboard." onRetry={() => void dashboard.refetch()} />
       </div>
     );
   }
@@ -51,11 +54,7 @@ export function WholesaleDashboardScreen() {
     return (
       <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
         {header}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
+        <DashboardSkeleton tiles={8} />
       </div>
     );
   }
@@ -65,51 +64,17 @@ export function WholesaleDashboardScreen() {
     <div className="flex flex-col gap-6" data-testid="wholesale-dashboard">
       {header}
       <Callout tone="info">Wholesale billing, orders and payments aren&rsquo;t built yet, so figures stay at zero or &ldquo;not available&rdquo; until they are.</Callout>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <KpiGrid>
         {(dashboard.data.tiles ?? []).map((tile) => (
-          <li key={tile.key} className="min-w-0">
-            <Tile tile={tile} />
-          </li>
+          <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? (MONEY.has(tile.key ?? "") ? formatMoney(tile.value) : tile.value) : null} reason={tile.reason} />
         ))}
-      </ul>
-      <section className="flex flex-col gap-3" aria-labelledby="top-customers-title">
-        <h2 id="top-customers-title" className="text-[14px] font-medium text-ink">
-          Top customers this month
-        </h2>
-        {customers.length === 0 ? (
-          <EmptyState title="No wholesale sales this month." />
-        ) : (
-          <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="top-customers">
-            {customers.map((c) => (
-              <li key={`${c.partyId ?? ""}-${c.name}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3">
-                <span className="min-w-0 flex-1 truncate text-ink">{c.name}</span>
-                <span className="text-[12.5px] text-ink-3">{c.invoices === 1 ? "1 bill" : `${c.invoices} bills`}</span>
-                <span className="font-mono tabular-nums text-ink">{formatMoney(c.total)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      </KpiGrid>
+      <TopList
+        id="top-customers"
+        title="Top customers this month"
+        emptyTitle="No wholesale sales this month."
+        rows={customers.map((c) => ({ key: `${c.partyId ?? ""}-${c.name}`, label: c.name ?? "", note: c.invoices === 1 ? "1 bill" : `${c.invoices} bills`, value: formatMoney(c.total) }))}
+      />
     </div>
-  );
-}
-
-function Tile({ tile }: { tile: WholesaleTile }) {
-  const key = tile.key ?? "";
-  const ready = tile.status === "READY" && tile.value != null;
-  return (
-    <Card className="flex h-full flex-col gap-2" data-testid={`tile-${key}`}>
-      <h2 className="text-[13px] font-medium text-ink-3">{TITLES[key] ?? key}</h2>
-      {ready ? (
-        <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
-          {MONEY.has(key) ? formatMoney(tile.value) : tile.value}
-        </p>
-      ) : (
-        <>
-          <p className="text-[15px] text-ink-3">Not available yet</p>
-          {tile.reason && <p className="text-[12.5px] text-ink-3">{tile.reason}</p>}
-        </>
-      )}
-    </Card>
   );
 }
