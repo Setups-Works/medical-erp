@@ -24,7 +24,7 @@ export function PrescriptionDetailScreen() {
   const [file, setFile] = useState<File | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const detail = usePrescription(id, purpose);
-  const upload = useUploadPrescriptionAttachment(id);
+  const upload = useUploadPrescriptionAttachment();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has(READ);
   const header = { eyebrow: "Compliance / Prescriptions", title: "Prescription details", description: "Restricted patient data. Choose and record a purpose before opening this record." };
   if (denied) return <ReportPage {...header}><Callout tone="warning">You don&rsquo;t have permission to read prescription details.</Callout></ReportPage>;
@@ -39,7 +39,7 @@ export function PrescriptionDetailScreen() {
   const uploadFile = async () => {
     if (!file) return;
     setActionError(null);
-    try { await upload.mutateAsync(file); setFile(null); const input = document.getElementById("rx-attachment") as HTMLInputElement | null; if (input) input.value = ""; }
+    try { await upload.mutateAsync({ id, file }); setFile(null); const input = document.getElementById("rx-attachment") as HTMLInputElement | null; if (input) input.value = ""; }
     catch (e) { setActionError(problemMessage(e, "Couldn't upload this attachment.")); }
   };
   const download = async (attachmentId: string) => {
