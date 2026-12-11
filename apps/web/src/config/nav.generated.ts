@@ -48,7 +48,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Masters","label":"Units & Taxes","route":"/masters/units","edition":"B","features":["CAT-17","CAT-02","GST-01"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
   {"group":"Masters","label":"Suppliers","route":"/masters/suppliers","edition":"B","features":["PTY-01"],"section":"Party masters","shortcut":"G V","permission":"party.supplier.view","live":true},
   {"group":"Masters","label":"Customers","route":"/masters/customers","edition":"B","features":["PTY-02","PTY-03"],"section":"Party masters","shortcut":"G C","permission":"party.customer.view","live":true},
-  {"group":"Masters","label":"Customer Groups","route":"/masters/customer-groups","edition":"B","features":["PTY-12"],"section":"Party masters","live":false},
+  {"group":"Masters","label":"Customer Groups","route":"/masters/customer-groups","edition":"B","features":["PTY-12"],"section":"Party masters","permission":"party.group.view","live":true},
   {"group":"Masters","label":"Doctors","route":"/masters/doctors","edition":"R","features":["PTY-05"],"section":"Party masters","shortcut":"G D","permission":"compliance.doctor.view","live":true},
   {"group":"Masters","label":"Salesmen","route":"/masters/salesmen","edition":"W","features":["DOC-04","WHS-09"],"section":"Party masters","permission":"sales.master.view","live":true},
   {"group":"Masters","label":"Ledger Groups","route":"/finance/account-groups","edition":"B","features":["ACX-14"],"section":"Accounts masters","shortcut":"G A","live":false},

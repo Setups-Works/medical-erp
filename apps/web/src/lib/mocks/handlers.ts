@@ -3863,6 +3863,64 @@ const wholesaleHandlers = [
     }),
   ),
 ];
+// ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
+const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number }> = {};
+const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
+const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
+const termsView = (tenantId: string, partyId: string) => {
+  const t = termsOf(tenantId, partyId);
+  return { partyId, ...t, groupName: (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId)?.name ?? null };
+};
+const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
+const partyTermHandlers = [
+  http.get(`${API}/customer-groups`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ groups: (mockCustomerGroups[tenant.id] ?? []).map((g) => groupView(tenant.id, g)) }) : denied()))),
+  http.post(
+    `${API}/customer-groups`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const rows = (mockCustomerGroups[tenant.id] ??= []);
+      if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      rows.push(row);
+      return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/customer-groups/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
+      if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
+      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      return HttpResponse.json(groupView(tenant.id, row));
+    }),
+  ),
+  http.get(`${API}/parties/:id/terms`, withAuth(({ tenant, params }) => HttpResponse.json(termsView(tenant.id, String(params.id))))),
+  http.put(
+    `${API}/parties/:id/opening-balance`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.opening.manage")) return denied();
+      const b = (await request.json()) as { amount?: string; side?: string };
+      const t = termsOf(tenant.id, String(params.id));
+      const amount = twoDp(b.amount);
+      Object.assign(t, { openingBalance: amount, openingSide: amount ? (b.side ?? null) : null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/group`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const t = termsOf(tenant.id, String(params.id));
+      Object.assign(t, { groupId: ((await request.json()) as { groupId?: string }).groupId ?? null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -8078,6 +8136,7 @@ export const builtHandlers = [
   ...bankHandlers,
   ...choiceHandlers,
   ...wholesaleHandlers,
+  ...partyTermHandlers,
   ...gstHandlers,
   ...validationHandlers,
   ...hsnSummaryHandlers,

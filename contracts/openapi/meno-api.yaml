@@ -109,6 +109,8 @@ tags:
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
     \ the ledger entry are not built. Quantities are decimal text with 4 decimals."
   name: Return inspection
+- description: Groups of customers with default discount and credit terms.
+  name: Customer groups
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -176,6 +178,8 @@ tags:
 - description: "Billing points of a branch, each with an optional default printer\
     \ profile."
   name: Counters
+- description: Opening balance and customer group of one supplier or customer.
+  name: Party terms
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
 - description: "Shared lists (PIN codes, IFSC). 404 when unknown or not loaded yet."
@@ -1142,6 +1146,7 @@ paths:
           - BULK_UPDATE_JOB
           - SUPPLIER
           - CUSTOMER
+          - CUSTOMER_GROUP
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
@@ -3416,6 +3421,87 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/customer-groups:
+    get:
+      operationId: listCustomerGroups
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroups"
+          description: "Active first, then by name"
+      summary: All customer groups
+      tags:
+      - Customer groups
+    post:
+      operationId: createCustomerGroup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerGroupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: Added; ETag = its version
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: PARTY_GROUP_NAME_TAKEN
+      summary: Add a customer group
+      tags:
+      - Customer groups
+  /api/v1/customer-groups/{id}:
+    put:
+      description: "If-Match: its version."
+      operationId: updateCustomerGroup
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerGroupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: Saved; ETag = the new version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: PARTY_GROUP_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerGroup"
+          description: "COMMON_VERSION_CONFLICT, PARTY_GROUP_NAME_TAKEN"
+      summary: Change a customer group
+      tags:
+      - Customer groups
   /api/v1/customers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -8400,6 +8486,109 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/parties/{id}/group:
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyGroup
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyGroupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: COMMON_VERSION_CONFLICT
+      summary: "Put a customer in a group, or take them out"
+      tags:
+      - Party terms
+  /api/v1/parties/{id}/opening-balance:
+    put:
+      description: "If-Match: the party's version."
+      operationId: setOpeningBalance
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningBalanceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: COMMON_VERSION_CONFLICT
+      summary: Set or clear the opening balance
+      tags:
+      - Party terms
+  /api/v1/parties/{id}/terms:
+    get:
+      description: ETag = the party's version.
+      operationId: getPartyTerms
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: The terms
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: Opening balance and group
+      tags:
+      - Party terms
   /api/v1/party-options:
     get:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
@@ -18801,6 +18990,59 @@ components:
         version:
           type: integer
           format: int64
+    CustomerGroup:
+      type: object
+      properties:
+        active:
+          type: boolean
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        customers:
+          type: integer
+          format: int64
+        discountPct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CustomerGroupRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+          maxLength: 20
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - active
+      - name
+    CustomerGroups:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerGroup"
     CustomerPage:
       type: object
       properties:
@@ -22963,6 +23205,17 @@ components:
       - nextValue
       - padding
       - prefix
+    OpeningBalanceRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+        side:
+          type: string
+          maxLength: 2
+          minLength: 0
     Option:
       type: object
       properties:
@@ -23355,6 +23608,12 @@ components:
         version:
           type: integer
           format: int64
+    PartyGroupRequest:
+      type: object
+      properties:
+        groupId:
+          type: string
+          format: uuid
     PartyIssue:
       type: object
       properties:
@@ -23480,6 +23739,23 @@ components:
           type: string
         registrationType:
           type: string
+    PartyTerms:
+      type: object
+      properties:
+        groupId:
+          type: string
+        groupName:
+          type: string
+        openingBalance:
+          type: string
+        openingSide:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
     PendingOrderLine:
       type: object
       properties:

@@ -25,7 +25,7 @@ public enum ActivityModule {
     CATALOGUE("Medicine catalogue", EnumSet.of(AuditEntity.ITEM, AuditEntity.MANUFACTURER,
             AuditEntity.ITEM_CATEGORY, AuditEntity.STORAGE_CONDITION, AuditEntity.SALT, AuditEntity.COMPOSITION,
             AuditEntity.BRAND, AuditEntity.SCHEDULE_RULE)),
-    PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER,
+    PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.CUSTOMER_GROUP,
             AuditEntity.SUPPLIER_PRICE)),
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE)),

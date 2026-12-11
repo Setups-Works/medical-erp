@@ -36,3 +36,4 @@ export * from "./ceilingPrice";
 export * from "./reportCentre";
 export * from "./emailNotifications";
 export * from "./bankAccounts";
+export * from "./partyTerms";
