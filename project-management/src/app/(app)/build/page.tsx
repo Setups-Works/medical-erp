@@ -9,7 +9,7 @@ import { Badge, Button, Progress, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { api, refresh, useMe, useTasks } from "@/lib/client";
 import { useLookups } from "@/lib/maps";
-import { type Drift, PHASES, buildPrompt, buildReport, currentPhase } from "@/lib/phase-gate";
+import { type Drift, PHASES, buildPrompt, buildPromptMulti, buildReport, currentPhase } from "@/lib/phase-gate";
 import { COLUMN_LABEL, type MapItem, useProductMap } from "@/lib/product";
 import type { TaskT } from "@/lib/types";
 
@@ -246,6 +246,9 @@ export default function BuildPlan() {
                     {i === 0 && <Badge tint="blue">Next</Badge>}
                     <Button onClick={() => copy(buildPrompt(p))}>
                       <Copy className="size-3.5" /> Copy build line
+                    </Button>
+                    <Button onClick={() => copy(buildPromptMulti(p))}>
+                      <Copy className="size-3.5" /> Copy multi-agent prompt
                     </Button>
                   </li>
                 ))}
