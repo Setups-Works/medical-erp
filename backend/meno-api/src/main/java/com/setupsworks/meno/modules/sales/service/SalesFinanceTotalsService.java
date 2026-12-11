@@ -1,0 +1,34 @@
+package com.setupsworks.meno.modules.sales.service;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.sales.api.SalesFinanceTotals;
+import com.setupsworks.meno.modules.sales.repository.SalesFinanceQueries;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** {@link SalesFinanceTotals} over {@code sales_invoice}. */
+@Service
+class SalesFinanceTotalsService implements SalesFinanceTotals {
+
+    private final SalesFinanceQueries queries;
+
+    SalesFinanceTotalsService(SalesFinanceQueries queries) {
+        this.queries = queries;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Totals totals(UUID tenantId, LocalDate from, LocalDate to) {
+        return queries.totals(tenantId, from, to);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ModeTotal> byPaymentMode(UUID tenantId, LocalDate from, LocalDate to) {
+        return queries.byPaymentMode(tenantId, from, to);
+    }
+}

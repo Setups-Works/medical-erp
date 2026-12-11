@@ -1,0 +1,46 @@
+package com.setupsworks.meno.modules.sales.repository;
+
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.sales.api.SalesFinanceTotals.ModeTotal;
+import com.setupsworks.meno.modules.sales.api.SalesFinanceTotals.Totals;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/** Sums of posted sales invoices, under the RLS tenant. */
+@Repository
+public class SalesFinanceQueries {
+
+    private static final String POSTED = " from sales_invoice where tenant_id = :tenantId and status = 'POSTED' "
+            + "and doc_date between :from and :to";
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    SalesFinanceQueries(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Totals totals(UUID tenantId, LocalDate from, LocalDate to) {
+        return jdbc.queryForObject("select coalesce(sum(grand_total), 0) as total, "
+                + "coalesce(sum(cgst_total + sgst_total + igst_total + cess_total), 0) as tax" + POSTED,
+                range(tenantId, from, to),
+                (rs, i) -> new Totals(rs.getBigDecimal("total"), rs.getBigDecimal("tax")));
+    }
+
+    public List<ModeTotal> byPaymentMode(UUID tenantId, LocalDate from, LocalDate to) {
+        return jdbc.query("select payment_mode_label, count(*) as n, sum(grand_total) as total" + POSTED
+                + " group by payment_mode_label order by sum(grand_total) desc, payment_mode_label",
+                range(tenantId, from, to), (rs, i) -> new ModeTotal(rs.getString("payment_mode_label"),
+                        rs.getLong("n"), rs.getBigDecimal("total")));
+    }
+
+    private static MapSqlParameterSource range(UUID tenantId, LocalDate from, LocalDate to) {
+        return new MapSqlParameterSource("tenantId", tenantId).addValue("from", Date.valueOf(from))
+                .addValue("to", Date.valueOf(to));
+    }
+}
