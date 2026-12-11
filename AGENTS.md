@@ -119,7 +119,7 @@ We deliver **one page at a time, end to end: one developer builds its SQL (if ne
 6. One PR into `develop` with the line `Hub tasks: #<BE#> #<FE#>`; then `npm run agent-task -- finish-page "<route>" "…PR link…"` (both cards → In review).
 7. Stop. **Nitheesh reviews and merges** (nobody merges their own PR). The merge runs `.github/workflows/hub-on-merge.yml`: BE / FE ready ticked, page Completed, its finished features and both cards → Done. QA ticks QA passed.
 
-A missing business / tax rule → comment on the task, mention `@prakalya`, stop.
+A missing business / tax / legal rule → do not stop and do not ask: research it on the web (official sources first), record it in `docs/compliance/RESEARCHED_ANSWERS.md` with source, date and confidence, build it as configuration, and comment on the task for `@prakalya` to sign off (§9).
 
 **What to build next (board-wise):** `npm run agent-task -- next` (from `project-management/`) lists the developer's open work, pages and other tasks in the current phase; `phase <Pn>` and `feature <ID>` show progress. A non-page task (a shared master, an adapter, a fix, a decision) follows `.claude/skills/build-task` / `.agent/workflows/build-task.md`; pick-and-start is `build-next`. Shared foundations several pages need are their own task, built first.
 
@@ -147,7 +147,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 - Never edit an applied migration, a posted-document rule, or `contracts/test-vectors` without the issue explicitly saying so.
 - Never disable a failing test, lower coverage gates, or add `@Disabled`/`.skip` to get green.
 - Never touch production data or Azure resources. Infra changes go through PRs to `infrastructure/`.
-- Never invent pharmacy or tax rules. If a rule isn't in `docs/` or the issue, stop and ask the BA (Prakalya) via the issue.
+- Never invent pharmacy or tax rules **without a source**. If a rule isn't in `docs/` or the issue, research it yourself: check `docs/compliance/RESEARCHED_ANSWERS.md`, then the web (official sources first: GST portal / CBIC, CDSCO and state drug control, gazette; generic queries only, never project or patient data). Record the answer there with source URL, date and confidence (A primary source read · B several consistent secondary sources · C single or conflicting), build it as **configuration** (never a constant in code; confidence C or conflicting sources ship OFF by default behind a tenant setting), keep the ⚠ on its source row, and comment on the task for `@prakalya` to sign off. The PR says "researched, awaiting sign-off".
 - Never put real customer, patient or prescription data in fixtures, tests, prompts or screenshots.
 
 ## 10. Map of the docs
