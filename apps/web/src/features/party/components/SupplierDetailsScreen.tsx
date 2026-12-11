@@ -8,12 +8,14 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
-import { creditDaysText, stateText, supplierPricesHref, supplierPurchasesHref } from "../utils";
+import { creditDaysText, stateText, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
+import { PartyProfileCards } from "./PartyProfileCards";
+import { PartyTermsCard } from "./PartyTermsCard";
 
 const LIST = "/masters/suppliers/";
 
 /** What the API can't hold yet; they arrive with the Add supplier page (PTY-01, PTY-15 to PTY-24). */
-const NOT_BUILT = ["Contacts and addresses", "Drug licences", "Bank accounts", "Tax details (PAN, TDS)", "Outstanding balance"];
+const NOT_BUILT = ["Bank accounts", "Tax details (PAN, TDS, MSME)", "Licence scans and expiry reminders", "Outstanding balance"];
 
 /**
  * Supplier details (/masters/suppliers/[id], PTY-01), served at /masters/suppliers/detail?id= because the static export
@@ -65,6 +67,11 @@ export function SupplierDetailsScreen() {
             {permissions.has("reporting.purchase.view") && (
               <Link href={supplierPurchasesHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-purchases-link">
                 Purchase history
+              </Link>
+            )}
+            {permissions.has("returns.purchase.view") && (
+              <Link href={supplierReturnsHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-returns-link">
+                Returns
               </Link>
             )}
           </span>
@@ -133,6 +140,8 @@ export function SupplierDetailsScreen() {
         <Profile supplier={data} />
         <Business supplier={data} />
       </div>
+      <PartyProfileCards profile={data.profile} />
+      <PartyTermsCard id={id} customer={false} />
       <NotBuilt />
     </div>
   );
@@ -186,7 +195,7 @@ function NotBuilt() {
           <li key={n}>{n}</li>
         ))}
       </ul>
-      <p className="text-[13px] text-ink-3">These arrive with the Add supplier page.</p>
+      <p className="text-[13px] text-ink-3">These come with later pages.</p>
     </Card>
   );
 }

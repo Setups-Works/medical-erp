@@ -1,11 +1,22 @@
 package com.setupsworks.meno.modules.catalog.web;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.catalog.domain.BarcodeRules;
 import com.setupsworks.meno.modules.catalog.domain.ItemFieldRules;
+import com.setupsworks.meno.modules.catalog.service.BarcodeService;
+import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodeView;
+import com.setupsworks.meno.modules.catalog.service.BarcodeService.ItemBarcodes;
+import com.setupsworks.meno.modules.catalog.service.ItemAddService;
+import com.setupsworks.meno.modules.catalog.service.ItemAddService.AddOptions;
+import com.setupsworks.meno.modules.catalog.service.ItemAddService.HsnTax;
+import com.setupsworks.meno.modules.catalog.service.ItemAddService.NewItem;
+import com.setupsworks.meno.modules.catalog.service.ItemProfileService;
+import com.setupsworks.meno.modules.catalog.service.ItemProfileService.ItemProfile;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService;
 import com.setupsworks.meno.modules.catalog.service.ItemExportService;
 import com.setupsworks.meno.modules.catalog.service.ItemExportService.Request;
@@ -14,6 +25,8 @@ import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemFormOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService;
 import com.setupsworks.meno.modules.catalog.service.ItemHistoryService.ItemHistoryEntry;
+import com.setupsworks.meno.modules.catalog.service.ItemSubstituteService;
+import com.setupsworks.meno.modules.catalog.service.ItemSubstituteService.ItemSubstitutes;
 import com.setupsworks.meno.modules.catalog.service.ItemMergeService;
 import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeCommand;
 import com.setupsworks.meno.modules.catalog.service.ItemMergeService.MergeResult;
@@ -39,8 +52,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,14 +83,177 @@ class ItemController {
     private final ItemHistoryService history;
     private final ItemMergeService merges;
     private final ItemExportService exports;
+    private final ItemSubstituteService substituteService;
+    private final ItemAddService adds;
+    private final ItemProfileService profiles;
+    private final BarcodeService barcodes;
 
     ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
-            ItemMergeService merges, ItemExportService exports) {
+            ItemMergeService merges, ItemExportService exports, ItemSubstituteService substituteService,
+            ItemAddService adds, ItemProfileService profiles, BarcodeService barcodes) {
         this.service = service;
         this.edits = edits;
         this.history = history;
         this.merges = merges;
         this.exports = exports;
+        this.substituteService = substituteService;
+        this.adds = adds;
+        this.profiles = profiles;
+        this.barcodes = barcodes;
+    }
+
+    @Operation(summary = "Lists for the Add medicine form: manufacturers, dosage forms, schedules, departments, natures, "
+            + "categories, therapeutic classes, storage conditions, units and the GST rates in force")
+    @ApiResponse(responseCode = "200", description = "The form lists")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/add-options")
+    AddOptions addOptions() {
+        return adds.options();
+    }
+
+    @Operation(summary = "The GST an HSN code carries today",
+            description = "From the business's HSN mapping (GST configuration). mapped = false when the HSN has no "
+                    + "mapping today: a non-pharma medicine may then carry its own rate.")
+    @ApiResponse(responseCode = "200", description = "The rate, or mapped = false")
+    @ApiResponse(responseCode = "400", description = "Field errors (the HSN has 4, 6 or 8 digits)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/hsn-tax")
+    HsnTax hsnTax(@RequestParam @Pattern(regexp = "[0-9]{4}([0-9]{2}){0,2}", message = ItemFieldRules.HSN_MESSAGE) String hsn) {
+        return adds.hsnTax(hsn);
+    }
+
+    @Operation(summary = "Add a medicine",
+            description = "One transaction: the medicine with its identity, control and tax fields, its barcodes (typed "
+                    + "or scanned codes, plus an own-label EAN-13 when generateBarcode is true) and the audit entry. "
+                    + "Only the name is required; schedule, Rx, HSN and GST can wait for the pharmacist. The HSN's GST "
+                    + "mapping wins; only a non-pharma medicine without one may carry its own taxRateId. "
+                    + "Needs catalog.item.manage.")
+    @ApiResponse(responseCode = "201", description = "Added; ETag = its version, Location = the medicine")
+    @ApiResponse(responseCode = "400", description = "Field errors, CATALOG_SCHEDULE_UNKNOWN, CATALOG_PACK_QUANTITY_INVALID, "
+            + "CATALOG_DEPARTMENT_UNKNOWN, CATALOG_NATURE_UNKNOWN, CATALOG_CATEGORY_NOT_FOUND, CATALOG_CLASS_NOT_FOUND, "
+            + "CATALOG_STORAGE_NOT_FOUND, CATALOG_UNIT_NOT_FOUND, TAX_RATE_NOT_FOUND, CATALOG_BARCODE_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE, "
+            + "CATALOG_DUPLICATE_BARCODE, CATALOG_BARCODE_GENERATE_FAILED")
+    @ApiResponse(responseCode = "422", description = "CATALOG_ITEM_BATCH_REQUIRED, CATALOG_ITEM_TAX_FROM_HSN, "
+            + "CATALOG_ITEM_OWN_GST_NOT_ALLOWED, CATALOG_ITEM_UNIT_PACK_REQUIRED, CATALOG_ITEM_UNIT_SAME, "
+            + "CATALOG_ITEM_UNIT_NO_CONVERSION, CATALOG_BARCODE_LIMIT")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ItemAddService.Created> createItem(@Valid @RequestBody ItemCreateRequest r) {
+        ItemAddService.Created created = adds.create(new NewItem(text(r.code()), text(r.name()), text(r.printName()),
+                text(r.brand()), text(r.genericName()), text(r.composition()), text(r.manufacturerName()),
+                text(r.dosageForm()), text(r.packType()),
+                text(r.packQuantity()) == null ? null : new BigDecimal(r.packQuantity().trim()), text(r.packLabel()),
+                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active() == null || r.active(),
+                text(r.department()), text(r.nature()), r.categoryId(), r.therapeuticClassId(), r.storageConditionId(),
+                r.packUnitId(), r.looseUnitId(), r.taxRateId(), Boolean.TRUE.equals(r.taxInclusive()),
+                r.shelfLifeMonths(), r.warrantyMonths(), r.barcodeEnabled() == null || r.barcodeEnabled(),
+                r.batchEnabled() == null || r.batchEnabled(), text(r.remarks()),
+                r.barcodes() == null ? List.of() : r.barcodes(), Boolean.TRUE.equals(r.generateBarcode()),
+                text(r.referenceId())));
+        return ResponseEntity.created(URI.create("/api/v1/items/" + created.item().id()))
+                .header(HttpHeaders.ETAG, Versions.etag(created.item().version())).body(created);
+    }
+
+    @Operation(summary = "A medicine's product profile: department, units, shelf life, the GST in force and its barcodes")
+    @ApiResponse(responseCode = "200", description = "The profile")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}/profile")
+    ItemProfile getItemProfile(@PathVariable UUID id) {
+        return profiles.get(id);
+    }
+
+    @Operation(summary = "A medicine's barcodes")
+    @ApiResponse(responseCode = "200", description = "The barcodes, oldest first, with the most one medicine may carry")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}/barcodes")
+    ItemBarcodes getItemBarcodes(@PathVariable UUID id) {
+        return barcodes.forItem(id);
+    }
+
+    @Operation(summary = "Add a barcode to a medicine",
+            description = "The kind is read from the code: 8, 12, 13 or 14 digits must have a right GS1 check digit "
+                    + "(EAN-8, UPC-A, EAN-13, GTIN-14); a 13-digit code starting with 2 is the pharmacy's own; any other "
+                    + "3 to 48 letters, digits or . _ / - is a supplier's own. Unique in the business ignoring case.")
+    @ApiResponse(responseCode = "201", description = "Added")
+    @ApiResponse(responseCode = "400", description = "Field errors, CATALOG_BARCODE_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @ApiResponse(responseCode = "409", description = "CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_MERGED")
+    @ApiResponse(responseCode = "422", description = "CATALOG_BARCODE_LIMIT")
+    @PostMapping(path = "/{id}/barcodes", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<BarcodeView> addItemBarcode(@PathVariable UUID id, @Valid @RequestBody BarcodeRequest r) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(barcodes.add(id, r.code()));
+    }
+
+    @Operation(summary = "Make an own-label barcode for a medicine",
+            description = "An EAN-13 starting with 2 (GS1's in-store range) from the business's own counter.")
+    @ApiResponse(responseCode = "201", description = "Made")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_MERGED, CATALOG_BARCODE_GENERATE_FAILED")
+    @ApiResponse(responseCode = "422", description = "CATALOG_BARCODE_LIMIT")
+    @PostMapping("/{id}/barcodes/generate")
+    ResponseEntity<BarcodeView> generateItemBarcode(@PathVariable UUID id) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(barcodes.generate(id));
+    }
+
+    @Operation(summary = "Remove a barcode from a medicine")
+    @ApiResponse(responseCode = "204", description = "Removed")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND, CATALOG_BARCODE_NOT_FOUND (also another tenant's)")
+    @DeleteMapping("/{id}/barcodes/{barcodeId}")
+    ResponseEntity<Void> removeItemBarcode(@PathVariable UUID id, @PathVariable UUID barcodeId) {
+        barcodes.remove(id, barcodeId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** One barcode as typed or scanned; shape rules match the Zod schema {@code barcodeForm}. */
+    record BarcodeRequest(@NotBlank(message = BarcodeRules.REQUIRED_MESSAGE) @Size(max = 60)
+            @Pattern(regexp = BarcodeRules.CODE, message = BarcodeRules.CODE_MESSAGE) String code) {
+    }
+
+    /**
+     * Every value of a new medicine. Text limits are the Edit medicine form's ({@link ItemFieldRules}); only the name is
+     * required. {@code active}, {@code barcodeEnabled} and {@code batchEnabled} default to true.
+     */
+    record ItemCreateRequest(
+            @Size(max = ItemFieldRules.CODE_MAX) @Pattern(regexp = ItemFieldRules.CODE,
+                    message = ItemFieldRules.CODE_MESSAGE) String code,
+            @NotBlank @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String name,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String printName,
+            @Size(max = ItemFieldRules.BRAND_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String brand,
+            @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
+            @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
+            @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
+            @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,
+            @Size(max = ItemFieldRules.PACK_LABEL_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packLabel,
+            @Size(max = ItemFieldRules.SCHEDULE_MAX) String schedule,
+            Boolean rxRequired,
+            @Pattern(regexp = ItemFieldRules.HSN, message = ItemFieldRules.HSN_MESSAGE) String hsnCode,
+            Boolean active,
+            @Size(max = 50) String department,
+            @Size(max = 50) String nature,
+            UUID categoryId,
+            UUID therapeuticClassId,
+            UUID storageConditionId,
+            UUID packUnitId,
+            UUID looseUnitId,
+            UUID taxRateId,
+            Boolean taxInclusive,
+            @Min(value = 1, message = ItemFieldRules.MONTHS_MESSAGE) @Max(value = ItemFieldRules.MONTHS_MAX, message = ItemFieldRules.MONTHS_MESSAGE) Integer shelfLifeMonths,
+            @Min(value = 1, message = ItemFieldRules.MONTHS_MESSAGE) @Max(value = ItemFieldRules.MONTHS_MAX, message = ItemFieldRules.MONTHS_MESSAGE) Integer warrantyMonths,
+            Boolean barcodeEnabled,
+            Boolean batchEnabled,
+            @Size(max = ItemFieldRules.REMARKS_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String remarks,
+            @Size(max = 20, message = "Add up to 20 barcodes.") List<@NotBlank(message = BarcodeRules.REQUIRED_MESSAGE) @Size(max = 60)
+                    @Pattern(regexp = BarcodeRules.CODE, message = BarcodeRules.CODE_MESSAGE) String> barcodes,
+            Boolean generateBarcode,
+            @Pattern(regexp = "^DDID[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId) {
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")
@@ -156,6 +334,18 @@ class ItemController {
     List<ItemHistoryEntry> getItemHistory(@PathVariable UUID id,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return history.history(id, size);
+    }
+
+    @Operation(summary = "Substitute medicines: the same salts and strengths in the same dosage form",
+            description = "Other active medicines of the business whose composition (salts and strengths, in any "
+                    + "order) and dosage form match. unavailableReason says why there is no lookup (NO_COMPOSITION, "
+                    + "NO_DOSAGE_FORM). At most 100, by name. Read only.")
+    @ApiResponse(responseCode = "200", description = "The substitutes (may be empty)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
+    @GetMapping("/{id}/substitutes")
+    ItemSubstitutes getItemSubstitutes(@PathVariable UUID id) {
+        return substituteService.substitutes(id);
     }
 
     @Operation(summary = "Change a medicine (whole set of details)",

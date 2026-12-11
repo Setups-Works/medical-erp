@@ -60,3 +60,75 @@ export function usePurchaseHistorySuppliers(filter: Pick<PurchaseHistoryFilter, 
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- item-wise sales (reporting, RPT-02)
+
+export const SALES_ITEMS_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type SalesItemsFilter = { q?: string; from?: string; to?: string };
+
+/** One page of what sold, medicine by medicine (posted invoices only). The previous page stays while the next loads. */
+export function useSalesItems(filter: SalesItemsFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports.salesItems(filter, page),
+    queryFn: () => api.get("/api/v1/reports/sales/items", { query: { ...filter, page, size: SALES_ITEMS_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- batch-wise sales and traceability (reporting, RPT-14)
+
+export const BATCH_SALES_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type BatchSalesFilter = { q?: string; from?: string; to?: string };
+
+/** One page of what sold, batch by batch (posted invoices only). The previous page stays while the next loads. */
+export function useBatchSales(filter: BatchSalesFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.reports.batchSales(filter, page),
+    queryFn: () => api.get("/api/v1/reports/sales/batches", { query: { ...filter, page, size: BATCH_SALES_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Who received one batch of one medicine (posted invoices only), newest invoice first. Only runs once a batch is picked. */
+export function useBatchRecipients(batch: { itemId: string; batchNo: string } | null, range: Pick<BatchSalesFilter, "from" | "to">, page: number) {
+  const filter = { itemId: batch?.itemId, batchNo: batch?.batchNo, ...range };
+  return useQuery({
+    queryKey: keys.reports.batchRecipients(filter, page),
+    queryFn: () => api.get("/api/v1/reports/sales/batches/recipients", { query: { itemId: batch?.itemId ?? "", batchNo: batch?.batchNo ?? "", ...range, page, size: BATCH_SALES_PAGE_SIZE } }),
+    enabled: batch !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- discount report (reporting, RPT-15)
+
+export const DISCOUNT_PAGE_SIZE = 25;
+
+/** Filters as the API takes them; undefined means "any". `q` needs 2+ letters (the screen only sends it then). */
+export type DiscountFilter = { q?: string; from?: string; to?: string };
+
+/** One page of discount given, medicine by medicine (posted invoices only). The previous page stays while the next loads. */
+export function useDiscountItems(filter: DiscountFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.discountItems(filter, page),
+    queryFn: () => api.get("/api/v1/reports/discounts/items", { query: { ...filter, page, size: DISCOUNT_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of discount given, user by user (the user who made the bill). */
+export function useDiscountUsers(filter: DiscountFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reports.discountUsers(filter, page),
+    queryFn: () => api.get("/api/v1/reports/discounts/users", { query: { ...filter, page, size: DISCOUNT_PAGE_SIZE } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}

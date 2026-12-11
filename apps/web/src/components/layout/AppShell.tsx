@@ -4,6 +4,8 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { NAV_ITEMS } from "@/config/nav.generated";
 import { buildMenu, locate, type NavGroup, type NavItemSpec } from "@/config/nav";
+import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
+import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Sidebar } from "./Sidebar";
@@ -29,12 +31,14 @@ export function ShellFrame({ menu, items, home, label, account, children }: { me
 /** Frame for every signed-in workspace page (apps/web AGENTS.md: `(app)/layout.tsx`). */
 export function AppShell({ children }: { children: React.ReactNode }) {
   useGoToShortcuts();
+  useGlobalShortcuts();
   const permissions = usePermissions();
   // Edition is unknown until company.edition ships (PLT-02): both editions show.
   const menu = useMemo(() => buildMenu(null, permissions.has), [permissions]);
   return (
     <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" account={<UserMenu />}>
       {children}
+      <ShortcutSheet />
     </ShellFrame>
   );
 }

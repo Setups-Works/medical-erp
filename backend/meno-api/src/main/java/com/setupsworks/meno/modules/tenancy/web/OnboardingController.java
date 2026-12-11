@@ -281,7 +281,7 @@ class OnboardingController {
     }
 
     record ConfigurationRequest(
-            @NotNull Map<@NotBlank @Size(max = 100) String, @NotNull @Size(max = 100) String> settings) {
+            @NotNull @Size(max = 100) Map<@NotBlank @Size(max = 100) String, @NotNull @Size(max = 1000) String> settings) {
     }
 
     // ---- go-live (AUT-13)

@@ -109,7 +109,9 @@ class GoodsReceiptController {
                     + "30 characters), expiryDate (after mfgDate when given), mrp (above 0), receivedQty (0 or "
                     + "more), freeQty / shortQty / excessQty / damagedQty (0 when left out). Something must have "
                     + "arrived (received + free + damaged above 0), damaged is at most received, and a line is "
-                    + "short or excess, not both. Nothing is added to stock. Send an Idempotency-Key (UUID): "
+                    + "short or excess, not both. Nothing is added to stock. purchaseOrderIds links "
+                    + "the note to the orders it fills: received less damaged counts against their pending lines, oldest "
+                    + "order first. Send an Idempotency-Key (UUID): "
                     + "repeating the request with the same key returns the same note (200) instead of a second one.")
     @ApiResponse(responseCode = "201", description = "Created; Location and ETag set")
     @ApiResponse(responseCode = "200", description = "Replay of an earlier create with the same Idempotency-Key")
@@ -117,15 +119,19 @@ class GoodsReceiptController {
             + "PURCHASE_GRN_TOO_MANY_LINES, PURCHASE_GRN_QTY_INVALID, PURCHASE_GRN_MRP_INVALID, "
             + "PURCHASE_GRN_BATCH_INVALID, PURCHASE_GRN_EXPIRY_REQUIRED, PURCHASE_GRN_EXPIRY_BEFORE_MFG, "
             + "PURCHASE_GRN_MFG_IN_FUTURE, PURCHASE_GRN_CHALLAN_DATE_INVALID, PURCHASE_GRN_CHALLAN_NO_INVALID, "
-            + "PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID")
+            + "PURCHASE_GRN_NOTES_INVALID, PURCHASE_GRN_BRANCH_REQUIRED, PURCHASE_GRN_BRANCH_INVALID, "
+            + "PURCHASE_GRN_TOO_MANY_ORDERS")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "404", description = "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND")
+    @ApiResponse(responseCode = "404", description = "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_GRN_ITEM_NOT_FOUND, "
+            + "PURCHASE_ORDER_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "TENANCY_NUMBER_SERIES_MISSING (no Goods received note series "
             + "for the branch and year), TENANCY_NUMBER_SERIES_INACTIVE, TENANCY_NUMBER_SERIES_EXHAUSTED")
     @ApiResponse(responseCode = "422", description = "PURCHASE_GRN_SUPPLIER_INACTIVE, PURCHASE_GRN_ITEM_INACTIVE, "
             + "CATALOG_ITEM_DISCONTINUED, PURCHASE_GRN_DUPLICATE_BATCH, PURCHASE_GRN_NOTHING_RECEIVED, "
             + "PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED, PURCHASE_GRN_SHORT_AND_EXCESS, PURCHASE_GRN_NO_BRANCH, "
-            + "PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH")
+            + "PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH, PURCHASE_GRN_ORDER_NOT_OPEN, "
+            + "PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH, PURCHASE_GRN_ORDER_BRANCH_MISMATCH, "
+            + "PURCHASE_GRN_ORDER_NOTHING_PENDING, PURCHASE_GRN_ORDER_NO_MATCH")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<GoodsReceiptDetail> create(@Valid @RequestBody GoodsReceiptCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
@@ -134,7 +140,7 @@ class GoodsReceiptController {
                 r.challanNo(), r.challanDate(), r.notes(),
                 r.lines().stream().map(l -> new GoodsReceiptService.NewLine(l.itemId(), l.batchNo(), l.mfgDate(),
                         l.expiryDate(), l.mrp(), l.receivedQty(), l.freeQty(), l.shortQty(), l.excessQty(),
-                        l.damagedQty(), l.notes())).toList()),
+                        l.damagedQty(), l.notes())).toList(), r.purchaseOrderIds()),
                 idempotencyKey);
         GoodsReceiptDetail receipt = created.receipt();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
@@ -169,7 +175,10 @@ class GoodsReceiptController {
             @Schema(description = "The supplier's delivery challan or bill number") String challanNo,
             @Schema(description = "Not after today") LocalDate challanDate,
             @Size(max = GoodsReceiptRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<GoodsReceiptLineRequest> lines) {
+            @NotEmpty @Valid List<GoodsReceiptLineRequest> lines,
+            @Size(max = 100, message = "Choose fewer purchase orders.")
+            @Schema(description = "Issued orders of this supplier and branch that these goods are for; leave out for "
+                    + "a note without an order. The limit is in the options (maxOrders).") List<UUID> purchaseOrderIds) {
     }
 
     @Schema(name = "GoodsReceiptLineRequest")

@@ -27,6 +27,7 @@ export function ImportCentreScreen() {
   const canManage = permissions.has("imports.job.manage");
   const types = useImportTypes(canView);
   const type = resolveType(types.data, requestedType);
+  const showAll = requestedType === "all";
 
   useEffect(() => {
     if (!jobId) return;
@@ -93,10 +94,10 @@ export function ImportCentreScreen() {
     <JobDetail
       key={jobId}
       id={jobId}
-      type={types.data.find((t) => t.type === type.type)}
+      types={types.data}
       canManage={canManage}
-      onBack={() => router.push(importHref(type.type))}
-      onOpenJob={(id) => router.push(importHref(type.type, id))}
+      onBack={() => router.push(importHref(showAll ? "all" : type.type))}
+      onOpenJob={(id) => router.push(importHref(showAll ? "all" : type.type, id))}
     />
   ) : null;
 
@@ -106,15 +107,16 @@ export function ImportCentreScreen() {
       {types.data.length > 1 && (
         <Segmented
           aria-label="What to import"
-          value={type.type}
+          value={showAll ? "all" : type.type}
           onValueChange={(v) => router.replace(importHref(v))}
-          options={types.data.map((t) => ({ value: t.type, label: t.label }))}
+          options={[{ value: "all", label: "All imports" }, ...types.data.map((t) => ({ value: t.type, label: t.label }))]}
         />
       )}
       {open ?? (
         <>
-          <UploadCard key={`upload-${type.type}`} type={type} canManage={canManage} onUploaded={(job) => router.push(importHref(type.type, job.id))} />
-          <JobsList key={`jobs-${type.type}`} type={type} onOpen={(job) => router.push(importHref(type.type, job.id))} />
+          {!showAll && <UploadCard key={`upload-${type.type}`} type={type} canManage={canManage} onUploaded={(job) => router.push(importHref(type.type, job.id))} />}
+          {showAll && <p className="text-[13px] text-ink-3">Choose an import type above to upload a file.</p>}
+          <JobsList key={`jobs-${showAll ? "all" : type.type}`} type={showAll ? undefined : type} onOpen={(job) => router.push(importHref(showAll ? "all" : type.type, job.id))} />
         </>
       )}
     </div>

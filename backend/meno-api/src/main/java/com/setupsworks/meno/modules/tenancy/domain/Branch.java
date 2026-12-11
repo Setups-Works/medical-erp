@@ -47,6 +47,10 @@ public class Branch extends TenantAudited {
     @Column(name = "state_code", nullable = false, columnDefinition = "bpchar(2)")
     private String stateCode;
 
+    private String phone;
+
+    private String email;
+
     protected Branch() {
     }
 
@@ -76,6 +80,23 @@ public class Branch extends TenantAudited {
 
     public Details details() {
         return new Details(name, code, addressLine1, addressLine2, pin, city, district, stateCode);
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setContact(String phone, String email) {
+        this.phone = phone;
+        this.email = email;
+    }
+
+    public UUID getCompanyId() {
+        return companyId;
     }
 
     public UUID getId() {

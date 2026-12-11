@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
-import type { GoodsReceiptOptions } from "@meno/api-client";
+import type { GoodsReceiptOptions, PendingOrderLine } from "@meno/api-client";
 import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Input, Select, Skeleton, Textarea } from "@meno/ui";
 import { goodsReceiptFormFor, GRN_DEFAULT_BATCH_NO_MAX, GRN_DEFAULT_CHALLAN_NO_MAX, GRN_DEFAULT_LINE_NOTES_MAX, GRN_DEFAULT_MAX_LINES, GRN_DEFAULT_NOTES_MAX, type GoodsReceiptForm, type GoodsReceiptValues } from "@meno/validation";
 import { useItemPick } from "@/features/catalog/queries";
@@ -19,6 +19,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateGoodsReceipt, useGrnOptions } from "../grnQueries";
 import { GRN_HREF, GRN_NOT_BUILT, GRN_NUMBER_SERIES_HREF, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
+import { PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
+import { MERGE_HREF, orderIdsFrom, pendingByMedicine } from "../mergeUtils";
 import { GrnLinesGrid } from "./GrnLinesGrid";
 import { GrnPicker } from "./GrnPicker";
 
@@ -49,12 +51,15 @@ const header = (
  * goods, add each medicine with its batch, dates, printed MRP and quantities (received, free, short, excess, damaged),
  * see the running totals, and save. It is a record only: no stock or batch is created (posting into stock is not built).
  * The number comes from the branch's Goods received note series. Needs purchase.grn.manage; the API checks everything
- * again. Ctrl+Enter saves, Esc leaves (asks first when something was entered).
+ * again. Ctrl+Enter saves, Esc leaves (asks first when something was entered). With `?orders=id,id` (from Merge purchase
+ * orders, PUR-19) the supplier, branch and medicines come from those orders and the note is linked to them.
  */
 export function NewGoodsReceiptScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has("purchase.grn.manage");
   const options = useGrnOptions(canManage);
+  const orderIds = orderIdsFrom(useSearchParams().get("orders"));
+  const pending = usePendingOrderLines({ orderId: orderIds }, 0, PENDING_SUPPLIER_SIZE, canManage && orderIds.length > 0);
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
   if (denied) {
@@ -79,10 +84,22 @@ export function NewGoodsReceiptScreen() {
     );
   }
   if (!options.data) return <Skeleton className="h-64" />;
-  return <NewGrnForm options={options.data} />;
+  if (orderIds.length === 0) return <NewGrnForm options={options.data} />;
+  if (pending.isError) return <Callout tone="critical">{problemMessage(pending.error, "Couldn't load the purchase orders.")}</Callout>;
+  // Not the cached or previous answer: the pending quantities must be current before they fill the form.
+  if (!pending.data || !pending.isFetchedAfterMount) return <Skeleton className="h-64" />;
+  const from = pending.data.items ?? [];
+  if (from.length === 0) {
+    return (
+      <Callout tone="warning" action={<Link href={MERGE_HREF} className="text-[13px] font-medium underline">Back to pending lines</Link>}>
+        Nothing is pending on these orders any more.
+      </Callout>
+    );
+  }
+  return <NewGrnForm options={options.data} from={from} />;
 }
 
-function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
+function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from?: PendingOrderLine[] }) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = options.branches ?? [];
@@ -95,7 +112,16 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
     () => goodsReceiptFormFor({ maxLines, notesMaxLength: notesMax, lineNotesMaxLength: lineNotesMax, challanNoMaxLength: challanMax, batchNoMaxLength: batchMax, branchRequired: branches.length > 1 }),
     [maxLines, notesMax, lineNotesMax, challanMax, batchMax, branches.length],
   );
-  const form = useForm<GoodsReceiptForm, unknown, GoodsReceiptValues>({ resolver: zodResolver(schema), defaultValues: { supplierId: "", branchId: "", challanNo: "", challanDate: "", notes: "", lines: [] } });
+  // What the chosen orders supply. Fixed when the form opens, so a later reload can't change what was typed.
+  const [orders] = useState(() => ({
+    ids: [...new Set(from.map((l) => l.orderId ?? ""))],
+    numbers: [...new Set(from.map((l) => l.orderNo ?? ""))],
+    supplier: from[0] ? { id: from[0].supplierId ?? "", name: from[0].supplierName ?? "", code: undefined as string | undefined } : null,
+    branchId: from[0]?.branchId ?? "",
+    lines: pendingByMedicine(from).map((m) => ({ itemId: m.itemId, itemName: m.itemName, batchNo: "", mfgDate: "", expiryDate: "", mrp: "", receivedQty: m.qty, freeQty: "", shortQty: "", excessQty: "", damagedQty: "", notes: "" })),
+  }));
+  const linked = orders.ids.length > 0;
+  const form = useForm<GoodsReceiptForm, unknown, GoodsReceiptValues>({ resolver: zodResolver(schema), defaultValues: { supplierId: orders.supplier?.id ?? "", branchId: orders.branchId, challanNo: "", challanDate: "", notes: "", lines: orders.lines } });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
@@ -108,7 +134,7 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
   const [leaving, setLeaving] = useState(false);
 
   // Supplier: search the active suppliers (the first page shows before anything is typed).
-  const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(null);
+  const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(orders.supplier);
   const [supplierText, setSupplierText] = useState("");
   const supplierQ = searchTerm(useDebouncedValue(supplierText));
   const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
@@ -140,7 +166,8 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
       const note = await create.mutateAsync({
         body: {
           supplierId: v.supplierId,
-          branchId: v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
+          branchId: linked ? orders.branchId : v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
+          purchaseOrderIds: linked ? orders.ids : undefined,
           challanNo: v.challanNo.trim() || undefined,
           challanDate: v.challanDate || undefined,
           notes: v.notes.trim() || undefined,
@@ -169,12 +196,14 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
       if (isGrnNumberSeriesMissing(e)) return setSeriesError(grnErrorMessage(e, "Numbering for goods received notes isn't set up."));
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<GoodsReceiptForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
+      // The orders are not a field on this form: say it at the top.
+      if (field === "purchaseOrderIds" || e.code === "PURCHASE_ORDER_NOT_FOUND") return setFormError(grnErrorMessage(e, "Check the purchase orders."));
       if (field) return form.setError(field as Path<GoodsReceiptForm>, { type: "server", message: grnErrorMessage(e, "Check this field.") });
       setFormError(e.fieldErrors.length > 0 ? "Some details need a fix. Check the highlighted fields." : grnErrorMessage(e, "Couldn't save the goods received note. Try again."));
     }
   });
 
-  const dirty = Boolean(supplier) || fields.length > 0 || Boolean(notes);
+  const dirty = linked || Boolean(supplier) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(GRN_HREF));
   const today = todayIso();
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
@@ -210,6 +239,14 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
           </Callout>
         )}
 
+        {linked && (
+          <Callout tone="info">
+            <span data-testid="grn-linked-orders">
+              Receiving against {orders.numbers.join(", ")}. Quantities start at what is pending: change them to what arrived, add a line for each extra batch, and remove what didn&rsquo;t come.
+            </span>
+          </Callout>
+        )}
+
         <Card className="flex flex-col gap-4" data-testid="grn-details">
           <h2 className="text-[13.5px] font-medium text-ink">Delivery details</h2>
           {supplier ? (
@@ -222,9 +259,11 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
                   </p>
                   {supplier.code && <p className="mt-0.5 font-mono text-[12px] text-ink-3">{supplier.code}</p>}
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => { setSupplier(null); form.setValue("supplierId", ""); setSupplierText(""); }} data-testid="grn-supplier-change">
-                  Change
-                </Button>
+                {!linked && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => { setSupplier(null); form.setValue("supplierId", ""); setSupplierText(""); }} data-testid="grn-supplier-change">
+                    Change
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -252,7 +291,7 @@ function NewGrnForm({ options }: { options: GoodsReceiptOptions }) {
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {branches.length > 1 && (
+            {branches.length > 1 && !linked && (
               <Field label="Branch" error={errors.branchId?.message} required>
                 <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
               </Field>

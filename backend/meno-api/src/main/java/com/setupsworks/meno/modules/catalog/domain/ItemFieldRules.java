@@ -29,6 +29,11 @@ public final class ItemFieldRules {
     public static final int PACK_LABEL_MAX = 120;
     public static final int SCHEDULE_MAX = 10;
 
+    public static final int REMARKS_MAX = 500;
+    /** Shelf life and warranty, in whole months: sanity bounds (V202612071530), not business limits. */
+    public static final int MONTHS_MAX = 600;
+    public static final String MONTHS_MESSAGE = "Enter whole months from 1 to 600.";
+
     public static final String SCHEDULE_UNKNOWN_MESSAGE = "Choose a schedule from the list.";
     public static final String PACK_QUANTITY_INVALID_MESSAGE = "Pack quantity must be more than zero.";
     public static final String CODE_TAKEN_MESSAGE = "Another medicine already has this code.";

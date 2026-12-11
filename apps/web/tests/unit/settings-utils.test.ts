@@ -27,7 +27,7 @@ describe("admin tiles", () => {
   });
 
   it("links only to pages that exist, each with a trailing slash", () => {
-    expect(ADMIN_TILES.map((t) => t.href)).toEqual(["/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/gst/settings/", "/admin/imports/", "/reports/audit/"]);
+    expect(ADMIN_TILES.map((t) => t.href)).toEqual(["/admin/users/", "/admin/roles/", "/admin/permissions/", "/admin/number-series/", "/admin/payment-modes/", "/admin/printing/", "/admin/notifications/", "/gst/settings/", "/admin/imports/", "/reports/audit/"]);
   });
 });
 

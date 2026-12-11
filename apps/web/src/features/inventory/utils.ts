@@ -535,3 +535,51 @@ export function movementSourceText(m: { sourceType?: string; sourceNo?: string }
   const label = sourceLabel(m.sourceType);
   return [label, m.sourceNo?.trim()].filter(Boolean).join(" ");
 }
+
+// ---------------------------------------------------------------- one batch (INV-20)
+
+export const BATCH_BLOCK_PERMISSION = "inventory.batch.block";
+export const BATCH_LIST_HREF = "/inventory/batches/";
+export const batchHref = (id: string) => `/inventory/batches/detail/?id=${encodeURIComponent(id)}`;
+
+export type BatchMove = { status: "ACTIVE" | "BLOCKED" | "RECALLED"; label: string; done: string };
+const RELEASE: BatchMove = { status: "ACTIVE", label: "Release", done: "released" };
+const BLOCK: BatchMove = { status: "BLOCKED", label: "Block", done: "blocked" };
+const RECALL: BatchMove = { status: "RECALLED", label: "Mark recalled", done: "marked recalled" };
+
+/** The moves the API allows from a status (BatchStatusRules). A recalled batch can only be released. */
+export function batchMoves(status: string | null | undefined): BatchMove[] {
+  if (status === "BLOCKED") return [RECALL, RELEASE];
+  if (status === "RECALLED") return [RELEASE];
+  return [BLOCK, RECALL];
+}
+
+// ---------------------------------------------------------------- damage management (MKT-04)
+
+export const DAMAGED_HREF = "/inventory/damaged/";
+export const DAMAGED_PERMISSION = "inventory.adjustment.view";
+
+export const DAMAGED_VIEW_OPTIONS = [
+  { value: "ALL", label: "All" },
+  { value: "UNCLAIMED", label: "Not yet claimed" },
+] as const;
+
+/** How much of a batch's damaged stock a breakage claim already covers, in words (the colour is never the only signal). */
+export function claimCoverage(line: { damagedQty?: string | null; claimedQty?: string | null; unclaimedQty?: string | null }): { label: string; tint: Tint } {
+  const left = (line.unclaimedQty ?? "").trim();
+  const claimed = (line.claimedQty ?? "").trim();
+  if (left && !/[1-9]/.test(left)) return { label: "Fully claimed", tint: "green" };
+  if (claimed && /[1-9]/.test(claimed)) return { label: `${formatQty(line.unclaimedQty)} left to claim`, tint: "amber" };
+  return { label: "Not claimed", tint: "red" };
+}
+
+// ---------------------------------------------------------------- expired stock (/inventory/expired; RPT-05)
+
+export const EXPIRED_HREF = "/inventory/expired/";
+
+/** How long ago a batch expired, from the API's days left (negative once expired): "10 days past expiry". */
+export function daysPastExpiryText(days: number | null | undefined): string {
+  if (days === null || days === undefined || days >= 0) return "";
+  const n = Math.abs(days);
+  return `${formatCount(n)} ${n === 1 ? "day" : "days"} past expiry`;
+}

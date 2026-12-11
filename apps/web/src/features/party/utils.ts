@@ -34,6 +34,18 @@ export function partyTypeLabel(type: string): string {
 
 /** Where to open a supplier's purchase history (same static-export reason as the details page). */
 export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchases/?id=${encodeURIComponent(id)}`;
+/** The supplier's returns: Supplier returns (RET-03) filtered to this supplier. */
+export const supplierReturnsHref = (id: string) => `/purchase/returns/?supplier=${encodeURIComponent(id)}`;
 
 /** Where to open a supplier's price list (same static-export reason as the details page). */
 export const supplierPricesHref = (id: string) => `/masters/suppliers/prices/?id=${encodeURIComponent(id)}`;
+
+/** Structural option codes the API uses for the one primary contact, the one billing address and the licence kinds that need a form / 14 digits. */
+export const PARTY_CODES = { primary: "PRIMARY", billing: "BILLING", drug: "DRUG", fssai: "FSSAI" } as const;
+
+/** Where the Add pages live (PAGES.md). */
+export const ADD_SUPPLIER_HREF = "/masters/suppliers/new/";
+export const ADD_CUSTOMER_HREF = "/masters/customers/new/";
+
+/** The "rules are the builder's" note shown on the form for what is not confirmed (RULES_TO_CONFIRM.md). */
+export const PARTY_RULES_NOTE = "Licence, GSTIN and duplicate-name rules on this page are the builder's choices; Prakalya will confirm them.";

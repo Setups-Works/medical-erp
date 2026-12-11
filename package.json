@@ -10,9 +10,12 @@
     "check:api": "node scripts/gen-api.mjs --check --skip-export",
     "check:design": "node scripts/design/check-design.mjs",
     "check:hardcode": "node scripts/guards/check-hardcode.mjs",
+    "check:hygiene": "node scripts/guards/check-repo-hygiene.mjs",
+    "sync:develop": "node scripts/dev/sync-develop.mjs",
     "dev:web": "pnpm --filter web dev",
     "gen:nav": "node scripts/nav/build-nav.mjs",
-    "check:nav": "node scripts/nav/build-nav.mjs --check",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "check:nav": "node scripts/nav/build-nav.mjs --check && node scripts/shortcuts/build-shortcuts.mjs --check",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "gen:shortcuts": "node scripts/shortcuts/build-shortcuts.mjs"
   }
 }

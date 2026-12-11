@@ -18,6 +18,8 @@ import { OrderDrawer } from "./OrderDrawer";
 import { OrdersList } from "./OrdersList";
 
 const ALL = "ALL";
+import { MERGE_HREF } from "../mergeUtils";
+
 /** The statuses the API sends (GET /purchase-orders/options lists them for managers); a person who can only view uses the same three. */
 const FALLBACK_STATUSES = ["DRAFT", "ISSUED", "CANCELLED"];
 
@@ -63,11 +65,18 @@ export function PurchaseOrdersScreen() {
     eyebrow: "Purchase",
     title: "Purchase orders",
     description: "What you have ordered from your suppliers, and where each order stands.",
-    actions: canManage ? (
-      <Button onClick={() => router.push(NEW_ORDER_HREF)} data-testid="po-new">
-        New purchase order
-      </Button>
-    ) : undefined,
+    actions: (
+      <>
+        <Button variant="outline" onClick={() => router.push(MERGE_HREF)} data-testid="po-merge">
+          Pending lines and merge
+        </Button>
+        {canManage && (
+          <Button onClick={() => router.push(NEW_ORDER_HREF)} data-testid="po-new">
+            New purchase order
+          </Button>
+        )}
+      </>
+    ),
   };
 
   if (denied) {

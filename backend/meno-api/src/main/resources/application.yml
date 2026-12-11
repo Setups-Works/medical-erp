@@ -70,6 +70,32 @@ meno:
       enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
+  sales:
+    # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
+    invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+  payment:
+    vault:
+      # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault
+      # (key-id:base64(32-byte AES key), separated by ';') but separate keys. Empty = bank accounts cannot be saved.
+      wrapping-keyring: ${MENO_PAYMENT_VAULT_KEYRING:}
+      key-id: ${MENO_PAYMENT_VAULT_KEY_ID:}
+  compliance:
+    vault:
+      # Key-id and KEK ring from Key Vault / app settings; entries are key-id:base64(32-byte AES key), separated by ';'.
+      # Retain older key ids during rotation until all wrapped tenant keys have been rewrapped.
+      wrapping-keyring: ${MENO_COMPLIANCE_VAULT_KEYRING:}
+      key-id: ${MENO_COMPLIANCE_VAULT_KEY_ID:}
+      max-file-bytes: ${MENO_COMPLIANCE_VAULT_MAX_FILE_BYTES:5242880}
+    # Banned / recalled drug list (CAT-12): letters before a search runs and the list page sizes. Builder's choices,
+    # Prakalya to confirm (modules/compliance/AGENTS.md).
+    banned:
+      min-search-length: ${MENO_COMPLIANCE_BANNED_MIN_SEARCH_LENGTH:2}
+      default-page-size: ${MENO_COMPLIANCE_BANNED_DEFAULT_PAGE_SIZE:25}
+      max-page-size: ${MENO_COMPLIANCE_BANNED_MAX_PAGE_SIZE:100}
+  sync:
+    # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
+    # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.
+    printer-max-copies: ${MENO_SYNC_PRINTER_MAX_COPIES:5}
   security:
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}
@@ -130,19 +156,18 @@ meno:
     max-inline-bytes: ${MENO_FILES_MAX_INLINE_BYTES:5242880}
     # What an uploaded xlsx may inflate to when it is checked (stops zip bombs).
     max-inflated-bytes: ${MENO_FILES_MAX_INFLATED_BYTES:52428800}
-  compliance:
-    vault:
-      # Key-id and KEK ring from Key Vault / app settings; entries are key-id:base64(32-byte AES key), separated by ';'.
-      # Retain older key ids during rotation until all wrapped tenant keys have been rewrapped.
-      wrapping-keyring: ${MENO_COMPLIANCE_VAULT_KEYRING:}
-      key-id: ${MENO_COMPLIANCE_VAULT_KEY_ID:}
-      max-file-bytes: ${MENO_COMPLIANCE_VAULT_MAX_FILE_BYTES:5242880}
   catalog:
     # Medicine export (CAT-18). ⚠ Starting values, Prakalya to confirm. More rows than max-rows is refused (422
     # CATALOG_EXPORT_TOO_LARGE: narrow the filters); the file is read from the database batch-size rows at a time.
     export:
       max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
       batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+    # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
+    barcode:
+      max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
+    # Medicine reference lookups (CAT-24): searches one tenant may make per minute. ⚠ Starting value, Prakalya to confirm.
+    medicine-reference:
+      lookups-per-minute-per-tenant: ${MENO_MEDICINE_LOOKUPS_PER_MINUTE:60}
   imports:
     # Import centre (PLT-16 / ADM-06). ⚠ Starting values, Prakalya to confirm. Keep max-file-bytes <= files.max-inline-bytes.
     max-file-bytes: ${MENO_IMPORT_MAX_FILE_BYTES:5242880}
@@ -179,6 +204,14 @@ meno:
       base-url: ${MENO_GSTIN_BASE_URL:https://api.gstverify.dubey.app}
       api-key: ${MENO_GSTIN_API_KEY:}
       timeout: ${MENO_GSTIN_TIMEOUT:PT8S}
+    medicine:
+      # Indian medicine data (INT-11 / INT-12): none (default; fill by hand) | drugdb. The key is for the paid plan;
+      # keyless access is for evaluation only, and the provider decision is still open (Hub #758) ⚠.
+      provider: ${MENO_MEDICINE_PROVIDER:none}
+      base-url: ${MENO_MEDICINE_BASE_URL:https://drugdb.in}
+      api-key: ${MENO_MEDICINE_API_KEY:}
+      timeout: ${MENO_MEDICINE_TIMEOUT:PT5S}
+      product-cache-ttl: ${MENO_MEDICINE_PRODUCT_CACHE_TTL:PT1H}
     pincode:
       # Online PIN directory for PINs missing from MENO's own list (ADR-0021): postalpincode (default) | none.
       provider: ${MENO_PINCODE_PROVIDER:postalpincode}

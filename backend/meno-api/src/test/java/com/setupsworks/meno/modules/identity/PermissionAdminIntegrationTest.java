@@ -83,10 +83,9 @@ class PermissionAdminIntegrationTest {
         call(get("/api/v1/admin/users"), ph, null).andExpect(status().isOk());
         call(get("/api/v1/admin/roles/PHARMACIST"), bearer, null)
                 .andExpect(jsonPath("$.customised").value(true))
-                .andExpect(jsonPath("$.permissionCodes[*]").value(containsInAnyOrder("catalog.item.discontinue", "catalog.item.view", "catalog.rack.view",
-                        "catalog.schedule.manage", "compliance.prescription.attach", "compliance.prescription.manage",
-                        "compliance.prescription.read", "compliance.prescription.view", "identity.user.view", "inventory.adjustment.create",
-                        "inventory.adjustment.view", "inventory.lowstock.view", "inventory.stock.view", "party.customer.view")));
+                .andExpect(jsonPath("$.permissionCodes[*]").value(contains("catalog.item.discontinue", "catalog.item.view", "catalog.rack.view",
+                        "catalog.schedule.manage", "compliance.banned.manage", "compliance.banned.view", "compliance.ceiling.manage", "compliance.ceiling.view", "compliance.doctor.manage", "compliance.doctor.view", "compliance.prescription.attach", "compliance.prescription.manage", "compliance.prescription.read", "compliance.prescription.view", "identity.user.view", "inventory.adjustment.create",
+                        "inventory.adjustment.view", "inventory.lowstock.view", "inventory.stock.view", "party.customer.view", "returns.inspection.manage", "returns.inspection.view", "returns.sales.manage", "returns.sales.view", "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "tenancy.practice.view")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)
                 .andExpect(status().isOk())
@@ -148,13 +147,13 @@ class PermissionAdminIntegrationTest {
         call(delete(CELL.formatted("party.customer.create", code)), b.bearer()).andExpect(status().isNotFound());
         // B's grant answer and catalogue never mention A's role or A's change.
         call(put(CELL.formatted("party.supplier.create", "PHARMACIST")), b.bearer())
-                .andExpect(jsonPath("$.roleCodes[*]").value(containsInAnyOrder("OWNER", "PHARMACIST")));
+                .andExpect(jsonPath("$.roleCodes[*]").value(containsInAnyOrder("OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER", "PHARMACIST")));
         call(get("/api/v1/admin/permissions"), b.bearer(), null)
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.customer.create')]"
-                        + ".roleCodes[*]").value(contains("OWNER")));
+                        + ".roleCodes[*]").value(containsInAnyOrder("OWNER", "BRANCH_MANAGER", "BILLING_OPERATOR")));
         call(get("/api/v1/admin/permissions"), a.bearer(), null)
                 .andExpect(jsonPath("$.modules[?(@.code == 'party')].permissions[?(@.code == 'party.supplier.create')]"
-                        + ".roleCodes[*]").value(contains("OWNER")));
+                        + ".roleCodes[*]").value(containsInAnyOrder("OWNER", "BRANCH_MANAGER", "INVENTORY_MANAGER")));
         mvc.perform(put(CELL.formatted("party.customer.create", "PHARMACIST"))).andExpect(status().isUnauthorized());
     }
 

@@ -1,0 +1,61 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SalesReturnCreateRequest } from "@meno/api-client";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+// ---------------------------------------------------------------- sales returns, the history (returns /api/v1/sales-returns, RET-01, read only)
+
+export const SALES_RETURN_PAGE_SIZE = 25;
+
+/** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
+export type SalesReturnFilter = { q?: string; status?: string; reason?: string; from?: string; to?: string };
+
+/** One page of sales returns, newest first, with the figures of the whole filtered set. The previous page stays on screen while the next loads. */
+export function useSalesReturns(filter: SalesReturnFilter, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.sales.returns(filter, page),
+    queryFn: () => api.get("/api/v1/sales-returns", { query: { ...filter, page, size: SALES_RETURN_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+    retry: false,
+  });
+}
+
+/** One return with its lines (the side drawer). Fetched only while a row is open. */
+export const useSalesReturn = (id: string | null) =>
+  useQuery({ queryKey: keys.sales.returnDetail(id ?? ""), queryFn: () => api.get("/api/v1/sales-returns/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id), retry: false });
+
+/** The reasons and statuses for the filters: never hard-coded in the screen. */
+export const useSalesReturnOptions = (enabled = true) =>
+  useQuery({ queryKey: keys.sales.returnOptions, queryFn: () => api.get("/api/v1/sales-returns/options"), staleTime: 5 * 60_000, enabled });
+
+// ---------------------------------------------------------------- new sales return (RET-01, needs returns.sales.manage)
+
+/** Posted invoices a return can be made against, newest first. No previous-page placeholder: Enter in the search box picks the first hit, so stale hits must not stay on screen. `q` is invoice number or customer (2+ letters), blank lists the latest. */
+export const useReturnableInvoices = (q: string | undefined, branchId: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: keys.sales.returnableInvoices(q ?? "", branchId ?? ""),
+    queryFn: () => api.get("/api/v1/sales-returns/returnable-invoices", { query: { q, branchId } }),
+    enabled,
+    retry: false,
+  });
+
+/** One posted invoice with, for each line, how much was sold, already returned and can still go back. */
+export const useReturnableInvoice = (invoiceId: string | null) =>
+  useQuery({
+    queryKey: keys.sales.returnableInvoice(invoiceId ?? ""),
+    queryFn: () => api.get("/api/v1/sales-returns/returnable-invoices/{invoiceId}", { params: { invoiceId: invoiceId ?? "" } }),
+    enabled: Boolean(invoiceId),
+    retry: false,
+  });
+
+/** Saves a draft. `idempotencyKey` is made once per form attempt, so a retry returns the same return, not a second one. */
+export function useCreateSalesReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: SalesReturnCreateRequest; idempotencyKey: string }) => api.post("/api/v1/sales-returns", { body, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sales", "returns"] }),
+  });
+}

@@ -123,6 +123,24 @@ class AuditReportIntegrationTest {
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].summary").value("Created role Night shift"));
 
+        // Areas of the product (PLT-12 "filter by module"): the options list them; an entry says which area it is in.
+        call(get(URL + "/options"), owner.bearer(), null)
+                .andExpect(jsonPath("$.modules[?(@.code == 'SETUP')].label").value("Business set-up"))
+                .andExpect(jsonPath("$.modules[-1:].code").value("OTHER"));
+        call(get(URL + "?module=SETUP"), owner.bearer(), null)
+                .andExpect(jsonPath("$.items[?(@.entityType == 'COMPANY')].module").value("SETUP"))
+                .andExpect(jsonPath("$.items[?(@.entityType == 'COMPANY')].moduleLabel").value("Business set-up"))
+                .andExpect(jsonPath("$.items[?(@.module != 'SETUP')]").isEmpty());
+        call(get(URL + "?module=PEOPLE"), owner.bearer(), null)
+                .andExpect(jsonPath("$.items[?(@.entityType == 'COMPANY')]").isEmpty())
+                .andExpect(jsonPath("$.items[?(@.entityType == 'ROLE')].module").value("PEOPLE"));
+        call(get(URL + "?module=PEOPLE&entityType=COMPANY"), owner.bearer(), null)
+                .andExpect(jsonPath("$.totalItems").value(0));
+        call(get(URL + "?module=OTHER"), owner.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.module != 'OTHER')]").isEmpty())
+                .andExpect(jsonPath("$.items[?(@.action == 'SIGN_IN')]").isEmpty()); // sign-ins are "People and access"
+        call(get(URL + "?module=NOPE"), owner.bearer(), null).andExpect(status().isBadRequest());
+
         // By person and action: Priya signed in once.
         call(get(URL + "?userId=" + priya.getId() + "&action=SIGN_IN"), owner.bearer(), null)
                 .andExpect(jsonPath("$.totalItems").value(1))

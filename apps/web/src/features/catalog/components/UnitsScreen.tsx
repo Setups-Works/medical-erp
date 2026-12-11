@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Unit } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Skeleton } from "@meno/ui";
@@ -25,6 +26,7 @@ const STATUS_OPTIONS = [
  */
 export function UnitsScreen() {
   const permissions = usePermissions();
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
   const [status, setStatus] = useState<Status>("ACTIVE");
@@ -49,7 +51,7 @@ export function UnitsScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const header = <PageHeader eyebrow="Masters" title="Units" description="Tablet, strip, box and bottle: the units medicines are bought, stored and sold in." className="mb-0" actions={!denied && <Button onClick={() => setAdding(true)} data-testid="add-unit">Add unit</Button>} />;
+  const header = <PageHeader eyebrow="Masters" title="Units" description="Tablet, strip, box and bottle: the units medicines are bought, stored and sold in." className="mb-0" actions={!denied && (<><Button variant="outline" onClick={() => router.push("/masters/units/conversions/")} data-testid="open-conversions">Conversions</Button><Button onClick={() => setAdding(true)} data-testid="add-unit">Add unit</Button></>)} />;
 
   if (denied) {
     return (

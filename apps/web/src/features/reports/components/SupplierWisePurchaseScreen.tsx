@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { startingFilter } from "@/features/reportsCentre/utils";
 import Link from "next/link";
 import { isApiError, type PurchaseReportSupplierRow } from "@meno/api-client";
 import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, formatDate, formatMoney, type TableColumn } from "@meno/ui";
@@ -39,8 +41,10 @@ const COLUMNS: TableColumn<PurchaseReportSupplierRow>[] = [
  */
 export function SupplierWisePurchaseScreen() {
   const permissions = usePermissions();
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // A saved filter from the Reports centre opens this report with ?from=&to=.
+  const start = startingFilter(useSearchParams());
+  const [from, setFrom] = useState(start.from);
+  const [to, setTo] = useState(start.to);
   const [page, setPage] = useState(0);
   const rangeBad = Boolean(from && to && from > to);
   const query = usePurchaseHistorySuppliers(rangeBad ? {} : { from: from || undefined, to: to || undefined }, page, !rangeBad);

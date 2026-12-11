@@ -12,7 +12,7 @@ Playbook: `docs/team/AGENT_TASK_WORKFLOW.md` (commands) and `docs/team/BUILD_A_P
    - *decision / research* (ADR, provider choice, "Confirm compliance rule") → produce the doc (ADR in `docs/decisions/`, an entry in `docs/compliance/`); no code unless the task says so.
    - *foundation* (a master, a shared table, an adapter several pages use) → schema + `api` facade + tests; no screen unless the task says so.
    - *fix / chore* → the smallest change that fixes it, with a test that failed before.
-3. **Start it.** `npm run agent-task -- start <n>`. Branch from `develop`: `feature/<n>-short-name` (or `bugfix/…`, `chore/…`). Read the root `AGENTS.md` and the `AGENTS.md` of every folder you will touch.
+3. **Start it.** `npm run agent-task -- start <n>`. Branch from the LATEST develop (`git fetch origin && git switch -c feature/<n>-short-name origin/develop`, or `bugfix/…`/`chore/…`); run `pnpm sync:develop` before the PR and whenever another PR merges. Name: `feature/<n>-short-name` (or `bugfix/…`, `chore/…`). Read the root `AGENTS.md` and the `AGENTS.md` of every folder you will touch.
 4. **Build** following the repo rules (root `AGENTS.md` §4–§7): new Flyway file + `DATA_MODEL.md` for schema, module boundaries through `api`, tenant from the token, cross-tenant test for any endpoint, audit every write, no hard-coded business values, OpenAPI + `packages/api-client` regenerated when the API changes.
 5. **Tick as items really finish:** `npm run agent-task -- check <n> <items>`. Comment at the plan, a blocker and the PR.
 6. **Verify:** `./mvnw verify` (backend), `pnpm typecheck && pnpm test && pnpm check:design` (frontend), docs render for doc-only tasks.
