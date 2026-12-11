@@ -335,3 +335,8 @@ CATALOG_RACK_NOT_FOUND, CATALOG_BRANCH_NOT_FOUND (404), CATALOG_RACK_CODE_TAKEN 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
 - `CatalogFacade.findItem(id)` (03-12-2026, for the supplier price list): the tenant's medicine as `ItemRef(id, name, active, discontinued)`, empty for an unknown id or another tenant's. No permission check: the caller checks its own.
+
+## Built: medicine search (Hub #491, 11-12-2026)
+- `GET /api/v1/items/search?q=&limit=` (`catalog.item.view`; q 2 to 100 characters, limit 1 to 20, default 10): active medicines by name, brand, generic name, composition, code or exact barcode. Order: barcode, code, name starts with the text, name. No count query; salt synonyms and typo tolerance (POS-02) are not built.
+- Measured locally on 11-12-2026 with 50,000 medicines in one business, 100 calls through MockMvc: p95 57 ms (the list `/items?q=`: 76 ms).
+- **The trigram index `ix_item_search_trgm` is not used by the application role**: `LIKE` is not leakproof, so under the RLS policy PostgreSQL filters rows instead of using it. The time grows with the business's own medicine count. Check the plan again before relying on the index.
