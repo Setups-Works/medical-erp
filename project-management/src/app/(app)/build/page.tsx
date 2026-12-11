@@ -226,7 +226,7 @@ export default function BuildPlan() {
               <Rocket className="size-4" /> Take a page
             </h2>
             <p className="mb-2 text-[12.5px] text-ink-3">
-              Free pages in build order. Copy the line, paste it into your AI tool: it takes the page, then builds the database, backend and frontend in one PR.
+              Free pages in build order. Copy the line (short) or the AI prompt (full steps) and paste it into your AI tool, Claude Code, Codex or Antigravity: it takes the page, then builds the database, backend and frontend in one PR.
             </p>
             {r.free.length === 0 ? (
               <p className="card p-4 text-[13px] text-ink-3">No free page in {phase}: every page is started or Completed.</p>
@@ -248,7 +248,7 @@ export default function BuildPlan() {
                       <Copy className="size-3.5" /> Copy build line
                     </Button>
                     <Button onClick={() => copy(buildPromptMulti(p))}>
-                      <Copy className="size-3.5" /> Copy multi-agent prompt
+                      <Copy className="size-3.5" /> Copy AI prompt
                     </Button>
                   </li>
                 ))}

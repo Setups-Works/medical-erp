@@ -24,7 +24,7 @@ Each developer builds **one page at a time, database + backend + frontend togeth
 
 1. Open **Build plan**. Read the gate for the current phase.
 2. Clear **Needs attention** first (cheap: ticks, syncs, stale cards).
-3. Take a free page: copy its build line (or the **multi-agent prompt**, [AI_BUILD_PROMPT.md](AI_BUILD_PROMPT.md)) and paste it into your AI tool. The AI follows `build-page`: takes the page, builds SQL, backend, frontend in one branch, one PR.
+3. Take a free page: copy its build line (or the **AI prompt**, which works in every tool, [AI_BUILD_PROMPT.md](AI_BUILD_PROMPT.md)) and paste it into your AI tool. The AI follows `build-page`: takes the page, builds SQL, backend, frontend in one branch, one PR.
 4. After the merge, Nitheesh reviews the PR and the Hub ticks BE / FE ready, completes the page and closes its finished features.
 5. Move to the next phase only when its gate is open. Work for a later phase is allowed only as a slice of a page that the current phase needs.
 

@@ -124,17 +124,17 @@ export function currentPhase(map: ProductMap, tasksByPhase: Record<string, TaskT
 export const buildPrompt = (p: Pick<MapItem, "name" | "route">) => `build the ${p.name} page (${p.route})`;
 
 /**
- * The full multi-agent prompt (docs/team/AI_BUILD_PROMPT.md, kept short here): lead + backend / frontend / QA /
- * reviewer roles, one branch, one PR. Page name and route are filled in.
+ * The prompt a developer pastes into any AI tool (Claude Code, Codex, Antigravity, Cursor). It relies only on files in
+ * the repo (docs/team/AI_BUILD_PROMPT.md has the full text), never on a tool-specific feature such as sub-agents.
  */
 export const buildPromptMulti = (p: Pick<MapItem, "name" | "route">) =>
   [
-    `You are the lead engineer for one MENO page: ${p.name} (${p.route}). Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.`,
-    "Read /AGENTS.md and /CLAUDE.md, then follow docs/team/BUILD_A_PAGE.md and the full prompt in docs/team/AI_BUILD_PROMPT.md exactly.",
-    `0. cd project-management && npm run agent-task -- start-page "${p.route}" (prints the brief and the exact PR title). Read every doc it lists. Missing rule: comment, mention @prakalya, stop.`,
-    "1. Plan, then branch from the latest origin/develop.",
-    "2. Use sub-agents: backend-engineer (migration, module, cross-tenant tests, regenerate OpenAPI + api-client), frontend-engineer (screen, queries, Zod, tokens, keyboard, 1280/375, light/dark), qa-engineer (unit + Playwright, no skips). You integrate; never two agents on one file.",
-    "3. pnpm sync:develop; ./mvnw verify; pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure.",
-    "4. Run the architecture-reviewer sub-agent on the diff and fix its findings. Tick DONE WHEN honestly; anything unbuilt is written as not built and the PR is partial.",
-    `5. One PR into develop titled as the brief printed, with "Hub tasks: #<BE> #<FE>". Then npm run agent-task -- finish-page "${p.route}" "what changed · PR link · how verified" (--partial if a later-phase feature is left). No AI attribution. Stop: Nitheesh reviews and merges.`,
+    `You are building one MENO page: ${p.name} (${p.route}). Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.`,
+    "Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md and docs/team/AI_BUILD_PROMPT.md exactly. Do not ask me for more instructions.",
+    `1. cd project-management && npm run agent-task -- start-page "${p.route}" (prints the brief and the exact PR title). Read every doc it lists. Missing rule: comment, mention @prakalya, stop.`,
+    "2. git fetch origin && git switch -c feature/<BE#>-<page-name> origin/develop",
+    "3. Build in order: database (new Flyway file, RLS, DATA_MODEL.md) → backend (module, validation, audit, cross-tenant tests, regenerate OpenAPI + api-client) → frontend (packages/ui, TanStack Query, Zod, tokens, keyboard, 1280/375, light/dark) → unit + Playwright tests (no skips) → docs.",
+    "4. Verify and fix every failure: pnpm sync:develop; ./mvnw verify; pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
+    "5. Review your own diff against AGENTS.md section 4. Tick DONE WHEN honestly; anything unbuilt is written as not built and the PR is partial.",
+    `6. One PR into develop titled exactly as the brief printed, with "Hub tasks: #<BE> #<FE>". Then npm run agent-task -- finish-page "${p.route}" "what changed · PR link · how verified" (--partial if a later-phase feature is left). No AI attribution. Stop: Nitheesh reviews and merges.`,
   ].join("\n");
