@@ -1,0 +1,24 @@
+package com.setupsworks.meno.modules.sales.api;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/** Read-only money totals of POSTED sales invoices for the Financial dashboard. No permission check: the caller does it. */
+public interface SalesFinanceTotals {
+
+    /** {@code paymentMode} is the label snapshotted on the invoices; null when none was recorded. */
+    record ModeTotal(String paymentMode, long invoices, BigDecimal total) {
+    }
+
+    /** {@code tax} = CGST + SGST + IGST + cess of the same invoices. */
+    record Totals(BigDecimal total, BigDecimal tax) {
+    }
+
+    /** Dates are inclusive, on the invoice date, all branches. */
+    Totals totals(UUID tenantId, LocalDate from, LocalDate to);
+
+    /** Biggest total first. */
+    List<ModeTotal> byPaymentMode(UUID tenantId, LocalDate from, LocalDate to);
+}

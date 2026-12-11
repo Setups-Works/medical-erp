@@ -101,6 +101,7 @@ Fix failures. Never skip or disable tests.
 
 Push the branch and open **one PR into `develop`** with the template. It must contain:
 
+- the **title** `feat(<area>): <Hub page name> page · BE #<BE#> FE #<FE#> · <DB | no DB> · <feature IDs>`, for example `feat(compliance): Prescription attachments page · BE #1278 FE #1279 · DB · CMP-03` (add `· partial` for a slice). The page name is the one on Hub → Pages, so Nitheesh sees at a glance which page, which layers (BE, FE, DB) and which features a PR carries. `start-page` prints it and `finish-page` prints it again with `DB` filled in from the branch;
 - the line **`Hub tasks: #<BE#> #<FE#>`** (the merge workflow reads it);
 - the brief's **DONE WHEN** list with every line ticked;
 - screenshots light + dark, test evidence, migration notes;

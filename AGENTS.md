@@ -169,6 +169,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | GST / pricing / rounding maths | `docs/architecture/CALCULATIONS.md` |
 | **Validation rules, no hard-coding** | `docs/architecture/VALIDATION_AND_BUSINESS_RULES.md` |
 | Every page, its route, phase and owners | `docs/product/PAGES.md` |
+| **Finish a phase (pages + features + board all Done)** · **Nitheesh: review and merge PRs** | `docs/team/PHASE_CLOSEOUT.md` (Hub → Build plan, `close-phase` and `review-merge` skills) |
 | **Build a page end to end (SQL + backend + frontend, one PR)** | `docs/team/BUILD_A_PAGE.md` (`npm run agent-task -- start-page "<page>"`) |
 | Roles and their dashboards | `docs/product/ROLES_AND_DASHBOARDS.md` |
 | Who owns which module / screen | `docs/team/OWNERSHIP_MATRIX.md` |

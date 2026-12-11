@@ -144,6 +144,8 @@ tags:
   name: Discount report
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
+- description: Money headline numbers for the owner and the accountant.
+  name: Financial dashboard
 - description: Headline counter numbers for the retail dashboard.
   name: Retail dashboard
 - description: "Current stock per medicine, its batches and its movement history."
@@ -3657,6 +3659,25 @@ paths:
       summary: One customer or retailer (Customer details)
       tags:
       - Customers
+  /api/v1/dashboard/finance:
+    get:
+      operationId: getFinanceDashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceDashboard"
+          description: The dashboard
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Financial dashboard tiles and this month's sales by payment mode
+      tags:
+      - Financial dashboard
   /api/v1/dashboard/inventory:
     get:
       description: "Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch\
@@ -20163,6 +20184,44 @@ components:
           - ACTIVE
           - INACTIVE
           - ALL
+    FinanceDashboard:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        salesByPaymentMode:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinancePaymentMode"
+        tiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinanceTile"
+        to:
+          type: string
+          format: date
+    FinancePaymentMode:
+      type: object
+      properties:
+        invoices:
+          type: integer
+          format: int64
+        paymentMode:
+          type: string
+        total:
+          type: string
+    FinanceTile:
+      type: object
+      properties:
+        key:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        value:
+          type: string
     FirmActiveRequest:
       type: object
       properties:

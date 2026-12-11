@@ -1348,6 +1348,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Financial dashboard tiles and this month's sales by payment mode */
+        get: operations["getFinanceDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/inventory": {
         parameters: {
             query?: never;
@@ -7815,6 +7832,26 @@ export interface components {
             schedule?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "INACTIVE" | "ALL";
+        };
+        FinanceDashboard: {
+            /** Format: date */
+            from?: string;
+            salesByPaymentMode?: components["schemas"]["FinancePaymentMode"][];
+            tiles?: components["schemas"]["FinanceTile"][];
+            /** Format: date */
+            to?: string;
+        };
+        FinancePaymentMode: {
+            /** Format: int64 */
+            invoices?: number;
+            paymentMode?: string;
+            total?: string;
+        };
+        FinanceTile: {
+            key?: string;
+            reason?: string;
+            status?: string;
+            value?: string;
         };
         FirmActiveRequest: {
             active: boolean;
@@ -15786,6 +15823,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetail"];
+                };
+            };
+        };
+    };
+    getFinanceDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dashboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceDashboard"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceDashboard"];
                 };
             };
         };

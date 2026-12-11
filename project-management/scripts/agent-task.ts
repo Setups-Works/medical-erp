@@ -25,6 +25,7 @@
  * .github/workflows/hub-on-merge.yml) or by his own hand. merged, complete-page and sync-features refuse anyone else.
  * Writes go straight to MongoDB; open hub tabs update live through the change stream (src/lib/realtime.ts).
  */
+import { execSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import mongoose from "mongoose";
@@ -264,7 +265,8 @@ async function printBrief(p: Awaited<ReturnType<typeof pageBrief>>) {
     "  3. Backend: endpoints + Bean Validation + service rules + integration tests (incl. cross-tenant); regenerate OpenAPI + api-client",
     "  4. Frontend: screen in apps/web from packages/ui, TanStack Query hooks in features/<name>/queries.ts, Zod forms",
     `  5. ${VERIFY}`,
-    `  6. One PR into develop with the line "Hub tasks: #${tasks.be?.number ?? "<BE#>"} #${tasks.fe?.number ?? "<FE#>"}", DONE WHEN list ticked, screenshots light + dark, no AI attribution`,
+    `  6. One PR into develop, titled exactly:  ${prTitle(p, tasks.be?.number ?? "<BE#>", tasks.fe?.number ?? "<FE#>")}`,
+    `     with the line "Hub tasks: #${tasks.be?.number ?? "<BE#>"} #${tasks.fe?.number ?? "<FE#>"}", DONE WHEN list ticked, screenshots light + dark, no AI attribution`,
     `  7. npm run agent-task -- finish-page "${p.route}" "what changed · PR link · how verified"   (add --partial if a later-phase feature is left)`,
     "  8. Stop. Nitheesh reviews and merges; the merge ticks BE / FE ready, the page, its features and both cards (Done).",
     "",
@@ -309,6 +311,28 @@ async function startPage(query: string, me: UserLean) {
 }
 
 /** The page is built and its PR is open: tick both checklists, both cards → In review, Nitheesh notified. */
+/**
+ * The PR title for a page: what Nitheesh sees in the review queue. Names the Hub page, both cards, whether the
+ * schema changed and the features, e.g. `feat(compliance): Prescription attachments page · BE #1278 FE #1279 · DB · CMP-03`.
+ * `db` is true / false when known (finish-page reads the branch diff), undefined before any work (shows "DB if schema changes").
+ */
+function prTitle(p: { name: string; route: string; featureIds: string[] }, be: number | string, fe: number | string, opts: { db?: boolean; partial?: boolean } = {}) {
+  const scope = p.route.split("/").filter(Boolean)[0]?.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "web";
+  const db = opts.db === undefined ? "DB if schema changes" : opts.db ? "DB" : "no DB";
+  return `feat(${scope}): ${p.name} page · BE #${be} FE #${fe} · ${db} · ${p.featureIds.join(" ")}${opts.partial ? " · partial" : ""}`;
+}
+
+/** True when this branch adds a Flyway migration compared with origin/develop (false when git can't tell). */
+function branchHasMigration(): boolean {
+  try {
+    return execSync("git diff --name-only origin/develop...HEAD", { cwd: join(process.cwd(), ".."), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .split("\n")
+      .some((f) => /db\/migration\/V\d+__.*\.sql$/.test(f));
+  } catch {
+    return false;
+  }
+}
+
 async function finishPage(query: string, summary: string, partial: boolean, me: UserLean) {
   const p = await pageBrief(query);
   const tasks = await pageTasks(p);
@@ -335,7 +359,7 @@ async function finishPage(query: string, summary: string, partial: boolean, me: 
     await move(t, me, "review");
     await addComment(t, me, `@${REVIEWER} Page ${p.name} ${p.route} ready for review${partial ? " (partial: later-phase features left, the page stays open after merge)" : ""}.\n\n${summary.trim()}\n\nOn merge, CI ticks BE / FE ready${partial ? "" : ", completes the page and its finished features"} and moves both cards to Done.`);
   }
-  console.log(`BE #${tasks.be!.number} and FE #${tasks.fe!.number} → In review. ${REVIEWER} was notified.\nThe PR description must contain this line (CI reads it on merge):\n  Hub tasks: #${tasks.be!.number} #${tasks.fe!.number}\nStop here: the merge ticks the page, its features and both cards.`);
+  console.log(`BE #${tasks.be!.number} and FE #${tasks.fe!.number} → In review. ${REVIEWER} was notified.\nName the PR exactly:\n  ${prTitle(p, tasks.be!.number, tasks.fe!.number, { db: branchHasMigration(), partial })}\nThe PR description must contain this line (CI reads it on merge):\n  Hub tasks: #${tasks.be!.number} #${tasks.fe!.number}\nStop here: the merge ticks the page, its features and both cards.`);
 }
 
 /**

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.party.api.OpeningBalances.OpeningTotals;
+
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -78,6 +80,14 @@ public class PartyGroupStore {
                         rs.getString("name"), rs.getBigDecimal("opening_balance"), rs.getString("opening_side"),
                         rs.getLong("version")))
                 .stream().findFirst();
+    }
+
+    public OpeningTotals openingTotals(UUID tenantId) {
+        return jdbc.queryForObject("""
+                select coalesce(sum(opening_balance) filter (where opening_side = 'DR'), 0) as debit,
+                       coalesce(sum(opening_balance) filter (where opening_side = 'CR'), 0) as credit
+                  from party where tenant_id = :tenantId""", new MapSqlParameterSource("tenantId", tenantId),
+                (rs, n) -> new OpeningTotals(rs.getBigDecimal("debit"), rs.getBigDecimal("credit")));
     }
 
     public boolean setOpening(UUID tenantId, UUID partyId, BigDecimal amount, String side, long version, UUID by,

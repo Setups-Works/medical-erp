@@ -208,6 +208,22 @@ export async function printPhase(phaseArg?: string) {
   }
   if (!open.length) out.push("  none: every page of this phase is Completed");
 
+  // Cards Done but the page was never ticked: the merge closed the cards, yet BE / FE ready and the features stay open.
+  // Often a deliberate partial slice, so this only lists them; a human decides (complete-page) after checking the scope.
+  const cardIds = open.flatMap((p) => [checks.get(key(p))?.beTask, checks.get(key(p))?.feTask]).filter(Boolean);
+  const cards = (await Task.find({ _id: { $in: cardIds }, archived: false }).select("number column").lean()) as unknown as { _id: unknown; number: number; column: string }[];
+  const cardOf = new Map(cards.map((c) => [String(c._id), c]));
+  const unticked = open.filter((p) => {
+    const c = checks.get(key(p));
+    const be = c?.beTask ? cardOf.get(String(c.beTask)) : undefined;
+    const fe = c?.feTask ? cardOf.get(String(c.feTask)) : undefined;
+    return be?.column === "done" && fe?.column === "done";
+  });
+  if (unticked.length) {
+    out.push("", `NEEDS ATTENTION: CARDS DONE, PAGE NOT TICKED (${unticked.length})`);
+    for (const p of unticked) out.push(`  ${p.name}  ${p.route}  · if it is fully built: complete-page "${p.route}"; if it was a partial slice, leave it open`);
+  }
+
   const openFeatures = fs.filter((f) => f.column !== "done");
   if (openFeatures.length) {
     out.push("", `OPEN FEATURES (${openFeatures.length})`);
