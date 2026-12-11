@@ -21,6 +21,8 @@ export type MapItem = {
   total: number;
   phase: string;
   checked?: boolean;
+  /** finish-page --partial: a slice was built, the page stays open for later-phase features. */
+  partial?: boolean;
   checkedBy?: string | null;
   checkedAt?: string | null;
   stages?: Record<PageStage, StageTick>;

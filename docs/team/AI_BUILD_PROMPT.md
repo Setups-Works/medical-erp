@@ -56,3 +56,12 @@ Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask 
 - Never push to `main` or `develop`; never merge your own PR.
 - If CI is red after you push, read the failing job and fix it on your branch before asking for review.
 - Your Hub identity comes from `project-management/.env.local` (`HUB_AGENT_AS`); if it is missing, ask Nitheesh, do not invent one.
+
+## One feature or one card at a time
+
+Not every developer builds a whole page. On **Hub → Build plan**, each row under **Open features** and **Open board cards** has a copy icon. It copies a prompt for that one item:
+
+- **Feature (e.g. CAT-01):** the AI must change the **existing page** that lists the feature (the route is named in the prompt), take that page with `start-page`, build only that feature's slice (database, backend, frontend, tests, docs), and finish with `finish-page --partial` while other features remain on the page. It must not create a new page. A feature no page lists is sent to `agent-task feature <ID>` first, so nobody invents a screen.
+- **Board card (foundation, decision, QA, compliance):** follows the `build-task` playbook for that card number.
+
+Both prompts end with the same rules: nothing hard-coded (values come from configuration tables, tenant settings or the API; permissions, never role names), money exact, validation in four layers, tenant isolation, reuse existing code, stop and ask `@prakalya` for any missing rule.
