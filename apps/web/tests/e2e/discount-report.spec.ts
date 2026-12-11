@@ -29,7 +29,7 @@ test.describe("discount report", () => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.discounts", "error"));
     await page.goto("/reports/discounts/");
-    await expect(page.getByText("Couldn't load the discount report.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Something went wrong on our side/)).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => sessionStorage.removeItem("meno.mock.discounts"));
     await page.getByTestId("discount-retry").click();
     await expect(page.getByTestId("discount-items")).toBeVisible();

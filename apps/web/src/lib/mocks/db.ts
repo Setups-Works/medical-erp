@@ -123,4 +123,23 @@ export const db = {
   },
 };
 
+/** Persist small mock API records across a full page reload, as the browser session would persist API data. */
+export const mockStorage = {
+  get<T>(key: string, fallback: T): T {
+    try {
+      const raw = sessionStorage.getItem(`meno.mock-state.${key}`);
+      return raw === null ? fallback : (JSON.parse(raw) as T);
+    } catch {
+      return fallback;
+    }
+  },
+  set<T>(key: string, value: T) {
+    try {
+      sessionStorage.setItem(`meno.mock-state.${key}`, JSON.stringify(value));
+    } catch {
+      // Storage can be disabled or full; in-memory handlers still work for the current page.
+    }
+  },
+};
+
 export const newId = () => crypto.randomUUID();

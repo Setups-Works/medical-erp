@@ -33,7 +33,7 @@ test.describe("batch-wise sales report", () => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.batchsales", "error"));
     await page.goto("/reports/sales/batches/");
-    await expect(page.getByText("Couldn't load the batch sales.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Something went wrong on our side/)).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => sessionStorage.removeItem("meno.mock.batchsales"));
     await page.getByTestId("batch-retry").click();
     await expect(page.getByTestId("batch-sales")).toBeVisible();
