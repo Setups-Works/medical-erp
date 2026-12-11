@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Check, Copy, Hammer, Lock, RefreshCw, Rocket } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Copy, Hammer, Lock, RefreshCw, Rocket, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ const DRIFT_LABEL: Record<Drift["kind"], string> = {
 
 export default function BuildPlan() {
   const { data: map } = useProductMap();
-  const { users } = useLookups();
+  const { users, userMap } = useLookups();
   const { data: me } = useMe();
   const admin = me?.role === "admin";
   // One query per phase keeps each under the API's 500-card cap; hooks are called in a fixed order.
@@ -41,7 +41,8 @@ export default function BuildPlan() {
     [t0.data, t1.data, t2.data, t3.data, t4.data, t5.data, t6.data, t7.data],
   );
 
-  const reports = useMemo(() => (map && loaded ? Object.fromEntries(PHASES.map((p) => [p, buildReport(map, byPhase[p], p)])) : null), [map, loaded, byPhase]);
+  const names = useMemo(() => new Map([...userMap.entries()].map(([id, u]) => [id, u.name] as [string, string])), [userMap]);
+  const reports = useMemo(() => (map && loaded ? Object.fromEntries(PHASES.map((p) => [p, buildReport(map, byPhase[p], p, names)])) : null), [map, loaded, byPhase, names]);
   const now = useMemo(() => (map && loaded ? currentPhase(map, byPhase) : null), [map, loaded, byPhase]);
   const [picked, setPicked] = useState<string | null>(null);
   const phase = picked ?? now;
@@ -62,6 +63,25 @@ export default function BuildPlan() {
     } finally {
       setBusy(null);
       setConfirm(null);
+    }
+  }
+
+  /** Accepts every page in the review queue that is a full build; partial slices are left open on purpose. */
+  async function acceptAll(pages: MapItem[]) {
+    const full = pages.filter((p) => !p.partial);
+    setBusy("accept-all");
+    let ok = 0;
+    try {
+      for (const p of full) {
+        await api("/api/phase-gate/accept", { method: "POST", json: { group: p.group, name: p.name } });
+        ok++;
+      }
+      toast.success(`${ok} page${ok === 1 ? "" : "s"} accepted${pages.length > full.length ? `; ${pages.length - full.length} partial left open` : ""}`);
+    } catch (e) {
+      toast.error(`${(e as Error).message} (${ok} accepted before the error)`);
+    } finally {
+      refresh("/api/product-map", "/api/tasks", "/api/boards");
+      setBusy(null);
     }
   }
 
@@ -157,6 +177,38 @@ export default function BuildPlan() {
             )}
           </section>
 
+          {/* Working now */}
+          <section className="mb-4">
+            <h2 className="mb-1 flex items-center gap-1.5 text-[15.5px] font-semibold">
+              <UserRound className="size-4" /> Working now
+            </h2>
+            <p className="mb-2 text-[12.5px] text-ink-3">What each developer has In progress or In review, live. Take something that is not on this list, so two people never build the same thing.</p>
+            {r.working.length === 0 ? (
+              <p className="card p-4 text-[13px] text-ink-3">Nobody has anything In progress in {phase}. Take a page below.</p>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {r.working.map((w) => (
+                  <div key={w.who} className="card p-4">
+                    <h3 className="mb-1 flex items-center gap-1.5 text-[13.5px] font-semibold">
+                      {w.who} <span className="font-mono text-[12px] font-normal text-ink-3">({w.items.length})</span>
+                    </h3>
+                    <ul className="space-y-1">
+                      {w.items.map((it) => (
+                        <li key={`${it.kind}-${it.sub}-${it.label}`} className="flex items-center gap-2 text-[12.5px]">
+                          <Link href={it.href} className="min-w-0 flex-1 truncate hover:underline" title={it.label}>
+                            <code className="mr-1 font-mono text-[11px] text-ink-4">{it.sub}</code>
+                            {it.label}
+                          </Link>
+                          <Badge tint={it.column === "review" ? "violet" : "amber"}>{COLUMN_LABEL[it.column] ?? it.column}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           {/* Drift */}
           {r.drift.length > 0 && (
             <section className="card mb-4 p-4">
@@ -201,9 +253,16 @@ export default function BuildPlan() {
           {/* Review queue (Nitheesh) */}
           {r.inReview.length > 0 && (
             <section className="card mb-4 p-4">
-              <h2 className="text-[15.5px] font-semibold">Waiting for review ({r.inReview.length})</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[15.5px] font-semibold">Waiting for review ({r.inReview.length})</h2>
+                {admin && (
+                  <Button className="ml-auto" variant="primary" disabled={busy === "accept-all" || r.inReview.every((p) => p.partial)} onClick={() => acceptAll(r.inReview)}>
+                    <Check className="size-3.5" /> Accept all ({r.inReview.filter((p) => !p.partial).length})
+                  </Button>
+                )}
+              </div>
               <p className="mb-2 mt-0.5 text-[12.5px] text-ink-3">
-                A developer’s AI built these and opened a PR. Review the PR; merging ticks BE / FE ready and closes the cards (CI “Hub on merge”). {admin ? "After a partial slice, leave the page open." : "Nitheesh reviews and merges."}
+                A developer’s AI built these and opened a PR. Review and merge the PR first: that ticks BE / FE ready and closes the cards (CI “Hub on merge”). {admin ? "Accept all skips partial slices, which stay open." : "Nitheesh reviews and merges."}
               </p>
               <ul className="divide-y divide-line">
                 {r.inReview.map((p) => (
@@ -211,10 +270,16 @@ export default function BuildPlan() {
                     <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
                     <CardChip label="BE" item={p.tasks?.be} />
                     <CardChip label="FE" item={p.tasks?.fe} />
+                    {p.partial && <Badge tint="amber">Partial: stays open</Badge>}
                     {p.tasks?.be && (
                       <Link href={`/boards/${p.tasks.be.boardId}?task=${p.tasks.be.taskId}`} className="text-[12px] underline">
                         Open card
                       </Link>
+                    )}
+                    {admin && !p.partial && (
+                      <Button disabled={busy === `tick:${p.id}`} onClick={() => tickPage(p)}>
+                        Accept
+                      </Button>
                     )}
                   </li>
                 ))}
@@ -307,13 +372,14 @@ export default function BuildPlan() {
                 <p className="text-[13px] text-ink-3">All features of {phase} are Done.</p>
               ) : (
                 <ul className="divide-y divide-line">
-                  {r.features.open.slice(0, cap).map((f) => (
+                  {[...r.features.open].sort((a, b) => Number(!!a.holder) - Number(!!b.holder)).slice(0, cap).map((f) => (
                     <li key={f.id} className="py-1.5 text-[12.5px]">
                       <div className="flex items-center gap-2">
                         <code className="font-mono text-[11.5px] text-ink-3">{f.id}</code>
                         <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                        {f.holder ? <Badge tint="amber">Taken · {f.holder.split(" ")[0]}</Badge> : <Badge tint="green">Free</Badge>}
                         <Badge tint="slate">{COLUMN_LABEL[f.column] ?? f.column}</Badge>
-                        <Button size="icon" variant="ghost" aria-label={`Copy AI prompt for ${f.id}`} title="Copy AI prompt for this feature" onClick={() => copy(buildFeaturePrompt(f, phase))}>
+                        <Button size="icon" variant="ghost" disabled={!!f.holder} aria-label={`Copy AI prompt for ${f.id}`} title={f.holder ? `${f.holder} is already building this` : "Copy AI prompt for this feature"} onClick={() => copy(buildFeaturePrompt(f, phase))}>
                           <Copy className="size-3.5" />
                         </Button>
                       </div>
@@ -339,7 +405,7 @@ export default function BuildPlan() {
                         <Badge tint="slate">{COLUMN_LABEL[t.column] ?? t.column}</Badge>
                         {t.assignees[0] && <span className="text-[11.5px] text-ink-4">{users?.find((u) => u.id === t.assignees[0])?.name.split(" ")[0]}</span>}
                       </Link>
-                        <Button size="icon" variant="ghost" aria-label={`Copy AI prompt for #${t.number}`} title="Copy AI prompt for this card" onClick={() => copy(buildTaskPrompt(t, phase))}>
+                        <Button size="icon" variant="ghost" disabled={["in_progress", "review", "qa"].includes(t.column)} aria-label={`Copy AI prompt for #${t.number}`} title={["in_progress", "review", "qa"].includes(t.column) ? "Someone is already working on this card" : "Copy AI prompt for this card"} onClick={() => copy(buildTaskPrompt(t, phase))}>
                           <Copy className="size-3.5" />
                         </Button>
                       </div>

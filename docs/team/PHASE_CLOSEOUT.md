@@ -28,6 +28,10 @@ Each developer builds **one page at a time, database + backend + frontend togeth
 4. After the merge, Nitheesh reviews the PR and the Hub ticks BE / FE ready, completes the page and closes its finished features.
 5. Move to the next phase only when its gate is open. Work for a later phase is allowed only as a slice of a page that the current phase needs.
 
+## Who is working on what
+
+Build plan shows **Working now**: every developer's cards In progress or In review, live from the Hub. A feature or card that someone holds shows **Taken · name** and its copy-prompt button is disabled; free ones are listed first. Take something free, so two people never build the same thing. **Waiting for review** has **Accept all**, which accepts every full build in the queue and skips partial slices (they stay open until their missing part is built).
+
 ## Roles
 
 | Who | Does |

@@ -20,16 +20,27 @@ export type Drift = {
   featureId?: string;
 };
 
+export type WorkItem = { kind: "page" | "feature" | "card"; label: string; sub: string; column: string; href: string };
+
+const ACTIVE = new Set(["in_progress", "review", "qa"]);
+/** Name of whoever has a started, not-done card on this page; null when nobody is working on it. */
+export function pageHolder(p: MapItem): string | null {
+  for (const c of [p.tasks?.be, p.tasks?.fe]) if (c && ACTIVE.has(c.column) && c.assignee) return c.assignee;
+  return null;
+}
+
 export type PhaseReport = {
   phase: string;
   pages: { total: number; done: number; open: MapItem[] };
-  features: { total: number; done: number; open: { id: string; name: string; column: string; number: number | null; boardId: string | null; taskId: string | null; why: string; pages: { name: string; route: string }[] }[] };
+  features: { total: number; done: number; open: { id: string; name: string; column: string; number: number | null; boardId: string | null; taskId: string | null; why: string; pages: { name: string; route: string }[]; holder: string | null }[] };
   board: { total: number; done: number; open: TaskT[] };
   drift: Drift[];
   /** Pages nobody has started, in PAGES.md order: what a developer can take next. */
   free: MapItem[];
   /** Started, not completed. */
   inFlight: MapItem[];
+  /** Who is working on what right now (cards In progress / In review), so the next developer takes something free. */
+  working: { who: string; items: WorkItem[] }[];
   /** A BE or FE card is In review: a PR is waiting for Nitheesh. */
   inReview: MapItem[];
   ready: boolean;
@@ -42,7 +53,7 @@ const phaseOf = (p: MapItem) => String(p.meta.phase ?? "");
 /** True when a page has a started BE or FE card (someone holds it). */
 export const isStarted = (p: MapItem) => !!(p.tasks?.be || p.tasks?.fe);
 
-export function buildReport(map: ProductMap, phaseTasks: TaskT[], phase: string): PhaseReport {
+export function buildReport(map: ProductMap, phaseTasks: TaskT[], phase: string, names: Map<string, string> = new Map()): PhaseReport {
   const pages = map.pages.filter((p) => phaseOf(p) === phase);
   const donePages = pages.filter((p) => p.checked);
   const open = pages.filter((p) => !p.checked);
@@ -64,7 +75,10 @@ export function buildReport(map: ProductMap, phaseTasks: TaskT[], phase: string)
         : left.length
           ? `Waiting on ${left.map((p) => p.route).join(", ")}`
           : "All its pages are Completed: sync features";
-      return { id: f.id, name: i.name, column: f.column, number: f.number, boardId: f.boardId, taskId: f.taskId, why, pages: ps.map((p) => ({ name: p.name, route: p.route })) };
+      // Held when a page that lists it is being built, or its own card is being worked on.
+      const own = ACTIVE.has(f.column) ? (names.get(f.assignees[0] ?? "") ?? null) : null;
+      const holder = left.map(pageHolder).find(Boolean) ?? own;
+      return { id: f.id, name: i.name, column: f.column, number: f.number, boardId: f.boardId, taskId: f.taskId, why, pages: ps.map((p) => ({ name: p.name, route: p.route })), holder };
     });
 
   const boardTasks = phaseTasks.filter((t) => !t.featureId);
@@ -91,6 +105,20 @@ export function buildReport(map: ProductMap, phaseTasks: TaskT[], phase: string)
     else if (ps.every((p) => p.checked)) drift.push({ kind: "feature-ready-to-close", title: `${f.id} ${f.name}`, detail: f.why, featureId: f.id });
   }
 
+  const working = new Map<string, WorkItem[]>();
+  const add = (who: string | null | undefined, item: WorkItem) => who && working.set(who, [...(working.get(who) ?? []), item]);
+  for (const p of open) {
+    const who = pageHolder(p);
+    const card = p.tasks?.be && ACTIVE.has(p.tasks.be.column) ? p.tasks.be : p.tasks?.fe;
+    add(who, { kind: "page", label: p.name, sub: p.route, column: card?.column ?? "in_progress", href: card ? `/boards/${card.boardId}?task=${card.taskId}` : "/pages" });
+  }
+  for (const t of boardOpen) {
+    if (ACTIVE.has(t.column)) add(names.get(t.assignees[0] ?? ""), { kind: "card", label: t.title, sub: `#${t.number}`, column: t.column, href: `/boards/${t.boardId}?task=${t.id}` });
+  }
+  for (const f of featureOpen) {
+    if (ACTIVE.has(f.column) && f.taskId && f.boardId && f.holder) add(f.holder, { kind: "feature", label: f.name, sub: f.id, column: f.column, href: `/boards/${f.boardId}?task=${f.taskId}` });
+  }
+
   const free = open.filter((p) => !isStarted(p));
   const inFlight = open.filter(isStarted);
   const inReview = open.filter((p) => p.tasks?.be?.column === "review" || p.tasks?.fe?.column === "review");
@@ -106,6 +134,7 @@ export function buildReport(map: ProductMap, phaseTasks: TaskT[], phase: string)
     free,
     inFlight,
     inReview,
+    working: [...working.entries()].map(([who, items]) => ({ who, items })).sort((a, b) => b.items.length - a.items.length || a.who.localeCompare(b.who)),
     ready: total > 0 && open.length === 0 && featureOpen.length === 0 && boardOpen.length === 0,
     percent: total ? Math.round((done / total) * 100) : 0,
   };
