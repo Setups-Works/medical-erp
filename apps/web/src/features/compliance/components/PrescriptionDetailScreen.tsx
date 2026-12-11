@@ -7,13 +7,14 @@ import { Badge, Button, Callout, Field, Input, ReportPage, Select, formatDateLon
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { downloadPrescriptionAttachment, usePrescription, usePrescriptionOptions, useUploadPrescriptionAttachment } from "../queries";
+import { prescriptionBranchName } from "../utils";
 
 const READ = "compliance.prescription.read";
 const MANAGE_ATTACHMENTS = "compliance.prescription.attach";
 const PURPOSE_LABELS: Record<string, string> = { DISPENSING: "Dispensing", CUSTOMER_REQUEST: "Customer request", LEGAL_INSPECTION: "Legal inspection", PHARMACY_AUDIT: "Pharmacy audit", OTHER: "Other" };
 const dateText = (value?: string | null) => value ? formatDateLong(value) : "Not recorded";
 
-export function PrescriptionDetailScreen() {
+export function PrescriptionDetailScreen({ attachmentsOnly = false }: { attachmentsOnly?: boolean }) {
   const router = useRouter();
   const search = useSearchParams();
   const id = search.get("id") ?? "";
@@ -23,16 +24,24 @@ export function PrescriptionDetailScreen() {
   const [file, setFile] = useState<File | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const detail = usePrescription(id, purpose);
-  const upload = useUploadPrescriptionAttachment(id);
+  const upload = useUploadPrescriptionAttachment();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has(READ);
-  const header = { eyebrow: "Compliance / Prescriptions", title: "Prescription details", description: "Restricted patient data. Choose and record a purpose before opening this record." };
+  const header = attachmentsOnly
+    ? { eyebrow: "Compliance / Prescriptions", title: "Prescription attachments", description: "Manage encrypted prescription files. Choose and record a purpose before opening this record." }
+    : { eyebrow: "Compliance / Prescriptions", title: "Prescription details", description: "Restricted patient data. Choose and record a purpose before opening this record." };
   if (denied) return <ReportPage {...header}><Callout tone="warning">You don&rsquo;t have permission to read prescription details.</Callout></ReportPage>;
+  if (!id) return <ReportPage {...header}><Callout tone="warning">Choose a prescription record from the list to view its details.</Callout><Link className="mt-3 inline-flex text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Return to prescription records</Link></ReportPage>;
 
-  const choosePurpose = (value: string) => { setPurpose(value); if (value) router.replace(`/compliance/prescriptions/detail/?id=${encodeURIComponent(id)}&purpose=${encodeURIComponent(value)}`); };
+  const choosePurpose = (value: string) => {
+    setPurpose(value);
+    const params = new URLSearchParams({ id });
+    if (value) params.set("purpose", value);
+    router.replace(`/compliance/prescriptions/${attachmentsOnly ? "files" : "detail"}/?${params.toString()}`);
+  };
   const uploadFile = async () => {
     if (!file) return;
     setActionError(null);
-    try { await upload.mutateAsync(file); setFile(null); const input = document.getElementById("rx-attachment") as HTMLInputElement | null; if (input) input.value = ""; }
+    try { await upload.mutateAsync({ id, file }); setFile(null); const input = document.getElementById("rx-attachment") as HTMLInputElement | null; if (input) input.value = ""; }
     catch (e) { setActionError(problemMessage(e, "Couldn't upload this attachment.")); }
   };
   const download = async (attachmentId: string) => {
@@ -47,23 +56,34 @@ export function PrescriptionDetailScreen() {
         <Field label="Recorded access purpose" required hint="The API records each detail read and attachment download.">
           <Select value={purpose || "CHOOSE_PURPOSE"} onValueChange={(v) => choosePurpose(v === "CHOOSE_PURPOSE" ? "" : v)} options={[{ value: "CHOOSE_PURPOSE", label: "Choose a purpose" }, ...(options.data?.accessPurposes ?? []).map((v) => ({ value: v, label: PURPOSE_LABELS[v] ?? v }))]} />
         </Field>
-        <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Back to list</Link>
+        <div className="flex flex-wrap gap-4">
+          {attachmentsOnly && <Link className="text-[13px] font-medium text-data underline" href={`/compliance/prescriptions/detail/?id=${encodeURIComponent(id)}${purpose ? `&purpose=${encodeURIComponent(purpose)}` : ""}`}>Prescription details</Link>}
+          {!attachmentsOnly && detail.data && <Link className="text-[13px] font-medium text-data underline" href={`/compliance/prescriptions/files/?id=${encodeURIComponent(id)}${purpose ? `&purpose=${encodeURIComponent(purpose)}` : ""}`}>Manage attachments</Link>}
+          <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Back to list</Link>
+        </div>
       </div>
+      {options.isError && <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void options.refetch()}>Try again</Button>}>{problemMessage(options.error, "Couldn't load prescription access options.")}</Callout>}
       {detail.isError && <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void detail.refetch()}>Try again</Button>}>{problemMessage(detail.error, "Couldn't load this prescription.")}</Callout>}
       {detail.isPending && purpose && <p className="p-4 text-[13px] text-ink-3">Loading restricted record…</p>}
       {detail.data && <>
-        <section className="grid gap-3 rounded-panel border border-line bg-raised p-4 sm:grid-cols-2 lg:grid-cols-3">
+        {!attachmentsOnly && <section className="grid gap-3 rounded-panel border border-line bg-raised p-4 sm:grid-cols-2 lg:grid-cols-3">
           <Fact label="Patient name" value={detail.data.patientName ?? "Unavailable"} restricted />
           <Fact label="Prescription number" value={detail.data.rxNumber || "Not recorded"} />
           <Fact label="Drug schedule" value={detail.data.schedule ?? "Not recorded"} />
           <Fact label="Prescription date" value={dateText(detail.data.rxDate)} />
-          <Fact label="Branch" value={detail.data.branchId ?? "Not recorded"} />
+          <Fact label="Branch" value={prescriptionBranchName(detail.data.branchId, options.data?.branches)} />
           <Fact label="Invoice reference" value={detail.data.invoiceNumber || "Not linked"} />
           <Fact label="Retention setting" value={detail.data.retentionYears == null ? "Not configured" : `${detail.data.retentionYears} years`} />
           <Fact label="Retention source" value={detail.data.retentionSource || "Tenant schedule configuration"} />
           <Fact label="Retention start date" value={detail.data.retentionStartDate ? dateText(detail.data.retentionStartDate) : "Undetermined — rule pending"} />
           {detail.data.retentionYears == null && <p className="sm:col-span-2 lg:col-span-3"><Badge tint="amber">Retention rule needs configuration</Badge></p>}
-        </section>
+        </section>}
+        {attachmentsOnly && <section aria-label="Prescription retention" className="grid gap-3 rounded-panel border border-line bg-raised p-4 sm:grid-cols-3">
+          <Fact label="Retention setting" value={detail.data.retentionYears == null ? "Not configured" : `${detail.data.retentionYears} years`} />
+          <Fact label="Retention source" value={detail.data.retentionSource || "Tenant schedule configuration"} />
+          <Fact label="Retention start date" value={detail.data.retentionStartDate ? dateText(detail.data.retentionStartDate) : "Undetermined — rule pending"} />
+          {detail.data.retentionYears == null && <p className="sm:col-span-3"><Badge tint="amber">Retention rule needs configuration</Badge></p>}
+        </section>}
         <section className="flex flex-col gap-3 rounded-panel border border-line bg-raised p-4">
           <div><h2 className="text-[15px] font-semibold text-ink">Prescription attachments</h2><p className="text-[12.5px] text-ink-3">Encrypted at rest. Upload PDF, JPEG or PNG within the server configured size limit.</p></div>
           {actionError && <Callout tone="critical">{actionError}</Callout>}

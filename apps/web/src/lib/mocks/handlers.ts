@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
-import { db, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -3630,9 +3630,9 @@ const REPORT_TYPES: MockReportType[] = [
   { code: "AUDIT", group: "Administration", label: "Audit report", description: "Who changed what, and when.", route: "/reports/audit", permission: "audit.log.view", supportsDateRange: false, supportsSearch: false },
 ];
 type MockReportFilter = { id: string; userId: string; reportCode: string; name: string; from?: string; to?: string; search?: string };
-const mockReportFavourites: Record<string, string[]> = {};
-const mockReportRecent: Record<string, { code: string; openedAt: string }[]> = {};
-const mockReportFilters: MockReportFilter[] = [];
+const mockReportFavourites = persistedMockStorage.get<Record<string, string[]>>("report-centre.favourites", {});
+const mockReportRecent = persistedMockStorage.get<Record<string, { code: string; openedAt: string }[]>>("report-centre.recent", {});
+const mockReportFilters = persistedMockStorage.get<MockReportFilter[]>("report-centre.filters", []);
 const visibleReports = (user: MockUser) => REPORT_TYPES.filter((t) => permissionsOf(user).includes(t.permission));
 const reportCentreHandlers = [
   http.get(
@@ -3662,7 +3662,10 @@ const reportCentreHandlers = [
     withAuth(({ user, params }) => {
       if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
       const favs = mockReportFavourites[user.id] ?? [];
-      if (!favs.includes(String(params.code))) mockReportFavourites[user.id] = [...favs, String(params.code)];
+      if (!favs.includes(String(params.code))) {
+        mockReportFavourites[user.id] = [...favs, String(params.code)];
+        persistedMockStorage.set("report-centre.favourites", mockReportFavourites);
+      }
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3671,6 +3674,7 @@ const reportCentreHandlers = [
     withAuth(({ user, params }) => {
       if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
       mockReportFavourites[user.id] = (mockReportFavourites[user.id] ?? []).filter((c) => c !== params.code);
+      persistedMockStorage.set("report-centre.favourites", mockReportFavourites);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3680,6 +3684,7 @@ const reportCentreHandlers = [
       if (!visibleReports(user).some((t) => t.code === params.code)) return problem(404, "REPORTING_REPORT_UNKNOWN", "This report doesn't exist.");
       const rest = (mockReportRecent[user.id] ?? []).filter((r) => r.code !== params.code);
       mockReportRecent[user.id] = [{ code: String(params.code), openedAt: new Date().toISOString() }, ...rest].slice(0, 8);
+      persistedMockStorage.set("report-centre.recent", mockReportRecent);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3701,6 +3706,7 @@ const reportCentreHandlers = [
       if (mockReportFilters.some((f) => f.userId === user.id && f.reportCode === type.code && f.name.toLowerCase() === name.toLowerCase())) return problem(409, "REPORTING_FILTER_NAME_TAKEN", "You already saved a filter with this name for this report.");
       const row: MockReportFilter = { id: newId(), userId: user.id, reportCode: type.code, name, from, to, search: search || undefined };
       mockReportFilters.unshift(row);
+      persistedMockStorage.set("report-centre.filters", mockReportFilters);
       const { userId: _u, ...out } = row;
       return HttpResponse.json(out, { status: 201 });
     }),
@@ -3711,6 +3717,7 @@ const reportCentreHandlers = [
       const i = mockReportFilters.findIndex((f) => f.id === params.id && f.userId === user.id);
       if (i < 0) return problem(404, "REPORTING_FILTER_NOT_FOUND", "We couldn't find this saved filter.");
       mockReportFilters.splice(i, 1);
+      persistedMockStorage.set("report-centre.filters", mockReportFilters);
       return new HttpResponse(null, { status: 204 });
     }),
   ),
@@ -3718,8 +3725,7 @@ const reportCentreHandlers = [
 
 // ---- email notification settings (NTF-02). In memory per page load; owner only like the API.
 type MockEmailSetting = { enabled: boolean; senderName?: string; replyTo?: string; invoices: boolean; reports: boolean; alerts: boolean; version: number };
-const mockEmailSettings: Record<string, MockEmailSetting> = {};
-let mockEmailTestAt = 0;
+const mockEmailSettings = persistedMockStorage.get<Record<string, MockEmailSetting>>("email-settings", {});
 const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const emailView = (tenantId: string) => {
   const c = mockEmailSettings[tenantId];
@@ -3741,7 +3747,10 @@ const emailSettingHandlers = [
       const next = { enabled: Boolean(b.enabled), senderName: name || undefined, replyTo: reply || undefined, invoices: Boolean(b.invoices), reports: Boolean(b.reports), alerts: Boolean(b.alerts) };
       const now = emailView(user.tenantId);
       const same = next.enabled === now.enabled && next.senderName === now.senderName && next.replyTo === now.replyTo && next.invoices === now.invoices && next.reports === now.reports && next.alerts === now.alerts;
-      if (!same) mockEmailSettings[user.tenantId] = { ...next, version: (stored?.version ?? 0) + 1 };
+      if (!same) {
+        mockEmailSettings[user.tenantId] = { ...next, version: (stored?.version ?? 0) + 1 };
+        persistedMockStorage.set("email-settings", mockEmailSettings);
+      }
       const v = emailView(user.tenantId);
       return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
     }),
@@ -3752,9 +3761,191 @@ const emailSettingHandlers = [
       if (!permissionsOf(user).includes("notification.email.manage")) return denied();
       const to = String((await body(request)).to ?? "").trim().toLowerCase();
       if (!to || to.length > 254 || !EMAIL_RE.test(to)) return problem(400, "NOTIFICATION_EMAIL_ADDRESS_INVALID", "Enter a valid email address.");
-      if (Date.now() - mockEmailTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
-      mockEmailTestAt = Date.now();
+      const lastTestAt = persistedMockStorage.get<number>("email-settings.last-test-at", 0);
+      if (Date.now() - lastTestAt < 30_000) return problem(429, "NOTIFICATION_EMAIL_TEST_TOO_SOON", "A test email was just sent. Wait a few seconds and try again.");
+      persistedMockStorage.set("email-settings.last-test-at", Date.now());
       return HttpResponse.json({ serverConfigured: false, sentTo: to });
+    }),
+  ),
+];
+// ---- the business's bank accounts and IFSC lookup (ADM-02). Kept per business in memory; only the last four digits are stored.
+type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; active: boolean; version: number; fingerprint: string };
+const mockBankAccounts: Record<string, MockBankAccount[]> = {};
+const MOCK_IFSC: Record<string, { bank: string; branch: string }> = { HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" } };
+const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
+const bankHandlers = [
+  http.get(
+    `${API}/reference/ifsc/:ifsc`,
+    withAuth(({ params }) => {
+      const code = String(params.ifsc).toUpperCase();
+      const found = MOCK_IFSC[code];
+      return found ? HttpResponse.json({ ifsc: code, ...found }) : problem(404, "REFERENCE_IFSC_NOT_FOUND", "We don't know this IFSC.");
+    }),
+  ),
+  http.get(
+    `${API}/bank-accounts`,
+    withAuth(({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("payment.bank.view")) return denied();
+      return HttpResponse.json(pageOf((mockBankAccounts[tenant.id] ?? []).map(publicAccount), new URL(request.url).searchParams));
+    }),
+  ),
+  http.post(
+    `${API}/bank-accounts`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("payment.bank.manage")) return denied();
+      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string };
+      if (b.accountNumber !== b.confirmAccountNumber) return invalid("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
+      const known = MOCK_IFSC[b.ifsc.toUpperCase()];
+      const bank = known?.bank ?? b.bankName?.trim();
+      const branch = known?.branch ?? b.branchName?.trim();
+      if (!bank) return invalid("PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name.");
+      if (!branch) return invalid("PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch.");
+      const rows = (mockBankAccounts[tenant.id] ??= []);
+      const fingerprint = `${b.ifsc.toUpperCase()}:${b.accountNumber}`;
+      if (rows.some((r) => r.fingerprint === fingerprint)) return problem(409, "PAYMENT_BANK_ACCOUNT_TAKEN", "This account is already in the list.");
+      const row: MockBankAccount = { id: crypto.randomUUID(), holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName: bank, branchName: branch, accountLast4: b.accountNumber.slice(-4), active: true, version: 0, fingerprint };
+      rows.push(row);
+      return HttpResponse.json(publicAccount(row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/bank-accounts/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("payment.bank.manage")) return denied();
+      const row = (mockBankAccounts[tenant.id] ?? []).find((r) => r.id === params.id);
+      if (!row) return problem(404, "PAYMENT_BANK_NOT_FOUND", "This bank account doesn't exist.");
+      if (request.headers.get("If-Match") !== `"${row.version}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now.");
+      const b = (await request.json()) as { holderName: string; active: boolean };
+      Object.assign(row, { holderName: b.holderName.trim(), active: b.active, version: row.version + 1 });
+      return HttpResponse.json(publicAccount(row));
+    }),
+  ),
+];
+// ---- who gets which alert (ADM-04). A key in the set means "off".
+const mockMutes = new Set<string>();
+const myAlertList = (tenantId: string, userId: string, roles: string[]) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({
+    code,
+    label,
+    description: "",
+    enabled: !mockMutes.has(`${tenantId}:user:${userId}:${code}`),
+    offForMyRoles: roles.length > 0 && roles.every((r) => mockMutes.has(`${tenantId}:role:${r}:${code}`)),
+  })),
+});
+const roleAlertList = (tenantId: string) => ({
+  roles: MOCK_ALERT_ROLES.map(([code, label]) => ({ code, label })),
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({ code, label, offRoles: MOCK_ALERT_ROLES.map(([r]) => r).filter((r) => mockMutes.has(`${tenantId}:role:${r}:${code}`)) })),
+});
+const MOCK_ALERT_CHOICES = [["LOW_STOCK", "Low stock"], ["NEAR_EXPIRY", "Near expiry"], ["CREDIT_OVERDUE", "Credit overdue"], ["LICENCE_EXPIRY", "Licence expiry"], ["DEVICE_NOT_SYNCED", "Device not synced"]] as const;
+const MOCK_ALERT_ROLES = [["OWNER", "Business Owner"], ["BRANCH_MANAGER", "Branch Manager"], ["PHARMACIST", "Pharmacist"]] as const;
+const setMute = (key: string, enabled: boolean) => void (enabled ? mockMutes.delete(key) : mockMutes.add(key));
+const choiceHandlers = [
+  http.get(`${API}/notification-choices/mine`, withAuth(({ tenant, user }) => HttpResponse.json(myAlertList(tenant.id, user.id, user.roles)))),
+  http.put(
+    `${API}/notification-choices/mine/:code`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      setMute(`${tenant.id}:user:${user.id}:${params.code}`, ((await request.json()) as { enabled: boolean }).enabled);
+      return HttpResponse.json(myAlertList(tenant.id, user.id, user.roles));
+    }),
+  ),
+  http.get(`${API}/notification-choices/roles`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("notification.rule.view") ? HttpResponse.json(roleAlertList(tenant.id)) : denied()))),
+  http.put(
+    `${API}/notification-choices/roles/:role/:code`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      setMute(`${tenant.id}:role:${params.role}:${params.code}`, ((await request.json()) as { enabled: boolean }).enabled);
+      return HttpResponse.json(roleAlertList(tenant.id));
+    }),
+  ),
+];
+// ---- financial dashboard (DSH-05). Zero figures: the mocks keep no month of bills.
+const financeHandlers = [
+  http.get(
+    `${API}/dashboard/finance`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("finance.reports.view")) return denied();
+      const ready = (key: string) => ({ key, status: "READY", value: "0.00", reason: null });
+      const missing = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", value: null, reason });
+      const today = new Date().toISOString().slice(0, 10);
+      return HttpResponse.json({
+        from: `${today.slice(0, 8)}01`,
+        to: today,
+        tiles: [...["SALES_THIS_MONTH", "PURCHASES_THIS_MONTH", "GST_ON_SALES", "GST_ON_PURCHASES", "OPENING_DUE_TO_YOU", "OPENING_YOU_OWE"].map(ready), missing("CASH", "Needs the cash book (not built yet)."), missing("BANK", "Needs bank entries (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("PAYABLES", "Needs payments made to suppliers (not built yet)."), missing("EXPENSES", "Needs expense entries (not built yet)."), missing("GST_LIABILITY", "Needs the GST set-off rules (not built yet).")],
+        salesByPaymentMode: [],
+      });
+    }),
+  ),
+];
+// ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
+const wholesaleHandlers = [
+  http.get(
+    `${API}/dashboard/wholesale`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("sales.wholesale.view")) return denied();
+      const ready = (key: string, value: string) => ({ key, status: "READY", value, reason: null });
+      const missing = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", value: null, reason });
+      return HttpResponse.json({
+        tiles: [ready("SALES_TODAY", "0.00"), ready("BILLS_TODAY", "0"), ready("SALES_THIS_MONTH", "0.00"), missing("ORDERS_BY_STATUS", "Needs sales orders (not built yet)."), missing("DISPATCH", "Needs dispatch (not built yet)."), missing("RECEIVABLES", "Needs payments received against bills (not built yet)."), missing("CREDIT_LIMIT_BREACHES", "Needs outstanding balances (not built yet)."), missing("SALESMAN_PERFORMANCE", "Bills don't record a salesman yet.")],
+        topCustomers: [],
+      });
+    }),
+  ),
+];
+// ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
+const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number }> = {};
+const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
+const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
+const termsView = (tenantId: string, partyId: string) => {
+  const t = termsOf(tenantId, partyId);
+  return { partyId, ...t, groupName: (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId)?.name ?? null };
+};
+const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
+const partyTermHandlers = [
+  http.get(`${API}/customer-groups`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("party.group.view") ? HttpResponse.json({ groups: (mockCustomerGroups[tenant.id] ?? []).map((g) => groupView(tenant.id, g)) }) : denied()))),
+  http.post(
+    `${API}/customer-groups`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const rows = (mockCustomerGroups[tenant.id] ??= []);
+      if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      rows.push(row);
+      return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/customer-groups/:id`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
+      if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
+      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      return HttpResponse.json(groupView(tenant.id, row));
+    }),
+  ),
+  http.get(`${API}/parties/:id/terms`, withAuth(({ tenant, params }) => HttpResponse.json(termsView(tenant.id, String(params.id))))),
+  http.put(
+    `${API}/parties/:id/opening-balance`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.opening.manage")) return denied();
+      const b = (await request.json()) as { amount?: string; side?: string };
+      const t = termsOf(tenant.id, String(params.id));
+      const amount = twoDp(b.amount);
+      Object.assign(t, { openingBalance: amount, openingSide: amount ? (b.side ?? null) : null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/group`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.group.manage")) return denied();
+      const t = termsOf(tenant.id, String(params.id));
+      Object.assign(t, { groupId: ((await request.json()) as { groupId?: string }).groupId ?? null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
     }),
   ),
 ];
@@ -7970,6 +8161,11 @@ export const builtHandlers = [
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
+  ...bankHandlers,
+  ...choiceHandlers,
+  ...wholesaleHandlers,
+  ...financeHandlers,
+  ...partyTermHandlers,
   ...gstHandlers,
   ...validationHandlers,
   ...hsnSummaryHandlers,

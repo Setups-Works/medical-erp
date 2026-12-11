@@ -46,3 +46,26 @@ export function useSaveAlertRule() {
     onSettled: () => qc.invalidateQueries({ queryKey: k.rules }),
   });
 }
+
+/** Which alerts I get (ADM-04). My own inbox, so no permission. */
+export const useMyAlerts = () => useQuery({ queryKey: k.myChoices, queryFn: () => api.get("/api/v1/notification-choices/mine") });
+
+/** Which roles get which alert. Needs notification.rule.view; the API checks it. */
+export const useRoleAlerts = (enabled: boolean) => useQuery({ queryKey: k.roleChoices, queryFn: () => api.get("/api/v1/notification-choices/roles"), enabled });
+
+export function useSetMyAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, enabled }: { code: string; enabled: boolean }) => api.put("/api/v1/notification-choices/mine/{code}", { params: { code }, body: { enabled } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: k.myChoices }),
+  });
+}
+
+export function useSetRoleAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ role, code, enabled }: { role: string; code: string; enabled: boolean }) => api.put("/api/v1/notification-choices/roles/{role}/{code}", { params: { role, code }, body: { enabled } }),
+    // A role switch can change what I get myself.
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: k.roleChoices }), qc.invalidateQueries({ queryKey: k.myChoices })]),
+  });
+}

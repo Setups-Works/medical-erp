@@ -30,10 +30,12 @@ public class NotificationCentreService implements InAppNotifier {
     private static final int BODY_MAX = 500;
 
     private final NotificationStore store;
+    private final NotificationChoiceService choices;
     private final Clock clock;
 
-    NotificationCentreService(NotificationStore store, Clock clock) {
+    NotificationCentreService(NotificationStore store, NotificationChoiceService choices, Clock clock) {
         this.store = store;
+        this.choices = choices;
         this.clock = clock;
     }
 
@@ -99,6 +101,9 @@ public class NotificationCentreService implements InAppNotifier {
         check(notice.link() == null || notice.link().matches("/[A-Za-z0-9/_?=&.#-]{0,199}"),
                 "link must be an in-app path starting with /");
         check(store.userExists(tenantId, userId), "the person is not in this business");
+        if (!choices.delivers(tenantId, userId, notice.kind())) {
+            return null; // switched off for this person or all of their roles (ADM-04)
+        }
         UUID id = Uuids.v7();
         store.insert(id, tenantId, userId, notice.kind(), notice.severity().name(), notice.title(), notice.body(),
                 notice.link(), TenantContext.userId().orElse(null), clock.instant());

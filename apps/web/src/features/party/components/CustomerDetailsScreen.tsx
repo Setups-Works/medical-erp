@@ -10,6 +10,7 @@ import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
 import { creditDaysText, partyTypeLabel, stateText } from "../utils";
 import { PartyProfileCards } from "./PartyProfileCards";
+import { PartyTermsCard } from "./PartyTermsCard";
 
 const LIST = "/masters/customers/";
 
@@ -119,6 +120,7 @@ export function CustomerDetailsScreen() {
         <Business customer={data} />
       </div>
       <PartyProfileCards profile={data.profile} />
+      <PartyTermsCard id={id} customer={true} />
       <NotBuilt />
     </div>
   );

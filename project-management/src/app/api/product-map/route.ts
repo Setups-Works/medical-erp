@@ -45,6 +45,7 @@ export const GET = route(async (req) => {
     return {
       ...x,
       checked: !!c?.done,
+      partial: !!c?.partial,
       checkedBy: c?.done && c.by ? names.get(String(c.by)) : null,
       checkedAt: c?.done ? (c.doneAt ?? c.updatedAt) : null,
       stages: { be: stage(c?.be), fe: stage(c?.fe), qa: stage(c?.qa) },

@@ -1,3 +1,5 @@
+<!-- Page PR title: feat(<area>): <Hub page name> page · BE #<n> FE #<n> · DB | no DB · <FEATURE-IDs>
+     e.g. feat(compliance): Prescription attachments page · BE #1278 FE #1279 · DB · CMP-03  (add "· partial" for a slice) -->
 ## What & why
 <!-- One or two sentences. Link the issue. -->
 Closes #

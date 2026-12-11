@@ -25,7 +25,7 @@ test.describe("item-wise sales report", () => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.salesitems", "error"));
     await page.goto("/reports/sales/items/");
-    await expect(page.getByText("Couldn't load the sales report.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Something went wrong on our side/)).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => sessionStorage.removeItem("meno.mock.salesitems"));
     await page.getByTestId("sales-items-retry").click();
     await expect(page.getByTestId("sales-items")).toBeVisible();

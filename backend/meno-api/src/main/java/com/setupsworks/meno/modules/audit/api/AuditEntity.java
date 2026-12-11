@@ -35,6 +35,7 @@ public enum AuditEntity {
     BULK_UPDATE_JOB("Bulk update"),
     SUPPLIER("Supplier"),
     CUSTOMER("Customer"),
+    CUSTOMER_GROUP("Customer group"),
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
@@ -69,7 +70,8 @@ public enum AuditEntity {
     HELD_BILL("Held bill"),
     BANNED_DRUG("Banned or recalled drug"),
     RETURN_INSPECTION("Return inspection"),
-    CEILING_PRICE("Ceiling price");
+    CEILING_PRICE("Ceiling price"),
+    BANK_ACCOUNT("Bank account");
 
     private final String label;
 

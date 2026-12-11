@@ -14,9 +14,9 @@ Rules:
 |---|---|---|---|---|---|---|---|
 | Dashboard | Home dashboard | /dashboard | B | RPT-01, DSH-01, DSH-08 |  | `G H` | `all` |
 | Dashboard | Retail dashboard | /dashboard/retail | R | DSH-02 |  |  | `sales.dashboard.view` |
-| Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  |  |
+| Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  | `sales.wholesale.view` |
 | Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
-| Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  |  |
+| Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  | `finance.reports.view` |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
 | Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` |  |
@@ -57,7 +57,7 @@ Rules:
 | Masters | Units & Taxes | /masters/units | B | CAT-17, CAT-02, GST-01 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Suppliers | /masters/suppliers | B | PTY-01 | Party masters | `G V` | `party.supplier.view` |
 | Masters | Customers | /masters/customers | B | PTY-02, PTY-03 | Party masters | `G C` | `party.customer.view` |
-| Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  |  |
+| Masters | Customer Groups | /masters/customer-groups | B | PTY-12 | Party masters |  | `party.group.view` |
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` | `compliance.doctor.view` |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |

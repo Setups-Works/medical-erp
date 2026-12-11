@@ -1,0 +1,37 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CustomerGroupRequest, OpeningBalanceRequest } from "@meno/api-client";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/query/keys";
+
+// ---------------------------------------------------------------- customer groups and opening balances (PTY-12, PTY-10)
+
+export const useCustomerGroups = (enabled: boolean) => useQuery({ queryKey: keys.customerGroups, queryFn: () => api.get("/api/v1/customer-groups"), enabled });
+
+export const usePartyTerms = (id: string) => useQuery({ queryKey: keys.partyTerms(id), queryFn: () => api.get("/api/v1/parties/{id}/terms", { params: { id } }), enabled: id !== "" });
+
+export function useSaveCustomerGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id?: string; body: CustomerGroupRequest; version: number }) =>
+      id ? api.put("/api/v1/customer-groups/{id}", { params: { id }, body, ifMatch: version }) : api.post("/api/v1/customer-groups", { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.customerGroups }),
+  });
+}
+
+export function useSetOpeningBalance(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, version }: { body: OpeningBalanceRequest; version: number }) => api.put("/api/v1/parties/{id}/opening-balance", { params: { id }, body, ifMatch: version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.partyTerms(id) }),
+  });
+}
+
+export function useSetPartyGroup(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ groupId, version }: { groupId: string | undefined; version: number }) => api.put("/api/v1/parties/{id}/group", { params: { id }, body: { groupId }, ifMatch: version }),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: keys.partyTerms(id) }), qc.invalidateQueries({ queryKey: keys.customerGroups })]),
+  });
+}

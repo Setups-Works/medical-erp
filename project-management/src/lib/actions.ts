@@ -18,10 +18,13 @@ export async function notify(n: {
   if (!targets.length) return;
   await Notification.insertMany(targets.map((user) => ({ user, actor: n.actor, type: n.type, text: n.text, boardId: n.boardId, taskId: n.taskId })));
   for (const userId of targets) publish({ type: "notification", userId });
-  if (EMAILED.has(n.type)) await emailNotification(targets, n);
+  if (EMAILED.has(n.type) && process.env.HUB_EMAIL_NOTIFICATIONS === "true") await emailNotification(targets, n);
 }
 
-/** Plain comments stay in-app only: emailing every comment would bury the ones that need action. */
+/**
+ * Notifications are in-app only. Email for these types is opt-in (HUB_EMAIL_NOTIFICATIONS=true), off by default so the
+ * hub never emails the team on its own. Plain comments are never emailed. Password reset mail is separate (SMTP only).
+ */
 const EMAILED = new Set(["assigned", "mentioned", "review"]);
 
 async function emailNotification(targets: string[], n: { text: string; boardId?: string; taskId?: string }) {

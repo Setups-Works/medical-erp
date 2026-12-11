@@ -19,8 +19,10 @@ test.describe("reports centre", () => {
 
   test("opening a report puts it under recently opened", async ({ page }) => {
     await signUpThroughForm(page);
+    const recentRequest = page.waitForResponse((response) => response.url().includes("/report-centre/recent/STOCK") && response.status() === 204);
     await page.goto("/reports/stock/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await recentRequest;
     await page.goto("/reports/");
     await expect(page.getByTestId("reports-recent").getByText("Stock report")).toBeVisible();
   });
@@ -50,7 +52,7 @@ test.describe("reports centre", () => {
     await expect(page).toHaveURL(/\/reports\/purchase\/\?q=cipla/);
 
     await page.goto("/reports/");
-    await page.getByTestId("saved-filter-delete").click();
+    await page.getByTestId("saved-filter-row").getByTestId("saved-filter-delete").click();
     await expect(page.getByTestId("saved-filters-empty")).toBeVisible();
   });
 
@@ -58,7 +60,7 @@ test.describe("reports centre", () => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.reportcentre", "error"));
     await page.goto("/reports/");
-    await expect(page.getByText("Couldn't load the reports.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Something went wrong on our side/)).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => sessionStorage.removeItem("meno.mock.reportcentre"));
     await page.getByTestId("reports-retry").click();
     await expect(page.getByTestId("report-PURCHASE_HISTORY")).toBeVisible();
