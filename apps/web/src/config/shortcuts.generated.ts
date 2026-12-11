@@ -31,7 +31,7 @@ export const SHORTCUTS: readonly ShortcutSpec[] = [
   {"id":"nav.goto.b","group":"goto","keys":"G B","action":"Cash & bank","route":"/finance/cash-book","live":false},
   {"id":"nav.goto.j","group":"goto","keys":"G J","action":"Journal entries","route":"/finance/journal","live":false},
   {"id":"nav.goto.w","group":"goto","keys":"G W","action":"Bulk billing (wholesale)","route":"/wholesale/billing","live":false},
-  {"id":"nav.goto.r","group":"goto","keys":"G R","action":"Reports centre","route":"/reports","live":false},
+  {"id":"nav.goto.r","group":"goto","keys":"G R","action":"Reports centre","route":"/reports","live":true},
   {"id":"nav.goto.t","group":"goto","keys":"G T","action":"GST summary","route":"/gst","live":false},
   {"id":"nav.goto.z","group":"goto","keys":"G Z","action":"Statutory registers","route":"/compliance/registers","live":false},
   {"id":"nav.goto.,","group":"goto","keys":"G ,","action":"Settings home","route":"/admin","live":true},

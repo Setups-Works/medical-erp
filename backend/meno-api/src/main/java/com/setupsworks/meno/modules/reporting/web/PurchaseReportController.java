@@ -58,7 +58,7 @@ class PurchaseReportController {
         return service.invoices(supplierId, branchId, from, to, status, q, page, size);
     }
 
-    @Operation(summary = "What was bought, medicine by medicine (page envelope)",
+    @Operation(operationId = "purchaseReportItems", summary = "What was bought, medicine by medicine (page envelope)",
             description = "Posted invoices only (reversed are excluded), biggest taxable amount first, then name. "
                     + "amount is the sum of the lines' taxable values.")
     @ApiResponse(responseCode = "200", description = "One page of medicines")

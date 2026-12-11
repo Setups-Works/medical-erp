@@ -7,6 +7,7 @@ import { Badge, Button, Callout, Field, Input, ReportPage, Select, formatDateLon
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { downloadPrescriptionAttachment, usePrescription, usePrescriptionOptions, useUploadPrescriptionAttachment } from "../queries";
+import { prescriptionBranchName } from "../utils";
 
 const READ = "compliance.prescription.read";
 const MANAGE_ATTACHMENTS = "compliance.prescription.attach";
@@ -27,8 +28,14 @@ export function PrescriptionDetailScreen() {
   const denied = !permissions.isPending && !permissions.isError && !permissions.has(READ);
   const header = { eyebrow: "Compliance / Prescriptions", title: "Prescription details", description: "Restricted patient data. Choose and record a purpose before opening this record." };
   if (denied) return <ReportPage {...header}><Callout tone="warning">You don&rsquo;t have permission to read prescription details.</Callout></ReportPage>;
+  if (!id) return <ReportPage {...header}><Callout tone="warning">Choose a prescription record from the list to view its details.</Callout><Link className="mt-3 inline-flex text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Return to prescription records</Link></ReportPage>;
 
-  const choosePurpose = (value: string) => { setPurpose(value); if (value) router.replace(`/compliance/prescriptions/detail/?id=${encodeURIComponent(id)}&purpose=${encodeURIComponent(value)}`); };
+  const choosePurpose = (value: string) => {
+    setPurpose(value);
+    const params = new URLSearchParams({ id });
+    if (value) params.set("purpose", value);
+    router.replace(`/compliance/prescriptions/detail/?${params.toString()}`);
+  };
   const uploadFile = async () => {
     if (!file) return;
     setActionError(null);
@@ -49,6 +56,7 @@ export function PrescriptionDetailScreen() {
         </Field>
         <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Back to list</Link>
       </div>
+      {options.isError && <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void options.refetch()}>Try again</Button>}>{problemMessage(options.error, "Couldn't load prescription access options.")}</Callout>}
       {detail.isError && <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void detail.refetch()}>Try again</Button>}>{problemMessage(detail.error, "Couldn't load this prescription.")}</Callout>}
       {detail.isPending && purpose && <p className="p-4 text-[13px] text-ink-3">Loading restricted record…</p>}
       {detail.data && <>
@@ -57,7 +65,7 @@ export function PrescriptionDetailScreen() {
           <Fact label="Prescription number" value={detail.data.rxNumber || "Not recorded"} />
           <Fact label="Drug schedule" value={detail.data.schedule ?? "Not recorded"} />
           <Fact label="Prescription date" value={dateText(detail.data.rxDate)} />
-          <Fact label="Branch" value={detail.data.branchId ?? "Not recorded"} />
+          <Fact label="Branch" value={prescriptionBranchName(detail.data.branchId, options.data?.branches)} />
           <Fact label="Invoice reference" value={detail.data.invoiceNumber || "Not linked"} />
           <Fact label="Retention setting" value={detail.data.retentionYears == null ? "Not configured" : `${detail.data.retentionYears} years`} />
           <Fact label="Retention source" value={detail.data.retentionSource || "Tenant schedule configuration"} />
