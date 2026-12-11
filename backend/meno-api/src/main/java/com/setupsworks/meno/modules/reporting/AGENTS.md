@@ -55,3 +55,7 @@ REPORTING_RANGE_TOO_LARGE
 3. Always filtered by tenant and permitted branches.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: Financial dashboard (DSH-05, Hub #1280/#1281, 11-12-2026)
+- `GET /api/v1/dashboard/finance` (`finance.reports.view`: OWNER, ACCOUNTANT; V202612111000). Reads `sales::api` `SalesFinanceTotals`, `purchase::api` `PurchaseFinanceTotals`, `party::api` `OpeningBalances`; all branches, month to date, India time, before returns.
+- Cash, bank, receivables, payables, expenses and net GST payable are `NOT_AVAILABLE`: no data or no confirmed set-off rule. Never net GST on sales against GST on purchases here.
