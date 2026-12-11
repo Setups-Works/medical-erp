@@ -50,6 +50,10 @@ Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask 
    STOP. Nitheesh reviews and merges; the merge ticks the Hub. Never merge your own PR, never commit to main or develop, never move a card to Done yourself.
 ````
 
+## No questions: the AI decides
+
+The prompts copied from the Hub end with an **AUTONOMY** block. The developer pastes the prompt and walks away, so the AI must never finish with "what should I do next?". It audits what already exists on `develop`, builds only the gap, builds the page's other open features if the feature itself is already merged, and, if truly nothing is missing, comments on the Hub card for Nitheesh with the evidence. The only reason to stop is a missing or unconfirmed business or tax rule: it comments on the card, mentions `@prakalya`, builds everything that does not depend on it, and says what waits.
+
 ## Rules that make it safe in every tool
 
 - One page per developer at a time; the Hub refuses a page someone else holds.

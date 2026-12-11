@@ -17,4 +17,4 @@ Follow `docs/team/BUILD_A_PAGE.md` exactly. In short:
 
 Don't tick BE ready / FE ready / features or move cards to Done yourself: Nitheesh's merge does it through CI (`hub-on-merge.yml`).
 
-Missing business / tax rule: `npm run agent-task -- comment <n> "@prakalya …"` and stop. Never invent rules.
+Never end by asking the developer what to do next. If the page or feature turns out to be merged already, audit it against DONE WHEN and build what is left (including the page's other open features); if nothing is left, `comment` the evidence for @nitheesh and report the result. Missing business / tax rule: `npm run agent-task -- comment <n> "@prakalya …"` and stop. Never invent rules.
