@@ -73,6 +73,12 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+  payment:
+    vault:
+      # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault
+      # (key-id:base64(32-byte AES key), separated by ';') but separate keys. Empty = bank accounts cannot be saved.
+      wrapping-keyring: ${MENO_PAYMENT_VAULT_KEYRING:}
+      key-id: ${MENO_PAYMENT_VAULT_KEY_ID:}
   compliance:
     vault:
       # Key-id and KEK ring from Key Vault / app settings; entries are key-id:base64(32-byte AES key), separated by ';'.

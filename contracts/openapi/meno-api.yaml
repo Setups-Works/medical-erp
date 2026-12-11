@@ -206,6 +206,9 @@ tags:
   name: Purchase register
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
+- description: The business's own bank accounts. The number is stored encrypted and
+    only its last four digits come back.
+  name: Bank accounts
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
 - description: "Shops and warehouses: name, code, address, contact and their own licences."
@@ -1168,6 +1171,7 @@ paths:
           - BANNED_DRUG
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - BANK_ACCOUNT
       - in: query
         name: module
         required: false
@@ -1647,6 +1651,138 @@ paths:
       summary: Send the 6-digit SMS code
       tags:
       - Verification
+  /api/v1/bank-accounts:
+    get:
+      description: "Active ones first, then by holder name."
+      operationId: listBankAccounts
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccountPage"
+          description: One page
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccountPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Bank accounts (page envelope)
+      tags:
+      - Bank accounts
+    post:
+      description: The number is typed twice. For an IFSC in the directory the bank
+        and branch are filled from it; otherwise send bankName and branchName.
+      operationId: createBankAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBankAccountRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: "COMMON_VALIDATION_FAILED, PAYMENT_BANK_*"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: PAYMENT_BANK_ACCOUNT_TAKEN
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: "PAYMENT_VAULT_NOT_CONFIGURED, PAYMENT_VAULT_DECRYPT_FAILED"
+      summary: Add a bank account
+      tags:
+      - Bank accounts
+  /api/v1/bank-accounts/{id}:
+    put:
+      description: "If-Match: its version. The number and IFSC cannot change."
+      operationId: updateBankAccount
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: Saved; ETag = the new version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: PAYMENT_BANK_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccount"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Rename the holder or switch an account on or off
+      tags:
+      - Bank accounts
   /api/v1/barcodes:
     get:
       description: "q (2+ letters) matches the code or the medicine's name or code\
@@ -16711,6 +16847,61 @@ components:
           format: uuid
         name:
           type: string
+    BankAccount:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        active:
+          type: boolean
+        bankName:
+          type: string
+        branchName:
+          type: string
+        holderName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ifsc:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BankAccountPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankAccount"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BankAccountUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        holderName:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - active
+      - holderName
     BannedDrug:
       type: object
       properties:
@@ -22120,6 +22311,38 @@ components:
       - lines
       - note
       - reasonCode
+    NewBankAccountRequest:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+          minLength: 1
+          pattern: "\\s*[0-9]{9,18}\\s*"
+        bankName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        branchName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        confirmAccountNumber:
+          type: string
+          maxLength: 20
+          minLength: 0
+        holderName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        ifsc:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z]{4}0[A-Za-z0-9]{6}\\s*"
+      required:
+      - accountNumber
+      - confirmAccountNumber
+      - holderName
+      - ifsc
     NewBranchRequest:
       type: object
       properties:

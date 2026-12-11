@@ -11,6 +11,7 @@ export const ADMIN_TILES: { href: string; label: string; description: string; ic
   { href: "/admin/roles/", label: "Roles", description: "What each role may do, and who holds it.", icon: "shield", permission: "identity.role.view" },
   { href: "/admin/permissions/", label: "Permissions", description: "Every permission against every role.", icon: "key", permission: "identity.role.view" },
   { href: "/admin/number-series/", label: "Number series", description: "How invoices and other documents are numbered.", icon: "receipt", permission: "tenancy.numbering.manage" },
+  { href: "/admin/payment-modes/", label: "Payment settings", description: "Your UPI ID, payment modes and bank accounts.", icon: "receipt", permission: "sales.master.view" },
   { href: "/gst/settings/", label: "GST configuration", description: "GST registrations, tax rates and HSN rates.", icon: "landmark", permission: "taxation.settings.manage" },
   { href: "/admin/imports/", label: "Import centre", description: "Bring in medicines from a spreadsheet and review the results.", icon: "upload", permission: "imports.job.view" },
   { href: "/reports/audit/", label: "Audit log", description: "Who changed what, and when.", icon: "books", permission: "audit.log.view" },
