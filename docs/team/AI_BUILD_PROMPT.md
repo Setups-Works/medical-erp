@@ -1,0 +1,58 @@
+# AI build prompt (any tool: Claude Code, Codex, Antigravity, Cursor)
+
+Developers use different AI tools. The **same prompt works in all of them**: it relies only on files in this repo, never on a tool-specific feature. Pick a free page on **Hub → Build plan → Take a page** and press **Copy AI prompt** (it fills in the page name and route), or copy the text below.
+
+| Tool | How it finds the rules | Notes |
+|---|---|---|
+| Claude Code | `CLAUDE.md` → `AGENTS.md`, skills in `.claude/skills` (`build-page`, `build-next`, `close-phase`) | Can also say just "build the <page> page" |
+| Codex | `AGENTS.md` (root and every folder) | Paste the prompt; it reads the playbooks named in it |
+| Antigravity | `.agent/workflows/*.md` (`build-page`, `build-next`, `close-phase`) | "build the <page> page" or paste the prompt |
+| Cursor and others | `AGENTS.md` | Paste the prompt |
+
+Everything the tools need is in the repo: `AGENTS.md`, `docs/team/BUILD_A_PAGE.md`, the folder `AGENTS.md` files, and the Hub CLI `npm run agent-task`. If the tool supports sub-agents or parallel tasks, it may use them for the backend and frontend halves; if not, it does them in order. The result is the same.
+
+````text
+You are building one MENO page: <PAGE NAME> (<ROUTE>).
+Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.
+Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask me for more instructions.
+
+1. TAKE THE PAGE
+   cd project-management && npm run agent-task -- start-page "<ROUTE>"
+   It prints the brief: features, docs to read, existing code, DONE WHEN, and the exact PR title. If someone else holds the page, stop and tell me who.
+   Read every doc the brief lists and the AGENTS.md of every folder you will touch.
+   If a business or tax rule is missing: comment on the Hub task, mention @prakalya, and stop. Never invent a rule.
+
+2. BRANCH
+   git fetch origin && git switch -c feature/<BE#>-<page-name> origin/develop
+
+3. BUILD, in this order (do not skip a layer)
+   a. Database: a NEW Flyway file V<yyyyMMddHHmm>__<what>.sql later than every existing one (never edit an applied one); tenant_id, RLS, indexes, audit columns; update docs/database/DATA_MODEL.md.
+   b. Backend: Spring module (api/web/service/domain/repository), Bean Validation, audit, idempotency if money or stock moves, integration tests including a CROSS-TENANT test. Regenerate OpenAPI and packages/api-client.
+   c. Frontend: apps/web screen from packages/ui, TanStack Query hooks in features/<name>/queries.ts, Zod forms, tokens only, keyboard-operable, 1280 and 375 wide, Light and Dark, real API.
+   d. Tests: unit tests for every business rule, a Playwright spec for the page. Never skip or disable a test.
+   e. Docs: folder AGENTS.md, docs/planning/CURRENT_STATE.md.
+
+4. VERIFY (fix every failure)
+   pnpm sync:develop
+   (cd backend/meno-api && ./mvnw verify)
+   pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav
+   Commit contracts/openapi/meno-api.yaml if verify regenerated it.
+
+5. REVIEW YOURSELF
+   Check your diff against AGENTS.md section 4: module boundaries, tenant isolation, money and stock rules, posted documents immutable, audit, four-layer validation, nothing hard-coded, docs updated. Fix what you find. Tick DONE WHEN honestly: anything not built is written as "not built" and the PR is partial.
+
+6. HAND OVER
+   Conventional commits. NO AI attribution anywhere (no Co-Authored-By, no "Generated with").
+   Push the branch and open ONE PR into develop, titled exactly as the brief printed:
+     feat(<area>): <PAGE NAME> page · BE #<n> FE #<n> · DB | no DB · <FEATURE IDs>
+   with the line "Hub tasks: #<BE#> #<FE#>", the DONE WHEN list ticked, test evidence, screenshots (light and dark).
+   Then: npm run agent-task -- finish-page "<ROUTE>" "what changed · PR link · how verified"   (add --partial if a later-phase feature is not built).
+   STOP. Nitheesh reviews and merges; the merge ticks the Hub. Never merge your own PR, never commit to main or develop, never move a card to Done yourself.
+````
+
+## Rules that make it safe in every tool
+
+- One page per developer at a time; the Hub refuses a page someone else holds.
+- Never push to `main` or `develop`; never merge your own PR.
+- If CI is red after you push, read the failing job and fix it on your branch before asking for review.
+- Your Hub identity comes from `project-management/.env.local` (`HUB_AGENT_AS`); if it is missing, ask Nitheesh, do not invent one.
