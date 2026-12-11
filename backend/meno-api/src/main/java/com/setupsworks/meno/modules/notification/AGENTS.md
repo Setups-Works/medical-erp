@@ -16,7 +16,7 @@
 - **Not built:** the evaluators that raise the alerts (low stock, near expiry, credit overdue, licence expiry, device not synced): each comes with the data it watches and calls `InAppNotifier`, reading its rule from `AlertRuleService` (a read facade is added then). Email, WhatsApp and SMS delivery (NTF-02..04), recipient choice, unread badge in the header, push.
 
 ## Built so far (P4, Email notifications page, Hub BE #1256, 09-12-2026)
-- `V202612091400__notification_email_setting.sql`: table `email_setting` (see DATA_MODEL.md), permissions `notification.email.view` / `.manage` (OWNER only: the page's OW).
+- `V202612101000__notification_email_setting.sql`: table `email_setting` (see DATA_MODEL.md), permissions `notification.email.view` / `.manage` (OWNER only: the page's OW).
 - `GET /api/v1/email-settings` (ETag = version, 0 until first saved; `serverConfigured` false when `spring.mail.host` is empty), `PUT` with `If-Match` (428 without, stale 409 `COMMON_VERSION_CONFLICT`; the same values change nothing and are not audited; audited otherwise, entity `EMAIL_SETTING`), `POST /email-settings/test` `{ to }` (one per business per 30 s, kept in memory). `EmailSettingService` + `EmailSettingStore` (JDBC) + `EmailSettingController`.
 - `EmailSender.OutgoingEmail` has optional `senderName` and `replyTo` (3-argument constructor kept). `SmtpEmailSender` puts the name in front of MENO's own From address (never a business's domain) and sets Reply-To; a name that could break the header is dropped.
 - `EmailSettingService.allows(Kind)` (INVOICES, REPORTS, ALERTS): false until the business switched email on and allowed that kind. The senders that email invoices, reports and alerts must check it and send after commit (rule 2).

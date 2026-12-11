@@ -12,10 +12,10 @@ security:
 tags:
 - description: The drug schedules and the rules the pharmacy has recorded for each.
   name: Drug schedules
-- description: "How much discount was given, by medicine and by user."
-  name: Discount report
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "How much discount was given, by medicine and by user."
+  name: Discount report
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
 - description: Headline counter numbers for the retail dashboard.
@@ -2181,7 +2181,7 @@ paths:
       - Brands
   /api/v1/bulk-updates:
     get:
-      operationId: list_7
+      operationId: listBulkUpdates
       parameters:
       - in: query
         name: status
@@ -10420,7 +10420,7 @@ paths:
         \ first. gross is the value before discount (qty x rate), discountPct is discount\
         \ over gross. from / to are inclusive dates on the invoice date; q (2+ letters)\
         \ matches the medicine name or code."
-      operationId: items_2
+      operationId: discountReportItems
       parameters:
       - in: query
         name: branchId
@@ -10642,7 +10642,7 @@ paths:
     get:
       description: "Posted invoices only (reversed are excluded), biggest taxable\
         \ amount first, then name. amount is the sum of the lines' taxable values."
-      operationId: items_2
+      operationId: purchaseReportItems
       parameters:
       - in: query
         name: supplierId
@@ -12578,7 +12578,7 @@ paths:
       description: "Newest first. status is PENDING_APPROVAL, APPROVED, REJECTED or\
         \ CANCELLED; q searches the number and the note (2+ characters); from / to\
         \ (yyyy-MM-dd, inclusive, Asia/Kolkata days) filter on the day it was written."
-      operationId: listAdjustments
+      operationId: listStockAdjustments
       parameters:
       - in: query
         name: status
