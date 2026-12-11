@@ -1119,6 +1119,8 @@ paths:
           type: string
           enum:
           - USER
+          - AUDIT_LOG
+          - AUDIT_STREAM
           - ROLE
           - PERMISSION
           - INVITATION
@@ -1260,6 +1262,228 @@ paths:
       summary: "Audit entries, newest first (page envelope)"
       tags:
       - Audit
+  /api/v1/audit-events/export:
+    get:
+      description: "Same filters as the list (not the area), oldest first, with each\
+        \ entry's chain number and hash. At most meno.audit.export.max-rows entries;\
+        \ X-Meno-Export-Truncated says when a narrower period is needed. The download\
+        \ is itself audited."
+      operationId: exportAuditEvents
+      parameters:
+      - in: query
+        name: format
+        required: false
+        schema:
+          type: string
+          default: CSV
+          enum:
+          - CSV
+          - JSON
+      - in: query
+        name: userId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: action
+        required: false
+        schema:
+          type: string
+          enum:
+          - SIGN_IN
+          - SIGN_OUT_ALL
+          - PASSWORD_RESET
+          - CREATE
+          - UPDATE
+          - ARCHIVE
+          - DEACTIVATE
+          - REACTIVATE
+          - INVITE
+          - RESEND
+          - REVOKE
+          - ACCEPT
+          - GRANT
+          - RESET
+          - SKIP
+          - GO_LIVE
+          - APPROVE
+          - DISCARD
+          - REJECT
+          - CANCEL
+          - MERGE
+          - EXPORT
+          - DELETE
+      - in: query
+        name: entityType
+        required: false
+        schema:
+          type: string
+          enum:
+          - USER
+          - AUDIT_LOG
+          - AUDIT_STREAM
+          - ROLE
+          - PERMISSION
+          - INVITATION
+          - BUSINESS
+          - COMPANY
+          - LICENCE
+          - BRANCH
+          - BOOKS
+          - SETTINGS
+          - ONBOARDING
+          - ITEM
+          - MANUFACTURER
+          - ITEM_CATEGORY
+          - STORAGE_CONDITION
+          - SALT
+          - COMPOSITION
+          - BRAND
+          - SCHEDULE_RULE
+          - UNIT
+          - UNIT_CONVERSION
+          - NUMBER_SERIES
+          - TAX_RATE
+          - HSN_TAX
+          - GST_RATE_CHANGE
+          - FILE
+          - IMPORT_JOB
+          - BULK_UPDATE_JOB
+          - SUPPLIER
+          - CUSTOMER
+          - CUSTOMER_GROUP
+          - SUPPLIER_PRICE
+          - GOODS_RECEIPT
+          - PURCHASE_ORDER
+          - SUPPLIER_CLAIM
+          - PURCHASE_RETURN
+          - SALES_RETURN
+          - FREE_QTY_SCHEME
+          - RACK
+          - STOCK_ADJUSTMENT
+          - ITEM_BRANCH_SETTING
+          - BATCH
+          - STOCK_RECONCILIATION
+          - IMPORT_TEMPLATE_JOB
+          - PRESCRIPTION
+          - PRESCRIPTION_ACCESS
+          - PRESCRIPTION_ATTACHMENT
+          - PRESCRIPTION_VAULT_POLICY
+          - DEVICE
+          - PRINTER_PROFILE
+          - COUNTER
+          - PRACTICE_SESSION
+          - ALERT_RULE
+          - EMAIL_SETTING
+          - SALESMAN
+          - TRANSPORTER
+          - TERMS_CONDITION
+          - NARRATION
+          - PAYMENT_MODE
+          - DOCTOR
+          - HELD_BILL
+          - BANNED_DRUG
+          - RETURN_INSPECTION
+          - CEILING_PRICE
+          - BANK_ACCOUNT
+      - in: query
+        name: entityId
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: The file
+        "400":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: "AUDIT_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+      summary: Download the audit log as CSV or JSON (ADM-18)
+      tags:
+      - Audit
+  /api/v1/audit-events/integrity:
+    get:
+      operationId: auditIntegrity
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditIntegrityStatus"
+          description: "Size of the chain, anchors, the nightly check's latest answer"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditIntegrityStatus"
+          description: COMMON_PERMISSION_DENIED
+      summary: Is the audit log intact? What the nightly check and the signed anchors
+        say (SEC-01)
+      tags:
+      - Audit
+  /api/v1/audit-events/integrity/verify:
+    post:
+      description: Recomputes every link of the chain and compares the signed anchors.
+        Read-only.
+      operationId: verifyAuditIntegrity
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditIntegrity"
+          description: "ok, or the first entry that does not fit"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditIntegrity"
+          description: COMMON_PERMISSION_DENIED
+      summary: Verify the audit log now (SEC-01 "Verify records")
+      tags:
+      - Audit
   /api/v1/audit-events/options:
     get:
       operationId: auditOptions
@@ -1277,6 +1501,142 @@ paths:
                 $ref: "#/components/schemas/AuditOptions"
           description: COMMON_PERMISSION_DENIED
       summary: "Filter lists: the tenant's people, kinds of record and actions"
+      tags:
+      - Audit
+  /api/v1/audit-stream-endpoints:
+    get:
+      operationId: listAuditStreams
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditStreamView"
+          description: Streams with their delivery state; secrets are never listed
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditStreamView"
+          description: COMMON_PERMISSION_DENIED
+      summary: The business's audit streams
+      tags:
+      - Audit
+    post:
+      description: "Posts new entries, signed, from now on. The signing secret is\
+        \ in the response once."
+      operationId: createAuditStream
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditStreamRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamCreated"
+          description: AuditStreamCreated; secret shown once
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamCreated"
+          description: "AUDIT_STREAM_URL_INVALID, field errors"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamCreated"
+          description: AUDIT_STREAM_LABEL_TAKEN
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamCreated"
+          description: AUDIT_STREAM_NOT_CONFIGURED
+      summary: Start streaming the audit log to an address
+      tags:
+      - Audit
+  /api/v1/audit-stream-endpoints/{id}:
+    delete:
+      operationId: deleteAuditStream
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: AUDIT_STREAM_NOT_FOUND
+      summary: Stop and remove a stream
+      tags:
+      - Audit
+    put:
+      operationId: updateAuditStream
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditStreamRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamView"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamView"
+          description: AUDIT_STREAM_NOT_FOUND
+      summary: "Change a stream's name, address, or switch it on or off"
+      tags:
+      - Audit
+  /api/v1/audit-stream-endpoints/{id}/rotate-secret:
+    post:
+      operationId: rotateAuditStreamSecret
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamCreated"
+          description: "New secret, shown once"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditStreamCreated"
+          description: AUDIT_STREAM_NOT_FOUND
+      summary: Make a new signing secret (the old one stops working at once)
       tags:
       - Audit
   /api/v1/auth/login:
@@ -17175,6 +17535,43 @@ components:
         totalPages:
           type: integer
           format: int32
+    AuditIntegrity:
+      type: object
+      properties:
+        anchorsChecked:
+          type: integer
+          format: int32
+        anchorsSigned:
+          type: boolean
+        brokenSeq:
+          type: integer
+          format: int64
+        checkedAt:
+          type: string
+          format: date-time
+        ok:
+          type: boolean
+        reason:
+          type: string
+        rowsChecked:
+          type: integer
+          format: int64
+    AuditIntegrityStatus:
+      type: object
+      properties:
+        anchors:
+          type: integer
+          format: int32
+        chainedEntries:
+          type: integer
+          format: int64
+        lastCheck:
+          $ref: "#/components/schemas/AuditIntegrity"
+        lastSeq:
+          type: integer
+          format: int64
+        signingConfigured:
+          type: boolean
     AuditOptions:
       type: object
       properties:
@@ -17201,6 +17598,58 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    AuditStreamCreated:
+      type: object
+      properties:
+        endpoint:
+          $ref: "#/components/schemas/AuditStreamView"
+        secret:
+          type: string
+    AuditStreamRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        label:
+          type: string
+          maxLength: 80
+          minLength: 0
+        url:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - label
+      - url
+    AuditStreamView:
+      type: object
+      properties:
+        deliveredUpTo:
+          type: integer
+          format: int64
+        enabled:
+          type: boolean
+        failures:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        lastDeliveredAt:
+          type: string
+          format: date-time
+        lastStatus:
+          type: string
+        nextAttemptAt:
+          type: string
+          format: date-time
+        secretVersion:
+          type: integer
+          format: int32
+        url:
           type: string
     BankAccount:
       type: object

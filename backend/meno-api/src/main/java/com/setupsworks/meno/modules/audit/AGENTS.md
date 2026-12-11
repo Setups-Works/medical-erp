@@ -1,6 +1,6 @@
 # Module `audit` — AGENTS.md
 
-**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P1 (trail) / P2 (report) · **Features:** PLT-12
+**Owner:** Nitheesh · **QA:** Ashok · **Phase:** P1 (trail) / P2 (report) · **Features:** PLT-12, ADM-18, SEC-01 (audit log part)
 
 ## Purpose
 Append-only audit trail for masters, documents, set-up and sign-ins, and the Audit report that reads it
@@ -20,6 +20,41 @@ a session time zone. It takes an advisory lock (safe on several instances) and s
 rows already sit in `audit_log_default` is not created: the job logs an error, and someone moves those rows out first.
 A failed run is logged, never fatal: entries still land in the default partition.
 
+## Tamper-evident chain (SEC-01, V202612111500)
+Every `audit_log` row gets `seq` (1, 2, 3 … per tenant, no gaps), `prev_hash` and `hash` from the trigger
+`trg_audit_log_chain` (BEFORE INSERT; values sent by the app are overwritten). `hash = SHA-256(jsonb_build_array(
+'meno-audit-v1', prev_hash hex, seq, id, tenant, user, action, entity_type, entity_id, summary, before, after, ip,
+at in microseconds))`: the one definition is the SQL function `audit_row_hash`, used by the trigger and the verifier, so
+Java has no copy of the format. The trigger takes a per-tenant advisory lock until commit and updates
+`audit_chain_head` in the same transaction (a rollback leaves no gap); audit writes of one tenant therefore queue
+briefly, which is the price of a linear chain. Rows from before the migration have no `seq` and stay outside the chain.
+- `AuditChainService.check(tenant)` (also behind `POST /audit-events/integrity/verify`, read-only): finds the first
+  entry whose number is not the next one (GAP), whose previous hash is not the one before's hash (LINK) or whose hash is not
+  what its fields give now (CONTENT); then compares the head, the row count, and every signed anchor.
+- `AuditAnchorJob` (daily 00:10 UTC, `meno.audit.chain.cron` / `.enabled`): signs the head of each tenant once a day into
+  `audit_anchor` (insert-only; HMAC-SHA256 with a key derived from `meno.audit.keyring` / `meno.audit.key-id`, the key
+  id is stored), then verifies and keeps the answer in `audit_chain_check` for the page. A break logs
+  `AUDIT_CHAIN_BREAK` at ERROR (the S1 alert rule keys on it). No key set = no anchors, the chain is still verified.
+- **Not built (needs infrastructure, DevOps):** the copy of each anchor in immutable object storage (ADR-0016), the S1 alert rule
+  itself, and chains for posted documents and statutory registers (their modules add them with `audit_row_hash`'s
+  pattern). ADR-0016 is still Proposed.
+
+## Export and streaming (ADM-18)
+- `GET /audit-events/export?format=CSV|JSON&userId&action&entityType&entityId&from&to` (`audit.log.export`): oldest first,
+  chain number + hash per entry, at most `meno.audit.export.max-rows` (50 000, builder's choice, Prakalya to confirm; headers
+  `X-Meno-Export-Truncated` / `-Total`), CSV with a BOM and a leading `'` on cells that start `= + - @` (formula
+  injection). The download is itself an audit entry (`EXPORT` on `AUDIT_LOG`). No area filter.
+- `/api/v1/audit-stream-endpoints` (`audit.stream.manage`): a business adds https addresses; `AuditStreamDelivery`
+  (poll `meno.audit.stream.poll-ms`) posts new entries in chain order, at least once, in batches of `.batch-size`:
+  body `{type:"audit.entries", streamId, sentAt, events:[{number,…,hash}]}`, header
+  `X-Meno-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`. The secret is derived (not stored) from the audit key,
+  endpoint id and `secret_version`, shown once on create / rotate. A new stream starts at the chain's end. Backoff 30 s
+  doubling to 1 h; off after 25 failures in a row. Addresses: https only and public (no loopback, private, link-local,
+  CGNAT, unique-local), checked when saved and before every delivery, redirects never followed (`StreamUrlGuard`);
+  `meno.audit.stream.allow-insecure` lifts that for local development and tests only.
+- Errors: `AUDIT_STREAM_URL_INVALID` (400), `AUDIT_STREAM_LABEL_TAKEN` (409), `AUDIT_STREAM_NOT_FOUND` (404),
+  `AUDIT_STREAM_NOT_CONFIGURED` (503, no key).
+
 ## Public API (`audit.api`)
 - `AuditRecorder.record(AuditEvent)` — call inside the business transaction. `AuditEvent.of(action, entity, id,
   summary).before(x).after(y)`; `x` / `y` are maps or records. Tenant and person come from the request;
@@ -37,6 +72,12 @@ A failed run is logged, never fatal: entries still land in the default partition
 | GET | `/api/v1/activity?userId&module&from&to&page&size` | `audit.activity.view` |
 | GET | `/api/v1/audit-events/options` | `audit.log.view` |
 | GET | `/api/v1/audit-events?userId&action&entityType&entityId&from&to&page&size` | `audit.log.view` |
+| GET | `/api/v1/audit-events/export?format&…filters` | `audit.log.export` |
+| GET | `/api/v1/audit-events/integrity` | `audit.log.view` |
+| POST | `/api/v1/audit-events/integrity/verify` | `audit.log.view` |
+| GET POST | `/api/v1/audit-stream-endpoints` | `audit.stream.manage` |
+| PUT DELETE | `/api/v1/audit-stream-endpoints/{id}` | `audit.stream.manage` |
+| POST | `/api/v1/audit-stream-endpoints/{id}/rotate-secret` | `audit.stream.manage` |
 
 `from` inclusive, `to` exclusive (ISO-8601 instants; the client turns the user's local days into instants).
 
@@ -67,9 +108,9 @@ settings, skipped steps, go-live), catalog (medicine changes, manufacturers adde
 - RLS is set on `audit_log` only. Partitions read directly (`audit_log_2026_11`, `audit_log_default`) don't carry the
   policy, and `meno_app` can select them through default privileges. The app always reads through `audit_log`;
   revoke direct partition access when roles are hardened (SECURITY.md least privilege).
-- Archiving old months (detach + export) is not built; retention comes with ADM-18.
+- Archiving old months (detach + export) is not built; retention is a later task (export exists now).
 - Failed sign-ins aren't recorded: identity doesn't reveal which account an unknown identifier belongs to.
-- Export (Excel / PDF) and streaming to a SIEM come with ADM-18.
+- Export is CSV / JSON (no Excel / PDF).
 
 - PLT-12: `module` filter on `/api/v1/audit-events` (areas derived from the record type; OTHER = every type not mapped), `modules` in `/options`, `module` / `moduleLabel` on each entry. Also served at `/admin/audit`.
 

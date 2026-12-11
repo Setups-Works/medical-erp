@@ -304,6 +304,8 @@ export const keys = {
     all: ["audit"] as const,
     options: ["audit", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
+    integrity: ["audit", "integrity"] as const,
+    streams: ["audit", "streams"] as const,
   },
 
   // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh

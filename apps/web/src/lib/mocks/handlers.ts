@@ -647,7 +647,99 @@ const auditHandlers = [
       return HttpResponse.json({ items, page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
+  // Tamper-evident chain, export and streaming (SEC-01, ADM-18). The mock chain is always intact unless
+  // sessionStorage "meno.mock.audit.chain" = "broken" (E2E: the red result).
+  http.get(
+    `${API}/audit-events/integrity`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.log.view")) return denied();
+      const n = auditEntries(tenant).length;
+      return HttpResponse.json({ chainedEntries: n, lastSeq: n, anchors: 1, signingConfigured: true, lastCheck: { checkedAt: new Date().toISOString(), ok: true, rowsChecked: n, anchorsChecked: 1, anchorsSigned: true } });
+    }),
+  ),
+  http.post(
+    `${API}/audit-events/integrity/verify`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.log.view")) return denied();
+      const n = auditEntries(tenant).length;
+      if (sessionStorage.getItem("meno.mock.audit.chain") === "broken") {
+        return HttpResponse.json({ checkedAt: new Date().toISOString(), ok: false, rowsChecked: n, anchorsChecked: 0, anchorsSigned: true, brokenSeq: 2, reason: "Entry 2 was changed after it was written." });
+      }
+      return HttpResponse.json({ checkedAt: new Date().toISOString(), ok: true, rowsChecked: n, anchorsChecked: 1, anchorsSigned: true });
+    }),
+  ),
+  http.get(
+    `${API}/audit-events/export`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("audit.log.export")) return denied();
+      const format = new URL(request.url).searchParams.get("format") === "JSON" ? "JSON" : "CSV";
+      const rows = auditEntries(tenant);
+      const body =
+        format === "JSON"
+          ? JSON.stringify({ truncated: false, total: rows.length, entries: rows.map((e, i) => ({ number: i + 1, at: e.at, summary: e.summary })) })
+          : ["Number,When (UTC),Summary", ...rows.map((e, i) => `${i + 1},${e.at},${e.summary}`)].join("\r\n");
+      return new HttpResponse(body, { headers: { "Content-Type": format === "JSON" ? "application/json" : "text/csv", "Content-Disposition": `attachment; filename="audit-log.${format === "JSON" ? "json" : "csv"}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/audit-stream-endpoints`,
+    withAuth(({ user, tenant }) => {
+      if (!permissionsOf(user).includes("audit.stream.manage")) return denied();
+      return HttpResponse.json(mockAuditStreams(tenant.id));
+    }),
+  ),
+  http.post(
+    `${API}/audit-stream-endpoints`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("audit.stream.manage")) return denied();
+      const body = (await request.json()) as { label: string; url: string };
+      if (!body.url.startsWith("https://")) return problem(400, "AUDIT_STREAM_URL_INVALID", "The address must start with https://.");
+      const list = mockAuditStreams(tenant.id);
+      if (list.some((s) => s.label.toLowerCase() === body.label.trim().toLowerCase())) return problem(409, "AUDIT_STREAM_LABEL_TAKEN", "You already have a stream with that name.");
+      const endpoint = { id: newId(), label: body.label.trim(), url: body.url.trim(), enabled: true, failures: 0, deliveredUpTo: 0, secretVersion: 1 };
+      list.push(endpoint);
+      return HttpResponse.json({ endpoint, secret: `whsec_${"ab12".repeat(16)}` }, { status: 201 });
+    }),
+  ),
+  http.put(
+    `${API}/audit-stream-endpoints/:id`,
+    withAuth<{ id: string }>(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("audit.stream.manage")) return denied();
+      const found = mockAuditStreams(tenant.id).find((s) => s.id === params.id);
+      if (!found) return problem(404, "AUDIT_STREAM_NOT_FOUND", "That stream doesn't exist.");
+      Object.assign(found, (await request.json()) as object);
+      return HttpResponse.json(found);
+    }),
+  ),
+  http.post(
+    `${API}/audit-stream-endpoints/:id/rotate-secret`,
+    withAuth<{ id: string }>(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("audit.stream.manage")) return denied();
+      const found = mockAuditStreams(tenant.id).find((s) => s.id === params.id);
+      if (!found) return problem(404, "AUDIT_STREAM_NOT_FOUND", "That stream doesn't exist.");
+      found.secretVersion += 1;
+      return HttpResponse.json({ endpoint: found, secret: `whsec_${"cd34".repeat(16)}` });
+    }),
+  ),
+  http.delete(
+    `${API}/audit-stream-endpoints/:id`,
+    withAuth<{ id: string }>(({ user, tenant, params }) => {
+      if (!permissionsOf(user).includes("audit.stream.manage")) return denied();
+      const list = mockAuditStreams(tenant.id);
+      const at = list.findIndex((s) => s.id === params.id);
+      if (at < 0) return problem(404, "AUDIT_STREAM_NOT_FOUND", "That stream doesn't exist.");
+      list.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
 ];
+
+const auditStreamStore = new Map<string, { id: string; label: string; url: string; enabled: boolean; failures: number; deliveredUpTo: number; secretVersion: number }[]>();
+/** The mock tenant's streams, kept for the session of the page only (local dev and E2E). */
+function mockAuditStreams(tenantId: string) {
+  if (!auditStreamStore.has(tenantId)) auditStreamStore.set(tenantId, []);
+  return auditStreamStore.get(tenantId)!;
+}
 
 // ---------------------------------------------------------------- activity timeline (audit ActivityController, DSH-07)
 // Same synthetic entries as the audit report, as one-line summaries (no before / after / ip) grouped into areas.

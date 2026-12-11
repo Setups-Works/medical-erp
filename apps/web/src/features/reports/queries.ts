@@ -1,9 +1,11 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Paths } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { fileNameFromDisposition } from "@/features/catalog/utils";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
 
 // ---------------------------------------------------------------- audit report (audit /api/v1/audit-events)
 
@@ -23,6 +25,46 @@ export function useAuditEvents(filter: AuditFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- tamper-evident log, export and streaming (SEC-01, ADM-18)
+
+/** Size of the chain, signed anchors and the nightly check's latest answer. */
+export const useAuditIntegrity = (enabled = true) => useQuery({ queryKey: keys.audit.integrity, queryFn: () => api.get("/api/v1/audit-events/integrity"), enabled });
+
+/** "Verify records": recomputes the whole chain now. Read-only; the answer comes back, nothing is stored. */
+export const useVerifyAudit = () => useMutation({ mutationFn: () => api.post("/api/v1/audit-events/integrity/verify") });
+
+export type AuditExportRequest = { format: "CSV" | "JSON"; from?: string; to?: string };
+
+/** Downloads the log as a file; the download itself is written to the audit trail by the API. */
+export function useExportAudit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (req: AuditExportRequest) => {
+      const res = await api.download("/api/v1/audit-events/export", { query: req });
+      const name = fileNameFromDisposition(res.contentDisposition, req.format === "CSV" ? "audit-log.csv" : "audit-log.json");
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.audit.all }),
+  });
+}
+
+export const useAuditStreams = (enabled = true) => useQuery({ queryKey: keys.audit.streams, queryFn: () => api.get("/api/v1/audit-stream-endpoints"), enabled, refetchInterval: 30_000 });
+
+function useStreamMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: keys.audit.all }) });
+}
+
+export const useCreateAuditStream = () => useStreamMutation((body: { label: string; url: string }) => api.post("/api/v1/audit-stream-endpoints", { body }));
+
+export const useUpdateAuditStream = () =>
+  useStreamMutation(({ id, body }: { id: string; body: { label: string; url: string; enabled: boolean } }) => api.put("/api/v1/audit-stream-endpoints/{id}", { params: { id }, body }));
+
+export const useRotateAuditStreamSecret = () => useStreamMutation((id: string) => api.post("/api/v1/audit-stream-endpoints/{id}/rotate-secret", { params: { id } }));
+
+export const useDeleteAuditStream = () => useStreamMutation((id: string) => api.delete("/api/v1/audit-stream-endpoints/{id}", { params: { id } }));
 
 // ---------------------------------------------------------------- purchase history, all suppliers (reporting, RPT-03)
 
