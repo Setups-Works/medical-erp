@@ -14,7 +14,7 @@ Rules:
 |---|---|---|---|---|---|---|---|
 | Dashboard | Home dashboard | /dashboard | B | RPT-01, DSH-01, DSH-08 |  | `G H` | `all` |
 | Dashboard | Retail dashboard | /dashboard/retail | R | DSH-02 |  |  | `sales.dashboard.view` |
-| Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  |  |
+| Dashboard | Wholesale dashboard | /dashboard/wholesale | W | DSH-03 |  |  | `sales.wholesale.view` |
 | Dashboard | Inventory dashboard | /dashboard/inventory | B | DSH-04 |  |  | `inventory.dashboard.view` |
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  |  |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
