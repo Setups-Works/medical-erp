@@ -4,6 +4,12 @@ import type { CeilingPriceForm, CeilingPriceValues, DoctorForm, DoctorValues } f
 
 export const MIN_SEARCH = 2;
 
+/** Prescription detail responses keep branch identifiers; show the configured name when it is available. */
+export function prescriptionBranchName(branchId: string | undefined, branches: { id?: string; name?: string }[] | undefined): string {
+  if (!branchId || !branches) return "Branch unavailable";
+  return branches.find((branch) => branch.id === branchId)?.name || "Branch unavailable";
+}
+
 /** The search as the API takes it: nothing until there are enough characters. */
 export const doctorSearchTerm = (search: string) => {
   const q = search.trim();

@@ -34,7 +34,7 @@ class DiscountReportController {
         this.service = service;
     }
 
-    @Operation(summary = "Discount given, medicine by medicine (page envelope)",
+    @Operation(operationId = "discountReportItems", summary = "Discount given, medicine by medicine (page envelope)",
             description = "Posted invoices only, lines with a discount only; biggest discount first. gross is the value "
                     + "before discount (qty x rate), discountPct is discount over gross. from / to are inclusive "
                     + "dates on the invoice date; q (2+ letters) matches the medicine name or code.")

@@ -921,7 +921,7 @@ export interface paths {
             cookie?: never;
         };
         /** Bulk updates, newest first (page envelope) */
-        get: operations["list_7"];
+        get: operations["listBulkUpdates"];
         put?: never;
         /**
          * Start a bulk change
@@ -4308,7 +4308,7 @@ export interface paths {
          * Discount given, medicine by medicine (page envelope)
          * @description Posted invoices only, lines with a discount only; biggest discount first. gross is the value before discount (qty x rate), discountPct is discount over gross. from / to are inclusive dates on the invoice date; q (2+ letters) matches the medicine name or code.
          */
-        get: operations["items_3"];
+        get: operations["discountReportItems"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4368,7 +4368,7 @@ export interface paths {
          * What was bought, medicine by medicine (page envelope)
          * @description Posted invoices only (reversed are excluded), biggest taxable amount first, then name. amount is the sum of the lines' taxable values.
          */
-        get: operations["items_2"];
+        get: operations["purchaseReportItems"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4981,7 +4981,7 @@ export interface paths {
          * Stock adjustments (page envelope)
          * @description Newest first. status is PENDING_APPROVAL, APPROVED, REJECTED or CANCELLED; q searches the number and the note (2+ characters); from / to (yyyy-MM-dd, inclusive, Asia/Kolkata days) filter on the day it was written.
          */
-        get: operations["listAdjustments"];
+        get: operations["listStockAdjustments"];
         put?: never;
         /**
          * Record a stock adjustment (waits for approval; stock does not change yet)
@@ -14319,7 +14319,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    listBulkUpdates: {
         parameters: {
             query?: {
                 status?: "PENDING_APPROVAL" | "APPLIED" | "REJECTED";
@@ -23510,7 +23510,7 @@ export interface operations {
             };
         };
     };
-    items_3: {
+    discountReportItems: {
         parameters: {
             query?: {
                 branchId?: string;
@@ -23647,7 +23647,7 @@ export interface operations {
             };
         };
     };
-    items_2: {
+    purchaseReportItems: {
         parameters: {
             query?: {
                 supplierId?: string;
@@ -25306,7 +25306,7 @@ export interface operations {
             };
         };
     };
-    listAdjustments: {
+    listStockAdjustments: {
         parameters: {
             query?: {
                 status?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED" | "CANCELLED";

@@ -89,7 +89,7 @@ class BulkUpdateController {
                 .body(job);
     }
 
-    @Operation(summary = "Bulk updates, newest first (page envelope)")
+    @Operation(operationId = "listBulkUpdates", summary = "Bulk updates, newest first (page envelope)")
     @ApiResponse(responseCode = "200", description = "One page of jobs")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping

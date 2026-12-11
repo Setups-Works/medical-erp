@@ -61,7 +61,7 @@ class StockAdjustmentController {
         this.service = service;
     }
 
-    @Operation(summary = "Stock adjustments (page envelope)", description = "Newest first. status is PENDING_APPROVAL, "
+    @Operation(operationId = "listStockAdjustments", summary = "Stock adjustments (page envelope)", description = "Newest first. status is PENDING_APPROVAL, "
             + "APPROVED, REJECTED or CANCELLED; q searches the number and the note (2+ characters); from / to "
             + "(yyyy-MM-dd, inclusive, Asia/Kolkata days) filter on the day it was written.")
     @ApiResponse(responseCode = "200", description = "One page of adjustments")
