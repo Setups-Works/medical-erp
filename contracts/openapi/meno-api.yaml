@@ -235,6 +235,8 @@ tags:
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
+- description: In-app alerts switched off per role or by a person for themselves.
+  name: Notification choices
 - description: "The movement ledger of a period, newest first."
   name: Stock movements
 - description: "Barcodes of the medicines: search, scan lookup and the kinds."
@@ -7535,6 +7537,111 @@ paths:
       summary: "Search the medicine reference by brand, salt or pack"
       tags:
       - Medicine reference
+  /api/v1/notification-choices/mine:
+    get:
+      operationId: getMyAlertChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAlerts"
+          description: Every alert with my choice
+      summary: My own alert choices
+      tags:
+      - Notification choices
+  /api/v1/notification-choices/mine/{code}:
+    put:
+      operationId: setMyAlertChoice
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAlerts"
+          description: My choices after the change
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAlerts"
+          description: NOTIFICATION_RULE_UNKNOWN
+      summary: Switch one of my alerts on or off
+      tags:
+      - Notification choices
+  /api/v1/notification-choices/roles:
+    get:
+      operationId: getRoleAlertChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: "The roles, and per alert the roles that don't get it"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: COMMON_PERMISSION_DENIED
+      summary: Which roles get which alert
+      tags:
+      - Notification choices
+  /api/v1/notification-choices/roles/{role}/{code}:
+    put:
+      operationId: setRoleAlertChoice
+      parameters:
+      - in: path
+        name: role
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: The choices after the change
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAlerts"
+          description: "NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN"
+      summary: Switch an alert on or off for a role
+      tags:
+      - Notification choices
   /api/v1/notifications:
     get:
       description: Newest first. unread=true keeps only the ones not read yet. Every
@@ -16689,6 +16796,13 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AlertRole:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     AlertRuleList:
       type: object
       properties:
@@ -16738,6 +16852,13 @@ components:
         version:
           type: integer
           format: int64
+    AlertSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     AttachmentSummary:
       type: object
       properties:
@@ -22274,6 +22395,26 @@ components:
           type: string
         outQty:
           type: string
+    MyAlert:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        label:
+          type: string
+        offForMyRoles:
+          type: boolean
+    MyAlerts:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyAlert"
     Named:
       type: object
       properties:
@@ -25626,6 +25767,28 @@ components:
         limit:
           type: integer
           format: int32
+    RoleAlert:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        offRoles:
+          type: array
+          items:
+            type: string
+    RoleAlerts:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleAlert"
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertRole"
     RoleColumn:
       type: object
       properties:

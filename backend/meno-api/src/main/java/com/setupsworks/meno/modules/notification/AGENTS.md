@@ -47,3 +47,10 @@ NOTIFICATION_CHANNEL_DISABLED, NOTIFICATION_NOT_FOUND (404), NOTIFICATION_RULE_U
 3. Templates per tenant; WhatsApp/SMS use pre-approved templates only.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: who gets which alert (ADM-04, Hub BE #1266, 10-12-2026)
+- `V202612101100__notification_mute.sql`: `notification_mute` (a row = off, for one role or one person). No row = on.
+- `GET /api/v1/notification-choices/mine`, `PUT /mine/{code}` `{ enabled }` (no permission: own inbox); `GET /roles` (`notification.rule.view`), `PUT /roles/{role}/{code}` (`.manage`; 404 `NOTIFICATION_ROLE_UNKNOWN`). Idempotent switches (no version); changes audited as ALERT_RULE.
+- `InAppNotifier.notify` now returns **null** when the person switched that kind off, or every one of their roles has it off. Kinds that are not alert rules are always delivered.
+- Role names come through `api/RecipientRoles`, implemented by identity (identity already depends on this module, so not the other way).
+- Rules (builder's, Prakalya to confirm): default everything on. No channel choice: only in-app delivers alerts.

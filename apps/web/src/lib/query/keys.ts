@@ -21,6 +21,8 @@ export const keys = {
     list: (unread: boolean, page: number) => ["notifications", "list", unread, page] as const,
     unread: ["notifications", "unread-count"] as const,
     rules: ["notifications", "rules"] as const,
+    myChoices: ["notifications", "rules", "mine"] as const,
+    roleChoices: ["notifications", "rules", "roles"] as const,
   },
 
   // email notification settings (notification /api/v1/email-settings, NTF-02)

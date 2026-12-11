@@ -3811,6 +3811,43 @@ const bankHandlers = [
     }),
   ),
 ];
+// ---- who gets which alert (ADM-04). A key in the set means "off".
+const mockMutes = new Set<string>();
+const myAlertList = (tenantId: string, userId: string, roles: string[]) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({
+    code,
+    label,
+    description: "",
+    enabled: !mockMutes.has(`${tenantId}:user:${userId}:${code}`),
+    offForMyRoles: roles.length > 0 && roles.every((r) => mockMutes.has(`${tenantId}:role:${r}:${code}`)),
+  })),
+});
+const roleAlertList = (tenantId: string) => ({
+  roles: MOCK_ALERT_ROLES.map(([code, label]) => ({ code, label })),
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({ code, label, offRoles: MOCK_ALERT_ROLES.map(([r]) => r).filter((r) => mockMutes.has(`${tenantId}:role:${r}:${code}`)) })),
+});
+const MOCK_ALERT_CHOICES = [["LOW_STOCK", "Low stock"], ["NEAR_EXPIRY", "Near expiry"], ["CREDIT_OVERDUE", "Credit overdue"], ["LICENCE_EXPIRY", "Licence expiry"], ["DEVICE_NOT_SYNCED", "Device not synced"]] as const;
+const MOCK_ALERT_ROLES = [["OWNER", "Business Owner"], ["BRANCH_MANAGER", "Branch Manager"], ["PHARMACIST", "Pharmacist"]] as const;
+const setMute = (key: string, enabled: boolean) => void (enabled ? mockMutes.delete(key) : mockMutes.add(key));
+const choiceHandlers = [
+  http.get(`${API}/notification-choices/mine`, withAuth(({ tenant, user }) => HttpResponse.json(myAlertList(tenant.id, user.id, user.roles)))),
+  http.put(
+    `${API}/notification-choices/mine/:code`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      setMute(`${tenant.id}:user:${user.id}:${params.code}`, ((await request.json()) as { enabled: boolean }).enabled);
+      return HttpResponse.json(myAlertList(tenant.id, user.id, user.roles));
+    }),
+  ),
+  http.get(`${API}/notification-choices/roles`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("notification.rule.view") ? HttpResponse.json(roleAlertList(tenant.id)) : denied()))),
+  http.put(
+    `${API}/notification-choices/roles/:role/:code`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      setMute(`${tenant.id}:role:${params.role}:${params.code}`, ((await request.json()) as { enabled: boolean }).enabled);
+      return HttpResponse.json(roleAlertList(tenant.id));
+    }),
+  ),
+];
 // ---- retail dashboard (DSH-02): every tile NOT_AVAILABLE with no value until the sales tables exist (reasons copied from the backend)
 const retailDashboardHandlers = [
   http.get(
@@ -8024,6 +8061,7 @@ export const builtHandlers = [
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
+  ...choiceHandlers,
   ...gstHandlers,
   ...validationHandlers,
   ...hsnSummaryHandlers,
