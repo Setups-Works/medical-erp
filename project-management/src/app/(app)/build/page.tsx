@@ -9,7 +9,7 @@ import { Badge, Button, Progress, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { api, refresh, useMe, useTasks } from "@/lib/client";
 import { useLookups } from "@/lib/maps";
-import { type Drift, PHASES, buildPrompt, buildPromptMulti, buildReport, currentPhase } from "@/lib/phase-gate";
+import { type Drift, PHASES, buildPrompt, buildFeaturePrompt, buildPromptMulti, buildReport, buildTaskPrompt, currentPhase } from "@/lib/phase-gate";
 import { COLUMN_LABEL, type MapItem, useProductMap } from "@/lib/product";
 import type { TaskT } from "@/lib/types";
 
@@ -48,6 +48,8 @@ export default function BuildPlan() {
   const r = phase && reports ? reports[phase] : null;
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const cap = all ? Infinity : 20;
 
   async function tickPage(p: MapItem) {
     setBusy(`tick:${p.id}`);
@@ -291,6 +293,13 @@ export default function BuildPlan() {
           </section>
 
           {/* Features and board */}
+          {(r.features.open.length > 20 || r.board.open.length > 20) && (
+            <div className="mb-2 flex justify-end">
+              <Button variant="ghost" onClick={() => setAll((v) => !v)}>
+                {all ? "Show fewer" : "Show all"}
+              </Button>
+            </div>
+          )}
           <section className="grid gap-3 lg:grid-cols-2">
             <div className="card p-4">
               <h2 className="mb-1 text-[14px] font-semibold">Open features ({r.features.open.length})</h2>
@@ -298,19 +307,22 @@ export default function BuildPlan() {
                 <p className="text-[13px] text-ink-3">All features of {phase} are Done.</p>
               ) : (
                 <ul className="divide-y divide-line">
-                  {r.features.open.slice(0, 20).map((f) => (
+                  {r.features.open.slice(0, cap).map((f) => (
                     <li key={f.id} className="py-1.5 text-[12.5px]">
                       <div className="flex items-center gap-2">
                         <code className="font-mono text-[11.5px] text-ink-3">{f.id}</code>
                         <span className="min-w-0 flex-1 truncate">{f.name}</span>
                         <Badge tint="slate">{COLUMN_LABEL[f.column] ?? f.column}</Badge>
+                        <Button size="icon" variant="ghost" aria-label={`Copy AI prompt for ${f.id}`} title="Copy AI prompt for this feature" onClick={() => copy(buildFeaturePrompt(f, phase))}>
+                          <Copy className="size-3.5" />
+                        </Button>
                       </div>
                       <p className="text-[11.5px] text-ink-4">{f.why}</p>
                     </li>
                   ))}
                 </ul>
               )}
-              {r.features.open.length > 20 && <p className="mt-1 text-[12px] text-ink-3">…and {r.features.open.length - 20} more in Features.</p>}
+              {r.features.open.length > 20 && !all && <p className="mt-1 text-[12px] text-ink-3">…and {r.features.open.length - 20} more.</p>}
             </div>
             <div className="card p-4">
               <h2 className="mb-1 text-[14px] font-semibold">Open board cards ({r.board.open.length})</h2>
@@ -318,19 +330,24 @@ export default function BuildPlan() {
                 <p className="text-[13px] text-ink-3">All other cards of {phase} are Done.</p>
               ) : (
                 <ul className="divide-y divide-line">
-                  {r.board.open.slice(0, 20).map((t) => (
+                  {r.board.open.slice(0, cap).map((t) => (
                     <li key={t.id} className="py-1.5 text-[12.5px]">
-                      <Link href={`/boards/${t.boardId}?task=${t.id}`} className="flex items-center gap-2 hover:underline">
+<div className="flex items-center gap-2">
+                                              <Link href={`/boards/${t.boardId}?task=${t.id}`} className="flex min-w-0 flex-1 items-center gap-2 hover:underline">
                         <code className="font-mono text-[11.5px] text-ink-3">#{t.number}</code>
                         <span className="min-w-0 flex-1 truncate">{t.title}</span>
                         <Badge tint="slate">{COLUMN_LABEL[t.column] ?? t.column}</Badge>
                         {t.assignees[0] && <span className="text-[11.5px] text-ink-4">{users?.find((u) => u.id === t.assignees[0])?.name.split(" ")[0]}</span>}
                       </Link>
+                        <Button size="icon" variant="ghost" aria-label={`Copy AI prompt for #${t.number}`} title="Copy AI prompt for this card" onClick={() => copy(buildTaskPrompt(t, phase))}>
+                          <Copy className="size-3.5" />
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
               )}
-              {r.board.open.length > 20 && <p className="mt-1 text-[12px] text-ink-3">…and {r.board.open.length - 20} more on the phase board.</p>}
+              {r.board.open.length > 20 && !all && <p className="mt-1 text-[12px] text-ink-3">…and {r.board.open.length - 20} more.</p>}
             </div>
           </section>
 

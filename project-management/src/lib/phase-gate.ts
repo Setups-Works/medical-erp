@@ -23,7 +23,7 @@ export type Drift = {
 export type PhaseReport = {
   phase: string;
   pages: { total: number; done: number; open: MapItem[] };
-  features: { total: number; done: number; open: { id: string; name: string; column: string; number: number | null; boardId: string | null; taskId: string | null; why: string }[] };
+  features: { total: number; done: number; open: { id: string; name: string; column: string; number: number | null; boardId: string | null; taskId: string | null; why: string; pages: { name: string; route: string }[] }[] };
   board: { total: number; done: number; open: TaskT[] };
   drift: Drift[];
   /** Pages nobody has started, in PAGES.md order: what a developer can take next. */
@@ -64,7 +64,7 @@ export function buildReport(map: ProductMap, phaseTasks: TaskT[], phase: string)
         : left.length
           ? `Waiting on ${left.map((p) => p.route).join(", ")}`
           : "All its pages are Completed: sync features";
-      return { id: f.id, name: i.name, column: f.column, number: f.number, boardId: f.boardId, taskId: f.taskId, why };
+      return { id: f.id, name: i.name, column: f.column, number: f.number, boardId: f.boardId, taskId: f.taskId, why, pages: ps.map((p) => ({ name: p.name, route: p.route })) };
     });
 
   const boardTasks = phaseTasks.filter((t) => !t.featureId);
@@ -138,3 +138,48 @@ export const buildPromptMulti = (p: Pick<MapItem, "name" | "route">) =>
     "5. Review your own diff against AGENTS.md section 4. Tick DONE WHEN honestly; anything unbuilt is written as not built and the PR is partial.",
     `6. One PR into develop titled exactly as the brief printed, with "Hub tasks: #<BE> #<FE>". Then npm run agent-task -- finish-page "${p.route}" "what changed · PR link · how verified" (--partial if a later-phase feature is left). No AI attribution. Stop: Nitheesh reviews and merges.`,
   ].join("\n");
+
+const RULES =
+  "Rules: never hard-code business values (tax rates, units, schedules, states, option lists, limits, number formats come from configuration tables, tenant settings or the API; check permissions, never role names). Money is BigDecimal / decimal.js, never double. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS and every endpoint a cross-tenant test. Search the code first and reuse existing endpoints, tables and components; do not duplicate them.";
+
+/**
+ * Prompt for ONE feature (e.g. CAT-01): the AI must change the real page that lists it, not make a new screen.
+ * Tool-neutral like buildPromptMulti. Features with no page are sent to `agent-task feature` first.
+ */
+export function buildFeaturePrompt(f: { id: string; name: string; number: number | null; pages: { name: string; route: string }[] }, phase: string): string {
+  const where = f.pages.length ? f.pages.map((p) => `${p.name} (${p.route})`).join("; ") : "";
+  const head = `Build ONE feature: ${f.id} · ${f.name}${f.number ? ` (Hub card #${f.number}, phase ${phase})` : ""}.`;
+  if (!f.pages.length) {
+    return [
+      head,
+      "No page lists this feature yet. Do NOT invent a screen. Read AGENTS.md, then from project-management/ run: npm run agent-task -- feature " + f.id,
+      "Decide with the output: it belongs on an existing page (say which and add it to docs/product/PAGES.md in your PR), or it is a backend / job / report task (follow .claude/skills/build-task or .agent/workflows/build-task.md). If unsure, comment on the Hub card, mention @nitheesh, and stop.",
+      RULES,
+    ].join("\n");
+  }
+  const first = f.pages[0];
+  return [
+    head,
+    `It lives on the existing page: ${where}. Edit that page's real screen, endpoints and tables. Do NOT create a new page or a stand-alone screen, and do not break what the page already does.`,
+    "Read AGENTS.md, then docs/team/BUILD_A_PAGE.md and the FEATURES.md row for " + f.id + ".",
+    `1. cd project-management && npm run agent-task -- feature ${f.id}   (card, pages, what is left)`,
+    `2. npm run agent-task -- start-page "${first.route}"   (takes the page and prints the brief; if you already hold it, continue on its branch)`,
+    "3. Build only this feature's slice, in order: database (new Flyway file if the data model changes) → backend (module, validation, audit, cross-tenant tests, regenerate OpenAPI + api-client) → frontend (the page's existing components, packages/ui, TanStack Query, Zod, tokens, keyboard, 1280/375, light/dark) → tests (unit + Playwright, no skips) → docs (folder AGENTS.md, CURRENT_STATE.md, DATA_MODEL.md).",
+    RULES,
+    "4. Missing or unconfirmed business / tax rule (⚠ in FEATURES.md): comment on the Hub card, mention @prakalya, stop. Never invent a rule.",
+    "5. Verify and fix every failure: pnpm sync:develop; ./mvnw verify; pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
+    `6. One PR into develop titled: feat(<area>): <Page name> page · BE #<n> FE #<n> · DB | no DB · ${f.id} · partial   (drop "partial" only if every feature on the page is built). Line "Hub tasks: #<BE> #<FE>". Then npm run agent-task -- finish-page "${first.route}" "what changed · PR link · how verified" --partial. No AI attribution. Stop: Nitheesh reviews and merges.`,
+  ].join("\n");
+}
+
+/** Prompt for a non-page board card (foundation work, decision, QA, compliance confirmation). */
+export function buildTaskPrompt(t: { number: number; title: string }, phase: string): string {
+  return [
+    `Do ONE Hub task: #${t.number} · ${t.title} (phase ${phase}).`,
+    "Read AGENTS.md, then follow .claude/skills/build-task/SKILL.md (or .agent/workflows/build-task.md): from project-management/ run npm run agent-task -- show " + t.number + ", then start " + t.number + ", do the checklist, tick items only when really finished, comment progress.",
+    "Build it in the right folder (read that folder's AGENTS.md). Change existing code where it lives; do not add a parallel copy.",
+    RULES,
+    "A needed business or tax rule that is not in docs/ or on the card: comment, mention @prakalya, stop. Never invent a rule.",
+    `Verify (backend ./mvnw verify; frontend pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode), open one PR into develop with the line "Hub tasks: #${t.number}", then npm run agent-task -- review ${t.number} "what changed · PR link · how verified". No AI attribution. Stop: Nitheesh reviews and merges.`,
+  ].join("\n");
+}
