@@ -140,7 +140,7 @@ class ItemImportHandlerTest {
         org.mockito.ArgumentCaptor<ItemStore.Values> values = org.mockito.ArgumentCaptor.forClass(ItemStore.Values.class);
         verify(creator).create(values.capture(), eq("Acme Labs"));
         assertThat(values.getValue()).isEqualTo(new ItemStore.Values("A1", "Alpha", null, null, null, null, maker, null,
-                null, new BigDecimal("2.5"), null, "H", true, null, true));
+                null, new BigDecimal("2.5"), null, "H", true, null, true, null));
     }
 
     @Test

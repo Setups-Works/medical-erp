@@ -173,6 +173,7 @@ function Profile({ item }: { item: ItemDetail }) {
         <Fact label="Brand">{item.brand}</Fact>
         <Fact label="Generic name">{item.genericName}</Fact>
         <Fact label="Manufacturer">{item.manufacturerName}</Fact>
+        <Fact label="Marketed by">{item.marketedBy}</Fact>
         <Fact label="Dosage form">{item.dosageForm}</Fact>
         <Fact label="Pack">{packText(item)}</Fact>
         <Fact label="HSN code">{item.hsnCode && <span className="font-mono">{item.hsnCode}</span>}</Fact>

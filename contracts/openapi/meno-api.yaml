@@ -22406,6 +22406,11 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        marketedBy:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
         name:
           type: string
           maxLength: 200
@@ -22505,6 +22510,8 @@ components:
           type: string
           format: uuid
         manufacturerName:
+          type: string
+        marketedBy:
           type: string
         mergedAt:
           type: string
@@ -22781,6 +22788,11 @@ components:
           type: string
           pattern: "\\s*([0-9]{4}([0-9]{2}){0,2})?\\s*"
         manufacturerName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        marketedBy:
           type: string
           maxLength: 200
           minLength: 0
