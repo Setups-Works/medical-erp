@@ -85,3 +85,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Permissions `party.group.view` (OWNER, BRANCH_MANAGER, ACCOUNTANT) / `.manage` (OWNER, BRANCH_MANAGER), `party.opening.manage` (OWNER, ACCOUNTANT). Reading terms needs the supplier or customer view permission; a doctor or another tenant's id is 404 `PARTY_NOT_FOUND`.
 - Codes: `PARTY_GROUP_{NAME,DISCOUNT,LIMIT,DAYS}_INVALID`, `PARTY_GROUP_NAME_TAKEN`, `PARTY_GROUP_NOT_FOUND`, `PARTY_GROUP_INACTIVE`, `PARTY_GROUP_CUSTOMERS_ONLY`, `PARTY_OPENING_AMOUNT_INVALID`, `PARTY_OPENING_SIDE_REQUIRED`.
 - Rules (builder's, Prakalya to confirm): the permissions; a zero amount removes the opening balance; a switched-off group takes no new customers. Not built: group price list, applying group terms, Dr = Cr and go-live lock.
+
+## Built: licence scans and expiry reminders (PTY-19, Hub #782, 12-12-2026)
+- `PUT` / `GET /api/v1/parties/{id}/licences/{licenceId}/scan` (PDF, JPEG, PNG, 5 MB). View = party view permission, upload = party create permission.
+- `LicenceReminderJob` (08:00 IST): in-app `LICENCE_EXPIRY` notice to holders of the party create permission, once per licence and reminder day (`meno.party.licence-reminder.days`, default 30/15/7). ⚠ Days not confirmed. Email / SMS not sent.

@@ -32,3 +32,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Error codes: `PAYMENT_BANK_{HOLDER,IFSC,NUMBER}_INVALID`, `PAYMENT_BANK_NUMBER_MISMATCH`, `PAYMENT_BANK_{NAME,BRANCH}_REQUIRED`, `PAYMENT_BANK_ACCOUNT_TAKEN`, `PAYMENT_BANK_NOT_FOUND`, `PAYMENT_VAULT_NOT_CONFIGURED`, `PAYMENT_VAULT_DECRYPT_FAILED`.
 - Rules (builder's, Prakalya to confirm): who may see and manage; an account is never deleted. Not built: linking an account to the ledger (ACX-15) or to the bill's printed bank details, key re-wrapping on rotation.
 - Allowed dependencies today: `audit::api`, `platform::api`.
+
+## Built: supplier bank account (PTY-01, Hub #185, 12-12-2026)
+- `GET|PUT /api/v1/suppliers/{id}/bank-account` (If-Match to replace), one per supplier, encrypted like `bank_account`; reads `party.api.SupplierLookup`. Needs `party.supplier.view` / `party.bank.manage` (OWNER, ACCOUNTANT; Prakalya to confirm).
+- Not built (PTY-20): several accounts, UPI ID, maker-checker approval of changes.

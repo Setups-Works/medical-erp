@@ -36,6 +36,10 @@ import { platformHandlers } from "./platform";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
 
+const mockLicenceScans: Record<string, string> = {};
+const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
+const mockSupplierBank: Record<string, { holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; updatedAt: string; version: number }> = {};
+
 const API = "*/api/v1";
 
 function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
@@ -750,7 +754,7 @@ const ACTIVITY_MODULES = [
   ["TAX", "Tax and units", ["UNIT", "UNIT_CONVERSION", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
   ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
   ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
-  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE"]],
+  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE", "SALES_ROUTE", "CUSTOMER_SALES_SETUP"]],
   ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
   ["INVENTORY", "Inventory", ["RACK", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
   ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
@@ -2475,6 +2479,54 @@ const customerHandlers = [
       return HttpResponse.json(pageOf(all, p));
     }),
   ),
+  // Customer health notes (PTY-02): a read needs a purpose.
+  // Licence scans (PTY-19): the mock keeps the bytes' type only.
+  http.put(
+    `${API}/parties/:partyId/licences/:licenceId/scan`,
+    withAuth(async ({ tenant, params, request }) => {
+      const file = (await request.formData()).get("file") as File | null;
+      if (!file || !/\.(pdf|jpe?g|png)$/i.test(file.name)) return invalid("FILES_TYPE_NOT_ALLOWED", "Upload a PDF, JPEG or PNG.");
+      mockLicenceScans[`${tenant.id}:${String(params.licenceId)}`] = file.type || "application/pdf";
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/parties/:partyId/licences/:licenceId/scan`,
+    withAuth(({ tenant, params }) => {
+      const type = mockLicenceScans[`${tenant.id}:${String(params.licenceId)}`];
+      return type ? new HttpResponse("synthetic scan", { headers: { "Content-Type": type } }) : problem(404, "PARTY_LICENCE_SCAN_NOT_FOUND", "No scan has been uploaded for this licence.");
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/health`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("compliance.patient.read")) return denied();
+      const genders = [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }];
+      return HttpResponse.json({ recorded: Boolean(mockCustomerHealth[`${tenant.id}:${String(params.id)}`]), genders });
+    }),
+  ),
+  http.post(
+    `${API}/customers/:id/health/view`,
+    withAuth(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("compliance.patient.read")) return denied();
+      if (!((await request.json()) as { purpose?: string }).purpose) return invalid("COMMON_VALIDATION_FAILED", "Choose why you are viewing this.");
+      return HttpResponse.json(mockCustomerHealth[`${tenant.id}:${String(params.id)}`] ?? {});
+    }),
+  ),
+  http.put(
+    `${API}/customers/:id/health`,
+    withAuth(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("compliance.patient.manage")) return denied();
+      const key = `${tenant.id}:${String(params.id)}`;
+      const current = mockCustomerHealth[key];
+      const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+      if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const b = (await request.json()) as { gender?: string; birthYear?: number; allergies?: string };
+      const version = current ? current.version + 1 : 0;
+      mockCustomerHealth[key] = { ...b, version };
+      return HttpResponse.json({ version });
+    }),
+  ),
   http.get(
     `${API}/customers/:id`,
     withAuth(({ user, params }) => {
@@ -2483,7 +2535,7 @@ const customerHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
       const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE };
+      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE) };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -3875,6 +3927,34 @@ const bankHandlers = [
       return found ? HttpResponse.json({ ifsc: code, ...found }) : problem(404, "REFERENCE_IFSC_NOT_FOUND", "We don't know this IFSC.");
     }),
   ),
+  // Supplier bank account (PTY-01): one per supplier, only the last four digits kept.
+  http.get(
+    `${API}/suppliers/:supplierId/bank-account`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("party.supplier.view")) return denied();
+      return HttpResponse.json({ account: mockSupplierBank[`${tenant.id}:${String(params.supplierId)}`] ?? null });
+    }),
+  ),
+  http.put(
+    `${API}/suppliers/:supplierId/bank-account`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.bank.manage")) return denied();
+      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string };
+      if (b.accountNumber !== b.confirmAccountNumber) return invalid("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
+      const known = MOCK_IFSC[b.ifsc.toUpperCase()];
+      const bankName = known?.bank ?? b.bankName?.trim();
+      const branchName = known?.branch ?? b.branchName?.trim();
+      if (!bankName) return invalid("PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name.");
+      if (!branchName) return invalid("PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch.");
+      const key = `${tenant.id}:${String(params.supplierId)}`;
+      const current = mockSupplierBank[key];
+      const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+      if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const account = { holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), updatedAt: new Date().toISOString(), version: current ? current.version + 1 : 0 };
+      mockSupplierBank[key] = account;
+      return HttpResponse.json({ account });
+    }),
+  ),
   http.get(
     `${API}/bank-accounts`,
     withAuth(({ tenant, user, request }) => {
@@ -4090,7 +4170,7 @@ const supplierHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
       const s = MOCK_SUPPLIERS.find((m) => m.id === id);
       if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
-      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE };
+      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE) };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -4100,6 +4180,10 @@ const supplierHandlers = [
 type MockProfile = { kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
 const EMPTY_PROFILE: MockProfile = { contacts: [], addresses: [], licences: [] };
 const PARTY_PROFILES = new Map<string, MockProfile>();
+const withScans = (profile: MockProfile) => ({
+  ...profile,
+  licences: profile.licences.map((l) => ({ ...l, hasScan: Object.keys(mockLicenceScans).some((k) => k.endsWith(`:${String(l.id)}`)) })),
+});
 const partyCounters: Record<string, number> = { SUPPLIER: 0, CUSTOMER: 0, RETAILER: 0 };
 const PARTY_OPTIONS = {
   supplierTypes: [["MANUFACTURER", "Manufacturer"], ["DISTRIBUTOR", "Distributor"], ["STOCKIST", "Stockist"], ["CNF_AGENT", "C&F agent"], ["SUPER_STOCKIST", "Super stockist"], ["OTHER", "Other"]].map(([code, label]) => ({ code, label })),
@@ -5613,6 +5697,7 @@ const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number;
   "terms-and-conditions": { noun: "terms and conditions entry", key: "TERMS", nameMax: 100, body: true },
   narrations: { noun: "narration", key: "NARRATION", nameMax: 200 },
   "payment-modes": { noun: "payment mode", key: "PAYMENT_MODE", nameMax: 60, code: true },
+  routes: { noun: "route", key: "ROUTE", nameMax: 100 },
 };
 const mockMasters = new Map<string, MockMaster[]>(); // key: tenant id + kind
 const mastersOf = (tenantId: string, kind: string) => {
@@ -5672,7 +5757,31 @@ const masterClash = (kindName: string, list: MockMaster[], next: MockMaster, exc
   return null;
 };
 const unknownKind = () => problem(404, "SALES_MASTER_KIND_UNKNOWN", "This list doesn't exist.");
+const mockSalesSetups: Record<string, { rateLevel?: string; routeId?: string; salesmanId?: string; version: number }> = {};
+function salesSetupView(tenantId: string, id: string) {
+  const choices = (kind: string, kept?: string) => mastersOf(tenantId, kind).filter((m) => m.active || m.id === kept).map((m) => ({ id: m.id, name: m.name, active: m.active }));
+  const set = mockSalesSetups[`${tenantId}:${id}`];
+  return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
+}
 const documentMasterHandlers = [
+  // A wholesale customer's price level, route and salesman (PTY-03).
+  http.get(
+    `${API}/customers/:id/sales-setup`,
+    withAuth(({ tenant, user, params }) => (permissionsOf(user).includes("party.customer.view") ? HttpResponse.json(salesSetupView(tenant.id, String(params.id))) : denied())),
+  ),
+  http.put(
+    `${API}/customers/:id/sales-setup`,
+    withAuth(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("party.customer.create")) return denied();
+      const key = `${tenant.id}:${String(params.id)}`;
+      const current = mockSalesSetups[key];
+      const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+      if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const b = (await request.json()) as { rateLevel?: string; routeId?: string; salesmanId?: string };
+      mockSalesSetups[key] = { ...b, version: current ? current.version + 1 : 0 };
+      return HttpResponse.json(salesSetupView(tenant.id, String(params.id)));
+    }),
+  ),
   http.get(
     `${API}/document-masters/:kind`,
     withAuth(({ user, tenant, params, request }) => {

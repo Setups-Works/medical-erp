@@ -39,6 +39,8 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
+- description: "Price level, delivery route and salesman of a wholesale customer."
+  name: Customer sales setup
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
 - description: "The generic / salt master: active ingredients by name."
@@ -52,6 +54,8 @@ tags:
   name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: Scans of a supplier's or customer's licences.
+  name: Party licences
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -199,6 +203,10 @@ tags:
   name: Return inspection
 - description: Groups of customers with default discount and credit terms.
   name: Customer groups
+- description: "Restricted: encrypted, every read needs a purpose."
+  name: Customer health notes
+- description: The number is stored encrypted and only its last four digits come back.
+  name: Supplier bank account
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
@@ -1172,6 +1180,7 @@ paths:
           - PRESCRIPTION_ACCESS
           - PRESCRIPTION_ATTACHMENT
           - PRESCRIPTION_VAULT_POLICY
+          - CUSTOMER_HEALTH
           - DEVICE
           - PRINTER_PROFILE
           - COUNTER
@@ -1183,6 +1192,8 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - SALES_ROUTE
+          - CUSTOMER_SALES_SETUP
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
@@ -1374,6 +1385,7 @@ paths:
           - PRESCRIPTION_ACCESS
           - PRESCRIPTION_ATTACHMENT
           - PRESCRIPTION_VAULT_POLICY
+          - CUSTOMER_HEALTH
           - DEVICE
           - PRINTER_PROFILE
           - COUNTER
@@ -1385,6 +1397,8 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - SALES_ROUTE
+          - CUSTOMER_SALES_SETUP
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
@@ -3987,6 +4001,200 @@ paths:
       summary: Add a customer or retailer
       tags:
       - Customers
+  /api/v1/customers/{customerId}/health:
+    get:
+      operationId: customerHealthStatus
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: Status
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: COMPLIANCE_CUSTOMER_NOT_FOUND
+      summary: "Whether health notes are recorded, and the gender choices (no values)"
+      tags:
+      - Customer health notes
+    put:
+      description: If-Match once something is recorded.
+      operationId: saveCustomerHealth
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: "COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMMON_VERSION_CONFLICT
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMPLIANCE_VAULT_NOT_CONFIGURED
+      summary: Record or change the health notes
+      tags:
+      - Customer health notes
+  /api/v1/customers/{customerId}/health/view:
+    post:
+      operationId: viewCustomerHealth
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthViewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: The values; all null when nothing is recorded
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: COMPLIANCE_CUSTOMER_NOT_FOUND
+      summary: Read the health notes for a stated purpose (the read is logged)
+      tags:
+      - Customer health notes
+  /api/v1/customers/{customerId}/sales-setup:
+    get:
+      operationId: customerSalesSetup
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: The setup
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: SALES_CUSTOMER_NOT_FOUND (also a retail customer)
+      summary: What is set and what can be picked
+      tags:
+      - Customer sales setup
+    put:
+      description: If-Match once something is set.
+      operationId: saveCustomerSalesSetup
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesSetupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: "SALES_RATE_LEVEL_INVALID, SALES_ROUTE_INVALID, SALES_SALESMAN_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: COMMON_VERSION_CONFLICT
+      summary: Change it
+      tags:
+      - Customer sales setup
   /api/v1/customers/{id}:
     get:
       description: ETag = the version.
@@ -9012,6 +9220,94 @@ paths:
       summary: Opening balance and group
       tags:
       - Party terms
+  /api/v1/parties/{partyId}/licences/{licenceId}/scan:
+    get:
+      operationId: licenceScan
+      parameters:
+      - in: path
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: licenceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: The file
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: "PARTY_LICENCE_NOT_FOUND, PARTY_LICENCE_SCAN_NOT_FOUND"
+      summary: Download the scan
+      tags:
+      - Party licences
+    put:
+      operationId: uploadLicenceScan
+      parameters:
+      - in: path
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: licenceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "204":
+          description: Saved
+        "400":
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: PARTY_LICENCE_NOT_FOUND (also another business's)
+      summary: "Upload or replace the scan (PDF, JPEG or PNG, at most 5 MB)"
+      tags:
+      - Party licences
   /api/v1/party-options:
     get:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
@@ -15942,6 +16238,100 @@ paths:
       summary: One supplier (Supplier details)
       tags:
       - Suppliers
+  /api/v1/suppliers/{supplierId}/bank-account:
+    get:
+      operationId: supplierBankAccount
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "The account, or none"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_SUPPLIER_NOT_FOUND (also another business's)
+      summary: The supplier's bank account (null while there is none)
+      tags:
+      - Supplier bank account
+    put:
+      description: "The number is typed twice. Replacing needs If-Match: the version\
+        \ shown."
+      operationId: saveSupplierBankAccount
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierBankRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_VALIDATION_FAILED, PAYMENT_BANK_*"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_SUPPLIER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: COMMON_VERSION_CONFLICT
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_VAULT_NOT_CONFIGURED
+      summary: Add or replace the supplier's bank account
+      tags:
+      - Supplier bank account
   /api/v1/suppliers/{supplierId}/prices:
     get:
       description: "Medicines that have an agreed rate with the supplier or were bought\
@@ -19200,6 +19590,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepStatus"
+    Choice:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ColumnView:
       type: object
       properties:
@@ -21072,6 +21472,13 @@ components:
       - buyQty
       - freeQty
       - validFrom
+    GenderOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     GoLiveRequest:
       type: object
       properties:
@@ -21472,6 +21879,61 @@ components:
           minLength: 3
       required:
       - reason
+    Health:
+      type: object
+      properties:
+        allergies:
+          type: string
+        birthYear:
+          type: integer
+          format: int32
+        gender:
+          type: string
+        version:
+          type: integer
+          format: int64
+    HealthRequest:
+      type: object
+      properties:
+        allergies:
+          type: string
+          maxLength: 500
+          minLength: 0
+        birthYear:
+          type: integer
+          format: int32
+        gender:
+          type: string
+          maxLength: 50
+          minLength: 0
+    HealthSaved:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+    HealthStatus:
+      type: object
+      properties:
+        genders:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenderOption"
+        recorded:
+          type: boolean
+    HealthViewRequest:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - DISPENSING
+          - CUSTOMER_REQUEST
+          - LEGAL_INSPECTION
+          - PHARMACY_AUDIT
+          - OTHER
+      required:
+      - purpose
     HeldBillAction:
       type: object
       properties:
@@ -22406,6 +22868,11 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        marketedBy:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
         name:
           type: string
           maxLength: 200
@@ -22505,6 +22972,8 @@ components:
           type: string
           format: uuid
         manufacturerName:
+          type: string
+        marketedBy:
           type: string
         mergedAt:
           type: string
@@ -22785,6 +23254,11 @@ components:
           maxLength: 200
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        marketedBy:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
         name:
           type: string
           maxLength: 200
@@ -22839,6 +23313,13 @@ components:
           type: boolean
       required:
       - legalHold
+    Level:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LicenceEntry:
       type: object
       properties:
@@ -24328,6 +24809,8 @@ components:
       properties:
         form:
           type: string
+        hasScan:
+          type: boolean
         id:
           type: string
           format: uuid
@@ -27762,6 +28245,45 @@ components:
         returnCount:
           type: integer
           format: int64
+    SalesSetup:
+      type: object
+      properties:
+        rateLevel:
+          type: string
+        rateLevels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Level"
+        routeId:
+          type: string
+          format: uuid
+        routes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        salesmanId:
+          type: string
+          format: uuid
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        version:
+          type: integer
+          format: int64
+    SalesSetupRequest:
+      type: object
+      properties:
+        rateLevel:
+          type: string
+          maxLength: 10
+          minLength: 0
+        routeId:
+          type: string
+          format: uuid
+        salesmanId:
+          type: string
+          format: uuid
     Salt:
       type: object
       properties:
@@ -28447,6 +28969,62 @@ components:
         withErrors:
           type: integer
           format: int64
+    SupplierBank:
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/SupplierBankAccount"
+    SupplierBankAccount:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        bankName:
+          type: string
+        branchName:
+          type: string
+        holderName:
+          type: string
+        ifsc:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SupplierBankRequest:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+          minLength: 1
+          pattern: "\\s*[0-9]{9,18}\\s*"
+        bankName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        branchName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        confirmAccountNumber:
+          type: string
+          maxLength: 20
+          minLength: 0
+        holderName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        ifsc:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z]{4}0[A-Za-z0-9]{6}\\s*"
+      required:
+      - accountNumber
+      - confirmAccountNumber
+      - holderName
+      - ifsc
     SupplierClaimBranch:
       type: object
       properties:

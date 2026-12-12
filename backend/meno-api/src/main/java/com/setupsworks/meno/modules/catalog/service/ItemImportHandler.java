@@ -191,7 +191,7 @@ class ItemImportHandler implements ImportHandler {
                 f.composition(), m == null ? null : m.id(), f.dosageForm(), f.packType(),
                 f.packQuantity() == null ? null : new BigDecimal(f.packQuantity()), f.packLabel(),
                 f.schedule() == null ? null : f.schedule().toUpperCase(Locale.ROOT), rx(row.text("rxRequired")),
-                f.hsnCode(), true);
+                f.hsnCode(), true, null);
         try {
             return creator.create(values, m == null ? null : m.name());
         } catch (MenoException e) {

@@ -329,6 +329,8 @@ export type OpeningBalanceRequest = S["OpeningBalanceRequest"];
 export type BankAccount = S["BankAccount"];
 export type BankAccountUpdateRequest = S["BankAccountUpdateRequest"];
 export type NewBankAccountRequest = S["NewBankAccountRequest"];
+export type SupplierBank = S["SupplierBank"];
+export type SupplierBankRequest = S["SupplierBankRequest"];
 export type DiscountItemRow = S["DiscountItemRow"];
 export type DiscountUserRow = S["DiscountUserRow"];
 export type BatchSalesRow = S["BatchSalesRow"];
@@ -461,3 +463,8 @@ export type PendingOrderLine = S["PendingOrderLine"];
 export type PendingOrderLinePage = S["PendingOrderLinePage"];
 
 export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
+export type CustomerHealth = S["Health"];
+export type CustomerHealthStatus = S["HealthStatus"];
+export type CustomerHealthRequest = S["HealthRequest"];
+export type CustomerSalesSetup = S["SalesSetup"];
+export type CustomerSalesSetupRequest = S["SalesSetupRequest"];

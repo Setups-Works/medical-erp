@@ -208,6 +208,12 @@ meno:
     lock-duration: ${MENO_PLATFORM_LOCK_DURATION:PT30M}
     min-password-length: ${MENO_PLATFORM_MIN_PASSWORD_LENGTH:12}
     min-retained-ratio: ${MENO_REFERENCE_MIN_RETAINED_RATIO:0.5}
+    # Weekly PIN / IFSC refresh. Blank = off; confirm the source's licence before setting an address.
+    reference-refresh:
+      cron: ${MENO_REFERENCE_REFRESH_CRON:0 0 3 * * SUN}
+      urls:
+        PINCODE: ${MENO_REFERENCE_PINCODE_URL:}
+        IFSC: ${MENO_REFERENCE_IFSC_URL:}
     bootstrap:
       email: ${MENO_PLATFORM_BOOTSTRAP_EMAIL:}
       full-name: ${MENO_PLATFORM_BOOTSTRAP_NAME:MENO Admin}

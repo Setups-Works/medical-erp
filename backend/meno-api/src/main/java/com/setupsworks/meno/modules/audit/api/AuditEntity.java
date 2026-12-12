@@ -56,6 +56,7 @@ public enum AuditEntity {
     PRESCRIPTION_ACCESS("Prescription access"),
     PRESCRIPTION_ATTACHMENT("Prescription attachment"),
     PRESCRIPTION_VAULT_POLICY("Prescription legal hold"),
+    CUSTOMER_HEALTH("Customer health notes"),
 
     DEVICE("Device"),
     PRINTER_PROFILE("Printer profile"),
@@ -68,6 +69,8 @@ public enum AuditEntity {
     TERMS_CONDITION("Terms and conditions"),
     NARRATION("Narration"),
     PAYMENT_MODE("Payment mode"),
+    SALES_ROUTE("Delivery route"),
+    CUSTOMER_SALES_SETUP("Customer route and salesman"),
     DOCTOR("Doctor"),
     HELD_BILL("Held bill"),
     BANNED_DRUG("Banned or recalled drug"),

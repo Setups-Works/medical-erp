@@ -125,7 +125,7 @@ public class ItemAddService {
             String nature, UUID categoryId, UUID therapeuticClassId, UUID storageConditionId, UUID packUnitId,
             UUID looseUnitId, UUID taxRateId, boolean taxInclusive, Integer shelfLifeMonths, Integer warrantyMonths,
             boolean barcodeEnabled, boolean batchEnabled, String remarks, List<String> barcodes,
-            boolean generateBarcode, String referenceId) {
+            boolean generateBarcode, String referenceId, String marketedBy) {
     }
 
     /** The saved medicine, its profile (GST in force, barcodes) and its version (= the ETag). */
@@ -201,7 +201,7 @@ public class ItemAddService {
 
         ItemStore.Values values = new ItemStore.Values(n.code(), n.name(), n.printName(), n.brand(), n.genericName(),
                 n.composition(), manufacturerId, n.dosageForm(), n.packType(), n.packQuantity(), n.packLabel(),
-                schedule, n.rxRequired(), n.hsnCode(), n.active());
+                schedule, n.rxRequired(), n.hsnCode(), n.active(), n.marketedBy());
         UUID id = Uuids.v7();
         try {
             store.insert(tenantId, id, values, extras, userId, now);
