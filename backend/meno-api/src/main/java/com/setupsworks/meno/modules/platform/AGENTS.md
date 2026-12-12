@@ -40,3 +40,6 @@ PLATFORM_INVALID_CREDENTIALS (401), PLATFORM_ACCOUNT_DISABLED (403), PLATFORM_LO
 
 ## Not built yet
 Automatic halt of a desktop rollout on crash rate (needs crash reports from the desktop app, DSK-01), rollout by business rather than by percentage, flag rules by plan, Staff management screen, MFA (SEC-06), scheduled auto-download from data.gov.in / RBI, bank forms calling the IFSC lookup; party address forms (customers, suppliers, doctors) calling the PIN lookup when those screens ship.
+
+## Built: scheduled reference refresh (PLT-22, Hub #777, 12-12-2026)
+- `ReferenceRefreshService`, Sunday 03:00 IST: fetches `MENO_REFERENCE_PINCODE_URL` / `_IFSC_URL` (https, CSV, 100 MB), skips an unchanged file, loads through the same checks as an upload; `loaded_by` empty. Off until an address is set. ⚠ R-30 licence (GODL-India with attribution) not confirmed by a lawyer.
