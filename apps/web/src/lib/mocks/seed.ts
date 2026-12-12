@@ -132,7 +132,9 @@ export const ALL_ROLES = [
 /** role_permission seed as far as the built pages need it (identity + tenancy migrations). */
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
+    "audit.log.export",
     "audit.log.view",
+    "audit.stream.manage",
     "catalog.bulk.approve",
     "catalog.bulk.update",
     "catalog.rack.manage",
@@ -281,7 +283,7 @@ export const PERMISSION_MODULES = [
   { code: "imports", label: "Data import", permissions: [["imports.job.manage", "Upload, approve, run again and discard imports"], ["imports.job.view", "See imports, their rows and errors"]] },
   { code: "pricing", label: "Pricing & schemes", permissions: [["pricing.scheme.manage", "Add, change and switch off free-quantity schemes"], ["pricing.scheme.view", "See free-quantity schemes"]] },
   { code: "sync", label: "Devices and sync", permissions: [["sync.device.manage", "Register, rename and retire devices"], ["sync.device.view", "See the registered devices"]] },
-  { code: "audit", label: "Audit", permissions: [["audit.activity.view", "See the activity timeline"], ["audit.log.view", "See the audit report: who changed what, and when"]] },
+  { code: "audit", label: "Audit", permissions: [["audit.activity.view", "See the activity timeline"], ["audit.log.export", "Download the audit log as CSV or JSON"], ["audit.log.view", "See the audit report: who changed what, and when"], ["audit.stream.manage", "Set up and stop streaming the audit log to a security tool"]] },
   {
     code: "catalog",
     label: "Medicines",

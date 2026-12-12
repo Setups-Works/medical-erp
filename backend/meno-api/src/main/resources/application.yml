@@ -183,6 +183,21 @@ meno:
       enabled: ${MENO_AUDIT_PARTITIONS_ENABLED:true}
       months-ahead: ${MENO_AUDIT_PARTITIONS_MONTHS_AHEAD:12}
       cron: ${MENO_AUDIT_PARTITIONS_CRON:0 30 2 * * *}
+    # Server key for signed daily anchors (SEC-01) and audit stream secrets (ADM-18): key-id:base64(32 bytes), entries
+    # separated by ';'. Empty = nothing is signed or streamed (the chain itself still works and is verified).
+    keyring: ${MENO_AUDIT_KEYRING:}
+    key-id: ${MENO_AUDIT_KEY_ID:}
+    chain:
+      enabled: ${MENO_AUDIT_CHAIN_ENABLED:true}
+      cron: ${MENO_AUDIT_CHAIN_CRON:0 10 0 * * *}
+    # Most entries in one CSV / JSON download (ADM-18). Builder's choice, Prakalya to confirm.
+    export:
+      max-rows: ${MENO_AUDIT_EXPORT_MAX_ROWS:50000}
+    stream:
+      poll-ms: ${MENO_AUDIT_STREAM_POLL_MS:15000}
+      batch-size: ${MENO_AUDIT_STREAM_BATCH_SIZE:100}
+      # http:// and private addresses are refused unless this is on. Local development only, never staging or production.
+      allow-insecure: ${MENO_AUDIT_STREAM_ALLOW_INSECURE:false}
   onboarding:
     financial-year-start-month: ${MENO_FY_START_MONTH:4}
     go-live-max-days-ahead: ${MENO_GO_LIVE_MAX_DAYS_AHEAD:7}

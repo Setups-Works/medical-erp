@@ -6,6 +6,8 @@ package com.setupsworks.meno.modules.audit.api;
  */
 public enum AuditEntity {
     USER("Person"),
+    AUDIT_LOG("Audit log"),
+    AUDIT_STREAM("Audit stream"),
     ROLE("Role"),
     PERMISSION("Permission"),
     INVITATION("Invitation"),

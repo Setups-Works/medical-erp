@@ -31,4 +31,57 @@ test.describe("audit logs", () => {
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(4);
   });
+
+  test("owner verifies the records, and a broken chain is named", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/audit/");
+    await page.getByRole("tab", { name: "Verify records" }).click();
+    const panel = page.getByTestId("audit-integrity");
+    await expect(panel.getByText("Signed anchors")).toBeVisible();
+    await page.getByTestId("audit-verify").click();
+    await expect(page.getByTestId("audit-verify-result").getByText(/entries are intact/)).toBeVisible();
+
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.audit.chain", "broken"));
+    await page.getByTestId("audit-verify").click();
+    await expect(page.getByTestId("audit-verify-result").getByText("Entry 2 was changed after it was written.")).toBeVisible();
+  });
+
+  test("owner downloads the log as CSV", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/audit/");
+    await page.getByRole("tab", { name: "Download" }).click();
+    const download = page.waitForEvent("download");
+    await page.getByTestId("audit-download").click();
+    expect((await download).suggestedFilename()).toBe("audit-log.csv");
+    await expect(page.getByText("Downloaded audit-log.csv.")).toBeVisible();
+  });
+
+  test("owner adds a stream, sees its secret once, renews it and removes it", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/audit/");
+    await page.getByRole("tab", { name: "Stream" }).click();
+    await expect(page.getByText("No streams yet.")).toBeVisible();
+
+    await page.getByTestId("audit-stream-add").click();
+    await page.getByTestId("audit-stream-save").click();
+    await expect(page.getByText("Enter a name for this stream.")).toBeVisible();
+    await page.getByLabel("Name").fill("Security team SIEM");
+    await page.getByLabel("Address").fill("siem.example.com");
+    await page.getByTestId("audit-stream-save").click();
+    await expect(page.getByText("Enter a full web address, like https://siem.example.com/hooks/meno.")).toBeVisible();
+    await page.getByLabel("Address").fill("https://siem.example.com/hooks/meno");
+    await page.getByTestId("audit-stream-save").click();
+
+    await expect(page.getByTestId("audit-stream-secret")).toContainText("whsec_");
+    const row = page.getByTestId("audit-stream").filter({ hasText: "Security team SIEM" });
+    await expect(row).toBeVisible();
+
+    await row.getByRole("button", { name: "New secret" }).click();
+    await page.getByRole("button", { name: "Make new secret" }).click();
+    await expect(page.getByTestId("audit-stream-secret")).toContainText("whsec_cd34");
+
+    await row.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByText("No streams yet.")).toBeVisible();
+  });
 });
