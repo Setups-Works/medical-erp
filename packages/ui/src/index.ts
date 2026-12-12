@@ -18,6 +18,8 @@ export { ConfirmDialog } from "./components/confirm";
 export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "./components/menu";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { Combobox } from "./components/combobox";
+export { BarcodeInput, type BarcodeInputProps } from "./components/barcode-input";
+export { isScan, cleanCode, SCAN_MAX_GAP_MS, SCAN_MIN_LENGTH } from "./scan";
 export { DataTable, Table, TBody, Td, Th, THead, Tr, type SortState, type TableColumn } from "./components/table";
 export { ListPage } from "./patterns/ListPage";
 export { FormPage } from "./patterns/FormPage";
