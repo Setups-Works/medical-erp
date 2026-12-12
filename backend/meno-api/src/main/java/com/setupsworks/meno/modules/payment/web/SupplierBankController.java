@@ -1,0 +1,81 @@
+package com.setupsworks.meno.modules.payment.web;
+
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.payment.service.BankAccountService;
+import com.setupsworks.meno.modules.payment.service.SupplierBankService;
+import com.setupsworks.meno.modules.payment.service.SupplierBankService.SupplierBank;
+import com.setupsworks.meno.common.web.Versions;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** A supplier's bank account (PTY-01). Permissions are checked in the service; tenant from the token only. */
+@RestController
+@RequestMapping(path = "/api/v1/suppliers/{supplierId}/bank-account", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Supplier bank account", description = "The number is stored encrypted and only its last four digits come back.")
+class SupplierBankController {
+
+    private final SupplierBankService service;
+
+    SupplierBankController(SupplierBankService service) {
+        this.service = service;
+    }
+
+    @Operation(summary = "The supplier's bank account (null while there is none)")
+    @ApiResponse(responseCode = "200", description = "The account, or none")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PAYMENT_SUPPLIER_NOT_FOUND (also another business's)")
+    @GetMapping
+    SupplierBank supplierBankAccount(@PathVariable UUID supplierId) {
+        return service.get(supplierId);
+    }
+
+    @Operation(summary = "Add or replace the supplier's bank account",
+            description = "The number is typed twice. Replacing needs If-Match: the version shown.")
+    @ApiResponse(responseCode = "200", description = "Saved")
+    @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED, PAYMENT_BANK_*")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PAYMENT_SUPPLIER_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "503", description = "PAYMENT_VAULT_NOT_CONFIGURED")
+    @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    SupplierBank saveSupplierBankAccount(@PathVariable UUID supplierId,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody SupplierBankRequest r) {
+        Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
+        return service.save(supplierId, new BankAccountService.NewAccount(r.holderName(), r.ifsc(), r.bankName(),
+                r.branchName(), r.accountNumber(), r.confirmAccountNumber()), version);
+    }
+
+    /** Limits follow the table (V202612121400). The messages repeat the service's; {@code toString} hides the number. */
+    record SupplierBankRequest(
+            @NotBlank(message = "Enter the account holder's name.") @Size(max = 200) String holderName,
+            @NotBlank(message = "Enter an 11-character IFSC like HDFC0001234.") @Pattern(regexp = "\\s*[A-Za-z]{4}0[A-Za-z0-9]{6}\\s*", message = "Enter an 11-character IFSC like HDFC0001234.") String ifsc,
+            @Size(max = 200) String bankName,
+            @Size(max = 200) String branchName,
+            @NotBlank(message = "Enter an account number of 9 to 18 digits.") @Pattern(regexp = "\\s*[0-9]{9,18}\\s*", message = "Enter an account number of 9 to 18 digits.") String accountNumber,
+            @NotBlank(message = "Type the account number again.") @Size(max = 20) String confirmAccountNumber) {
+        @Override
+        public String toString() {
+            return "SupplierBankRequest[ifsc=" + ifsc + "]";
+        }
+    }
+}
