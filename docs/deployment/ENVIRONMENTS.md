@@ -28,7 +28,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | `MENO_DB_URL`, `MENO_DB_USER`, `MENO_DB_PASSWORD` | api | pw yes | runtime role `meno_app` |
 | `MENO_FLYWAY_USER`, `MENO_FLYWAY_PASSWORD` | api | yes | owner role for migrations |
 | `MENO_REDIS_URL` | api | no | |
-| `MENO_STORAGE_*` (endpoint, bucket, key, secret) | api | yes | MinIO / Azure Blob |
+| `MENO_FILES_S3_BUCKET`, `MENO_FILES_S3_ENDPOINT`, `MENO_FILES_S3_REGION`, `MENO_FILES_S3_ACCESS_KEY`, `MENO_FILES_S3_SECRET_KEY`, `MENO_FILES_S3_PATH_STYLE`, `MENO_FILES_S3_MAX_OBJECT_BYTES` | api | keys yes | Optional S3-compatible object storage for uploaded files (Cloudflare R2 / Backblaze B2 free tiers, any S3 store). Off while the bucket is blank: files stay in the database. Private bucket only; the API signs links of 5 minutes at most |
 | `MENO_JWT_PRIVATE_KEY_PATH`, `MENO_JWT_PUBLIC_KEY_PATH` | api | private yes | ES256 PEM files (VM / Docker secrets) |
 | `MENO_JWT_PRIVATE_KEY`, `MENO_JWT_PUBLIC_KEY` | api | private yes | PEM text instead of files (App Service app settings / Key Vault reference, ADR-0018); used only when the paths are unset |
 | `MENO_JWT_KID`, `MENO_JWT_ISSUER` | api | no | rotated per runbook |
