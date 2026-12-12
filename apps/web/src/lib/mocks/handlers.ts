@@ -36,6 +36,8 @@ import { platformHandlers } from "./platform";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
 
+const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
+
 const API = "*/api/v1";
 
 function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
@@ -2473,6 +2475,37 @@ const customerHandlers = [
         .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
         .map((c) => ({ ...c, updatedAt: "2026-12-01T10:00:00Z", version: 0 }));
       return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  // Customer health notes (PTY-02): a read needs a purpose.
+  http.get(
+    `${API}/customers/:id/health`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("compliance.patient.read")) return denied();
+      const genders = [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }];
+      return HttpResponse.json({ recorded: Boolean(mockCustomerHealth[`${tenant.id}:${String(params.id)}`]), genders });
+    }),
+  ),
+  http.post(
+    `${API}/customers/:id/health/view`,
+    withAuth(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("compliance.patient.read")) return denied();
+      if (!((await request.json()) as { purpose?: string }).purpose) return invalid("COMMON_VALIDATION_FAILED", "Choose why you are viewing this.");
+      return HttpResponse.json(mockCustomerHealth[`${tenant.id}:${String(params.id)}`] ?? {});
+    }),
+  ),
+  http.put(
+    `${API}/customers/:id/health`,
+    withAuth(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("compliance.patient.manage")) return denied();
+      const key = `${tenant.id}:${String(params.id)}`;
+      const current = mockCustomerHealth[key];
+      const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+      if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const b = (await request.json()) as { gender?: string; birthYear?: number; allergies?: string };
+      const version = current ? current.version + 1 : 0;
+      mockCustomerHealth[key] = { ...b, version };
+      return HttpResponse.json({ version });
     }),
   ),
   http.get(

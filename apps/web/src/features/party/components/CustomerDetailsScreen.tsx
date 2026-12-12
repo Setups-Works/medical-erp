@@ -9,13 +9,14 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
 import { creditDaysText, partyTypeLabel, stateText } from "../utils";
+import { CustomerHealthCard } from "./CustomerHealthCard";
 import { PartyProfileCards } from "./PartyProfileCards";
 import { PartyTermsCard } from "./PartyTermsCard";
 
 const LIST = "/masters/customers/";
 
 /** What the API can't hold yet; they arrive with the Add customer page (PTY-02). */
-const NOT_BUILT = ["Age and gender", "Allergies note", "Price list, route and salesman", "Sales history and outstanding"];
+const NOT_BUILT = ["Price list, route and salesman", "Sales history and outstanding"];
 
 /**
  * Customer details (/masters/customers/[id], PTY-02), served at /masters/customers/detail?id= because the static export
@@ -121,6 +122,7 @@ export function CustomerDetailsScreen() {
       </div>
       <PartyProfileCards profile={data.profile} />
       <PartyTermsCard id={id} customer={true} />
+      {data.type === "CUSTOMER" && <CustomerHealthCard customerId={id} />}
       <NotBuilt />
     </div>
   );

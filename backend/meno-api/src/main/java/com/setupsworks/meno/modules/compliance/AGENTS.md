@@ -45,3 +45,7 @@ Prescriptions: COMPLIANCE_RX_REQUIRED, COMPLIANCE_ITEM_BANNED, COMPLIANCE_LICENC
 9. Invoice IDs are snapshots until the sales module publishes a facade and invoice table; cross-reference existence is not yet verified.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: customer health notes (PTY-02, Hub #186, 12-12-2026)
+- `/api/v1/customers/{id}/health`: status, purpose-logged `POST /view`, `PUT` (If-Match). Retail customers only. Encrypted with the patient vault; values never logged or audited. `compliance.patient.read` / `.manage`: OWNER, PHARMACIST (Prakalya to confirm).
+- Not built (PTY-30): chronic conditions, regular doctor, ABHA no., recorded consent. ⚠ DPDP wording and retention unconfirmed.

@@ -1,0 +1,76 @@
+package com.setupsworks.meno.modules.compliance.repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.compliance.domain.PatientVaultCipher;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/** {@code customer_health} and its access log (PTY-02). Only ciphertext is stored. */
+@Repository
+public class CustomerHealthStore {
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    CustomerHealthStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record Row(UUID id, byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId, long version) {
+    }
+
+    public Optional<Row> find(UUID tenantId, UUID partyId) {
+        List<Row> rows = jdbc.query("""
+                select id, payload_ciphertext, payload_nonce, wrapped_data_key, wrapping_key_id, version
+                  from customer_health where tenant_id = :tenantId and party_id = :partyId""", key(tenantId, partyId),
+                (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getBytes("payload_ciphertext"),
+                        rs.getBytes("payload_nonce"), rs.getBytes("wrapped_data_key"), rs.getString("wrapping_key_id"),
+                        rs.getLong("version")));
+        return rows.stream().findFirst();
+    }
+
+    public List<Map<String, Object>> genders() {
+        return jdbc.queryForList(
+                "select code, label from lookup_option where list_code = 'gender' and active order by sort_order", Map.of());
+    }
+
+    public void lock(UUID tenantId, UUID partyId) {
+        jdbc.query("select pg_advisory_xact_lock(hashtextextended(:key, 0))",
+                new MapSqlParameterSource("key", "customer_health:" + tenantId + ":" + partyId), rs -> null);
+    }
+
+    public void save(UUID tenantId, UUID partyId, UUID id, PatientVaultCipher.Sealed sealed, UUID userId, Instant now) {
+        jdbc.update("""
+                insert into customer_health (id, tenant_id, party_id, payload_ciphertext, payload_nonce,
+                        wrapped_data_key, wrapping_key_id, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :partyId, :ciphertext, :nonce, :wrappedKey, :keyId, :now, :userId, :now, :userId)
+                on conflict (tenant_id, party_id) do update set payload_ciphertext = excluded.payload_ciphertext,
+                        payload_nonce = excluded.payload_nonce, wrapped_data_key = excluded.wrapped_data_key,
+                        wrapping_key_id = excluded.wrapping_key_id, updated_at = excluded.updated_at,
+                        updated_by = excluded.updated_by, version = customer_health.version + 1""",
+                key(tenantId, partyId).addValue("id", id).addValue("ciphertext", sealed.ciphertext())
+                        .addValue("nonce", sealed.nonce()).addValue("wrappedKey", sealed.wrappedKey())
+                        .addValue("keyId", sealed.keyId()).addValue("now", Timestamp.from(now))
+                        .addValue("userId", userId));
+    }
+
+    public void recordAccess(UUID tenantId, UUID partyId, UUID actorId, String purpose, Instant now) {
+        jdbc.update("""
+                insert into customer_health_access (id, tenant_id, party_id, actor_id, purpose, accessed_at)
+                values (:id, :tenantId, :partyId, :actorId, :purpose, :now)""",
+                key(tenantId, partyId).addValue("id", Uuids.v7()).addValue("actorId", actorId)
+                        .addValue("purpose", purpose).addValue("now", Timestamp.from(now)));
+    }
+
+    private static MapSqlParameterSource key(UUID tenantId, UUID partyId) {
+        return new MapSqlParameterSource("tenantId", tenantId).addValue("partyId", partyId);
+    }
+}
