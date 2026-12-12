@@ -150,7 +150,7 @@ class ItemController {
                 r.shelfLifeMonths(), r.warrantyMonths(), r.barcodeEnabled() == null || r.barcodeEnabled(),
                 r.batchEnabled() == null || r.batchEnabled(), text(r.remarks()),
                 r.barcodes() == null ? List.of() : r.barcodes(), Boolean.TRUE.equals(r.generateBarcode()),
-                text(r.referenceId())));
+                text(r.referenceId()), text(r.marketedBy())));
         return ResponseEntity.created(URI.create("/api/v1/items/" + created.item().id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.item().version())).body(created);
     }
@@ -228,6 +228,7 @@ class ItemController {
             @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
             @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
             @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String marketedBy,
             @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
             @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
             @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,
@@ -368,7 +369,7 @@ class ItemController {
                 text(r.brand()), text(r.genericName()), text(r.composition()), text(r.manufacturerName()),
                 text(r.dosageForm()), text(r.packType()),
                 text(r.packQuantity()) == null ? null : new BigDecimal(r.packQuantity().trim()), text(r.packLabel()),
-                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version));
+                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version, text(r.marketedBy())));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
     }
 
@@ -421,6 +422,7 @@ class ItemController {
             @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
             @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
             @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String marketedBy,
             @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
             @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
             @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,

@@ -8933,6 +8933,7 @@ export interface components {
             /** Format: uuid */
             looseUnitId?: string;
             manufacturerName?: string;
+            marketedBy?: string;
             name: string;
             nature?: string;
             packLabel?: string;
@@ -8975,6 +8976,7 @@ export interface components {
             /** Format: uuid */
             manufacturerId?: string;
             manufacturerName?: string;
+            marketedBy?: string;
             /** Format: date-time */
             mergedAt?: string;
             /** Format: uuid */
@@ -9110,6 +9112,7 @@ export interface components {
             genericName?: string;
             hsnCode?: string;
             manufacturerName?: string;
+            marketedBy?: string;
             name: string;
             packLabel?: string;
             packQuantity?: string;
