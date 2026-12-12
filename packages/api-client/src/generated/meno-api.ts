@@ -2698,6 +2698,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search active medicines by name, brand, composition, code or barcode
+         * @description An exact barcode or code comes first, then names starting with the text.
+         */
+        get: operations["searchItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}": {
         parameters: {
             query?: never;
@@ -8518,6 +8538,20 @@ export interface components {
             /** Format: int64 */
             openCount?: number;
         };
+        Hit: {
+            barcodeMatch?: boolean;
+            code?: string;
+            composition?: string;
+            discontinued?: boolean;
+            genericName?: string;
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            rxRequired?: boolean;
+            schedule?: string;
+        };
         HsnBranchOption: {
             code?: string;
             /** Format: uuid */
@@ -8913,6 +8947,9 @@ export interface components {
             id?: string;
             summary?: string;
             userName?: string;
+        };
+        ItemHits: {
+            items?: components["schemas"]["Hit"][];
         };
         ItemListOptions: {
             dosageForms?: string[];
@@ -19672,6 +19709,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemListOptions"];
+                };
+            };
+        };
+    };
+    searchItems: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The best matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemHits"];
+                };
+            };
+            /** @description CATALOG_SEARCH_TOO_SHORT (under 2 characters) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemHits"];
                 };
             };
         };

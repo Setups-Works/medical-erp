@@ -264,6 +264,8 @@ tags:
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
+- description: "Fast search by name, composition, code or barcode."
+  name: Medicine search
 paths:
   /api/v1/activity:
     get:
@@ -7256,6 +7258,44 @@ paths:
         \ schedules"
       tags:
       - Medicines
+  /api/v1/items/search:
+    get:
+      description: "An exact barcode or code comes first, then names starting with\
+        \ the text."
+      operationId: searchItems
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 20
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemHits"
+          description: The best matches
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemHits"
+          description: CATALOG_SEARCH_TOO_SHORT (under 2 characters)
+      summary: "Search active medicines by name, brand, composition, code or barcode"
+      tags:
+      - Medicine search
   /api/v1/items/{id}:
     get:
       description: ETag = the medicine's version; send it back in If-Match.
@@ -21672,6 +21712,32 @@ components:
         openCount:
           type: integer
           format: int64
+    Hit:
+      type: object
+      properties:
+        barcodeMatch:
+          type: boolean
+        code:
+          type: string
+        composition:
+          type: string
+        discontinued:
+          type: boolean
+        genericName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        rxRequired:
+          type: boolean
+        schedule:
+          type: string
     HsnBranchOption:
       type: object
       properties:
@@ -22512,6 +22578,13 @@ components:
           type: string
         userName:
           type: string
+    ItemHits:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Hit"
     ItemListOptions:
       type: object
       properties:
