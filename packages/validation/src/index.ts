@@ -9,6 +9,7 @@ export * from "./platform";
 export * from "./catalog";
 export * from "./itemAdd";
 export * from "./numbering";
+export * from "./companyProfile";
 export * from "./firms";
 export * from "./taxation";
 export * from "./settings";

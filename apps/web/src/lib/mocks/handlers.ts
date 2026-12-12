@@ -2177,6 +2177,60 @@ const firmHandlers = [
   ),
 ];
 
+// ---- company profile (/admin/company, tenancy CompanyProfileService). Same rules and codes as the API. The main firm is
+// the shared first mock firm; its registration never changes here. One version = the profile's own + the firm's.
+const profileVersions = new Map<string, number>();
+const PROFILE_LISTS: [string, keyof typeof LISTS][] = [["businessType", "business_type"], ["branchCount", "branch_count"], ["catalogueSize", "catalogue_size"], ["currentSoftware", "current_software"], ["language", "language"]];
+const companyProfileView = (tenant: MockTenant) => {
+  const f = mockFirms[0]!;
+  const b = tenant.business ?? {};
+  return {
+    businessName: tenant.name, businessCode: tenant.id.slice(0, 8), businessType: b.businessType, branchCount: b.branchCount, catalogueSize: b.catalogueSize, currentSoftware: b.currentSoftware, language: b.language,
+    live: tenant.live, firmId: f.id, legalName: f.legalName, tradeName: f.tradeName, registrationType: f.registrationType, registrationTypeLabel: FIRM_TYPES.find(([c]) => c === f.registrationType)?.[1],
+    gstin: f.gstin, pan: f.pan, stateCode: f.stateCode, stateName: stateName(f.stateCode), addressLine1: f.addressLine1, addressLine2: f.addressLine2, pin: f.pin, city: f.city, district: f.district,
+    phone: f.phone, email: f.email, updatedAt: f.updatedAt, version: (profileVersions.get(tenant.id) ?? 0) + f.version,
+  };
+};
+const companyProfileHandlers = [
+  http.get(`${API}/company-profile/options`, withAuth(({ user }) => (permissionsOf(user).includes("tenancy.company.view") ? HttpResponse.json({
+    businessTypes: LISTS.business_type, branchCounts: LISTS.branch_count, catalogueSizes: LISTS.catalogue_size, currentSoftware: LISTS.current_software, languages: LISTS.language,
+  }) : denied()))),
+  http.get(`${API}/company-profile`, withAuth(({ user, tenant }) => {
+    if (!permissionsOf(user).includes("tenancy.company.view")) return denied();
+    const v = companyProfileView(tenant);
+    return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
+  })),
+  http.put(
+    `${API}/company-profile`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("tenancy.company.manage")) return denied();
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== companyProfileView(tenant).version) return conflict();
+      const b = await body(request);
+      const businessName = str(b.businessName);
+      const legalName = str(b.legalName);
+      const addressLine1 = str(b.addressLine1);
+      if (!businessName || !legalName || !addressLine1 || !str(b.city) || !/^[1-9][0-9]{5}$/.test(String(b.pin ?? "")) || (str(b.phone) && !/^[6-9][0-9]{9}$/.test(String(b.phone))))
+        return invalid("COMMON_VALIDATION_FAILED", "Check the highlighted fields.");
+      for (const [field, listCode] of PROFILE_LISTS) if (!LISTS[listCode].some((o) => o.code === b[field])) return invalid("TENANCY_OPTION_INVALID", `Choose a valid value for ${field}.`);
+      const business = Object.fromEntries(PROFILE_LISTS.map(([f]) => [f, String(b[f])]));
+      const phone = str(b.phone);
+      const firmNext = { legalName, tradeName: str(b.tradeName), addressLine1, addressLine2: str(b.addressLine2), pin: String(b.pin), city: str(b.city)!, district: str(b.district), phone: phone ? `+91${phone}` : undefined, email: str(b.email)?.toLowerCase() };
+      const f = mockFirms[0]!;
+      const tenantChanged = tenant.name !== businessName || PROFILE_LISTS.some(([k]) => (tenant.business ?? {})[k] !== business[k]);
+      const firmChanged = (Object.keys(firmNext) as (keyof typeof firmNext)[]).some((k) => firmNext[k] !== f[k]);
+      if (tenantChanged) {
+        tenant.name = businessName;
+        tenant.business = business;
+        profileVersions.set(tenant.id, (profileVersions.get(tenant.id) ?? 0) + 1);
+      }
+      if (firmChanged) Object.assign(f, firmNext, { updatedAt: new Date().toISOString(), version: f.version + 1 });
+      const v = companyProfileView(tenant);
+      return HttpResponse.json(v, { headers: { ETag: `"${v.version}"` } });
+    }),
+  ),
+];
+
 const LICENCE_KINDS: [string, string, boolean][] = [["DRUG_RETAIL", "Retail drug licence", true], ["DRUG_WHOLESALE", "Wholesale drug licence", true], ["FSSAI", "FSSAI licence", false], ["NARCOTIC", "Narcotic licence", false]];
 type MockBranchLicence = { kind: string; number: string; validTo?: string };
 type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; updatedAt: string; version: number };
@@ -8360,6 +8414,7 @@ export const builtHandlers = [
   ...documentMasterHandlers,
   ...numberSeriesHandlers,
   ...firmHandlers,
+  ...companyProfileHandlers,
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another

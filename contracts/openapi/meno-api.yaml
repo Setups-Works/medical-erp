@@ -223,6 +223,8 @@ tags:
   name: Storage conditions
 - description: Set-up steps from sign-up to go-live; resume anywhere.
   name: Onboarding
+- description: "The business's own details, changed after set-up."
+  name: Company profile
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
 - description: "Orders placed with a supplier before the goods arrive. An order is\
@@ -1905,7 +1907,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_12
+      operationId: options_13
       responses:
         "200":
           content:
@@ -2843,7 +2845,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -3006,6 +3008,110 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/company-profile:
+    get:
+      description: "Editable values, the main firm's locked registration (type, GSTIN,\
+        \ PAN, state) and a version for If-Match."
+      operationId: get_1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: The profile; ETag = its version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: TENANCY_COMPANY_NOT_FOUND (set-up not finished)
+      summary: The company profile
+      tags:
+      - Company profile
+    put:
+      description: "If-Match: its version. The registration of the main firm can't\
+        \ change here. Saving without changes keeps the version."
+      operationId: update_1
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyProfileRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: "Field errors (COMMON_VALIDATION_FAILED), TENANCY_OPTION_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: TENANCY_COMPANY_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change the company profile (whole set of values)
+      tags:
+      - Company profile
+  /api/v1/company-profile/options:
+    get:
+      description: "Business types, branch counts, catalogue sizes, current software\
+        \ and languages, from the platform lists."
+      operationId: options_12
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileOptions"
+          description: Choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyProfileOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the profile form
+      tags:
+      - Company profile
   /api/v1/compliance/banned-drugs:
     get:
       description: "Newest notice first. Filters (all optional): q (2+ characters\
@@ -5564,7 +5670,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -5667,7 +5773,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: query
         name: from
@@ -10262,7 +10368,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -10506,7 +10612,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -10888,7 +10994,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -11231,7 +11337,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -12697,7 +12803,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -13017,7 +13123,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -13447,7 +13553,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -14453,7 +14559,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -15821,7 +15927,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -19623,6 +19729,171 @@ components:
           type: string
         type:
           type: string
+    CompanyProfileOptions:
+      type: object
+      properties:
+        branchCounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileChoice"
+        businessTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileChoice"
+        catalogueSizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileChoice"
+        currentSoftware:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileChoice"
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileChoice"
+    CompanyProfileRequest:
+      type: object
+      properties:
+        addressLine1:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        addressLine2:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        branchCount:
+          type: string
+          maxLength: 50
+          minLength: 0
+        businessName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        businessType:
+          type: string
+          maxLength: 50
+          minLength: 0
+        catalogueSize:
+          type: string
+          maxLength: 50
+          minLength: 0
+        city:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        currentSoftware:
+          type: string
+          maxLength: 50
+          minLength: 0
+        district:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+        language:
+          type: string
+          maxLength: 50
+          minLength: 0
+        legalName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "|[6-9][0-9]{9}"
+        pin:
+          type: string
+          minLength: 1
+          pattern: "[1-9][0-9]{5}"
+        tradeName:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - addressLine1
+      - branchCount
+      - businessName
+      - businessType
+      - catalogueSize
+      - city
+      - currentSoftware
+      - language
+      - legalName
+      - pin
+    CompanyProfileView:
+      type: object
+      properties:
+        addressLine1:
+          type: string
+        addressLine2:
+          type: string
+        branchCount:
+          type: string
+        businessCode:
+          type: string
+        businessName:
+          type: string
+        businessType:
+          type: string
+        catalogueSize:
+          type: string
+        city:
+          type: string
+        currentSoftware:
+          type: string
+        district:
+          type: string
+        email:
+          type: string
+        firmId:
+          type: string
+          format: uuid
+        goLiveDate:
+          type: string
+          format: date
+        gstin:
+          type: string
+        language:
+          type: string
+        legalName:
+          type: string
+        live:
+          type: boolean
+        pan:
+          type: string
+        phone:
+          type: string
+        pin:
+          type: string
+        registrationType:
+          type: string
+        registrationTypeLabel:
+          type: string
+        stateCode:
+          type: string
+        stateName:
+          type: string
+        tradeName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
     CompanyRequest:
       type: object
       properties:
@@ -25634,6 +25905,13 @@ components:
         type:
           type: string
           format: uri
+    ProfileChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     PurchaseDashboard:
       type: object
       properties:

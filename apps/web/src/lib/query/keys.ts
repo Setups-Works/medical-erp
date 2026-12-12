@@ -76,6 +76,12 @@ export const keys = {
 
   // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
   // firms (tenancy /api/v1/firms, PLT-02) and branch settings (tenancy /api/v1/branches, PLT-03) — Nitheesh
+  // company profile (tenancy /api/v1/company-profile, /admin/company) — Nitheesh
+  companyProfile: {
+    all: ["companyProfile"] as const,
+    options: ["companyProfile", "options"] as const,
+    detail: ["companyProfile", "detail"] as const,
+  },
   firms: {
     all: ["firms"] as const,
     options: ["firms", "options"] as const,

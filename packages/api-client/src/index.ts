@@ -67,6 +67,10 @@ export type FirmPage = S["FirmPage"];
 export type FirmOptions = S["FirmOptions"];
 export type FirmRequest = S["FirmRequest"];
 export type NewFirmRequest = S["NewFirmRequest"];
+// company profile (/admin/company)
+export type CompanyProfileView = S["CompanyProfileView"];
+export type CompanyProfileOptions = S["CompanyProfileOptions"];
+export type CompanyProfileRequest = S["CompanyProfileRequest"];
 export type BranchSettingsView = S["BranchSettingsView"];
 export type BranchSettingsPage = S["BranchPage"];
 export type BranchSettingsOptions = S["BranchOptions"];
