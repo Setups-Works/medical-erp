@@ -106,6 +106,7 @@ Time-based states are **computed, never stored** (so no nightly job can get them
 
 Plans and licenses are **platform data**: created by super admins through `/api/v1/platform/*` (BYPASSRLS role, every call audited, MULTI_TENANCY.md). A tenant reads only its own license, through RLS on `tenant_id`.
 
+- Built (V202612111100, LIC-01): the limits are four nullable columns (`max_users`, `max_branches`, `max_devices`, `max_invoices_per_month`; null = no limit), and a plan is switched off, never deleted.
 - `plan(id, code unique, name, edition, limits jsonb, features text[], duration_months, grace_days, list_price numeric(18,4), currency, is_active, valid_from, valid_to)` — data, never hard-coded (ADR-0014)
 - `license(id uuidv7, key_hash bytea unique, key_last4, plan_id, buyer_name, buyer_gstin null, buyer_email, buyer_phone, edition, limits jsonb /* plan limits + overrides, snapshotted */, features text[], starts_at date, expires_at date, grace_days, is_trial, status, tenant_id null, activated_at, activated_by, notes, created_by, created_at, updated_at, version)`
   - CHECK `expires_at >= starts_at`, CHECK `status in (...)`, CHECK `(status = 'ISSUED') = (tenant_id is null)`
@@ -120,7 +121,7 @@ The plan's limits and features are **snapshotted onto the license** when it is i
 
 | Who | Method & path | Notes |
 |---|---|---|
-| Super admin | `GET/POST /api/v1/platform/plans`, `PATCH /platform/plans/{id}` | permission `platform.plan.manage` |
+| Super admin | `GET/POST /api/v1/platform/plans`, `PUT /platform/plans/{id}` (If-Match) | permission `platform.plan.manage` |
 | Super admin | `POST /api/v1/platform/licenses` | `Idempotency-Key` required; returns the key **once** |
 | Super admin | `GET /api/v1/platform/licenses?status=&expiringBefore=&q=` | paged |
 | Super admin | `GET /api/v1/platform/licenses/{id}` | with events and activations |

@@ -3568,6 +3568,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All plans */
+        get: operations["listPlans"];
+        put?: never;
+        /** Add a plan */
+        post: operations["createPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a plan
+         * @description If-Match: its version. The code cannot change.
+         */
+        put: operations["updatePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/reference-data": {
         parameters: {
             query?: never;
@@ -9782,6 +9820,63 @@ export interface components {
             localities?: string[];
             pincode?: string;
             stateCode?: string;
+        };
+        Plan: {
+            active?: boolean;
+            code?: string;
+            currency?: string;
+            /** Format: int32 */
+            durationMonths?: number;
+            edition?: string;
+            features?: string[];
+            /** Format: int32 */
+            graceDays?: number;
+            /** Format: uuid */
+            id?: string;
+            listPrice?: string;
+            /** Format: int32 */
+            maxBranches?: number;
+            /** Format: int32 */
+            maxDevices?: number;
+            /** Format: int32 */
+            maxInvoicesPerMonth?: number;
+            /** Format: int32 */
+            maxUsers?: number;
+            name?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PlanRequest: {
+            active: boolean;
+            code?: string;
+            currency?: string;
+            /** Format: int32 */
+            durationMonths: number;
+            edition: string;
+            features?: string[];
+            /** Format: int32 */
+            graceDays: number;
+            listPrice: string;
+            /** Format: int32 */
+            maxBranches?: number;
+            /** Format: int32 */
+            maxDevices?: number;
+            /** Format: int32 */
+            maxInvoicesPerMonth?: number;
+            /** Format: int32 */
+            maxUsers?: number;
+            name: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        Plans: {
+            items?: components["schemas"]["Plan"][];
         };
         PlatformChange: {
             action?: string;
@@ -21687,6 +21782,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformStaff"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active first, then by code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plans"];
+                };
+            };
+        };
+    };
+    createPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; ETag = its version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description SUBSCRIPTION_PLAN_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    updatePlan: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description SUBSCRIPTION_PLAN_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
                 };
             };
         };

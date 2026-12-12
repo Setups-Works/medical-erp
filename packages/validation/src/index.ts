@@ -38,3 +38,4 @@ export * from "./emailNotifications";
 export * from "./bankAccounts";
 export * from "./partyTerms";
 export * from "./auditStream";
+export * from "./platformPlans";
