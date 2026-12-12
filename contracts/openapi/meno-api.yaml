@@ -199,6 +199,8 @@ tags:
   name: Return inspection
 - description: Groups of customers with default discount and credit terms.
   name: Customer groups
+- description: "Restricted: encrypted, every read needs a purpose."
+  name: Customer health notes
 - description: The number is stored encrypted and only its last four digits come back.
   name: Supplier bank account
 - description: "The companies (GST registrations) of one business: add, change, switch\
@@ -1174,6 +1176,7 @@ paths:
           - PRESCRIPTION_ACCESS
           - PRESCRIPTION_ATTACHMENT
           - PRESCRIPTION_VAULT_POLICY
+          - CUSTOMER_HEALTH
           - DEVICE
           - PRINTER_PROFILE
           - COUNTER
@@ -1376,6 +1379,7 @@ paths:
           - PRESCRIPTION_ACCESS
           - PRESCRIPTION_ATTACHMENT
           - PRESCRIPTION_VAULT_POLICY
+          - CUSTOMER_HEALTH
           - DEVICE
           - PRINTER_PROFILE
           - COUNTER
@@ -3989,6 +3993,131 @@ paths:
       summary: Add a customer or retailer
       tags:
       - Customers
+  /api/v1/customers/{customerId}/health:
+    get:
+      operationId: customerHealthStatus
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: Status
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+          description: COMPLIANCE_CUSTOMER_NOT_FOUND
+      summary: "Whether health notes are recorded, and the gender choices (no values)"
+      tags:
+      - Customer health notes
+    put:
+      description: If-Match once something is recorded.
+      operationId: saveCustomerHealth
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: "COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMMON_VERSION_CONFLICT
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMPLIANCE_VAULT_NOT_CONFIGURED
+      summary: Record or change the health notes
+      tags:
+      - Customer health notes
+  /api/v1/customers/{customerId}/health/view:
+    post:
+      operationId: viewCustomerHealth
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthViewRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: The values; all null when nothing is recorded
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: COMPLIANCE_CUSTOMER_NOT_FOUND
+      summary: Read the health notes for a stated purpose (the read is logged)
+      tags:
+      - Customer health notes
   /api/v1/customers/{id}:
     get:
       description: ETag = the version.
@@ -21168,6 +21297,13 @@ components:
       - buyQty
       - freeQty
       - validFrom
+    GenderOption:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     GoLiveRequest:
       type: object
       properties:
@@ -21568,6 +21704,61 @@ components:
           minLength: 3
       required:
       - reason
+    Health:
+      type: object
+      properties:
+        allergies:
+          type: string
+        birthYear:
+          type: integer
+          format: int32
+        gender:
+          type: string
+        version:
+          type: integer
+          format: int64
+    HealthRequest:
+      type: object
+      properties:
+        allergies:
+          type: string
+          maxLength: 500
+          minLength: 0
+        birthYear:
+          type: integer
+          format: int32
+        gender:
+          type: string
+          maxLength: 50
+          minLength: 0
+    HealthSaved:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int64
+    HealthStatus:
+      type: object
+      properties:
+        genders:
+          type: array
+          items:
+            $ref: "#/components/schemas/GenderOption"
+        recorded:
+          type: boolean
+    HealthViewRequest:
+      type: object
+      properties:
+        purpose:
+          type: string
+          enum:
+          - DISPENSING
+          - CUSTOMER_REQUEST
+          - LEGAL_INSPECTION
+          - PHARMACY_AUDIT
+          - OTHER
+      required:
+      - purpose
     HeldBillAction:
       type: object
       properties:

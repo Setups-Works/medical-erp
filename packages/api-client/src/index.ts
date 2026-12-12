@@ -463,3 +463,6 @@ export type PendingOrderLine = S["PendingOrderLine"];
 export type PendingOrderLinePage = S["PendingOrderLinePage"];
 
 export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
+export type CustomerHealth = S["Health"];
+export type CustomerHealthStatus = S["HealthStatus"];
+export type CustomerHealthRequest = S["HealthRequest"];

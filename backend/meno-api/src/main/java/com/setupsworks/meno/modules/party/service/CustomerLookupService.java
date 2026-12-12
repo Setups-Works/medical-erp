@@ -24,4 +24,10 @@ class CustomerLookupService implements CustomerLookup {
     public Optional<CustomerRef> find(UUID tenantId, UUID id) {
         return queries.findById(tenantId, id).map(d -> new CustomerRef(d.row().id(), d.row().name(), d.row().active()));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isRetail(UUID tenantId, UUID id) {
+        return queries.findById(tenantId, id).map(d -> "CUSTOMER".equals(d.row().type())).orElse(false);
+    }
 }

@@ -244,6 +244,7 @@ ROLE_PERMISSIONS.BRANCH_MANAGER = [...(ROLE_PERMISSIONS.BRANCH_MANAGER ?? []), "
 for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "audit.activity.view"];
 // retail dashboard (DSH-02, V202612061300): OW BM PH BO.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.dashboard.view"];
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.patient.read", "compliance.patient.manage"];
 
 // sales invoice list (POS-20, V202612082000): OW BM PH BO AC (no auditor role yet).
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.invoice.view"];

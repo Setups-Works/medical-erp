@@ -56,6 +56,7 @@ public enum AuditEntity {
     PRESCRIPTION_ACCESS("Prescription access"),
     PRESCRIPTION_ATTACHMENT("Prescription attachment"),
     PRESCRIPTION_VAULT_POLICY("Prescription legal hold"),
+    CUSTOMER_HEALTH("Customer health notes"),
 
     DEVICE("Device"),
     PRINTER_PROFILE("Printer profile"),
