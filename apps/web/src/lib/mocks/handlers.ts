@@ -37,6 +37,7 @@ import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
 
 const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
+const mockSupplierBank: Record<string, { holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; updatedAt: string; version: number }> = {};
 
 const API = "*/api/v1";
 
@@ -3906,6 +3907,34 @@ const bankHandlers = [
       const code = String(params.ifsc).toUpperCase();
       const found = MOCK_IFSC[code];
       return found ? HttpResponse.json({ ifsc: code, ...found }) : problem(404, "REFERENCE_IFSC_NOT_FOUND", "We don't know this IFSC.");
+    }),
+  ),
+  // Supplier bank account (PTY-01): one per supplier, only the last four digits kept.
+  http.get(
+    `${API}/suppliers/:supplierId/bank-account`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("party.supplier.view")) return denied();
+      return HttpResponse.json({ account: mockSupplierBank[`${tenant.id}:${String(params.supplierId)}`] ?? null });
+    }),
+  ),
+  http.put(
+    `${API}/suppliers/:supplierId/bank-account`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.bank.manage")) return denied();
+      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string };
+      if (b.accountNumber !== b.confirmAccountNumber) return invalid("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
+      const known = MOCK_IFSC[b.ifsc.toUpperCase()];
+      const bankName = known?.bank ?? b.bankName?.trim();
+      const branchName = known?.branch ?? b.branchName?.trim();
+      if (!bankName) return invalid("PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name.");
+      if (!branchName) return invalid("PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch.");
+      const key = `${tenant.id}:${String(params.supplierId)}`;
+      const current = mockSupplierBank[key];
+      const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+      if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const account = { holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), updatedAt: new Date().toISOString(), version: current ? current.version + 1 : 0 };
+      mockSupplierBank[key] = account;
+      return HttpResponse.json({ account });
     }),
   ),
   http.get(

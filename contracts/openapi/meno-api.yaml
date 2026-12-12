@@ -201,6 +201,8 @@ tags:
   name: Customer groups
 - description: "Restricted: encrypted, every read needs a purpose."
   name: Customer health notes
+- description: The number is stored encrypted and only its last four digits come back.
+  name: Supplier bank account
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
@@ -16071,6 +16073,100 @@ paths:
       summary: One supplier (Supplier details)
       tags:
       - Suppliers
+  /api/v1/suppliers/{supplierId}/bank-account:
+    get:
+      operationId: supplierBankAccount
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "The account, or none"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_SUPPLIER_NOT_FOUND (also another business's)
+      summary: The supplier's bank account (null while there is none)
+      tags:
+      - Supplier bank account
+    put:
+      description: "The number is typed twice. Replacing needs If-Match: the version\
+        \ shown."
+      operationId: saveSupplierBankAccount
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierBankRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_VALIDATION_FAILED, PAYMENT_BANK_*"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_SUPPLIER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: COMMON_VERSION_CONFLICT
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_VAULT_NOT_CONFIGURED
+      summary: Add or replace the supplier's bank account
+      tags:
+      - Supplier bank account
   /api/v1/suppliers/{supplierId}/prices:
     get:
       description: "Medicines that have an agreed rate with the supplier or were bought\
@@ -28650,6 +28746,62 @@ components:
         withErrors:
           type: integer
           format: int64
+    SupplierBank:
+      type: object
+      properties:
+        account:
+          $ref: "#/components/schemas/SupplierBankAccount"
+    SupplierBankAccount:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        bankName:
+          type: string
+        branchName:
+          type: string
+        holderName:
+          type: string
+        ifsc:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SupplierBankRequest:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+          minLength: 1
+          pattern: "\\s*[0-9]{9,18}\\s*"
+        bankName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        branchName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        confirmAccountNumber:
+          type: string
+          maxLength: 20
+          minLength: 0
+        holderName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        ifsc:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z]{4}0[A-Za-z0-9]{6}\\s*"
+      required:
+      - accountNumber
+      - confirmAccountNumber
+      - holderName
+      - ifsc
     SupplierClaimBranch:
       type: object
       properties:
