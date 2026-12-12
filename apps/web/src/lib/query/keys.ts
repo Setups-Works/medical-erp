@@ -205,6 +205,7 @@ export const keys = {
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
+    salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
     options: ["party", "options"] as const,
