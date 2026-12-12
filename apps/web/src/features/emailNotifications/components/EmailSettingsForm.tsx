@@ -5,22 +5,28 @@ import { isApiError, type EmailSettings } from "@meno/api-client";
 import { Button, Callout, Checkbox, Field, Input } from "@meno/ui";
 import { emailReplyTo, emailSenderName } from "@meno/validation";
 import { problemMessage } from "@/lib/problem";
-import { useSaveEmailSettings } from "../queries";
+import type { useSaveEmailSettings } from "../queries";
 import { EMAIL_KINDS, type EmailKind } from "../utils";
 
-/** The email choices. Read only without notification.email.manage (the API refuses the save anyway). */
-export function EmailSettingsForm({ settings }: { settings: EmailSettings }) {
-  const save = useSaveEmailSettings();
+/**
+ * The email choices. Read only without notification.email.manage (the API refuses the save anyway).
+ * The screen owns `save`: this form is remounted when the settings version changes, and the outcome must outlive that.
+ */
+export function EmailSettingsForm({ settings, save }: { settings: EmailSettings; save: ReturnType<typeof useSaveEmailSettings> }) {
   const [enabled, setEnabled] = useState(Boolean(settings.enabled));
   const [kinds, setKinds] = useState<Record<EmailKind, boolean>>({ invoices: Boolean(settings.invoices), reports: Boolean(settings.reports), alerts: Boolean(settings.alerts) });
   const [senderName, setSenderName] = useState(settings.senderName ?? "");
   const [replyTo, setReplyTo] = useState(settings.replyTo ?? "");
-  const [errors, setErrors] = useState<{ senderName?: string; replyTo?: string; form?: string }>({});
-  const [saved, setSaved] = useState(false);
+  const [errors, setErrors] = useState<{ senderName?: string; replyTo?: string }>({});
+  const formError = save.isError
+    ? isApiError(save.error) && save.error.status === 409
+      ? "Someone else changed this just now. The latest is shown; check it and save again."
+      : problemMessage(save.error, "Couldn't save the email settings.")
+    : null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSaved(false);
+    save.reset();
     const name = emailSenderName.safeParse(senderName);
     const reply = emailReplyTo.safeParse(replyTo);
     if (!name.success || !reply.success) {
@@ -28,14 +34,7 @@ export function EmailSettingsForm({ settings }: { settings: EmailSettings }) {
       return;
     }
     setErrors({});
-    save.mutate(
-      { version: settings.version ?? 0, enabled, senderName: name.data, replyTo: reply.data, ...kinds },
-      {
-        onSuccess: () => setSaved(true),
-        onError: (err) =>
-          setErrors({ form: isApiError(err) && err.status === 409 ? "Someone else changed this just now. The latest is shown; check it and save again." : problemMessage(err, "Couldn't save the email settings.") }),
-      },
-    );
+    save.mutate({ version: settings.version ?? 0, enabled, senderName: name.data, replyTo: reply.data, ...kinds });
   }
 
   return (
@@ -71,10 +70,10 @@ export function EmailSettingsForm({ settings }: { settings: EmailSettings }) {
       </div>
       <p className="text-[12.5px] text-ink-3">Emails are sent from MENO&rsquo;s own address, with your sender name and reply-to on them.</p>
 
-      {errors.form && <Callout tone="critical">{errors.form}</Callout>}
+      {formError && <Callout tone="critical">{formError}</Callout>}
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={save.isPending} data-testid="email-save">{save.isPending ? "Saving…" : "Save"}</Button>
-        {saved && <span className="text-[12.5px] text-ink-3" role="status">Saved</span>}
+        {save.isSuccess && <span className="text-[12.5px] text-ink-3" role="status">Saved</span>}
       </div>
     </form>
   );

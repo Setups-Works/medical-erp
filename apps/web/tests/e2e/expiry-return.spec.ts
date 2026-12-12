@@ -82,8 +82,9 @@ test.describe("expiry return", () => {
     await expect(page.getByTestId("prn-amount")).toContainText("6.00");
 
     await page.keyboard.press("Control+Enter");
-    await expect(page).toHaveURL(/\/purchase\/returns\/$/);
+    // The toast shows as the draft is saved and lasts a few seconds; the list page can take longer than that to compile.
     await expect(page.getByText(/Draft return PR\/.* saved/)).toBeVisible();
+    await expect(page).toHaveURL(/\/purchase\/returns\/$/);
   });
 
   test("works at the phone width without sideways scroll", async ({ page }) => {
