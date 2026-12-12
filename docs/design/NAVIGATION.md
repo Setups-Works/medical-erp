@@ -105,7 +105,7 @@ Rules:
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
 | Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` | `all` |
-| Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  |  |
+| Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  | `tenancy.company.view` |
 | Administration | Firms | /admin/firms | B | PLT-02, POS-29 |  |  | `tenancy.firm.view` |
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  | `tenancy.branch.view` |
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
