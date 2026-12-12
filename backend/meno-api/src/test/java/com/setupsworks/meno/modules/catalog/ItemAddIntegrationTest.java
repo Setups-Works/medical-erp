@@ -102,7 +102,7 @@ class ItemAddIntegrationTest {
 
         // A full medicine: identity, pack units with their conversion, a typed barcode and a generated one.
         String body = """
-                {"code":"PCM650","name":"Paracip 650 Tablet","printName":"Paracip 650","brand":"Paracip","genericName":"Paracetamol",
+                {"code":"PCM650","name":"Paracip 650 Tablet","printName":"Paracip 650","marketedBy":"Cipla Health","brand":"Paracip","genericName":"Paracetamol",
                  "composition":"Paracetamol (650mg)","manufacturerName":"Demo Remedies Ltd","dosageForm":"Tablet",
                  "packType":"Strip","packQuantity":"15","packLabel":"strip of 15 tablets","schedule":"h","rxRequired":true,
                  "hsnCode":"30049099","department":"pharma","nature":"GOODS","categoryId":"%s","therapeuticClassId":"%s",
@@ -111,7 +111,7 @@ class ItemAddIntegrationTest {
                 .formatted(m.category, m.therapeuticClass, m.storage, m.strip, m.tablet, EAN_A);
         String res = addItem(owner, body).andExpect(status().isCreated()).andExpect(header().string("ETag", "\"0\""))
                 .andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.item.name").value("Paracip 650 Tablet")).andExpect(jsonPath("$.item.schedule").value("H"))
+                .andExpect(jsonPath("$.item.name").value("Paracip 650 Tablet")).andExpect(jsonPath("$.item.marketedBy").value("Cipla Health")).andExpect(jsonPath("$.item.schedule").value("H"))
                 .andExpect(jsonPath("$.item.manufacturerName").value("Demo Remedies Ltd")).andExpect(jsonPath("$.item.source").value("MANUAL"))
                 .andExpect(jsonPath("$.profile.department").value("PHARMA")).andExpect(jsonPath("$.profile.departmentLabel").value("Pharma"))
                 .andExpect(jsonPath("$.profile.natureLabel").value("Finished goods"))

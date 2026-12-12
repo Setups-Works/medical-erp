@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BARCODE_CHECK_MESSAGE, BARCODE_SHAPE_MESSAGE, barcodeKind, barcodeProblem, gs1CheckDigit, itemAddForm, type ItemAddForm } from "../src";
 
 const base: ItemAddForm = {
-  name: "Paracip 650 Tablet", printName: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
+  name: "Paracip 650 Tablet", printName: "", marketedBy: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
   categoryId: "", therapeuticClassId: "", storageConditionId: "", shelfLifeMonths: "", warrantyMonths: "", barcodeEnabled: true, batchEnabled: true,
   remarks: "", composition: "", dosageForm: "", packType: "", packQuantity: "", packLabel: "", packUnitId: "", looseUnitId: "", schedule: "",
   rxRequired: "UNSET", hsnCode: "", taxRateId: "", taxInclusive: false, active: true, barcodes: [], generateBarcode: false,

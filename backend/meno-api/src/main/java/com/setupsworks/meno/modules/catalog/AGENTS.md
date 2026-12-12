@@ -340,3 +340,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET /api/v1/items/search?q=&limit=` (`catalog.item.view`; q 2 to 100 characters, limit 1 to 20, default 10): active medicines by name, brand, generic name, composition, code or exact barcode. Order: barcode, code, name starts with the text, name. No count query; salt synonyms and typo tolerance (POS-02) are not built.
 - Measured locally on 11-12-2026 with 50,000 medicines in one business, 100 calls through MockMvc: p95 57 ms (the list `/items?q=`: 76 ms).
 - **The trigram index `ix_item_search_trgm` is not used by the application role**: `LIKE` is not leakproof, so under the RLS policy PostgreSQL filters rows instead of using it. The time grows with the business's own medicine count. Check the plan again before relying on the index.
+
+## Built: marketed by (CAT-01, Hub #171, 12-12-2026)
+- `item.marketed_by` (V202612121300): the company that sells a medicine when it is not the manufacturer. Optional text, on add, edit and details. The Excel import does not carry it yet.
