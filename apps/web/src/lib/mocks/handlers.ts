@@ -36,6 +36,7 @@ import { platformHandlers } from "./platform";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
 
+const mockLicenceScans: Record<string, string> = {};
 const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
 const mockSupplierBank: Record<string, { holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; updatedAt: string; version: number }> = {};
 
@@ -2479,6 +2480,23 @@ const customerHandlers = [
     }),
   ),
   // Customer health notes (PTY-02): a read needs a purpose.
+  // Licence scans (PTY-19): the mock keeps the bytes' type only.
+  http.put(
+    `${API}/parties/:partyId/licences/:licenceId/scan`,
+    withAuth(async ({ tenant, params, request }) => {
+      const file = (await request.formData()).get("file") as File | null;
+      if (!file || !/\.(pdf|jpe?g|png)$/i.test(file.name)) return invalid("FILES_TYPE_NOT_ALLOWED", "Upload a PDF, JPEG or PNG.");
+      mockLicenceScans[`${tenant.id}:${String(params.licenceId)}`] = file.type || "application/pdf";
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  http.get(
+    `${API}/parties/:partyId/licences/:licenceId/scan`,
+    withAuth(({ tenant, params }) => {
+      const type = mockLicenceScans[`${tenant.id}:${String(params.licenceId)}`];
+      return type ? new HttpResponse("synthetic scan", { headers: { "Content-Type": type } }) : problem(404, "PARTY_LICENCE_SCAN_NOT_FOUND", "No scan has been uploaded for this licence.");
+    }),
+  ),
   http.get(
     `${API}/customers/:id/health`,
     withAuth(({ tenant, user, params }) => {
@@ -2517,7 +2535,7 @@ const customerHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
       const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE };
+      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE) };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -4152,7 +4170,7 @@ const supplierHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
       const s = MOCK_SUPPLIERS.find((m) => m.id === id);
       if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
-      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE };
+      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE) };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -4162,6 +4180,10 @@ const supplierHandlers = [
 type MockProfile = { kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
 const EMPTY_PROFILE: MockProfile = { contacts: [], addresses: [], licences: [] };
 const PARTY_PROFILES = new Map<string, MockProfile>();
+const withScans = (profile: MockProfile) => ({
+  ...profile,
+  licences: profile.licences.map((l) => ({ ...l, hasScan: Object.keys(mockLicenceScans).some((k) => k.endsWith(`:${String(l.id)}`)) })),
+});
 const partyCounters: Record<string, number> = { SUPPLIER: 0, CUSTOMER: 0, RETAILER: 0 };
 const PARTY_OPTIONS = {
   supplierTypes: [["MANUFACTURER", "Manufacturer"], ["DISTRIBUTOR", "Distributor"], ["STOCKIST", "Stockist"], ["CNF_AGENT", "C&F agent"], ["SUPER_STOCKIST", "Super stockist"], ["OTHER", "Other"]].map(([code, label]) => ({ code, label })),

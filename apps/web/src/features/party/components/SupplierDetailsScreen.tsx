@@ -141,7 +141,7 @@ export function SupplierDetailsScreen() {
         <Profile supplier={data} />
         <Business supplier={data} />
       </div>
-      <PartyProfileCards profile={data.profile} />
+      <PartyProfileCards partyId={id} createPermission="party.supplier.create" profile={data.profile} />
       <SupplierBankCard supplierId={id} />
       <PartyTermsCard id={id} customer={false} />
       <NotBuilt />

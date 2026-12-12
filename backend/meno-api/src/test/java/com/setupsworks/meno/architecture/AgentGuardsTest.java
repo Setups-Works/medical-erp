@@ -51,6 +51,7 @@ class AgentGuardsTest {
             Map.entry("identity.service.MobileVerificationService", "OTP send / verify; no tenant data changes besides the verified flag (follow-up)"),
             Map.entry("auth.service.PasswordResetService", "the reset itself is audited by identity PasswordAccountService"),
             Map.entry("tenancy.service.TenantService", "creates the tenant row at sign-up (follow-up with SignupService)"),
+            Map.entry("party.service.LicenceReminderService", "sends notices and remembers which were sent; no business record changes"),
             Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),
             Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
             Map.entry("subscription.service.PlanService", "MENO staff changes go to platform_change, not a tenant audit"),
