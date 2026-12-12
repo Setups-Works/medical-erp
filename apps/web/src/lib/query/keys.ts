@@ -319,6 +319,7 @@ export const keys = {
 
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
+    plans: ["platform", "plans"] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
     // feature flags, channels, desktop releases PLT-39
