@@ -13,3 +13,6 @@ src/format.ts    formatMoney (en-IN, ₹), formatQty, formatDate, formatExpiry (
 ```
 
 Rules: add shadcn components with the CLI, then replace any default colours/radii/shadows with tokens. New token = add to `tokens.css` (all three schemes) + `theme.css` mapping + DESIGN_LANGUAGE table, approved by Nitheesh. Every component: keyboard accessible, `forwardRef`, `className` merge via `cn()`, story/example in `docs/design/components.md`.
+
+## BarcodeInput (Hub #509)
+`BarcodeInput` (+ pure `isScan` / `cleanCode` in `src/scan.ts`): barcode-first text box for POS and purchase. A scan (at least 4 characters, no gap over 50 ms, then Enter; pasting or editing never counts) calls `onScan(code)` and clears the box; typing then Enter calls `onSubmitText(text)`. The 50 ms / 4 character limits are the builder's choice (Meyyarivu to confirm with a real scanner). Item and party search: `Combobox` for short lists, `SearchPicker` (`features/purchase`) for API search; POS reuses them.
