@@ -754,7 +754,7 @@ const ACTIVITY_MODULES = [
   ["TAX", "Tax and units", ["UNIT", "UNIT_CONVERSION", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
   ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
   ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
-  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE"]],
+  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE", "SALES_ROUTE", "CUSTOMER_SALES_SETUP"]],
   ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
   ["INVENTORY", "Inventory", ["RACK", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
   ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
@@ -5697,6 +5697,7 @@ const MASTER_KINDS: Record<string, { noun: string; key: string; nameMax: number;
   "terms-and-conditions": { noun: "terms and conditions entry", key: "TERMS", nameMax: 100, body: true },
   narrations: { noun: "narration", key: "NARRATION", nameMax: 200 },
   "payment-modes": { noun: "payment mode", key: "PAYMENT_MODE", nameMax: 60, code: true },
+  routes: { noun: "route", key: "ROUTE", nameMax: 100 },
 };
 const mockMasters = new Map<string, MockMaster[]>(); // key: tenant id + kind
 const mastersOf = (tenantId: string, kind: string) => {
@@ -5756,7 +5757,31 @@ const masterClash = (kindName: string, list: MockMaster[], next: MockMaster, exc
   return null;
 };
 const unknownKind = () => problem(404, "SALES_MASTER_KIND_UNKNOWN", "This list doesn't exist.");
+const mockSalesSetups: Record<string, { rateLevel?: string; routeId?: string; salesmanId?: string; version: number }> = {};
+function salesSetupView(tenantId: string, id: string) {
+  const choices = (kind: string, kept?: string) => mastersOf(tenantId, kind).filter((m) => m.active || m.id === kept).map((m) => ({ id: m.id, name: m.name, active: m.active }));
+  const set = mockSalesSetups[`${tenantId}:${id}`];
+  return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
+}
 const documentMasterHandlers = [
+  // A wholesale customer's price level, route and salesman (PTY-03).
+  http.get(
+    `${API}/customers/:id/sales-setup`,
+    withAuth(({ tenant, user, params }) => (permissionsOf(user).includes("party.customer.view") ? HttpResponse.json(salesSetupView(tenant.id, String(params.id))) : denied())),
+  ),
+  http.put(
+    `${API}/customers/:id/sales-setup`,
+    withAuth(async ({ tenant, user, params, request }) => {
+      if (!permissionsOf(user).includes("party.customer.create")) return denied();
+      const key = `${tenant.id}:${String(params.id)}`;
+      const current = mockSalesSetups[key];
+      const shown = request.headers.get("If-Match")?.replaceAll('"', "");
+      if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const b = (await request.json()) as { rateLevel?: string; routeId?: string; salesmanId?: string };
+      mockSalesSetups[key] = { ...b, version: current ? current.version + 1 : 0 };
+      return HttpResponse.json(salesSetupView(tenant.id, String(params.id)));
+    }),
+  ),
   http.get(
     `${API}/document-masters/:kind`,
     withAuth(({ user, tenant, params, request }) => {

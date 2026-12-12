@@ -39,6 +39,8 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
+- description: "Price level, delivery route and salesman of a wholesale customer."
+  name: Customer sales setup
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
 - description: "The generic / salt master: active ingredients by name."
@@ -1190,6 +1192,8 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - SALES_ROUTE
+          - CUSTOMER_SALES_SETUP
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
@@ -1393,6 +1397,8 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - SALES_ROUTE
+          - CUSTOMER_SALES_SETUP
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
@@ -4120,6 +4126,75 @@ paths:
       summary: Read the health notes for a stated purpose (the read is logged)
       tags:
       - Customer health notes
+  /api/v1/customers/{customerId}/sales-setup:
+    get:
+      operationId: customerSalesSetup
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: The setup
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: SALES_CUSTOMER_NOT_FOUND (also a retail customer)
+      summary: What is set and what can be picked
+      tags:
+      - Customer sales setup
+    put:
+      description: If-Match once something is set.
+      operationId: saveCustomerSalesSetup
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesSetupRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: "SALES_RATE_LEVEL_INVALID, SALES_ROUTE_INVALID, SALES_SALESMAN_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesSetup"
+          description: COMMON_VERSION_CONFLICT
+      summary: Change it
+      tags:
+      - Customer sales setup
   /api/v1/customers/{id}:
     get:
       description: ETag = the version.
@@ -19515,6 +19590,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepStatus"
+    Choice:
+      type: object
+      properties:
+        active:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ColumnView:
       type: object
       properties:
@@ -23228,6 +23313,13 @@ components:
           type: boolean
       required:
       - legalHold
+    Level:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
     LicenceEntry:
       type: object
       properties:
@@ -28153,6 +28245,45 @@ components:
         returnCount:
           type: integer
           format: int64
+    SalesSetup:
+      type: object
+      properties:
+        rateLevel:
+          type: string
+        rateLevels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Level"
+        routeId:
+          type: string
+          format: uuid
+        routes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        salesmanId:
+          type: string
+          format: uuid
+        salesmen:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        version:
+          type: integer
+          format: int64
+    SalesSetupRequest:
+      type: object
+      properties:
+        rateLevel:
+          type: string
+          maxLength: 10
+          minLength: 0
+        routeId:
+          type: string
+          format: uuid
+        salesmanId:
+          type: string
+          format: uuid
     Salt:
       type: object
       properties:

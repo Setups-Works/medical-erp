@@ -79,3 +79,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET /api/v1/dashboard/wholesale` (`sales.wholesale.view`, owner only: PAGES.md says OW WM but there is no wholesale manager role). `WholesaleDashboardService` + `WholesaleDashboardQueries`; V202612101200 adds the permission only.
 - READY: SALES_TODAY, BILLS_TODAY, SALES_THIS_MONTH, top 5 customers this month: POSTED + sale_type WHOLESALE, India business day. Cancelled and draft left out; sales returns not netted off (none exist).
 - NOT_AVAILABLE: orders, dispatch, receivables, credit-limit breaches, salesman performance. Nothing posts wholesale invoices yet, so real figures are zero until billing is built.
+
+## Built: retailer route and salesman (PTY-03, Hub #187, 12-12-2026)
+- Routes are the sixth document master (`/api/v1/document-masters/routes`).
+- `GET` / `PUT /api/v1/customers/{id}/sales-setup`: price level (A/B/C), route, salesman of a wholesale customer. View `party.customer.view`, change `party.customer.create`. The level carries no rates until PRC-02.

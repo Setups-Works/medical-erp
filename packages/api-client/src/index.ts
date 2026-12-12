@@ -466,3 +466,5 @@ export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
 export type CustomerHealth = S["Health"];
 export type CustomerHealthStatus = S["HealthStatus"];
 export type CustomerHealthRequest = S["HealthRequest"];
+export type CustomerSalesSetup = S["SalesSetup"];
+export type CustomerSalesSetupRequest = S["SalesSetupRequest"];

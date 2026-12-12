@@ -23,7 +23,9 @@ public enum MasterKind {
     NARRATIONS("narrations", "narration", "text", "NARRATION", "narration", AuditEntity.NARRATION, 200,
             EnumSet.noneOf(Field.class)),
     PAYMENT_MODES("payment-modes", "payment_mode", "name", "PAYMENT_MODE", "payment mode", AuditEntity.PAYMENT_MODE, 60,
-            EnumSet.of(Field.CODE));
+            EnumSet.of(Field.CODE)),
+    ROUTES("routes", "sales_route", "name", "ROUTE", "route", AuditEntity.SALES_ROUTE, 100,
+            EnumSet.noneOf(Field.class));
 
     /** The optional columns a kind may carry besides its name and active flag. */
     public enum Field {
