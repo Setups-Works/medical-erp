@@ -120,7 +120,7 @@ export function CustomerDetailsScreen() {
         <Profile customer={data} />
         <Business customer={data} />
       </div>
-      <PartyProfileCards profile={data.profile} />
+      <PartyProfileCards partyId={id} createPermission="party.customer.create" profile={data.profile} />
       <PartyTermsCard id={id} customer={true} />
       {data.type === "CUSTOMER" && <CustomerHealthCard customerId={id} />}
       <NotBuilt />

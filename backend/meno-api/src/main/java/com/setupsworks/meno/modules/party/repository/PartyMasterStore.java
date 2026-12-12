@@ -61,7 +61,8 @@ public class PartyMasterStore {
             String stateCode, String district, String city) {
     }
 
-    public record LicenceRow(UUID id, String kind, String form, String number, LocalDate validFrom, LocalDate validTo) {
+    public record LicenceRow(UUID id, String kind, String form, String number, LocalDate validFrom, LocalDate validTo,
+            boolean hasScan) {
     }
 
     // ---------------------------------------------------------------- registration types
@@ -190,12 +191,12 @@ public class PartyMasterStore {
     }
 
     public List<LicenceRow> licences(UUID tenantId, UUID partyId) {
-        return jdbc.query("select id, kind, form, number, valid_from, valid_to from party_licence "
+        return jdbc.query("select id, kind, form, number, valid_from, valid_to, scan_file_id is not null as has_scan from party_licence "
                 + "where tenant_id = :tenantId and party_id = :id order by kind, valid_to, id",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
                 (rs, n) -> new LicenceRow(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("form"),
                         rs.getString("number"),
                         rs.getDate("valid_from") == null ? null : rs.getDate("valid_from").toLocalDate(),
-                        rs.getDate("valid_to").toLocalDate()));
+                        rs.getDate("valid_to").toLocalDate(), rs.getBoolean("has_scan")));
     }
 }

@@ -27,7 +27,8 @@ public class PartyProfile {
     }
 
     @io.swagger.v3.oas.annotations.media.Schema(name = "PartyLicenceView")
-    public record Licence(UUID id, String kind, String form, String number, LocalDate validFrom, LocalDate validTo) {
+    public record Licence(UUID id, String kind, String form, String number, LocalDate validFrom, LocalDate validTo,
+            boolean hasScan) {
     }
 
     @io.swagger.v3.oas.annotations.media.Schema(name = "PartyProfileView")
@@ -50,6 +51,6 @@ public class PartyProfile {
                 store.addresses(tenantId, partyId).stream().map(a -> new Address(a.id(), a.type(), a.name(), a.line1(),
                         a.line2(), a.pincode(), a.stateCode(), a.district(), a.city())).toList(),
                 store.licences(tenantId, partyId).stream().map(l -> new Licence(l.id(), l.kind(), l.form(), l.number(),
-                        l.validFrom(), l.validTo())).toList());
+                        l.validFrom(), l.validTo(), l.hasScan())).toList());
     }
 }

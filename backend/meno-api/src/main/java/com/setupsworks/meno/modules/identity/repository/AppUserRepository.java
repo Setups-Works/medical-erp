@@ -37,4 +37,14 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
                    and rp.tenant_id is not distinct from o.tenant_id
              where u.tenant_id = :tenantId and u.status = 'ACTIVE' and rp.permission_code = :permission""")
     long countActiveWithPermission(UUID tenantId, String permission);
+
+    /** The ids behind {@link #countActiveWithPermission}: the same rule, for addressing notices. */
+    @org.springframework.data.jpa.repository.Query(nativeQuery = true, value = """
+            select distinct u.id from app_user u
+              join user_role ur on ur.user_id = u.id
+              left join role_override o on o.tenant_id = u.tenant_id and o.role = ur.role
+              join role_permission rp on rp.role = ur.role
+                   and rp.tenant_id is not distinct from o.tenant_id
+             where u.tenant_id = :tenantId and u.status = 'ACTIVE' and rp.permission_code = :permission""")
+    List<UUID> findActiveIdsWithPermission(UUID tenantId, String permission);
 }

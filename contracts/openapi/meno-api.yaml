@@ -52,6 +52,8 @@ tags:
   name: Medicine reference
 - description: "Rack, shelf and bin locations of a branch."
   name: Racks
+- description: Scans of a supplier's or customer's licences.
+  name: Party licences
 - description: The banned and recalled drugs a pharmacy records from official notices.
   name: Banned drugs
 - description: The signed-in person's in-app notifications.
@@ -9143,6 +9145,94 @@ paths:
       summary: Opening balance and group
       tags:
       - Party terms
+  /api/v1/parties/{partyId}/licences/{licenceId}/scan:
+    get:
+      operationId: licenceScan
+      parameters:
+      - in: path
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: licenceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: The file
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: "PARTY_LICENCE_NOT_FOUND, PARTY_LICENCE_SCAN_NOT_FOUND"
+      summary: Download the scan
+      tags:
+      - Party licences
+    put:
+      operationId: uploadLicenceScan
+      parameters:
+      - in: path
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: licenceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "204":
+          description: Saved
+        "400":
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: PARTY_LICENCE_NOT_FOUND (also another business's)
+      summary: "Upload or replace the scan (PDF, JPEG or PNG, at most 5 MB)"
+      tags:
+      - Party licences
   /api/v1/party-options:
     get:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
@@ -24627,6 +24717,8 @@ components:
       properties:
         form:
           type: string
+        hasScan:
+          type: boolean
         id:
           type: string
           format: uuid

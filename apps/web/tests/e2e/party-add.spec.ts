@@ -52,6 +52,12 @@ test.describe("add supplier", () => {
     await expect(page.getByTestId("party-contacts")).toContainText("Primary Person");
     await expect(page.getByTestId("party-addresses")).toContainText("1 Example Street");
     await expect(page.getByTestId("party-licences")).toContainText("DL-SYN-001");
+
+    // The scan of that licence (PTY-19): upload it, then it can be downloaded.
+    await page.getByTestId("licence-scan-input").setInputFiles({ name: "licence.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic") });
+    const download = page.waitForEvent("download");
+    await page.getByTestId("licence-scan-download").click();
+    expect((await download).suggestedFilename()).toBe("licence-DL-SYN-001.pdf");
   });
 
   test("rules show next to their fields and nothing is sent until they pass", async ({ page }) => {

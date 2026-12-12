@@ -6,7 +6,10 @@ package com.setupsworks.meno.modules.files.api;
  */
 public enum FileKind {
     CSV("text/csv"),
-    XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    XLSX("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    PDF("application/pdf"),
+    JPEG("image/jpeg"),
+    PNG("image/png");
 
     private final String contentType;
 

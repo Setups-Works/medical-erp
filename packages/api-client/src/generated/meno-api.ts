@@ -3569,6 +3569,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{partyId}/licences/{licenceId}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the scan */
+        get: operations["licenceScan"];
+        /** Upload or replace the scan (PDF, JPEG or PNG, at most 5 MB) */
+        put: operations["uploadLicenceScan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/party-options": {
         parameters: {
             query?: never;
@@ -9823,6 +9841,7 @@ export interface components {
         };
         PartyLicenceView: {
             form?: string;
+            hasScan?: boolean;
             /** Format: uuid */
             id?: string;
             kind?: string;
@@ -22014,6 +22033,91 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartyTerms"];
                 };
+            };
+        };
+    };
+    licenceScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+                licenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description PARTY_LICENCE_NOT_FOUND, PARTY_LICENCE_SCAN_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    uploadLicenceScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+                licenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_LICENCE_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
