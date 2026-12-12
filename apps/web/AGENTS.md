@@ -215,3 +215,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 - Wrap Radix-based controls (Select, ChoiceCards, Segmented, DatePicker) in `<Field>`; they read the label/aria wiring from Field's context, a `<Controller>` in between can't receive cloned props.
 - Form field names must not contain `.` (react-hook-form reads it as nesting). Map API keys like `stock.near_expiry_days` to flat names (see ConfigurationStep).
 - Single-use POSTs triggered by a page load (email link) use a query keyed by the token, not a mutation in an effect (Strict Mode remounts).
+
+## Dashboard widgets (Hub #982)
+Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
