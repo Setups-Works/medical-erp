@@ -1,0 +1,435 @@
+{
+ "items": [
+  {
+   "code": "SEED001",
+   "name": "Paracetamol 500 Tablet",
+   "genericName": "Paracetamol",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED002",
+   "name": "Amoxicillin 500 Capsule",
+   "genericName": "Amoxicillin",
+   "hsnCode": "30041010",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED003",
+   "name": "Cetirizine 10 Tablet",
+   "genericName": "Cetirizine",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED004",
+   "name": "Azithromycin 250 Tablet",
+   "genericName": "Azithromycin",
+   "hsnCode": "30042019",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED005",
+   "name": "Pantoprazole 40 Tablet",
+   "genericName": "Pantoprazole",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED006",
+   "name": "Metformin 500 Tablet",
+   "genericName": "Metformin",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED007",
+   "name": "Amlodipine 5 Tablet",
+   "genericName": "Amlodipine",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED008",
+   "name": "Atorvastatin 10 Tablet",
+   "genericName": "Atorvastatin",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED009",
+   "name": "Ibuprofen 400 Tablet",
+   "genericName": "Ibuprofen",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED010",
+   "name": "Omeprazole 20 Capsule",
+   "genericName": "Omeprazole",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED011",
+   "name": "Cough Syrup 100 ml",
+   "genericName": "Dextromethorphan",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED012",
+   "name": "ORS Powder Sachet",
+   "genericName": "Oral rehydration salts",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED013",
+   "name": "Vitamin C 500 Tablet",
+   "genericName": "Ascorbic acid",
+   "hsnCode": "29362700",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED014",
+   "name": "Calcium D3 Tablet",
+   "genericName": "Calcium carbonate",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED015",
+   "name": "Antacid Gel 170 ml",
+   "genericName": "Aluminium hydroxide",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED016",
+   "name": "Povidone Iodine 100 ml",
+   "genericName": "Povidone iodine",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED017",
+   "name": "Diclofenac Gel 30 g",
+   "genericName": "Diclofenac",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED018",
+   "name": "Salbutamol Inhaler",
+   "genericName": "Salbutamol",
+   "hsnCode": "30049099",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED019",
+   "name": "Insulin Pen Demo",
+   "genericName": "Human insulin",
+   "hsnCode": "30043100",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED020",
+   "name": "Surgical Mask Pack",
+   "hsnCode": "63079090",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED021",
+   "name": "Digital Thermometer",
+   "hsnCode": "90251190",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED022",
+   "name": "Cotton Roll 100 g",
+   "hsnCode": "30059090",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED023",
+   "name": "Adhesive Bandage Strip",
+   "hsnCode": "30059090",
+   "shelfLifeMonths": 24
+  },
+  {
+   "code": "SEED024",
+   "name": "Hand Sanitiser 100 ml",
+   "hsnCode": "38089400",
+   "shelfLifeMonths": 24
+  }
+ ],
+ "suppliers": [
+  {
+   "name": "Alpha Pharma Distributors (demo)",
+   "kind": "DISTRIBUTOR",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 1",
+     "mobile": "9000000001"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "1 Sample Street",
+     "pincode": "600001",
+     "stateCode": "33",
+     "city": "Chennai"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Bravo Pharma Distributors (demo)",
+   "kind": "DISTRIBUTOR",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 2",
+     "mobile": "9000000002"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "2 Sample Street",
+     "pincode": "600002",
+     "stateCode": "33",
+     "city": "Chennai"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Charlie Pharma Distributors (demo)",
+   "kind": "DISTRIBUTOR",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 3",
+     "mobile": "9000000003"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "3 Sample Street",
+     "pincode": "641001",
+     "stateCode": "33",
+     "city": "Coimbatore"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Delta Pharma Distributors (demo)",
+   "kind": "DISTRIBUTOR",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 4",
+     "mobile": "9000000004"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "4 Sample Street",
+     "pincode": "625001",
+     "stateCode": "33",
+     "city": "Madurai"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Echo Pharma Distributors (demo)",
+   "kind": "DISTRIBUTOR",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 5",
+     "mobile": "9000000005"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "5 Sample Street",
+     "pincode": "620001",
+     "stateCode": "33",
+     "city": "Tiruchirappalli"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Foxtrot Pharma Distributors (demo)",
+   "kind": "DISTRIBUTOR",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 6",
+     "mobile": "9000000006"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "6 Sample Street",
+     "pincode": "627001",
+     "stateCode": "33",
+     "city": "Tirunelveli"
+    }
+   ],
+   "licences": []
+  }
+ ],
+ "customers": [
+  {
+   "name": "Alpha Retail Chemists (demo)",
+   "kind": "RETAILER",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 11",
+     "mobile": "9000000011"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "11 Sample Street",
+     "pincode": "600001",
+     "stateCode": "33",
+     "city": "Chennai"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Bravo Retail Chemists (demo)",
+   "kind": "RETAILER",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 12",
+     "mobile": "9000000012"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "12 Sample Street",
+     "pincode": "600002",
+     "stateCode": "33",
+     "city": "Chennai"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Charlie Retail Chemists (demo)",
+   "kind": "RETAILER",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 13",
+     "mobile": "9000000013"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "13 Sample Street",
+     "pincode": "641001",
+     "stateCode": "33",
+     "city": "Coimbatore"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Delta Retail Chemists (demo)",
+   "kind": "RETAILER",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 14",
+     "mobile": "9000000014"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "14 Sample Street",
+     "pincode": "625001",
+     "stateCode": "33",
+     "city": "Madurai"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Echo Retail Chemists (demo)",
+   "kind": "RETAILER",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 15",
+     "mobile": "9000000015"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "15 Sample Street",
+     "pincode": "620001",
+     "stateCode": "33",
+     "city": "Tiruchirappalli"
+    }
+   ],
+   "licences": []
+  },
+  {
+   "name": "Foxtrot Retail Chemists (demo)",
+   "kind": "RETAILER",
+   "registrationType": "UNREGISTERED",
+   "contacts": [
+    {
+     "type": "PRIMARY",
+     "person": "Demo Contact 16",
+     "mobile": "9000000016"
+    }
+   ],
+   "addresses": [
+    {
+     "type": "BILLING",
+     "line1": "16 Sample Street",
+     "pincode": "627001",
+     "stateCode": "33",
+     "city": "Tirunelveli"
+    }
+   ],
+   "licences": []
+  }
+ ]
+}
