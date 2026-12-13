@@ -79,10 +79,16 @@ CATALOG_MANUFACTURER_INACTIVE, CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE).
 1. Validation never writes to a master; only the commit does, in one transaction.
 2. The tenant of a worker thread is set explicitly from the job's request; never from a request body.
 3. Keep row values and personal data out of logs and `import_job.message`.
-4. Not built: customer / supplier / purchase / opening-stock handlers (they add handlers), Excel templates with dropdowns (PLT-32), migration importers (PLT-26), update-existing mode, a
+4. Not built: purchase handlers (they add handlers; customers, suppliers, opening stock and opening balances are built), Excel templates with dropdowns (PLT-32), migration importers (PLT-26), update-existing mode, a
    download of the original file, per-type limits, object storage for files, notifying the person when a job finishes.
 
 ## Dependencies
 Allowed: `files::api`, `audit::api`. New dependency: Apache Commons CSV 1.14.1 (reading and writing CSV) and fastexcel-reader 0.20.3 (read-only xlsx streaming; no Apache POI).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Onboarding data step and two more import types (Hub #1286 / #1287, PLT-16, AUT-10, INV-11, PTY-10, 13-12-2026)
+- `opening_stock` in `inventory.service.OpeningStockImportHandler` (permission `inventory.opening.manage`, OWNER and INVENTORY_MANAGER; V202612131500): a row = a batch + its `stock_balance` + one `OPENING` movement (`source_type OPENING_IMPORT`), through `OpeningStockStore`, audited as BATCH CREATE. Columns: medicine code, branch code (empty = the only branch), batch number, expiry (`MM/YYYY` or `YYYY-MM-DD`, last day of the month), MRP, purchase rate (optional, what stock valuation uses), quantity (up to 4 decimals). Errors: `INVENTORY_OPENING_{ITEM_REQUIRED,ITEM_UNKNOWN,BRANCH_REQUIRED,BRANCH_UNKNOWN,BATCH_INVALID,EXPIRY_INVALID,EXPIRED,MRP_INVALID,RATE_INVALID,QTY_INVALID,BATCH_EXISTS}`. Builder's choices, Prakalya to confirm: an expired batch is an error, a batch that already exists is an error (an import never adds to stock), the medicine must be active.
+- `opening_balances` in `party.service.OpeningBalanceImportHandler` (permission `party.opening.manage`): sets a supplier's, customer's or retailer's opening balance (amount above 0, Dr or Cr) found by code, else exact name within the type. Errors `PARTY_OPENING_{PARTY_REQUIRED,PARTY_UNKNOWN,AMOUNT_INVALID,SIDE_REQUIRED,EXISTS}` (a party that already has one is an error: never overwritten; a name matching two parties is "unknown").
+- `inventory` now depends on `imports::api`.
+- Still not built: outstanding bills and ledger opening balances (no ledger or bills tables yet), the Dr = Cr check, and importers for Marg / Tally / Busy / Vyapar / GoFrugal exports (PLT-26): their export layouts are not in `docs/compliance/RESEARCHED_ANSWERS.md` and need a researched, signed-off column mapping first.

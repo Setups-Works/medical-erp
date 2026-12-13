@@ -109,3 +109,6 @@ PRACTICE_ALREADY_ACTIVE / PRACTICE_NOT_ACTIVE / PRACTICE_STEP_NOT_AVAILABLE (409
 3. GSTIN first two digits must match company state code.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Onboarding data step (/onboarding/data, AUT-10, Hub #1286, V202612131500)
+`POST /api/v1/onboarding/data {path}` (`tenancy.onboarding.manage`): `path` is an option of the platform list `onboarding_data_path` (START_FRESH, TEMPLATES, MIGRATE; see `/options`), 400 `TENANCY_OPTION_INVALID` otherwise, 409 once live. It marks the DATA step done and writes an ONBOARDING audit entry; it stores no data. The imports themselves are Import centre jobs (`imports` module). The step is `available` from this migration.
