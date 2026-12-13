@@ -3709,6 +3709,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Businesses, newest first (page envelope)
+         * @description q matches name or code; status is ACTIVE or SUSPENDED (omit for both).
+         */
+        get: operations["customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform dashboard totals */
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/plans": {
         parameters: {
             query?: never;
@@ -7316,6 +7353,33 @@ export interface components {
             id?: string;
             name?: string;
         };
+        Business: {
+            /** Format: int64 */
+            branches?: number;
+            channel?: string;
+            code?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            status?: string;
+            /** Format: int64 */
+            stepsDone?: number;
+            /** Format: int64 */
+            stepsTotal?: number;
+            /** Format: int64 */
+            users?: number;
+        };
+        BusinessPage: {
+            items?: components["schemas"]["Business"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+        };
         BusinessProfile: {
             branchCount?: string;
             businessType?: string;
@@ -10232,6 +10296,22 @@ export interface components {
         PlatformChoice: {
             code?: string;
             label?: string;
+        };
+        PlatformDashboard: {
+            /** Format: int64 */
+            active?: number;
+            /** Format: int64 */
+            branches?: number;
+            /** Format: int64 */
+            businesses?: number;
+            /** Format: int64 */
+            joinedLast30Days?: number;
+            /** Format: int64 */
+            setupComplete?: number;
+            /** Format: int64 */
+            suspended?: number;
+            /** Format: int64 */
+            users?: number;
         };
         PlatformFlag: {
             code?: string;
@@ -22648,6 +22728,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformStaff"];
+                };
+            };
+        };
+    };
+    customers: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of businesses with their size and set-up progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPage"];
+                };
+            };
+            /** @description PLATFORM_CUSTOMER_STATUS_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessPage"];
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Businesses, users, branches, set-up progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDashboard"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDashboard"];
                 };
             };
         };

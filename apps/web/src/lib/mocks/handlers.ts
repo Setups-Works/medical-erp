@@ -33,6 +33,7 @@ import {
   TERMS_VERSION,
 } from "./seed";
 import { platformHandlers } from "./platform";
+import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
 
@@ -7962,6 +7963,7 @@ const bannedHandlers = [
 export const builtHandlers = [
   ...platformHandlers,
   ...platformPlanHandlers,
+  ...platformCustomerHandlers,
   ...platformReleaseHandlers,
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {

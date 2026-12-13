@@ -14,6 +14,7 @@ platform_user, platform_permission, platform_user_permission, reference_dataset,
 ## Endpoints
 - `POST /api/v1/platform/auth/login`, `GET /api/v1/platform/auth/me` (staff; token `realm=platform`, 1 h, no refresh)
 - `GET /api/v1/platform/reference-data` (`platform.reference.view`; PINCODE carries `onlineLookup` = the online directory, or null when off), `GET …/{code}/loads` (last 20), `POST …/{code}/loads` multipart `file` + `sourceDate` + `replaceAnyway` (`platform.reference.manage`)
+- `GET /api/v1/platform/dashboard` (totals) and `GET /api/v1/platform/customers?q&status&page&size` (businesses newest first, with active users, branches, set-up steps done of required, release channel) (PLT-15 / DSH-09; `platform.customer.view`, V202612131100, given to staff who may load reference data)
 - `/api/v1/platform/releases/**` (PLT-39; `platform.release.view` reads, `platform.release.manage` writes): `options`; `flags` (GET, POST, PUT `/{code}` with If-Match), `flags/{code}/tenants` (GET) and `flags/{code}/tenants/{tenantId}` (PUT on / off, DELETE); `tenants?q` (find a business, with its channel) and `tenants/{id}/channel`; `desktop-releases` (GET, POST) with `/{id}/advance`, `/halt`, `/resume` (If-Match); `changes` (last 50)
 - `GET /api/v1/feature-flags` (any signed-in person): the business's channel and every flag on or off
 - `GET /api/v1/reference/pincodes/{pin}`, `GET /api/v1/reference/ifsc/{ifsc}` (any tenant user)
@@ -30,6 +31,7 @@ platform_user, platform_permission, platform_user_permission, reference_dataset,
 - Flags (builder's rule, Prakalya to confirm): on for a business when it has its own setting, else when on for everyone, else when it is on the EARLY_ACCESS channel and the flag is on for early access. A business with no channel row is on STABLE.
 - Desktop release: DRAFT (0 %) then each `rollout_stage` in order (5, 25, 100 are rows, not code); the last stage is COMPLETE. Only ROLLING_OUT can be HALTED (reason 3 to 200 characters); RESUME goes back to ROLLING_OUT at the same stage. A version is unique per channel.
 - Every change by staff is a `platform_change` row (who, what, when); staff are not tenant users, so it is not a tenant audit.
+- Business sizes come from the security-definer function `platform_customer_usage()` (counts only, empty outside the platform realm); staff still cannot read `app_user`, `branch` or `onboarding_progress` rows. "New" = signed up in the last 30 days and "set-up complete" = every required, available onboarding step done are the builder's rules, Prakalya to confirm.
 - The platform realm may read the `tenant` row (policy `platform_read`) so staff can pick a business by name or code; no other tenant table is open to staff.
 
 ## Error codes
