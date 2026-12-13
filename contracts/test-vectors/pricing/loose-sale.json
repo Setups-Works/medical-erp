@@ -3,7 +3,7 @@
     "name": "loose sale: MRP 33.60 / 15 units, 5 loose, 0% off, GST 5%",
     "featureId": "CAT-05",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "looseSale",
       "mrp": "33.60",
@@ -28,7 +28,7 @@
     "name": "loose sale: MRP 118.00 / 10 units, 3 loose, 10% off, GST 5%",
     "featureId": "CAT-05",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "looseSale",
       "mrp": "118.00",
@@ -53,7 +53,7 @@
     "name": "loose sale: MRP 95.50 / 15 units, 4 loose, 0% off, GST 5%",
     "featureId": "CAT-05",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "looseSale",
       "mrp": "95.50",
@@ -78,7 +78,7 @@
     "name": "loose sale: MRP 249.00 / 1 units, 1 loose, 0% off, GST 18%",
     "featureId": "CAT-05",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "looseSale",
       "mrp": "249.00",

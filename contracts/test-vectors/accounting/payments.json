@@ -3,7 +3,7 @@
     "name": "FIFO allocation of 650.00",
     "featureId": "ACC-01",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocatePayment",
       "invoices": [
@@ -39,7 +39,7 @@
     "name": "FIFO allocation of 250.00",
     "featureId": "ACC-01",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocatePayment",
       "invoices": [
@@ -67,7 +67,7 @@
     "name": "FIFO allocation of 200.00",
     "featureId": "ACC-01",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocatePayment",
       "invoices": [
@@ -107,7 +107,7 @@
     "name": "change due: tendered ['500.00'] for 452.00",
     "featureId": "POS-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "changeDue",
       "tenderedCash": [
@@ -123,7 +123,7 @@
     "name": "change due: tendered ['200.00', '100.00'] for 300.00",
     "featureId": "POS-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "changeDue",
       "tenderedCash": [
@@ -140,7 +140,7 @@
     "name": "credit check: exposure vs limit 50000.00",
     "featureId": "PTY-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "creditCheck",
       "outstanding": "40000.00",
@@ -157,7 +157,7 @@
     "name": "credit check: exposure vs limit 50000.00",
     "featureId": "PTY-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "creditCheck",
       "outstanding": "40000.00",
@@ -174,7 +174,7 @@
     "name": "credit check: exposure vs limit 0.00",
     "featureId": "PTY-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "creditCheck",
       "outstanding": "0.00",
