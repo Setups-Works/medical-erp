@@ -1,0 +1,28 @@
+groups:
+  - name: meno-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="meno-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "meno-api is not answering scrapes for 2 minutes"}
+      - alert: HighErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "More than 5% of API requests failed with 5xx for 5 minutes"}
+      - alert: SlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "API p95 latency above 2 s for 10 minutes"}
+      - alert: DbPoolExhausted
+        expr: hikaricp_connections_pending > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Requests are waiting for a database connection"}
+      - alert: HeapAlmostFull
+        expr: sum(jvm_memory_used_bytes{area="heap"}) / sum(jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "JVM heap above 90% for 10 minutes"}

@@ -35,7 +35,11 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-            RateLimitProperties rateLimits, java.time.Clock clock) throws Exception {
+            RateLimitProperties rateLimits, java.time.Clock clock,
+            org.springframework.core.env.Environment env) throws Exception {
+        // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
+        // (docker network / localhost). With no separate port the endpoint is not exposed or stays behind the rules below.
+        boolean separateManagementPort = env.getProperty("management.server.port") != null;
         http
                 // Stateless API: the access token travels in the Authorization header (not a cookie), so
                 // there is nothing for CSRF to ride on. The refresh cookie is HttpOnly + SameSite=Strict and
@@ -44,7 +48,7 @@ class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> { if (separateManagementPort) { auth.requestMatchers("/actuator/prometheus").permitAll(); } auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
                                 "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
@@ -59,7 +63,7 @@ class SecurityConfig {
                         // Only exist when MENO_API_DOCS_ENABLED=true (off in production).
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
                                 "/swagger-ui.html", "/swagger-ui/**").permitAll()
-                        .anyRequest().access(PlatformRealm.TENANT_ONLY))
+                        .anyRequest().access(PlatformRealm.TENANT_ONLY); })
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
                 .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
                 // Before authentication, so floods are cut off cheaply.
