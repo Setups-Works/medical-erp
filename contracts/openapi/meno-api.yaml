@@ -278,6 +278,8 @@ tags:
   name: Email notifications
 - description: "Fast search by name, composition, code or barcode."
   name: Medicine search
+- description: "MENO staff only (ADR-0020): the businesses and the dashboard."
+  name: Platform customers
 paths:
   /api/v1/activity:
     get:
@@ -9493,6 +9495,84 @@ paths:
       summary: The signed-in staff member and their permissions
       tags:
       - Platform
+  /api/v1/platform/customers:
+    get:
+      description: q matches name or code; status is ACTIVE or SUSPENDED (omit for
+        both).
+      operationId: customers
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPage"
+          description: One page of businesses with their size and set-up progress
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPage"
+          description: "PLATFORM_CUSTOMER_STATUS_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Businesses, newest first (page envelope)"
+      tags:
+      - Platform customers
+  /api/v1/platform/dashboard:
+    get:
+      operationId: dashboard
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformDashboard"
+          description: "Businesses, users, branches, set-up progress"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformDashboard"
+          description: COMMON_PERMISSION_DENIED
+      summary: Platform dashboard totals
+      tags:
+      - Platform customers
   /api/v1/platform/plans:
     get:
       operationId: listPlans
@@ -19513,6 +19593,51 @@ components:
           format: uuid
         name:
           type: string
+    Business:
+      type: object
+      properties:
+        branches:
+          type: integer
+          format: int64
+        channel:
+          type: string
+        code:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+        stepsDone:
+          type: integer
+          format: int64
+        stepsTotal:
+          type: integer
+          format: int64
+        users:
+          type: integer
+          format: int64
+    BusinessPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Business"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
     BusinessProfile:
       type: object
       properties:
@@ -25638,6 +25763,30 @@ components:
           type: string
         label:
           type: string
+    PlatformDashboard:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        branches:
+          type: integer
+          format: int64
+        businesses:
+          type: integer
+          format: int64
+        joinedLast30Days:
+          type: integer
+          format: int64
+        setupComplete:
+          type: integer
+          format: int64
+        suspended:
+          type: integer
+          format: int64
+        users:
+          type: integer
+          format: int64
     PlatformFlag:
       type: object
       properties:

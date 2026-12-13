@@ -125,7 +125,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 
 | Group | Menu item | Route | Feature IDs | Permission |
 |---|---|---|---|---|
-| Overview | Platform dashboard | /platform | DSH-09, PLT-15 |  |
+| Overview | Platform dashboard | /platform | DSH-09, PLT-15 | `platform.customer.view` |
 | Customers | Onboarding pipeline | /platform/onboarding | PLT-28 |  |
 | Customers | License console | /platform/licenses | LIC-08, LIC-02, LIC-11 |  |
 | Customers | Plan catalogue | /platform/plans | LIC-01 | `platform.plan.manage` |
