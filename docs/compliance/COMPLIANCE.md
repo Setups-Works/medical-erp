@@ -8,7 +8,7 @@ Researched answers with sources for the ⚠ rows: [RESEARCHED_ANSWERS.md](RESEAR
 |---|---|---|
 | Drugs and Cosmetics Act 1940 & Rules 1945 | Retail (Form 20/21) and wholesale (20B/21B) licence numbers on bills; licence expiry tracking | ⚠ VERIFY exact print requirements |
 | Schedule H | Rx required; label/warning; record of sale | ⚠ VERIFY |
-| Schedule H1 | Separate register at the time of supply: prescriber name & address, patient name, drug name & quantity; retain 3 years, open to inspection (G.S.R. 588(E), 2013) — researched R-18 | ⚠ pharmacist to confirm |
+| Schedule H1 | Separate register at the time of supply: prescriber name and address, patient name, drug name and quantity supplied; records kept **three years** and open to inspection (Drugs Rules 1945, Rule 65(3)(h), inserted by G.S.R. 588(E) of 30-08-2013). Source: CDSCO consolidated Drugs Rules PDF (cdsco.gov.in), read 2026-12-13 on Nitheesh's instruction; researched R-18. Pharmacist review still advised. | Desk-confirmed 2026-12-13 from the official text |
 | Schedule X | Duplicate Rx retention, stricter register, separate storage | ⚠ VERIFY |
 | NDPS | Narcotic records, state rules | ⚠ VERIFY scope for MVP (likely block sale in MVP) |
 | Pharmacist | Registered pharmacist supervising sale; name/reg no. on bill | ⚠ VERIFY |
