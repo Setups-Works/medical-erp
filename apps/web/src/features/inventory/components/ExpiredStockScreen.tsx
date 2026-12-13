@@ -119,7 +119,7 @@ export function ExpiredStockScreen() {
   return (
     <ReportPage
       {...header}
-      actions={<ExportButton permission={EXPIRY_PERMISSION} request={{ path: "/api/v1/stock/expiry", query: { window: EXPIRED_WINDOW, q, branchId: branchId === ANY ? undefined : branchId }, fallbackName: "stock-expiry-expired.csv" }} data-testid="expired-export" />}
+      actions={<div className="flex flex-wrap items-center gap-2">{header.actions}<ExportButton permission={EXPIRY_PERMISSION} request={{ path: "/api/v1/stock/expiry", query: { window: EXPIRED_WINDOW, q, branchId: branchId === ANY ? undefined : branchId }, fallbackName: "stock-expiry-expired.csv" }} data-testid="expired-export" /></div>}
       filters={filters}
       figures={figures}
       footer={

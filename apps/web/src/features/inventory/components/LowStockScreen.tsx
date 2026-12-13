@@ -117,7 +117,7 @@ export function LowStockScreen() {
     <>
       <ReportPage
         {...header}
-        actions={tab === "low" ? <ExportButton permission={LOWSTOCK_VIEW} request={{ path: "/api/v1/stock/low-stock", query: { q, view, branchId: branchFilter }, fallbackName: "low-stock.csv" }} data-testid="low-stock-export" /> : undefined}
+        actions={<div className="flex flex-wrap items-center gap-2">{header.actions}{tab === "low" ? <ExportButton permission={LOWSTOCK_VIEW} request={{ path: "/api/v1/stock/low-stock", query: { q, view, branchId: branchFilter }, fallbackName: "low-stock.csv" }} data-testid="low-stock-export" /> : undefined}</div>}
         filters={filters}
         figures={figures}
         footer={
