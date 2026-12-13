@@ -249,6 +249,13 @@ meno:
       lookups-per-minute-per-tenant: ${MENO_GSTIN_LOOKUPS_PER_MINUTE:30}
   rate-limit:
     enabled: ${MENO_RATE_LIMIT_ENABLED:true}
+    # JSON bodies above this are refused with 413 before being read (uploads: spring.servlet.multipart.*). 0 = off.
+    max-request-bytes: ${MENO_MAX_REQUEST_BYTES:1048576}
+    # Ceilings across all /api traffic. Capacity 0 turns one off. Per IP covers anonymous floods; user and tenant
+    # are counted after the token is verified. Tune per environment through the env vars (docs/runbooks/api-edge-protection.md).
+    ip: { capacity: "${MENO_RATE_LIMIT_IP:600}", window: PT1M }
+    user: { capacity: "${MENO_RATE_LIMIT_USER:300}", window: PT1M }
+    tenant: { capacity: "${MENO_RATE_LIMIT_TENANT:1200}", window: PT1M }
     rules:
       login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
       platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }

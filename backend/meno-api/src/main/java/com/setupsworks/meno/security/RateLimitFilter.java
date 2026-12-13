@@ -3,8 +3,6 @@ package com.setupsworks.meno.security;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import jakarta.servlet.FilterChain;
@@ -26,27 +24,31 @@ class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
     private static final Pattern IPV4_WITH_PORT = Pattern.compile("^(\\d{1,3}(?:\\.\\d{1,3}){3}):\\d+$");
-    private static final int CLEANUP_THRESHOLD = 10_000;
-
-    private record Window(long startMillis, int count) {
-    }
 
     /** Rule paths may hold {@code *} for one segment (e.g. a link token); plain paths still match exactly. */
     private static final org.springframework.util.AntPathMatcher PATHS = new org.springframework.util.AntPathMatcher();
 
     private final RateLimitProperties properties;
-    private final Clock clock;
-    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final FixedWindowCounter counter;
 
     RateLimitFilter(RateLimitProperties properties, Clock clock) {
         this.properties = properties;
-        this.clock = clock;
+        this.counter = new FixedWindowCounter(clock);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         if (properties.enabled()) {
+            if (RateLimitProperties.active(properties.ip()) && request.getRequestURI().startsWith("/api/")) {
+                long retryAfter = counter.hit("ip|" + clientIp(request), properties.ip().capacity(),
+                        properties.ip().window());
+                if (retryAfter > 0) {
+                    log.warn("Per-IP ceiling hit by {}", clientIp(request));
+                    reject(response, retryAfter);
+                    return;
+                }
+            }
             for (var entry : properties.rules().entrySet()) {
                 RateLimitProperties.Rule rule = entry.getValue();
                 if (rule.method().equalsIgnoreCase(request.getMethod())
@@ -64,23 +66,14 @@ class RateLimitFilter extends OncePerRequestFilter {
 
     /** Counts this request; returns seconds to wait when over the limit, else 0. */
     private long hit(String ruleName, RateLimitProperties.Rule rule, String ip) {
-        long now = clock.millis();
-        long windowMillis = rule.window().toMillis();
-        Window window = windows.compute(ruleName + '|' + ip, (key, current) ->
-                current == null || now - current.startMillis() >= windowMillis
-                        ? new Window(now, 1)
-                        : new Window(current.startMillis(), current.count() + 1));
-        if (windows.size() > CLEANUP_THRESHOLD) {
-            windows.entrySet().removeIf(e -> now - e.getValue().startMillis() >= windowMillis);
+        long retryAfter = counter.hit(ruleName + '|' + ip, rule.capacity(), rule.window());
+        if (retryAfter > 0) {
+            log.warn("Rate limit '{}' hit by {}", ruleName, ip);
         }
-        if (window.count() <= rule.capacity()) {
-            return 0;
-        }
-        log.warn("Rate limit '{}' hit by {}", ruleName, ip);
-        return Math.max(1, (window.startMillis() + windowMillis - now + 999) / 1000);
+        return retryAfter;
     }
 
-    private static void reject(HttpServletResponse response, long retryAfterSeconds) throws IOException {
+    static void reject(HttpServletResponse response, long retryAfterSeconds) throws IOException {
         response.setStatus(429);
         response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
         response.setContentType("application/problem+json");

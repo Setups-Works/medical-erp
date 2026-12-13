@@ -56,6 +56,16 @@ jobs:
             exit 1
           fi
 
+  # SEC-10: the edge config must parse (`nginx -t` in the pinned image, self-signed throwaway cert). Rollback: delete this job.
+  nginx:
+    name: Nginx config
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: nginx -t
+        run: infrastructure/nginx/test-config.sh
+
   backend:
     name: Backend verify
     runs-on: ubuntu-24.04

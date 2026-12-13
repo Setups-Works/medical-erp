@@ -66,8 +66,11 @@ class SecurityConfig {
                         .anyRequest().access(PlatformRealm.TENANT_ONLY); })
                 .oauth2ResourceServer(o -> o.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
                 .addFilterAfter(new TenantContextFilter(), BearerTokenAuthenticationFilter.class)
-                // Before authentication, so floods are cut off cheaply.
-                .addFilterBefore(new RateLimitFilter(rateLimits, clock), BearerTokenAuthenticationFilter.class);
+                // Per user / per tenant ceilings need the verified token, so they sit after TenantContextFilter.
+                .addFilterAfter(new AuthenticatedRateLimitFilter(rateLimits, clock), TenantContextFilter.class)
+                // Before authentication, so floods and oversized bodies are cut off cheaply.
+                .addFilterBefore(new RateLimitFilter(rateLimits, clock), BearerTokenAuthenticationFilter.class)
+                .addFilterBefore(new RequestSizeFilter(rateLimits), RateLimitFilter.class);
         return http.build();
     }
 
