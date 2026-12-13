@@ -26,3 +26,22 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "JVM heap above 90% for 10 minutes"}
+  # Abuse signals (SEC-10). Rates are per second summed over all instances; thresholds are starting points to tune
+  # after a week of real traffic (docs/runbooks/api-edge-protection.md).
+  - name: meno-abuse
+    rules:
+      - alert: RateLimitHitsHigh
+        expr: sum(rate(http_server_requests_seconds_count{status="429"}[5m])) > 1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "The API has refused more than 1 request per second with 429 for 10 minutes (abuse, or a limit set too low)"}
+      - alert: RateLimitShareHigh
+        expr: sum(rate(http_server_requests_seconds_count{status="429"}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.2
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "More than 20% of API requests were refused with 429 for 10 minutes"}
+      - alert: OversizedRequestsHigh
+        expr: sum(rate(http_server_requests_seconds_count{status="413"}[5m])) > 0.2
+        for: 10m
+        labels: {severity: info}
+        annotations: {summary: "Oversized request bodies (413) keep arriving: a client bug or a probe"}

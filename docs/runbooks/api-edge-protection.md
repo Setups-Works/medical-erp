@@ -13,7 +13,9 @@ Owner: Nitheesh (infra), Jeeva (API). Decision context: ADR-0018 (App Service no
 | JSON body size | API `RequestSizeFilter`, `MENO_MAX_REQUEST_BYTES` (1 MiB; 0 = off). Multipart: `MENO_MAX_UPLOAD_SIZE` | Built |
 | Nginx zones, body and timeout limits, security headers, no public actuator / swagger | `infrastructure/nginx/` (VM setup only) | Written, `nginx -t` passes, not deployed |
 | CORS | The API sends no CORS headers; web and API are same origin. Nothing to loosen | Built (by absence) |
-| Azure WAF / Front Door, bot checks, abuse alerts | Azure | **Not done**: see plan below |
+| Abuse alerts (429 share and rate, 413 rate) | `infrastructure/monitoring/prometheus/alerts.yml`, group `meno-abuse` | Written, `promtool check rules` passes, not delivered anywhere (no Alertmanager receiver yet) |
+| Azure WAF policy (Front Door) | `infrastructure/azure/waf.bicep` | Written, `bicep build` passes, **not applied** |
+| CAPTCHA / bot check on sign-up and forgot password | needs a provider decision | **Not started**: see plan below |
 
 Limits answer `429` Problem Details `COMMON_RATE_LIMITED` with `Retry-After`; oversized JSON answers `413` `COMMON_PAYLOAD_TOO_LARGE`. A capacity of 0 turns a scope off. User and tenant come from the verified token, never from a header. Counters are in memory (one API instance). Moving to two instances means moving them to Redis first (or the effective limit doubles).
 
@@ -41,9 +43,12 @@ Limits answer `429` Problem Details `COMMON_RATE_LIMITED` with `Retry-After`; ov
 
 Needed before the pilot goes public; costs money, so check the student budget first (Front Door Standard and WAF policy have a monthly base fee; the free alternative is to keep nginx + API limits on the VM and put Cloudflare free tier in front).
 
-1. Bicep module `infrastructure/azure/waf.bicep`: WAF policy in Prevention mode (start in Detection for one week), managed rules (Microsoft DRS), a custom rate-limit rule per client IP, a geo / bot rule for `/api/v1/auth/*`, request body size check.
+1. Bicep module `infrastructure/azure/waf.bicep` (written; parameters `policyName`, `sku`, `mode`, `rateLimitPerMinute`, `authRateLimitPerMinute`, `maxBodyBytes`, `authAllowedCountries`). Front Door Standard gets the custom rules only (rate limits, body size, optional geo); the Microsoft managed rules and bot manager need Premium, which the module adds when `sku` is Premium. It starts in Detection. Contents: WAF policy in Prevention mode (start in Detection for one week), managed rules (Microsoft DRS), a custom rate-limit rule per client IP, a geo / bot rule for `/api/v1/auth/*`, request body size check.
 2. Attach to Front Door (or Application Gateway) in front of the App Service; restrict the App Service to Front Door's ID header / service tag so the WAF cannot be bypassed.
-3. Bot check on public endpoints (sign-up, forgot password): a CAPTCHA provider needs a tech lead decision (privacy, cost) and a field in the sign-up request; not started.
-4. Abuse alerts: Azure Monitor alert on 429 rate and WAF blocks, and a Grafana panel once metrics exist (see `observability.md`). Needs Application Insights or Loki log queries; not started.
+3. Bot check on public endpoints (sign-up, forgot password): a CAPTCHA provider needs a tech lead decision (privacy, cost) and a field in the sign-up request; not started (asked on Hub #942). The Premium bot manager rule set is not a CAPTCHA.
+4. Abuse alerts: Prometheus rules `RateLimitHitsHigh`, `RateLimitShareHigh`, `OversizedRequestsHigh` are written (they use `http_server_requests_seconds_count` by status; thresholds are first guesses, tune after a week). Still open: an Alertmanager receiver, an Azure Monitor alert on WAF blocks, and a Grafana panel.
 
-A human applies the Bicep with `what-if` first, then deploys to staging, then production.
+Check the file locally with `az bicep build --file infrastructure/azure/waf.bicep` (no Azure access needed). A human applies the Bicep with `what-if` first, then deploys to staging, then production.
+
+## Redis counters (not done)
+The API has no Redis client dependency yet (`MENO_REDIS_URL` is only an env placeholder), so counters stay in memory. Adding Redis is its own task (dependency, Testcontainers test, tech lead approval) and is needed before running two API instances.
