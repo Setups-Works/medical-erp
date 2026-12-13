@@ -3,7 +3,7 @@
 > **Generated** by `scripts/docs/build_rules_to_confirm.py` from every ⚠ in `docs/`. Do not edit by hand: confirm the rule with the expert, remove the ⚠ at the source line (add who confirmed it and the date), then re-run.
 > Owners: Prakalya prepares the questions and evidence; Nitheesh signs off. A pilot feature cannot ship while a rule it depends on is still here.
 
-**248 rules open, 227 with a researched answer (◐), 21 with none yet (☐).** Lawyer: 49 · Pharmacist / drug inspector: 61 · Chartered accountant: 110 · Team decision: 28
+**247 rules open, 226 with a researched answer (◐), 21 with none yet (☐).** Lawyer: 49 · Pharmacist / drug inspector: 61 · Chartered accountant: 109 · Team decision: 28
 
 ◐ means desk research found an answer with sources, or (team items) a proposed decision ([RESEARCHED_ANSWERS.md](RESEARCHED_ANSWERS.md)); the expert or Nitheesh must still confirm it. Seed values: `contracts/reference-data/statutory-settings.v1.json`.
 
@@ -129,7 +129,7 @@ How to run an expert session (60–90 min): print the section for that expert, b
 | ◐ | Narcotic licence — Only if NDPS items are sold ⚠ | [R-27](RESEARCHED_ANSWERS.md) NDPS / narcotic drugs at retail | [product/ONBOARDING.md:87](../product/ONBOARDING.md) |
 | ◐ | Pharmacist in charge: name, registration no., state council — Y for pharmacy types — Printed on bills where required (CMP-04 ⚠) | [R-19](RESEARCHED_ANSWERS.md) Cash memo, pharmacist and licence on bills | [product/ONBOARDING.md:88](../product/ONBOARDING.md) |
 
-## Chartered accountant (110)
+## Chartered accountant (109)
 
 | ✓ | Rule | Researched answer | Where |
 |---|---|---|---|
@@ -161,7 +161,6 @@ How to run an expert session (60–90 min): print the section for that expert, b
 | ◐ | Multi-branch: user must have access to the branch; inter-branch transfer with different GSTINs is a taxable supply (⚠). | [R-15](RESEARCHED_ANSWERS.md) Inter-branch transfers | [business-requirements/frs/FRS-transaction-documents.md:60](../business-requirements/frs/FRS-transaction-documents.md) |
 | ☐ | PAN — char(10) — Conditional: required when TDS applies (PTY-22) or derived from GSTIN | — | [business-requirements/frs/FRS-validation-catalogue.md:42](../business-requirements/frs/FRS-validation-catalogue.md) |
 | ☐ | HSN code — varchar(8) — Required before selling/billing a medicine (CAT-02, GST-11); optional while drafting item (CAT-01) | — | [business-requirements/frs/FRS-validation-catalogue.md:44](../business-requirements/frs/FRS-validation-catalogue.md) |
-| ◐ | Drugs and Cosmetics Act 1940 & Rules 1945 — Retail (Form 20/21) and wholesale (20B/21B) licence numbers on bills; licence expiry tracking — ⚠ VERIFY exact print requirements | [R-19](RESEARCHED_ANSWERS.md) Cash memo, pharmacist and licence on bills | [compliance/COMPLIANCE.md:9](../compliance/COMPLIANCE.md) |
 | ◐ | GST invoice rules — Mandatory fields (GSTIN, HSN, place of supply, tax breakup, invoice no. series ≤ 16 chars, unique per FY) — ⚠ VERIFY | [R-04](RESEARCHED_ANSWERS.md) Invoice numbering and HSN digits | [compliance/COMPLIANCE.md:16](../compliance/COMPLIANCE.md) |
 | ◐ | E-invoice — Mandatory when AATO exceeded ₹5 cr in any FY since 2017-18 (N 10/2023, from 01-08-2023); AATO ≥ ₹10 cr must report to IRP within 30 days (GSTN advisory, from 01-04-2025) — researched R-02 — ⚠ CA to confirm | [R-02](RESEARCHED_ANSWERS.md) E-invoice applicability and IRP time limit | [compliance/COMPLIANCE.md:17](../compliance/COMPLIANCE.md) |
 | ◐ | E-way bill — Movement of goods above ₹50,000 (Rule 138), intra-state thresholds per state, annexure items exempt — researched R-03 — ⚠ CA to confirm | [R-03](RESEARCHED_ANSWERS.md) E-way bill threshold | [compliance/COMPLIANCE.md:18](../compliance/COMPLIANCE.md) |
