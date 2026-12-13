@@ -19,6 +19,8 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     /** The invitee's link, before any tenant is known (runs with the RLS bypass; the hash is unique). */
     Optional<Invitation> findByTokenHash(String tokenHash);
 
+    long countByTenantIdAndStatus(UUID tenantId, Invitation.Status status);
+
     boolean existsByTenantIdAndEmailAndStatus(UUID tenantId, String email, Invitation.Status status);
 
     boolean existsByTenantIdAndMobileAndStatus(UUID tenantId, String mobile, Invitation.Status status);

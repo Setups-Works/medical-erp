@@ -332,6 +332,7 @@ export const keys = {
   platform: {
     plans: ["platform", "plans"] as const,
     dashboard: ["platform", "dashboard"] as const,
+    subscription: (tenantId: string) => ["platform", "subscription", tenantId] as const,
     businesses: (q: string, status: string, page: number) => ["platform", "businesses", q, status, page] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,

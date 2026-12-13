@@ -20,6 +20,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.subscription.api.EntitlementGuard;
 import com.setupsworks.meno.modules.tenancy.api.TenantFacade;
 import com.setupsworks.meno.modules.tenancy.domain.Branch;
 import com.setupsworks.meno.modules.tenancy.domain.Company;
@@ -57,16 +58,18 @@ public class BranchAdminService {
     private final CompanyRepository companies;
     private final LicenceRepository licences;
     private final TenantFacade tenants;
+    private final EntitlementGuard entitlements;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
     BranchAdminService(BranchRepository branches, CompanyRepository companies, LicenceRepository licences,
-            TenantFacade tenants, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            TenantFacade tenants, EntitlementGuard entitlements, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.branches = branches;
         this.companies = companies;
         this.licences = licences;
         this.tenants = tenants;
+        this.entitlements = entitlements;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
@@ -150,6 +153,7 @@ public class BranchAdminService {
                     "This firm is switched off. Switch it on to add branches.");
         }
         requireCodeFree(tenantId, in.code(), null);
+        entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.BRANCHES, branches.countByTenantId(tenantId));
         Instant now = clock.instant();
         boolean first = branches.findByTenantIdOrderByCreatedAtAsc(tenantId).isEmpty();
         Branch b = Branch.of(tenantId, firm.getId(), first, TenantContext.userId().orElse(null), now);

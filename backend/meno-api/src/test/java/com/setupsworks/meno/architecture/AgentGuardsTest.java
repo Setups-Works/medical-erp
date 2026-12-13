@@ -55,6 +55,8 @@ class AgentGuardsTest {
             Map.entry("platform.service.PlatformAuthService", "MENO staff realm, not tenant data"),
             Map.entry("platform.service.ReferenceDataService", "platform reference lists; loads keep their own history table"),
             Map.entry("subscription.service.PlanService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("subscription.service.SubscriptionAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.CustomerStatusService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformChangeLogService", "writes platform_change itself: the staff realm audit"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
