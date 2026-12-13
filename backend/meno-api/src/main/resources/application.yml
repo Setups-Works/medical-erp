@@ -53,6 +53,11 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  reporting:
+    # Report exports (RPT-16): most rows in one file and rows read per batch. Builder's choice, to be confirmed by the BA.
+    export:
+      max-rows: ${MENO_REPORTING_EXPORT_MAX_ROWS:50000}
+      batch-size: ${MENO_REPORTING_EXPORT_BATCH_SIZE:1000}
   inventory:
     # Stock expiring within this many days is "near expiry" (CALCULATIONS.md section 18, default 90; a branch setting
     # inventory.near_expiry_days will replace this). To be confirmed by the BA.

@@ -135,18 +135,18 @@ public class PurchaseReportService {
     }
 
     /** numeric(18,4) as the exact decimal string the API sends everywhere ("1050.0000"). */
-    private static String money(BigDecimal v) {
+    static String money(BigDecimal v) {
         return v.setScale(4, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    private static void checkRange(LocalDate from, LocalDate to) {
+    static void checkRange(LocalDate from, LocalDate to) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_RANGE_INVALID",
                     "The From date must be on or before the To date.");
         }
     }
 
-    private static String status(String status) {
+    static String status(String status) {
         if (status == null || status.isBlank()) {
             return null;
         }
@@ -157,7 +157,7 @@ public class PurchaseReportService {
         return s;
     }
 
-    private static String search(String q) {
+    static String search(String q) {
         String s = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         if (s.isEmpty()) {
             return null;
