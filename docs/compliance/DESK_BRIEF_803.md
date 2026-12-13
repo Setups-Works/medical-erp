@@ -4,7 +4,7 @@ Summary of the desk research already recorded, with sources, so Nitheesh can bri
 
 | Rule | Where the answer is | Status |
 |---|---|---|
-| NPPA ceiling prices | R-21; DESK_CHECK row "NPPA / DPCO" | Retailer price-list display and overcharge recovery found; check the current NPPA order |
+| NPPA ceiling prices | R-21; DESK_CHECK row "NPPA / DPCO" | Corrected: the manufacturer issues price lists; sale above ceiling plus local tax is overcharging, recoverable with interest. No retailer display duty is supported by the official memorandum read. Check the current NPPA order |
 | MSME payments | R-13 | s.43B(h) not found online; CA to confirm |
 | TDS on goods | R-11; DESK_CHECK rows on s.194H and s.194Q | Rates and thresholds found; section numbers may change under the new Income Tax Act |
 | IMS / reverse charge | R-16 | IMS behaviour found; RCM list not retrieved |
