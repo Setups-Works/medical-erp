@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { Button, Callout, DatePicker, Field, Input, ReportPage, Select } from "@meno/ui";
 import { prescriptionCapture, type PrescriptionCapture } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -28,8 +28,9 @@ export function PrescriptionCaptureScreen() {
   const [invoiceSearch, setInvoiceSearch] = useState("");
   const form = useForm<PrescriptionCapture>({
     resolver: zodResolver(prescriptionCapture),
-    defaultValues: { branchId: "", invoiceId: "", invoiceNumber: "", schedule: "", rxNumber: "", rxDate: "", patientName: "", doctorId: "" },
+    defaultValues: { branchId: "", invoiceId: "", invoiceNumber: "", schedule: "", rxNumber: "", rxDate: "", patientName: "", doctorId: "", patientAddress: "", lines: [] },
   });
+  const lines = useFieldArray({ control: form.control, name: "lines" });
   const branchId = form.watch("branchId");
   const canPickDoctor = permissions.has(DOCTOR_VIEW);
   const canPickInvoice = permissions.has(INVOICE_VIEW);
@@ -58,6 +59,8 @@ export function PrescriptionCaptureScreen() {
         doctorId: value.doctorId || undefined,
         rxNumber: value.rxNumber?.trim() || undefined,
         rxDate: value.rxDate || undefined,
+        patientAddress: value.patientAddress?.trim() || undefined,
+        lines: value.lines,
       });
       const id = row.id ?? "";
       createdId = id;
@@ -93,6 +96,28 @@ export function PrescriptionCaptureScreen() {
         <Field label="Prescription number" error={errors.rxNumber?.message} optional><Input maxLength={80} autoComplete="off" {...form.register("rxNumber")} /></Field>
         <Field label="Patient name" error={errors.patientName?.message} required hint="Stored encrypted; not shown in search results."><Input maxLength={120} autoComplete="off" {...form.register("patientName")} /></Field>
       </div>
+      <Field label="Patient address" optional error={errors.patientAddress?.message} hint="Part of the register entry. Stored encrypted, like the name.">
+        <Input maxLength={300} autoComplete="off" data-testid="rx-patient-address" {...form.register("patientAddress")} />
+      </Field>
+      <section className="flex flex-col gap-3 rounded-panel border border-line p-4" aria-label="Drugs supplied">
+        <div className="flex items-start justify-between gap-3">
+          <div><h2 className="text-[14px] font-medium">Drugs supplied</h2><p className="text-[12.5px] text-ink-3">The register lists each drug with its quantity, manufacturer, batch and expiry date. Add a line for each drug on this prescription. Saved lines can&rsquo;t be edited.</p></div>
+          <Button type="button" variant="outline" size="sm" data-testid="rx-add-line" disabled={lines.fields.length >= 50} onClick={() => lines.append({ drugName: "", quantity: "", manufacturer: "", batchNo: "", expiryDate: "" })}>Add drug</Button>
+        </div>
+        {lines.fields.map((field, index) => {
+          const e = errors.lines?.[index];
+          return <div key={field.id} data-testid="rx-line" className="grid gap-3 rounded-panel border border-line p-3 sm:grid-cols-6">
+            <Field className="sm:col-span-3" label="Drug" required error={e?.drugName?.message}><Input maxLength={200} autoComplete="off" aria-label={`Drug ${index + 1}`} {...form.register(`lines.${index}.drugName`)} /></Field>
+            <Field className="sm:col-span-3" label="Manufacturer" required error={e?.manufacturer?.message}><Input maxLength={200} autoComplete="off" aria-label={`Manufacturer ${index + 1}`} {...form.register(`lines.${index}.manufacturer`)} /></Field>
+            <Field className="sm:col-span-2" label="Quantity" required error={e?.quantity?.message}><Input inputMode="decimal" autoComplete="off" aria-label={`Quantity ${index + 1}`} {...form.register(`lines.${index}.quantity`)} /></Field>
+            <Field className="sm:col-span-2" label="Batch number" required error={e?.batchNo?.message}><Input maxLength={60} autoComplete="off" aria-label={`Batch number ${index + 1}`} {...form.register(`lines.${index}.batchNo`)} /></Field>
+            <Field className="sm:col-span-2" label="Expiry date" required error={e?.expiryDate?.message}>
+              <Controller control={form.control} name={`lines.${index}.expiryDate`} render={({ field: f }) => <DatePicker value={f.value || ""} onChange={f.onChange} placeholder="Choose a date" />} />
+            </Field>
+            <div className="sm:col-span-6"><Button type="button" variant="ghost" size="sm" onClick={() => lines.remove(index)}>Remove drug {index + 1}</Button></div>
+          </div>;
+        })}
+      </section>
       <Field label="Prescription image or PDF" optional hint="Attach a scan or photo. PDF, JPEG, and PNG files are supported; upload limits are enforced by the server.">
         <Input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setAttachment(event.currentTarget.files?.[0] ?? null)} />
       </Field>

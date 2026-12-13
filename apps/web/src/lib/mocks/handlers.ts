@@ -7785,6 +7785,104 @@ const doctorHandlers = [
   http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
 ];
 
+// ---------------------------------------------------------------- prescription register (compliance PrescriptionController, CMP-03)
+// Local-only stand-in for the encrypted vault: records live in memory for the session. Every name, address, drug and batch is
+// synthetic test text typed by the tester; nothing is seeded. Reads need a purpose, like the API.
+type MockRxLine = { lineNo: number; drugName: string; quantity: number; manufacturer: string; batchNo: string; expiryDate: string };
+type MockRx = { id: string; tenantId: string; branchId: string; schedule: string; rxNumber?: string; rxDate?: string; patientName: string; patientAddress?: string; doctorId?: string; doctorName?: string; invoiceId?: string; lines: MockRxLine[]; createdAt: string; attachments: { id: string; originalName: string; contentType: string; sizeBytes: number; sha256: string; createdAt: string }[] };
+const mockPrescriptions: MockRx[] = [];
+const RX_PURPOSES = ["DISPENSING", "CUSTOMER_REQUEST", "LEGAL_INSPECTION", "PHARMACY_AUDIT", "OTHER"];
+const rxCan = (user: MockUser, code: string) => permissionsOf(user).includes(`compliance.prescription.${code}`);
+const rxSummary = (r: MockRx) => ({
+  id: r.id, branchId: r.branchId, invoiceId: r.invoiceId, schedule: r.schedule, rxNumber: r.rxNumber, rxDate: r.rxDate, attachments: r.attachments.length,
+  doctorId: r.doctorId, doctorName: r.doctorName, createdAt: r.createdAt, version: 1,
+});
+const rxPurpose = (request: Request) => {
+  const purpose = new URL(request.url).searchParams.get("purpose") ?? "";
+  return RX_PURPOSES.includes(purpose) ? null : problem(400, "COMPLIANCE_ACCESS_PURPOSE_INVALID", "Choose a purpose for viewing restricted prescription data.");
+};
+const prescriptionHandlers = [
+  http.get(
+    `${API}/prescriptions/options`,
+    withAuth(({ user }) => {
+      if (!rxCan(user, "view")) return denied();
+      return HttpResponse.json({
+        schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label })),
+        branches: MOCK_HSN_BRANCHES.map(({ id, name, code }) => ({ id, name, code })),
+        accessPurposes: RX_PURPOSES,
+      });
+    }),
+  ),
+  http.get(`${API}/prescriptions/policy`, withAuth(({ user }) => (rxCan(user, "view") ? HttpResponse.json({ legalHold: false }) : denied()))),
+  http.get(
+    `${API}/prescriptions`,
+    withAuth(({ user, request }) => {
+      if (!rxCan(user, "view")) return denied();
+      const bad = rxPurpose(request);
+      if (bad) return bad;
+      const p = new URL(request.url).searchParams;
+      const page = Number(p.get("page") ?? 0);
+      const size = Number(p.get("size") ?? 25);
+      const q = (p.get("q") ?? "").toLowerCase();
+      const rows = mockPrescriptions.filter((r) => r.tenantId === user.tenantId && (!q || (r.rxNumber ?? "").toLowerCase().includes(q))).reverse();
+      return HttpResponse.json({ items: rows.slice(page * size, (page + 1) * size).map(rxSummary), page, size, totalItems: rows.length, totalPages: Math.ceil(rows.length / size), legalHold: false });
+    }),
+  ),
+  http.post(
+    `${API}/prescriptions`,
+    withAuth(async ({ user, request }) => {
+      if (!rxCan(user, "manage")) return denied();
+      const b = await body(request);
+      const patientName = str(b.patientName);
+      if (!patientName) return invalid("COMMON_VALIDATION_FAILED", "Enter the patient name.");
+      const branchId = str(b.branchId);
+      if (!branchId || !MOCK_HSN_BRANCHES.some((x) => x.id === branchId)) return problem(422, "COMPLIANCE_BRANCH_UNAVAILABLE", "Choose a branch you work at.");
+      const schedule = str(b.schedule)?.toUpperCase();
+      if (!schedule || !MOCK_SCHEDULES.some(([c]) => c === schedule)) return problem(422, "COMPLIANCE_SCHEDULE_NOT_FOUND", "Choose a drug schedule from the configured list.");
+      const rawLines = Array.isArray(b.lines) ? (b.lines as Json[]) : [];
+      const lines: MockRxLine[] = [];
+      for (const [i, l] of rawLines.entries()) {
+        const quantity = typeof l.quantity === "number" ? l.quantity : Number.NaN;
+        if (!str(l.drugName) || !str(l.manufacturer) || !str(l.batchNo) || !str(l.expiryDate) || !(quantity > 0))
+          return invalid("COMMON_VALIDATION_FAILED", `Drug ${i + 1}: enter the drug, quantity, manufacturer, batch number and expiry date.`);
+        lines.push({ lineNo: i + 1, drugName: str(l.drugName)!, quantity, manufacturer: str(l.manufacturer)!, batchNo: str(l.batchNo)!, expiryDate: str(l.expiryDate)! });
+      }
+      const doctorId = str(b.doctorId);
+      const doctor = doctorId ? mockDoctors.find((d) => d.id === doctorId && d.tenantId === user.tenantId) : undefined;
+      if (doctorId && !doctor) return problem(422, "COMPLIANCE_DOCTOR_NOT_FOUND", "Choose a doctor from your doctor list.");
+      const row: MockRx = {
+        id: newId(), tenantId: user.tenantId, branchId, schedule, rxNumber: str(b.rxNumber), rxDate: str(b.rxDate), patientName, patientAddress: str(b.patientAddress),
+        doctorId, doctorName: doctor?.name, invoiceId: str(b.invoiceId), lines, createdAt: new Date().toISOString(), attachments: [],
+      };
+      mockPrescriptions.push(row);
+      return HttpResponse.json(rxSummary(row), { status: 201 });
+    }),
+  ),
+  http.get(
+    `${API}/prescriptions/:id`,
+    withAuth(({ user, request, params }) => {
+      if (!rxCan(user, "read")) return denied();
+      const bad = rxPurpose(request);
+      if (bad) return bad;
+      const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+      if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
+      return HttpResponse.json({ ...rxSummary(r), patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines, attachments: r.attachments });
+    }),
+  ),
+  http.post(
+    `${API}/prescriptions/:id/attachments`,
+    withAuth(async ({ user, request, params }) => {
+      if (!rxCan(user, "attach")) return denied();
+      const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+      if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
+      const file = (await request.formData()).get("file") as File | null;
+      const att = { id: newId(), originalName: "prescription.pdf", contentType: file?.type || "application/pdf", sizeBytes: file?.size ?? 1, sha256: "0".repeat(64), createdAt: new Date().toISOString() };
+      r.attachments.push(att);
+      return HttpResponse.json(att, { status: 201 });
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- NPPA ceiling prices (compliance CeilingPriceController, CMP-12)
 // E2E / dev switch: sessionStorage "meno.mock.ceiling" = "sample" starts with three entries and three batches in stock (one OVER,
 // one WITHIN, one NO_RATE); otherwise the list starts empty (the pharmacy records every price itself). Synthetic numbers only.
@@ -8506,6 +8604,7 @@ export const builtHandlers = [
   ...supplierClaimHandlers,
   ...heldBillHandlers,
   ...doctorHandlers,
+  ...prescriptionHandlers,
   ...ceilingHandlers,
   ...bannedHandlers,
   ...schemeHandlers,

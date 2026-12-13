@@ -7600,6 +7600,8 @@ export interface components {
             /** Format: uuid */
             invoiceId?: string;
             invoiceNumber?: string;
+            lines?: components["schemas"]["RegisterLineRequest"][];
+            patientAddress?: string;
             patientName: string;
             /** Format: date */
             rxDate?: string;
@@ -10636,6 +10638,8 @@ export interface components {
             /** Format: uuid */
             invoiceId?: string;
             invoiceNumber?: string;
+            lines?: components["schemas"]["RegisterLine"][];
+            patientAddress?: string;
             patientName?: string;
             retentionSource?: string;
             /** Format: date */
@@ -11348,6 +11352,24 @@ export interface components {
             source?: string;
             /** Format: int32 */
             total?: number;
+        };
+        RegisterLine: {
+            batchNo?: string;
+            drugName?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            manufacturer?: string;
+            quantity?: number;
+        };
+        RegisterLineRequest: {
+            batchNo: string;
+            drugName: string;
+            /** Format: date */
+            expiryDate: string;
+            manufacturer: string;
+            quantity: number;
         };
         RegistrationChoice: {
             code?: string;

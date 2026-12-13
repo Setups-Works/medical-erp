@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.compliance.service;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -50,6 +51,9 @@ public class PrescriptionService {
     public static final String LEGAL_HOLD = "compliance.prescription.legalhold";
 
     private static final int MIN_SEARCH = 2;
+    private static final int MAX_ADDRESS = 300;
+    private static final int MAX_LINES = 50;
+    private static final BigDecimal MAX_QUANTITY = new BigDecimal("1000000");
     private final PrescriptionStore store;
     private final CatalogFacade catalog;
     private final DoctorStore doctors;
@@ -91,13 +95,19 @@ public class PrescriptionService {
     public record PrescriptionDetail(UUID id, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, String patientName, Integer retentionYears,
             String retentionSource, LocalDate retentionStartDate, List<AttachmentSummary> attachments,
-            UUID doctorId, String doctorName, Instant createdAt, long version) { }
+            UUID doctorId, String doctorName, String patientAddress, List<RegisterLine> lines, Instant createdAt,
+            long version) { }
+
+    /** One supply on the register: drug, quantity, manufacturer, batch and expiry (Rule 65(3)). */
+    public record RegisterLine(int lineNo, String drugName, BigDecimal quantity, String manufacturer, String batchNo,
+            LocalDate expiryDate) { }
 
     public record AttachmentSummary(UUID id, String originalName, String contentType, long sizeBytes,
             String sha256, Instant createdAt) { }
 
     public record NewPrescription(UUID branchId, UUID invoiceId, String invoiceNumber, String schedule,
-            String rxNumber, LocalDate rxDate, String patientName, UUID doctorId) { }
+            String rxNumber, LocalDate rxDate, String patientName, UUID doctorId, String patientAddress,
+            List<RegisterLine> lines) { }
 
     public record UploadedAttachment(UUID id, String originalName, String contentType, long sizeBytes,
             String sha256, Instant createdAt) { }
@@ -199,17 +209,27 @@ public class PrescriptionService {
             }
             doctorName = doctor.name();
         }
+        String address = optionalText(command.patientAddress(), MAX_ADDRESS, "The patient address must be " + MAX_ADDRESS + " characters or fewer.");
+        List<PrescriptionStore.Line> lines = registerLines(command.lines());
         UUID id = Uuids.v7();
         PatientVaultCipher.Sealed sealed = cipher.seal(tenantId, id, name.getBytes(StandardCharsets.UTF_8));
+        PrescriptionStore.SealedAddress sealedAddress = null;
+        if (address != null) {
+            PatientVaultCipher.Sealed a = cipher.seal(tenantId, id, address.getBytes(StandardCharsets.UTF_8));
+            sealedAddress = new PrescriptionStore.SealedAddress(a.ciphertext(), a.nonce(), a.wrappedKey(), a.keyId());
+        }
         Instant now = clock.instant();
         // TODO(SEC-17, R-09): set the retention start date and schedule deletion only after the trigger and exceptions are signed off.
         store.insert(new PrescriptionStore.NewPrescription(id, tenantId, command.branchId(), command.invoiceId(), invoiceNumber,
                 schedule, rxNumber, command.rxDate(), sealed.ciphertext(), sealed.nonce(), (short) name.length(),
                 sealed.wrappedKey(), sealed.keyId(), retention.retentionYears(), retention.source(), null, doctorId, doctorName,
-                actor, now));
+                sealedAddress, actor, now));
+        store.insertLines(tenantId, id, lines, actor, now);
+        // Counts only: the address, drug and batch particulars belong to the register, not to the audit trail.
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PRESCRIPTION, id,
                 "Captured a prescription record").after(Map.of("schedule", schedule,
-                        "retentionYears", retention.retentionYears() == null ? "not configured" : retention.retentionYears())));
+                        "retentionYears", retention.retentionYears() == null ? "not configured" : retention.retentionYears(),
+                        "registerLines", lines.size(), "addressRecorded", address != null)));
         return summary(store.find(tenantId, id).orElseThrow());
     }
 
@@ -226,7 +246,11 @@ public class PrescriptionService {
                 "Read prescription details for a recorded purpose").after(Map.of("purpose", reason)));
         String patientName = new String(cipher.open(tenantId, row.id(), row.patientCiphertext(), row.patientNonce(),
                 row.wrappedDataKey(), row.wrappingKeyId()), StandardCharsets.UTF_8);
-        return detail(row, patientName, attachments(row));
+        String address = row.addressCiphertext() == null ? null : new String(cipher.open(tenantId, row.id(),
+                row.addressCiphertext(), row.addressNonce(), row.addressWrappedKey(), row.addressKeyId()), StandardCharsets.UTF_8);
+        List<RegisterLine> lines = store.lines(tenantId, id).stream().map(l -> new RegisterLine(l.lineNo(), l.drugName(),
+                l.quantity(), l.manufacturer(), l.batchNo(), l.expiryDate())).toList();
+        return detail(row, patientName, address, lines, attachments(row));
     }
 
     @Transactional
@@ -324,10 +348,11 @@ public class PrescriptionService {
                 r.attachmentCount(), r.doctorId(), r.doctorName(), r.createdAt(), r.version());
     }
 
-    private static PrescriptionDetail detail(Row r, String name, List<AttachmentSummary> attachments) {
+    private static PrescriptionDetail detail(Row r, String name, String address, List<RegisterLine> lines,
+            List<AttachmentSummary> attachments) {
         return new PrescriptionDetail(r.id(), r.branchId(), r.invoiceId(), r.invoiceNumber(), r.schedule(),
                 r.rxNumber(), r.rxDate(), name, r.retentionYears(), r.retentionSource(), r.retentionStartDate(),
-                attachments, r.doctorId(), r.doctorName(), r.createdAt(), r.version());
+                attachments, r.doctorId(), r.doctorName(), address, lines, r.createdAt(), r.version());
     }
 
     private static String normalize(String value) {
@@ -345,6 +370,40 @@ public class PrescriptionService {
         if (text == null) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", "Enter the patient name.");
         if (text.length() > 120) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
                 "The patient name must be 120 characters or fewer.");
+        return text;
+    }
+
+    /** Validates the supplies of one capture; every field is required on a line because the register needs all of them. */
+    private static List<PrescriptionStore.Line> registerLines(List<RegisterLine> input) {
+        if (input == null || input.isEmpty()) return List.of();
+        if (input.size() > MAX_LINES) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                    "A prescription can list at most " + MAX_LINES + " drugs.");
+        }
+        List<PrescriptionStore.Line> lines = new java.util.ArrayList<>();
+        int n = 0;
+        for (RegisterLine l : input) {
+            n++;
+            String where = "Drug " + n + ": ";
+            String drug = requiredText(l.drugName(), 200, where + "enter the drug name (200 characters or fewer).");
+            String maker = requiredText(l.manufacturer(), 200, where + "enter the manufacturer (200 characters or fewer).");
+            String batch = requiredText(l.batchNo(), 60, where + "enter the batch number (60 characters or fewer).");
+            if (l.quantity() == null || l.quantity().signum() <= 0 || l.quantity().compareTo(MAX_QUANTITY) > 0
+                    || l.quantity().scale() > 4) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                        where + "enter a quantity above 0 and up to " + MAX_QUANTITY.toPlainString() + ", with at most 4 decimals.");
+            }
+            if (l.expiryDate() == null) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", where + "enter the expiry date.");
+            }
+            lines.add(new PrescriptionStore.Line(Uuids.v7(), n, drug, l.quantity(), maker, batch, l.expiryDate()));
+        }
+        return lines;
+    }
+
+    private static String requiredText(String value, int max, String message) {
+        String text = normalize(value);
+        if (text == null || text.length() > max) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", message);
         return text;
     }
 

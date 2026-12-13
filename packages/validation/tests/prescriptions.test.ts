@@ -36,3 +36,27 @@ describe("prescription access purpose validation", () => {
     expect(prescriptionAccess.safeParse({ purpose: "For my friend" }).success).toBe(false);
   });
 });
+
+describe("prescription register particulars", () => {
+  const line = { drugName: "Synthetic Tablet", quantity: "10", manufacturer: "Synthetic Maker", batchNo: "B-TEST-1", expiryDate: "2027-12-31" };
+
+  it("accepts an address and complete supply lines, or neither", () => {
+    expect(prescriptionCapture.safeParse({ ...valid, patientAddress: "7 Synthetic Lane", lines: [line] }).success).toBe(true);
+    expect(prescriptionCapture.safeParse({ ...valid, patientAddress: "", lines: [] }).success).toBe(true);
+  });
+
+  it("needs every particular on a line", () => {
+    for (const key of ["drugName", "manufacturer", "batchNo", "expiryDate"] as const) {
+      expect(prescriptionCapture.safeParse({ ...valid, lines: [{ ...line, [key]: "" }] }).success).toBe(false);
+    }
+  });
+
+  it("limits the quantity, address and number of lines", () => {
+    for (const quantity of ["0", "-1", "1.23456", "abc", "1000001"]) {
+      expect(prescriptionCapture.safeParse({ ...valid, lines: [{ ...line, quantity }] }).success).toBe(false);
+    }
+    expect(prescriptionCapture.safeParse({ ...valid, lines: [{ ...line, quantity: "0.5" }] }).success).toBe(true);
+    expect(prescriptionCapture.safeParse({ ...valid, patientAddress: "x".repeat(301) }).success).toBe(false);
+    expect(prescriptionCapture.safeParse({ ...valid, lines: Array.from({ length: 51 }, () => line) }).success).toBe(false);
+  });
+});

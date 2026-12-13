@@ -151,10 +151,19 @@ export function usePrescription(id: string, purpose: string) {
     enabled: Boolean(id && purpose),
   });
 }
+/** The form keeps quantities as text; the API takes numbers (4 decimals at most, so no precision is lost). */
+function toCaptureRequest({ lines, patientAddress, ...rest }: PrescriptionCapture): PrescriptionCaptureRequest {
+  return {
+    ...rest,
+    patientAddress: patientAddress?.trim() || undefined,
+    lines: lines?.length ? lines.map((l) => ({ ...l, quantity: Number(l.quantity) })) : undefined,
+  } as PrescriptionCaptureRequest;
+}
+
 export function useCreatePrescription() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: PrescriptionCapture) => api.post("/api/v1/prescriptions", { body: body as unknown as PrescriptionCaptureRequest }),
+    mutationFn: (body: PrescriptionCapture) => api.post("/api/v1/prescriptions", { body: toCaptureRequest(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.prescriptions.all }),
   });
 }
