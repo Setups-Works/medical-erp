@@ -30,7 +30,7 @@ Researched answers with sources for the ⚠ rows: [RESEARCHED_ANSWERS.md](RESEAR
 | Expired-stock destruction | Records, witnesses and method required for destroying expired / damaged medicines (CMP-14) | ⚠ VERIFY with drug inspector guidance |
 | GST rate list for medicines | Current GST rate per HSN after the September 2025 rationalisation (12 % slab reportedly removed; Nil / 5 % / 18 %) before seeding `hsn_tax` (GST-15) | ⚠ VERIFY with CA and CBIC notification |
 | Patient-data retention | How long prescriptions and H1 patient details must be kept and when they must be deleted (SEC-17) | ⚠ VERIFY with pharmacist and lawyer |
-| CERT-In directions | Incident reporting time, log retention period and location for a SaaS provider (PLT-44) | ⚠ VERIFY with lawyer |
+| CERT-In directions | Report specified incidents to CERT-In within 6 hours of noticing; keep ICT logs for a rolling 180 days within India and give them to CERT-In on request (Directions of 28-04-2022 under IT Act s.70B(6), in force 27-06-2022). Source: PIB release PRID 1820904 and CERT-In directions, desk-checked 2026-12-13 on Nitheesh's instruction (RESEARCHED_ANSWERS R-24); counsel review still advised before enterprise contracts. (PLT-44) | Desk-checked 2026-12-13 |
 | TDS on commission | Section, rate and threshold for TDS on salesman / agent commission (RPT-21) | ⚠ VERIFY with CA |
 | Doctor incentives | Confirm MENO must not offer per-medicine doctor commissions (medical council ethics, pharma marketing code) | ⚠ VERIFY with lawyer |
 | Marketing messages | Consent, opt-out and DLT rules for greetings, offers and "notify when available" messages (CRM-11, CRM-12) | ⚠ VERIFY with lawyer |
