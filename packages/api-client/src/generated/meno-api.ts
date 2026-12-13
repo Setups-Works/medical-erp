@@ -1078,7 +1078,7 @@ export interface paths {
          * One bulk update
          * @description ETag = the job's version; send it back in If-Match.
          */
-        get: operations["get_13"];
+        get: operations["get_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1138,7 +1138,7 @@ export interface paths {
          * The company profile
          * @description Editable values, the main firm's locked registration (type, GSTIN, PAN, state) and a version for If-Match.
          */
-        get: operations["get_1"];
+        get: operations["get_2"];
         /**
          * Change the company profile (whole set of values)
          * @description If-Match: its version. The registration of the main firm can't change here. Saving without changes keeps the version.
@@ -1986,7 +1986,7 @@ export interface paths {
             cookie?: never;
         };
         /** One free-quantity scheme */
-        get: operations["get"];
+        get: operations["get_1"];
         /**
          * Change, switch off or switch on a free-quantity scheme
          * @description If-Match = its version. The medicine can't change (add another scheme instead). Saving the same values keeps the version. RULES (the builder's, Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals; free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two active schemes of one medicine may overlap in use and dates. Quantities are decimal text.
@@ -2054,7 +2054,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_12"];
+        get: operations["get_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2094,7 +2094,7 @@ export interface paths {
          * HSN summary of posted sales invoices
          * @description Lines of POSTED sales invoices dated from..to (a draft or cancelled invoice is left out), grouped by HSN, unit and GST rate as GSTR-1 table 12 does. Quantity is paid plus free quantity. HSN is the medicine's current HSN as stored; lines without one form a row with missing = true. Credit notes and returns are not netted; purchases are not included. Money and quantities are decimal strings at 4 dp. This is a summary for review, not a return.
          */
-        get: operations["get_11"];
+        get: operations["get_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2973,7 +2973,7 @@ export interface paths {
          * Put a discontinued medicine back in use
          * @description If-Match: the medicine's version. Clears the date, reason and replacement. A medicine that is not discontinued is returned as it is. Audited.
          */
-        post: operations["resume"];
+        post: operations["resume_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3729,6 +3729,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/customers/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a suspended business */
+        post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/customers/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a business
+         * @description Its people are signed out of every call at once; data is kept.
+         */
+        post: operations["suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/customers/{tenantId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A business's plan, limits and usage
+         * @description subscription is null while the business has no plan.
+         */
+        get: operations["get"];
+        /**
+         * Put a business on a plan, or move it to another
+         * @description If-Match: the subscription's version once it has one. The plan's limits are copied.
+         */
+        put: operations["assign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/dashboard": {
         parameters: {
             query?: never;
@@ -4130,7 +4191,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read restricted prescription details; every read needs a purpose */
-        get: operations["get_10"];
+        get: operations["get_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4224,7 +4285,7 @@ export interface paths {
          * One supplier debit note
          * @description ETag = the version. Needs returns.debitnote.view.
          */
-        get: operations["get_9"];
+        get: operations["get_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4328,7 +4389,7 @@ export interface paths {
          * One purchase order with its lines
          * @description ETag = the version; send it back in If-Match to issue or cancel. Needs purchase.order.view.
          */
-        get: operations["get_8"];
+        get: operations["get_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4432,7 +4493,7 @@ export interface paths {
          * One purchase return with its lines
          * @description ETag = the version. Needs returns.purchase.view.
          */
-        get: operations["get_7"];
+        get: operations["get_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5014,7 +5075,7 @@ export interface paths {
          * One sales credit note
          * @description ETag = the version. salesReturn and invoice are null when the note names none. Needs returns.creditnote.view.
          */
-        get: operations["get_6"];
+        get: operations["get_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5118,7 +5179,7 @@ export interface paths {
          * One sales return with its lines
          * @description ETag = the version. invoice is null when the return names no invoice. Needs returns.sales.view.
          */
-        get: operations["get_5"];
+        get: operations["get_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5242,7 +5303,7 @@ export interface paths {
          * One sales invoice with its lines
          * @description A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS, CANCEL; none is built yet so each says available false with a reason). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an unknown id and another tenant's id are all 404. Needs sales.invoice.view.
          */
-        get: operations["get_4"];
+        get: operations["get_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5551,7 +5612,7 @@ export interface paths {
          * One batch
          * @description With the same batch (medicine, batch number, expiry date) in other branches or at other MRPs. ETag = the version. Needs inventory.stock.view.
          */
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5944,7 +6005,7 @@ export interface paths {
          * One supplier claim with its batches
          * @description ETag = the version; send it back in If-Match to change the claim. Each line says whether its expiry date was already past on the claim date (expired). Needs returns.claim.view.
          */
-        get: operations["get_2"];
+        get: operations["get_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6690,6 +6751,15 @@ export interface components {
         AlertSwitchRequest: {
             enabled: boolean;
         };
+        AssignRequest: {
+            /** Format: date */
+            endsOn?: string;
+            /** Format: uuid */
+            planId: string;
+            /** Format: date */
+            startsOn?: string;
+            trial?: boolean;
+        };
         AttachmentSummary: {
             contentType?: string;
             /** Format: date-time */
@@ -7368,6 +7438,9 @@ export interface components {
             stepsDone?: number;
             /** Format: int64 */
             stepsTotal?: number;
+            /** Format: date-time */
+            suspendedAt?: string;
+            suspensionReason?: string;
             /** Format: int64 */
             users?: number;
         };
@@ -7393,6 +7466,11 @@ export interface components {
             catalogueSize: string;
             currentSoftware: string;
             language: string;
+        };
+        BusinessSubscription: {
+            planOptions?: components["schemas"]["PlanOption"][];
+            subscription?: components["schemas"]["Subscription"];
+            usage?: components["schemas"]["Usage"];
         };
         CaptureRequest: {
             /** Format: uuid */
@@ -10257,6 +10335,13 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        PlanOption: {
+            code?: string;
+            edition?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         PlanRequest: {
             active: boolean;
             code?: string;
@@ -10916,6 +11001,9 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        ReasonRequest: {
+            reason: string;
         };
         ReasonView: {
             code?: string;
@@ -12293,6 +12381,33 @@ export interface components {
             code?: string;
             label?: string;
         };
+        Subscription: {
+            edition?: string;
+            /** Format: date */
+            endsOn?: string;
+            features?: string[];
+            /** Format: int32 */
+            graceDays?: number;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            maxBranches?: number;
+            /** Format: int32 */
+            maxDevices?: number;
+            /** Format: int32 */
+            maxInvoicesPerMonth?: number;
+            /** Format: int32 */
+            maxUsers?: number;
+            planCode?: string;
+            /** Format: uuid */
+            planId?: string;
+            planName?: string;
+            /** Format: date */
+            startsOn?: string;
+            trial?: boolean;
+            /** Format: int64 */
+            version?: number;
+        };
         Substitute: {
             brand?: string;
             code?: string;
@@ -12792,6 +12907,12 @@ export interface components {
             file: string;
             /** @description Import type, for example items */
             type: string;
+        };
+        Usage: {
+            /** Format: int64 */
+            branches?: number;
+            /** Format: int64 */
+            users?: number;
         };
         UserAccessRequest: {
             branchIds: string[];
@@ -15512,7 +15633,7 @@ export interface operations {
             };
         };
     };
-    get_13: {
+    get_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -15712,7 +15833,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -18270,7 +18391,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -18540,7 +18661,7 @@ export interface operations {
             };
         };
     };
-    get_12: {
+    get_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -18653,7 +18774,7 @@ export interface operations {
             };
         };
     };
-    get_11: {
+    get_12: {
         parameters: {
             query: {
                 from: string;
@@ -21026,7 +21147,7 @@ export interface operations {
             };
         };
     };
-    resume: {
+    resume_1: {
         parameters: {
             query?: never;
             header?: {
@@ -22783,6 +22904,153 @@ export interface operations {
             };
         };
     };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The business, now ACTIVE */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Business"];
+                };
+            };
+            /** @description PLATFORM_CUSTOMER_NOT_SUSPENDED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Business"];
+                };
+            };
+        };
+    };
+    suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The business, now SUSPENDED */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Business"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Business"];
+                };
+            };
+            /** @description PLATFORM_CUSTOMER_ALREADY_SUSPENDED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Business"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plan snapshot and current users and branches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSubscription"];
+                };
+            };
+            /** @description PLATFORM_TENANT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSubscription"];
+                };
+            };
+        };
+    };
+    assign: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = its version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSubscription"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, SUBSCRIPTION_PLAN_NOT_ON_SALE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSubscription"];
+                };
+            };
+        };
+    };
     dashboard: {
         parameters: {
             query?: never;
@@ -23864,7 +24132,7 @@ export interface operations {
             };
         };
     };
-    get_10: {
+    get_11: {
         parameters: {
             query: {
                 purpose: string;
@@ -24089,7 +24357,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    get_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -24378,7 +24646,7 @@ export interface operations {
             };
         };
     };
-    get_8: {
+    get_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -24717,7 +24985,7 @@ export interface operations {
             };
         };
     };
-    get_7: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -26092,7 +26360,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -26388,7 +26656,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -26774,7 +27042,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -27715,7 +27983,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -28869,7 +29137,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;

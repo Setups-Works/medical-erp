@@ -28,7 +28,8 @@ public class CustomerAdminService {
     private static final Set<String> STATUSES = Set.of("ACTIVE", "SUSPENDED");
 
     public record Business(java.util.UUID id, String name, String code, String status, Instant createdAt, long users,
-            long branches, long stepsDone, long stepsTotal, String channel) {
+            long branches, long stepsDone, long stepsTotal, String channel, Instant suspendedAt,
+            String suspensionReason) {
     }
 
     public record BusinessPage(List<Business> items, long total, int page, int size) {
@@ -70,8 +71,8 @@ public class CustomerAdminService {
                 store.setupComplete(store.requiredSteps()), t.users(), t.branches());
     }
 
-    private static Business view(CustomerRow r, long required) {
+    static Business view(CustomerRow r, long required) {
         return new Business(r.id(), r.name(), r.code(), r.status(), r.createdAt(), r.users(), r.branches(),
-                Math.min(r.stepsDone(), required), required, r.channel());
+                Math.min(r.stepsDone(), required), required, r.channel(), r.suspendedAt(), r.suspensionReason());
     }
 }

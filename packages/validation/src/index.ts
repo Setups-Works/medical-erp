@@ -40,4 +40,5 @@ export * from "./bankAccounts";
 export * from "./partyTerms";
 export * from "./auditStream";
 export * from "./platformPlans";
+export * from "./platformSubscription";
 export * from "./customerHealth";

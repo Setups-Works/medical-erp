@@ -80,6 +80,7 @@ public class OnboardingService implements OnboardingSteps {
     private final TenantSettingsService tenantSettings;
     private final Clock clock;
     private final CompanyRules companyRules;
+    private final com.setupsworks.meno.modules.subscription.api.EntitlementGuard entitlements;
 
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
             BranchRepository branches, FinancialYearRepository financialYears, TenantSettingRepository settings,
@@ -88,7 +89,9 @@ public class OnboardingService implements OnboardingSteps {
             SettingDefinitionRepository settingDefinitions, OnboardingStepRepository steps,
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
             OnboardingProperties properties, AuditRecorder audit, TenantSettingsService tenantSettings,
-            Clock clock, CompanyRules companyRules) {
+            Clock clock, CompanyRules companyRules,
+            com.setupsworks.meno.modules.subscription.api.EntitlementGuard entitlements) {
+        this.entitlements = entitlements;
         this.companyRules = companyRules;
         this.audit = audit;
         this.tenantSettings = tenantSettings;
@@ -351,6 +354,9 @@ public class OnboardingService implements OnboardingSteps {
         Tenant tenant = editableTenant();
         Company company = companyOrStepOrder(tenant.getId());
         checkBranch(tenant.getId(), company, d, null);
+        entitlements.requireRoomForOneMore(
+                com.setupsworks.meno.modules.subscription.api.EntitlementGuard.Capacity.BRANCHES,
+                branches.countByTenantId(tenant.getId()));
         Instant now = clock.instant();
         boolean first = branches.findByTenantIdOrderByCreatedAtAsc(tenant.getId()).isEmpty();
         Branch b = Branch.of(tenant.getId(), company.getId(), first, TenantContext.userId().orElse(null), now);

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
 public class BusinessStore {
 
     public record CustomerRow(UUID id, String name, String code, String status, Instant createdAt, long users,
-            long branches, long stepsDone, String channel) {
+            long branches, long stepsDone, String channel, Instant suspendedAt, String suspensionReason) {
     }
 
     public record Totals(long businesses, long active, long suspended, long joinedRecently, long users, long branches) {
@@ -48,14 +48,35 @@ public class BusinessStore {
     public List<CustomerRow> page(String q, String status, int offset, int size) {
         return jdbc.query("""
                 select t.id, t.name, t.code, t.status, t.created_at, u.users, u.branches, u.steps_done,
-                       coalesce(c.channel, 'STABLE') as channel
+                       coalesce(c.channel, 'STABLE') as channel, t.suspended_at, t.suspension_reason
                 """ + FROM + """
 
                 order by t.created_at desc, t.id desc offset :offset limit :size""",
                 filter(q, status).addValue("offset", offset).addValue("size", size),
-                (rs, i) -> new CustomerRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("code"),
-                        rs.getString("status"), rs.getTimestamp("created_at").toInstant(), rs.getLong("users"),
-                        rs.getLong("branches"), rs.getLong("steps_done"), rs.getString("channel")));
+                BusinessStore::customer);
+    }
+
+    public java.util.Optional<CustomerRow> find(UUID id) {
+        return jdbc.query("""
+                select t.id, t.name, t.code, t.status, t.created_at, u.users, u.branches, u.steps_done,
+                       coalesce(c.channel, 'STABLE') as channel, t.suspended_at, t.suspension_reason
+                """ + FROM + " and t.id = :id", filter("", "").addValue("id", id), BusinessStore::customer)
+                .stream().findFirst();
+    }
+
+    /** True when the business changed status (ACTIVE to SUSPENDED or back); the database function checks the realm. */
+    public boolean setStatus(UUID id, String status, String reason, UUID by) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select platform_set_tenant_status(:id, :status, :reason, :by)",
+                new MapSqlParameterSource("id", id).addValue("status", status).addValue("reason", reason)
+                        .addValue("by", by, java.sql.Types.OTHER), Boolean.class));
+    }
+
+    private static CustomerRow customer(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
+        java.sql.Timestamp suspended = rs.getTimestamp("suspended_at");
+        return new CustomerRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("code"),
+                rs.getString("status"), rs.getTimestamp("created_at").toInstant(), rs.getLong("users"),
+                rs.getLong("branches"), rs.getLong("steps_done"), rs.getString("channel"),
+                suspended == null ? null : suspended.toInstant(), rs.getString("suspension_reason"));
     }
 
     public long requiredSteps() {

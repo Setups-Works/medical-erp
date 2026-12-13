@@ -6,6 +6,9 @@ const API = "*/api/v1/platform/plans";
 type Body = Record<string, unknown> & { code: string; listPrice: string };
 type Plan = Body & { id: string; version: number };
 const plans: Plan[] = [];
+/** Plans a business may be put on (the subscription mock reads these). */
+export const mockPlanOptions = () => plans.filter((p) => p.active !== false).map((p) => ({ id: p.id, code: p.code, name: p.name, edition: p.edition }));
+export const mockPlanById = (id: string) => plans.find((p) => p.id === id);
 
 const gate = (request: Request) => {
   if (!staffToken(request)) return new HttpResponse(null, { status: 401 });

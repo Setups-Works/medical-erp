@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { PlatformBusiness } from "@meno/api-client";
-import { Badge, Callout, EmptyState, PageHeader, Pagination, SearchInput, Segmented, Skeleton, formatCount, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, PageHeader, Pagination, SearchInput, Segmented, Skeleton, formatCount, formatDate } from "@meno/ui";
+import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { BUSINESS_PAGE_SIZE, useBusinesses, usePlatformDashboard } from "../businessQueries";
 import { usePlatformStaff } from "../session";
+import { BusinessManage } from "./BusinessManage";
 
 const STATUS = [
   { value: "", label: "All" },
@@ -16,13 +18,15 @@ const STATUS = [
 const CHANNEL: Record<string, string> = { STABLE: "Stable", EARLY_ACCESS: "Early access" };
 
 /**
- * /platform (PLT-15, DSH-09): how many businesses use MENO, how big they are and how far through set-up. Read only for
- * now; plans per business, licences and billing arrive with LIC-02, LIC-08 and ADM-10. MENO staff only: the API checks
- * platform.customer.view on every call.
+ * /platform (PLT-15, DSH-09): how many businesses use MENO, how big they are and how far through set-up. Staff with
+ * platform.customer.manage also give a business a plan (PLT-14) and suspend or resume it. Licence keys and billing
+ * arrive with LIC-02, LIC-08 and ADM-10. MENO staff only: the API checks the permission on every call.
  */
 export function PlatformDashboardScreen() {
   const staff = usePlatformStaff();
   const allowed = staff?.permissions?.includes("platform.customer.view") ?? false;
+  const canManage = staff?.permissions?.includes("platform.customer.manage") ?? false;
+  const [managing, setManaging] = useState<PlatformBusiness | null>(null);
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search).trim();
   const [status, setStatus] = useState("");
@@ -73,6 +77,9 @@ export function PlatformDashboardScreen() {
         <SearchInput value={search} onChange={setSearch} placeholder="Search by business name or code" label="Search businesses" className="sm:w-[340px]" data-testid="business-search" />
         <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={STATUS} />
       </div>
+      <FormSheet open={managing !== null} title={managing?.name ?? "Business"} onClose={() => setManaging(null)}>
+        {managing !== null && <BusinessManage business={managing} />}
+      </FormSheet>
       {businesses.isError ? (
         <Callout tone="critical">{problemMessage(businesses.error, "Couldn't load the businesses.")}</Callout>
       ) : businesses.isPending ? (
@@ -82,7 +89,7 @@ export function PlatformDashboardScreen() {
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="business-list">
           {list.map((b) => (
-            <BusinessRow key={b.id} business={b} />
+            <BusinessRow key={b.id} business={b} onManage={canManage ? () => setManaging(b) : undefined} />
           ))}
         </ul>
       )}
@@ -91,7 +98,7 @@ export function PlatformDashboardScreen() {
   );
 }
 
-function BusinessRow({ business: b }: { business: PlatformBusiness }) {
+function BusinessRow({ business: b, onManage }: { business: PlatformBusiness; onManage?: () => void }) {
   const total = b.stepsTotal ?? 0;
   const done = b.stepsDone ?? 0;
   return (
@@ -107,6 +114,11 @@ function BusinessRow({ business: b }: { business: PlatformBusiness }) {
       <span className="text-[12.5px] tabular-nums text-ink-3">{`${b.users ?? 0} users · ${b.branches ?? 0} branches`}</span>
       <span className="text-[12.5px] tabular-nums text-ink-3">{done >= total && total > 0 ? "Set-up complete" : `Set-up ${done} of ${total}`}</span>
       <span className="text-[12.5px] text-ink-3">{`Joined ${formatDate(b.createdAt ?? "")}`}</span>
+      {onManage && (
+        <Button variant="outline" size="sm" onClick={onManage} aria-label={`Manage ${b.name}`} data-testid="business-manage-open">
+          Manage
+        </Button>
+      )}
     </li>
   );
 }

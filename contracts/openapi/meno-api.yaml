@@ -71,6 +71,8 @@ tags:
   name: Platform releases
 - description: Practice session and the guided tour. No sample data is created yet.
   name: Practice mode
+- description: "MENO staff only (ADR-0020): the plan each business is on."
+  name: Platform subscriptions
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -2851,7 +2853,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_13
+      operationId: get_14
       parameters:
       - in: path
         name: id
@@ -3018,7 +3020,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_1
+      operationId: get_2
       responses:
         "200":
           content:
@@ -5383,7 +5385,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -5676,7 +5678,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -5779,7 +5781,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: query
         name: from
@@ -8036,7 +8038,7 @@ paths:
     post:
       description: "If-Match: the medicine's version. Clears the date, reason and\
         \ replacement. A medicine that is not discontinued is returned as it is. Audited."
-      operationId: resume
+      operationId: resume_1
       parameters:
       - in: path
         name: id
@@ -9554,6 +9556,142 @@ paths:
       summary: "Businesses, newest first (page envelope)"
       tags:
       - Platform customers
+  /api/v1/platform/customers/{id}/resume:
+    post:
+      operationId: resume
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+          description: "The business, now ACTIVE"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+          description: PLATFORM_CUSTOMER_NOT_SUSPENDED
+      summary: Resume a suspended business
+      tags:
+      - Platform customers
+  /api/v1/platform/customers/{id}/suspend:
+    post:
+      description: Its people are signed out of every call at once; data is kept.
+      operationId: suspend
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasonRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+          description: "The business, now SUSPENDED"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+          description: PLATFORM_TENANT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Business"
+          description: PLATFORM_CUSTOMER_ALREADY_SUSPENDED
+      summary: Suspend a business
+      tags:
+      - Platform customers
+  /api/v1/platform/customers/{tenantId}/subscription:
+    get:
+      description: subscription is null while the business has no plan.
+      operationId: get
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessSubscription"
+          description: Plan snapshot and current users and branches
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessSubscription"
+          description: PLATFORM_TENANT_NOT_FOUND
+      summary: "A business's plan, limits and usage"
+      tags:
+      - Platform subscriptions
+    put:
+      description: "If-Match: the subscription's version once it has one. The plan's\
+        \ limits are copied."
+      operationId: assign
+      parameters:
+      - in: path
+        name: tenantId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessSubscription"
+          description: Saved; ETag = its version
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessSubscription"
+          description: "COMMON_VERSION_CONFLICT, SUBSCRIPTION_PLAN_NOT_ON_SALE"
+      summary: "Put a business on a plan, or move it to another"
+      tags:
+      - Platform subscriptions
   /api/v1/platform/dashboard:
     get:
       operationId: dashboard
@@ -10454,7 +10592,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -10698,7 +10836,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -11080,7 +11218,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -11423,7 +11561,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -13040,7 +13178,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -13360,7 +13498,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -13790,7 +13928,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -14796,7 +14934,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -16164,7 +16302,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -18309,6 +18447,22 @@ components:
           type: boolean
       required:
       - enabled
+    AssignRequest:
+      type: object
+      properties:
+        endsOn:
+          type: string
+          format: date
+        planId:
+          type: string
+          format: uuid
+        startsOn:
+          type: string
+          format: date
+        trial:
+          type: boolean
+      required:
+      - planId
     AttachmentSummary:
       type: object
       properties:
@@ -19621,6 +19775,11 @@ components:
         stepsTotal:
           type: integer
           format: int64
+        suspendedAt:
+          type: string
+          format: date-time
+        suspensionReason:
+          type: string
         users:
           type: integer
           format: int64
@@ -19682,6 +19841,17 @@ components:
       - catalogueSize
       - currentSoftware
       - language
+    BusinessSubscription:
+      type: object
+      properties:
+        planOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanOption"
+        subscription:
+          $ref: "#/components/schemas/Subscription"
+        usage:
+          $ref: "#/components/schemas/Usage"
     CaptureRequest:
       type: object
       properties:
@@ -25672,6 +25842,18 @@ components:
         version:
           type: integer
           format: int64
+    PlanOption:
+      type: object
+      properties:
+        code:
+          type: string
+        edition:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PlanRequest:
       type: object
       properties:
@@ -26923,6 +27105,15 @@ components:
         totalPages:
           type: integer
           format: int32
+    ReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - reason
     ReasonView:
       type: object
       properties:
@@ -29513,6 +29704,51 @@ components:
           type: string
         label:
           type: string
+    Subscription:
+      type: object
+      properties:
+        edition:
+          type: string
+        endsOn:
+          type: string
+          format: date
+        features:
+          type: array
+          items:
+            type: string
+        graceDays:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+        planCode:
+          type: string
+        planId:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        startsOn:
+          type: string
+          format: date
+        trial:
+          type: boolean
+        version:
+          type: integer
+          format: int64
     Substitute:
       type: object
       properties:
@@ -30467,6 +30703,15 @@ components:
       required:
       - file
       - type
+    Usage:
+      type: object
+      properties:
+        branches:
+          type: integer
+          format: int64
+        users:
+          type: integer
+          format: int64
     UserAccessRequest:
       type: object
       properties:
