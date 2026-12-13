@@ -22,8 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Java side of the calculation parity gate (Hub #377, contracts/AGENTS.md). Loads every case in contracts/test-vectors/**
  * and writes target/vector-parity/java.json, which scripts/vectors/check-parity.mjs compares with the TypeScript run.
  *
- * <p>The Java calculators (taxation, pricing) are not built yet, so {@link #ENGINE} is empty and every vector sits in
- * contracts/parity/java-pending.txt. That ledger is a ratchet, not a skip: a vector missing from both the engine and the
+ * <p>The Java calculators live in the api packages of taxation, pricing, sales, payment, party, accounting and inventory
+ * and are registered in {@link VectorEngine}. contracts/parity/java-pending.txt is a ratchet, not a skip: a vector missing from both the engine and the
  * ledger fails, a vector that now passes but is still listed fails (remove it), and the checker prints the pending count
  * on every run. When a Java calculator lands, register it in ENGINE and delete the matching ledger lines in the same PR.
  */
@@ -34,8 +34,8 @@ class TestVectorsTest {
     private static final Path REPORT = Path.of("target/vector-parity/java.json");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** Vector function name (input.fn, or "invoice" when absent) to its Java implementation. Filled as calculators land. */
-    private static final Map<String, Function<JsonNode, JsonNode>> ENGINE = Map.of();
+    /** Vector function name (input.fn, or "invoice" when absent) to its Java implementation (see {@link VectorEngine}). */
+    private static final Map<String, Function<JsonNode, JsonNode>> ENGINE = VectorEngine.ENGINE;
 
     @Test
     void everyVectorIsPassedOrListedAsPending() throws IOException {
