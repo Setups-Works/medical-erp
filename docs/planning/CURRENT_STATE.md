@@ -81,3 +81,4 @@
 - AI assistant (ADR-0017, Proposed): LLM provider and model, client library, retention and training terms, DPDP notice (R-52). Jeeva compares, Prakalya reviews with the lawyer, Nitheesh decides in P7.
 - Licensing (ADR-0015, Proposed): grace length, restricted-mode rules, soft vs hard invoice limit, plan prices. Nitheesh decides before LIC-06.
 - Rules marked ⚠ VERIFY in `docs/architecture/CALCULATIONS.md`, `MASTER_FIELDS.md` and `DOCUMENT_FIELDS.md`; nine new rows in `docs/compliance/COMPLIANCE.md` (24-11-2026) for CA / pharmacist confirmation.
+| Synthetic seed data | building | Hub #373: `scripts/dev/seed-staging.mjs` seeds a new tenant with 24 items, 6 suppliers and 6 customers through the public API (synthetic names, `9000000xxx` mobiles, `.example` emails, no GSTIN); refuses production-looking URLs; `SeedDataIntegrationTest` posts the same JSON so it cannot drift from validation. Batches are not seeded yet (no receiving endpoint). |
