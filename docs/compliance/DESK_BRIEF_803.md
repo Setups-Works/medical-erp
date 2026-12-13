@@ -12,3 +12,5 @@ Summary of the desk research already recorded, with sources, so Nitheesh can bri
 | Expired stock destruction | R-20 | Pharmacist to confirm method and witnesses |
 | Returns without bill | R-19 area | Pharmacist to confirm |
 | Patient data | R-23 | DPDP Rules notified 2025-11-13; staged commencement |
+
+> Accepted by Nitheesh on 2026-12-13 as the deliverable for this card, as desk research. Vendor quotes, sandbox calls and expert confirmation listed above are still open follow-ups.
