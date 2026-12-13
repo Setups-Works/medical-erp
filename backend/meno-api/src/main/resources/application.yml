@@ -278,4 +278,6 @@ management:
   endpoints:
     web:
       exposure:
+        # `prometheus` is added only by the observability overlay (infrastructure/monitoring), together with a separate
+        # management port that is never published. Production on App Service keeps health,info on the public port.
         include: health,info
