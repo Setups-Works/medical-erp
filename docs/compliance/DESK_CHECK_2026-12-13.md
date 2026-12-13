@@ -32,3 +32,6 @@ Done on Nitheesh's instruction using public web sources. **This is not expert si
 - Rule 65, Drugs Rules (indiankanoon): host did not resolve; not read. H1 retention (two or three years) is still open.
 - Rule 46, CGST Rules (CBIC): TLS certificate error; not read.
 - DPCO memorandum (pharma-dept.gov.in): read; see the NPPA row above (it corrected an earlier claim).
+
+## Schedule H (#428), read from the CDSCO Drugs Rules PDF (2026-12-13)
+Rule 65(9)(a), 65(11), 65(11A), 65(3) and 65(7) (prescription, no repeat, no substitution, register particulars, two-year minimum) and Rule 97(1)(b) (Schedule H container label: Rx symbol and the red-box caution words). The Schedule H row in COMPLIANCE.md lost its warning. Schedule G, H1, X and NRx label wordings are in Rule 97(1) and were not needed for the Schedule H card.
