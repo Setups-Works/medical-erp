@@ -35,3 +35,6 @@ Done on Nitheesh's instruction using public web sources. **This is not expert si
 
 ## Schedule H (#428), read from the CDSCO Drugs Rules PDF (2026-12-13)
 Rule 65(9)(a), 65(11), 65(11A), 65(3) and 65(7) (prescription, no repeat, no substitution, register particulars, two-year minimum) and Rule 97(1)(b) (Schedule H container label: Rx symbol and the red-box caution words). The Schedule H row in COMPLIANCE.md lost its warning. Schedule G, H1, X and NRx label wordings are in Rule 97(1) and were not needed for the Schedule H card.
+
+## Licence forms and duration (#427), read from the CDSCO Drugs Rules PDF (2026-12-13)
+Rules 61 (forms), 62 (one licence per place), 63 (duration: retention fee every five years, late fee 2% a month up to six months, then deemed cancelled) and 65(4), 65(5) (licence numbers on retail and wholesale memos). This replaces the earlier assumption of a yearly renewal date; any supplier-licence or retailer-licence validity check in MENO (PTY-04, PUR-02, WHS) should use the five-year retention-fee due date plus the six-month late window. State drug controller specifics (#440) were not read.
