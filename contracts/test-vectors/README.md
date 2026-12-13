@@ -23,3 +23,9 @@ Format and approval rules: [../AGENTS.md](../AGENTS.md). Formulas: [docs/archite
 3. Nitheesh approves, and `status` becomes `"confirmed"`. Engines may skip `draft` cases in CI but must report them.
 
 Still missing: returns re-pricing (§12, uses §2 with the original line), ageing buckets (§15), ceiling-price check (§19), cess, FIFO valuation (§11 alternative). Add when the related rules are confirmed.
+
+## Recompute (Hub #965, 2026-12-13)
+
+`python3 scripts/vectors/recompute_vectors.py` recomputes all 72 cases from `CALCULATIONS.md` with Python Decimal, without reading any engine. **72 of 72 match**; each case's `source` says so. `status` stays `"draft"`: approval is Nitheesh's, and the ⚠ rules still wait for the CA.
+
+One finding for Prakalya and the CA: §2 says `taxable = total / (1 + rate)`, but the vectors (and so both engines) round GST to 2 dp first and set `taxable = total − GST`, so a bill at MRP 249.00 totals exactly 249.00. The literal reading gives taxable 211.0169 and a total of 248.9969. Four cases depend on this (gst-core: 18% intra, 18% inter-state, mixed rates, round-off downwards; the loose-sale cases use the same rule). Suggest adding the convention to §2.
