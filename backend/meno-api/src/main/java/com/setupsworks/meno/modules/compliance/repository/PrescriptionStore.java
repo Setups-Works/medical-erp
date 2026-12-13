@@ -22,12 +22,13 @@ public class PrescriptionStore {
     public record Row(UUID id, UUID tenantId, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, byte[] patientCiphertext, byte[] patientNonce,
             byte[] wrappedDataKey, String wrappingKeyId, Integer retentionYears, String retentionSource,
-            LocalDate retentionStartDate, Instant createdAt, long version, long attachmentCount) { }
+            LocalDate retentionStartDate, Instant createdAt, long version, long attachmentCount, UUID doctorId,
+            String doctorName) { }
 
     public record NewPrescription(UUID id, UUID tenantId, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, byte[] patientCiphertext, byte[] patientNonce,
             short patientNameLength, byte[] wrappedDataKey, String wrappingKeyId, Integer retentionYears, String retentionSource,
-            LocalDate retentionStartDate, UUID actorId, Instant now) { }
+            LocalDate retentionStartDate, UUID doctorId, String doctorName, UUID actorId, Instant now) { }
 
     public record Attachment(UUID id, UUID tenantId, UUID prescriptionId, String originalName, String contentType,
             long sizeBytes, String sha256, byte[] ciphertext, byte[] nonce, byte[] wrappedDataKey,
@@ -41,7 +42,7 @@ public class PrescriptionStore {
             select p.id, p.tenant_id, p.branch_id, p.invoice_id, p.invoice_number_snapshot, p.schedule_code,
                    p.rx_number, p.rx_date, p.patient_ciphertext, p.patient_nonce, p.wrapped_data_key,
                    p.wrapping_key_id, p.retention_years, p.retention_source, p.retention_start_date,
-                   p.created_at, p.version,
+                   p.created_at, p.version, p.doctor_id, p.doctor_name_snapshot,
                    (select count(*) from prescription_attachment a where a.tenant_id = p.tenant_id and a.prescription_id = p.id) as attachment_count
               from prescription p
              where p.tenant_id = :tenantId
@@ -76,9 +77,9 @@ public class PrescriptionStore {
         jdbc.update("""
                 insert into prescription (id, tenant_id, branch_id, invoice_id, invoice_number_snapshot, schedule_code,
                   rx_number, rx_date, patient_ciphertext, patient_nonce, patient_name_length, wrapped_data_key, wrapping_key_id,
-                  retention_years, retention_source, retention_start_date, created_at, created_by, updated_at, updated_by)
+                  retention_years, retention_source, retention_start_date, doctor_id, doctor_name_snapshot, created_at, created_by, updated_at, updated_by)
                 values (:id, :tenant, :branch, :invoiceId, :invoiceNo, :schedule, :rxNo, :rxDate, :cipher, :nonce, :nameLength,
-                  :wrapped, :keyId, :retention, :source, :retentionStart, :now, :actor, :now, :actor)
+                  :wrapped, :keyId, :retention, :source, :retentionStart, :doctorId, :doctorName, :now, :actor, :now, :actor)
                 """, new MapSqlParameterSource("id", p.id()).addValue("tenant", p.tenantId())
                 .addValue("branch", p.branchId()).addValue("invoiceId", p.invoiceId()).addValue("invoiceNo", p.invoiceNumber())
                 .addValue("schedule", p.schedule()).addValue("rxNo", p.rxNumber()).addValue("rxDate", p.rxDate())
@@ -86,7 +87,8 @@ public class PrescriptionStore {
                 .addValue("nameLength", p.patientNameLength())
                 .addValue("wrapped", p.wrappedDataKey()).addValue("keyId", p.wrappingKeyId())
                 .addValue("retention", p.retentionYears()).addValue("source", p.retentionSource())
-                .addValue("retentionStart", p.retentionStartDate()).addValue("now", Timestamp.from(p.now()))
+                .addValue("retentionStart", p.retentionStartDate())
+                .addValue("doctorId", p.doctorId()).addValue("doctorName", p.doctorName()).addValue("now", Timestamp.from(p.now()))
                 .addValue("actor", p.actorId()));
         return p.id();
     }
@@ -176,6 +178,7 @@ public class PrescriptionStore {
                 rs.getString("rx_number"), date == null ? null : date.toLocalDate(), rs.getBytes("patient_ciphertext"),
                 rs.getBytes("patient_nonce"), rs.getBytes("wrapped_data_key"), rs.getString("wrapping_key_id"),
                 (Integer) rs.getObject("retention_years"), rs.getString("retention_source"), start == null ? null : start.toLocalDate(),
-                rs.getTimestamp("created_at").toInstant(), rs.getLong("version"), rs.getLong("attachment_count"));
+                rs.getTimestamp("created_at").toInstant(), rs.getLong("version"), rs.getLong("attachment_count"),
+                rs.getObject("doctor_id", UUID.class), rs.getString("doctor_name_snapshot"));
     }
 }

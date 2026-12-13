@@ -10401,7 +10401,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PrescriptionSummary"
-          description: "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND"
+          description: "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND,\
+            \ COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH, COMPLIANCE_DOCTOR_NOT_FOUND,\
+            \ COMPLIANCE_DOCTOR_INACTIVE"
       summary: Capture an encrypted prescription record
       tags:
       - Prescriptions
@@ -19686,6 +19688,9 @@ components:
         branchId:
           type: string
           format: uuid
+        doctorId:
+          type: string
+          format: uuid
         invoiceId:
           type: string
           format: uuid
@@ -25955,6 +25960,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
         id:
           type: string
           format: uuid
@@ -26031,6 +26041,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
         id:
           type: string
           format: uuid

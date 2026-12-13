@@ -71,6 +71,7 @@ export function PrescriptionDetailScreen({ attachmentsOnly = false }: { attachme
           <Fact label="Prescription number" value={detail.data.rxNumber || "Not recorded"} />
           <Fact label="Drug schedule" value={detail.data.schedule ?? "Not recorded"} />
           <Fact label="Prescription date" value={dateText(detail.data.rxDate)} />
+          <Fact label="Prescriber" value={detail.data.doctorName || "Not recorded"} />
           <Fact label="Branch" value={prescriptionBranchName(detail.data.branchId, options.data?.branches)} />
           <Fact label="Invoice reference" value={detail.data.invoiceNumber || "Not linked"} />
           <Fact label="Retention setting" value={detail.data.retentionYears == null ? "Not configured" : `${detail.data.retentionYears} years`} />
