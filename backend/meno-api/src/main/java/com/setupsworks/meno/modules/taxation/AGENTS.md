@@ -70,6 +70,9 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
   (add `taxation.api` when the first consumer needs it); an item's HSN is not validated against `hsn_tax` yet (VALIDATION §4 says it
   should be once rates exist).
 
+## GST calculator (Hub #377)
+`api/GstCalculator` (pure static, BigDecimal, no Spring): `line` and `invoice`, CALCULATIONS.md sections 2-4, twin of `calcLine` / `calcInvoice`. Rates, the CGST/SGST odd-paisa head and grand-total rounding are parameters. Passes `gst/`, `pricing/exclusive.json` and `schemes/free-and-scheme.json` via `TestVectorsTest`. Other engine functions: `docs/architecture/BACKEND_IMPLEMENTATION.md` section 4.
+
 ## Implements `catalog.api.TaxRateDirectory` (Add medicine, Hub BE #1176)
 `service/TaxRateDirectoryService` (read only) answers catalog's questions "which GST does this HSN carry on this date", "this rate id" and "rates in force" from `HsnRateStore` / `TaxRateStore`. catalog depends on its own interface, not on taxation (taxation already depends on `catalog::api`), so the module graph stays acyclic.
 

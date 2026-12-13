@@ -55,17 +55,19 @@ Reversal is the same pipeline with a reversing document; **no UPDATE or DELETE**
 
 `packages/billing-engine` (TypeScript, decimal.js) is built and passes **all 72 vectors** in `contracts/test-vectors/`. The Java engine must expose the same functions with `BigDecimal` (`MathContext(40)`, `RoundingMode.HALF_UP`) and pass the same files in `TestVectorsTest` (loads `contracts/test-vectors/**`, dispatches on `input.fn`).
 
-| TS function | Java (module.class.method) | CALCULATIONS § | Vectors |
+| TS function | Java (all pure static classes in the module's `api` package) | CALCULATIONS § | Vectors |
 |---|---|---|---|
-| `calcLine`, `calcInvoice` | `taxation.GstCalculator.line / invoice` | §2–§4 | `gst/gst-core.json`, `pricing/exclusive.json`, `schemes/free-and-scheme.json` |
-| `looseSale` | `pricing.PricingEngine.looseSale` | §7 | `pricing/loose-sale.json` |
-| `allocateBillDiscount`, `largestRemainder` | `pricing.Allocation.billDiscount / largestRemainder` | §8 | `pricing/bill-discount.json` |
-| `landedCost`, `suggestedPtr` | `purchase.LandedCost.compute`, `pricing.PricingEngine.suggestedPtr` | §9 | `schemes/landed-cost.json` |
-| `margin`, `weightedAverage` | `pricing.Margin.compute`, `inventory.Valuation.weightedAverage` | §10–§11 | `pricing/margin.json` |
-| `allocatePayment`, `changeDue`, `creditCheck` | `payment.Allocation.fifo`, `sales.Tender.change`, `party.CreditPolicy.check` | §13–§14 | `accounting/payments.json` |
-| `interestSimple`, `interestCompoundMonthly`, `tds` | `accounting.Interest.*`, `accounting.Tds.compute` | §15–§16 | `accounting/interest-tds.json` |
-| `reorder`, `expiryStatus` | `inventory.Reorder.compute`, `inventory.Expiry.status` | §17–§18 | `inventory/reorder-expiry.json` |
-| `combinedBill` | `sales.CombinedBill.compute` | §22 | `documents/combined-bill.json` |
+| `calcLine`, `calcInvoice` | `taxation.api.GstCalculator.line / invoice` | §2–§4 | `gst/gst-core.json`, `pricing/exclusive.json`, `schemes/free-and-scheme.json` |
+| `looseSale` | `pricing.api.PricingEngine.looseSale` | §7 | `pricing/loose-sale.json` |
+| `allocateBillDiscount`, `largestRemainder` | `pricing.api.Allocation.billDiscount / largestRemainder` | §8 | `pricing/bill-discount.json` |
+| `landedCost`, `suggestedPtr` | `pricing.api.LandedCost.compute`, `pricing.api.PricingEngine.suggestedPtr` | §9 | `schemes/landed-cost.json` |
+| `margin`, `weightedAverage` | `pricing.api.Margin.compute`, `inventory.api.Valuation.weightedAverage` | §10–§11 | `pricing/margin.json` |
+| `allocatePayment`, `changeDue`, `creditCheck` | `payment.api.PaymentAllocation.fifo`, `sales.api.Tender.change`, `party.api.CreditPolicy.check` | §13–§14 | `accounting/payments.json` |
+| `interestSimple`, `interestCompoundMonthly`, `tds` | `accounting.api.Interest.simple / compoundMonthly`, `accounting.api.Tds.compute` | §15–§16 | `accounting/interest-tds.json` |
+| `reorder`, `expiryStatus` | `inventory.api.Reorder.compute`, `inventory.api.Expiry.status` | §17–§18 | `inventory/reorder-expiry.json` |
+| `combinedBill` | `sales.api.CombinedBill.compute` | §22 | `documents/combined-bill.json` |
+
+Status (Hub #377): all 72 vectors pass in Java and TypeScript; `contracts/parity/java-pending.txt` is empty. Shared rounding helpers: `common.money.Decimals`. `LandedCost` sits in `pricing` (not `purchase`) because it needs `Allocation` and `purchase -> pricing` would close the cycle `pricing -> taxation -> purchase`. `pricing` and `sales` now depend on `taxation::api`. `TestVectorsTest` adapts the string JSON to these typed methods in test-only `VectorEngine`; the CGST-first head and whole-rupee grand total used there are the defaults the vectors were written with, in production they are tenant settings passed in.
 
 Conventions that are tenant settings (`gst.split_rounding`, `pricing.discount_order`, `billing.charges_gst`, rounding of the grand total, tie-break) are **parameters**, read from `SettingsFacade` and passed in — never constants. Money in JSON is a string (`"123.4500"`).
 
