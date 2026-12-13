@@ -104,6 +104,101 @@ class PrescriptionIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void linksTheDoctorAndVerifiesTheInvoiceAgainstThisTenantAndBranch() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rx-link-owner", "prescription-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rx-link-other", "prescription-terms");
+        UUID branch = branch(owner);
+        UUID invoice = invoice(owner, branch, "INV/26-27/000001");
+        UUID otherBranch = otherBranch(owner);
+        UUID foreignInvoice = invoice(other, branch(other), "INV/26-27/000009");
+        UUID doctor = doctor(owner, "Dr Synthetic Prescriber", true);
+        UUID inactiveDoctor = doctor(owner, "Dr Synthetic Inactive", false);
+        UUID foreignDoctor = doctor(other, "Dr Synthetic Foreign", true);
+        mvc.perform(put("/api/v1/drug-schedules/H").header("Authorization", owner.bearer())
+                .header("If-Match", "\"0\"").contentType(JSON)
+                .content("{\"rxRequired\":true,\"registerRequired\":true,\"retentionYears\":7,\"source\":\"synthetic test setting\"}"))
+                .andExpect(status().isOk());
+
+        String created = mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, invoice, doctor, "typed text is ignored")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.doctorName").value("Dr Synthetic Prescriber"))
+                .andExpect(jsonPath("$.invoiceNumber").value("INV/26-27/000001"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+        mvc.perform(get(BASE + "/" + id).header("Authorization", owner.bearer()).queryParam("purpose", "DISPENSING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.doctorId").value(doctor.toString()))
+                .andExpect(jsonPath("$.doctorName").value("Dr Synthetic Prescriber"));
+
+        // An invoice id alone is enough; the number comes from the sales record.
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, invoice, null, null))).andExpect(status().isCreated());
+        // A number without an invoice is refused.
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, null, null, "INV-1"))).andExpect(status().isBadRequest());
+        // Another tenant's invoice or doctor looks missing; an invoice of another branch and an inactive doctor are refused.
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, foreignInvoice, null, null))).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_INVOICE_NOT_FOUND"));
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, invoice(owner, otherBranch, "INV/26-27/000002"), null, null)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_INVOICE_BRANCH_MISMATCH"));
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, null, foreignDoctor, null))).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_DOCTOR_NOT_FOUND"));
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(body(branch, null, inactiveDoctor, null))).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_DOCTOR_INACTIVE"));
+        // The other tenant cannot read this record or see its doctor.
+        mvc.perform(get(BASE + "/" + id).header("Authorization", other.bearer()).queryParam("purpose", "LEGAL_INSPECTION"))
+                .andExpect(status().isNotFound());
+    }
+
+    private static String body(UUID branch, UUID invoice, UUID doctor, String invoiceNumber) {
+        StringBuilder json = new StringBuilder("{\"branchId\":\"" + branch + "\",\"schedule\":\"H\",\"patientName\":\"Synthetic Patient\"");
+        if (invoice != null) json.append(",\"invoiceId\":\"").append(invoice).append('"');
+        if (invoiceNumber != null) json.append(",\"invoiceNumber\":\"").append(invoiceNumber).append('"');
+        if (doctor != null) json.append(",\"doctorId\":\"").append(doctor).append('"');
+        return json.append('}').toString();
+    }
+
+    private UUID doctor(SignedUp who, String name, boolean active) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update(
+                "insert into doctor (id, tenant_id, name, is_active, created_at, updated_at) values (?, ?, ?, ?, now(), now())",
+                id, who.tenantId(), name, active));
+        return id;
+    }
+
+    private UUID otherBranch(SignedUp owner) {
+        UUID branch = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at)
+                select ?, tenant_id, company_id, 'Second shop', 'SEC', false, '2 Test Street', '600001', 'Chennai', '33', now(), now()
+                  from branch where tenant_id = ? limit 1""", branch, owner.tenantId()));
+        return branch;
+    }
+
+    /** One posted invoice header on the tenant's first company and a financial year made for it. */
+    private UUID invoice(SignedUp who, UUID branch, String docNo) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            UUID company = jdbc.queryForObject("select company_id from branch where id = ?", UUID.class, branch);
+            UUID fy = jdbc.query("select id from financial_year where company_id = ? limit 1", rs -> rs.next() ? rs.getObject(1, UUID.class) : null, company);
+            if (fy == null) {
+                fy = Uuids.v7();
+                jdbc.update("insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date, created_at, updated_at) values (?, ?, ?, '2026-04-01', '2027-03-31', '2026-04-01', now(), now())", fy, who.tenantId(), company);
+            }
+            jdbc.update("""
+                    insert into sales_invoice (id, tenant_id, branch_id, company_id, fy_id, doc_no, doc_date, status, posted_at, created_at, updated_at)
+                    values (?, ?, ?, ?, ?, ?, '2026-12-01', 'POSTED', now(), now(), now())""", id, who.tenantId(), branch, company, fy, docNo);
+            return null;
+        });
+        return id;
+    }
+
     private UUID branch(SignedUp owner) {
         UUID company = Uuids.v7();
         UUID branch = Uuids.v7();

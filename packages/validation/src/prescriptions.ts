@@ -11,12 +11,12 @@ export const prescriptionCapture = z
     rxNumber: z.string().trim().max(80, "The prescription number must be 80 characters or fewer.").optional(),
     rxDate: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/, "Enter a valid prescription date.").optional(),
     patientName: z.string().trim().min(1, "Enter the patient name.").max(120, "The patient name must be 120 characters or fewer."),
+    doctorId: z.string().uuid("Choose a doctor from your doctor list.").optional().or(z.literal("")),
   })
   .superRefine((value, ctx) => {
-    const hasId = Boolean(value.invoiceId);
-    const hasNumber = Boolean(value.invoiceNumber?.trim());
-    if (hasId !== hasNumber) {
-      ctx.addIssue({ code: "custom", path: ["invoiceId"], message: "Enter both invoice ID and invoice number, or leave both blank." });
+    // The invoice number is the sales record's own; typed text without an invoice has nothing to attach to.
+    if (!value.invoiceId && value.invoiceNumber?.trim()) {
+      ctx.addIssue({ code: "custom", path: ["invoiceId"], message: "Choose the invoice, or leave the invoice number blank." });
     }
   });
 

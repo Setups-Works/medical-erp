@@ -7398,6 +7398,8 @@ export interface components {
             /** Format: uuid */
             branchId: string;
             /** Format: uuid */
+            doctorId?: string;
+            /** Format: uuid */
             invoiceId?: string;
             invoiceNumber?: string;
             patientName: string;
@@ -10401,6 +10403,9 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             /** Format: uuid */
+            doctorId?: string;
+            doctorName?: string;
+            /** Format: uuid */
             id?: string;
             /** Format: uuid */
             invoiceId?: string;
@@ -10442,6 +10447,9 @@ export interface components {
             branchId?: string;
             /** Format: date-time */
             createdAt?: string;
+            /** Format: uuid */
+            doctorId?: string;
+            doctorName?: string;
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
@@ -23781,7 +23789,7 @@ export interface operations {
                     "application/json": components["schemas"]["PrescriptionSummary"];
                 };
             };
-            /** @description COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND */
+            /** @description COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND, COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH, COMPLIANCE_DOCTOR_NOT_FOUND, COMPLIANCE_DOCTOR_INACTIVE */
             422: {
                 headers: {
                     [name: string]: unknown;

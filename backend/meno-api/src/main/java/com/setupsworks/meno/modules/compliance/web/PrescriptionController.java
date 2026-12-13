@@ -63,10 +63,11 @@ class PrescriptionController {
             @NotBlank(message = "Choose a drug schedule.") @Size(max = 50, message = "The schedule code must be 50 characters or fewer.") String schedule,
             @Size(max = 80, message = "The prescription number must be 80 characters or fewer.") String rxNumber,
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate rxDate,
-            @NotBlank(message = "Enter the patient name.") @Size(max = 120, message = "The patient name must be 120 characters or fewer.") String patientName) {
-        @AssertTrue(message = "Enter both invoice ID and invoice number, or leave both blank.")
+            @NotBlank(message = "Enter the patient name.") @Size(max = 120, message = "The patient name must be 120 characters or fewer.") String patientName,
+            UUID doctorId) {
+        @AssertTrue(message = "Choose the invoice, or leave the invoice number blank.")
         boolean invoiceReferenceConsistent() {
-            return (invoiceId == null) == (invoiceNumber == null || invoiceNumber.isBlank());
+            return invoiceId != null || invoiceNumber == null || invoiceNumber.isBlank();
         }
     }
 
@@ -97,12 +98,12 @@ class PrescriptionController {
     @ApiResponse(responseCode = "201", description = "Prescription captured")
     @ApiResponse(responseCode = "400", description = "Field validation failed")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "422", description = "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND")
+    @ApiResponse(responseCode = "422", description = "COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_SCHEDULE_NOT_FOUND, COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH, COMPLIANCE_DOCTOR_NOT_FOUND, COMPLIANCE_DOCTOR_INACTIVE")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<PrescriptionSummary> create(@Valid @RequestBody CaptureRequest request) {
         PrescriptionSummary created = service.create(new PrescriptionService.NewPrescription(request.branchId(),
                 request.invoiceId(), request.invoiceNumber(), request.schedule(), request.rxNumber(), request.rxDate(),
-                request.patientName()));
+                request.patientName(), request.doctorId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
