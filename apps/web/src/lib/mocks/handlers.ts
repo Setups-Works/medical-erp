@@ -3820,6 +3820,44 @@ const salesReportHandlers = [
   ),
 ];
 
+// ---- Report downloads (RPT-16). Each export URL answers a small CSV for the person's permission; the inventory lists
+// answer the same file when asked for text/csv and otherwise fall through (returning nothing) to their JSON handlers.
+const CSV_HEADERS = (name: string) => ({ "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" });
+const csvFile = (name: string, header: string[], row: string[]) => new HttpResponse(`\uFEFF${header.join(",")}\r\n${row.join(",")}\r\n`, { status: 200, headers: CSV_HEADERS(name) });
+const wantsCsv = (request: Request) => {
+  const first = (request.headers.get("accept") ?? "").split(",")[0]?.trim().toLowerCase();
+  return first === "text/csv";
+};
+const EXPORTS: { path: string; permission: string; name: string; header: string[]; row: string[] }[] = [
+  { path: "/reports/purchase/export/invoices", permission: "reporting.purchase.export", name: "purchase-invoices-20261213.csv", header: ["Document no", "Supplier"], row: ["PI/1", "Sample Supplier"] },
+  { path: "/reports/purchase/export/items", permission: "reporting.purchase.export", name: "purchase-items-20261213.csv", header: ["Medicine", "Quantity"], row: ["Paracetamol 500", "10.0000"] },
+  { path: "/reports/purchase/export/suppliers", permission: "reporting.purchase.export", name: "purchase-suppliers-20261213.csv", header: ["Supplier", "Invoices"], row: ["Sample Supplier", "2"] },
+  { path: "/reports/sales/export/items", permission: "reporting.sales.export", name: "sales-items-20261213.csv", header: ["Medicine", "Quantity"], row: ["Paracetamol 500", "10.0000"] },
+  { path: "/reports/discounts/export/items", permission: "reporting.discount.export", name: "discount-items-20261213.csv", header: ["Medicine", "Discount"], row: ["Paracetamol 500", "10.0000"] },
+  { path: "/reports/discounts/export/users", permission: "reporting.discount.export", name: "discount-users-20261213.csv", header: ["User", "Discount"], row: ["Asha Kumar", "20.0000"] },
+  { path: "/reports/sales/export/batches", permission: "reporting.batch.export", name: "sales-batches-20261213.csv", header: ["Medicine", "Batch"], row: ["Paracetamol 500", "PB-01"] },
+  { path: "/reports/sales/export/batches/recipients", permission: "reporting.batch.export", name: "batch-recipients-20261213.csv", header: ["Invoice no", "Customer"], row: ["INV-1", "Ravi Medicals"] },
+];
+const STOCK_DOWNLOADS: { path: string; permission: string; name: string }[] = [
+  { path: "/stock", permission: "inventory.stock.view", name: "stock-20261213.csv" },
+  { path: "/stock/batches", permission: "inventory.stock.view", name: "stock-batches-20261213.csv" },
+  { path: "/stock/expiry", permission: "inventory.stock.view", name: "stock-expiry-30-20261213.csv" },
+  { path: "/stock/expiry/suppliers", permission: "inventory.stock.view", name: "stock-expiry-suppliers-30-20261213.csv" },
+  { path: "/stock/low-stock", permission: "inventory.lowstock.view", name: "low-stock-20261213.csv" },
+  { path: "/stock/valuation", permission: "inventory.valuation.view", name: "stock-valuation-20261213.csv" },
+];
+const reportExportHandlers = [
+  ...EXPORTS.map((e) =>
+    http.get(`${API}${e.path}`, withAuth(({ user }) => (permissionsOf(user).includes(e.permission) ? csvFile(e.name, e.header, e.row) : denied()))),
+  ),
+  ...STOCK_DOWNLOADS.map((e) =>
+    http.get(`${API}${e.path}`, (info) => {
+      if (!wantsCsv(info.request)) return undefined; // the JSON handler of this path answers
+      return withAuth(({ user }) => (permissionsOf(user).includes(e.permission) ? csvFile(e.name, ["Medicine", "Quantity"], ["Paracetamol 500", "10.0000"]) : denied()))(info);
+    }),
+  ),
+];
+
 // ---- Reports centre (RPT-13). In memory per page load; the catalogue follows permissions like the API.
 type MockReportType = { code: string; group: string; label: string; description: string; route: string; permission: string; supportsDateRange: boolean; supportsSearch: boolean };
 const REPORT_TYPES: MockReportType[] = [
@@ -8443,6 +8481,7 @@ export const builtHandlers = [
   ...purchaseReturnHandlers,
   ...debitNoteHandlers,
   ...customerHandlers,
+  ...reportExportHandlers,
   ...stockHandlers,
   ...expiryHandlers,
   ...damagedHandlers,

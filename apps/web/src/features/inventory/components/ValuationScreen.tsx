@@ -9,6 +9,7 @@ import { indiaToday } from "@/features/platform/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import { VALUATION_PAGE_SIZE, useValuation, type ValuationGroupBy } from "../queries";
 import { GROUP_OPTIONS, VALUATION_METHOD_NOTE, VALUATION_VIEW, batchesText, formatQty, groupHeader, isSearchTooShort, missingCostText } from "../utils";
 
@@ -105,6 +106,7 @@ export function ValuationScreen() {
   return (
     <ReportPage
       {...header}
+      actions={<ExportButton permission={VALUATION_VIEW} disabled={!check.success} request={{ path: "/api/v1/stock/valuation", query: { asOn, groupBy, q }, fallbackName: "stock-valuation.csv" }} data-testid="valuation-export" />}
       filters={filters}
       figures={figures}
       footer={

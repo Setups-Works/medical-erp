@@ -9,8 +9,9 @@ import java.util.UUID;
 
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory;
 import com.setupsworks.meno.modules.purchase.api.PurchaseHistory.RegisterFilter;
-import com.setupsworks.meno.modules.reporting.service.ReportExporter.Export;
-import com.setupsworks.meno.modules.reporting.service.ReportExporter.Sink;
+import com.setupsworks.meno.common.export.ReportExporter;
+import com.setupsworks.meno.common.export.ReportExporter.Export;
+import com.setupsworks.meno.common.export.ReportExporter.Sink;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 

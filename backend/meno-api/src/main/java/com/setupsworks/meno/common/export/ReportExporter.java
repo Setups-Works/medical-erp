@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.reporting.service;
+package com.setupsworks.meno.common.export;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -15,7 +15,6 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
-import com.setupsworks.meno.modules.reporting.domain.ReportCsv;
 import com.setupsworks.meno.security.PermissionChecker;
 
 import org.springframework.http.HttpStatus;
@@ -66,7 +65,7 @@ public class ReportExporter {
     private final TransactionTemplate tx;
     private final TransactionTemplate writeTx;
 
-    ReportExporter(ReportExportProperties properties, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+    public ReportExporter(ReportExportProperties properties, PermissionChecker permissions, AuditRecorder audit, Clock clock,
             PlatformTransactionManager transactionManager) {
         this.properties = properties;
         this.permissions = permissions;

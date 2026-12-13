@@ -1590,7 +1590,7 @@ export interface paths {
         };
         /**
          * Inventory dashboard tiles
-         * @description Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch counts as text) are AVAILABLE with a value; a tenant with no stock shows 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost, else purchase rate); near expiry uses meno.inventory.near-expiry-days (default 90, to confirm). LOW_STOCK, DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null value and a reason. value is always a decimal string, never a number.
+         * @description Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch counts as text) are AVAILABLE with a value; a tenant with no stock shows 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost, else purchase rate); near expiry uses meno.inventory.near-expiry-days (default 90, to confirm). LOW_STOCK is AVAILABLE: the medicines (per branch) with a reorder level that are at or below it, out-of-stock ones included (the same rule as GET /stock/low-stock view LOW = low + out, summed over all branches; builder's choice, Prakalya to confirm whether out of stock is counted separately). DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null value and a reason. value is always a decimal string, never a number.
          */
         get: operations["getInventoryDashboard"];
         put?: never;
@@ -4704,6 +4704,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/discounts/export/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the discount report by medicine as a CSV file
+         * @description The same filters as GET /api/v1/reports/discounts/items (no paging). Needs reporting.discount.export; the download is audited.
+         */
+        get: operations["exportDiscountItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/discounts/export/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the discount report by user as a CSV file
+         * @description The same filters as GET /api/v1/reports/discounts/users (no paging). Needs reporting.discount.export; the download is audited.
+         */
+        get: operations["exportDiscountUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/discounts/items": {
         parameters: {
             query?: never;
@@ -4936,6 +4976,66 @@ export interface paths {
          * @description One row per invoice line of the batch (medicine + batch number, any branch), newest invoice first, posted invoices only. customerName is the name on the invoice; empty for a walk-in sale with no name. An unknown batch or another business's medicine is simply empty.
          */
         get: operations["recipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the batch-wise sales report as a CSV file
+         * @description The same filters as GET /api/v1/reports/sales/batches (no paging). Needs reporting.batch.export; the download is audited.
+         */
+        get: operations["exportBatchSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/batches/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download who received a batch as a CSV file (recall list)
+         * @description The same filters as GET /api/v1/reports/sales/batches/recipients (no paging). Needs reporting.batch.export; the download is audited.
+         */
+        get: operations["exportBatchRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/sales/export/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the item-wise sales report as a CSV file
+         * @description The same filters as GET /api/v1/reports/sales/items (no paging): posted invoices only, biggest taxable value first. Needs reporting.sales.export; the download is audited. At most meno.reporting.export.max-rows rows.
+         */
+        get: operations["exportSalesItems"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5406,7 +5506,7 @@ export interface paths {
         };
         /**
          * Stock per medicine (page envelope with totals)
-         * @description One line per medicine that has a batch, summed over its batches, by name. q searches name and code (2+ characters); branchId limits to one branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals cover the whole filtered set. Quantities and money are decimal text with 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm): each batch is valued at qty x its landed cost (falling back to its purchase rate), so each batch is valued at the cost it came in at (equals FIFO by batch); the weighted-average method (setting inventory.valuation) is not built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days (default 90) of the expiry date, which is the last day of the expiry month; EXPIRED means before today.
+         * @description One line per medicine that has a batch, summed over its batches, by name. q searches name and code (2+ characters); branchId limits to one branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals cover the whole filtered set. Quantities and money are decimal text with 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm): each batch is valued at qty x its landed cost (falling back to its purchase rate), so each batch is valued at the cost it came in at (equals FIFO by batch); the weighted-average method (setting inventory.valuation) is not built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days (default 90) of the expiry date, which is the last day of the expiry month; EXPIRED means before today. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["listStock"];
         put?: never;
@@ -5550,7 +5650,7 @@ export interface paths {
         };
         /**
          * Batch-wise stock over all medicines (page envelope with totals)
-         * @description Batch stock (INV-01): one line per batch with its medicine and branch, earliest expiry first. q searches medicine name, code and batch no (2+ characters); branchId limits to one branch; status is ACTIVE, BLOCKED or RECALLED; view works per batch: ALL (also batches with nothing on hand), IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the whole filtered set. value = qty x landed cost (else purchase rate), null when neither is known (valuation rule unconfirmed). Quantities and money are decimal text with 4 decimals.
+         * @description Batch stock (INV-01): one line per batch with its medicine and branch, earliest expiry first. q searches medicine name, code and batch no (2+ characters); branchId limits to one branch; status is ACTIVE, BLOCKED or RECALLED; view works per batch: ALL (also batches with nothing on hand), IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the whole filtered set. value = qty x landed cost (else purchase rate), null when neither is known (valuation rule unconfirmed). Quantities and money are decimal text with 4 decimals. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["listAllBatches"];
         put?: never;
@@ -5710,9 +5810,29 @@ export interface paths {
         };
         /**
          * Batches expiring soon or already expired (page envelope with a tab summary)
-         * @description window is one of the configured windows (meno.inventory.expiry-windows-days, default 30, 60, 90; sent back in 'windows' so the UI never hard-codes them) or EXPIRED; default is the smallest window. A window of N days lists batches with stock and 0 to N days left, so it is CUMULATIVE (60 includes the 30 batches). EXPIRED lists batches with stock whose expiry date is before today (Asia/Kolkata calendar day). Earliest expiry first. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. summary has one entry per window and EXPIRED (batch count, quantity, value) for the same branch and search filters. Quantities and money are decimal text with 4 decimals; value = qty x landed cost (else purchase rate), null when neither is known (unconfirmed valuation rule). actions lists RETURN_TO_SUPPLIER, DISCOUNT and TRANSFER, all available=false with the reason: the modules they need are not built. These rules are the builder's, Prakalya to confirm.
+         * @description window is one of the configured windows (meno.inventory.expiry-windows-days, default 30, 60, 90; sent back in 'windows' so the UI never hard-codes them) or EXPIRED; default is the smallest window. A window of N days lists batches with stock and 0 to N days left, so it is CUMULATIVE (60 includes the 30 batches). EXPIRED lists batches with stock whose expiry date is before today (Asia/Kolkata calendar day). Earliest expiry first. q searches medicine name, code and batch number (2+ characters); branchId limits to one branch. summary has one entry per window and EXPIRED (batch count, quantity, value) for the same branch and search filters. Quantities and money are decimal text with 4 decimals; value = qty x landed cost (else purchase rate), null when neither is known (unconfirmed valuation rule). actions lists RETURN_TO_SUPPLIER, DISCOUNT and TRANSFER, all available=false with the reason: the modules they need are not built. These rules are the builder's, Prakalya to confirm. Accept: text/csv returns every row of the filter as a file (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["listExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/expiry/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expiring and expired stock grouped by supplier, for returns (page envelope)
+         * @description RPT-05. Same window semantics as GET /api/v1/stock/expiry (cumulative; EXPIRED = before today); branchId limits to one branch. One row per supplier with the number of batches, the quantity and the value (null when no cost is known). A batch belongs to a supplier only when every inbound movement that says where it came from (purchase, opening stock, transfer in) is a purchase invoice of that ONE supplier; every other batch is in the row with a null supplierId (no single supplier), so stock is never returned to the wrong party. This is the builder's choice, Prakalya to confirm. Accept: text/csv returns every row as a file (empty Supplier cell = no single supplier; same permission, audited).
+         */
+        get: operations["listExpiryBySupplier"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5770,7 +5890,7 @@ export interface paths {
         };
         /**
          * Medicines at or below their reorder level (page envelope with a summary)
-         * @description One row per (branch, medicine) that HAS a reorder level (set with PUT /api/v1/stock/reorder-levels/{itemId}); medicines with no level never appear. onHandQty = the sum of the medicine's batch balances in that branch, 0 with no batches. state: OUT = nothing on hand, LOW = more than 0 and at most minQty, OK = above minQty (only with view=ALL). view: LOW (default) = low and out, OUT = out only, ALL = every medicine with a level. Emptiest first (out of stock, then by name). q searches name and code (2+ characters); branchId limits to one branch. summary counts every level matching q and branchId whatever the view. suggestedOrderQty (unconfirmed, the builder's rule, Prakalya to confirm; null for OK rows): max(0, maxQty - onHandQty) when a maximum is set (CALCULATIONS.md section 17; on order and reserved are not built), else reorderQty, else null. Quantities are 4-decimal text.
+         * @description One row per (branch, medicine) that HAS a reorder level (set with PUT /api/v1/stock/reorder-levels/{itemId}); medicines with no level never appear. onHandQty = the sum of the medicine's batch balances in that branch, 0 with no batches. state: OUT = nothing on hand, LOW = more than 0 and at most minQty, OK = above minQty (only with view=ALL). view: LOW (default) = low and out, OUT = out only, ALL = every medicine with a level. Emptiest first (out of stock, then by name). q searches name and code (2+ characters); branchId limits to one branch. summary counts every level matching q and branchId whatever the view. suggestedOrderQty (unconfirmed, the builder's rule, Prakalya to confirm; null for OK rows): max(0, maxQty - onHandQty) when a maximum is set (CALCULATIONS.md section 17; on order and reserved are not built), else reorderQty, else null. Quantities are 4-decimal text. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["listLowStock"];
         put?: never;
@@ -5898,7 +6018,7 @@ export interface paths {
         };
         /**
          * Stock value as on a date (page of groups with totals)
-         * @description asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID). The quantity of a batch on that date is the sum of its ledger movements up to the end of that day (Asia/Kolkata); batches with nothing on hand then, or created later, are left out. Each batch is valued at qty x its landed cost (falling back to its purchase rate), rounded to 4 decimals; free goods are already inside the landed cost. A batch with neither cost is valued 0 and counted in missingCostBatches, so the total is flagged as incomplete. method is always BATCH_COST (unconfirmed, the builder's rule, Prakalya to confirm: FIFO / weighted average are not built). groupBy BRANCH (default) or MEDICINE; q searches medicine name and code (2+ characters); branchId limits to one branch. totals cover the whole filtered set. Quantities and money are 4-decimal text.
+         * @description asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID). The quantity of a batch on that date is the sum of its ledger movements up to the end of that day (Asia/Kolkata); batches with nothing on hand then, or created later, are left out. Each batch is valued at qty x its landed cost (falling back to its purchase rate), rounded to 4 decimals; free goods are already inside the landed cost. A batch with neither cost is valued 0 and counted in missingCostBatches, so the total is flagged as incomplete. method is always BATCH_COST (unconfirmed, the builder's rule, Prakalya to confirm: FIFO / weighted average are not built). groupBy BRANCH (default) or MEDICINE; q searches medicine name and code (2+ characters); branchId limits to one branch. totals cover the whole filtered set. Quantities and money are 4-decimal text. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["valuation"];
         put?: never;
@@ -8416,6 +8536,27 @@ export interface components {
             qty?: string;
             value?: string;
             window?: string;
+        };
+        ExpirySupplierLine: {
+            batches?: string;
+            quantity?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+            value?: string;
+        };
+        ExpirySupplierPage: {
+            items?: components["schemas"]["ExpirySupplierLine"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            window?: string;
+            windows?: number[];
         };
         FilterRequest: {
             dosageForm?: string;
@@ -25507,6 +25648,98 @@ export interface operations {
             };
         };
     };
+    exportDiscountItems: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename discount-items-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportDiscountUsers: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename discount-users-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     discountReportItems: {
         parameters: {
             query?: {
@@ -26069,6 +26302,145 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BatchRecipientPage"];
                 };
+            };
+        };
+    };
+    exportBatchSales: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename sales-batches-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportBatchRecipients: {
+        parameters: {
+            query: {
+                itemId: string;
+                batchNo: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename batch-recipients-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description REPORTING_BATCH_NO_INVALID, REPORTING_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportSalesItems: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                from?: string;
+                to?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename sales-items-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -27375,13 +27747,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of stock lines and the totals */
+            /** @description One page of stock lines and the totals, or the CSV file for Accept: text/csv */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["StockPage"];
+                    "text/csv": string;
                 };
             };
             /** @description INVENTORY_SEARCH_TOO_SHORT, field errors */
@@ -27391,6 +27764,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPage"];
+                    "text/csv": components["schemas"]["StockPage"];
                 };
             };
             /** @description COMMON_PERMISSION_DENIED */
@@ -27400,6 +27774,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPage"];
+                    "text/csv": components["schemas"]["StockPage"];
                 };
             };
             /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
@@ -27409,6 +27784,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockPage"];
+                    "text/csv": components["schemas"]["StockPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPage"];
+                    "text/csv": components["schemas"]["StockPage"];
                 };
             };
         };
@@ -27839,13 +28225,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of batches and the totals */
+            /** @description One page of batches and the totals, or the CSV file for Accept: text/csv */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["BatchStockPage"];
+                    "text/csv": string;
                 };
             };
             /** @description INVENTORY_SEARCH_TOO_SHORT, field errors */
@@ -27855,6 +28242,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchStockPage"];
+                    "text/csv": components["schemas"]["BatchStockPage"];
                 };
             };
             /** @description COMMON_PERMISSION_DENIED */
@@ -27864,6 +28252,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchStockPage"];
+                    "text/csv": components["schemas"]["BatchStockPage"];
                 };
             };
             /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
@@ -27873,6 +28262,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchStockPage"];
+                    "text/csv": components["schemas"]["BatchStockPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchStockPage"];
+                    "text/csv": components["schemas"]["BatchStockPage"];
                 };
             };
         };
@@ -28227,13 +28627,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of batches, the windows, the summary and the actions */
+            /** @description One page of batches, the windows, the summary and the actions (JSON), or the file expiry-report CSV for Accept: text/csv */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ExpiryPage"];
+                    "text/csv": string;
                 };
             };
             /** @description INVENTORY_EXPIRY_WINDOW_INVALID, INVENTORY_SEARCH_TOO_SHORT, field errors */
@@ -28243,6 +28644,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpiryPage"];
+                    "text/csv": components["schemas"]["ExpiryPage"];
                 };
             };
             /** @description COMMON_PERMISSION_DENIED */
@@ -28252,6 +28654,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpiryPage"];
+                    "text/csv": components["schemas"]["ExpiryPage"];
                 };
             };
             /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
@@ -28261,6 +28664,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpiryPage"];
+                    "text/csv": components["schemas"]["ExpiryPage"];
+                };
+            };
+        };
+    };
+    listExpiryBySupplier: {
+        parameters: {
+            query?: {
+                window?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of suppliers with their expiring stock, or the CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySupplierPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description INVENTORY_EXPIRY_WINDOW_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySupplierPage"];
+                    "text/csv": components["schemas"]["ExpirySupplierPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySupplierPage"];
+                    "text/csv": components["schemas"]["ExpirySupplierPage"];
+                };
+            };
+            /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySupplierPage"];
+                    "text/csv": components["schemas"]["ExpirySupplierPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySupplierPage"];
+                    "text/csv": components["schemas"]["ExpirySupplierPage"];
                 };
             };
         };
@@ -28367,13 +28837,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of reorder candidates and the summary */
+            /** @description One page of reorder candidates and the summary, or the CSV file for Accept: text/csv */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["LowStockPage"];
+                    "text/csv": string;
                 };
             };
             /** @description INVENTORY_SEARCH_TOO_SHORT, field errors */
@@ -28383,6 +28854,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LowStockPage"];
+                    "text/csv": components["schemas"]["LowStockPage"];
                 };
             };
             /** @description COMMON_PERMISSION_DENIED */
@@ -28392,6 +28864,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LowStockPage"];
+                    "text/csv": components["schemas"]["LowStockPage"];
                 };
             };
             /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
@@ -28401,6 +28874,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LowStockPage"];
+                    "text/csv": components["schemas"]["LowStockPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LowStockPage"];
+                    "text/csv": components["schemas"]["LowStockPage"];
                 };
             };
         };
@@ -28786,13 +29270,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of groups and the totals */
+            /** @description One page of groups and the totals, or the CSV file for Accept: text/csv */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationPage"];
+                    "text/csv": string;
                 };
             };
             /** @description INVENTORY_AS_ON_DATE_INVALID, INVENTORY_SEARCH_TOO_SHORT, field errors */
@@ -28802,6 +29287,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationPage"];
+                    "text/csv": components["schemas"]["ValuationPage"];
                 };
             };
             /** @description COMMON_PERMISSION_DENIED */
@@ -28811,6 +29297,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationPage"];
+                    "text/csv": components["schemas"]["ValuationPage"];
                 };
             };
             /** @description INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch) */
@@ -28820,6 +29307,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationPage"];
+                    "text/csv": components["schemas"]["ValuationPage"];
+                };
+            };
+            /** @description REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValuationPage"];
+                    "text/csv": components["schemas"]["ValuationPage"];
                 };
             };
         };

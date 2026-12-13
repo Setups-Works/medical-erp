@@ -52,11 +52,7 @@ public class SalesReportService {
     public ItemPage items(UUID branchId, LocalDate from, LocalDate to, String q, int page, int size) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        if (from != null && to != null && from.isAfter(to)) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_RANGE_INVALID",
-                    "The From date must be on or before the To date.");
-        }
-        ItemFilter filter = new ItemFilter(branchId, from, to, search(q));
+        ItemFilter filter = filter(branchId, from, to, q);
         long total = history.itemSalesCount(tenantId, filter);
         // long maths: page * size from the query string must not wrap; past the end is simply empty.
         long offset = (long) page * size;
@@ -68,12 +64,20 @@ public class SalesReportService {
         return new ItemPage(rows, page, size, total, (int) ((total + size - 1) / size));
     }
 
+    static ItemFilter filter(UUID branchId, LocalDate from, LocalDate to, String q) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_RANGE_INVALID",
+                    "The From date must be on or before the To date.");
+        }
+        return new ItemFilter(branchId, from, to, search(q));
+    }
+
     /** numeric(18,4) as the exact decimal string the API sends everywhere ("1050.0000"). */
-    private static String money(BigDecimal v) {
+    static String money(BigDecimal v) {
         return v.setScale(4, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    private static String search(String q) {
+    static String search(String q) {
         String s = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         if (s.isEmpty()) {
             return null;

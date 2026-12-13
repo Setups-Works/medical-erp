@@ -28,8 +28,11 @@ class InventoryDashboardController {
             description = "Tiles STOCK_VALUE (4-decimal text), NEAR_EXPIRY and EXPIRED (batch counts as text) are AVAILABLE "
                     + "with a value; a tenant with no stock shows 0. Stock value uses the unconfirmed batch-cost "
                     + "valuation (qty x landed cost, else purchase rate); near expiry uses meno.inventory.near-expiry-days "
-                    + "(default 90, to confirm). LOW_STOCK, DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null "
-                    + "value and a reason. value is always a decimal string, never a number.")
+                    + "(default 90, to confirm). LOW_STOCK is AVAILABLE: the medicines (per branch) with a reorder level "
+                    + "that are at or below it, out-of-stock ones included (the same rule as GET /stock/low-stock view "
+                    + "LOW = low + out, summed over all branches; builder's choice, Prakalya to confirm whether out of "
+                    + "stock is counted separately). DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with a null value "
+                    + "and a reason. value is always a decimal string, never a number.")
     @ApiResponse(responseCode = "200", description = "The dashboard tiles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping

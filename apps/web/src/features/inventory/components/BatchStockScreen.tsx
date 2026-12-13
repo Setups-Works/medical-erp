@@ -8,6 +8,7 @@ import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import { BATCH_STOCK_PAGE_SIZE, useBatchStock, useStockBranches, type StockView } from "../queries";
 import {
   ANY,
@@ -126,6 +127,7 @@ export function BatchStockScreen() {
     <>
       <ReportPage
         {...header}
+        actions={<ExportButton permission={STOCK_PERMISSION} request={{ path: "/api/v1/stock/batches", query: { q, view: view === "ALL" ? undefined : view, branchId: branchId === ANY ? undefined : branchId, status: parseBatchStatus(status) }, fallbackName: "stock-batches.csv" }} data-testid="batch-stock-export" />}
         filters={filters}
         figures={figures}
         footer={

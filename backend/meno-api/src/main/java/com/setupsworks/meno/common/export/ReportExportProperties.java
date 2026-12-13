@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.reporting.service;
+package com.setupsworks.meno.common.export;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

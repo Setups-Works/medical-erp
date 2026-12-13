@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.reporting.service;
+package com.setupsworks.meno.common.export;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -19,8 +19,8 @@ import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
-import com.setupsworks.meno.modules.reporting.service.ReportExporter.Export;
-import com.setupsworks.meno.modules.reporting.service.ReportExporter.Sink;
+import com.setupsworks.meno.common.export.ReportExporter.Export;
+import com.setupsworks.meno.common.export.ReportExporter.Sink;
 import com.setupsworks.meno.security.PermissionChecker;
 
 import org.junit.jupiter.api.Test;

@@ -3,8 +3,8 @@ package com.setupsworks.meno.modules.reporting.web;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.export.ReportDownload;
 import com.setupsworks.meno.modules.reporting.service.PurchaseReportExportService;
-import com.setupsworks.meno.modules.reporting.service.ReportExporter.Sink;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -15,7 +15,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,7 +55,7 @@ class PurchaseReportExportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String status, @RequestParam(required = false) String q,
             HttpServletResponse response) {
-        service.invoices(supplierId, branchId, from, to, status, q, sink(response));
+        service.invoices(supplierId, branchId, from, to, status, q, ReportDownload.sink(response));
     }
 
     @Operation(operationId = "exportPurchaseItems", summary = "Download the purchase report by medicine as a CSV file",
@@ -72,7 +71,7 @@ class PurchaseReportExportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             HttpServletResponse response) {
-        service.items(supplierId, branchId, from, to, sink(response));
+        service.items(supplierId, branchId, from, to, ReportDownload.sink(response));
     }
 
     @Operation(operationId = "exportPurchaseSuppliers", summary = "Download the purchase report by supplier as a CSV file",
@@ -88,16 +87,6 @@ class PurchaseReportExportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             HttpServletResponse response) {
-        service.suppliers(branchId, from, to, sink(response));
-    }
-
-    /** Headers are set only when the service opens the sink, i.e. after every check passed. */
-    private static Sink sink(HttpServletResponse response) {
-        return (filename, contentType) -> {
-            response.setContentType(contentType);
-            response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"");
-            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-            return response.getOutputStream();
-        };
+        service.suppliers(branchId, from, to, ReportDownload.sink(response));
     }
 }

@@ -98,6 +98,8 @@ type RequestOptions<O> = {
   /** "text" for endpoints that answer a file (CSV): the body comes back as a string instead of parsed JSON. */
   responseType?: "text" | "file";
   idempotencyKey?: string;
+  /** Replaces the Accept header, for endpoints that pick their answer by it (a list that also answers `text/csv`). */
+  accept?: string;
   /** Optimistic concurrency: the version you loaded, sent as `If-Match: "3"` (API_GUIDELINES.md, ETag = version). */
   ifMatch?: number;
   signal?: AbortSignal;
@@ -121,7 +123,7 @@ export function createApiClient(config: ApiClientConfig) {
   }
 
   async function send(method: Method, path: string, opts: RequestOptions<unknown>, retried: boolean): Promise<unknown> {
-    const headers = new Headers({ Accept: "application/json, application/problem+json" });
+    const headers = new Headers({ Accept: opts.accept ?? "application/json, application/problem+json" });
     const token = config.getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
     const branch = config.getBranchId?.();

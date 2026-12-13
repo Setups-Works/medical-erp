@@ -71,20 +71,70 @@ public class ExpiryDashboardService {
             long totalItems, int totalPages, List<ExpirySummary> summary, List<ExpiryAction> actions) {
     }
 
+    /** One supplier of the expiring stock; {@code supplierId} / name are null for stock with no single supplier. */
+    public record ExpirySupplierLine(UUID supplierId, String supplierName, String batches, String quantity,
+            String value) {
+    }
+
+    /** API_GUIDELINES.md page envelope plus the window and the configured windows. */
+    public record ExpirySupplierPage(List<ExpirySupplierLine> items, int page, int size, long totalItems,
+            int totalPages, String window, List<Integer> windows) {
+    }
+
+    /**
+     * Near-expiry and expired stock grouped by supplier (RPT-05, for returns). Same window semantics as {@link #get};
+     * the attribution rule is {@link ExpiryStore#PURCHASE_INVOICE_SOURCE}'s (builder's choice, Prakalya to confirm).
+     */
+    @Transactional(readOnly = true)
+    public ExpirySupplierPage suppliers(String windowText, UUID branchId, int page, int size) {
+        permissions.require(StockService.VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        ExpiryWindow window = window(windowText);
+        checkBranch(tenantId, branchId);
+        Range range = range(window);
+        long total = store.supplierCount(tenantId, range, branchId);
+        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
+        List<ExpirySupplierLine> rows = offset >= total ? List.of()
+                : store.suppliers(tenantId, range, branchId, (int) offset, size).stream()
+                        .map(ExpiryDashboardService::supplierLine).toList();
+        return new ExpirySupplierPage(rows, page, size, total, (int) ((total + size - 1) / size), window.key(),
+                limits.expiryWindowsDays());
+    }
+
+    static ExpirySupplierLine supplierLine(ExpiryStore.SupplierRow r) {
+        return new ExpirySupplierLine(r.supplierId(), r.supplierName(), Long.toString(r.batchCount()),
+                StockRules.text(r.qty()), r.value() == null ? null : StockRules.text(r.value()));
+    }
+
+    /** The window the client asked for, checked against the configured ones (400 when it is not one of them). */
+    ExpiryWindow window(String windowText) {
+        List<Integer> windows = limits.expiryWindowsDays();
+        return ExpiryWindow.parse(windowText, windows).orElseThrow(() -> new MenoException(
+                HttpStatus.BAD_REQUEST, "INVENTORY_EXPIRY_WINDOW_INVALID",
+                "Choose EXPIRED or one of the windows: " + windows + " days."));
+    }
+
+    Range range(ExpiryWindow window) {
+        LocalDate today = StockRules.today(clock);
+        return new Range(window.expired(), today, window.expired() ? today : window.lastDay(today));
+    }
+
+    void checkBranch(UUID tenantId, UUID branchId) {
+        if (branchId != null && !stockStore.branchExists(tenantId, branchId)) {
+            throw new MenoException(HttpStatus.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+        }
+    }
+
     @Transactional(readOnly = true)
     public ExpiryPage get(String windowText, UUID branchId, String q, int page, int size) {
         permissions.require(StockService.VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         List<Integer> windows = limits.expiryWindowsDays();
-        ExpiryWindow window = ExpiryWindow.parse(windowText, windows).orElseThrow(() -> new MenoException(
-                HttpStatus.BAD_REQUEST, "INVENTORY_EXPIRY_WINDOW_INVALID",
-                "Choose EXPIRED or one of the windows: " + windows + " days."));
+        ExpiryWindow window = window(windowText);
         String search = search(q);
-        if (branchId != null && !stockStore.branchExists(tenantId, branchId)) {
-            throw new MenoException(HttpStatus.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
-        }
+        checkBranch(tenantId, branchId);
         LocalDate today = StockRules.today(clock);
-        Range range = new Range(window.expired(), today, window.expired() ? today : window.lastDay(today));
+        Range range = range(window);
         long total = store.count(tenantId, range, branchId, search);
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
         List<ExpiryBatch> rows = offset >= total ? List.of()
@@ -104,7 +154,7 @@ public class ExpiryDashboardService {
         return new ExpirySummary(window, f.batchCount(), StockRules.text(f.qty()), StockRules.text(f.value()));
     }
 
-    private static ExpiryBatch batch(Row r, LocalDate today) {
+    static ExpiryBatch batch(Row r, LocalDate today) {
         BigDecimal value = StockRules.batchValue(r.qty(), StockRules.unitCost(r.landedCost(), r.purchaseRate()));
         return new ExpiryBatch(r.batchId(), r.itemId(), r.itemCode(), r.itemName(), r.batchNo(), r.branchId(),
                 r.branchName(), r.expiryDate(), StockRules.daysToExpiry(r.expiryDate(), today),
@@ -124,7 +174,7 @@ public class ExpiryDashboardService {
                         "Needs stock transfers between branches (INV-06), which are not built yet."));
     }
 
-    private static String search(String q) {
+    static String search(String q) {
         String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
         if (search != null && search.isEmpty()) {
             return null;
