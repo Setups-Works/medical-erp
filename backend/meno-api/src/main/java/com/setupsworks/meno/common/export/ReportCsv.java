@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.reporting.domain;
+package com.setupsworks.meno.common.export;
 
 import java.io.Closeable;
 import java.io.IOException;

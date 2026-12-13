@@ -8,6 +8,7 @@ import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import { LOW_STOCK_PAGE_SIZE, useLowStock, useRackBranches, useReorderLevels, type LowStockView } from "../queries";
 import { LOWSTOCK_VIEW, LOW_STOCK_NOT_BUILT, LOW_VIEW_OPTIONS, REORDER_MANAGE, SUGGESTION_NOTE, branchChoices, formatQty, isSearchTooShort, lowStateBadge, suggestedText } from "../utils";
 import { ReorderLevelForm } from "./ReorderLevelForm";
@@ -116,6 +117,7 @@ export function LowStockScreen() {
     <>
       <ReportPage
         {...header}
+        actions={tab === "low" ? <ExportButton permission={LOWSTOCK_VIEW} request={{ path: "/api/v1/stock/low-stock", query: { q, view, branchId: branchFilter }, fallbackName: "low-stock.csv" }} data-testid="low-stock-export" /> : undefined}
         filters={filters}
         figures={figures}
         footer={

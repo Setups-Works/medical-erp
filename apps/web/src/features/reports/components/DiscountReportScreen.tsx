@@ -7,6 +7,7 @@ import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "./ExportButton";
 import { isHistoryFilterProblem } from "../purchaseHistoryUtils";
 import { DISCOUNT_PAGE_SIZE, useDiscountItems, useDiscountUsers } from "../queries";
 
@@ -116,6 +117,7 @@ export function DiscountReportScreen() {
     <ReportPage
       {...header}
       description="How much discount was given, medicine by medicine or user by user. Cancelled bills are not counted."
+      actions={<ExportButton permission="reporting.discount.export" disabled={rangeBad} request={{ path: view === "ITEMS" ? "/api/v1/reports/discounts/export/items" : "/api/v1/reports/discounts/export/users", query: { q, from: from || undefined, to: to || undefined }, fallbackName: view === "ITEMS" ? "discount-items.csv" : "discount-users.csv" }} data-testid="discount-export" />}
       filters={filters}
       footer={<Pagination page={page} size={DISCOUNT_PAGE_SIZE} totalItems={rangeBad ? 0 : (active.data?.totalItems ?? 0)} totalPages={rangeBad ? 0 : (active.data?.totalPages ?? 0)} onPageChange={setPage} busy={active.isFetching} noun={view === "ITEMS" ? "medicines" : "users"} />}
     >

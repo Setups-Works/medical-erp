@@ -3,13 +3,19 @@ package com.setupsworks.meno.modules.inventory.web;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.inventory.domain.LowStockView;
+import com.setupsworks.meno.common.export.ReportDownload;
+import com.setupsworks.meno.modules.inventory.service.InventoryReportExportService;
 import com.setupsworks.meno.modules.inventory.service.LowStockService;
 import com.setupsworks.meno.modules.inventory.service.LowStockService.LowStockPage;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -28,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 class LowStockController {
 
     private final LowStockService service;
+    private final InventoryReportExportService exports;
 
-    LowStockController(LowStockService service) {
+    LowStockController(LowStockService service, InventoryReportExportService exports) {
         this.service = service;
+        this.exports = exports;
     }
 
     @Operation(summary = "Medicines at or below their reorder level (page envelope with a summary)",
@@ -43,16 +51,29 @@ class LowStockController {
                     + "branch. summary counts every level matching q and branchId whatever the view. "
                     + "suggestedOrderQty (unconfirmed, the builder's rule, Prakalya to confirm; null for OK rows): "
                     + "max(0, maxQty - onHandQty) when a maximum is set (CALCULATIONS.md section 17; on order and "
-                    + "reserved are not built), else reorderQty, else null. Quantities are 4-decimal text.")
-    @ApiResponse(responseCode = "200", description = "One page of reorder candidates and the summary")
+                    + "reserved are not built), else reorderQty, else null. Quantities are 4-decimal text."
+                    + " Accept: text/csv returns every row of the filter as a file "
+                    + "instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, "
+                    + "else 422 REPORTING_EXPORT_TOO_LARGE).")
+    @ApiResponse(responseCode = "200", description = "One page of reorder candidates and the summary, "
+            + "or the CSV file for Accept: text/csv",
+            content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = LowStockPage.class)),
+                    @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
+    @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)")
     @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
-    @GetMapping
+    @GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
     LowStockPage listLowStock(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "LOW") LowStockView view,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,
+            HttpServletResponse response) {
+        if (ReportDownload.wantsCsv(request)) {
+            exports.lowStock(q, branchId, view, ReportDownload.sink(response));
+            return null; // the file is already written to the response
+        }
         return service.list(q, branchId, view, page, size);
     }
 }

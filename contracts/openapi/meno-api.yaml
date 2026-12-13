@@ -4368,9 +4368,12 @@ paths:
         \ counts as text) are AVAILABLE with a value; a tenant with no stock shows\
         \ 0. Stock value uses the unconfirmed batch-cost valuation (qty x landed cost,\
         \ else purchase rate); near expiry uses meno.inventory.near-expiry-days (default\
-        \ 90, to confirm). LOW_STOCK, DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE\
-        \ with a null value and a reason. value is always a decimal string, never\
-        \ a number."
+        \ 90, to confirm). LOW_STOCK is AVAILABLE: the medicines (per branch) with\
+        \ a reorder level that are at or below it, out-of-stock ones included (the\
+        \ same rule as GET /stock/low-stock view LOW = low + out, summed over all\
+        \ branches; builder's choice, Prakalya to confirm whether out of stock is\
+        \ counted separately). DEAD_STOCK and PENDING_GRNS are NOT_AVAILABLE with\
+        \ a null value and a reason. value is always a decimal string, never a number."
       operationId: getInventoryDashboard
       responses:
         "200":
@@ -12000,6 +12003,100 @@ paths:
       summary: Delete a saved filter
       tags:
       - Reports centre
+  /api/v1/reports/discounts/export/items:
+    get:
+      description: The same filters as GET /api/v1/reports/discounts/items (no paging).
+        Needs reporting.discount.export; the download is audited.
+      operationId: exportDiscountItems
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename discount-items-yyyyMMdd.csv"
+        "400":
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: REPORTING_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the discount report by medicine as a CSV file
+      tags:
+      - Report exports
+  /api/v1/reports/discounts/export/users:
+    get:
+      description: The same filters as GET /api/v1/reports/discounts/users (no paging).
+        Needs reporting.discount.export; the download is audited.
+      operationId: exportDiscountUsers
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename discount-users-yyyyMMdd.csv"
+        "400":
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: REPORTING_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the discount report by user as a CSV file
+      tags:
+      - Report exports
   /api/v1/reports/discounts/items:
     get:
       description: "Posted invoices only, lines with a discount only; biggest discount\
@@ -12799,6 +12896,154 @@ paths:
       summary: Who received a batch (page envelope)
       tags:
       - Batch-wise sales
+  /api/v1/reports/sales/export/batches:
+    get:
+      description: The same filters as GET /api/v1/reports/sales/batches (no paging).
+        Needs reporting.batch.export; the download is audited.
+      operationId: exportBatchSales
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename sales-batches-yyyyMMdd.csv"
+        "400":
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: REPORTING_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the batch-wise sales report as a CSV file
+      tags:
+      - Report exports
+  /api/v1/reports/sales/export/batches/recipients:
+    get:
+      description: The same filters as GET /api/v1/reports/sales/batches/recipients
+        (no paging). Needs reporting.batch.export; the download is audited.
+      operationId: exportBatchRecipients
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: batchNo
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename batch-recipients-yyyyMMdd.csv"
+        "400":
+          description: "REPORTING_BATCH_NO_INVALID, REPORTING_RANGE_INVALID, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: REPORTING_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download who received a batch as a CSV file (recall list)
+      tags:
+      - Report exports
+  /api/v1/reports/sales/export/items:
+    get:
+      description: "The same filters as GET /api/v1/reports/sales/items (no paging):\
+        \ posted invoices only, biggest taxable value first. Needs reporting.sales.export;\
+        \ the download is audited. At most meno.reporting.export.max-rows rows."
+      operationId: exportSalesItems
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename sales-items-yyyyMMdd.csv"
+        "400":
+          description: "REPORTING_RANGE_INVALID, REPORTING_SEARCH_TOO_SHORT, field\
+            \ errors"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          description: REPORTING_EXPORT_TOO_LARGE (narrow the filters)
+      summary: Download the item-wise sales report as a CSV file
+      tags:
+      - Report exports
   /api/v1/reports/sales/items:
     get:
       description: "Posted invoices only (drafts and cancelled invoices are excluded),\
@@ -14214,7 +14459,9 @@ paths:
         \ batch); the weighted-average method (setting inventory.valuation) is not\
         \ built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days\
         \ (default 90) of the expiry date, which is the last day of the expiry month;\
-        \ EXPIRED means before today."
+        \ EXPIRED means before today. Accept: text/csv returns every row of the filter\
+        \ as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows\
+        \ rows, else 422 REPORTING_EXPORT_TOO_LARGE)."
       operationId: listStock
       parameters:
       - in: query
@@ -14264,10 +14511,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StockPage"
-          description: One page of stock lines and the totals
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of stock lines and the totals, or the CSV file for\
+            \ Accept: text/csv"
         "400":
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+            text/csv:
               schema:
                 $ref: "#/components/schemas/StockPage"
           description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
@@ -14276,13 +14531,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockPage"
           description: COMMON_PERMISSION_DENIED
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/StockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StockPage"
+          description: "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)"
       summary: Stock per medicine (page envelope with totals)
       tags:
       - Stock
@@ -14700,7 +14970,9 @@ paths:
         \ IN_STOCK, NEAR_EXPIRY or EXPIRED (batches with stock). totals cover the\
         \ whole filtered set. value = qty x landed cost (else purchase rate), null\
         \ when neither is known (valuation rule unconfirmed). Quantities and money\
-        \ are decimal text with 4 decimals."
+        \ are decimal text with 4 decimals. Accept: text/csv returns every row of\
+        \ the filter as a file instead (no paging, same permission, audited, at most\
+        \ meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE)."
       operationId: listAllBatches
       parameters:
       - in: query
@@ -14759,10 +15031,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BatchStockPage"
-          description: One page of batches and the totals
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of batches and the totals, or the CSV file for Accept:\
+            \ text/csv"
         "400":
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+            text/csv:
               schema:
                 $ref: "#/components/schemas/BatchStockPage"
           description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
@@ -14771,13 +15051,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BatchStockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
           description: COMMON_PERMISSION_DENIED
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BatchStockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/BatchStockPage"
+          description: "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)"
       summary: Batch-wise stock over all medicines (page envelope with totals)
       tags:
       - Stock
@@ -15192,7 +15487,10 @@ paths:
         \ text with 4 decimals; value = qty x landed cost (else purchase rate), null\
         \ when neither is known (unconfirmed valuation rule). actions lists RETURN_TO_SUPPLIER,\
         \ DISCOUNT and TRANSFER, all available=false with the reason: the modules\
-        \ they need are not built. These rules are the builder's, Prakalya to confirm."
+        \ they need are not built. These rules are the builder's, Prakalya to confirm.\
+        \ Accept: text/csv returns every row of the filter as a file (no paging, same\
+        \ permission, audited, at most meno.reporting.export.max-rows rows, else 422\
+        \ REPORTING_EXPORT_TOO_LARGE)."
       operationId: listExpiry
       parameters:
       - in: query
@@ -15238,10 +15536,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExpiryPage"
-          description: "One page of batches, the windows, the summary and the actions"
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of batches, the windows, the summary and the actions\
+            \ (JSON), or the file expiry-report CSV for Accept: text/csv"
         "400":
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
+            text/csv:
               schema:
                 $ref: "#/components/schemas/ExpiryPage"
           description: "INVENTORY_EXPIRY_WINDOW_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
@@ -15251,15 +15557,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExpiryPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
           description: COMMON_PERMISSION_DENIED
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExpiryPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ExpiryPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
       summary: Batches expiring soon or already expired (page envelope with a tab
         summary)
+      tags:
+      - Expiry dashboard
+  /api/v1/stock/expiry/suppliers:
+    get:
+      description: "RPT-05. Same window semantics as GET /api/v1/stock/expiry (cumulative;\
+        \ EXPIRED = before today); branchId limits to one branch. One row per supplier\
+        \ with the number of batches, the quantity and the value (null when no cost\
+        \ is known). A batch belongs to a supplier only when every inbound movement\
+        \ that says where it came from (purchase, opening stock, transfer in) is a\
+        \ purchase invoice of that ONE supplier; every other batch is in the row with\
+        \ a null supplierId (no single supplier), so stock is never returned to the\
+        \ wrong party. This is the builder's choice, Prakalya to confirm. Accept:\
+        \ text/csv returns every row as a file (empty Supplier cell = no single supplier;\
+        \ same permission, audited)."
+      operationId: listExpiryBySupplier
+      parameters:
+      - in: query
+        name: window
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of suppliers with their expiring stock, or the CSV\
+            \ file"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+          description: "INVENTORY_EXPIRY_WINDOW_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ExpirySupplierPage"
+          description: REPORTING_EXPORT_TOO_LARGE (CSV only)
+      summary: "Expiring and expired stock grouped by supplier, for returns (page\
+        \ envelope)"
       tags:
       - Expiry dashboard
   /api/v1/stock/items/{itemId}/batches:
@@ -15382,7 +15790,10 @@ paths:
         \ branchId whatever the view. suggestedOrderQty (unconfirmed, the builder's\
         \ rule, Prakalya to confirm; null for OK rows): max(0, maxQty - onHandQty)\
         \ when a maximum is set (CALCULATIONS.md section 17; on order and reserved\
-        \ are not built), else reorderQty, else null. Quantities are 4-decimal text."
+        \ are not built), else reorderQty, else null. Quantities are 4-decimal text.\
+        \ Accept: text/csv returns every row of the filter as a file instead (no paging,\
+        \ same permission, audited, at most meno.reporting.export.max-rows rows, else\
+        \ 422 REPORTING_EXPORT_TOO_LARGE)."
       operationId: listLowStock
       parameters:
       - in: query
@@ -15431,10 +15842,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LowStockPage"
-          description: One page of reorder candidates and the summary
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of reorder candidates and the summary, or the CSV\
+            \ file for Accept: text/csv"
         "400":
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+            text/csv:
               schema:
                 $ref: "#/components/schemas/LowStockPage"
           description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
@@ -15443,13 +15862,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LowStockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
           description: COMMON_PERMISSION_DENIED
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/LowStockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/LowStockPage"
+          description: "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)"
       summary: Medicines at or below their reorder level (page envelope with a summary)
       tags:
       - Low stock
@@ -15900,7 +16334,9 @@ paths:
         \ confirm: FIFO / weighted average are not built). groupBy BRANCH (default)\
         \ or MEDICINE; q searches medicine name and code (2+ characters); branchId\
         \ limits to one branch. totals cover the whole filtered set. Quantities and\
-        \ money are 4-decimal text."
+        \ money are 4-decimal text. Accept: text/csv returns every row of the filter\
+        \ as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows\
+        \ rows, else 422 REPORTING_EXPORT_TOO_LARGE)."
       operationId: valuation
       parameters:
       - in: query
@@ -15954,10 +16390,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValuationPage"
-          description: One page of groups and the totals
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "One page of groups and the totals, or the CSV file for Accept:\
+            \ text/csv"
         "400":
           content:
             application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+            text/csv:
               schema:
                 $ref: "#/components/schemas/ValuationPage"
           description: "INVENTORY_AS_ON_DATE_INVALID, INVENTORY_SEARCH_TOO_SHORT,\
@@ -15967,13 +16411,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValuationPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
           description: COMMON_PERMISSION_DENIED
         "404":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValuationPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/ValuationPage"
+          description: "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)"
       summary: Stock value as on a date (page of groups with totals)
       tags:
       - Stock valuation
@@ -21775,6 +22234,46 @@ components:
           type: string
         window:
           type: string
+    ExpirySupplierLine:
+      type: object
+      properties:
+        batches:
+          type: string
+        quantity:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        value:
+          type: string
+    ExpirySupplierPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpirySupplierLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        window:
+          type: string
+        windows:
+          type: array
+          items:
+            type: integer
+            format: int32
     FilterRequest:
       type: object
       properties:

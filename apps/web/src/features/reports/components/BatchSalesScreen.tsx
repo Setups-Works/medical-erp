@@ -7,6 +7,7 @@ import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "./ExportButton";
 import { isHistoryFilterProblem } from "../purchaseHistoryUtils";
 import { BATCH_SALES_PAGE_SIZE, useBatchRecipients, useBatchSales } from "../queries";
 
@@ -29,6 +30,9 @@ function Recipients({ batch, from, to }: { batch: Picked; from: string; to: stri
   const query = useBatchRecipients(batch, { from: from || undefined, to: to || undefined }, page);
   return (
     <div className="flex flex-col gap-4" data-testid="batch-recipients">
+      <div>
+        <ExportButton permission="reporting.batch.export" label="Download recall list" request={{ path: "/api/v1/reports/sales/export/batches/recipients", query: { itemId: batch.itemId, batchNo: batch.batchNo, from: from || undefined, to: to || undefined }, fallbackName: "batch-recipients.csv" }} data-testid="batch-recipients-export" />
+      </div>
       {query.isError ? (
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void query.refetch()}>Try again</Button>}>
           {problemMessage(query.error, "Couldn't load who received this batch.")}
@@ -140,6 +144,7 @@ export function BatchSalesScreen() {
       <ReportPage
         {...header}
         description="What sold from each batch, and who received it if a batch is recalled. Cancelled bills are not counted."
+        actions={<ExportButton permission="reporting.batch.export" disabled={rangeBad} request={{ path: "/api/v1/reports/sales/export/batches", query: { q, from: from || undefined, to: to || undefined }, fallbackName: "sales-batches.csv" }} data-testid="batch-sales-export" />}
         filters={filters}
         footer={<Pagination page={page} size={BATCH_SALES_PAGE_SIZE} totalItems={rangeBad ? 0 : (query.data?.totalItems ?? 0)} totalPages={rangeBad ? 0 : (query.data?.totalPages ?? 0)} onPageChange={setPage} busy={query.isFetching} noun="batches" />}
       >

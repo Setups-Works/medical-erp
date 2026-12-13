@@ -9,8 +9,10 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { isHistoryFilterProblem } from "../purchaseHistoryUtils";
 import { SALES_ITEMS_PAGE_SIZE, useSalesItems } from "../queries";
+import { ExportButton } from "./ExportButton";
 
 const PERMISSION = "reporting.sales.view";
+const EXPORT_PERMISSION = "reporting.sales.export";
 
 const COLUMNS: TableColumn<SalesReportItemRow>[] = [
   { key: "item", header: "Medicine", cell: (r) => <span>{r.itemName}{r.itemCode && <span className="ml-2 font-mono text-[12px] text-ink-3">{r.itemCode}</span>}</span> },
@@ -100,6 +102,7 @@ export function SalesItemsScreen() {
     <ReportPage
       {...header}
       description="How each medicine sold: quantity, bills and value. Cancelled bills are not counted."
+      actions={<ExportButton permission={EXPORT_PERMISSION} disabled={rangeBad} request={{ path: "/api/v1/reports/sales/export/items", query: { q, from: from || undefined, to: to || undefined }, fallbackName: "sales-items.csv" }} data-testid="sales-items-export" />}
       filters={filters}
       footer={<Pagination page={page} size={SALES_ITEMS_PAGE_SIZE} totalItems={rangeBad ? 0 : (query.data?.totalItems ?? 0)} totalPages={rangeBad ? 0 : (query.data?.totalPages ?? 0)} onPageChange={setPage} busy={query.isFetching} noun="medicines" />}
     >

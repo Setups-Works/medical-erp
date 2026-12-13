@@ -8,6 +8,7 @@ import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import { EXPIRY_PAGE_SIZE, useExpiry } from "../queries";
 import { EXPIRED_WINDOW, EXPIRY_PERMISSION, actionLabel, batchValueText, countText, expiryRowTone, formatQty, isSearchTooShort, stockSearchHref, windowKeys, windowLabel, windowNote } from "../utils";
 
@@ -94,6 +95,7 @@ export function ExpiryScreen() {
   return (
     <ReportPage
       {...header}
+      actions={<ExportButton permission={EXPIRY_PERMISSION} request={{ path: "/api/v1/stock/expiry", query: { window: active || undefined, q }, fallbackName: "stock-expiry.csv" }} data-testid="expiry-export" />}
       filters={filters}
       figures={figures}
       footer={

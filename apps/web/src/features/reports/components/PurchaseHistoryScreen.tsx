@@ -9,8 +9,9 @@ import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "./ExportButton";
 import { isHistoryFilterProblem, showBranchColumn, type HistoryStatus, type HistoryView } from "../purchaseHistoryUtils";
-import { PURCHASE_HISTORY_PAGE_SIZE, usePurchaseHistory, usePurchaseHistoryItems, usePurchaseHistorySuppliers, type PurchaseHistoryFilter } from "../queries";
+import { PURCHASE_HISTORY_PAGE_SIZE, usePurchaseHistory, usePurchaseHistoryItems, usePurchaseHistorySuppliers, type PurchaseHistoryFilter, type ReportExportRequest } from "../queries";
 
 const PERMISSION = "reporting.purchase.view";
 
@@ -101,6 +102,15 @@ function InvoiceCard({ r, withBranch }: { r: PurchaseReportInvoiceRow; withBranc
       </span>
     </>
   );
+}
+
+/** The file for the view on screen, with the filters that view uses (the By medicine / By supplier views take only dates). */
+function exportRequest(view: HistoryView, filter: PurchaseHistoryFilter): ReportExportRequest {
+  if (view === "INVOICES") return { path: "/api/v1/reports/purchase/export/invoices", query: { ...filter }, fallbackName: "purchase-invoices.csv" };
+  const query = { from: filter.from, to: filter.to };
+  return view === "ITEMS"
+    ? { path: "/api/v1/reports/purchase/export/items", query, fallbackName: "purchase-items.csv" }
+    : { path: "/api/v1/reports/purchase/export/suppliers", query, fallbackName: "purchase-suppliers.csv" };
 }
 
 /**
@@ -239,6 +249,7 @@ export function PurchaseHistoryScreen() {
     <ReportPage
       {...header}
       description="Everything you bought from your suppliers: by invoice, medicine by medicine, or supplier by supplier."
+      actions={<ExportButton permission="reporting.purchase.export" disabled={rangeBad} request={exportRequest(view, filter)} data-testid="purchase-export" />}
       filters={filters}
       figures={figures}
       footer={<Pagination page={page} size={PURCHASE_HISTORY_PAGE_SIZE} totalItems={rangeBad ? 0 : (active.data?.totalItems ?? 0)} totalPages={rangeBad ? 0 : (active.data?.totalPages ?? 0)} onPageChange={setPage} busy={active.isFetching} noun={view === "INVOICES" ? "invoices" : view === "ITEMS" ? "medicines" : "suppliers"} />}

@@ -81,11 +81,7 @@ public class BatchSalesReportService {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         checkRange(from, to);
-        String batch = batchNo == null ? "" : batchNo.trim();
-        if (batch.isEmpty() || batch.length() > BATCH_NO_MAX) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_BATCH_NO_INVALID",
-                    "Enter a batch number of 1 to " + BATCH_NO_MAX + " characters.");
-        }
+        String batch = batchNo(batchNo);
         BatchFilter filter = new BatchFilter(branchId, from, to, null);
         long total = history.recipientsCount(tenantId, itemId, batch, filter);
         long offset = (long) page * size;
@@ -97,18 +93,28 @@ public class BatchSalesReportService {
         return new RecipientPage(rows, page, size, total, pages(total, size));
     }
 
-    private static String qty(BigDecimal v) {
+    /** The batch number as typed, trimmed; 1 to {@value #BATCH_NO_MAX} characters. */
+    static String batchNo(String batchNo) {
+        String batch = batchNo == null ? "" : batchNo.trim();
+        if (batch.isEmpty() || batch.length() > BATCH_NO_MAX) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_BATCH_NO_INVALID",
+                    "Enter a batch number of 1 to " + BATCH_NO_MAX + " characters.");
+        }
+        return batch;
+    }
+
+    static String qty(BigDecimal v) {
         return v.setScale(4, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    private static void checkRange(LocalDate from, LocalDate to) {
+    static void checkRange(LocalDate from, LocalDate to) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_RANGE_INVALID",
                     "The From date must be on or before the To date.");
         }
     }
 
-    private static String search(String q) {
+    static String search(String q) {
         String s = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         if (s.isEmpty()) {
             return null;
