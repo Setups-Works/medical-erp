@@ -6,7 +6,7 @@ Owner: Jeeva. Approver: Nitheesh. Agents write files here; **humans apply them**
 docker/        api.Dockerfile (built: multi-stage, layered jar, non-root, healthcheck; CI builds + Trivy-scans it)
                web Dockerfile (build → nginx static): when apps/web has code
                compose overrides: compose.staging.yml, compose.prod.yml
-nginx/         nginx.conf, site config (TLS, /api proxy, static web, security headers, rate limits, gzip/brotli)
+nginx/         nginx.conf, conf.d/meno.conf, snippets/ (TLS, /api proxy, static web, security headers, rate limit zones, size limits); `test-config.sh` runs `nginx -t` in Docker (CI job "Nginx config")
 azure/         Bicep: vm.bicep, postgres.bicep, storage.bicep, network.bicep, main.bicep + params per env
 monitoring/    prometheus/ (scrape config, alert rules), grafana/dashboards/*.json, loki/ (+promtail)
 backup/        pg_dump script, retention script, restore script, cron definitions

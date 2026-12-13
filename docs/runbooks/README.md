@@ -7,6 +7,7 @@ Owner: Jeeva. Step-by-step procedures anyone on call can follow. Written during 
 | [deploy.md](deploy.md) | Normal staging/prod deploy (App Service, ADR-0018) |
 | [rollback.md](rollback.md) | Smoke test failed / bad release |
 | restore-database.md | Data loss / corruption / restore drill |
+| [api-edge-protection.md](api-edge-protection.md) | Tune or roll back rate limits, nginx edge config, Azure WAF plan (SEC-10) |
 | [rotate-secrets.md](rotate-secrets.md) | Scheduled or after exposure (SEC-04) |
 | api-down.md | Alert: API down |
 | disk-full.md | Alert: storage > 80 % |
