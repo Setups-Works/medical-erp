@@ -4,7 +4,7 @@
 
 | Answer | Topic | Confidence | Open rules | Proposed answer (first point) | Confirm | Change / note |
 |---|---|---|---|---|---|---|
-| [R-09](../RESEARCHED_ANSWERS.md) | Record retention | confidence A/B | 13 | GST (section 36, CBIC text): keep books and records until 72 months from the due date of the annual return for that year; GSTR-9 is due 31 December after the year (Rule 80), so FY 2025-26 records are kept until 31-12-203… | ☐ | |
+| [R-09](../RESEARCHED_ANSWERS.md) | Record retention | confidence A/B | 12 | GST (section 36, CBIC text): keep books and records until 72 months from the due date of the annual return for that year; GSTR-9 is due 31 December after the year (Rule 80), so FY 2025-26 records are kept until 31-12-203… | ☐ | |
 | [R-18](../RESEARCHED_ANSWERS.md) | Schedule H / H1 / X sale and register | confidence B | 9 | Rule 65(9)(a): Schedule H, H1 and X drugs are sold by retail only on prescription. | ☐ | |
 | [R-19](../RESEARCHED_ANSWERS.md) | Cash memo, pharmacist and licence on bills | confidence B | 23 | Rule 65(3): retail supply against a cash or credit memo with the dealer's name, address and sale licence number and a serial number (plus further particulars); carbon copy retained; the licensee declares to the licensing… | ☐ | |
 | [R-20](../RESEARCHED_ANSWERS.md) | Expired and damaged stock | confidence B | 6 | Expired drugs must be kept apart from saleable stock, marked not for sale; disposal per the CDSCO guidance document on disposal of expired / unused drugs (26-05-2025) and the Bio-Medical Waste Management Rules, 2016; ret… | ☐ | |
