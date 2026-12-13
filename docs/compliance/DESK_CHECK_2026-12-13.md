@@ -13,3 +13,14 @@ Done on Nitheesh's instruction using public web sources. **This is not expert si
 | TDS on commission (#905), TDS on goods (#807) | s.194H: 2%, threshold Rs 20,000 from 1-4-2025, 20% without PAN. s.194Q: 0.1% on purchases above Rs 50 lakh. One source says the sections renumber under the new Income Tax Act from FY 2026-27 (s.393). | ⚠ stays: CA to confirm section numbers |
 | MSME payments (#806) | No result for the 45-day rule or s.43B(h). | ⚠ stays |
 | Dosage label wording (#843), State rules (#440), others | Not searched. | ⚠ stays |
+
+## Second batch (GST and tax)
+
+| Rule | Finding | Result |
+|---|---|---|
+| E-invoice threshold | Notification 10/2023-Central Tax (10-05-2023, gstcouncil.gov.in/node/4365) lowers the limit to Rs 5 crore from 1-8-2023. Matches R-02. The 30-day IRP reporting rule for Rs 10 crore and above was not re-checked. | Matches; ⚠ stays until the 30-day rule is checked |
+| GST rates on medicines (#842) | Press coverage of the 56th Council (effective 22-9-2025): 33 drugs 12% to nil, 3 drugs 5% to nil, all other medicines 12% to 5%. The CBIC notification text was not found. | ⚠ stays: seed `hsn_tax` only from the CBIC notification |
+| GST invoice rules (#434) | CBIC Rule 46 page exists (taxinformation.cbic.gov.in, rule46_v1.00) but its text was not retrieved. Commentary: serial, unique per financial year, up to 16 characters; HSN digits are set by a separate notification. | ⚠ stays |
+| GST on freight, packing, interest (#832, #808) | s.15(2)(c)(d) commentary: packing and freight charged by the supplier, and interest or late fee for delayed payment, are part of value. One AAR ruling is cited; treat as contested. | ⚠ stays |
+| Inter-branch transfers (#810), reverse charge and IMS (#809) | Commentary: different GSTINs of one person are distinct persons, so a transfer is a supply (s.25 and s.15, Rule 28). IMS: deemed accepted if no action; draft GSTR-2B on the 14th. RCM categories not retrieved. | ⚠ stays |
+| E-way bill Rs 50,000 (R-03), s.43B(h) MSME | No usable results. | ⚠ stays |
