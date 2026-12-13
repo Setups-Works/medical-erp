@@ -317,6 +317,9 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
 };
 // Doctor master (PTY-05, PTY-32, V202612081200): OW BM PH see and change it.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.doctor.view", "compliance.doctor.manage"];
+// Prescription register (CMP-03, V202612091400): view / capture / read for OW BM PH; files for OW PH.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.view", "compliance.prescription.manage", "compliance.prescription.read"];
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.attach"];
 // NPPA ceiling prices and the MRP check (CMP-12, V202612091200): OW PH only (no auditor role yet).
 for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.ceiling.view", "compliance.ceiling.manage"];
 // Banned and recalled drugs (CAT-12, V202612091100): OW PH see and change it (no auditor role yet).

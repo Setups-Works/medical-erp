@@ -156,6 +156,56 @@ class PrescriptionIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void sealsThePatientAddressAndKeepsTheRegisterLinesImmutable() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rx-reg-owner", "prescription-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rx-reg-other", "prescription-terms");
+        UUID branch = branch(owner);
+        String line = "{\"drugName\":\"Synthetic Tablet\",\"quantity\":10,\"manufacturer\":\"Synthetic Maker\",\"batchNo\":\"B-TEST-1\",\"expiryDate\":\"2027-12-31\"}";
+        String head = "{\"branchId\":\"" + branch + "\",\"schedule\":\"H\",\"patientName\":\"Synthetic Patient\"";
+
+        String created = mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(head + ",\"patientAddress\":\"7 Synthetic Lane, Test Town\",\"lines\":[" + line + "]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            byte[] sealed = jdbc.queryForObject("select patient_address_ciphertext from prescription where id = ?", byte[].class, id);
+            assertThat(new String(sealed, StandardCharsets.UTF_8)).doesNotContain("Synthetic Lane");
+            assertThat(jdbc.queryForObject("select count(*) from prescription_line where prescription_id = ?", Integer.class, id)).isEqualTo(1);
+            return null;
+        });
+        mvc.perform(get(BASE + "/" + id).header("Authorization", owner.bearer()).queryParam("purpose", "DISPENSING"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.patientAddress").value("7 Synthetic Lane, Test Town"))
+                .andExpect(jsonPath("$.lines.length()").value(1)).andExpect(jsonPath("$.lines[0].batchNo").value("B-TEST-1"))
+                .andExpect(jsonPath("$.lines[0].expiryDate").value("2027-12-31"));
+        mvc.perform(get(BASE).header("Authorization", owner.bearer()).queryParam("purpose", "PHARMACY_AUDIT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].patientAddress").doesNotExist());
+        mvc.perform(get(BASE + "/" + id).header("Authorization", other.bearer()).queryParam("purpose", "LEGAL_INSPECTION"))
+                .andExpect(status().isNotFound());
+
+        // A capture without address or lines is still valid; an incomplete or empty line is refused.
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON).content(head + "}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(head + ",\"lines\":[" + line.replace("\"batchNo\":\"B-TEST-1\",", "") + "]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(head + ",\"lines\":[" + line.replace("\"quantity\":10", "\"quantity\":0") + "]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(BASE).header("Authorization", owner.bearer()).contentType(JSON)
+                .content(head + ",\"patientAddress\":\"" + "x".repeat(301) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Register entries cannot be changed or deleted, even by SQL.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("update prescription_line set batch_no = 'X' where prescription_id = ?", id))
+                    .hasMessageContaining("cannot be changed or deleted");
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("delete from prescription_line where prescription_id = ?", id))
+                    .hasMessageContaining("cannot be changed or deleted");
+            return null;
+        });
+    }
+
     private static String body(UUID branch, UUID invoice, UUID doctor, String invoiceNumber) {
         StringBuilder json = new StringBuilder("{\"branchId\":\"" + branch + "\",\"schedule\":\"H\",\"patientName\":\"Synthetic Patient\"");
         if (invoice != null) json.append(",\"invoiceId\":\"").append(invoice).append('"');
