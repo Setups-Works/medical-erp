@@ -20,3 +20,5 @@ Written 2026-12-13 from public web pages for Hub #760. **Desk research only**: n
 - Ask one commercial vendor for a sample, licence terms for use inside MENO, and refresh frequency.
 - Read the licence file of any community dataset before using it; check NPPA and CDSCO terms of use.
 - Run 100 real bill items against the shortlist (Hub #756) for the hit rate.
+
+> Accepted by Nitheesh on 2026-12-13 as the deliverable for this card, as desk research. Vendor quotes, sandbox calls and expert confirmation listed above are still open follow-ups.

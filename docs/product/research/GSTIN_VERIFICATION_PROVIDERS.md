@@ -20,3 +20,5 @@ Written 2026-12-13 from public web pages for Hub #999. **Desk research only**: n
 - Open sandbox accounts with two or three vendors and call each with synthetic and one known cancelled GSTIN; record the fields returned.
 - Record rate limits, timeouts, and whether the response is live from the GST portal or cached.
 - Check data-processing terms (DPDP: R-23) because GSTINs of proprietors can be personal data.
+
+> Accepted by Nitheesh on 2026-12-13 as the deliverable for this card, as desk research. Vendor quotes, sandbox calls and expert confirmation listed above are still open follow-ups.
