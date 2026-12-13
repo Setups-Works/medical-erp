@@ -3,7 +3,7 @@
 > **Generated** by `scripts/docs/build_rules_to_confirm.py` from every ⚠ in `docs/`. Do not edit by hand: confirm the rule with the expert, remove the ⚠ at the source line (add who confirmed it and the date), then re-run.
 > Owners: Prakalya prepares the questions and evidence; Nitheesh signs off. A pilot feature cannot ship while a rule it depends on is still here.
 
-**249 rules open, 228 with a researched answer (◐), 21 with none yet (☐).** Lawyer: 49 · Pharmacist / drug inspector: 62 · Chartered accountant: 110 · Team decision: 28
+**248 rules open, 227 with a researched answer (◐), 21 with none yet (☐).** Lawyer: 49 · Pharmacist / drug inspector: 61 · Chartered accountant: 110 · Team decision: 28
 
 ◐ means desk research found an answer with sources, or (team items) a proposed decision ([RESEARCHED_ANSWERS.md](RESEARCHED_ANSWERS.md)); the expert or Nitheesh must still confirm it. Seed values: `contracts/reference-data/statutory-settings.v1.json`.
 
@@ -63,7 +63,7 @@ How to run an expert session (60–90 min): print the section for that expert, b
 | ◐ | 22 — Incident response — Runbooks, severity levels, CERT-In reporting window ⚠, customer notification, post-mortem | [R-24](RESEARCHED_ANSWERS.md) CERT-In directions | [security/SECURITY.md:80](../security/SECURITY.md) |
 | ◐ | Restricted – health — Prescriptions, patient name/age/address on H1 register, allergies, chronic conditions, ABHA no. — Legal (DPDP, Drugs & Cosmetics rules ⚠), patient harm, reputation | [R-18](RESEARCHED_ANSWERS.md) Schedule H / H1 / X sale and register | [security/THREAT_MODEL.md:9](../security/THREAT_MODEL.md) |
 
-## Pharmacist / drug inspector (62)
+## Pharmacist / drug inspector (61)
 
 | ✓ | Rule | Researched answer | Where |
 |---|---|---|---|
@@ -78,7 +78,6 @@ How to run an expert session (60–90 min): print the section for that expert, b
 | ◐ | Drug Licence (DL) no. — varchar(40) (repeatable row per form) — Conditional: required for own branches (PLT-01), pharma suppliers (PTY-01), and Wholesale Retailer customers (PTY-03) | [R-19](RESEARCHED_ANSWERS.md) Cash memo, pharmacist and licence on bills | [business-requirements/frs/FRS-validation-catalogue.md:40](../business-requirements/frs/FRS-validation-catalogue.md) |
 | ◐ | Override expired DL warning (⚠ VERIFY) — compliance.licence.override (if override permitted) — Owner, Pharmacist | [R-19](RESEARCHED_ANSWERS.md) Cash memo, pharmacist and licence on bills | [business-requirements/frs/FRS-validation-catalogue.md:120](../business-requirements/frs/FRS-validation-catalogue.md) |
 | ◐ | # — Rule — Source (pharmacist/CA/law) | [R-19](RESEARCHED_ANSWERS.md) Cash memo, pharmacist and licence on bills | [business-requirements/templates/BRD_TEMPLATE.md:24](../business-requirements/templates/BRD_TEMPLATE.md) |
-| ◐ | Schedule H — Rx required; label/warning; record of sale — ⚠ VERIFY | [R-18](RESEARCHED_ANSWERS.md) Schedule H / H1 / X sale and register | [compliance/COMPLIANCE.md:10](../compliance/COMPLIANCE.md) |
 | ◐ | NDPS — Narcotic records, state rules — ⚠ VERIFY scope for MVP (likely block sale in MVP) | [R-27](RESEARCHED_ANSWERS.md) NDPS / narcotic drugs at retail | [compliance/COMPLIANCE.md:13](../compliance/COMPLIANCE.md) |
 | ◐ | Banned FDCs / recalls — CDSCO notifications; block sale — ⚠ source & update process | [R-28](RESEARCHED_ANSWERS.md) Banned FDCs and recalls | [compliance/COMPLIANCE.md:15](../compliance/COMPLIANCE.md) |
 | ◐ | State rules — State drug controller specifics — ⚠ per pilot state (Tamil Nadu first) | [R-47](RESEARCHED_ANSWERS.md) Pilot-state drug rules (Tamil Nadu) | [compliance/COMPLIANCE.md:23](../compliance/COMPLIANCE.md) |
