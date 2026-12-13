@@ -22,6 +22,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
 
     List<AppUser> findByTenantId(UUID tenantId);
 
+    long countByTenantIdAndStatus(UUID tenantId, AppUser.Status status);
+
     java.util.Optional<AppUser> findByIdAndTenantId(UUID id, UUID tenantId);
 
     /**

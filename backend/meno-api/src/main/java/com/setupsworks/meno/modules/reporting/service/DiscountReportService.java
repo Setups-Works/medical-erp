@@ -88,7 +88,7 @@ public class DiscountReportService {
         return new UserPage(rows, page, size, total, pages(total, size));
     }
 
-    private static DiscountFilter filter(UUID branchId, LocalDate from, LocalDate to, String q) {
+    static DiscountFilter filter(UUID branchId, LocalDate from, LocalDate to, String q) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "REPORTING_RANGE_INVALID",
                     "The From date must be on or before the To date.");
@@ -96,12 +96,12 @@ public class DiscountReportService {
         return new DiscountFilter(branchId, from, to, search(q));
     }
 
-    private static String money(BigDecimal v) {
+    static String money(BigDecimal v) {
         return v.setScale(4, RoundingMode.HALF_UP).toPlainString();
     }
 
     /** Discount as a share of the value before discount; "0.00" when there is nothing to divide by. */
-    private static String pct(BigDecimal discount, BigDecimal gross) {
+    static String pct(BigDecimal discount, BigDecimal gross) {
         if (gross.signum() <= 0) {
             return "0.00";
         }

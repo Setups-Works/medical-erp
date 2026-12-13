@@ -46,7 +46,7 @@ Budget alerts at $25 / $50 / $75. Jeeva reports spend at each sprint review. If 
 | Env | Where | Deploy trigger | Data |
 |---|---|---|---|
 | local | developer laptop, `docker compose up` | — | seed |
-| staging | App Service `meno-api-staging` now, VM `vm-meno-stg` later | merge to `develop` (auto) | seed + anonymised demo |
+| staging | App Service `meno-api-staging` now, VM `vm-meno-stg` later | merge to `develop` (auto) | seed (`scripts/dev/seed-staging.mjs`, synthetic only) + anonymised demo |
 | production | App Service `meno-api-production` now, VM `vm-meno-prod` later | merge to `main` (auto; add required reviewers on the `production` Environment before real tenants) | real |
 
 Naming: `rg-meno-<env>`, `vm-meno-<env>`, `psql-meno`, `stmeno<env>`, DNS `staging.<domain>`, `app.<domain>`.

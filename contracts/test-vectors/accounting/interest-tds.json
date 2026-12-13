@@ -3,7 +3,7 @@
     "name": "simple interest 18% on 10000.00 for 30 days / 365",
     "featureId": "PTY-29",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "interestSimple",
       "amount": "10000.00",
@@ -19,7 +19,7 @@
     "name": "simple interest 24% on 4006.00 for 45 days / 360",
     "featureId": "PTY-29",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "interestSimple",
       "amount": "4006.00",
@@ -35,7 +35,7 @@
     "name": "simple interest 18% on 152.00 for 1 days / 365",
     "featureId": "PTY-29",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "interestSimple",
       "amount": "152.00",
@@ -51,7 +51,7 @@
     "name": "compound monthly 18% on 10000.00 for 1 months",
     "featureId": "PTY-29",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "interestCompoundMonthly",
       "amount": "10000.00",
@@ -66,7 +66,7 @@
     "name": "compound monthly 18% on 10000.00 for 3 months",
     "featureId": "PTY-29",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "interestCompoundMonthly",
       "amount": "10000.00",
@@ -81,7 +81,7 @@
     "name": "compound monthly 12% on 50000.00 for 12 months",
     "featureId": "PTY-29",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "interestCompoundMonthly",
       "amount": "50000.00",
@@ -96,7 +96,7 @@
     "name": "TDS 0.1%: cumulative 4500000.00 + 1000000.00, threshold 5000000.00",
     "featureId": "ACX-06",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "tds",
       "cumulativeBefore": "4500000.00",
@@ -113,7 +113,7 @@
     "name": "TDS 0.1%: cumulative 6000000.00 + 250000.00, threshold 5000000.00",
     "featureId": "ACX-06",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "tds",
       "cumulativeBefore": "6000000.00",
@@ -130,7 +130,7 @@
     "name": "TDS 0.1%: cumulative 100000.00 + 200000.00, threshold 5000000.00",
     "featureId": "ACX-06",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "tds",
       "cumulativeBefore": "100000.00",
@@ -147,7 +147,7 @@
     "name": "TDS 2%: cumulative 15000.00 + 10000.00, threshold 20000.00",
     "featureId": "ACX-06",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "tds",
       "cumulativeBefore": "15000.00",

@@ -8,6 +8,7 @@ import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import { STOCK_PAGE_SIZE, useStock, type StockView } from "../queries";
 import { STOCK_PERMISSION, STOCK_VIEW_OPTIONS, batchValueText, formatQty, isSearchTooShort, parseStockView, rowExpiryBadge } from "../utils";
 import { StockItemSheet } from "./StockItemSheet";
@@ -102,6 +103,7 @@ export function StockOverviewScreen() {
     <>
       <ReportPage
         {...header}
+        actions={<ExportButton permission={STOCK_PERMISSION} request={{ path: "/api/v1/stock", query: { q, view: view === "ALL" ? undefined : view }, fallbackName: "stock.csv" }} data-testid="stock-export" />}
         filters={filters}
         figures={figures}
         footer={

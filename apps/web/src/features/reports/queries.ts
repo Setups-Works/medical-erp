@@ -174,3 +174,48 @@ export function useDiscountUsers(filter: DiscountFilter, page: number, enabled: 
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- report downloads (RPT-16)
+
+/**
+ * The reports that can be downloaded as a file. The first group are their own `/export` endpoints; the second are the
+ * list endpoints themselves, which answer `Accept: text/csv` with every row of the filter instead of one page.
+ */
+export type ReportExportPath =
+  | "/api/v1/reports/purchase/export/invoices"
+  | "/api/v1/reports/purchase/export/items"
+  | "/api/v1/reports/purchase/export/suppliers"
+  | "/api/v1/reports/sales/export/items"
+  | "/api/v1/reports/discounts/export/items"
+  | "/api/v1/reports/discounts/export/users"
+  | "/api/v1/reports/sales/export/batches"
+  | "/api/v1/reports/sales/export/batches/recipients"
+  | "/api/v1/stock"
+  | "/api/v1/stock/batches"
+  | "/api/v1/stock/expiry"
+  | "/api/v1/stock/expiry/suppliers"
+  | "/api/v1/stock/low-stock"
+  | "/api/v1/stock/valuation";
+
+export type ReportExportRequest = {
+  path: ReportExportPath;
+  /** The screen's own filters (no page, no size: a file holds every row). undefined values are left out. */
+  query: Record<string, string | number | boolean | undefined>;
+  /** Used only if the server sent no file name. */
+  fallbackName: string;
+};
+
+/** Asks for the file first, JSON second, so a refusal (too many rows, bad filter) still arrives as a readable Problem. */
+const CSV_ACCEPT = "text/csv, application/json;q=0.9, application/problem+json;q=0.9";
+
+/** Downloads a report as a CSV file with the filters on screen. The API audits every download and refuses an over-long one (422). */
+export function useReportExport() {
+  return useMutation({
+    mutationFn: async ({ path, query, fallbackName }: ReportExportRequest) => {
+      const res = await api.download(path, { query, accept: CSV_ACCEPT });
+      const name = fileNameFromDisposition(res.contentDisposition, fallbackName);
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
+  });
+}

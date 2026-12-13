@@ -22,12 +22,21 @@ public class PrescriptionStore {
     public record Row(UUID id, UUID tenantId, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, byte[] patientCiphertext, byte[] patientNonce,
             byte[] wrappedDataKey, String wrappingKeyId, Integer retentionYears, String retentionSource,
-            LocalDate retentionStartDate, Instant createdAt, long version, long attachmentCount) { }
+            LocalDate retentionStartDate, Instant createdAt, long version, long attachmentCount, UUID doctorId,
+            String doctorName, byte[] addressCiphertext, byte[] addressNonce, byte[] addressWrappedKey,
+            String addressKeyId) { }
+
+    /** The patient address sealed like the name; null when none was given. */
+    public record SealedAddress(byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId) { }
+
+    public record Line(UUID id, int lineNo, String drugName, java.math.BigDecimal quantity, String manufacturer,
+            String batchNo, LocalDate expiryDate) { }
 
     public record NewPrescription(UUID id, UUID tenantId, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, byte[] patientCiphertext, byte[] patientNonce,
             short patientNameLength, byte[] wrappedDataKey, String wrappingKeyId, Integer retentionYears, String retentionSource,
-            LocalDate retentionStartDate, UUID actorId, Instant now) { }
+            LocalDate retentionStartDate, UUID doctorId, String doctorName, SealedAddress address, UUID actorId,
+            Instant now) { }
 
     public record Attachment(UUID id, UUID tenantId, UUID prescriptionId, String originalName, String contentType,
             long sizeBytes, String sha256, byte[] ciphertext, byte[] nonce, byte[] wrappedDataKey,
@@ -41,7 +50,8 @@ public class PrescriptionStore {
             select p.id, p.tenant_id, p.branch_id, p.invoice_id, p.invoice_number_snapshot, p.schedule_code,
                    p.rx_number, p.rx_date, p.patient_ciphertext, p.patient_nonce, p.wrapped_data_key,
                    p.wrapping_key_id, p.retention_years, p.retention_source, p.retention_start_date,
-                   p.created_at, p.version,
+                   p.created_at, p.version, p.doctor_id, p.doctor_name_snapshot, p.patient_address_ciphertext,
+                   p.patient_address_nonce, p.patient_address_wrapped_key, p.patient_address_key_id,
                    (select count(*) from prescription_attachment a where a.tenant_id = p.tenant_id and a.prescription_id = p.id) as attachment_count
               from prescription p
              where p.tenant_id = :tenantId
@@ -76,9 +86,11 @@ public class PrescriptionStore {
         jdbc.update("""
                 insert into prescription (id, tenant_id, branch_id, invoice_id, invoice_number_snapshot, schedule_code,
                   rx_number, rx_date, patient_ciphertext, patient_nonce, patient_name_length, wrapped_data_key, wrapping_key_id,
-                  retention_years, retention_source, retention_start_date, created_at, created_by, updated_at, updated_by)
+                  retention_years, retention_source, retention_start_date, doctor_id, doctor_name_snapshot,
+                  patient_address_ciphertext, patient_address_nonce, patient_address_wrapped_key, patient_address_key_id, created_at, created_by, updated_at, updated_by)
                 values (:id, :tenant, :branch, :invoiceId, :invoiceNo, :schedule, :rxNo, :rxDate, :cipher, :nonce, :nameLength,
-                  :wrapped, :keyId, :retention, :source, :retentionStart, :now, :actor, :now, :actor)
+                  :wrapped, :keyId, :retention, :source, :retentionStart, :doctorId, :doctorName,
+                  :addrCipher, :addrNonce, :addrWrapped, :addrKeyId, :now, :actor, :now, :actor)
                 """, new MapSqlParameterSource("id", p.id()).addValue("tenant", p.tenantId())
                 .addValue("branch", p.branchId()).addValue("invoiceId", p.invoiceId()).addValue("invoiceNo", p.invoiceNumber())
                 .addValue("schedule", p.schedule()).addValue("rxNo", p.rxNumber()).addValue("rxDate", p.rxDate())
@@ -86,9 +98,37 @@ public class PrescriptionStore {
                 .addValue("nameLength", p.patientNameLength())
                 .addValue("wrapped", p.wrappedDataKey()).addValue("keyId", p.wrappingKeyId())
                 .addValue("retention", p.retentionYears()).addValue("source", p.retentionSource())
-                .addValue("retentionStart", p.retentionStartDate()).addValue("now", Timestamp.from(p.now()))
+                .addValue("retentionStart", p.retentionStartDate())
+                .addValue("doctorId", p.doctorId()).addValue("doctorName", p.doctorName())
+                .addValue("addrCipher", p.address() == null ? null : p.address().ciphertext())
+                .addValue("addrNonce", p.address() == null ? null : p.address().nonce())
+                .addValue("addrWrapped", p.address() == null ? null : p.address().wrappedKey())
+                .addValue("addrKeyId", p.address() == null ? null : p.address().keyId()).addValue("now", Timestamp.from(p.now()))
                 .addValue("actor", p.actorId()));
         return p.id();
+    }
+
+    public void insertLines(UUID tenantId, UUID prescriptionId, List<Line> lines, UUID actor, Instant now) {
+        for (Line l : lines) {
+            jdbc.update("""
+                    insert into prescription_line (id, tenant_id, prescription_id, line_no, drug_name, quantity,
+                      manufacturer, batch_no, expiry_date, created_at, created_by, updated_at, updated_by)
+                    values (:id, :tenant, :prescription, :lineNo, :drug, :qty, :maker, :batch, :expiry, :now, :actor, :now, :actor)
+                    """, new MapSqlParameterSource("id", l.id()).addValue("tenant", tenantId)
+                    .addValue("prescription", prescriptionId).addValue("lineNo", l.lineNo()).addValue("drug", l.drugName())
+                    .addValue("qty", l.quantity()).addValue("maker", l.manufacturer()).addValue("batch", l.batchNo())
+                    .addValue("expiry", Date.valueOf(l.expiryDate())).addValue("now", Timestamp.from(now)).addValue("actor", actor));
+        }
+    }
+
+    public List<Line> lines(UUID tenantId, UUID prescriptionId) {
+        return jdbc.query("""
+                select id, line_no, drug_name, quantity, manufacturer, batch_no, expiry_date from prescription_line
+                 where tenant_id = :tenant and prescription_id = :prescription order by line_no
+                """, new MapSqlParameterSource("tenant", tenantId).addValue("prescription", prescriptionId),
+                (rs, n) -> new Line(rs.getObject("id", UUID.class), rs.getInt("line_no"), rs.getString("drug_name"),
+                        rs.getBigDecimal("quantity"), rs.getString("manufacturer"), rs.getString("batch_no"),
+                        rs.getDate("expiry_date").toLocalDate()));
     }
 
     public boolean existsBranch(UUID tenantId, UUID branchId) {
@@ -176,6 +216,9 @@ public class PrescriptionStore {
                 rs.getString("rx_number"), date == null ? null : date.toLocalDate(), rs.getBytes("patient_ciphertext"),
                 rs.getBytes("patient_nonce"), rs.getBytes("wrapped_data_key"), rs.getString("wrapping_key_id"),
                 (Integer) rs.getObject("retention_years"), rs.getString("retention_source"), start == null ? null : start.toLocalDate(),
-                rs.getTimestamp("created_at").toInstant(), rs.getLong("version"), rs.getLong("attachment_count"));
+                rs.getTimestamp("created_at").toInstant(), rs.getLong("version"), rs.getLong("attachment_count"),
+                rs.getObject("doctor_id", UUID.class), rs.getString("doctor_name_snapshot"),
+                rs.getBytes("patient_address_ciphertext"), rs.getBytes("patient_address_nonce"),
+                rs.getBytes("patient_address_wrapped_key"), rs.getString("patient_address_key_id"));
     }
 }

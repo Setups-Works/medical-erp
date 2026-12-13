@@ -1,0 +1,2 @@
+# Install on the VM as /etc/cron.d/meno-backup (humans apply it). Daily at 02:30 UTC; env file holds the PG* and AZURE_* values.
+30 2 * * * meno . /etc/meno/backup.env && /opt/meno/infrastructure/backup/backup.sh >> /var/log/meno-backup.log 2>&1

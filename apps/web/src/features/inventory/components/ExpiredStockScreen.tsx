@@ -9,6 +9,7 @@ import { NEW_RETURN_HREF } from "@/features/returns/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { ExportButton } from "@/features/reports/components/ExportButton";
 import { EXPIRY_PAGE_SIZE, useExpiry, useStockBranches } from "../queries";
 import { ANY, EXPIRED_WINDOW, EXPIRY_PERMISSION, NEW_ADJUSTMENT_HREF, batchStatusBadge, batchValueText, countText, daysPastExpiryText, formatQty, isSearchTooShort, stockSearchHref } from "../utils";
 
@@ -118,6 +119,7 @@ export function ExpiredStockScreen() {
   return (
     <ReportPage
       {...header}
+      actions={<div className="flex flex-wrap items-center gap-2">{header.actions}<ExportButton permission={EXPIRY_PERMISSION} request={{ path: "/api/v1/stock/expiry", query: { window: EXPIRED_WINDOW, q, branchId: branchId === ANY ? undefined : branchId }, fallbackName: "stock-expiry-expired.csv" }} data-testid="expired-export" /></div>}
       filters={filters}
       figures={figures}
       footer={

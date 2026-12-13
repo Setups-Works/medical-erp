@@ -3,7 +3,7 @@
     "name": "combined bill, inter-state (Hub demo: grand total 578.00)",
     "featureId": "WHS-15",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "combinedBill",
       "lines": [
@@ -64,7 +64,7 @@
     "name": "combined bill, same lines intra-state",
     "featureId": "WHS-15",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "combinedBill",
       "lines": [
@@ -125,7 +125,7 @@
     "name": "combined bill, no returns, no charges",
     "featureId": "WHS-15",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "combinedBill",
       "lines": [

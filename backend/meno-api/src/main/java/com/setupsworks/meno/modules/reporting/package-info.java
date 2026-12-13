@@ -1,4 +1,4 @@
-/** Read-only reports (Nitheesh). Today: the supplier purchase register (RPT-03). Never writes business tables. */
+/** Read-only reports (Nitheesh). Today: the supplier purchase register (RPT-03) and the shared CSV export (RPT-16). Never writes business tables. */
 @org.springframework.modulith.ApplicationModule(id = "reporting",
-        allowedDependencies = { "party::api", "purchase::api", "sales::api" })
+        allowedDependencies = { "audit::api", "party::api", "purchase::api", "sales::api" })
 package com.setupsworks.meno.modules.reporting;
