@@ -66,7 +66,7 @@ class OnboardingFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nextStep").value("BUSINESS"))
                 .andExpect(jsonPath("$.steps[?(@.code == 'TEAM')].status").value("TODO"))
-                .andExpect(jsonPath("$.steps[?(@.code == 'DATA')].status").value("NOT_AVAILABLE"));
+                .andExpect(jsonPath("$.steps[?(@.code == 'DATA')].status").value("TODO"));
         call(get("/api/v1/onboarding/options"), owner, null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lists.business_type[0].code").value("RETAIL"))
