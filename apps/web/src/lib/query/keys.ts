@@ -182,6 +182,7 @@ export const keys = {
     adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
     pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
     racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
+    batchCategories: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "batch-categories", filter, page] as const,
     lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
     reorderLevels: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "levels", filter, page] as const,
     valuation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "valuation", filter, page] as const,

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BatchStatusRequest, NewAdjustmentRequest, NewRackRequest, RackUpdateRequest, ReorderLevelRequest } from "@meno/api-client";
+import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -230,6 +230,46 @@ export function useUpdateRack() {
   return useMutation({
     mutationFn: ({ id, body, version }: { id: string; body: RackUpdateRequest; version: number }) => api.put("/api/v1/racks/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
+  });
+}
+
+// ---------------------------------------------------------------- batch categories (IJX-03)
+
+export const BATCH_CATEGORY_PAGE_SIZE = 50;
+export type BatchCategoryFilter = { q?: string; active?: boolean };
+
+/** One page of batch categories; `counts` (active / inactive matching the search) feed the tab labels. */
+export function useBatchCategories(filter: BatchCategoryFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.inventory.batchCategories(filter, page),
+    queryFn: () => api.get("/api/v1/batch-categories", { query: { ...filter, page, size: BATCH_CATEGORY_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+function useBatchCategoryReload() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ["inventory", "batch-categories"] });
+}
+
+/** `idempotencyKey`: one per open form, so a retried submit never adds the category twice. */
+export function useCreateBatchCategory() {
+  const done = useBatchCategoryReload();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: BatchCategoryCreateRequest; idempotencyKey: string }) => api.post("/api/v1/batch-categories", { body, idempotencyKey }),
+    onSuccess: done,
+  });
+}
+
+/** Changes the name or description, or switches it off or on (the whole set of values, If-Match = its version). */
+export function useUpdateBatchCategory() {
+  const done = useBatchCategoryReload();
+  return useMutation({
+    mutationFn: ({ id, body, version }: { id: string; body: BatchCategoryUpdateRequest; version: number }) => api.put("/api/v1/batch-categories/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+    // Someone else changed it first: reload so the list shows what they did.
+    onError: (e) => (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? done() : undefined),
   });
 }
 

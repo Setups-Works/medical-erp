@@ -37,7 +37,7 @@ public enum ActivityModule {
             AuditEntity.FREE_QTY_SCHEME)),
     INVENTORY("Inventory", EnumSet.of(AuditEntity.RACK, AuditEntity.STOCK_ADJUSTMENT,
             AuditEntity.ITEM_BRANCH_SETTING, AuditEntity.STOCK_RECONCILIATION,
-            AuditEntity.BATCH)),
+            AuditEntity.BATCH, AuditEntity.BATCH_CATEGORY)),
     DATA("Imports and files", EnumSet.of(AuditEntity.FILE, AuditEntity.IMPORT_JOB, AuditEntity.BULK_UPDATE_JOB,
             AuditEntity.IMPORT_TEMPLATE_JOB)),
     DEVICES("Devices and counters", EnumSet.of(AuditEntity.DEVICE, AuditEntity.PRINTER_PROFILE,

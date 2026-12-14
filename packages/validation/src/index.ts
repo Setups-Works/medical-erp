@@ -18,6 +18,7 @@ export * from "./goodsReceipt";
 export * from "./purchaseReturn";
 export * from "./supplierClaim";
 export * from "./pricing";
+export * from "./batchCategory";
 export * from "./inventory";
 export * from "./prescriptions";
 export * from "./devices";
