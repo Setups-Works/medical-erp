@@ -78,3 +78,10 @@ PURCHASE_DUPLICATE_SUPPLIER_INVOICE, PURCHASE_ALREADY_POSTED, PURCHASE_BATCH_EXP
 3. Landed cost includes free goods and allocated charges.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: purchase invoice entry, posting and reversal (PUR-02, PUR-05, PUR-07, PUR-08, PRC-01, Hub #1290 / #1291, V202612141200)
+- `POST /api/v1/purchase-invoices` (draft, Idempotency-Key; `purchase.invoice.create`), `GET /{id}`, `POST /{id}/post` (`.post`), `POST /{id}/reverse` (`.reverse`, reason), both with If-Match.
+- GST: the medicine's HSN rate on the supplier's invoice date (else its own rate); none when the supplier may not collect (`party_registration_type.can_charge_tax`, else no GSTIN; R-53, awaiting sign-off); same state = CGST + SGST, else IGST. Scheme % then discount % (shared `GstCalculator`, through `purchase::api` `PurchaseTax`, implemented in `taxation`).
+- Posting writes `batch` (MRP, PTR, PTS, purchase and selling rate per pack; landed cost per base unit), `stock_balance` and `PURCHASE` movements through `inventory::api` `StockReceipts`; reversal writes opposite movements and is refused (409) when stock was used.
+- `purchase` depends on `inventory::api`.
+- Not built: landed-cost charges (PUR-06), scans and OCR (PUR-10, PUR-16), distributor CSV formats (INT-04), attachments (PLT-24), scheme auto-suggest (PRC-04 lines take free qty by hand), cash discount (PRC-05), GST cess, supplier ledger (PUR-07 ledger part: no accounts yet).

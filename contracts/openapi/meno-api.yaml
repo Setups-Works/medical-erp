@@ -113,6 +113,8 @@ tags:
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
+- description: "Enter, post and reverse a purchase invoice."
+  name: Purchase entry
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: The business's own bank accounts. The number is stored encrypted and
@@ -1174,6 +1176,7 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - PURCHASE_INVOICE
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
@@ -1380,6 +1383,7 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - PURCHASE_INVOICE
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
@@ -5266,7 +5270,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: q
@@ -5490,7 +5494,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -10436,7 +10440,7 @@ paths:
       - Platform releases
   /api/v1/prescriptions:
     get:
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: purpose
@@ -10877,7 +10881,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_11
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -10957,6 +10961,140 @@ paths:
       summary: Purchase invoices (page envelope)
       tags:
       - Purchase invoices
+    post:
+      description: Send an Idempotency-Key.
+      operationId: createPurchaseInvoice
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseEntryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Replay of the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: PURCHASE_DUPLICATE_SUPPLIER_INVOICE
+      summary: Enter a purchase invoice as a draft
+      tags:
+      - Purchase entry
+  /api/v1/purchase-invoices/{id}:
+    get:
+      operationId: getPurchaseInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: ETag = its version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: PURCHASE_INVOICE_NOT_FOUND
+      summary: One purchase invoice with its lines
+      tags:
+      - Purchase entry
+  /api/v1/purchase-invoices/{id}/post:
+    post:
+      description: "If-Match: its version."
+      operationId: postPurchaseInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Posted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: "PURCHASE_STATUS_CONFLICT, COMMON_VERSION_CONFLICT"
+      summary: Post a draft into stock
+      tags:
+      - Purchase entry
+  /api/v1/purchase-invoices/{id}/reverse:
+    post:
+      description: "If-Match: its version."
+      operationId: reversePurchaseInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Reversed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: "INVENTORY_STOCK_ALREADY_USED, PURCHASE_STATUS_CONFLICT"
+      summary: Reverse a posted invoice
+      tags:
+      - Purchase entry
   /api/v1/purchase-orders:
     get:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
@@ -13124,7 +13262,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_10
+      operationId: list_11
       parameters:
       - in: query
         name: status
@@ -13304,7 +13442,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -14078,7 +14216,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -15403,7 +15541,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: q
@@ -26935,6 +27073,200 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchaseTile"
+    PurchaseEntryDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cgst:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igst:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseEntryLine"
+        notes:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        reverseReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        roundOff:
+          type: string
+        sgst:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        taxable:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PurchaseEntryLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        discountPct:
+          type: string
+        expiry:
+          type: string
+        freeQty:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        ptr:
+          type: string
+        pts:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        schemePct:
+          type: string
+        sellingRate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PurchaseEntryLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        expiry:
+          type: string
+          maxLength: 7
+          minLength: 0
+        freeQty:
+          type: string
+          maxLength: 14
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+          maxLength: 14
+          minLength: 0
+        ptr:
+          type: string
+          maxLength: 14
+          minLength: 0
+        pts:
+          type: string
+          maxLength: 14
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+        rate:
+          type: string
+          maxLength: 14
+          minLength: 0
+        schemePct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        sellingRate:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - batchNo
+      - expiry
+      - itemId
+      - mrp
+      - qty
+      - rate
+    PurchaseEntryRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseEntryLineRequest"
+          maxItems: 500
+          minItems: 0
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+      required:
+      - lines
+      - supplierId
+      - supplierInvoiceDate
+      - supplierInvoiceNo
     PurchaseInvoicePage:
       type: object
       properties:
@@ -27304,6 +27636,15 @@ components:
       - batchId
       - qty
       - rate
+    PurchaseReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     PurchaseSummary:
       type: object
       properties:

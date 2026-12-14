@@ -281,6 +281,10 @@ export const keys = {
 
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   purchase: {
+    // purchase invoice entry (/purchase/invoices/new)
+    all: ["purchase"] as const,
+    entry: (id: string) => ["purchase", "entry", id] as const,
+    medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,

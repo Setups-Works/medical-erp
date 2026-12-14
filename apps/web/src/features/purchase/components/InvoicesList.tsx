@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { PurchaseInvoiceSummary } from "@meno/api-client";
 import { Badge, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -16,7 +17,11 @@ export function InvoicesList({ rows, loading, filtered, showBranch }: Props) {
     const s = invoiceStatus(r.status);
     return <Badge tint={s.tint}>{s.label}</Badge>;
   };
-  const docNo = (r: PurchaseInvoiceSummary) => <span className="font-mono text-[13px] font-medium text-ink">{r.docNo}</span>;
+  const docNo = (r: PurchaseInvoiceSummary) => (
+    <Link href={`/purchase/invoices/new/?id=${r.id}`} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2">
+      {r.docNo}
+    </Link>
+  );
   const theirs = (r: PurchaseInvoiceSummary) => (r.supplierInvoiceNo ? `${r.supplierInvoiceNo}${r.supplierInvoiceDate ? `, ${formatDate(r.supplierInvoiceDate)}` : ""}` : "");
 
   if (!wide) {

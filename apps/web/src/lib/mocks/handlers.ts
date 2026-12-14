@@ -4574,6 +4574,51 @@ const invoiceFlag = () => {
     return "";
   }
 };
+// ---- purchase invoice entry (/purchase/invoices/new). Mock totals only: one rate, same state.
+type MockEntry = Record<string, unknown> & { id: string; status: string; version: number };
+const mockEntries: MockEntry[] = [];
+const paise = (n: number) => n.toFixed(2);
+const purchaseEntryHandlers = [
+  http.get(
+    `${API}/items/search`,
+    withAuth(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: mockItems().filter((i) => i.active && `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)).slice(0, 10).map((i) => ({ id: i.id, code: i.code, name: i.name })) });
+    }),
+  ),
+  http.post(
+    `${API}/purchase-invoices`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("purchase.invoice.create")) return denied();
+      const b = (await request.json()) as { supplierInvoiceNo: string; supplierInvoiceDate: string; lines: Record<string, string>[] };
+      if (mockEntries.some((e) => e.supplierInvoiceNo === b.supplierInvoiceNo && e.status !== "REVERSED")) return problem(409, "PURCHASE_DUPLICATE_SUPPLIER_INVOICE", "This supplier invoice number has already been entered this year.");
+      const lines = b.lines.map((l, i) => {
+        const taxable = Number(l.qty) * Number(l.rate);
+        return { ...l, lineNo: i + 1, itemName: mockItems().find((m) => m.id === l.itemId)?.name ?? "Medicine", freeQty: l.freeQty ?? "0", gstRate: "12", taxable: paise(taxable), total: paise(taxable * 1.12) };
+      });
+      const taxable = lines.reduce((a, l) => a + Number(l.taxable), 0);
+      const entry: MockEntry = { id: crypto.randomUUID(), docNo: `PI/${mockEntries.length + 1}`, supplierName: "Sample Distributors", branchName: "Main shop", supplierInvoiceNo: b.supplierInvoiceNo, supplierInvoiceDate: b.supplierInvoiceDate, status: "DRAFT", version: 0, discount: "0.00", taxable: paise(taxable), cgst: paise(taxable * 0.06), sgst: paise(taxable * 0.06), igst: "0.00", roundOff: "0.00", grandTotal: paise(taxable * 1.12), lines };
+      mockEntries.push(entry);
+      return HttpResponse.json(entry, { status: 201 });
+    }),
+  ),
+  http.get(`${API}/purchase-invoices/:id`, withAuth(({ params }) => {
+    const e = mockEntries.find((x) => x.id === params.id);
+    return e ? HttpResponse.json(e) : problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+  })),
+  http.post(`${API}/purchase-invoices/:id/post`, withAuth(({ params }) => {
+    const e = mockEntries.find((x) => x.id === params.id);
+    if (!e) return problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+    Object.assign(e, { status: "POSTED", version: e.version + 1 });
+    return HttpResponse.json(e);
+  })),
+  http.post(`${API}/purchase-invoices/:id/reverse`, withAuth(async ({ params, request }) => {
+    const e = mockEntries.find((x) => x.id === params.id);
+    if (!e) return problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+    Object.assign(e, { status: "REVERSED", version: e.version + 1, reverseReason: ((await request.json()) as { reason: string }).reason });
+    return HttpResponse.json(e);
+  })),
+];
 const purchaseInvoiceHandlers = [
   http.get(
     `${API}/purchase-invoices`,
@@ -8097,6 +8142,8 @@ const bannedHandlers = [
 ];
 
 export const builtHandlers = [
+  // before the item routes: /items/search must not be read as /items/:id
+  ...purchaseEntryHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
