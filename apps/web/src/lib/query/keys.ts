@@ -145,6 +145,8 @@ export const keys = {
     reference: (q: string) => ["catalog", "reference", q] as const,
     profile: (id: string) => ["catalog", "profile", id] as const,
     barcodeKinds: ["catalog", "barcode-kinds"] as const,
+    bundles: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "bundles", "list", filter, page] as const,
+    bundleOptions: ["catalog", "bundles", "options"] as const,
     barcodes: (filter: Record<string, string | undefined>, page: number) => ["catalog", "barcodes", filter, page] as const,
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,

@@ -12,6 +12,8 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: Kits sold as one line and made of component medicines (master only).
+  name: Bundles
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -1205,6 +1207,7 @@ paths:
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
+          - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
@@ -1411,6 +1414,7 @@ paths:
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
+          - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
@@ -7025,6 +7029,285 @@ paths:
       summary: "Join: create your account from the invitation and sign in"
       tags:
       - Invitations
+  /api/v1/item-bundles:
+    get:
+      description: "q finds names, codes, barcodes and component medicine names containing\
+        \ it (names starting with it first); active = true / false filters. counts\
+        \ holds the active and inactive bundles for the search (whatever the active\
+        \ filter) for the tabs. Each bundle carries its components. Selling a bundle\
+        \ and taking stock from its components is NOT built."
+      operationId: listBundles
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundlePage"
+          description: One page of bundles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundlePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Bundles by name (page envelope)
+      tags:
+      - Bundles
+    post:
+      description: "A name, an optional code and barcode, and 2 or more different\
+        \ active medicines with a quantity each (limits: GET /options). The code and\
+        \ barcode must not belong to another bundle or to a medicine. No price is\
+        \ stored. Send an Idempotency-Key (UUID): repeating the request with the same\
+        \ key returns the same bundle (200, Idempotent-Replayed: true)."
+      operationId: createBundle
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same bundle
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBundleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: Added; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "COMMON_VALIDATION_FAILED, CATALOG_BUNDLE_QTY_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "CATALOG_BUNDLE_NAME_TAKEN, CATALOG_BUNDLE_CODE_TAKEN, CATALOG_BUNDLE_BARCODE_TAKEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "CATALOG_BUNDLE_COMPONENTS_COUNT, CATALOG_BUNDLE_COMPONENT_DUPLICATE,\
+            \ CATALOG_BUNDLE_COMPONENT_INVALID, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Add a bundle
+      tags:
+      - Bundles
+  /api/v1/item-bundles/by-item/{itemId}:
+    get:
+      description: "For the warning before a medicine is deactivated or discontinued:\
+        \ it is NOT blocked, the bundle would just no longer be usable. Another business's\
+        \ medicine is 404 CATALOG_ITEM_NOT_FOUND."
+      operationId: getBundlesUsingItem
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBundles"
+          description: "The bundles, by name"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBundles"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBundles"
+          description: CATALOG_ITEM_NOT_FOUND
+      summary: Active bundles that use a medicine
+      tags:
+      - Bundles
+  /api/v1/item-bundles/options:
+    get:
+      description: The fewest and most medicines a bundle may be made of (configuration)
+        and the text limits. Needs catalog.bundle.view.
+      operationId: getBundleOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundleOptions"
+          description: The limits
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundleOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Limits for the bundle form
+      tags:
+      - Bundles
+  /api/v1/item-bundles/{id}:
+    get:
+      description: ETag = version. Another business's id is 404.
+      operationId: getBundle
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: The bundle
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: CATALOG_BUNDLE_NOT_FOUND
+      summary: One bundle
+      tags:
+      - Bundles
+    put:
+      description: "If-Match: its version. The components are replaced by the list\
+        \ sent. An active bundle's components may be edited (nothing is posted against\
+        \ bundles yet). Only components that are new are checked for being active\
+        \ and not discontinued; making an inactive bundle active again checks them\
+        \ all. Saving without changes keeps the version. Never deleted: make it inactive\
+        \ (active = false) to keep its history."
+      operationId: updateBundle
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundleUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "COMMON_VALIDATION_FAILED, CATALOG_BUNDLE_QTY_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: CATALOG_BUNDLE_NOT_FOUND (also another business's bundle)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "COMMON_VERSION_CONFLICT, CATALOG_BUNDLE_NAME_TAKEN, CATALOG_BUNDLE_CODE_TAKEN,\
+            \ CATALOG_BUNDLE_BARCODE_TAKEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "CATALOG_BUNDLE_COMPONENTS_COUNT, CATALOG_BUNDLE_COMPONENT_DUPLICATE,\
+            \ CATALOG_BUNDLE_COMPONENT_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a bundle (whole set of values)
+      tags:
+      - Bundles
   /api/v1/item-categories:
     get:
       description: "Top-level groups first, each followed by its sub-groups. kind\
@@ -20208,6 +20491,145 @@ components:
           format: uuid
         name:
           type: string
+    Bundle:
+      type: object
+      properties:
+        active:
+          type: boolean
+        barcode:
+          type: string
+        code:
+          type: string
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleComponent"
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BundleComponent:
+      type: object
+      properties:
+        itemActive:
+          type: boolean
+        itemCode:
+          type: string
+        itemDiscontinued:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+    BundleComponentRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Decimal text above 0, below 100000, up to 4 decimals, e.g.\
+            \ \"2\" or \"0.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+    BundleCounts:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        inactive:
+          type: integer
+          format: int64
+    BundleOptions:
+      type: object
+      properties:
+        codeMax:
+          type: integer
+          format: int32
+        maxComponents:
+          type: integer
+          format: int32
+        minComponents:
+          type: integer
+          format: int32
+        nameMax:
+          type: integer
+          format: int32
+    BundlePage:
+      type: object
+      properties:
+        counts:
+          $ref: "#/components/schemas/BundleCounts"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bundle"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BundleUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        barcode:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{3,48})?\\s*"
+        code:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{1,30})?\\s*"
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleComponentRequest"
+          maxItems: 200
+          minItems: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - components
+      - name
+    BundleUse:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     Business:
       type: object
       properties:
@@ -24040,6 +24462,16 @@ components:
         max:
           type: integer
           format: int32
+    ItemBundles:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleUse"
     ItemCreateRequest:
       type: object
       properties:
@@ -25156,6 +25588,33 @@ components:
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
       required:
+      - name
+    NewBundleRequest:
+      type: object
+      properties:
+        barcode:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{3,48})?\\s*"
+        code:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{1,30})?\\s*"
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleComponentRequest"
+          maxItems: 200
+          minItems: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - components
       - name
     NewCategoryRequest:
       type: object
