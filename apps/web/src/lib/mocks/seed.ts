@@ -135,6 +135,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "audit.log.export",
     "audit.log.view",
     "audit.stream.manage",
+    "catalog.barcode.print",
     "catalog.bulk.approve",
     "catalog.bulk.update",
     "catalog.rack.manage",
@@ -183,7 +184,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.settings.view",
   ],
   BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
-  INVENTORY_MANAGER: ["catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
+  INVENTORY_MANAGER: ["catalog.barcode.print", "catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
 };
 
 // goods received notes (PUR-03): view and manage for the roles that receive stock. Appended here, not in the lists above,
@@ -297,6 +298,7 @@ export const PERMISSION_MODULES = [
     code: "catalog",
     label: "Medicines",
     permissions: [
+      ["catalog.barcode.print", "Print barcode labels for loose and repacked medicines"],
       ["catalog.bulk.approve", "Approve or reject bulk updates started by someone else"],
       ["catalog.bulk.update", "Preview and start bulk updates of medicines"],
       ["catalog.item.discontinue", "Mark a medicine discontinued and put it back in use"],

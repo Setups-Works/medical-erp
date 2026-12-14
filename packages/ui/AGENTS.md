@@ -16,3 +16,6 @@ Rules: add shadcn components with the CLI, then replace any default colours/radi
 
 ## BarcodeInput (Hub #509)
 `BarcodeInput` (+ pure `isScan` / `cleanCode` in `src/scan.ts`): barcode-first text box for POS and purchase. A scan (at least 4 characters, no gap over 50 ms, then Enter; pasting or editing never counts) calls `onScan(code)` and clears the box; typing then Enter calls `onSubmitText(text)`. The 50 ms / 4 character limits are the builder's choice (Meyyarivu to confirm with a real scanner). Item and party search: `Combobox` for short lists, `SearchPicker` (`features/purchase`) for API search; POS reuses them.
+
+## BarcodeSvg (INV-15, Hub #1295)
+`BarcodeSvg` draws a barcode as inline SVG (bars in `currentColor`, scales to its parent) from the pure encoder in `src/barcode.ts` (`barcodeSymbol`, `encodeEan13`, `encodeCode128`; tests `barcode.test.ts`). EAN-13 only for exactly 13 digits with a right GS1 check digit, Code 128 set B (printable ASCII) for every other code. No other symbology (QR is not built) and no dependency.

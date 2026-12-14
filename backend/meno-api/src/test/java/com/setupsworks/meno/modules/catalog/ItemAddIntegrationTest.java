@@ -368,6 +368,16 @@ class ItemAddIntegrationTest {
                 .content("{\"code\":\"NOPE-1\"}")).andExpect(status().isForbidden());
         mvc.perform(post(ITEMS + "/" + itemA + "/barcodes/generate").header("Authorization", billing)).andExpect(status().isForbidden());
         mvc.perform(delete(ITEMS + "/" + itemA + "/barcodes/" + UUID.randomUUID()).header("Authorization", billing)).andExpect(status().isForbidden());
+        // Label printing (INV-15): the options are configuration for owner and inventory manager only.
+        call(get(BARCODES + "/label-options"), a).andExpect(status().isOk()).andExpect(jsonPath("$.sizes.length()").value(3))
+                .andExpect(jsonPath("$.sizes[1].code").value("STANDARD_50X25")).andExpect(jsonPath("$.sizes[1].widthMm").value("50"))
+                .andExpect(jsonPath("$.fields.length()").value(6)).andExpect(jsonPath("$.fields[0].code").value("NAME"))
+                .andExpect(jsonPath("$.maxPerJob").value(200));
+        call(get(BARCODES + "/label-options"), b).andExpect(status().isOk());
+        mvc.perform(get(BARCODES + "/label-options").header("Authorization", billing)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
+        mvc.perform(get(BARCODES + "/label-options").header("Authorization", staffBearer(a, "INVENTORY_MANAGER"))).andExpect(status().isOk());
+        mvc.perform(get(BARCODES + "/label-options").header("Authorization", staffBearer(a, "PHARMACIST"))).andExpect(status().isForbidden());
         // An inventory manager can add.
         String inventory = staffBearer(a, "INVENTORY_MANAGER");
         mvc.perform(post(ITEMS).header("Authorization", inventory).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"By Manager\"}"))

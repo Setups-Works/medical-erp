@@ -861,6 +861,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes/label-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Options of the label print screen (INV-15)
+         * @description Label sizes in millimetres, the fields a label can show and the most labels in one job. All from configuration (meno.catalog.labels.*), the same for every business. Needs catalog.barcode.print.
+         */
+        get: operations["labelOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/barcodes/lookup": {
         parameters: {
             query?: never;
@@ -9645,6 +9665,23 @@ export interface components {
             code?: string;
             label?: string;
         };
+        LabelField: {
+            code?: string;
+            defaultOn?: boolean;
+            label?: string;
+        };
+        LabelOptions: {
+            fields?: components["schemas"]["LabelField"][];
+            /** Format: int32 */
+            maxPerJob?: number;
+            sizes?: components["schemas"]["LabelSize"][];
+        };
+        LabelSize: {
+            code?: string;
+            heightMm?: string;
+            label?: string;
+            widthMm?: string;
+        };
         LegalHoldRequest: {
             legalHold: boolean;
         };
@@ -15152,6 +15189,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KindOption"][];
+                };
+            };
+        };
+    };
+    labelOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOptions"];
                 };
             };
         };
