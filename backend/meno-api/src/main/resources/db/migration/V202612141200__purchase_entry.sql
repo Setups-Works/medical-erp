@@ -18,7 +18,8 @@ alter table purchase_invoice
     add column idempotency_key uuid,
     add column reversed_at     timestamptz,
     add column reverse_reason  varchar(200),
-    add constraint ck_purchase_invoice_reversed check ((status = 'REVERSED') = (reversed_at is not null)) not valid;
+    -- A reversal time only ever sits on a reversed invoice (older reversed rows may have none).
+    add constraint ck_purchase_invoice_reversed check (reversed_at is null or status = 'REVERSED');
 create unique index ux_purchase_invoice_idempotency
     on purchase_invoice (tenant_id, created_by, idempotency_key) where idempotency_key is not null;
 
