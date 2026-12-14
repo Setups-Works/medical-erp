@@ -6190,7 +6190,7 @@ const OPENING_STOCK_IMPORT_COLUMNS = [
   { key: "expiry", label: "Expiry", required: true, help: "MM/YYYY or YYYY-MM-DD: the last day of that month.", example: "12/2027" },
   { key: "mrp", label: "MRP", required: true, help: "Rupees per pack, above 0, up to 2 decimals.", example: "45.50" },
   { key: "purchaseRate", label: "Purchase rate", required: false, help: "Rupees per pack you paid. Used for stock value.", example: "32.00" },
-  { key: "quantity", label: "Quantity", required: true, help: "Packs in stock, above 0, up to 4 decimals.", example: "120" },
+  { key: "quantity", label: "Quantity", required: true, help: "Packs in stock (a part pack as a decimal), above 0, up to 4 decimals.", example: "120" },
 ];
 const OPENING_BALANCE_IMPORT_COLUMNS = [
   { key: "partyType", label: "Type", required: true, help: "Supplier, Customer or Retailer.", example: "Supplier" },

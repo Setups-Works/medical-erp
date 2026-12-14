@@ -30,6 +30,16 @@ public class OpeningStockStore {
                 new MapSqlParameterSource("tenantId", tenantId).addValue("code", code.toLowerCase(java.util.Locale.ROOT)));
     }
 
+    /** The medicine's pack and loose units; either may be null. */
+    public record Units(UUID packUnitId, UUID looseUnitId) {
+    }
+
+    public Units units(UUID tenantId, UUID itemId) {
+        return jdbc.queryForObject("select pack_unit_id, loose_unit_id from item where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", itemId),
+                (rs, n) -> new Units(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)));
+    }
+
     public UUID branchByCode(UUID tenantId, String code) {
         return one("select id from branch where tenant_id = :tenantId and upper(code) = :code",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("code", code.toUpperCase(java.util.Locale.ROOT)));
@@ -55,16 +65,18 @@ public class OpeningStockStore {
 
     /** Creates the batch, its balance and the OPENING movement in the caller's transaction; returns the batch id. */
     public UUID insertOpening(UUID tenantId, UUID branchId, UUID itemId, String batchNo, LocalDate expiry,
-            BigDecimal mrp, BigDecimal purchaseRate, BigDecimal qty, UUID userId, Instant now) {
+            BigDecimal mrp, BigDecimal purchaseRate, BigDecimal landedCost, BigDecimal qty, UUID userId, Instant now) {
         UUID batchId = Uuids.v7();
         Timestamp at = Timestamp.from(now);
         jdbc.update("""
                 insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, purchase_rate,
-                                   created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :branchId, :itemId, :batchNo, :expiry, :mrp, :rate, :now, :by, :now, :by)""",
+                                   landed_cost, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :branchId, :itemId, :batchNo, :expiry, :mrp, :rate, :landed, :now, :by, :now,
+                        :by)""",
                 new MapSqlParameterSource("id", batchId).addValue("tenantId", tenantId).addValue("branchId", branchId)
                         .addValue("itemId", itemId).addValue("batchNo", batchNo).addValue("expiry", Date.valueOf(expiry))
                         .addValue("mrp", mrp).addValue("rate", purchaseRate, Types.NUMERIC)
+                        .addValue("landed", landedCost, Types.NUMERIC)
                         .addValue("now", at).addValue("by", userId, Types.OTHER));
         jdbc.update("""
                 insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, created_by, updated_at,

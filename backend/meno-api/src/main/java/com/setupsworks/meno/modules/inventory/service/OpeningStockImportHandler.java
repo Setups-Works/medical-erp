@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.inventory.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -16,6 +17,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.catalog.api.UnitConversions;
 import com.setupsworks.meno.modules.imports.api.DuplicateKey;
 import com.setupsworks.meno.modules.imports.api.ImportColumn;
 import com.setupsworks.meno.modules.imports.api.ImportHandler;
@@ -36,7 +38,9 @@ import org.springframework.stereotype.Component;
  * day of that month (CALCULATIONS.md section 18); a batch that has already expired is an error (return it to the
  * supplier instead of stocking it); a batch that already exists (same branch, medicine, batch number, expiry and MRP)
  * is an error: an import never adds to existing stock; quantity is above 0 with up to 4 decimals; MRP above 0 with up
- * to 2; the purchase rate is optional and is what stock valuation uses until a purchase sets a landed cost.
+ * to 2; the purchase rate is optional. The file counts packs; stock is kept in base units (CALCULATIONS.md), so a
+ * medicine with a loose unit needs a conversion from its pack unit, and its cost per base unit is the pack rate
+ * divided by the units in a pack.
  */
 @Component
 class OpeningStockImportHandler implements ImportHandler {
@@ -53,8 +57,10 @@ class OpeningStockImportHandler implements ImportHandler {
     private final OpeningStockStore store;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final UnitConversions conversions;
 
-    OpeningStockImportHandler(OpeningStockStore store, AuditRecorder audit, Clock clock) {
+    OpeningStockImportHandler(OpeningStockStore store, AuditRecorder audit, Clock clock, UnitConversions conversions) {
+        this.conversions = conversions;
         this.store = store;
         this.audit = audit;
         this.clock = clock;
@@ -88,7 +94,7 @@ class OpeningStockImportHandler implements ImportHandler {
                 new ImportColumn("mrp", "MRP", true, "Rupees per pack, above 0, up to 2 decimals.", "45.50"),
                 new ImportColumn("purchaseRate", "Purchase rate", false,
                         "Rupees per pack you paid. Used for stock value.", "32.00"),
-                new ImportColumn("quantity", "Quantity", true, "Packs in stock, above 0, up to 4 decimals.", "120"));
+                new ImportColumn("quantity", "Quantity", true, "Packs in stock (a part pack as a decimal), above 0, up to 4 decimals.", "120"));
     }
 
     @Override
@@ -150,6 +156,10 @@ class OpeningStockImportHandler implements ImportHandler {
             errors.add(new RowError("quantity", "INVENTORY_OPENING_QTY_INVALID",
                     "Enter the quantity above 0, with up to 4 decimals."));
         }
+        if (item != null && unitsPerPack(tenantId, item) == null) {
+            errors.add(new RowError("itemCode", "INVENTORY_OPENING_UNIT_CONVERSION_MISSING",
+                    "Set how many loose units are in a pack of this medicine under Unit conversion."));
+        }
         if (errors.isEmpty() && store.batchExists(tenantId, branch, item, batchNo, expiry, mrp)) {
             errors.add(new RowError("batchNo", "INVENTORY_OPENING_BATCH_EXISTS",
                     "This batch is already in stock. An import never adds to existing stock."));
@@ -166,13 +176,28 @@ class OpeningStockImportHandler implements ImportHandler {
             throw new ImportRowRejected(List.of(new RowError("itemCode", "INVENTORY_OPENING_ITEM_UNKNOWN",
                     "The medicine or branch no longer exists.")));
         }
-        BigDecimal qty = new BigDecimal(row.text("quantity"));
+        BigDecimal perPack = unitsPerPack(tenantId, item);
+        if (perPack == null) {
+            throw new ImportRowRejected(List.of(new RowError("itemCode", "INVENTORY_OPENING_UNIT_CONVERSION_MISSING",
+                    "The medicine's unit conversion was removed.")));
+        }
+        BigDecimal qty = new BigDecimal(row.text("quantity")).multiply(perPack).setScale(4, RoundingMode.HALF_UP);
+        BigDecimal rate = money(row.text("purchaseRate"));
         UUID batchId = store.insertOpening(tenantId, branch, item, row.text("batchNo"), expiry(row.text("expiry")),
-                money(row.text("mrp")), money(row.text("purchaseRate")), qty, TenantContext.userId().orElse(null),
-                clock.instant());
+                money(row.text("mrp")), rate, rate == null ? null : rate.divide(perPack, 4, RoundingMode.HALF_UP), qty,
+                TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BATCH, batchId,
                 "Opening stock of " + qty.stripTrailingZeros().toPlainString() + " from an import"));
         return batchId;
+    }
+
+    /** Base units in one pack: 1 without a loose unit; null when the conversion is missing. */
+    private BigDecimal unitsPerPack(UUID tenantId, UUID item) {
+        var units = store.units(tenantId, item);
+        if (units.packUnitId() == null || units.looseUnitId() == null) {
+            return BigDecimal.ONE;
+        }
+        return conversions.factor(units.packUnitId(), units.looseUnitId()).orElse(null);
     }
 
     private UUID branch(ImportRow row) {

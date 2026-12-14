@@ -170,6 +170,41 @@ class ImportOpeningDataIntegrationTest {
     }
 
     @Test
+    void openingStockOfAMedicineSoldLooseIsKeptInBaseUnits() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "impunits", "opening-terms");
+        addBranches(owner, "MAIN");
+        addItem(owner, "STRIP1", true);
+        addItem(owner, "NOCONV", true);
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            UUID strip = Uuids.v7();
+            UUID tablet = Uuids.v7();
+            jdbc.update("""
+                    insert into unit (id, tenant_id, code, name, created_at, updated_at)
+                    values (?, ?, 'STR', 'Strip', now(), now()), (?, ?, 'TAB', 'Tablet', now(), now())""",
+                    strip, owner.tenantId(), tablet, owner.tenantId());
+            jdbc.update("""
+                    insert into unit_conversion (id, tenant_id, from_unit_id, to_unit_id, factor, created_at, updated_at)
+                    values (?, ?, ?, ?, 10, now(), now())""", Uuids.v7(), owner.tenantId(), strip, tablet);
+            jdbc.update("update item set pack_unit_id = ?, loose_unit_id = ? where code = 'STRIP1'", strip, tablet);
+            jdbc.update("update item set pack_unit_id = ?, loose_unit_id = ? where code = 'NOCONV'", tablet, strip);
+            return null;
+        });
+        UUID job = upload(owner, "opening_stock", String.join("\n",
+                "Medicine code,Batch number,Expiry,MRP,Purchase rate,Quantity",
+                "STRIP1,B1,12/2099,45.50,32,12.5",
+                "NOCONV,B1,12/2099,45.50,32,1"));
+        awaitStatus(owner, job, "VALIDATED");
+        call(get(URL + "/" + job), owner).andExpect(jsonPath("$.validRows").value(1))
+                .andExpect(jsonPath("$.errorRows").value(1));
+        String etag = call(get(URL + "/" + job), owner).andReturn().getResponse().getHeader("ETag");
+        call(post(URL + "/" + job + "/approve").header("If-Match", etag), owner).andExpect(status().isAccepted());
+        awaitStatus(owner, job, "COMPLETED");
+        assertThat(stored(owner, "select qty::text from stock_balance")).isEqualTo("125.0000");
+        assertThat(stored(owner, "select purchase_rate::text || ' ' || landed_cost::text from batch"))
+                .isEqualTo("32.0000 3.2000");
+    }
+
+    @Test
     void permissionsAndAnotherBusinessesData() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "impopena", "opening-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "impopenb", "opening-terms");
