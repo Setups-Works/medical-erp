@@ -4142,6 +4142,56 @@ const financeHandlers = [
     }),
   ),
 ];
+// ---- reorder management (/inventory/reorder, PUR-11, MKT-01). One low medicine; the short book is kept in memory per business.
+type MockShort = { id: string; itemId: string; itemCode: string; itemName: string; qty: string | null; note: string | null; status: string; createdAt: string; version: number };
+const mockShortBook: Record<string, MockShort[]> = {};
+const REORDER_ITEM = "00000000-0000-7000-8000-000000000001";
+const reorderHandlers = [
+  http.get(
+    `${API}/reorder/suggestions`,
+    withAuth(({ tenant, user }) => {
+      if (!permissionsOf(user).includes("purchase.reorder.view")) return denied();
+      const item = mockItems().find((i) => i.id === REORDER_ITEM);
+      const open = (mockShortBook[tenant.id] ?? []).find((e) => e.status === "OPEN" && e.itemId === REORDER_ITEM);
+      const rows = [
+        { itemId: REORDER_ITEM, itemCode: item?.code ?? "", itemName: item?.name ?? "Sample medicine", onHand: "4", onOrder: "0", minQty: "10", maxQty: "50", soldQty: "60", avgDailySale: "2.0000", reorderPoint: "24", computedMin: "14", computedMax: "44", suggestedQty: "46", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", rate: "12.5000", shortBookId: open?.id ?? null, shortBookVersion: open?.version ?? 0, reasons: open ? ["SHORT_BOOK", "BELOW_MINIMUM"] : ["BELOW_MINIMUM"] },
+      ];
+      const branches = tenant.branches.length ? tenant.branches.map((b) => ({ id: b.id, name: b.details.name ?? "" })) : [{ id: "00000000-0000-7000-8000-0000000000b1", name: "Main shop" }];
+      return HttpResponse.json({ branches, branchId: branches[0]?.id ?? null, velocityDays: 30, leadTimeDays: 7, coverDays: 15, canManage: permissionsOf(user).includes("purchase.reorder.manage"), rows });
+    }),
+  ),
+  http.get(`${API}/short-book`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("purchase.reorder.view") ? HttpResponse.json({ items: (mockShortBook[tenant.id] ?? []).filter((e) => e.status === "OPEN") }) : denied()))),
+  http.get(
+    `${API}/items/search`,
+    withAuth(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: mockItems().filter((i) => i.active && `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)).slice(0, 10).map((i) => ({ id: i.id, code: i.code, name: i.name, manufacturerName: null })) });
+    }),
+  ),
+  http.post(
+    `${API}/short-book`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("purchase.reorder.manage")) return denied();
+      const b = (await request.json()) as { itemId: string; qty?: string; note?: string };
+      const rows = (mockShortBook[tenant.id] ??= []);
+      if (rows.some((e) => e.status === "OPEN" && e.itemId === b.itemId)) return problem(409, "PURCHASE_SHORTBOOK_EXISTS", "This medicine is already in the short book for this branch.");
+      const item = mockItems().find((i) => i.id === b.itemId);
+      const row: MockShort = { id: crypto.randomUUID(), itemId: b.itemId, itemCode: item?.code ?? "", itemName: item?.name ?? "Medicine", qty: b.qty ?? null, note: b.note ?? null, status: "OPEN", createdAt: new Date().toISOString(), version: 0 };
+      rows.unshift(row);
+      return HttpResponse.json(row, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/short-book/:id/close`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("purchase.reorder.manage")) return denied();
+      const row = (mockShortBook[tenant.id] ?? []).find((e) => e.id === params.id);
+      if (!row) return problem(404, "PURCHASE_SHORTBOOK_NOT_FOUND", "This short book entry doesn't exist.");
+      Object.assign(row, { status: ((await request.json()) as { outcome: string }).outcome, version: row.version + 1 });
+      return HttpResponse.json(row);
+    }),
+  ),
+];
 // ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
 const wholesaleHandlers = [
   http.get(
@@ -8097,6 +8147,8 @@ const bannedHandlers = [
 ];
 
 export const builtHandlers = [
+  // before the item routes: /items/search must not be read as /items/:id
+  ...reorderHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,

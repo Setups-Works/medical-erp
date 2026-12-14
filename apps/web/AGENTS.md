@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Reorder management (Hub #1289)
+`/inventory/reorder` (`features/purchase` `ReorderScreen` + `ShortBookPanel`, hooks `reorderQueries.ts`): tabs Suggestions (select, edit quantity, one draft purchase order per supplier through `POST /api/v1/purchase-orders`, then close the short-book entries; "Set min, max" from sales calls the reorder-level endpoint for medicines without a level) and Short book (add with `SearchPicker` over `GET /api/v1/items/search`, close). Needs `purchase.reorder.view`; ordering also `purchase.order.manage`. Mock handlers are registered first so `/items/search` is not read as `/items/:id`. E2E `reorder.spec.ts`.
