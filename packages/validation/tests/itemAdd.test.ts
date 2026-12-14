@@ -5,7 +5,7 @@ const base: ItemAddForm = {
   name: "Paracip 650 Tablet", printName: "", marketedBy: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
   categoryId: "", therapeuticClassId: "", storageConditionId: "", shelfLifeMonths: "", warrantyMonths: "", barcodeEnabled: true, batchEnabled: true,
   remarks: "", composition: "", dosageForm: "", packType: "", packQuantity: "", packLabel: "", packUnitId: "", looseUnitId: "", schedule: "",
-  rxRequired: "UNSET", hsnCode: "", taxRateId: "", taxInclusive: false, active: true, barcodes: [], generateBarcode: false,
+  rxRequired: "UNSET", hsnCode: "", taxRateId: "", taxInclusive: false, active: true, barcodes: [], generateBarcode: false, purchaseDiscountPct: "", saleDiscountPct: "", maxDiscountPct: "", minMarkupPct: "", maxMarkupPct: "", commissionPct: "", leadTimeDays: "", supplier1: "", supplier2: "", supplier3: "",
 };
 const messages = (v: ItemAddForm) => {
   const r = itemAddForm.safeParse(v);

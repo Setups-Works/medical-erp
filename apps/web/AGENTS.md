@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Item defaults on Add medicine (Hub #180)
+`ItemPriceDefaults` (Pricing & tax tab) and `ItemStockDefaults` (Stock tab: lead time, three ranked suppliers, shown with `party.supplier.view`); `ItemDefaultsCard` on the medicine details page reads the profile's `defaults`.

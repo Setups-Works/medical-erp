@@ -24076,6 +24076,8 @@ components:
           maxLength: 500
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        defaults:
+          $ref: "#/components/schemas/ItemDefaultsRequest"
         department:
           type: string
           maxLength: 50
@@ -24175,6 +24177,67 @@ components:
           minimum: 1
       required:
       - name
+    ItemDefaultsRequest:
+      type: object
+      properties:
+        commissionPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        leadTimeDays:
+          type: integer
+          format: int32
+          maximum: 365
+          minimum: 0
+        maxDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        maxMarkupPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        minMarkupPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        preferredSupplierIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 5
+          minItems: 0
+        purchaseDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        saleDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+    ItemDefaultsView:
+      type: object
+      properties:
+        commissionPct:
+          type: string
+        leadTimeDays:
+          type: integer
+          format: int32
+        maxDiscountPct:
+          type: string
+        maxMarkupPct:
+          type: string
+        minMarkupPct:
+          type: string
+        preferredSuppliers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreferredSupplier"
+        purchaseDiscountPct:
+          type: string
+        saleDiscountPct:
+          type: string
     ItemDetail:
       type: object
       properties:
@@ -24358,6 +24421,8 @@ components:
           type: boolean
         category:
           $ref: "#/components/schemas/Named"
+        defaults:
+          $ref: "#/components/schemas/ItemDefaultsView"
         department:
           type: string
         departmentLabel:
@@ -26638,6 +26703,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PracticeStepView"
+    PreferredSupplier:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PrescriptionDetail:
       type: object
       properties:

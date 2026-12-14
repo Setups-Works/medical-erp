@@ -13,7 +13,9 @@ import com.setupsworks.meno.modules.catalog.repository.BarcodeStore;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Profile;
+import com.setupsworks.meno.modules.catalog.repository.ItemDefaultsStore;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodeView;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
@@ -41,9 +43,14 @@ public class ItemProfileService {
     private final BarcodeProperties barcodeProperties;
     private final PermissionChecker permissions;
     private final Clock clock;
+    private final ItemDefaultsStore defaultsStore;
+    private final SupplierLookup suppliers;
 
     ItemProfileService(ItemStore items, ItemProfileQueries queries, BarcodeStore barcodes, TaxRateDirectory taxRates,
-            BarcodeProperties barcodeProperties, PermissionChecker permissions, Clock clock) {
+            BarcodeProperties barcodeProperties, PermissionChecker permissions, Clock clock,
+            ItemDefaultsStore defaultsStore, SupplierLookup suppliers) {
+        this.defaultsStore = defaultsStore;
+        this.suppliers = suppliers;
         this.items = items;
         this.queries = queries;
         this.barcodes = barcodes;
@@ -70,7 +77,16 @@ public class ItemProfileService {
             String natureLabel, Named category, Named therapeuticClass, Named storageCondition, UnitRef packUnit,
             UnitRef looseUnit, Integer shelfLifeMonths, Integer warrantyMonths, boolean barcodeEnabled,
             boolean batchEnabled, String remarks, String hsnCode, Gst gst, int maxBarcodes,
-            List<BarcodeView> barcodes) {
+            List<BarcodeView> barcodes, ItemDefaultsView defaults) {
+    }
+
+    /** Price and stock defaults as decimal text; a null is not set. Suppliers are in rank order, names by the screen. */
+    public record ItemDefaultsView(String purchaseDiscountPct, String saleDiscountPct, String maxDiscountPct,
+            String minMarkupPct, String maxMarkupPct, String commissionPct, Integer leadTimeDays,
+            List<PreferredSupplier> preferredSuppliers) {
+    }
+
+    public record PreferredSupplier(UUID id, String name) {
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +111,20 @@ public class ItemProfileService {
                 p.looseUnit() == null ? null : new UnitRef(p.looseUnit().id(), p.looseUnit().code(), p.looseUnit().name()),
                 x.shelfLifeMonths(), x.warrantyMonths(), x.barcodeEnabled(), x.batchEnabled(), x.remarks(),
                 item.values().hsnCode(), gst(item.values().hsnCode(), x.taxRateId(), x.taxInclusive()),
-                barcodeProperties.maxPerItem(), codes);
+                barcodeProperties.maxPerItem(), codes, defaults(tenantId, id));
+    }
+
+    private ItemDefaultsView defaults(UUID tenantId, UUID id) {
+        return defaultsStore.find(tenantId, id).map(d -> new ItemDefaultsView(text(d.purchaseDiscountPct()),
+                text(d.saleDiscountPct()), text(d.maxDiscountPct()), text(d.minMarkupPct()), text(d.maxMarkupPct()),
+                text(d.commissionPct()), d.leadTimeDays(), d.preferredSupplierIds().stream()
+                        .map(s -> suppliers.find(tenantId, s).map(r -> new PreferredSupplier(s, r.name())).orElse(null))
+                        .filter(java.util.Objects::nonNull).toList()))
+                .orElse(null);
+    }
+
+    private static String text(java.math.BigDecimal v) {
+        return v == null ? null : v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
     }
 
     Gst gst(String hsn, UUID ownRateId, boolean inclusive) {

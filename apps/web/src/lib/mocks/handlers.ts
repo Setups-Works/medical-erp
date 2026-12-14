@@ -1226,7 +1226,7 @@ const MOCK_DEPARTMENTS: [string, string][] = [["PHARMA", "Pharma"], ["OTC", "OTC
 const MOCK_NATURES: [string, string][] = [["GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]];
 const MOCK_BARCODE_KINDS: [string, string][] = [["EAN13", "EAN-13"], ["EAN8", "EAN-8"], ["UPCA", "UPC-A"], ["GTIN14", "GTIN-14"], ["INTERNAL", "Own label"], ["OTHER", "Other"]];
 const MOCK_MAX_BARCODES = 20;
-type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string };
+type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string; defaults?: { purchaseDiscountPct?: string; saleDiscountPct?: string; maxDiscountPct?: string; minMarkupPct?: string; maxMarkupPct?: string; commissionPct?: string; leadTimeDays?: number; preferredSupplierIds?: string[] } };
 type MockBarcode = { id: string; itemId: string; code: string; kind: string; createdAt: string };
 const itemExtras = new Map<string, MockItemExtras>();
 const mockBarcodes: MockBarcode[] = [{ id: "00000000-0000-7000-8000-00000000ba01", itemId: "00000000-0000-7000-8000-000000000001", code: "8901234567890", kind: "EAN13", createdAt: "2026-11-20T09:00:00.000Z" }];
@@ -1285,6 +1285,7 @@ const itemProfile = (item: MockItem) => {
     remarks: x?.remarks,
     barcodes: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView),
     maxBarcodes: MOCK_MAX_BARCODES,
+    defaults: x?.defaults && { ...x.defaults, preferredSuppliers: (x.defaults.preferredSupplierIds ?? []).map((id) => ({ id, name: "Sample Distributors" })) },
   };
 };
 const addItemHandlers = [
@@ -1412,6 +1413,7 @@ const addItemHandlers = [
         barcodeEnabled: b.barcodeEnabled !== false,
         batchEnabled,
         remarks: str(b.remarks),
+        defaults: b.defaults as MockItemExtras["defaults"],
       });
       codes.forEach((c, i) => mockBarcodes.push({ id: newId(), itemId: item.id, code: c, kind: kinds[i] ?? "OTHER", createdAt: new Date().toISOString() }));
       if (b.generateBarcode) {
