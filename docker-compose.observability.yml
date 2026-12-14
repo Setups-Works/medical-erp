@@ -30,7 +30,7 @@ services:
       - ./infrastructure/monitoring/loki/promtail.yml:/etc/promtail/promtail.yml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
   grafana:
-    image: grafana/grafana:12.1.0
+    image: grafana/grafana:13.4.0
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
