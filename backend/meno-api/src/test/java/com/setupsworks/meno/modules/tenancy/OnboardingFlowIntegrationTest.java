@@ -145,6 +145,11 @@ class OnboardingFlowIntegrationTest {
         call(post("/api/v1/onboarding/steps/TEAM/skip"), owner, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.steps[?(@.code == 'TEAM')].status").value("SKIPPED"));
 
+        // The optional Data step (open since V202612131600) comes next; skipping it is allowed.
+        call(get("/api/v1/onboarding"), owner, null).andExpect(jsonPath("$.nextStep").value("DATA"));
+        call(post("/api/v1/onboarding/steps/DATA/skip"), owner, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[?(@.code == 'DATA')].status").value("SKIPPED"));
+
         // The optional Devices step (open since V202612052100) comes next; skipping it is allowed.
         call(get("/api/v1/onboarding"), owner, null).andExpect(jsonPath("$.nextStep").value("DEVICES"));
         call(post("/api/v1/onboarding/steps/DEVICES/skip"), owner, null).andExpect(status().isOk())
