@@ -25,8 +25,8 @@ import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.inventory.api.Reorder;
 import com.setupsworks.meno.modules.inventory.api.ReorderFacts;
 import com.setupsworks.meno.modules.inventory.api.ReorderFacts.ItemStock;
+import com.setupsworks.meno.modules.inventory.api.UnitsSold;
 import com.setupsworks.meno.modules.purchase.repository.ReorderQueries;
-import com.setupsworks.meno.modules.sales.api.SalesHistory;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
@@ -54,18 +54,17 @@ public class ReorderService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
     private static final Pattern QTY = Pattern.compile("^\\d{1,10}(\\.\\d{1,3})?$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
-    private static final int MAX_SOLD_ROWS = 20_000;
 
     private final ReorderQueries queries;
     private final ReorderFacts stock;
-    private final SalesHistory sales;
+    private final UnitsSold sales;
     private final PurchaseOrderService orders;
     private final SettingsFacade settings;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ReorderService(ReorderQueries queries, ReorderFacts stock, SalesHistory sales, PurchaseOrderService orders,
+    ReorderService(ReorderQueries queries, ReorderFacts stock, UnitsSold sales, PurchaseOrderService orders,
             SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.queries = queries;
         this.stock = stock;
@@ -113,9 +112,7 @@ public class ReorderService {
         }
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
         Map<UUID, ItemStock> stocks = stock.stockAndLevels(tenantId, branchId, today);
-        Map<UUID, BigDecimal> sold = new HashMap<>();
-        sales.itemSales(tenantId, new SalesHistory.ItemFilter(branchId, today.minusDays(days - 1L), today, null), 0,
-                MAX_SOLD_ROWS).forEach(r -> sold.put(r.itemId(), r.qty().add(r.freeQty())));
+        Map<UUID, BigDecimal> sold = sales.unitsSold(tenantId, branchId, today.minusDays(days - 1L), today);
         Map<UUID, ReorderQueries.Entry> wanted = new LinkedHashMap<>();
         queries.entries(tenantId, branchId, "OPEN").forEach(e -> wanted.put(e.itemId(), e));
         Map<UUID, BigDecimal> onOrder = queries.onOrder(tenantId, branchId);
