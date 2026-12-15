@@ -30,9 +30,17 @@ line_total     = taxable_after_cd + gst
 - Invoice grand total rounded to the nearest rupee (**round-off** line, ±0.50), tenant-configurable.
 - Never sum rounded displays to compute totals; sum the stored 4-dp values then round once.
 
+## 3a. Compensation cess (GST-01)
+
+Cess is an ad valorem % from the tax table (`tax_rate.cess`, 0 for nearly every medicine) on the **same taxable value as GST** (Compensation Cess Act s.8 on the value under CGST s.15). It is rounded to 2 dp per line, shown on its own line, and **never split** between CGST and SGST. `total = taxable + GST + cess`.
+
+- Exclusive price (PTR, purchase): `cess = round(taxable × cess% / 100, 2)`.
+- MRP-inclusive price: `taxable4 = round(amount × 100 / (100 + gst% + cess%), 4)`, `tax = round(amount − taxable4, 2)`, `cess = round(tax × cess% / (gst% + cess%), 2)`, `gst = tax − cess`, `taxable = amount − tax`. ⚠ The proportional split is the builder's reading (RESEARCHED_ANSWERS R-55).
+- With cess 0 the result is exactly section 2's. Vectors: `gst/cess.json`; engines `lineWithCess` (Java) and `calcLineWithCess` (TypeScript).
+
 ## 4. Place of supply
 
-Intra-state if supplier state = place of supply (customer state; for walk-in retail = branch state) → CGST + SGST. Otherwise IGST.
+Intra-state if the supplier's state is the place of supply → CGST + SGST. Otherwise IGST. The place of supply is where the goods are delivered to the recipient (IGST Act s.10; RESEARCHED_ANSWERS R-54), taken from the recipient's GSTIN (its first two digits), else the recipient's state on record, else, for a counter sale to a walk-in, the branch's own state. A GSTIN wins over a state on the party. Vectors: `gst/place-of-supply.json`; engines `PlaceOfSupply.determine` (Java) and `placeOfSupply` (TypeScript). Not covered: supplies to or from SEZ, overseas, or "other territory" states.
 
 ## 5. Schemes (wholesale/purchase)
 
