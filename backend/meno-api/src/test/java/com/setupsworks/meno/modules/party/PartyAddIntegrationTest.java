@@ -2,6 +2,9 @@ package com.setupsworks.meno.modules.party;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -13,7 +16,12 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.common.gst.Gstin;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
+import com.setupsworks.meno.modules.integrations.api.GstinVerifier;
+import com.setupsworks.meno.modules.integrations.api.GstinVerifier.Failure;
+import com.setupsworks.meno.modules.integrations.api.GstinVerifier.GstinDetails;
+import com.setupsworks.meno.modules.integrations.api.GstinVerifier.GstinLookupException;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
 import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.security.TenantContext;
@@ -21,6 +29,7 @@ import com.setupsworks.meno.support.CrossTenantSupport;
 import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,6 +81,26 @@ class PartyAddIntegrationTest {
 
     @MockitoBean
     EmailSender emailSender;
+
+    @MockitoBean
+    GstinVerifier verifier;
+
+    /** The provider is off unless a test says what the portal answers (as in production with provider "none"). */
+    @BeforeEach
+    void providerOff() {
+        when(verifier.lookup(org.mockito.ArgumentMatchers.anyString()))
+                .thenThrow(new GstinLookupException(Failure.UNAVAILABLE, "provider off"));
+    }
+
+    /** A GSTIN with a right check character; the service caches by GSTIN, so each test uses its own. */
+    private static String gstin(String first14) {
+        for (char ch : "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray()) {
+            if (Gstin.hasValidFormat(first14 + ch) && Gstin.hasValidCheckCharacter(first14 + ch)) {
+                return first14 + ch;
+            }
+        }
+        throw new IllegalStateException(first14);
+    }
 
     @Test
     void addsSupplierWithEverythingAndOpensIt() throws Exception {
@@ -321,6 +350,47 @@ class PartyAddIntegrationTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private static GstinDetails portal(String gstin, String status) {
+        return new GstinDetails(gstin, "Portal Legal Name Ltd", "Portal Trade", status, "REGULAR",
+                java.time.LocalDate.of(2020, 1, 1), "CANCELLED".equals(status) ? java.time.LocalDate.of(2025, 5, 5) : null,
+                "Private Limited Company", java.util.List.of(), false, null, "test", java.time.Instant.parse("2026-12-15T10:00:00Z"));
+    }
+
+    @Test
+    void whatThePortalSaysIsStoredAndACancelledGstinIsRefused() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "pgst1", "items-terms");
+        String suspended = gstin("27EEEEE5555E1Z");
+        String cancelled = gstin("27FFFFF6666F1Z");
+        String offline = gstin("33GGGGG7777G1Z");
+        doReturn(portal(suspended, "SUSPENDED")).when(verifier).lookup(suspended);
+        doReturn(portal(cancelled, "CANCELLED")).when(verifier).lookup(cancelled);
+        doThrow(new GstinLookupException(Failure.UNAVAILABLE, "provider down")).when(verifier).lookup(offline);
+
+        // Suspended is saved, with the portal's words next to it.
+        String res = call(post(SUPPLIERS).contentType(MediaType.APPLICATION_JSON).content(supplier("Suspended Pharma", suspended, "27")), owner)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        call(get(SUPPLIERS + "/" + JsonPath.read(res, "$.id")), owner).andExpect(jsonPath("$.profile.gstStatus").value("SUSPENDED"))
+                .andExpect(jsonPath("$.profile.gstLegalName").value("Portal Legal Name Ltd"))
+                .andExpect(jsonPath("$.profile.gstCheckedAt").value("2026-12-15T10:00:00Z"));
+
+        // Cancelled is refused for a supplier and for a customer, and nothing is saved.
+        post422(owner, supplier("Cancelled Pharma", cancelled, "27"), "PARTY_GSTIN_CANCELLED", "gstin");
+        call(post(CUSTOMERS).contentType(MediaType.APPLICATION_JSON).content(party("Cancelled Retailer", "RETAILER", "REGULAR", cancelled, "27", "[]")), owner)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_GSTIN_CANCELLED"));
+        Integer saved = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.queryForObject(
+                "select count(*) from party where gstin = ?", Integer.class, cancelled));
+        assertThat(saved).isZero();
+
+        // The portal being down never blocks a save: no status is stored.
+        String down = call(post(SUPPLIERS).contentType(MediaType.APPLICATION_JSON).content(supplier("Offline Pharma", offline, "33")), owner)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        call(get(SUPPLIERS + "/" + JsonPath.read(down, "$.id")), owner).andExpect(jsonPath("$.profile.gstStatus").doesNotExist());
+
+        // Another business sees none of it.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "pgst2", "items-terms");
+        call(get(SUPPLIERS + "/" + JsonPath.read(res, "$.id")), other).andExpect(status().isNotFound());
+    }
 
     private void post422(SignedUp who, String body, String code, String field) throws Exception {
         call(post(SUPPLIERS).contentType(MediaType.APPLICATION_JSON).content(body), who)

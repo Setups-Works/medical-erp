@@ -146,3 +146,55 @@ test.describe("add customer", () => {
     await expect(page.getByTestId("customer-profile")).toContainText("CUS-000001");
   });
 });
+
+test.describe("GSTIN fetch (PTY-15)", () => {
+  test("Fetch fills what is empty, and a cancelled GSTIN is refused on save", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/suppliers/");
+    await page.getByTestId("add-supplier").click();
+
+    // Nothing typed: Fetch asks for the GSTIN, and a wrong one is caught before any lookup.
+    await page.getByTestId("gstin-fetch").click();
+    await expect(page.getByText("Enter the GSTIN to fetch details.")).toBeVisible();
+    await page.getByTestId("party-gstin").fill("33BBBBB1111B1ZA");
+    await page.getByTestId("gstin-fetch").click();
+    await expect(page.getByText(/Check the GSTIN/)).toBeVisible();
+
+    // A good one fills the name, registration type and billing address, and says so.
+    await page.getByTestId("party-gstin").fill(GSTIN);
+    await page.getByTestId("gstin-fetch").click();
+    await expect(page.getByTestId("gstin-result")).toContainText("Demo Pharma Private Limited");
+    await expect(page.getByTestId("party-name")).toHaveValue("Demo Medicals");
+    await expect(page.getByTestId("address-0-line1")).toHaveValue("12 Demo Street");
+    await expect(page.getByRole("combobox", { name: "GST registration type" })).toContainText("Regular");
+
+    // What was typed is never overwritten: a second fetch leaves an edited name alone.
+    await page.getByTestId("party-name").fill("My Own Name");
+    await page.getByTestId("gstin-fetch").click();
+    await expect(page.getByTestId("gstin-result")).toBeVisible();
+    await expect(page.getByTestId("party-name")).toHaveValue("My Own Name");
+
+    // The portal now says cancelled: the form says so, and saving is refused on the GSTIN field.
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.gstin", "cancelled"));
+    await page.getByTestId("gstin-fetch").click();
+    await expect(page.getByTestId("gstin-result")).toContainText("GSTIN cancelled");
+    await choose(page, "Supplier type", "Distributor");
+    await page.getByTestId("contact-0-person").fill("Primary Person");
+    await page.getByTestId("contact-0-mobile").fill("9876543210");
+    await page.getByTestId("address-0").getByRole("combobox", { name: /City/ }).fill("Demo City");
+    await page.getByRole("button", { name: "Save supplier" }).click();
+    await expect(page.getByText(/shows this GSTIN as cancelled, so it can.t be saved/).first()).toBeVisible();
+    await expect(page).toHaveURL(/\/masters\/suppliers\/new\/?$/);
+  });
+
+  test("a portal that is down never blocks the form", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.gstin", "down"));
+    await page.goto("/masters/customers/");
+    await page.getByTestId("add-customer").click();
+    await page.getByTestId("party-gstin").fill(GSTIN);
+    await page.getByTestId("gstin-fetch").click();
+    await expect(page.getByTestId("gstin-result")).toContainText("Couldn't verify now");
+    await expect(page.getByTestId("party-name")).toHaveValue("");
+  });
+});

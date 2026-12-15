@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## GSTIN fetch on the Add supplier / customer form (Hub #1179, PTY-15)
+`PartyFormScreen` has a Fetch button next to the GSTIN (`useGstinLookup`): it fills the name, registration type and billing address only where they are empty, never overwrites typed text, and shows the portal's status with `gstStatusTone` (Cancelled blocks, Suspended warns). A cancelled GSTIN is also refused by the API on save (`PARTY_GSTIN_CANCELLED`, shown on the GSTIN field). The details page shows the stored GST status. Mock switch for E2E: `sessionStorage["meno.mock.gstin"]` = `cancelled` | `suspended` | `down`.
