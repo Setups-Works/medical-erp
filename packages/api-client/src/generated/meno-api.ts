@@ -3044,6 +3044,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/shortcuts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The keys I changed */
+        get: operations["listMyShortcuts"];
+        put?: never;
+        post?: never;
+        /** Put every shortcut back to its default */
+        delete: operations["resetMyShortcuts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/shortcuts/{shortcutId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the keys of one shortcut */
+        put: operations["setMyShortcut"];
+        post?: never;
+        /** Put one shortcut back to its default */
+        delete: operations["resetMyShortcut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/medicine-reference/products/{productId}": {
         parameters: {
             query?: never;
@@ -12347,6 +12383,9 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        ShortcutKeysRequest: {
+            keys: string;
+        };
         SignupRequest: {
             acceptedTermsVersion: string;
             businessName: string;
@@ -13090,6 +13129,13 @@ export interface components {
             assignable?: boolean;
             code?: string;
             label?: string;
+        };
+        UserShortcut: {
+            keys?: string;
+            shortcutId?: string;
+        };
+        UserShortcuts: {
+            items?: components["schemas"]["UserShortcut"][];
         };
         UserView: {
             email?: string;
@@ -21575,6 +21621,108 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Manufacturer"];
                 };
+            };
+        };
+    };
+    listMyShortcuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only changed shortcuts; the rest are the defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcuts"];
+                };
+            };
+        };
+    };
+    resetMyShortcuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setMyShortcut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shortcutId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortcutKeysRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcut"];
+                };
+            };
+            /** @description IDENTITY_SHORTCUT_KEYS_INVALID, IDENTITY_SHORTCUT_ID_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcut"];
+                };
+            };
+            /** @description IDENTITY_SHORTCUT_KEYS_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcut"];
+                };
+            };
+        };
+    };
+    resetMyShortcut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shortcutId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, also when it was never changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

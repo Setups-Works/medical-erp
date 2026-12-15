@@ -4142,6 +4142,26 @@ const financeHandlers = [
     }),
   ),
 ];
+// ---- my keyboard shortcuts (MKT-08). Kept in memory per signed-in person.
+const myShortcuts: Record<string, Map<string, string>> = {};
+const shortcutsOf = (userId: string) => (myShortcuts[userId] ??= new Map());
+const shortcutKeysPattern = /^(F([1-9]|1[0-2])|((Ctrl|Alt)\+){1,2}(Shift\+)?([A-Z0-9]|F([1-9]|1[0-2])|Esc|Del|Enter|Tab|Space|←|↑|→|↓|[-=,./;'\[\]\\]))$/;
+const shortcutHandlers = [
+  http.get(`${API}/me/shortcuts`, withAuth(({ user }) => HttpResponse.json({ items: [...shortcutsOf(user.id)].map(([shortcutId, keys]) => ({ shortcutId, keys })).sort((a, b) => a.shortcutId.localeCompare(b.shortcutId)) }))),
+  http.put(
+    `${API}/me/shortcuts/:id`,
+    withAuth(async ({ user, request, params }) => {
+      const keys = String(((await request.json()) as { keys?: string }).keys ?? "").trim();
+      if (!shortcutKeysPattern.test(keys)) return problem(400, "IDENTITY_SHORTCUT_KEYS_INVALID", "Use a function key, or Ctrl or Alt with a key, for example Ctrl+Alt+B.");
+      const mine = shortcutsOf(user.id);
+      if ([...mine].some(([id, k]) => id !== params.id && k === keys)) return problem(409, "IDENTITY_SHORTCUT_KEYS_TAKEN", "You already use these keys for another shortcut.");
+      mine.set(String(params.id), keys);
+      return HttpResponse.json({ shortcutId: params.id, keys });
+    }),
+  ),
+  http.delete(`${API}/me/shortcuts/:id`, withAuth(({ user, params }) => { shortcutsOf(user.id).delete(String(params.id)); return new HttpResponse(null, { status: 204 }); })),
+  http.delete(`${API}/me/shortcuts`, withAuth(({ user }) => { shortcutsOf(user.id).clear(); return new HttpResponse(null, { status: 204 }); })),
+];
 // ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
 const wholesaleHandlers = [
   http.get(
@@ -8097,6 +8117,7 @@ const bannedHandlers = [
 ];
 
 export const builtHandlers = [
+  ...shortcutHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
