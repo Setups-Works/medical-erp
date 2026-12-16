@@ -281,6 +281,9 @@ export const keys = {
 
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   purchase: {
+    // purchase import mapping wizard (/purchase/import, PUR-04)
+    importMapping: (supplierId: string) => ["purchase", "import-mapping", supplierId] as const,
+    importMedicineSearch: (q: string) => ["purchase", "import-medicine-search", q] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,

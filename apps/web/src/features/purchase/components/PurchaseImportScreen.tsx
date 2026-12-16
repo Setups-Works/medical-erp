@@ -1,49 +1,219 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { Callout, Card, PageHeader } from "@meno/ui";
+import { Badge, Button, Callout, Card, Field, Input, PageHeader, Select, Skeleton } from "@meno/ui";
+import { searchTerm } from "@/features/catalog/utils";
+import { useSuppliers } from "@/features/party/queries";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { usePermissions } from "@/hooks/usePermissions";
+import { problemMessage } from "@/lib/problem";
+import { useImportMapping, useSaveImportMapping } from "../importQueries";
+import { codeKey, guessColumns, lineProblems, mapRows, parseCsv } from "../importUtils";
+import { ImportCodeRow, type Chosen } from "./ImportCodeRow";
+import { SearchPicker } from "./SearchPicker";
+
+const PERMISSION = "purchase.import.manage";
+const STEPS = ["File", "Columns", "Medicines", "Review"] as const;
+const NONE = "none";
+
+function Steps({ at }: { at: number }) {
+  return (
+    <ol className="flex flex-wrap gap-2" aria-label="Steps" data-testid="import-steps">
+      {STEPS.map((s, i) => (
+        <li key={s} aria-current={i === at ? "step" : undefined}>
+          <Badge tint={i === at ? "blue" : i < at ? "green" : "slate"}>{`${i + 1}. ${s}`}</Badge>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Wizard() {
+  const [step, setStep] = useState(0);
+  const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
+  const [supplierText, setSupplierText] = useState("");
+  const supplierHits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
+  const [table, setTable] = useState<string[][] | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [columns, setColumns] = useState<Record<string, string>>({});
+  const [chosen, setChosen] = useState<Record<string, Chosen>>({});
+  const fileInput = useRef<HTMLInputElement>(null);
+  const mapping = useImportMapping(supplier?.id ?? "");
+  const save = useSaveImportMapping(supplier?.id ?? "");
+
+  const fields = mapping.data?.fields ?? [];
+  const maxItems = mapping.data?.maxItems ?? 0;
+  const headers = table?.[0] ?? [];
+  const lines = table ? mapRows(table, columns) : [];
+  const codes = new Map<string, { code: string; name: string }>();
+  for (const l of lines) {
+    const key = codeKey(l.supplierCode ?? "");
+    if (key && !codes.has(key)) codes.set(key, { code: (l.supplierCode ?? "").trim(), name: l.itemName ?? "" });
+  }
+  const unmatched = [...codes.keys()].filter((k) => !chosen[k]).length;
+  const missing = fields.filter((f) => f.required && !columns[f.key ?? ""]);
+
+  const readFile = async (file: File | undefined) => {
+    setFileError(null);
+    setTable(null);
+    if (!file) return;
+    setFileName(file.name);
+    if (!/\.csv$/i.test(file.name)) return setFileError("Choose a CSV file. From Excel, use Save as and pick CSV.");
+    const rows = parseCsv(await file.text());
+    if (rows.length < 2) return setFileError("This file has no lines under its header.");
+    setTable(rows);
+  };
+
+  const toColumns = () => {
+    setColumns(guessColumns(headers, mapping.data?.columns ?? {}, fields.map((f) => f.key ?? "")));
+    setStep(1);
+  };
+  const toMedicines = () => {
+    const remembered: Record<string, Chosen> = {};
+    for (const i of mapping.data?.items ?? []) {
+      if (i.usable && i.supplierCode && i.itemId) remembered[i.supplierCode] = { itemId: i.itemId, itemName: i.itemName ?? "" };
+    }
+    setChosen((now) => ({ ...remembered, ...now }));
+    setStep(2);
+  };
+  const toReview = async () => {
+    const items = [...codes.keys()].flatMap((k) => (chosen[k] ? [{ supplierCode: k, itemId: chosen[k]!.itemId }] : []));
+    try {
+      await save.mutateAsync({ columns, items });
+      setStep(3);
+    } catch {
+      /* shown from save.error */
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Steps at={step} />
+      {step === 0 && (
+        <Card className="flex flex-col gap-4" data-testid="import-file-step">
+          {supplier ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12.5px] text-ink-3">Supplier</span>
+              <span className="text-[13.5px] font-medium text-ink" data-testid="import-supplier">{supplier.name}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setSupplier(null); setChosen({}); }}>Change</Button>
+            </div>
+          ) : (
+            <SearchPicker
+              label="Supplier"
+              hint="Whose bill is this? Their columns and item codes are remembered."
+              placeholder="Search a supplier"
+              testId="import-supplier-picker"
+              text={supplierText}
+              onTextChange={setSupplierText}
+              hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
+              searching={supplierHits.isFetching}
+              active
+              error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
+              emptyText="No active supplier matches."
+              onPick={(id) => setSupplier({ id, name: supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "" })}
+            />
+          )}
+          <Field label="The bill as a CSV file" hint="The file stays on this computer: only the column names and item codes are saved.">
+            <div>
+              <Input ref={fileInput} type="file" accept=".csv,text/csv" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
+              <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} data-testid="import-choose">
+                Choose file
+              </Button>
+            </div>
+          </Field>
+          {fileError && <p role="alert" className="text-[13px] text-critical" data-testid="import-file-error">{fileError}</p>}
+          {table && <p className="text-[13px] text-ink-3">{`${fileName}: ${table.length - 1} lines`}</p>}
+          {mapping.isError && <Callout tone="critical">{problemMessage(mapping.error, "Couldn't load what was saved for this supplier.")}</Callout>}
+          <Button className="self-start" disabled={!supplier || !table || !mapping.data} onClick={toColumns} data-testid="import-next">
+            Next: columns
+          </Button>
+        </Card>
+      )}
+      {step === 1 && (
+        <Card className="flex flex-col gap-4" data-testid="import-columns-step">
+          <p className="text-[13px] text-ink-3">Check which column of the file is which. Starred ones are needed.</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {fields.map((f) => (
+              <Field key={f.key} label={f.label ?? ""} required={f.required}>
+                <Select value={columns[f.key ?? ""] || NONE} onValueChange={(v) => setColumns((c) => ({ ...c, [f.key ?? ""]: v === NONE ? "" : v }))} options={[{ value: NONE, label: "Not in the file" }, ...headers.filter(Boolean).map((h) => ({ value: h, label: h }))]} />
+              </Field>
+            ))}
+          </div>
+          {missing.length > 0 && <p className="text-[13px] text-critical" data-testid="import-missing">{`Choose the column for ${missing.map((f) => f.label).join(", ")}.`}</p>}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setStep(0)}>Back</Button>
+            <Button disabled={missing.length > 0} onClick={toMedicines} data-testid="import-next">Next: medicines</Button>
+          </div>
+        </Card>
+      )}
+      {step === 2 && (
+        <Card className="flex flex-col gap-3" data-testid="import-medicines-step">
+          <p className="text-[13px] text-ink-3" data-testid="import-unmatched">
+            {unmatched === 0 ? "Every item code has a medicine." : `${unmatched} of ${codes.size} item codes need a medicine. You can leave some and match them next time.`}
+          </p>
+          <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
+            {[...codes.entries()].map(([key, c], i) => (
+              <ImportCodeRow key={key} code={c.code} name={c.name} index={i} chosen={chosen[key]} onChoose={(v) => setChosen((now) => { const next = { ...now }; if (v) next[key] = v; else delete next[key]; return next; })} />
+            ))}
+          </ul>
+          {maxItems > 0 && codes.size > maxItems && <Callout tone="warning">{`Up to ${maxItems} item codes can be saved at once. Split the file.`}</Callout>}
+          {save.isError && <Callout tone="critical">{problemMessage(save.error, "Couldn't save the mapping.")}</Callout>}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setStep(1)}>Back</Button>
+            <Button loading={save.isPending} disabled={maxItems > 0 && codes.size > maxItems} onClick={() => void toReview()} data-testid="import-next">Save and review</Button>
+          </div>
+        </Card>
+      )}
+      {step === 3 && (
+        <div className="flex flex-col gap-3" data-testid="import-review-step">
+          <Callout tone="success">The columns and item codes are saved for {supplier?.name}. Their next bill matches on its own.</Callout>
+          <Callout tone="info">Turning these lines into a purchase invoice isn&rsquo;t available yet: it needs purchase invoice entry.</Callout>
+          <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
+            {lines.map((l) => {
+              const medicine = chosen[codeKey(l.supplierCode ?? "")];
+              const problems = [...lineProblems(l), ...(medicine ? [] : ["No medicine matched"])];
+              return (
+                <li key={l.rowNumber} className="flex flex-col gap-1 px-4 py-3" data-testid="import-line">
+                  <span className="break-words text-[13.5px] font-medium text-ink">{medicine?.itemName ?? l.itemName ?? l.supplierCode}</span>
+                  <span className="text-[12.5px] text-ink-3">{`Row ${l.rowNumber} · batch ${l.batchNo} · exp ${l.expiry} · ${l.qty}${l.freeQty ? ` + ${l.freeQty} free` : ""} × ${l.rate} · MRP ${l.mrp}`}</span>
+                  {problems.length > 0 && <span className="text-[12.5px] text-critical">{problems.join(" · ")}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <Button variant="outline" className="self-start" onClick={() => { setStep(0); setTable(null); setChosen({}); }}>Read another file</Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
- * Purchase import (/purchase/import, PUR-04): an information page. Importing a distributor's bill needs purchase invoice
- * entry, batches, GST and the stock ledger, none of which exist yet, so there is nothing honest to upload into: no upload
- * control, no mapping table and no sample data. There is no purchase-import permission either, so the page is open to
- * anyone who reaches it from the menu; it shows no data. Masters imports (medicines, suppliers, customers) run in the Import centre.
+ * Purchase import (/purchase/import, PUR-04, Hub #512): the mapping wizard. It reads a distributor's CSV bill in the
+ * browser, remembers per supplier which column and which item code means what, and shows the lines matched to
+ * medicines. Creating the purchase invoice from them is part of purchase entry.
  */
 export function PurchaseImportScreen() {
+  const permissions = usePermissions();
+  const allowed = permissions.isError || permissions.has(PERMISSION);
   return (
-    <div className="flex flex-col gap-5" data-testid="purchase-import">
-      <PageHeader eyebrow="Purchase" title="Purchase import" description="Bring a distributor's bill into MENO from a CSV or Excel file instead of typing every line." className="mb-0" />
-
-      <Card className="flex flex-col gap-3" data-testid="purchase-import-intro">
-        <h2 className="text-[13.5px] font-medium text-ink">What it will do</h2>
-        <p className="text-[13.5px] text-ink-2">
-          You will upload the CSV or Excel file your distributor sends with each bill. MENO will read the lines, match each supplier item code to one of your medicines, and fill a purchase invoice with the batch, expiry, quantity and rate of every line.
-        </p>
-        <p className="text-[13.5px] text-ink-2">
-          The first time a supplier&rsquo;s item code is matched to your medicine, MENO will remember it for that supplier, so the next bill from them matches on its own.
-        </p>
-      </Card>
-
-      <div data-testid="purchase-import-not-built">
-        <Callout tone="warning" title="Not built yet">
-          <p>Importing a bill needs two things that don&rsquo;t exist yet:</p>
-          <ul className="mt-2 list-disc pl-5">
-            <li>Purchase invoice entry, with GST and the supplier&rsquo;s bill details.</li>
-            <li>Batch handling, so each line becomes a batch in stock.</li>
-          </ul>
-          <p className="mt-2">Until they are built there is nothing to upload into, so this page has no upload and no mapping.</p>
-        </Callout>
-      </div>
-
-      <Card className="flex flex-col gap-2" data-testid="purchase-import-centre">
-        <h2 className="text-[13.5px] font-medium text-ink">Importing masters instead?</h2>
-        <p className="text-[13.5px] text-ink-2">Medicines, suppliers and customers are imported, checked and followed in the Import centre, which also shows every import that is running.</p>
-        <p>
-          <Link href="/admin/imports/" className="text-[13.5px] font-medium text-ink underline" data-testid="purchase-import-centre-link">
-            Open the Import centre
-          </Link>
-        </p>
-      </Card>
+    <div className="flex flex-col gap-4" data-testid="purchase-import">
+      <PageHeader eyebrow="Purchase" title="Purchase import" description="Match a distributor's bill file to your medicines once; the next bill matches on its own." className="mb-0" />
+      {permissions.isPending ? (
+        <Skeleton className="h-40" />
+      ) : allowed ? (
+        <Wizard />
+      ) : (
+        <Callout tone="warning">You don&rsquo;t have permission to import purchase bills. Ask the business owner if you need it.</Callout>
+      )}
+      <p className="text-[13px] text-ink-3">
+        Importing medicines, suppliers or customers instead?{" "}
+        <Link href="/admin/imports/" className="font-medium text-ink underline" data-testid="purchase-import-centre-link">
+          Open the Import centre
+        </Link>
+      </p>
     </div>
   );
 }

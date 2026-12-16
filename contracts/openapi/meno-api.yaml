@@ -12,6 +12,8 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "Which column and which item code means what, per supplier."
+  name: Purchase import mapping
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -10869,6 +10871,65 @@ paths:
       summary: One supplier debit note
       tags:
       - Purchase debit notes
+  /api/v1/purchase-import/mappings/{supplierId}:
+    get:
+      operationId: getImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Empty columns and items the first time
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PARTY_SUPPLIER_NOT_FOUND
+      summary: "The fields, and what this supplier's columns and item codes meant\
+        \ last time"
+      tags:
+      - Purchase import mapping
+    put:
+      operationId: saveImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportMappingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PURCHASE_IMPORT_COLUMN_REQUIRED and other PURCHASE_IMPORT_
+            codes
+      summary: Remember the columns and item codes
+      tags:
+      - Purchase import mapping
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -23659,6 +23720,28 @@ components:
           type: string
         required:
           type: boolean
+    ImportField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportItemCodeRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - itemId
+      - supplierCode
     ImportJobPage:
       type: object
       properties:
@@ -23769,6 +23852,21 @@ components:
       - validRows
       - version
       - warnings
+    ImportMappingRequest:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportItemCodeRequest"
+          maxItems: 5000
+          minItems: 0
+      required:
+      - columns
     ImportRowError:
       type: object
       properties:
@@ -24907,6 +25005,18 @@ components:
       - manufacturer
       - marketer
       - name
+    MappedItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        supplierCode:
+          type: string
+        usable:
+          type: boolean
     MarkedRead:
       type: object
       properties:
@@ -30789,6 +30899,24 @@ components:
           type: integer
           format: int64
         totalPages:
+          type: integer
+          format: int32
+    SupplierMapping:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportField"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MappedItem"
+        maxItems:
           type: integer
           format: int32
     SupplierPage:

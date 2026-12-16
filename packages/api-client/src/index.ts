@@ -272,6 +272,7 @@ export type PlatformSubscriptionRequest = S["AssignRequest"];
 export type PlatformReasonRequest = S["ReasonRequest"];
 export type FinanceDashboard = S["FinanceDashboard"];
 export type FinanceTile = S["FinanceTile"];
+export type ImportMappingRequest = S["ImportMappingRequest"];
 export type WholesaleDashboard = S["WholesaleDashboard"];
 export type WholesaleTile = S["WholesaleTile"];
 export type CustomerPage = S["CustomerPage"];

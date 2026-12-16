@@ -78,3 +78,8 @@ PURCHASE_DUPLICATE_SUPPLIER_INVOICE, PURCHASE_ALREADY_POSTED, PURCHASE_BATCH_EXP
 3. Landed cost includes free goods and allocated charges.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: purchase import mapping (Hub #512, PUR-04, 16-12-2026, V202612161200)
+- `GET|PUT /api/v1/purchase-import/mappings/{supplierId}` (`purchase.import.manage`: OWNER, INVENTORY_MANAGER). Per supplier: which file column is which field (`supplier_import_mapping`) and which supplier item code is which medicine (`supplier_item_map`, code lower-cased and trimmed). A save replaces the columns and adds or changes the given codes; others stay. Audited on the supplier. Errors `PURCHASE_IMPORT_*`; `meno.purchase.import.max-items` (1000).
+- The fields (supplierCode, batchNo, expiry, qty, rate, mrp required; itemName, freeQty, discountPct optional) come from the API.
+- Not built: creating the draft purchase invoice from the mapped lines (needs purchase entry, PR 308), Excel files, per-distributor CSV templates (INT-04), PDF / photo bills (PUR-16).

@@ -4142,6 +4142,40 @@ const financeHandlers = [
     }),
   ),
 ];
+// ---- purchase import mapping (/purchase/import, PUR-04). Kept in memory per business and supplier.
+const mockImportMaps: Record<string, { columns: Record<string, string>; items: Record<string, string> }> = {};
+const IMPORT_FIELDS = [["supplierCode", "Supplier item code", true], ["itemName", "Item name", false], ["batchNo", "Batch number", true], ["expiry", "Expiry", true], ["qty", "Quantity", true], ["freeQty", "Free quantity", false], ["rate", "Rate", true], ["mrp", "MRP", true], ["discountPct", "Discount %", false]] as const;
+const importMapView = (tenantId: string, supplierId: string) => {
+  const m = mockImportMaps[`${tenantId}:${supplierId}`];
+  return {
+    fields: IMPORT_FIELDS.map(([key, label, required]) => ({ key, label, required })),
+    columns: m?.columns ?? {},
+    items: Object.entries(m?.items ?? {}).map(([supplierCode, itemId]) => ({ supplierCode, itemId, itemName: mockItems().find((i) => i.id === itemId)?.name ?? "", usable: true })),
+    maxItems: 1000,
+  };
+};
+const purchaseImportHandlers = [
+  http.get(
+    `${API}/items/search`,
+    withAuth(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: mockItems().filter((i) => i.active && `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)).slice(0, 8).map((i) => ({ id: i.id, code: i.code, name: i.name })) });
+    }),
+  ),
+  http.get(`${API}/purchase-import/mappings/:supplierId`, withAuth(({ tenant, user, params }) => (permissionsOf(user).includes("purchase.import.manage") ? HttpResponse.json(importMapView(tenant.id, String(params.supplierId))) : denied()))),
+  http.put(
+    `${API}/purchase-import/mappings/:supplierId`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("purchase.import.manage")) return denied();
+      const b = (await request.json()) as { columns: Record<string, string>; items?: { supplierCode: string; itemId: string }[] };
+      const key = `${tenant.id}:${String(params.supplierId)}`;
+      const m = (mockImportMaps[key] ??= { columns: {}, items: {} });
+      m.columns = Object.fromEntries(Object.entries(b.columns).filter(([, v]) => v));
+      for (const i of b.items ?? []) m.items[i.supplierCode] = i.itemId;
+      return HttpResponse.json(importMapView(tenant.id, String(params.supplierId)));
+    }),
+  ),
+];
 // ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
 const wholesaleHandlers = [
   http.get(
@@ -8097,6 +8131,8 @@ const bannedHandlers = [
 ];
 
 export const builtHandlers = [
+  // before the item routes: /items/search must not be read as /items/:id
+  ...purchaseImportHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,

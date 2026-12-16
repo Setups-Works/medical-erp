@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Purchase import mapping wizard (Hub #512)
+`/purchase/import` (`PurchaseImportScreen`, `ImportCodeRow`, `importUtils.ts`, `importQueries.ts`): File, Columns, Medicines, Review. The CSV is read in the browser and never uploaded; only column names and item codes are saved per supplier. Needs `purchase.import.manage`. Pure parsing and line checks are unit tested (`purchaseImportUtils.test.ts`); E2E `purchase-import.spec.ts`.
