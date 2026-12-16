@@ -39,7 +39,7 @@ export const SHORTCUTS: readonly ShortcutSpec[] = [
   {"id":"nav.new.i","group":"create","keys":"N I","action":"New sales invoice","route":"/sales/invoices/new","live":false},
   {"id":"nav.new.o","group":"create","keys":"N O","action":"New sales order"},
   {"id":"nav.new.q","group":"create","keys":"N Q","action":"New purchase order","route":"/purchase/orders/new","live":true},
-  {"id":"nav.new.u","group":"create","keys":"N U","action":"New purchase invoice","route":"/purchase/invoices/new","live":false},
+  {"id":"nav.new.u","group":"create","keys":"N U","action":"New purchase invoice","route":"/purchase/invoices/new","live":true},
   {"id":"nav.new.t","group":"create","keys":"N T","action":"New stock transfer"},
   {"id":"nav.new.r","group":"create","keys":"N R","action":"New receipt"},
   {"id":"nav.new.p","group":"create","keys":"N P","action":"New payment"},
