@@ -74,7 +74,7 @@ Each control maps to OWASP ASVS 4.0 (L2) and ISO 27001:2022 Annex A so a custome
 | 15 | API protection | WAF, rate limits per IP / user / tenant, size limits, CORS lockdown, signed webhooks with replay window | V13 | A.8.20 | SEC-10, INT-16 |
 | 16 | Desktop hardening | Code-signed installer and updates, sandboxed renderer, bundle integrity check, SQLCipher key in OS keystore, idle lock | V10, V14 | A.8.19 | SEC-09 |
 | 17 | Secure SDLC | Threat-model review per epic, CodeQL / Semgrep, ZAP, gitleaks, IaC scan, security sign-off for auth / money / sync PRs | V1, V14 | A.8.25–A.8.29 | SEC-14 |
-| 18 | Supply chain | Pinned dependencies, SBOM (CycloneDX) per build, signed images (cosign), protected branches, required reviews, SLSA level 2 provenance | V14 | A.5.19–A.5.22 | SEC-08 |
+| 18 | Supply chain | Pinned dependencies, SBOM (CycloneDX) per build, signed images (cosign), protected branches, required reviews, SLSA level 2 provenance | V14 | A.5.19–A.5.22 | SEC-08 (status and admin steps: SUPPLY_CHAIN.md) |
 | 19 | Backup and recovery | Encrypted PITR, immutable second-region copies with separate credentials, restore drills | — | A.8.13, A.5.30 | SEC-15, PLT-41 |
 | 20 | Patient data vault | Prescriptions and patient fields in a separate encrypted store, access logged with purpose, retention auto-delete ⚠ | V8 | A.5.34 | SEC-17 |
 | 21 | Vulnerability management | Dependency and container scans, patch SLAs (critical 7 days, high 30 days), annual VAPT by a CERT-In empanelled auditor | V14 | A.8.8 | PLT-44 |

@@ -19,6 +19,8 @@ export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuT
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { Combobox } from "./components/combobox";
 export { BarcodeInput, type BarcodeInputProps } from "./components/barcode-input";
+export { BarcodeSvg } from "./components/barcode-svg";
+export { barcodeSymbol, encodeCode128, encodeEan13, isEan13, code128Values, CODE128_PATTERN, type BarcodeSymbol } from "./barcode";
 export { isScan, cleanCode, SCAN_MAX_GAP_MS, SCAN_MIN_LENGTH } from "./scan";
 export { DataTable, Table, TBody, Td, Th, THead, Tr, type SortState, type TableColumn } from "./components/table";
 export { ListPage } from "./patterns/ListPage";

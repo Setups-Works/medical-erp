@@ -68,6 +68,10 @@ const months = z
 
 export const NO_CHOICE = "";
 
+// Number() only bounds pattern-checked percentages; nothing is calculated with them.
+const percent = (max: number, message: string) => z.string().trim().refine((v) => v === "" || (/^\d{1,4}(\.\d{1,2})?$/.test(v) && Number(v) <= max), message);
+const above = (a: string, b: string) => a.trim() !== "" && b.trim() !== "" && Number(a) > Number(b);
+
 export const itemAddForm = z
   .object({
     name: z.string().trim().min(1, "Enter the medicine name.").max(200, "Use up to 200 characters.").regex(noControl, "Remove special characters."),
@@ -109,11 +113,28 @@ export const itemAddForm = z
     active: z.boolean(),
     barcodes: z.array(z.object({ code: barcodeCode })).max(20, "Add up to 20 barcodes."),
     generateBarcode: z.boolean(),
+    purchaseDiscountPct: percent(100, "Enter 0 to 100, with up to 2 decimals."),
+    saleDiscountPct: percent(100, "Enter 0 to 100, with up to 2 decimals."),
+    maxDiscountPct: percent(100, "Enter 0 to 100, with up to 2 decimals."),
+    minMarkupPct: percent(1000, "Enter 0 to 1000, with up to 2 decimals."),
+    maxMarkupPct: percent(1000, "Enter 0 to 1000, with up to 2 decimals."),
+    commissionPct: percent(100, "Enter 0 to 100, with up to 2 decimals."),
+    leadTimeDays: z.string().trim().refine((v) => v === "" || (/^\d{1,3}$/.test(v) && Number(v) <= 365), "Enter a lead time from 0 to 365 days."),
+    supplier1: z.string(),
+    supplier2: z.string(),
+    supplier3: z.string(),
   })
   .superRefine((v, ctx) => {
     if (v.department === "PHARMA" && !v.batchEnabled) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["batchEnabled"], message: "Pharma medicines are always tracked by batch." });
     if (v.looseUnitId && !v.packUnitId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["packUnitId"], message: "Choose the pack unit before the loose unit." });
     if (v.looseUnitId && v.looseUnitId === v.packUnitId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["looseUnitId"], message: "The loose unit must be different from the pack unit." });
+    if (above(v.saleDiscountPct, v.maxDiscountPct)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["saleDiscountPct"], message: "The usual sale discount can't be above the maximum discount." });
+    if (above(v.minMarkupPct, v.maxMarkupPct)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["minMarkupPct"], message: "The minimum mark-up can't be above the maximum." });
+    const chosen = new Set<string>();
+    (["supplier1", "supplier2", "supplier3"] as const).forEach((k) => {
+      if (v[k] && chosen.has(v[k])) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [k], message: "Choose a different supplier." });
+      if (v[k]) chosen.add(v[k]);
+    });
     const seen = new Set<string>();
     v.barcodes.forEach((b, i) => {
       const key = b.code.trim().toLowerCase();

@@ -32,6 +32,19 @@ public interface ImportHandler {
         return List.of();
     }
 
+    /** Whether this type can create missing masters when the person switches that on (CAT-29). */
+    default boolean canCreateMasters() {
+        return false;
+    }
+
+    /**
+     * What creating this row would also create, when {@link ImportRow#createMissing()}; none by default. Called only for
+     * rows without errors. {@link #create} then creates them, audited, in the commit transaction.
+     */
+    default List<NewMaster> newMasters(ImportRow row) {
+        return List.of();
+    }
+
     /**
      * Every problem with the row, all at once; empty when it can be created. Called in the dry run and again at
      * commit (so a record added meanwhile is caught). Must not write.

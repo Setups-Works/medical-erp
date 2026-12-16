@@ -23,7 +23,8 @@ public class ImportJobStore {
     /** {@code warningsJson} is a JSON array of strings, as stored. */
     public record Job(UUID id, String type, ImportStatus status, UUID fileId, String originalName, int totalRows,
             int validRows, int errorRows, int createdRows, UUID rerunOf, Instant startedAt, Instant finishedAt,
-            String message, String warningsJson, Instant createdAt, UUID createdBy, Instant updatedAt, long version) {
+            String message, String warningsJson, Instant createdAt, UUID createdBy, Instant updatedAt, long version,
+            boolean createMissing, String newMastersJson) {
     }
 
     public record Page(List<Job> rows, long total) {
@@ -35,7 +36,7 @@ public class ImportJobStore {
 
     private static final String COLUMNS = """
             id, type, status, file_id, original_name, total_rows, valid_rows, error_rows, created_rows, rerun_of,
-            started_at, finished_at, message, warnings::text as warnings, created_at, created_by, updated_at, version""";
+            started_at, finished_at, message, warnings::text as warnings, created_at, created_by, updated_at, version, create_missing, new_masters""";
 
     private static final RowMapper<Job> MAPPER = (rs, n) -> new Job(rs.getObject("id", UUID.class),
             rs.getString("type"), ImportStatus.valueOf(rs.getString("status")), rs.getObject("file_id", UUID.class),
@@ -43,7 +44,7 @@ public class ImportJobStore {
             rs.getInt("created_rows"), rs.getObject("rerun_of", UUID.class), instant(rs.getTimestamp("started_at")),
             instant(rs.getTimestamp("finished_at")), rs.getString("message"), rs.getString("warnings"),
             rs.getTimestamp("created_at").toInstant(), rs.getObject("created_by", UUID.class),
-            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
+            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"), rs.getBoolean("create_missing"), rs.getString("new_masters"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -52,13 +53,14 @@ public class ImportJobStore {
     }
 
     public void insert(UUID tenantId, UUID id, String type, UUID fileId, String originalName, UUID rerunOf,
-            UUID userId, Instant now) {
+            boolean createMissing, UUID userId, Instant now) {
         jdbc.update("""
-                insert into import_job (id, tenant_id, type, status, file_id, original_name, rerun_of, created_at,
-                                        created_by, updated_at, updated_by)
-                values (:id, :tenantId, :type, 'UPLOADED', :fileId, :name, :rerunOf, :now, :userId, :now, :userId)""",
+                insert into import_job (id, tenant_id, type, status, file_id, original_name, rerun_of, create_missing,
+                                        created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :type, 'UPLOADED', :fileId, :name, :rerunOf, :missing, :now, :userId, :now,
+                        :userId)""",
                 new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("type", type)
-                        .addValue("fileId", fileId).addValue("name", originalName).addValue("rerunOf", rerunOf)
+                        .addValue("fileId", fileId).addValue("name", originalName).addValue("rerunOf", rerunOf).addValue("missing", createMissing)
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 
@@ -99,14 +101,15 @@ public class ImportJobStore {
 
     /** VALIDATING to VALIDATED with the counts and the job-level warnings. */
     public boolean markValidated(UUID tenantId, UUID id, int total, int valid, int errors, String warningsJson,
-            UUID userId, Instant now) {
+            String newMastersJson, UUID userId, Instant now) {
         return jdbc.update("""
                 update import_job set status = 'VALIDATED', total_rows = :total, valid_rows = :valid,
                        error_rows = :errors, warnings = cast(:warnings as jsonb), message = null,
+                       new_masters = cast(:masters as jsonb),
                        updated_at = :now, updated_by = :userId, version = version + 1
                  where tenant_id = :tenantId and id = :id and status = 'VALIDATING'""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("total", total)
-                        .addValue("valid", valid).addValue("errors", errors).addValue("warnings", warningsJson)
+                        .addValue("valid", valid).addValue("errors", errors).addValue("warnings", warningsJson).addValue("masters", newMastersJson)
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId)) == 1;
     }
 
