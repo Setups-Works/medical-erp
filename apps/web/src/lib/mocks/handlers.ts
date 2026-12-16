@@ -3261,6 +3261,145 @@ const rackHandlers = [
   ),
 ];
 
+// ---- bundles / kits (CAT-26): synthetic, over the medicines above. Switch (sessionStorage, comma separated): "meno.mock.bundles" =
+// "error" (the list fails) / "empty" (no bundles) / "conflict" (saving answers a version conflict) / "many" (30 more bundles, to test paging).
+type MockBundle = { id: string; code?: string; name: string; barcode?: string; active: boolean; components: { itemId: string; qty: string }[]; updatedAt: string; version: number };
+const bundleId = (n: number) => `00000000-0000-4000-8000-0000000d${String(n).padStart(4, "0")}`;
+const bundleAt = (n: number) => new Date(Date.UTC(2026, 11, 1) + n * 3_600_000).toISOString();
+const itemRef = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const mockBundles: MockBundle[] = [
+  { id: bundleId(1), code: "COLD-KIT", name: "Cold and flu kit", barcode: "8900000100011", active: true, components: [{ itemId: itemRef(1), qty: "1" }, { itemId: itemRef(4), qty: "1" }, { itemId: itemRef(6), qty: "2" }], updatedAt: bundleAt(1), version: 0 },
+  { id: bundleId(2), name: "Fever care kit", active: true, components: [{ itemId: itemRef(1), qty: "2" }, { itemId: itemRef(6), qty: "0.5" }], updatedAt: bundleAt(2), version: 0 },
+  { id: bundleId(3), code: "OLD-TRAVEL", name: "Old travel kit", active: false, components: [{ itemId: itemRef(8), qty: "1" }, { itemId: itemRef(6), qty: "1" }], updatedAt: bundleAt(3), version: 1 },
+];
+const BUNDLE_LIMITS = { minComponents: 2, maxComponents: 20, nameMax: 200, codeMax: 30 };
+const allBundles = (): MockBundle[] => {
+  if (mockSwitch("meno.mock.bundles", "empty")) return [];
+  const extra: MockBundle[] = mockSwitch("meno.mock.bundles", "many")
+    ? Array.from({ length: 30 }, (_, n) => ({ id: bundleId(100 + n), name: `Sample kit ${String(n + 1).padStart(2, "0")}`, active: true, components: [{ itemId: itemRef(1), qty: "1" }, { itemId: itemRef(4), qty: "1" }], updatedAt: bundleAt(100 + n), version: 0 }))
+    : [];
+  return [...mockBundles, ...extra];
+};
+const bundleView = (b: MockBundle) => ({
+  id: b.id,
+  code: b.code,
+  name: b.name,
+  barcode: b.barcode,
+  active: b.active,
+  components: b.components.map((c) => {
+    const it = mockItems().find((i) => i.id === c.itemId);
+    return { itemId: c.itemId, itemName: it?.name ?? "", itemCode: it?.code, itemActive: it ? it.active !== false : false, itemDiscontinued: Boolean(it?.discontinuedAt), qty: c.qty };
+  }),
+  updatedAt: b.updatedAt,
+  version: b.version,
+});
+const canBundle = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "catalog.bundle.manage" : "catalog.bundle.view");
+const bundleQtyOk = (v: string) => /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,4})?$/.test(v) && /[1-9]/.test(v);
+const bundleField = (code: string, status: number, field: string, detail: string) => problem(status, code, detail, { field });
+/** The values to store, or the Problem answer, following BundleService and BundleController. */
+function checkBundle(b: Json, existing?: MockBundle) {
+  const name = tidyName(typeof b.name === "string" ? b.name : "");
+  const code = str(b.code);
+  const barcode = str(b.barcode);
+  if (!name || name.length > 200) return adjField("name", "Enter the bundle name.");
+  if (code && !/^[A-Za-z0-9._/-]{1,30}$/.test(code)) return adjField("code", "Use 1 to 30 letters, digits, dots, hyphens, underscores or slashes.");
+  if (barcode && !/^[A-Za-z0-9._/-]{3,48}$/.test(barcode)) return adjField("barcode", "Use 3 to 48 letters, digits, dots, hyphens, underscores or slashes.");
+  const rows = Array.isArray(b.components) ? (b.components as Json[]) : [];
+  const components: { itemId: string; qty: string }[] = [];
+  for (const [i, r] of rows.entries()) {
+    const qty = typeof r.qty === "string" ? r.qty.trim() : "";
+    if (!bundleQtyOk(qty)) return bundleField("CATALOG_BUNDLE_QTY_INVALID", 400, `components[${i}].qty`, "Enter a quantity above 0 and below 100000, with up to 4 decimals.");
+    const itemId = typeof r.itemId === "string" ? r.itemId : "";
+    if (components.some((c) => c.itemId === itemId)) return bundleField("CATALOG_BUNDLE_COMPONENT_DUPLICATE", 422, `components[${i}].itemId`, "A medicine can be in a bundle only once. Change its quantity instead.");
+    components.push({ itemId, qty: String(Number(qty)) });
+  }
+  if (components.length < BUNDLE_LIMITS.minComponents) return bundleField("CATALOG_BUNDLE_COMPONENTS_COUNT", 422, "components", `A bundle needs at least ${BUNDLE_LIMITS.minComponents} different medicines.`);
+  if (components.length > BUNDLE_LIMITS.maxComponents) return bundleField("CATALOG_BUNDLE_COMPONENTS_COUNT", 422, "components", `A bundle can have at most ${BUNDLE_LIMITS.maxComponents} medicines.`);
+  // Only components that are new are checked for being usable (so an old, since-deactivated one can stay).
+  const kept = new Set(existing && existing.active ? existing.components.map((c) => c.itemId) : []);
+  for (const [i, c] of components.entries()) {
+    if (kept.has(c.itemId)) continue;
+    const it = mockItems().find((x) => x.id === c.itemId);
+    const field = `components[${i}].itemId`;
+    if (!it) return bundleField("CATALOG_BUNDLE_COMPONENT_INVALID", 422, field, "This medicine doesn't exist.");
+    if (it.active === false) return bundleField("CATALOG_BUNDLE_COMPONENT_INVALID", 422, field, `${it.name} is inactive, so it can't be part of a bundle.`);
+    if (it.discontinuedAt) return bundleField("CATALOG_BUNDLE_COMPONENT_INVALID", 422, field, `${it.name} is discontinued, so it can't be part of a bundle.`);
+  }
+  const others = allBundles().filter((x) => x.id !== existing?.id);
+  if (others.some((x) => x.name.toLowerCase() === name.toLowerCase())) return bundleField("CATALOG_BUNDLE_NAME_TAKEN", 409, "name", "Another bundle already has this name.");
+  if (code && (others.some((x) => x.code?.toLowerCase() === code.toLowerCase()) || mockItems().some((x) => x.code?.toLowerCase() === code.toLowerCase()))) return bundleField("CATALOG_BUNDLE_CODE_TAKEN", 409, "code", "A bundle or medicine already uses this code.");
+  if (barcode && others.some((x) => x.barcode?.toLowerCase() === barcode.toLowerCase())) return bundleField("CATALOG_BUNDLE_BARCODE_TAKEN", 409, "barcode", "A bundle or medicine already uses this barcode.");
+  return { name, code, barcode, components };
+}
+const bundleHandlers = [
+  http.get(`${API}/item-bundles/options`, withAuth(({ user }) => (canBundle(user) ? HttpResponse.json(BUNDLE_LIMITS) : denied()))),
+  http.get(
+    `${API}/item-bundles/by-item/:itemId`,
+    withAuth(({ user, params }) => {
+      if (!canBundle(user)) return denied();
+      const itemId = String(params.itemId);
+      if (!mockItems().some((i) => i.id === itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json({ itemId, items: allBundles().filter((b) => b.active && b.components.some((c) => c.itemId === itemId)).map((b) => ({ id: b.id, name: b.name, code: b.code })) });
+    }),
+  ),
+  http.get(
+    `${API}/item-bundles`,
+    withAuth(({ user, request }) => {
+      if (!canBundle(user)) return denied();
+      if (mockSwitch("meno.mock.bundles", "error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const names = (b: MockBundle) => b.components.map((c) => mockItems().find((i) => i.id === c.itemId)?.name ?? "");
+      const found = allBundles().filter((b) => !q || [b.name, b.code ?? "", b.barcode ?? "", ...names(b)].some((t) => t.toLowerCase().includes(q)));
+      const counts = { active: found.filter((b) => b.active).length, inactive: found.filter((b) => !b.active).length };
+      const rows = found
+        .filter((b) => active == null || b.active === (active === "true"))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map(bundleView);
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["size", "25"], ...p.entries()])), counts });
+    }),
+  ),
+  http.get(
+    `${API}/item-bundles/:id`,
+    withAuth(({ user, params }) => {
+      if (!canBundle(user)) return denied();
+      const b = allBundles().find((x) => x.id === params.id);
+      return b ? HttpResponse.json(bundleView(b), { headers: { ETag: `"${b.version}"` } }) : problem(404, "CATALOG_BUNDLE_NOT_FOUND", "This bundle doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/item-bundles`,
+    withAuth(async ({ user, request }) => {
+      if (!canBundle(user, true)) return denied();
+      const b = await body(request);
+      const checked = checkBundle(b);
+      if (checked instanceof Response) return checked;
+      const created: MockBundle = { id: newId(), ...checked, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      mockBundles.push(created);
+      return HttpResponse.json(bundleView(created), { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/item-bundles/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canBundle(user, true)) return denied();
+      const current = mockBundles.find((x) => x.id === params.id);
+      if (!current) return problem(404, "CATALOG_BUNDLE_NOT_FOUND", "This bundle doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== current.version || mockSwitch("meno.mock.bundles", "conflict")) return conflict();
+      const b = await body(request);
+      const active = b.active !== false;
+      // Making an inactive bundle active again checks every component, like the API.
+      const checked = checkBundle(b, !current.active && active ? { ...current, components: [] } : current);
+      if (checked instanceof Response) return checked;
+      const same = checked.name === current.name && checked.code === current.code && checked.barcode === current.barcode && active === current.active && JSON.stringify(checked.components) === JSON.stringify(current.components);
+      if (!same) Object.assign(current, { ...checked, active, updatedAt: new Date().toISOString(), version: current.version + 1 });
+      return HttpResponse.json(bundleView(current), { headers: { ETag: `"${current.version}"` } });
+    }),
+  ),
+];
+
 // ---- low stock + reorder levels (INV-06), stock valuation (INV-10), stock reconciliation (INV-12): synthetic, over the stock above.
 // E2E / dev switches, sessionStorage (comma separated): "meno.mock.lowstock" = "empty" (no levels set) / "many" (60 more levels, to test paging) /
 // "conflict" (changing or removing a level answers a version conflict) / "error"; "meno.mock.valuation" = "empty" (no stock) / "many" (60 medicines) /
@@ -8745,6 +8884,7 @@ export const builtHandlers = [
   ...damagedHandlers,
   ...adjustmentHandlers,
   ...rackHandlers,
+  ...bundleHandlers,
   ...lowStockHandlers,
   ...valuationHandlers,
   ...movementHandlers,

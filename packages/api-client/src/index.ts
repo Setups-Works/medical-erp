@@ -378,6 +378,13 @@ export type GoodsReceiptLine = S["GoodsReceiptLine"];
 export type GoodsReceiptOptions = S["GoodsReceiptOptions"];
 export type GoodsReceiptRequest = S["GoodsReceiptCreateRequest"];
 // racks (CAT-07), expiry dashboard (INV-05) and stock adjustments (INV-07)
+export type Bundle = S["Bundle"];
+export type BundleComponent = S["BundleComponent"];
+export type BundlePage = S["BundlePage"];
+export type BundleOptions = S["BundleOptions"];
+export type NewBundleRequest = S["NewBundleRequest"];
+export type BundleUpdateRequest = S["BundleUpdateRequest"];
+export type ItemBundles = S["ItemBundles"];
 export type Rack = S["Rack"];
 export type RackPage = S["RackPage"];
 export type NewRackRequest = S["NewRackRequest"];
