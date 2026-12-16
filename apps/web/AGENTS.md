@@ -219,3 +219,10 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Item defaults on Add medicine (Hub #180)
+`ItemPriceDefaults` (Pricing & tax tab) and `ItemStockDefaults` (Stock tab: lead time, three ranked suppliers, shown with `party.supplier.view`); `ItemDefaultsCard` on the medicine details page reads the profile's `defaults`.
+## Reorder management (Hub #1289)
+`/inventory/reorder` (`features/purchase` `ReorderScreen` + `ShortBookPanel`, hooks `reorderQueries.ts`): tabs Suggestions (select, edit quantity, one draft purchase order per supplier through `POST /api/v1/purchase-orders`, then close the short-book entries; "Set min, max" from sales calls the reorder-level endpoint for medicines without a level) and Short book (add with `SearchPicker` over `GET /api/v1/items/search`, close). Needs `purchase.reorder.view`; ordering also `purchase.order.manage`. Mock handlers are registered first so `/items/search` is not read as `/items/:id`. E2E `reorder.spec.ts`.
+## Onboarding data step (Hub #1287)
+`/onboarding/data` (`features/onboarding` `DataStep` + `DataImportRow`): `ChoiceCards` for the path (options from `GET /onboarding/options` list `onboarding_data_path`, never hard-coded), saved with `POST /api/v1/onboarding/data`; for files or current software, the Import centre's types (`useImportTypes`) in the order items, suppliers, customers, opening stock, opening balances, each with its CSV template, an Import link to `/admin/imports?type=` and the last job's status. Direct importers for other software are not built, and the page says so. Mock: `onboarding_data_path`, the two new import types, `POST /onboarding/data`. E2E `onboarding-data.spec.ts`.

@@ -42,3 +42,5 @@ export * from "./auditStream";
 export * from "./platformPlans";
 export * from "./platformSubscription";
 export * from "./customerHealth";
+export * from "./shortBook";
+export * from "./onboardingData";

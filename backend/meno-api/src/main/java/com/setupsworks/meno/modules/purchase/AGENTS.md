@@ -78,3 +78,11 @@ PURCHASE_DUPLICATE_SUPPLIER_INVOICE, PURCHASE_ALREADY_POSTED, PURCHASE_BATCH_EXP
 3. Landed cost includes free goods and allocated charges.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: reorder management (/inventory/reorder, Hub #1288 / #1289, 14-12-2026, V202612141000)
+- `GET /api/v1/reorder/suggestions?branchId` (`purchase.reorder.view`): per branch, medicines in the short book or at their reorder point. CALCULATIONS.md section 17 through `inventory::api` `Reorder.compute`: average daily sale = units sold (with free) in `reorder.velocity_days` (30) / days; point = average x `reorder.lead_time_days` (7) + the level's minimum; computed min / max = average x lead / x (lead + `reorder.cover_days` 15). Stock excludes expired batches; on order = draft + issued purchase orders less receipts. Supplier = last posted purchase, else latest agreed rate; rate = agreed, else last paid.
+- `GET|POST /api/v1/short-book`, `POST /{id}/close` (`ORDERED` with the purchase order, or `CLOSED`; If-Match) (`purchase.reorder.manage`); table `short_book_entry`, one OPEN per medicine and branch; audited as SHORT_BOOK.
+- Ordering uses the existing `POST /api/v1/purchase-orders` (one draft per supplier) from the screen, then closes the short book entries.
+- `purchase` now depends on `inventory::api`. Units sold come through `inventory::api` `UnitsSold`, implemented by `sales` (a direct `sales::api` dependency would close a module cycle through taxation).
+- Builder's choices, Prakalya to confirm: minimum = safety stock; order up to max, else point + reorder quantity, else computed max + minimum; one lead time for all suppliers; defaults above; roles OWNER, BRANCH_MANAGER, INVENTORY_MANAGER.
+- Not built: sales forecasting (RPT-12), per-item / per-supplier lead time, expiry risk in the figures, short-book fulfilment rate (needs counter requests), adding to the short book from the counter (no POS screen).
