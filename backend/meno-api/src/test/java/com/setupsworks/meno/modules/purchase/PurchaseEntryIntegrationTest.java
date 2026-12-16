@@ -1,0 +1,214 @@
+package com.setupsworks.meno.modules.purchase;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.identity.domain.AppUser;
+import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
+import com.setupsworks.meno.modules.notification.api.EmailSender;
+import com.setupsworks.meno.security.TenantContext;
+import com.setupsworks.meno.support.CrossTenantSupport;
+import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
+import com.setupsworks.meno.support.TestcontainersConfiguration;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * Purchase entry (/purchase/invoices/new) on PostgreSQL 17: amounts, GST by place of supply and supplier type, posting
+ * into batches and the ledger, reversal, duplicates, permissions and tenant isolation. Rates are arbitrary.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {
+        "meno.security.jwt.allow-ephemeral-key=true",
+        "meno.auth.refresh-cookie-secure=false",
+        "meno.signup.terms-version=items-terms"
+})
+@AutoConfigureMockMvc
+class PurchaseEntryIntegrationTest {
+
+    private static final String INVOICES = "/api/v1/purchase-invoices";
+
+    @Test
+    void entersPostsIntoStockAndReverses() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentrya", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentryb", "items-terms");
+        UUID branch = books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        UUID outside = supplier(a, "Outside Pharma", "29");
+        UUID plain = supplier(a, "No GSTIN Traders", null);
+
+        // 10 packs at 100 with 1 free, 10% scheme: taxable 900, GST 12% = 108, half CGST half SGST.
+        String made = call(post(INVOICES), a.bearer(), body(supplier, "SI-1", item, "B1")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT")).andExpect(jsonPath("$.taxable").value("900.00"))
+                .andExpect(jsonPath("$.cgst").value("54.00")).andExpect(jsonPath("$.sgst").value("54.00"))
+                .andExpect(jsonPath("$.igst").value("0.00")).andExpect(jsonPath("$.grandTotal").value("1008.00"))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        call(post(INVOICES), a.bearer(), body(supplier, "si-1", item, "B2")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PURCHASE_DUPLICATE_SUPPLIER_INVOICE"));
+        // Another state: IGST. A supplier who may not collect GST: none.
+        call(post(INVOICES), a.bearer(), body(outside, "SI-2", item, "B1")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.igst").value("108.00")).andExpect(jsonPath("$.cgst").value("0.00"));
+        call(post(INVOICES), a.bearer(), body(plain, "SI-3", item, "B1")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.grandTotal").value("900.00"));
+        call(post(INVOICES), a.bearer(), body(supplier, "SI-4", item, "B1").replace("12/2099", "01/2020"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PURCHASE_BATCH_EXPIRED"));
+
+        // Another business cannot see it, post it or use A's supplier.
+        call(get(INVOICES + "/" + id), b.bearer(), null).andExpect(status().isNotFound());
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), b.bearer(), null)
+                .andExpect(status().isNotFound());
+        call(post(INVOICES), b.bearer(), body(supplier, "SI-9", item, "B1")).andExpect(status().isBadRequest());
+
+        String accountant = staffBearer(a, "ACCOUNTANT");
+        call(get(INVOICES + "/" + id), accountant, null).andExpect(status().isOk());
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), accountant, null)
+                .andExpect(status().isForbidden());
+
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"));
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null)
+                .andExpect(status().isConflict());
+        assertThat(one(a, "select qty::text from stock_balance")).isEqualTo("11.0000");
+        assertThat(one(a, "select landed_cost::text from batch")).isEqualTo("81.8182");
+        assertThat(one(a, "select (ptr, pts, selling_rate, purchase_rate)::text from batch"))
+                .isEqualTo("(110.0000,105.0000,140.0000,100.0000)");
+        assertThat(one(a, "select movement_type || ' ' || source_type from inventory_movement"))
+                .isEqualTo("PURCHASE PURCHASE_INVOICE");
+
+        String reason = "{\"reason\":\"Wrong invoice\"}";
+        sql(a, "update stock_balance set qty = 1");
+        call(post(INVOICES + "/" + id + "/reverse").header("If-Match", "\"1\""), a.bearer(), reason)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVENTORY_STOCK_ALREADY_USED"));
+        sql(a, "update stock_balance set qty = 11");
+        call(post(INVOICES + "/" + id + "/reverse").header("If-Match", "\"1\""), a.bearer(), reason)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVERSED"));
+        assertThat(one(a, "select qty::text from stock_balance")).isEqualTo("0.0000");
+        assertThat(one(a, "select sum(qty_change)::text from inventory_movement")).isEqualTo("0.0000");
+        // A reversed invoice's number can be entered again.
+        call(post(INVOICES), a.bearer(), body(supplier, "SI-1", item, "B1")).andExpect(status().isCreated());
+        assertThat(branch).isNotNull();
+    }
+
+    private static String body(UUID supplier, String number, UUID item, String batch) {
+        return "{\"supplierId\":\"" + supplier + "\",\"supplierInvoiceNo\":\"" + number + "\",\"supplierInvoiceDate\":\""
+                + LocalDate.now(ZoneId.of("Asia/Kolkata")) + "\",\"lines\":[{\"itemId\":\"" + item + "\",\"batchNo\":\""
+                + batch + "\",\"expiry\":\"12/2099\",\"qty\":\"10\",\"freeQty\":\"1\",\"rate\":\"100\",\"mrp\":\"150\","
+                + "\"ptr\":\"110\",\"pts\":\"105\",\"sellingRate\":\"140\",\"schemePct\":\"10\"}]}";
+    }
+
+    /** Company, one branch in state 33, a financial year and the purchase number series. */
+    private UUID books(SignedUp who) throws Exception {
+        UUID company = Uuids.v7();
+        UUID branch = Uuids.v7();
+        sql(who, """
+                insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
+                                     state_code, created_at, updated_at)
+                values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33',
+                        now(), now())""", company, who.tenantId());
+        sql(who, """
+                insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city,
+                                    state_code, created_at, updated_at)
+                values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', now(), now())""",
+                branch, who.tenantId(), company);
+        UUID fy = Uuids.v7();
+        sql(who, """
+                insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date,
+                                            created_at, updated_at)
+                values (?, ?, ?, '2026-04-01', '2027-03-31', '2026-04-01', now(), now())""",
+                fy, who.tenantId(), company);
+        call(post("/api/v1/number-series"), who.bearer(),
+                "{\"branchId\":\"" + branch + "\",\"docType\":\"PUR\",\"fyId\":\"" + fy
+                        + "\",\"prefix\":\"PI\",\"padding\":5}").andExpect(status().isCreated());
+        return branch;
+    }
+
+    private UUID item(SignedUp who, String code) {
+        UUID tax = Uuids.v7();
+        sql(who, """
+                insert into tax_rate (id, tenant_id, rate, cess, valid_from, created_at, updated_at)
+                values (?, ?, 12, 0, '2020-01-01', now(), now())""", tax, who.tenantId());
+        UUID id = Uuids.v7();
+        sql(who, """
+                insert into item (id, tenant_id, code, name, tax_rate_id, created_at, updated_at)
+                values (?, ?, ?, 'Test Tablet', ?, now(), now())""", id, who.tenantId(), code, tax);
+        return id;
+    }
+
+    private UUID supplier(SignedUp who, String name, String state) {
+        UUID id = Uuids.v7();
+        String gstin = state == null ? null
+                : state + "ABCDE" + String.format("%04d", Math.abs(name.hashCode()) % 10000) + "F1Z5";
+        sql(who, """
+                insert into party (id, tenant_id, party_type, name, gstin, state_code, created_at, updated_at)
+                values (?, ?, 'SUPPLIER', ?, ?, ?, now(), now())""", id, who.tenantId(), name, gstin, state);
+        return id;
+    }
+
+    private void sql(SignedUp who, String statement, Object... args) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update(statement, args));
+    }
+
+    private String one(SignedUp who, String statement) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(statement, String.class));
+    }
+
+    private ResultActions call(MockHttpServletRequestBuilder req, String bearer, String json) throws Exception {
+        if (json != null) {
+            req.contentType(MediaType.APPLICATION_JSON).content(json);
+        }
+        return mvc.perform(req.header("Authorization", bearer));
+    }
+
+    private String staffBearer(SignedUp owner, String role) throws Exception {
+        String email = UUID.randomUUID() + "@staff.test";
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> users.save(new AppUser(owner.tenantId(), email,
+                passwordEncoder.encode("staff-pass-12345"), "Staff", Set.of(role), Instant.now())));
+        String res = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"identifier\":\"%s\",\"password\":\"staff-pass-12345\"}".formatted(email)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.read(res, "$.accessToken");
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    AppUserRepository users;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    EmailSender emailSender;
+}
