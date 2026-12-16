@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Party default discounts (Hub #1301)
+`PartyTermsCard` (supplier and customer details) has a Discounts form (discount, cash discount, special discount %, blank = not set) saved with `PUT /api/v1/parties/{id}/discounts`; without `party.discount.manage` it shows them read only. It hints at the customer group's discount when the party has none.

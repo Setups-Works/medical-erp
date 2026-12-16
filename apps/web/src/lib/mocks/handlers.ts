@@ -4160,12 +4160,13 @@ const wholesaleHandlers = [
 // ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
 type MockCustomerGroup = { id: string; name: string; discountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
 const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
-const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number }> = {};
+const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
 const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
 const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
 const termsView = (tenantId: string, partyId: string) => {
   const t = termsOf(tenantId, partyId);
-  return { partyId, ...t, groupName: (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId)?.name ?? null };
+  const group = (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId);
+  return { partyId, ...t, groupName: group?.name ?? null, groupDiscountPct: group?.discountPct ?? null };
 };
 const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
 const partyTermHandlers = [
@@ -4202,6 +4203,16 @@ const partyTermHandlers = [
       const t = termsOf(tenant.id, String(params.id));
       const amount = twoDp(b.amount);
       Object.assign(t, { openingBalance: amount, openingSide: amount ? (b.side ?? null) : null, version: t.version + 1 });
+      return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/discounts`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.discount.manage")) return denied();
+      const b = (await request.json()) as { discountPct?: string; cashDiscountPct?: string; specialDiscountPct?: string };
+      const t = termsOf(tenant.id, String(params.id));
+      Object.assign(t, { discountPct: twoDp(b.discountPct), cashDiscountPct: twoDp(b.cashDiscountPct), specialDiscountPct: twoDp(b.specialDiscountPct), version: t.version + 1 });
       return HttpResponse.json(termsView(tenant.id, String(params.id)));
     }),
   ),

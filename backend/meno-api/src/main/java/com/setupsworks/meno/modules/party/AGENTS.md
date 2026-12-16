@@ -89,3 +89,8 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Built: licence scans and expiry reminders (PTY-19, Hub #782, 12-12-2026)
 - `PUT` / `GET /api/v1/parties/{id}/licences/{licenceId}/scan` (PDF, JPEG, PNG, 5 MB). View = party view permission, upload = party create permission.
 - `LicenceReminderJob` (08:00 IST): in-app `LICENCE_EXPIRY` notice to holders of the party create permission, once per licence and reminder day (`meno.party.licence-reminder.days`, default 30/15/7). ⚠ Days not confirmed. Email / SMS not sent.
+
+## Default discounts (PTY-27, Hub #1300 / #1301, 16-12-2026, V202612161000)
+- `party.discount_pct`, `cash_discount_pct`, `special_discount_pct` (0 to 100, null = not set). `PUT /api/v1/parties/{id}/discounts` (If-Match, `party.discount.manage`: OWNER, BRANCH_MANAGER; 400 `PARTY_DISCOUNT_INVALID`); `GET .../terms` returns them with `groupDiscountPct`. Audited on the supplier or customer.
+- `party.api.PartyDiscounts.of(tenantId, partyId)` is what a new sale or purchase document copies: the party's own values, and for the trade discount the customer group's when the party has none. A saved document keeps its own copy.
+- **No document copies them yet:** there is no sales invoice entry, and purchase entry (PR 308) does not call this. How the three combine on a line is PRC-05 (⚠, not decided).

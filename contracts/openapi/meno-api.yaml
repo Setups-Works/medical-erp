@@ -9234,6 +9234,50 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/parties/{id}/discounts:
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyDiscounts
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyDiscountsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: PARTY_DISCOUNT_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTerms"
+          description: COMMON_VERSION_CONFLICT
+      summary: Set the default discounts documents copy
+      tags:
+      - Party terms
   /api/v1/parties/{id}/group:
     put:
       description: "If-Match: the party's version."
@@ -25988,6 +26032,21 @@ components:
         version:
           type: integer
           format: int64
+    PartyDiscountsRequest:
+      type: object
+      properties:
+        cashDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        specialDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
     PartyGroupRequest:
       type: object
       properties:
@@ -26124,6 +26183,12 @@ components:
     PartyTerms:
       type: object
       properties:
+        cashDiscountPct:
+          type: string
+        discountPct:
+          type: string
+        groupDiscountPct:
+          type: string
         groupId:
           type: string
         groupName:
@@ -26135,6 +26200,8 @@ components:
         partyId:
           type: string
           format: uuid
+        specialDiscountPct:
+          type: string
         version:
           type: integer
           format: int64

@@ -22,3 +22,10 @@ export const openingBalanceForm = z
 
 export type CustomerGroupFormValues = z.infer<typeof customerGroupForm>;
 export type OpeningBalanceFormValues = z.infer<typeof openingBalanceForm>;
+
+/** A party's default discounts (PTY-27): blank clears; 0 to 100 with up to 2 decimals. */
+const partyPercent = z.string().trim().refine((v) => v === "" || (PERCENT.test(v) && Number(v) <= 100), "Enter a percentage from 0 to 100, with up to 2 decimals.");
+
+export const partyDiscountsForm = z.object({ discountPct: partyPercent, cashDiscountPct: partyPercent, specialDiscountPct: partyPercent });
+
+export type PartyDiscountsFormValues = z.infer<typeof partyDiscountsForm>;
