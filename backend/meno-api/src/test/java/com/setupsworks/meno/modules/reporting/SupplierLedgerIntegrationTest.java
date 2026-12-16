@@ -109,7 +109,7 @@ class SupplierLedgerIntegrationTest {
                 .andExpect(jsonPath("$.totals.debitNotes").value("300.0000"))
                 .andExpect(jsonPath("$.totals.outstanding").value("2700.0000"))
                 .andExpect(jsonPath("$.totals.outstandingSide").value("CR"))
-                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("Payments to suppliers are not recorded")))
+                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("Payments recorded on the Payments page are included")))
                 .andExpect(jsonPath("$.branches.length()").value(1));
     }
 

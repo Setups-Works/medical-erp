@@ -211,6 +211,13 @@ export const keys = {
     policy: ["prescriptions", "policy"] as const,
   },
 
+  // supplier payments (payment /api/v1/supplier-payments, ACC-02) — Nitheesh
+  payment: {
+    all: ["payment"] as const,
+    options: ["payment", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
+    detail: (id: string) => ["payment", "detail", id] as const,
+  },
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,

@@ -229,6 +229,9 @@ tags:
   name: Stock adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
+- description: "Record payments to suppliers, allocate them to bills, track cheques\
+    \ and reverse a wrong payment."
+  name: Supplier payments
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "What to order in a branch, and the short book."
@@ -1146,6 +1149,8 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
+          - CLEAR
+          - REVERSE
           - DELETE
       - in: query
         name: entityType
@@ -1227,6 +1232,7 @@ paths:
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
+          - SUPPLIER_PAYMENT
           - REPORT
       - in: query
         name: module
@@ -1356,6 +1362,8 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
+          - CLEAR
+          - REVERSE
           - DELETE
       - in: query
         name: entityType
@@ -1437,6 +1445,7 @@ paths:
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
+          - SUPPLIER_PAYMENT
           - REPORT
       - in: query
         name: entityId
@@ -17966,6 +17975,329 @@ paths:
       summary: Mark a claim as sent to the supplier
       tags:
       - Supplier claims
+  /api/v1/supplier-payments:
+    get:
+      description: "Newest payment date first. status is RECORDED, CLEARED or REVERSED;\
+        \ q searches the number, the reference and the cheque number (2+ characters);\
+        \ from / to (yyyy-MM-dd, inclusive) filter on the payment date. totals count\
+        \ the filter WITHOUT its status, so the tabs always show every status; paid\
+        \ and onAccount leave reversed payments out. Money is text with 4 decimals."
+      operationId: listSupplierPayments
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentPage"
+          description: One page of payments
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentPage"
+          description: "PAYMENT_SEARCH_TOO_SHORT, PAYMENT_DATE_RANGE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Supplier payments (page envelope with totals)
+      tags:
+      - Supplier payments
+    post:
+      description: "Needs payment.supplier.manage. Idempotency-Key (8-64 of letters,\
+        \ digits . _ : -) is required: a retry with the same key and content returns\
+        \ the original payment (201 with Idempotent-Replayed: true); the same key\
+        \ with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each\
+        \ allocation are text with up to 4 decimals above 0; the allocations add up\
+        \ to at most the amount, the rest stays on account. Each allocation must be\
+        \ a POSTED bill of this supplier and branch with at least that much still\
+        \ open (the same maths as the Supplier outstanding page). A recorded payment\
+        \ cannot be edited: reverse it. The number comes from the branch's PAY series.\
+        \ RULES (builder's, Prakalya to confirm)."
+      operationId: recordSupplierPayment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordSupplierPaymentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "Recorded; ETag = its version, Location = the payment"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_VALIDATION_FAILED (field errors)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BRANCH_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: TENANCY_NUMBER_SERIES_MISSING / _INACTIVE / _EXHAUSTED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "PAYMENT_OVER_ALLOCATED, PAYMENT_ALLOCATION_EXCEEDS_OPEN, PAYMENT_INVOICE_INVALID,\
+            \ PAYMENT_INVOICE_BRANCH_MISMATCH, PAYMENT_DUPLICATE_INVOICE, PAYMENT_MODE_UNKNOWN,\
+            \ PAYMENT_CHEQUE_INVALID, PAYMENT_DATE_INVALID, PAYMENT_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a payment to a supplier
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/options:
+    get:
+      description: "The tenant's active payment modes (from the document masters,\
+        \ never a fixed list), its branches, the limits and whether the master marks\
+        \ cheque modes. Needs payment.supplier.view or .manage."
+      operationId: supplierPaymentOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the Record payment form offers
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/{id}:
+    get:
+      description: ETag = its version (send it back in If-Match to mark it cleared
+        or reverse it).
+      operationId: getSupplierPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: The payment
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: PAYMENT_NOT_FOUND (also another tenant's)
+      summary: One supplier payment with its allocations
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/{id}/clear:
+    post:
+      description: "Needs payment.supplier.manage. If-Match: its version. Only a RECORDED\
+        \ payment that has cheque details; a post-dated cheque stops being pending\
+        \ clearance."
+      operationId: clearSupplierPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: Cleared; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: PAYMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "COMMON_VERSION_CONFLICT, PAYMENT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a recorded cheque as cleared
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/{id}/reverse:
+    post:
+      description: "Needs payment.supplier.manage. If-Match: its version. reason (1-200)\
+        \ is required. A RECORDED or CLEARED payment becomes REVERSED and stops counting\
+        \ on the supplier ledger and outstanding pages; it cannot be un-reversed (record\
+        \ a new payment instead)."
+      operationId: reverseSupplierPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseSupplierPaymentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: Reversed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_VALIDATION_FAILED
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: PAYMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "COMMON_VERSION_CONFLICT, PAYMENT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reverse a payment (final)
+      tags:
+      - Supplier payments
   /api/v1/suppliers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -29534,6 +29866,55 @@ components:
           format: date-time
         lastRunStatus:
           type: string
+    RecordSupplierPaymentRequest:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentAllocationRequest"
+          maxItems: 1000
+          minItems: 0
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        branchId:
+          type: string
+          format: uuid
+        chequeBank:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        modeCode:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9]{1,10}"
+        paymentDate:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - branchId
+      - modeCode
+      - paymentDate
+      - supplierId
     ReferenceDataset:
       type: object
       properties:
@@ -30501,6 +30882,16 @@ components:
         limit:
           type: integer
           format: int32
+    ReverseSupplierPaymentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - reason
     RoleAlert:
       type: object
       properties:
@@ -32815,6 +33206,8 @@ components:
           type: string
         outstandingSide:
           type: string
+        payments:
+          type: string
     SupplierOutstandingAgeing:
       type: object
       properties:
@@ -32858,6 +33251,8 @@ components:
           type: string
           format: date
         openAmount:
+          type: string
+        paidByPayments:
           type: string
         settledByDebitNotes:
           type: string
@@ -32954,6 +33349,8 @@ components:
           type: string
         overdue:
           type: string
+        payments:
+          type: string
         unappliedCredit:
           type: string
     SupplierPage:
@@ -32975,6 +33372,279 @@ components:
         totalPages:
           type: integer
           format: int32
+    SupplierPaymentAllocationRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - invoiceId
+    SupplierPaymentAllocationRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    SupplierPaymentBranch:
+      type: object
+      properties:
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierPaymentDetail:
+      type: object
+      properties:
+        allocated:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentAllocationRow"
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        paymentDate:
+          type: string
+          format: date
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SupplierPaymentLimits:
+      type: object
+      properties:
+        chequeBankMax:
+          type: integer
+          format: int32
+        chequeNoMax:
+          type: integer
+          format: int32
+        maxAllocations:
+          type: integer
+          format: int32
+        maxFutureDays:
+          type: integer
+          format: int32
+        maxPdcDays:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+        referenceMax:
+          type: integer
+          format: int32
+    SupplierPaymentMode:
+      type: object
+      properties:
+        cheque:
+          type: boolean
+        code:
+          type: string
+        name:
+          type: string
+    SupplierPaymentOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentBranch"
+        chequeModesConfigured:
+          type: boolean
+        countPdcBeforeClearance:
+          type: boolean
+        limits:
+          $ref: "#/components/schemas/SupplierPaymentLimits"
+        modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentMode"
+        today:
+          type: string
+          format: date
+    SupplierPaymentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentSummaryRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SupplierPaymentTotals"
+    SupplierPaymentSummaryRow:
+      type: object
+      properties:
+        allocated:
+          type: string
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        paymentDate:
+          type: string
+          format: date
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SupplierPaymentTotals:
+      type: object
+      properties:
+        all:
+          type: integer
+          format: int64
+        cleared:
+          type: integer
+          format: int64
+        onAccount:
+          type: string
+        paid:
+          type: string
+        pendingClearanceAmount:
+          type: string
+        pendingClearanceCount:
+          type: integer
+          format: int64
+        recorded:
+          type: integer
+          format: int64
+        reversed:
+          type: integer
+          format: int64
     SupplierPrice:
       type: object
       properties:

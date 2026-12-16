@@ -4735,11 +4735,162 @@ const MOCK_PURCHASES: MockPurchase[] = [
 const MOCK_PURCHASE_ITEMS = [
   { itemId: "00000000-0000-4000-8000-000000000c01", itemCode: "MED-001", itemName: "Paracetamol 500 mg Tablet", qty: "30.000", freeQty: "3.000", invoiceCount: 2, taxable: "3000.0000", tax: "150.0000", total: "3150.0000", lastPurchaseDate: "2026-05-20" },
 ];
+// ---- supplier payments (ACC-02): a mutable in-memory store, in whole paise, feeding the ledger and outstanding mocks below
+// so a payment recorded on the Payments page changes them at once (as the API does). Reversed payments never count; a post-dated
+// cheque counts from its payment date (the API default). sessionStorage "meno.mock.supplierpayments" (comma separated): "empty" (no
+// seeded payments), "many" (60 more small payments for the sample supplier, so there is a second page), "conflict" (clear and
+// reverse answer 409), "no-series" (recording answers 409 TENANCY_NUMBER_SERIES_MISSING), "error" (list is a 500); "sample" is the default.
+type PaymentStatus = "RECORDED" | "CLEARED" | "REVERSED";
+type MockPayment = {
+  id: string; docNo: string; supplierId: string; branchId: string; date: string; paise: number; modeCode: string; reference?: string;
+  chequeNo?: string; chequeDate?: string; chequeBank?: string; status: PaymentStatus; clearedAt?: string; reversedAt?: string; reason?: string;
+  createdAt: string; version: number; allocs: { invoiceId: string; paise: number }[]; seed?: boolean;
+};
+const PAY_SUPPLIER = "00000000-0000-4000-8000-000000000a05";
+const PAY_MODES = [{ code: "CASH", name: "Cash", cheque: false }, { code: "BANK", name: "Bank transfer", cheque: false }, { code: "UPI", name: "UPI", cheque: false }, { code: "CHQ", name: "Cheque", cheque: true }];
+const payMode = (name: string) => mockSwitch("meno.mock.supplierpayments", name);
+const payId = (n: number) => `00000000-0000-4000-8000-0000000f${String(n).padStart(4, "0")}`;
+const PAY_INV_1 = "00000000-0000-4000-8000-0000000e0201";
+const PAY_INV_2 = "00000000-0000-4000-8000-0000000e0202";
+const mockPayments: MockPayment[] = [
+  { id: payId(1), docNo: "PAY/26-27/000001", supplierId: PAY_SUPPLIER, branchId: MOCK_BRANCH_MAIN, date: "2026-11-20", paise: 30000, modeCode: "BANK", reference: "UTR 3300012345", status: "RECORDED", createdAt: "2026-11-20T10:00:00Z", version: 0, allocs: [{ invoiceId: PAY_INV_1, paise: 30000 }], seed: true },
+  { id: payId(2), docNo: "PAY/26-27/000002", supplierId: PAY_SUPPLIER, branchId: MOCK_BRANCH_MAIN, date: "2026-12-05", paise: 20000, modeCode: "CHQ", chequeNo: "000123", chequeDate: "2026-12-30", chequeBank: "Test Bank", status: "RECORDED", createdAt: "2026-12-05T10:00:00Z", version: 0, allocs: [], seed: true },
+  { id: payId(3), docNo: "PAY/26-27/000003", supplierId: PAY_SUPPLIER, branchId: MOCK_BRANCH_MAIN, date: "2026-11-25", paise: 10000, modeCode: "CASH", status: "REVERSED", reason: "Paid twice by mistake", reversedAt: "2026-11-26T09:00:00Z", createdAt: "2026-11-25T10:00:00Z", version: 1, allocs: [{ invoiceId: PAY_INV_1, paise: 10000 }], seed: true },
+];
+let paySeq = 100;
+const payList = (): MockPayment[] => {
+  const seeded = payMode("empty") ? mockPayments.filter((p) => !p.seed) : mockPayments;
+  if (!payMode("many")) return seeded;
+  const extra: MockPayment[] = Array.from({ length: 60 }, (_, i) => ({ id: payId(500 + i), docNo: `PAY/26-27/${String(900 + i).padStart(6, "0")}`, supplierId: PAY_SUPPLIER, branchId: MOCK_BRANCH_MAIN, date: addDays("2026-09-01", i), paise: 100, modeCode: "CASH", status: "RECORDED" as const, createdAt: `${addDays("2026-09-01", i)}T10:00:00Z`, version: 0, allocs: [], seed: true }));
+  return [...seeded, ...extra];
+};
+const payCounted = (supplierId: string) => payList().filter((p) => p.supplierId === supplierId && p.status !== "REVERSED");
+const payAllocated = (p: MockPayment) => p.allocs.reduce((a, x) => a + x.paise, 0);
+const payToPaise = (text: string) => Math.round(Number(text) * 100);
+const payIsPdc = (p: MockPayment) => Boolean(p.chequeDate && p.chequeDate > p.date);
+const payPending = (p: MockPayment) => p.status === "RECORDED" && payIsPdc(p);
+const payBase = (p: MockPayment) => ({
+  id: p.id, docNo: p.docNo, branchId: p.branchId, branchName: MOCK_BRANCH_NAMES[p.branchId], supplierId: p.supplierId, supplierName: MOCK_SUPPLIERS.find((s) => s.id === p.supplierId)?.name,
+  paymentDate: p.date, amount: paise4(p.paise), allocated: paise4(payAllocated(p)), onAccount: paise4(p.paise - payAllocated(p)), modeCode: p.modeCode, modeLabel: PAY_MODES.find((m) => m.code === p.modeCode)?.name ?? p.modeCode,
+  reference: p.reference, chequeNo: p.chequeNo, chequeDate: p.chequeDate, chequeBank: p.chequeBank, pdc: payIsPdc(p), pendingClearance: payPending(p), status: p.status,
+  clearedAt: p.clearedAt, reversedAt: p.reversedAt, reversalReason: p.reason, createdAt: p.createdAt, version: p.version,
+});
+const payDetail = (p: MockPayment) => ({
+  ...payBase(p), createdByName: "Sample Owner", updatedAt: p.createdAt,
+  allocations: p.allocs.map((a) => { const doc = Object.values(LEDGER_DOCS).flat().find((d) => d.id === a.invoiceId); return { invoiceId: a.invoiceId, docNo: doc?.docNo, docDate: doc?.date, amount: paise4(a.paise) }; }),
+});
+const payHeaders = (p: MockPayment) => ({ ETag: `"${p.version}"` });
+const payIdem: Record<string, { hash: string; id: string }> = {};
+const payField = (field: string, message: string) => problem(400, "COMMON_VALIDATION_FAILED", message, { errors: [{ field, message }] });
+const supplierPaymentHandlers = [
+  http.get(`${API}/supplier-payments/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("payment.supplier.view")) return denied();
+    return HttpResponse.json({
+      modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }, { id: MOCK_BRANCH_ANNA, name: "Anna Nagar shop", headOffice: false }],
+      limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true,
+    });
+  })),
+  http.get(`${API}/supplier-payments`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.supplier.view")) return denied();
+    if (payMode("error")) return problem(500, "HTTP_500", "Server error.");
+    const p = new URL(request.url).searchParams;
+    const q = (p.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return invalid("PAYMENT_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+    const from = p.get("from");
+    const to = p.get("to");
+    if (from && to && from > to) return invalid("PAYMENT_DATE_RANGE_INVALID", "The From date must be on or before the To date.");
+    const status = p.get("status");
+    const supplierId = p.get("supplierId");
+    const scope = payList().filter((x) => (!supplierId || x.supplierId === supplierId) && (!from || x.date >= from) && (!to || x.date <= to) && (!q || `${x.docNo} ${x.reference ?? ""} ${x.chequeNo ?? ""}`.toLowerCase().includes(q)));
+    const live = scope.filter((x) => x.status !== "REVERSED");
+    const pending = scope.filter(payPending);
+    const sum = (rows: MockPayment[], f: (x: MockPayment) => number) => paise4(rows.reduce((a, x) => a + f(x), 0));
+    const rows = scope.filter((x) => !status || x.status === status).sort((a, b) => b.date.localeCompare(a.date) || b.docNo.localeCompare(a.docNo)).map(payBase);
+    return HttpResponse.json({
+      ...pageOf(rows, p),
+      totals: { all: scope.length, recorded: scope.filter((x) => x.status === "RECORDED").length, cleared: scope.filter((x) => x.status === "CLEARED").length, reversed: scope.filter((x) => x.status === "REVERSED").length,
+        paid: sum(live, (x) => x.paise), onAccount: sum(live, (x) => x.paise - payAllocated(x)), pendingClearanceCount: pending.length, pendingClearanceAmount: sum(pending, (x) => x.paise) },
+    });
+  })),
+  http.get(`${API}/supplier-payments/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.supplier.view")) return denied();
+    const x = payList().find((m) => m.id === params.id);
+    return x ? HttpResponse.json(payDetail(x), { headers: payHeaders(x) }) : problem(404, "PAYMENT_NOT_FOUND", "This payment doesn't exist.");
+  })),
+  http.post(`${API}/supplier-payments`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.supplier.manage")) return denied();
+    const key = request.headers.get("Idempotency-Key");
+    if (!key) return invalid("COMMON_IDEMPOTENCY_KEY_REQUIRED", "The Idempotency-Key header is required.");
+    const b = await body(request);
+    const hash = JSON.stringify([b.supplierId, b.branchId, b.paymentDate, b.amount, b.modeCode, b.reference ?? null, b.chequeNo ?? null, b.chequeDate ?? null, b.chequeBank ?? null, b.allocations ?? []]);
+    const seen = payIdem[key];
+    if (seen) {
+      if (seen.hash !== hash) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This payment was already sent with different details.");
+      const first = mockPayments.find((x) => x.id === seen.id)!;
+      return HttpResponse.json(payDetail(first), { status: 201, headers: { ...payHeaders(first), "Idempotent-Replayed": "true" } });
+    }
+    const supplier = MOCK_SUPPLIERS.find((s) => s.id === b.supplierId);
+    if (!supplier) return problem(404, "PAYMENT_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+    const branchId = String(b.branchId);
+    if (!MOCK_BRANCH_NAMES[branchId]) return problem(404, "PAYMENT_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+    if (typeof b.amount !== "string" || !/^[0-9]{1,14}(\.[0-9]{1,4})?$/.test(b.amount) || Number(b.amount) <= 0) return payField("amount", "Enter an amount above 0, with up to 4 decimals.");
+    if (!PAY_MODES.some((m) => m.code === b.modeCode)) return problem(422, "PAYMENT_MODE_UNKNOWN", "This payment mode isn't available.");
+    if (typeof b.paymentDate !== "string" || b.paymentDate > LEDGER_TODAY) return problem(422, "PAYMENT_DATE_INVALID", "The payment date can't be in the future.");
+    const cheque = [b.chequeNo, b.chequeDate, b.chequeBank].filter(Boolean).length;
+    if (cheque !== 0 && cheque !== 3) return problem(422, "PAYMENT_CHEQUE_INVALID", "Give the cheque number, date and bank together, or none of them.");
+    const paise = payToPaise(b.amount);
+    const rows = Array.isArray(b.allocations) ? (b.allocations as { invoiceId?: string; amount?: string }[]) : [];
+    if (new Set(rows.map((r) => r.invoiceId)).size !== rows.length) return problem(422, "PAYMENT_DUPLICATE_INVOICE", "Each bill can appear once on a payment.");
+    const allocs: { invoiceId: string; paise: number }[] = [];
+    for (const r of rows) {
+      const doc = ledgerDocsOf(supplier.id, false, false).find((d) => d.id === r.invoiceId && d.type === "PURCHASE_INVOICE");
+      if (!doc) return problem(422, "PAYMENT_INVOICE_INVALID", "A bill isn't a posted bill of this supplier.");
+      if (doc.branchId !== branchId) return problem(422, "PAYMENT_INVOICE_BRANCH_MISMATCH", `Bill ${doc.docNo} belongs to another branch than this payment.`);
+      const ap = payToPaise(String(r.amount));
+      const taken = payCounted(supplier.id).reduce((a, x) => a + (x.allocs.find((y) => y.invoiceId === doc.id)?.paise ?? 0), 0);
+      if (!(ap > 0)) return payField("allocations", "Enter an amount above 0 for each bill.");
+      if (ap > doc.paise - taken) return problem(422, "PAYMENT_ALLOCATION_EXCEEDS_OPEN", `Bill ${doc.docNo} has only ${paise4(doc.paise - taken)} still open.`);
+      allocs.push({ invoiceId: doc.id, paise: ap });
+    }
+    if (allocs.reduce((a, x) => a + x.paise, 0) > paise) return problem(422, "PAYMENT_OVER_ALLOCATED", "The bills add up to more than the payment.");
+    if (payMode("no-series")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "No number series.");
+    paySeq += 1;
+    const doc: MockPayment = {
+      id: newId(), docNo: `PAY/26-27/${String(paySeq).padStart(6, "0")}`, supplierId: supplier.id, branchId, date: b.paymentDate, paise, modeCode: String(b.modeCode), reference: str(b.reference),
+      chequeNo: str(b.chequeNo), chequeDate: str(b.chequeDate), chequeBank: str(b.chequeBank), status: "RECORDED", createdAt: new Date().toISOString(), version: 0, allocs,
+    };
+    mockPayments.unshift(doc);
+    payIdem[key] = { hash, id: doc.id };
+    return HttpResponse.json(payDetail(doc), { status: 201, headers: { ...payHeaders(doc), Location: `/api/v1/supplier-payments/${doc.id}` } });
+  })),
+  http.post(`${API}/supplier-payments/:id/clear`, withAuth(({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.supplier.manage")) return denied();
+    const x = payList().find((m) => m.id === params.id);
+    if (!x) return problem(404, "PAYMENT_NOT_FOUND", "This payment doesn't exist.");
+    if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+    if (payMode("conflict") || ifMatchOf(request) !== x.version) return conflict();
+    if (x.status !== "RECORDED" || !x.chequeNo) return problem(409, "PAYMENT_STATE_INVALID", "Only a recorded cheque can be marked cleared.");
+    Object.assign(x, { status: "CLEARED", clearedAt: new Date().toISOString(), version: x.version + 1 });
+    return HttpResponse.json(payDetail(x), { headers: payHeaders(x) });
+  })),
+  http.post(`${API}/supplier-payments/:id/reverse`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.supplier.manage")) return denied();
+    const x = payList().find((m) => m.id === params.id);
+    if (!x) return problem(404, "PAYMENT_NOT_FOUND", "This payment doesn't exist.");
+    if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+    if (payMode("conflict") || ifMatchOf(request) !== x.version) return conflict();
+    if (x.status === "REVERSED") return problem(409, "PAYMENT_STATE_INVALID", "This payment is already reversed.");
+    const reason = str((await request.json().catch(() => ({}))).reason);
+    if (!reason || reason.length > 200) return payField("reason", "Give a reason of 1 to 200 characters.");
+    Object.assign(x, { status: "REVERSED", reversedAt: new Date().toISOString(), reason, version: x.version + 1 });
+    return HttpResponse.json(payDetail(x), { headers: payHeaders(x) });
+  })),
+];
 // ---- supplier ledger (PTY-06): synthetic posted invoices and debit notes, with the same running balance and FIFO ageing as the
 // API (money in whole paise here). "Today" is fixed so the ageing is the same on every run. E2E / dev switches, sessionStorage
 // "meno.mock.supplierledger" (comma separated): "empty" (every ledger is empty), "many" (the first supplier gets 120 more
 // older bills, so there is a second page), "error" (the ledger fails with a 500), "sample" is the default.
-type LedgerDoc = { type: "PURCHASE_INVOICE" | "DEBIT_NOTE"; id: string; docNo: string; date: string; branchId: string; branchName: string; paise: number };
+type LedgerDoc = { type: "PURCHASE_INVOICE" | "DEBIT_NOTE" | "PAYMENT"; id: string; docNo: string; date: string; branchId: string; branchName: string; paise: number; /** a payment: what it settles on named bills (paise) */ allocs?: { invoiceId: string; paise: number }[] };
 const LEDGER_TODAY = "2026-12-15";
 const ledgerDoc = (type: LedgerDoc["type"], n: number, docNo: string, date: string, paise: number, anna = false): LedgerDoc => ({
   type,
@@ -4759,16 +4910,33 @@ const LEDGER_DOCS: Record<string, LedgerDoc[]> = {
     ledgerDoc("PURCHASE_INVOICE", 5, "PI/26-27/000005", "2026-12-10", 25000),
   ],
 };
+LEDGER_DOCS[PAY_SUPPLIER] = [
+  ledgerDoc("PURCHASE_INVOICE", 201, "PI/26-27/000011", "2026-10-01", 80000),
+  ledgerDoc("PURCHASE_INVOICE", 202, "PI/26-27/000012", "2026-11-10", 40000),
+];
 const LEDGER_OPENING: Record<string, { paise: number; side: "CR" | "DR" }> = { "00000000-0000-4000-8000-000000000a03": { paise: 150000, side: "CR" } };
 const ledgerMode = (name: string) => mockSwitch("meno.mock.supplierledger", name);
 const ledgerDocsOf = (id: string, empty = ledgerMode("empty"), many = ledgerMode("many")): LedgerDoc[] => {
   if (empty) return [];
   const docs = [...(LEDGER_DOCS[id] ?? [])];
+  // recorded payments (not reversed) are debit entries, like debit notes
+  for (const p of payCounted(id)) docs.push({ type: "PAYMENT", id: p.id, docNo: p.docNo, date: p.date, branchId: p.branchId, branchName: MOCK_BRANCH_NAMES[p.branchId]!, paise: p.paise, allocs: p.allocs });
   if (many && id === "00000000-0000-4000-8000-000000000a01") {
     const start = Date.parse("2026-01-01T00:00:00Z");
     for (let i = 0; i < 120; i++) docs.push(ledgerDoc("PURCHASE_INVOICE", 100 + i, `PI/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000));
   }
   return docs.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.id.localeCompare(b.id) : a.type === "PURCHASE_INVOICE" ? -1 : 1));
+};
+/** What payments settle on named bills (paise per bill) and what stays on account, for the documents up to the as-of date. */
+const paymentsApplied = (docs: LedgerDoc[]) => {
+  const byBill = new Map<string, number>();
+  let onAccount = 0;
+  for (const p of docs.filter((d) => d.type === "PAYMENT")) {
+    const named = (p.allocs ?? []).reduce((a, x) => a + x.paise, 0);
+    for (const x of p.allocs ?? []) byBill.set(x.invoiceId, (byBill.get(x.invoiceId) ?? 0) + x.paise);
+    onAccount += p.paise - named;
+  }
+  return { byBill, onAccount };
 };
 const paise4 = (p: number) => (Math.abs(p) / 100).toFixed(4);
 const sideOf = (p: number) => (p > 0 ? "CR" : p < 0 ? "DR" : "NIL");
@@ -4802,15 +4970,17 @@ const supplierLedgerHandlers = [
       let balance = windowOpening;
       const rows = window.map((d) => {
         balance += signed(d);
-        return { date: d.date, docType: d.type, docNo: d.docNo, docId: d.id, branchId: d.branchId, branchName: d.branchName, debit: paise4(d.type === "DEBIT_NOTE" ? d.paise : 0), credit: paise4(d.type === "PURCHASE_INVOICE" ? d.paise : 0), balance: paise4(balance), balanceSide: sideOf(balance) };
+        return { date: d.date, docType: d.type, docNo: d.docNo, docId: d.id, branchId: d.branchId, branchName: d.branchName, debit: paise4(d.type !== "PURCHASE_INVOICE" ? d.paise : 0), credit: paise4(d.type === "PURCHASE_INVOICE" ? d.paise : 0), balance: paise4(balance), balanceSide: sideOf(balance) };
       });
       const billed = window.filter((d) => d.type === "PURCHASE_INVOICE").reduce((a, d) => a + d.paise, 0);
       const debited = window.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0);
-      // ageing: debit notes (and a Dr opening) clear the oldest bills first; a Cr opening is the oldest, undated amount
+      const paidOut = window.filter((d) => d.type === "PAYMENT").reduce((a, d) => a + d.paise, 0);
+      // ageing: payments settle the bills they name first; debit notes, payments on account (and a Dr opening) clear the oldest bills first; a Cr opening is the oldest, undated amount
       const aged = scope.filter((d) => d.date <= asOf);
+      const applied = paymentsApplied(aged);
       const creditDays = supplier.creditDays;
-      const bills = [...(partyOpening > 0 ? [{ due: null as string | null, paise: partyOpening }] : []), ...aged.filter((d) => d.type === "PURCHASE_INVOICE").map((d) => ({ due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise }))].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
-      let credit = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0) + (partyOpening < 0 ? -partyOpening : 0);
+      const bills = [...(partyOpening > 0 ? [{ due: null as string | null, paise: partyOpening }] : []), ...aged.filter((d) => d.type === "PURCHASE_INVOICE").map((d) => ({ due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise - Math.min(d.paise, applied.byBill.get(d.id) ?? 0) }))].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+      let credit = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0) + applied.onAccount + (partyOpening < 0 ? -partyOpening : 0);
       const sums = [0, 0, 0, 0, 0];
       for (const b of bills) {
         const take = Math.min(credit, b.paise);
@@ -4828,14 +4998,14 @@ const supplierLedgerHandlers = [
         openingBalance: { amount: paise4(windowOpening), side: sideOf(windowOpening) },
         openingRecorded: Boolean(rec),
         entries: page.items,
-        totals: { billed: paise4(billed), debitNotes: paise4(debited), outstanding: paise4(balance), outstandingSide: sideOf(balance) },
+        totals: { billed: paise4(billed), debitNotes: paise4(debited), payments: paise4(paidOut), outstanding: paise4(balance), outstandingSide: sideOf(balance) },
         ageing: { asOf, basis: creditDays == null ? "INVOICE_DATE" : "INVOICE_DATE_PLUS_CREDIT_DAYS", ...(creditDays == null ? {} : { creditDays }), buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(sums.reduce((a, b) => a + b, 0)), unappliedCredit: paise4(credit) },
         branches,
         notes: [
-          "Payments to suppliers are not recorded yet, so the outstanding is bills minus debit notes, before payments.",
+          "Payments recorded on the Payments page are included; reversed payments are not.",
           ...(rec ? [] : ["No opening balance is recorded for this supplier."]),
           ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
-          "Debit notes are applied to the oldest bills first when ageing the outstanding.",
+          "A payment settles the bills it names first; debit notes and what stays on account are applied to the oldest bills first when ageing the outstanding.",
         ],
         page: page.page,
         size: page.size,
@@ -4876,11 +5046,18 @@ const supplierOutstandingHandlers = [
         ...(opening > 0 ? [{ doc: null, due: null, paise: opening, open: opening }] : []),
         ...aged.filter((d) => d.type === "PURCHASE_INVOICE").map((d) => ({ doc: d, due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise, open: d.paise })).sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "") || a.doc!.date.localeCompare(b.doc!.date) || a.doc!.id.localeCompare(b.doc!.id)),
       ];
-      let credit = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0) + (opening < 0 ? -opening : 0);
+      const applied = paymentsApplied(aged);
+      const paidOn = new Map<string, number>();
+      for (const o of owed) if (o.doc) {
+        const named = Math.min(o.paise, applied.byBill.get(o.doc.id) ?? 0);
+        paidOn.set(o.doc.id, named);
+        o.open = o.paise - named;
+      }
+      let credit = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0) + applied.onAccount + (opening < 0 ? -opening : 0);
       for (const o of owed) {
-        const take = Math.min(credit, o.paise);
+        const take = Math.min(credit, o.open);
         credit -= take;
-        o.open = o.paise - take;
+        o.open -= take;
       }
       const lateOf = (due: string | null) => (due == null ? null : daysBetween(due, asOf));
       const sums = [0, 0, 0, 0, 0];
@@ -4891,11 +5068,12 @@ const supplierOutstandingHandlers = [
       }
       const bills = owed
         .filter((o) => o.doc && o.open > 0)
-        .map((o) => ({ docId: o.doc!.id, docNo: o.doc!.docNo, docDate: o.doc!.date, dueDate: o.due!, branchId: o.doc!.branchId, branchName: o.doc!.branchName, billAmount: paise4(o.paise), settledByDebitNotes: paise4(o.paise - o.open), openAmount: paise4(o.open), daysOverdue: Math.max(0, lateOf(o.due)!), bucketLabel: outstandingLabel(lateOf(o.due)) }))
+        .map((o) => ({ docId: o.doc!.id, docNo: o.doc!.docNo, docDate: o.doc!.date, dueDate: o.due!, branchId: o.doc!.branchId, branchName: o.doc!.branchName, billAmount: paise4(o.paise), paidByPayments: paise4(paidOn.get(o.doc!.id) ?? 0), settledByDebitNotes: paise4(o.paise - o.open - (paidOn.get(o.doc!.id) ?? 0)), openAmount: paise4(o.open), daysOverdue: Math.max(0, lateOf(o.due)!), bucketLabel: outstandingLabel(lateOf(o.due)) }))
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.docNo.localeCompare(b.docNo));
       const billed = aged.filter((d) => d.type === "PURCHASE_INVOICE").reduce((a, d) => a + d.paise, 0);
       const debited = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0);
-      const balance = opening + billed - debited;
+      const paidOut = aged.filter((d) => d.type === "PAYMENT").reduce((a, d) => a + d.paise, 0);
+      const balance = opening + billed - debited - paidOut;
       const ageTotal = sums.reduce((a, b) => a + b, 0);
       const labels = [["Not yet due", null, 0], ["1 to 30 days", 1, 30], ["31 to 60 days", 31, 60], ["61 to 90 days", 61, 90], ["Over 90 days", 91, null]] as const;
       const openingOpen = owed.find((o) => !o.doc)?.open ?? 0;
@@ -4908,16 +5086,16 @@ const supplierOutstandingHandlers = [
         openingRecorded: Boolean(rec),
         openingStillOpen: paise4(openingOpen),
         bills: page.items,
-        totals: { billed: paise4(billed), debitNotes: paise4(debited), outstanding: paise4(balance), outstandingSide: sideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
+        totals: { billed: paise4(billed), debitNotes: paise4(debited), payments: paise4(paidOut), outstanding: paise4(balance), outstandingSide: sideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
         ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
         branches,
         notes: [
-          "Payments to suppliers are not recorded yet, so this is bills minus debit notes, before payments.",
+          "Payments recorded on the Payments page are included; reversed payments are not.",
           ...(rec ? [] : ["No opening balance is recorded for this supplier."]),
           ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
           ...(openingOpen > 0 ? ["The supplier's opening balance has no date, so it counts as the oldest amount: it is not a bill, and sits in the oldest age bucket until it is cleared."] : []),
-          "Debit notes are applied to the oldest bills first, so a bill's open amount is its amount less what the debit notes cleared.",
-          "Payment reminders are not available yet: they need payments and a messaging provider.",
+          "A payment settles the bills it names first; debit notes and what stays on account are applied to the oldest bills first, so a bill's open amount is its amount less what they cleared.",
+          "Payment reminders are not available yet: they need a messaging provider.",
         ],
         page: page.page,
         size: page.size,
@@ -9226,6 +9404,7 @@ export const builtHandlers = [
   ...supplierHandlers,
   ...partyAddHandlers,
   ...purchaseHandlers,
+  ...supplierPaymentHandlers,
   ...supplierLedgerHandlers,
   ...supplierOutstandingHandlers,
   ...supplierPriceHandlers,

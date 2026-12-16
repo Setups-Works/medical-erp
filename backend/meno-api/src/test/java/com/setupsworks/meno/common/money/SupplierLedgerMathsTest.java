@@ -1,4 +1,4 @@
-package com.setupsworks.meno.modules.reporting.domain;
+package com.setupsworks.meno.common.money;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,10 +8,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Ageing;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Doc;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.DocType;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Row;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Ageing;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Doc;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.DocType;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Row;
 
 import org.junit.jupiter.api.Test;
 
@@ -156,5 +156,70 @@ class SupplierLedgerMathsTest {
         assertThat(SupplierLedgerMaths.bucketLabel(LocalDate.parse("2026-11-14"), AS_OF, EDGES)).isEqualTo("31 to 60 days");
         assertThat(SupplierLedgerMaths.bucketLabel(LocalDate.parse("2026-09-15"), AS_OF, EDGES)).isEqualTo("Over 90 days");
         assertThat(SupplierLedgerMaths.bucketLabel(null, AS_OF, EDGES)).isEqualTo("Over 90 days");
+    }
+
+    private static Doc payment(String date, String amount) {
+        return new Doc(DocType.PAYMENT, UUID.randomUUID(), "PAY", LocalDate.parse(date), BRANCH, "Main", new BigDecimal(amount));
+    }
+
+    @Test
+    void aPaymentIsADebitInTheLedger() {
+        List<Row> rows = SupplierLedgerMaths.rows(BigDecimal.ZERO,
+                List.of(invoice("2026-12-01", "1000"), payment("2026-12-05", "400.5")));
+        assertThat(rows.get(1).debit().toPlainString()).isEqualTo("400.5000");
+        assertThat(rows.get(1).balance().toPlainString()).isEqualTo("599.5000");
+    }
+
+    @Test
+    void aPaymentAllocatedToABillComesOffThatBillBeforeDebitNotesAndOnAccountMoney() {
+        Doc oldest = invoice("2026-09-01", "1000");
+        Doc middle = invoice("2026-10-01", "2000");
+        Doc pay = payment("2026-12-01", "1600");
+        Doc dn = note("2026-12-02", "200");
+        List<Doc> docs = List.of(oldest, middle, pay, dn);
+        var facts = List.of(new SupplierLedgerMaths.PaymentFact(pay.id(), pay.amount(), java.util.Map.of(middle.id(), new BigDecimal("1500"))));
+        SupplierLedgerMaths.Applied applied = SupplierLedgerMaths.applied(docs, facts);
+        assertThat(applied.onAccount().toPlainString()).isEqualTo("100.0000");
+        SupplierLedgerMaths.Settlement s = SupplierLedgerMaths.settle(BigDecimal.ZERO, docs, Doc::date, applied);
+        // 200 (debit note) + 100 (on account) clear the OLDEST bill; the middle bill had 1500 taken off first.
+        assertThat(s.items()).extracting(i -> i.open().toPlainString()).containsExactly("700.0000", "500.0000");
+        assertThat(s.items().get(1).paid().toPlainString()).isEqualTo("1500.0000");
+        assertThat(s.items().get(1).settledByCredits().toPlainString()).isEqualTo("0.0000");
+        assertThat(s.items().get(0).settledByCredits().toPlainString()).isEqualTo("300.0000");
+    }
+
+    @Test
+    void anAllocationToABillThatIsNotInTheBooksIsOnAccount() {
+        Doc bill = invoice("2026-09-01", "1000");
+        Doc pay = payment("2026-12-01", "300");
+        var facts = List.of(new SupplierLedgerMaths.PaymentFact(pay.id(), pay.amount(),
+                java.util.Map.of(UUID.randomUUID(), new BigDecimal("300")))); // a reversed bill
+        SupplierLedgerMaths.Applied applied = SupplierLedgerMaths.applied(List.of(bill, pay), facts);
+        assertThat(applied.onAccount().toPlainString()).isEqualTo("300.0000");
+        assertThat(SupplierLedgerMaths.settle(BigDecimal.ZERO, List.of(bill, pay), Doc::date, applied).items().get(0)
+                .open().toPlainString()).isEqualTo("700.0000");
+    }
+
+    @Test
+    void aPaymentOutsideTheFilteredDocumentsDoesNotCount() {
+        Doc bill = invoice("2026-09-01", "1000");
+        Doc pay = payment("2026-12-20", "300"); // after the as-of date: left out of the list
+        var facts = List.of(new SupplierLedgerMaths.PaymentFact(pay.id(), pay.amount(), java.util.Map.of(bill.id(), new BigDecimal("300"))));
+        SupplierLedgerMaths.Applied applied = SupplierLedgerMaths.applied(List.of(bill), facts);
+        assertThat(applied.allocated()).isEmpty();
+        assertThat(applied.onAccount().toPlainString()).isEqualTo("0.0000");
+    }
+
+    @Test
+    void sumsOfOddDecimalsStayExact() {
+        Doc bill = invoice("2026-09-01", "0.3");
+        Doc p1 = payment("2026-12-01", "0.1");
+        Doc p2 = payment("2026-12-02", "0.2");
+        var facts = List.of(new SupplierLedgerMaths.PaymentFact(p1.id(), p1.amount(), java.util.Map.of(bill.id(), new BigDecimal("0.1"))),
+                new SupplierLedgerMaths.PaymentFact(p2.id(), p2.amount(), java.util.Map.of(bill.id(), new BigDecimal("0.2"))));
+        List<Doc> docs = List.of(bill, p1, p2);
+        var s = SupplierLedgerMaths.settle(BigDecimal.ZERO, docs, Doc::date, SupplierLedgerMaths.applied(docs, facts));
+        assertThat(s.items().get(0).open().toPlainString()).isEqualTo("0.0000");
+        assertThat(SupplierLedgerMaths.net(docs).toPlainString()).isEqualTo("0.0000");
     }
 }

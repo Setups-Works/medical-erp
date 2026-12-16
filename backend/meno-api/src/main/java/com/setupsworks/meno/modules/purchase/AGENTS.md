@@ -96,3 +96,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Supplier ledger feed (PTY-06, Hub BE #1314, 17-12-2026)
 `purchase.api.PurchaseLedgerSource.postedInvoices(tenantId, supplierId)` (read-only, no permission check): the supplier's POSTED invoices (id, number, date, branch, grand total), oldest first. `PurchaseLedgerService` over `PurchaseLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
 
+
+## Supplier payments (ACC-02)
+- `PurchaseLedgerSource.invoices(tenantId, ids)` (any status, returns `InvoiceRef`) was added for `payment`, which checks that a bill is a POSTED invoice of the same supplier and branch before a payment is allocated to it.

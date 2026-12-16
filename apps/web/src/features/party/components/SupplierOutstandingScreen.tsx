@@ -9,22 +9,21 @@ import { supplierOutstandingFilter } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { OUTSTANDING_PAGE_SIZE, useSupplierOutstanding } from "../queries";
-import { ageingBasisText, balanceText, supplierHref, supplierLedgerHref } from "../utils";
+import { PAYMENTS_INCLUDED, ageingBasisText, balanceText, supplierHref, supplierLedgerHref, supplierPaymentsHref } from "../utils";
 
 const LIST = "/masters/suppliers/";
 /** The Select has no empty option value, so "all branches" is a word that is never sent. */
 const ALL_BRANCHES = "ALL";
 
 /** The banner says it in plain words, always, even before the data loads. */
-const PAYMENTS_BANNER = "Payments to suppliers are not recorded yet, so this is bills minus debit notes, before payments.";
 
 const LINK_CLASS = "inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10";
 
 /**
  * Supplier outstanding (/masters/suppliers/[id]/outstanding, PTY-06 + ACC-09): which bills of one supplier are still open and
- * how old they are. Open bills only (the ledger has the statement): bills minus the debit notes that cleared the oldest first.
- * Served at /masters/suppliers/outstanding?id= because the static export can't pre-render ids (ADR-0003). Payments do not
- * exist yet, so the figures are "before payments" and the page says so; payment reminders (the other half of ACC-09) are not
+ * how old they are. Open bills only (the ledger has the statement): bills minus the payments that name them, then the debit notes and on-account payments that clear the oldest first.
+ * Served at /masters/suppliers/outstanding?id= because the static export can't pre-render ids (ADR-0003). Payments come from
+ * the Payments page (reversed ones are left out) and the page says so; payment reminders (the other half of ACC-09) are not
  * built and the page says that too. Read-only. Needs party.outstanding.view; the API checks every call. Esc goes back to the
  * supplier.
  */
@@ -118,6 +117,7 @@ export function SupplierOutstandingScreen() {
     { key: "dueDate", header: "Due date", numeric: true, cell: (r) => formatDate(r.dueDate) },
     ...(showBranch ? [{ key: "branch", header: "Branch", cell: (r: SupplierOutstandingBill) => r.branchName } satisfies TableColumn<SupplierOutstandingBill>] : []),
     { key: "billAmount", header: "Bill amount", numeric: true, cell: (r) => formatMoney(r.billAmount) },
+    { key: "paid", header: "Paid by payments", numeric: true, cell: (r) => (Number(r.paidByPayments) === 0 ? "" : formatMoney(r.paidByPayments)) },
     { key: "settled", header: "Settled by debit notes", numeric: true, cell: (r) => (Number(r.settledByDebitNotes) === 0 ? "" : formatMoney(r.settledByDebitNotes)) },
     { key: "open", header: "Open amount", numeric: true, cell: (r) => <span className="font-medium text-ink">{formatMoney(r.openAmount)}</span> },
     { key: "late", header: "Days overdue", numeric: true, cell: (r) => ((r.daysOverdue ?? 0) > 0 ? String(r.daysOverdue) : "Not due") },
@@ -148,7 +148,8 @@ export function SupplierOutstandingScreen() {
     ? [
         { label: "Total billed", value: formatMoney(totals.billed), hint: "Posted purchase invoices" },
         { label: "Debit notes", value: formatMoney(totals.debitNotes), hint: "Reduce what you owe" },
-        { label: "Outstanding", value: balanceText(totals.outstanding, totals.outstandingSide), hint: "Before payments" },
+        { label: "Payments", value: formatMoney(totals.payments), hint: "Paid to this supplier" },
+        { label: "Outstanding", value: balanceText(totals.outstanding, totals.outstandingSide), hint: "Bills less debit notes and payments" },
         { label: "Overdue", value: formatMoney(totals.overdue), hint: "Past the due date" },
         { label: "Not yet due", value: formatMoney(totals.notYetDue), hint: "Still within credit days" },
       ]
@@ -197,6 +198,11 @@ export function SupplierOutstandingScreen() {
           Ledger
         </Link>
       )}
+      {permissions.has("payment.supplier.view") && (
+        <Link href={supplierPaymentsHref(id)} className={LINK_CLASS} data-testid="outstanding-payments-link">
+          {permissions.has("payment.supplier.manage") ? "Pay / Payments" : "Payments"}
+        </Link>
+      )}
     </div>
   );
   return (
@@ -208,12 +214,12 @@ export function SupplierOutstandingScreen() {
       filters={filters}
       footer={<Pagination page={page} size={OUTSTANDING_PAGE_SIZE} totalItems={dateError ? 0 : (data?.totalItems ?? 0)} totalPages={dateError ? 0 : (data?.totalPages ?? 0)} onPageChange={setPage} busy={outstanding.isFetching} noun="bills" />}
     >
-      <Callout tone="warning" data-testid="outstanding-payments-banner">
-        {PAYMENTS_BANNER}
+      <Callout tone="info" data-testid="outstanding-payments-banner">
+        {PAYMENTS_INCLUDED}
       </Callout>
       {filterProblem && <Callout tone="critical">{filterProblem}</Callout>}
       {figures && !dateError && (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-5" data-testid="outstanding-figures">
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="outstanding-figures">
           {figures.map((f) => (
             <Card key={f.label} className="flex flex-col gap-1 p-4">
               <dt className="text-[12px] text-ink-3">{f.label}</dt>
@@ -238,8 +244,8 @@ export function SupplierOutstandingScreen() {
             ))}
           </dl>
           <p className="text-[12px] text-ink-3">
-            {ageingBasisText(data?.basis, data?.supplier?.creditDays)} Debit notes clear the oldest bills first (a builder&rsquo;s rule; Prakalya will confirm).
-            {Number(totals?.unappliedCredit) > 0 && ` Debit notes are ${formatMoney(totals?.unappliedCredit)} more than the bills, so the supplier owes you that much.`}
+            {ageingBasisText(data?.basis, data?.supplier?.creditDays)} A payment settles the bills it names first; debit notes and what stays on account clear the oldest bills first (a builder&rsquo;s rule; Prakalya will confirm).
+            {Number(totals?.unappliedCredit) > 0 && ` Debit notes and payments are ${formatMoney(totals?.unappliedCredit)} more than the bills, so the supplier owes you that much.`}
           </p>
         </Card>
       )}
@@ -248,7 +254,7 @@ export function SupplierOutstandingScreen() {
         {notes.slice(1).map((n) => (
           <li key={n}>{n}</li>
         ))}
-        {notes.length === 0 && <li>Payment reminders are not available yet: they need payments and a messaging provider.</li>}
+        {notes.length === 0 && <li>Payment reminders are not available yet: they need a messaging provider.</li>}
       </ul>
     </ReportPage>
   );

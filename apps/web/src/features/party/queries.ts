@@ -105,7 +105,7 @@ export type LedgerFilter = { from?: string; to?: string; branchId?: string };
 
 /**
  * One page of a supplier's ledger: entries with a running balance, totals, ageing, the branch choices and the API's notes
- * (the first note is the "payments are not recorded" one, which the screen shows as its banner). The previous page stays
+ * (the first note says payments are included, which the screen shows as its banner). The previous page stays
  * while the next loads.
  */
 export function useSupplierLedger(supplierId: string, filter: LedgerFilter, page: number) {
@@ -126,7 +126,7 @@ export type OutstandingFilter = { asOf?: string; branchId?: string };
 
 /**
  * One page of a supplier's open bills with their age, plus totals and ageing over every open bill, the branch choices and the
- * API's notes (the first note is the "payments are not recorded" one, which the screen shows as its banner). The previous page
+ * API's notes (the first note says payments are included, which the screen shows as its banner). The previous page
  * stays while the next loads.
  */
 export function useSupplierOutstanding(supplierId: string, filter: OutstandingFilter, page: number) {

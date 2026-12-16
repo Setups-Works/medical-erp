@@ -73,7 +73,7 @@ Rules:
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  |  |
-| Finance | Payments | /finance/payments | B | ACC-02 |  |  |  |
+| Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  |  |
 | Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  |  |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` |  |

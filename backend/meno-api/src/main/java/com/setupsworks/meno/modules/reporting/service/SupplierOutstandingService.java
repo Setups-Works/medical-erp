@@ -11,11 +11,11 @@ import java.util.UUID;
 
 import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.meno.modules.party.api.SupplierTerms;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Ageing;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Doc;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.OpenItem;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Settlement;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Ageing;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Doc;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.OpenItem;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Settlement;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -26,10 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Supplier outstanding (/masters/suppliers/[id]/outstanding, PTY-06 + ACC-09): which bills of one supplier are still
- * open and how old they are. The same posted documents, the same debit-notes-clear-the-oldest-first FIFO and the same
- * ageing buckets as the supplier ledger ({@link SupplierLedgerMaths#settle}); this view lists the OPEN BILLS, not the
- * statement. Payments, vouchers and journals do not exist yet, so "outstanding" is bills minus debit notes, before
- * payments. Payment reminders (second half of ACC-09) need a messaging provider and payments: not built. Read-only;
+ * open and how old they are. The same posted documents, the same FIFO and the same ageing buckets as the supplier
+ * ledger ({@link SupplierLedgerMaths#settle}); this view lists the OPEN BILLS, not the statement. A payment is taken
+ * off the bills it was allocated to FIRST (Payments page); then debit notes and the part of a payment that was not
+ * allocated (on account) clear the oldest bills (mine, Prakalya to confirm). Reversed payments do not count. Vouchers
+ * and journals do not exist yet. Payment reminders (second half of ACC-09) need a messaging provider: not built.
+ * Read-only;
  * needs {@code party.outstanding.view}. A customer, a doctor, an unknown id and another tenant's supplier all answer
  * the same 404.
  * <p>
@@ -61,13 +63,13 @@ public class SupplierOutstandingService {
 
     @Schema(name = "SupplierOutstandingBill")
     public record OutstandingBill(UUID docId, String docNo, LocalDate docDate, LocalDate dueDate, UUID branchId,
-            String branchName, String billAmount, String settledByDebitNotes, String openAmount, long daysOverdue,
-            String bucketLabel) {
+            String branchName, String billAmount, String paidByPayments, String settledByDebitNotes, String openAmount,
+            long daysOverdue, String bucketLabel) {
     }
 
     /** {@code overdue} + {@code notYetDue} = {@code outstanding} when the side is CR; {@code outstanding} is the whole balance as of the date. */
     @Schema(name = "SupplierOutstandingTotals")
-    public record OutstandingTotals(String billed, String debitNotes, String outstanding, String outstandingSide,
+    public record OutstandingTotals(String billed, String debitNotes, String payments, String outstanding, String outstandingSide,
             String overdue, String notYetDue, String unappliedCredit) {
     }
 
@@ -117,8 +119,9 @@ public class SupplierOutstandingService {
 
         List<Doc> aged = scope.stream().filter(d -> !d.date().isAfter(asOf)).toList();
         java.util.function.Function<Doc, LocalDate> due = d -> creditDays == null ? d.date() : d.date().plusDays(creditDays);
-        Settlement settlement = SupplierLedgerMaths.settle(opening, aged, due);
-        Ageing ageing = SupplierLedgerMaths.ageing(opening, aged, due, asOf, edges);
+        SupplierLedgerMaths.Applied applied = SupplierLedgerMaths.applied(aged, loaded.payments());
+        Settlement settlement = SupplierLedgerMaths.settle(opening, aged, due, applied);
+        Ageing ageing = SupplierLedgerMaths.ageing(opening, aged, due, asOf, edges, applied);
 
         List<OutstandingBill> open = new ArrayList<>();
         BigDecimal openingStillOpen = SupplierLedgerMaths.money(BigDecimal.ZERO);
@@ -128,7 +131,8 @@ public class SupplierOutstandingService {
             } else if (i.open().signum() > 0) {
                 Doc d = i.doc();
                 open.add(new OutstandingBill(d.id(), d.docNo(), d.date(), i.due(), d.branchId(), d.branchName(),
-                        i.amount().toPlainString(), i.settled().toPlainString(), i.open().toPlainString(),
+                        i.amount().toPlainString(), i.paid().toPlainString(), i.settledByCredits().toPlainString(),
+                        i.open().toPlainString(),
                         SupplierLedgerMaths.daysOverdue(i.due(), asOf),
                         SupplierLedgerMaths.bucketLabel(i.due(), asOf, edges)));
             }
@@ -137,9 +141,12 @@ public class SupplierOutstandingService {
 
         BigDecimal billed = BigDecimal.ZERO;
         BigDecimal debited = BigDecimal.ZERO;
+        BigDecimal paid = BigDecimal.ZERO;
         for (Doc d : aged) {
             if (d.isCredit()) {
                 billed = billed.add(d.amount());
+            } else if (d.type() == SupplierLedgerMaths.DocType.PAYMENT) {
+                paid = paid.add(d.amount());
             } else {
                 debited = debited.add(d.amount());
             }
@@ -158,7 +165,8 @@ public class SupplierOutstandingService {
                 new OutstandingBalance(opening.abs().toPlainString(), SupplierLedgerMaths.side(opening)), openingRecorded,
                 openingStillOpen.toPlainString(), pageRows,
                 new OutstandingTotals(SupplierLedgerMaths.money(billed).toPlainString(),
-                        SupplierLedgerMaths.money(debited).toPlainString(), balance.abs().toPlainString(),
+                        SupplierLedgerMaths.money(debited).toPlainString(), SupplierLedgerMaths.money(paid).toPlainString(),
+                        balance.abs().toPlainString(),
                         SupplierLedgerMaths.side(balance), SupplierLedgerMaths.money(overdue).toPlainString(),
                         notYetDue.toPlainString(), ageing.unappliedCredit().toPlainString()),
                 new OutstandingAgeing(ageing.buckets().stream().map(b -> new OutstandingBucket(b.label(), b.fromDays(),
@@ -171,7 +179,7 @@ public class SupplierOutstandingService {
     private static List<String> notes(boolean openingRecorded, boolean branchFiltered, BigDecimal openingStillOpen,
             BigDecimal opening) {
         List<String> notes = new ArrayList<>();
-        notes.add("Payments to suppliers are not recorded yet, so this is bills minus debit notes, before payments.");
+        notes.add("Payments recorded on the Payments page are included; reversed payments are not.");
         if (!openingRecorded) {
             notes.add("No opening balance is recorded for this supplier.");
         }
@@ -185,8 +193,8 @@ public class SupplierOutstandingService {
         if (opening.signum() < 0) {
             notes.add("The supplier's opening balance is Dr (they owe you), so it clears the oldest bills first.");
         }
-        notes.add("Debit notes are applied to the oldest bills first, so a bill's open amount is its amount less what the debit notes cleared.");
-        notes.add("Payment reminders are not available yet: they need payments and a messaging provider.");
+        notes.add("A payment is taken off the bills it was allocated to first; then debit notes and payments on account clear the oldest bills, so a bill's open amount is its amount less both.");
+        notes.add("Payment reminders are not available yet: they need a messaging provider.");
         return notes;
     }
 }

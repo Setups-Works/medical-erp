@@ -9,23 +9,22 @@ import { supplierLedgerFilter } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { LEDGER_PAGE_SIZE, useSupplierLedger } from "../queries";
-import { ageingBasisText, balanceText, ledgerDocLabel, supplierHref } from "../utils";
+import { PAYMENTS_INCLUDED, ageingBasisText, balanceText, ledgerDocLabel, supplierHref, supplierPaymentsHref } from "../utils";
 
 const LIST = "/masters/suppliers/";
 /** The Select has no empty option value, so "all branches" is a word that is never sent. */
 const ALL_BRANCHES = "ALL";
 
 /** The banner says it in plain words, always, even before the data loads. */
-const PAYMENTS_BANNER = "Payments to suppliers are not recorded yet, so the outstanding shown is bills minus debit notes, before payments.";
 
 /** A bad period or as-of date is a 400 about the filters, not a missing supplier. */
 const FILTER_CODES = new Set(["PARTY_LEDGER_RANGE_INVALID", "PARTY_LEDGER_RANGE_TOO_LONG", "PARTY_LEDGER_ASOF_INVALID"]);
 
 /**
  * Supplier ledger (/masters/suppliers/[id]/ledger, PTY-06): what the business owes one supplier, built from posted purchase
- * invoices (Cr) and posted debit notes (Dr), oldest first with a running balance, totals and an ageing of what is still open.
- * Served at /masters/suppliers/ledger?id= because the static export can't pre-render ids (ADR-0003). Payments, vouchers and
- * journals do not exist yet, so the outstanding is "before payments" and the page says so. Read-only. Needs party.ledger.view;
+ * invoices (Cr), posted debit notes and payments (Dr), oldest first with a running balance, totals and an ageing of what is still open.
+ * Served at /masters/suppliers/ledger?id= because the static export can't pre-render ids (ADR-0003). Payments come from the Payments page (reversed ones are left out);
+ * vouchers and journals do not exist yet. Read-only. Needs party.ledger.view;
  * the API checks every call. Esc goes back to the supplier.
  */
 export function SupplierLedgerScreen() {
@@ -157,7 +156,8 @@ export function SupplierLedgerScreen() {
     ? [
         { label: "Total billed", value: formatMoney(totals.billed), hint: from || to ? "In this period" : "Posted purchase invoices" },
         { label: "Debit notes", value: formatMoney(totals.debitNotes), hint: "Reduce what you owe" },
-        { label: "Outstanding", value: balanceText(totals.outstanding, totals.outstandingSide), hint: "Before payments (payments are not recorded yet)" },
+        { label: "Payments", value: formatMoney(totals.payments), hint: "Paid to this supplier" },
+        { label: "Outstanding", value: balanceText(totals.outstanding, totals.outstandingSide), hint: "Bills less debit notes and payments" },
       ]
     : undefined;
 
@@ -186,7 +186,7 @@ export function SupplierLedgerScreen() {
         getKey={(r) => r.docId ?? r.docNo ?? ""}
         columns={columns}
         loading={!rangeError && !filterProblem && ledger.isPending}
-        emptyTitle={filtersActive ? "No entries match." : "No bills or debit notes from this supplier yet."}
+        emptyTitle={filtersActive ? "No entries match." : "No bills, debit notes or payments for this supplier yet."}
         data-testid="ledger-entries"
       />
     </div>
@@ -194,17 +194,23 @@ export function SupplierLedgerScreen() {
 
   const ageing = data?.ageing;
   const notes = data?.notes ?? [];
+  const actions = permissions.has("payment.supplier.view") ? (
+    <Link href={supplierPaymentsHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="ledger-payments-link">
+      {permissions.has("payment.supplier.manage") ? "Pay / Payments" : "Payments"}
+    </Link>
+  ) : undefined;
   return (
     <ReportPage
       eyebrow={eyebrow}
       title={title}
-      description="Posted purchase invoices and debit notes from this supplier, oldest first."
+      actions={actions}
+      description="Posted purchase invoices, debit notes and payments for this supplier, oldest first."
       filters={filters}
       figures={rangeError ? undefined : figures}
       footer={<Pagination page={page} size={LEDGER_PAGE_SIZE} totalItems={rangeError ? 0 : (data?.totalItems ?? 0)} totalPages={rangeError ? 0 : (data?.totalPages ?? 0)} onPageChange={setPage} busy={ledger.isFetching} noun="entries" />}
     >
-      <Callout tone="warning" data-testid="ledger-payments-banner">
-        {PAYMENTS_BANNER}
+      <Callout tone="info" data-testid="ledger-payments-banner">
+        {PAYMENTS_INCLUDED}
       </Callout>
       {filterProblem && <Callout tone="critical">{filterProblem}</Callout>}
       {ageing && !rangeError && (
@@ -222,8 +228,8 @@ export function SupplierLedgerScreen() {
             ))}
           </dl>
           <p className="text-[12px] text-ink-3">
-            {ageingBasisText(ageing.basis, ageing.creditDays)} Debit notes clear the oldest bills first (a builder&rsquo;s rule; Prakalya will confirm).
-            {Number(ageing.unappliedCredit) > 0 && ` Debit notes are ${formatMoney(ageing.unappliedCredit)} more than the bills, so the supplier owes you that much.`}
+            {ageingBasisText(ageing.basis, ageing.creditDays)} A payment settles the bills it names first; debit notes and what stays on account clear the oldest bills first (a builder&rsquo;s rule; Prakalya will confirm).
+            {Number(ageing.unappliedCredit) > 0 && ` Debit notes and payments are ${formatMoney(ageing.unappliedCredit)} more than the bills, so the supplier owes you that much.`}
           </p>
         </Card>
       )}
