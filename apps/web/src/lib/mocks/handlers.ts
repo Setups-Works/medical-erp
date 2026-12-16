@@ -4322,7 +4322,7 @@ const supplierHandlers = [
 ];
 // ---- Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24): the options and the create calls. Parties
 // are pushed into the sample lists above, so they show in the lists and details until the page is reloaded.
-type MockProfile = { kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
+type MockProfile = { gstStatus?: string; gstLegalName?: string; gstCheckedAt?: string; kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
 const EMPTY_PROFILE: MockProfile = { contacts: [], addresses: [], licences: [] };
 const PARTY_PROFILES = new Map<string, MockProfile>();
 const withScans = (profile: MockProfile) => ({
@@ -4374,6 +4374,15 @@ function profileOf(b: Record<string, unknown>): MockProfile {
   return { kind: String(b.kind), registrationType: String(b.registrationType), rateMode: b.rateMode ? String(b.rateMode) : undefined, creditLimit: b.creditLimit ? Number(b.creditLimit).toFixed(2) : undefined, contacts: withId(b.contacts), addresses: withId(b.addresses), licences: withId(b.licences) };
 }
 const nextPartyCode = (type: string, prefix: string) => `${prefix}-${String(++partyCounters[type]!).padStart(6, "0")}`;
+/** E2E only: sessionStorage "meno.mock.gstin" = "cancelled" | "suspended" | "down" changes what the GST portal answers (PTY-15). */
+const gstinMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.gstin") ?? "";
+  } catch {
+    return "";
+  }
+};
+const gstStatusOf = () => (gstinMode() === "cancelled" ? "CANCELLED" : gstinMode() === "suspended" ? "SUSPENDED" : "ACTIVE");
 const partyAddHandlers = [
   http.get(`${API}/party-options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
@@ -4385,12 +4394,13 @@ const partyAddHandlers = [
     const b = await body(request);
     const failed = checkNewParty(b, MOCK_SUPPLIERS, "SUPPLIER");
     if (failed) return failed;
+    if (b.gstin && gstStatusOf() === "CANCELLED" && gstinMode() === "cancelled") return problem(422, "PARTY_GSTIN_CANCELLED", "The GST portal shows this GSTIN as cancelled, so it can't be saved.", { field: "gstin" });
     const contacts = b.contacts as { type: string; mobile?: string }[];
     const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
     const id = newId();
     const code = b.code ? String(b.code) : nextPartyCode("SUPPLIER", "SUP");
     MOCK_SUPPLIERS.push({ id, code, name: tidyName(String(b.name)), printName: b.printName ? String(b.printName) : undefined, gstin: b.gstin ? String(b.gstin).toUpperCase() : undefined, stateCode: billing.stateCode, phone: contacts.find((c) => c.type === "PRIMARY")?.mobile, creditDays: b.creditDays == null ? undefined : Number(b.creditDays), active: true });
-    PARTY_PROFILES.set(id, profileOf(b));
+    PARTY_PROFILES.set(id, { ...profileOf(b), ...(b.gstin && gstStatusOf() !== "ACTIVE" ? { gstStatus: gstStatusOf(), gstLegalName: "Demo Pharma Private Limited", gstCheckedAt: new Date().toISOString() } : {}) });
     return HttpResponse.json({ id, type: "SUPPLIER", code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/suppliers/${id}` } });
   })),
   http.post(`${API}/customers`, withAuth(async ({ user, request }) => {
@@ -4400,6 +4410,7 @@ const partyAddHandlers = [
     const type = b.kind === "RETAILER" ? "RETAILER" : "CUSTOMER";
     const failed = checkNewParty(b, MOCK_CUSTOMERS.filter((c) => c.type === type), "CUSTOMER");
     if (failed) return failed;
+    if (b.gstin && gstinMode() === "cancelled") return problem(422, "PARTY_GSTIN_CANCELLED", "The GST portal shows this GSTIN as cancelled, so it can't be saved.", { field: "gstin" });
     const contacts = b.contacts as { type: string; mobile?: string }[];
     const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
     const id = newId();
@@ -8274,11 +8285,13 @@ export const builtHandlers = [
       const failed = checkGstin(g);
       if (failed) return problem(422, "PARTY_GSTIN_INVALID", "Check the GSTIN: it doesn't pass the format check.", { failedCheck: failed });
       if (!STATES.some((s) => s.code === g.slice(0, 2))) return problem(422, "PARTY_GSTIN_INVALID", "Check the GSTIN: the state code is unknown.", { failedCheck: "STATE" });
+      if (gstinMode() === "down") return problem(503, "PARTY_GSTIN_SERVICE_UNAVAILABLE", "Couldn't verify now. Enter the details by hand.");
       return HttpResponse.json({
         gstin: g,
         legalName: "Demo Pharma Private Limited",
         tradeName: "Demo Medicals",
-        status: "ACTIVE",
+        status: gstStatusOf(),
+        cancelledOn: gstStatusOf() === "CANCELLED" ? "2025-05-05" : undefined,
         registrationType: "REGULAR",
         registeredOn: "2023-12-12",
         constitution: "Private Limited Company",

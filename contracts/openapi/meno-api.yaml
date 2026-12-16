@@ -26339,6 +26339,13 @@ components:
             $ref: "#/components/schemas/PartyContactView"
         creditLimit:
           type: string
+        gstCheckedAt:
+          type: string
+          format: date-time
+        gstLegalName:
+          type: string
+        gstStatus:
+          type: string
         kind:
           type: string
         licences:

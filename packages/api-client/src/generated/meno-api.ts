@@ -10451,6 +10451,10 @@ export interface components {
             addresses?: components["schemas"]["PartyAddressView"][];
             contacts?: components["schemas"]["PartyContactView"][];
             creditLimit?: string;
+            /** Format: date-time */
+            gstCheckedAt?: string;
+            gstLegalName?: string;
+            gstStatus?: string;
             kind?: string;
             licences?: components["schemas"]["PartyLicenceView"][];
             rateMode?: string;
