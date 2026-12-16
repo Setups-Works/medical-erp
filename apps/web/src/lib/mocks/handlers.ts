@@ -6183,10 +6183,28 @@ const CUSTOMER_IMPORT_COLUMNS = [
   { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
   { key: "creditDays", label: "Credit days", required: false, help: "Days of credit you give. 0 or more.", example: "0" },
 ];
+const OPENING_STOCK_IMPORT_COLUMNS = [
+  { key: "itemCode", label: "Medicine code", required: true, help: "The code of an active medicine.", example: "MED001" },
+  { key: "branchCode", label: "Branch code", required: false, help: "The branch's code. Empty is fine when you have one branch.", example: "MAIN" },
+  { key: "batchNo", label: "Batch number", required: true, help: "Up to 40 characters, as printed on the strip.", example: "B2401" },
+  { key: "expiry", label: "Expiry", required: true, help: "MM/YYYY or YYYY-MM-DD: the last day of that month.", example: "12/2027" },
+  { key: "mrp", label: "MRP", required: true, help: "Rupees per pack, above 0, up to 2 decimals.", example: "45.50" },
+  { key: "purchaseRate", label: "Purchase rate", required: false, help: "Rupees per pack you paid. Used for stock value.", example: "32.00" },
+  { key: "quantity", label: "Quantity", required: true, help: "Packs in stock (a part pack as a decimal), above 0, up to 4 decimals.", example: "120" },
+];
+const OPENING_BALANCE_IMPORT_COLUMNS = [
+  { key: "partyType", label: "Type", required: true, help: "Supplier, Customer or Retailer.", example: "Supplier" },
+  { key: "code", label: "Code", required: false, help: "The party's code. Use this or the name.", example: "SUP001" },
+  { key: "name", label: "Name", required: false, help: "The party's exact name, if there is no code.", example: "Example Distributors" },
+  { key: "amount", label: "Amount", required: true, help: "Rupees, above 0, up to 2 decimals.", example: "12500.50" },
+  { key: "side", label: "Dr or Cr", required: true, help: "Dr: they owe you. Cr: you owe them.", example: "Cr" },
+];
 const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
   items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
   suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
   customers: { label: "Customers", permission: "party.customer.create", columns: CUSTOMER_IMPORT_COLUMNS },
+  "opening_stock": { label: "Opening stock", permission: "inventory.opening.manage", columns: OPENING_STOCK_IMPORT_COLUMNS },
+  "opening_balances": { label: "Opening balances", permission: "party.opening.manage", columns: OPENING_BALANCE_IMPORT_COLUMNS },
 };
 const jobType = (job: { type?: string }) => job.type ?? "items";
 const loadImportJobs = (): MockImportJob[] => {
@@ -8236,6 +8254,17 @@ export const builtHandlers = [
       if (!def) return problem(404, "TENANCY_STEP_UNKNOWN", "Unknown onboarding step.");
       if (def.required) return problem(409, "TENANCY_STEP_REQUIRED", "This step can't be skipped.");
       mark(tenant, def.code, "SKIPPED");
+      return HttpResponse.json(checklist(tenant));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/data`,
+    withAuth(async ({ tenant, request }) => {
+      const blocked = editable(tenant);
+      if (blocked) return blocked;
+      const path = String(((await request.json()) as { path?: string }).path ?? "");
+      if (!LISTS.onboarding_data_path.some((o) => o.code === path)) return problem(400, "TENANCY_OPTION_INVALID", "Choose a valid value for path.");
+      mark(tenant, "DATA", "DONE");
       return HttpResponse.json(checklist(tenant));
     }),
   ),

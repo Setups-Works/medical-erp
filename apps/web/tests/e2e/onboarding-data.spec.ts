@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+import { signUpThroughForm } from "./fixtures";
+
+/** The onboarding data step (/onboarding/data, AUT-10, PLT-16) on the MSW mocks. Runs on the counter-pc and phone projects. */
+test.describe("onboarding data step", () => {
+  test("the owner must choose a path, sees the imports in order, and start fresh records the step", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/onboarding/data/");
+    await expect(page.getByRole("heading", { level: 1, name: "Data import" })).toBeVisible();
+
+    // Nothing is chosen yet: saving says so.
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page.getByText("Choose how to bring in your data.")).toBeVisible();
+
+    // Files: the import types appear in the order masters, stock, balances, each with a template and an Import link.
+    await page.getByRole("radio", { name: /Excel or CSV files/ }).click();
+    const rows = page.getByTestId("data-types").locator("li");
+    await expect(rows).toHaveCount(5);
+    await expect(rows.nth(0)).toContainText("Medicines");
+    await expect(rows.nth(3)).toContainText("Opening stock");
+    await expect(rows.nth(4)).toContainText("Opening balances");
+    await expect(page.getByTestId("data-import-opening_stock")).toHaveAttribute("href", /\/admin\/imports\/\?type=opening_stock/);
+    await expect(page.getByTestId("data-template-opening_balances")).toBeVisible();
+
+    // Moving from other software: honest about direct importers.
+    await page.getByRole("radio", { name: /current software/ }).click();
+    await expect(page.getByText(/Direct importers for other software are not built yet/)).toBeVisible();
+
+    // Start fresh: nothing to import, and the step is saved.
+    await page.getByRole("radio", { name: /Start fresh/ }).click();
+    await expect(page.getByTestId("data-types")).toHaveCount(0);
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await expect(page).not.toHaveURL(/\/onboarding\/data\/$/);
+    await page.goto("/onboarding/data/");
+    await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
+  });
+});

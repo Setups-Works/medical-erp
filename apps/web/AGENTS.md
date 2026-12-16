@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Onboarding data step (Hub #1287)
+`/onboarding/data` (`features/onboarding` `DataStep` + `DataImportRow`): `ChoiceCards` for the path (options from `GET /onboarding/options` list `onboarding_data_path`, never hard-coded), saved with `POST /api/v1/onboarding/data`; for files or current software, the Import centre's types (`useImportTypes`) in the order items, suppliers, customers, opening stock, opening balances, each with its CSV template, an Import link to `/admin/imports?type=` and the last job's status. Direct importers for other software are not built, and the page says so. Mock: `onboarding_data_path`, the two new import types, `POST /onboarding/data`. E2E `onboarding-data.spec.ts`.
