@@ -8439,6 +8439,99 @@ const ceilingHandlers = [
   http.post(`${API}/compliance/ceiling-prices`, withAuth(({ user, request }) => (permissionsOf(user).includes("compliance.ceiling.manage") ? createCeiling(request, user.tenantId) : denied()))),
 ];
 
+// ---------------------------------------------------------------- Schedule H / H1 register (compliance ScheduleRegisterController, CMP-01, RPT-09)
+// Built from the prescriptions captured in this session, like the API. E2E / dev switch: sessionStorage "meno.mock.register" =
+// "many" adds 60 synthetic H1 entries (paging, printing), "sample" adds 3 (one with a formula-like drug name for the CSV),
+// "error" makes every read fail (error state, Try again). Names and drugs are synthetic test text.
+const REGISTER_SCHEDULES = ["H", "H1", "NDPS"];
+const registerFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.register");
+  } catch {
+    return null;
+  }
+};
+type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string }[]; saleNumber?: string };
+const registerEntries = (tenantId: string): MockRegisterEntry[] => {
+  const own: MockRegisterEntry[] = mockPrescriptions
+    .filter((r) => r.tenantId === tenantId)
+    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity) })) }));
+  const flag = registerFlag();
+  const count = flag === "many" ? 60 : flag === "sample" ? 3 : 0;
+  const seeded: MockRegisterEntry[] = Array.from({ length: count }, (_, i) => {
+    const day = new Date(Date.UTC(2026, 11, 15 - i));
+    return {
+      id: `00000000-0000-4000-8000-0000000f${String(i).padStart(4, "0")}`, rxNumber: `RX-TEST-${String(i + 1).padStart(3, "0")}`, rxDate: day.toISOString().slice(0, 10), schedule: "H1", branchId: MOCK_HSN_BRANCHES[0]!.id,
+      prescriberName: "Dr Synthetic Prescriber", prescriberAddress: i % 2 === 0 ? "12 Test Road, Test Town, 600001" : undefined, patientName: `Synthetic Patient ${i + 1}`, patientAddress: "9 Synthetic Lane, Test Town",
+      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5" }, { drugName: "Synthetic Syrup", quantity: "10" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i) }],
+      saleNumber: i % 3 === 0 ? `INV/26-27/${String(i + 1).padStart(6, "0")}` : undefined,
+    };
+  });
+  return [...own, ...seeded];
+};
+const registerCheck = (user: MockUser, request: Request) => {
+  if (!permissionsOf(user).includes("compliance.register.view")) return { error: denied() };
+  if (registerFlag() === "error") return { error: problem(500, "COMMON_INTERNAL_ERROR", "Couldn't load the register.") };
+  const p = new URL(request.url).searchParams;
+  const purpose = p.get("purpose") ?? "";
+  if (!RX_PURPOSES.includes(purpose)) return { error: problem(400, "COMPLIANCE_ACCESS_PURPOSE_INVALID", "Choose a purpose for viewing restricted prescription data.") };
+  const schedule = (p.get("schedule") || "H1").toUpperCase();
+  if (!REGISTER_SCHEDULES.includes(schedule)) return { error: problem(400, "COMPLIANCE_REGISTER_SCHEDULE_INVALID", "Choose a schedule from the register list.") };
+  const from = p.get("from") ?? "";
+  const to = p.get("to") ?? "";
+  if (from && to && from > to) return { error: problem(400, "COMPLIANCE_DATE_RANGE_INVALID", "The start date must be on or before the end date.") };
+  if (from && to && (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1 > 1096) return { error: problem(400, "COMPLIANCE_REGISTER_RANGE_TOO_LONG", "Choose a date range of 1096 days or fewer.") };
+  const q = (p.get("q") ?? "").trim().toLowerCase();
+  if (q && q.length < 2) return { error: problem(400, "COMPLIANCE_SEARCH_TOO_SHORT", "Type at least 2 characters to search.") };
+  const branchId = p.get("branchId") ?? "";
+  if (branchId && !MOCK_HSN_BRANCHES.some((b) => b.id === branchId)) return { error: problem(422, "COMPLIANCE_BRANCH_UNAVAILABLE", "Choose a branch you work at.") };
+  const rows = registerEntries(user.tenantId)
+    .filter((r) => r.schedule === schedule && (!branchId || r.branchId === branchId) && (!from || (r.rxDate ?? "") >= from) && (!to || (r.rxDate !== undefined && r.rxDate <= to)))
+    .filter((r) => !q || (r.rxNumber ?? "").toLowerCase().includes(q) || r.lines.some((l) => l.drugName.toLowerCase().includes(q)))
+    .sort((a, b) => (b.rxDate ?? "").localeCompare(a.rxDate ?? ""));
+  return { rows, schedule, p };
+};
+const registerView = (r: MockRegisterEntry) => {
+  const keep = r.rxDate ? `${Number(r.rxDate.slice(0, 4)) + 3}${r.rxDate.slice(4)}` : undefined;
+  return { id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, branchName: MOCK_HSN_BRANCHES.find((b) => b.id === r.branchId)?.name, prescriberName: r.prescriberName, prescriberAddress: r.prescriberAddress, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines, saleNumber: r.saleNumber, keepUntil: keep };
+};
+const registerCsvCell = (v?: string) => {
+  const t = v ?? "";
+  const safe = /^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t) ? `'${t}` : t;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+const registerHandlers = [
+  http.get(`${API}/compliance/registers/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("compliance.register.view")) return denied();
+    return HttpResponse.json({
+      schedules: MOCK_SCHEDULES.filter(([c]) => REGISTER_SCHEDULES.includes(c)).map(([code, label]) => ({ code, label })), defaultSchedule: "H1",
+      branches: MOCK_HSN_BRANCHES.map(({ id, name, code, headOffice }) => ({ id, name, code, headOffice })), accessPurposes: RX_PURPOSES, defaultPurpose: "PHARMACY_AUDIT",
+      limits: { searchMinChars: 2, maxRangeDays: 1096, defaultPageSize: 25, maxPageSize: 100, exportMaxRows: 5000 },
+    });
+  })),
+  http.get(`${API}/compliance/registers/entries/export`, withAuth(({ user, request }) => {
+    const r = registerCheck(user, request);
+    if (r.error) return r.error;
+    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Sale number", "Keep until"];
+    const lines = [header.map(registerCsvCell).join(",")];
+    for (const e of r.rows.map(registerView)) {
+      for (const l of e.lines.length ? e.lines : [undefined]) {
+        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
+      }
+    }
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: CSV_HEADERS(`schedule-${r.schedule.toLowerCase()}-register-${stamp}.csv`) });
+  })),
+  http.get(`${API}/compliance/registers/entries`, withAuth(({ user, request }) => {
+    const r = registerCheck(user, request);
+    if (r.error) return r.error;
+    const page = Number(r.p.get("page") ?? 0);
+    const size = Number(r.p.get("size") ?? 25);
+    const items = r.rows.slice(page * size, (page + 1) * size).map(registerView);
+    return HttpResponse.json({ items, page, size, totalItems: r.rows.length, totalPages: Math.ceil(r.rows.length / size), summary: { entries: items.length, lines: items.reduce((n, e) => n + e.lines.length, 0) } });
+  })),
+];
+
 // ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)
 // The list starts empty: MENO ships no statutory entries. E2E only: sessionStorage "meno.mock.banned" = "error" makes the list fail
 // (the error state and Try again); "conflict" makes the next lift answer 409 (someone else changed the entry first).
@@ -9072,6 +9165,7 @@ export const builtHandlers = [
   ...heldBillHandlers,
   ...doctorHandlers,
   ...prescriptionHandlers,
+  ...registerHandlers,
   ...ceilingHandlers,
   ...bannedHandlers,
   ...schemeHandlers,

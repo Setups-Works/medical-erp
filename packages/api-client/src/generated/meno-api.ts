@@ -1447,6 +1447,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/registers/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schedule register entries with patient and prescriber details
+         * @description Needs compliance.register.view and a closed access purpose. Patient name and address are decrypted, one access event is stored per prescription shown, and one audit entry (counts, no patient data) is written.
+         */
+        get: operations["listScheduleRegisterEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/registers/entries/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the filtered register as a CSV file
+         * @description The same filters and access rules as the entries endpoint, without paging; one row per drug. At most meno.compliance.register.export-max-rows entries.
+         */
+        get: operations["downloadScheduleRegisterCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/registers/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Schedules, branches and limits for the register page */
+        get: operations["scheduleRegisterOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compositions": {
         parameters: {
             query?: never;
@@ -11982,6 +12039,37 @@ export interface components {
             /** Format: int32 */
             total?: number;
         };
+        RegisterEntry: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date */
+            keepUntil?: string;
+            lines?: components["schemas"]["RegisterLine"][];
+            patientAddress?: string;
+            patientName?: string;
+            prescriberAddress?: string;
+            prescriberName?: string;
+            /** Format: date */
+            rxDate?: string;
+            rxNumber?: string;
+            saleNumber?: string;
+            schedule?: string;
+        };
+        RegisterLimits: {
+            /** Format: int32 */
+            defaultPageSize?: number;
+            /** Format: int32 */
+            exportMaxRows?: number;
+            /** Format: int32 */
+            maxPageSize?: number;
+            /** Format: int32 */
+            maxRangeDays?: number;
+            /** Format: int32 */
+            searchMinChars?: number;
+        };
         RegisterLine: {
             batchNo?: string;
             drugName?: string;
@@ -11999,6 +12087,32 @@ export interface components {
             expiryDate: string;
             manufacturer: string;
             quantity: number;
+        };
+        RegisterOptions: {
+            accessPurposes?: string[];
+            branches?: components["schemas"]["BranchSummary"][];
+            defaultPurpose?: string;
+            defaultSchedule?: string;
+            limits?: components["schemas"]["RegisterLimits"];
+            schedules?: components["schemas"]["ScheduleOption"][];
+        };
+        RegisterPage: {
+            items?: components["schemas"]["RegisterEntry"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["RegisterSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RegisterSummary: {
+            /** Format: int64 */
+            entries?: number;
+            /** Format: int64 */
+            lines?: number;
         };
         RegistrationChoice: {
             code?: string;
@@ -13019,9 +13133,6 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        ShortcutKeysRequest: {
-            keys: string;
-        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
@@ -13054,6 +13165,9 @@ export interface components {
             itemId: string;
             note?: string;
             qty?: string;
+        };
+        ShortcutKeysRequest: {
+            keys: string;
         };
         SignupRequest: {
             acceptedTermsVersion: string;
@@ -17726,6 +17840,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CeilingEntry"];
+                };
+            };
+        };
+    };
+    listScheduleRegisterEntries: {
+        parameters: {
+            query: {
+                purpose: string;
+                schedule?: string;
+                from?: string;
+                to?: string;
+                branchId?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of register entries, newest prescription date first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPage"];
+                };
+            };
+            /** @description COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_REGISTER_SCHEDULE_INVALID, COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_REGISTER_RANGE_TOO_LONG, COMPLIANCE_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPage"];
+                };
+            };
+            /** @description COMPLIANCE_BRANCH_UNAVAILABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPage"];
+                };
+            };
+        };
+    };
+    downloadScheduleRegisterCsv: {
+        parameters: {
+            query: {
+                purpose: string;
+                schedule?: string;
+                from?: string;
+                to?: string;
+                branchId?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, filename schedule-h1-register-yyyyMMdd.csv */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_REGISTER_SCHEDULE_INVALID, COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_REGISTER_RANGE_TOO_LONG, COMPLIANCE_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                    "text/csv": string;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                    "text/csv": string;
+                };
+            };
+            /** @description COMPLIANCE_REGISTER_EXPORT_TOO_LARGE, COMPLIANCE_BRANCH_UNAVAILABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    scheduleRegisterOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choices and limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterOptions"];
                 };
             };
         };

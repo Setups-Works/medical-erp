@@ -5,6 +5,8 @@ import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type Do
 import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { fileNameFromDisposition } from "@/features/catalog/utils";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { BANNED_PAGE_SIZE } from "./bannedDrugs";
 
 export const DOCTOR_PAGE_SIZE = 50;
@@ -194,4 +196,42 @@ export async function downloadPrescriptionAttachment(id: string, attachmentId: s
   });
   const filename = /filename="?([^";]+)"?/i.exec(result.contentDisposition ?? "")?.[1]?.trim() || "prescription-file";
   return { blob: result.blob, filename };
+}
+
+// ---------------------------------------------------------------- Schedule H / H1 register (CMP-01, RPT-09)
+
+export type RegisterEntryRow = NonNullable<NonNullable<ReturnType<typeof useRegisterEntries>["data"]>["items"]>[number];
+export type RegisterFilter = { purpose: string; schedule: string; from?: string; to?: string; branchId?: string; q?: string };
+
+/** The schedules, branches, access purposes and limits of the register page; they change rarely. */
+export const useRegisterOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.registerOptions, queryFn: () => api.get("/api/v1/compliance/registers/options"), staleTime: 5 * 60_000, enabled });
+
+/** Opening a page of the register decrypts patient names, so the API logs every read: only ask when the filter is valid. */
+export function useRegisterEntries(filter: RegisterFilter, page: number, size: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.registerEntries(filter, page, size),
+    queryFn: () => api.get("/api/v1/compliance/registers/entries", { query: { ...filter, page, size } }),
+    placeholderData: keepPreviousData,
+    enabled,
+    // A logged read is not refetched on focus or reconnect: each fetch is one more access event.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 60_000,
+  });
+}
+
+/** Asks for the file first, JSON second, so a refusal (too many entries, bad filter) still arrives as a readable Problem. */
+const REGISTER_CSV_ACCEPT = "text/csv, application/json;q=0.9, application/problem+json;q=0.9";
+
+/** Downloads the filtered register as a CSV file (one row per drug). The API logs the download and caps the rows. */
+export function useRegisterCsv() {
+  return useMutation({
+    mutationFn: async (filter: RegisterFilter) => {
+      const res = await api.download("/api/v1/compliance/registers/entries/export", { query: { ...filter }, accept: REGISTER_CSV_ACCEPT });
+      const name = fileNameFromDisposition(res.contentDisposition, "schedule-register.csv");
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
+  });
 }

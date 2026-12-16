@@ -126,6 +126,9 @@ export const keys = {
     ceilingOptions: ["compliance", "ceiling", "options"] as const,
     ceilings: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "ceiling", "list", filter, page] as const,
     mrpCheck: (status: string, page: number) => ["compliance", "ceiling", "mrp-check", status, page] as const,
+    // Schedule H / H1 register (/api/v1/compliance/registers, CMP-01)
+    registerOptions: ["compliance", "register", "options"] as const,
+    registerEntries: (filter: Record<string, string | undefined>, page: number, size: number) => ["compliance", "register", "entries", filter, page, size] as const,
     // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
     bannedOptions: ["compliance", "banned-drugs", "options"] as const,
     banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,

@@ -269,6 +269,9 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: Schedule H / H1 register view from captured prescriptions; every read
+    is purpose-logged.
+  name: Schedule registers
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
@@ -4011,6 +4014,208 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/registers/entries:
+    get:
+      description: "Needs compliance.register.view and a closed access purpose. Patient\
+        \ name and address are decrypted, one access event is stored per prescription\
+        \ shown, and one audit entry (counts, no patient data) is written."
+      operationId: listScheduleRegisterEntries
+      parameters:
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: "Page of register entries, newest prescription date first"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: "COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_REGISTER_SCHEDULE_INVALID,\
+            \ COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_REGISTER_RANGE_TOO_LONG, COMPLIANCE_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: COMPLIANCE_BRANCH_UNAVAILABLE
+      summary: Schedule register entries with patient and prescriber details
+      tags:
+      - Schedule registers
+  /api/v1/compliance/registers/entries/export:
+    get:
+      description: "The same filters and access rules as the entries endpoint, without\
+        \ paging; one row per drug. At most meno.compliance.register.export-max-rows\
+        \ entries."
+      operationId: downloadScheduleRegisterCsv
+      parameters:
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename schedule-h1-register-yyyyMMdd.csv"
+        "400":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: "COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_REGISTER_SCHEDULE_INVALID,\
+            \ COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_REGISTER_RANGE_TOO_LONG, COMPLIANCE_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: "COMPLIANCE_REGISTER_EXPORT_TOO_LARGE, COMPLIANCE_BRANCH_UNAVAILABLE"
+      summary: Download the filtered register as a CSV file
+      tags:
+      - Schedule registers
+  /api/v1/compliance/registers/options:
+    get:
+      operationId: scheduleRegisterOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterOptions"
+          description: Choices and limits
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Schedules, branches and limits for the register page"
+      tags:
+      - Schedule registers
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -29559,6 +29764,59 @@ components:
         total:
           type: integer
           format: int32
+    RegisterEntry:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        keepUntil:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegisterLine"
+        patientAddress:
+          type: string
+        patientName:
+          type: string
+        prescriberAddress:
+          type: string
+        prescriberName:
+          type: string
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        saleNumber:
+          type: string
+        schedule:
+          type: string
+    RegisterLimits:
+      type: object
+      properties:
+        defaultPageSize:
+          type: integer
+          format: int32
+        exportMaxRows:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        maxRangeDays:
+          type: integer
+          format: int32
+        searchMinChars:
+          type: integer
+          format: int32
     RegisterLine:
       type: object
       properties:
@@ -29604,6 +29862,57 @@ components:
       - expiryDate
       - manufacturer
       - quantity
+    RegisterOptions:
+      type: object
+      properties:
+        accessPurposes:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        defaultPurpose:
+          type: string
+        defaultSchedule:
+          type: string
+        limits:
+          $ref: "#/components/schemas/RegisterLimits"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    RegisterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegisterEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/RegisterSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RegisterSummary:
+      type: object
+      properties:
+        entries:
+          type: integer
+          format: int64
+        lines:
+          type: integer
+          format: int64
     RegistrationChoice:
       type: object
       properties:
@@ -31513,15 +31822,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +31888,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:
