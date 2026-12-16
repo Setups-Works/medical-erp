@@ -132,6 +132,8 @@ tags:
   name: Printer profiles
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
+- description: "Which bills of one supplier are still open, and how old they are."
+  name: Supplier outstanding
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -18293,6 +18295,83 @@ paths:
       summary: "A supplier's ledger: entries with a running balance, totals and ageing"
       tags:
       - Supplier ledger
+  /api/v1/suppliers/{supplierId}/outstanding:
+    get:
+      description: "Posted purchase invoices still open after posted debit notes are\
+        \ applied to the oldest bills first, ordered by due date (oldest first), then\
+        \ bill number. Due date = bill date + the supplier's credit days (the bill\
+        \ date when none is recorded). Drafts, reversed invoices and cancelled debit\
+        \ notes are neither listed nor counted. Payments are not recorded yet, so\
+        \ the outstanding is before payments. Only documents dated up to asOf (default\
+        \ today, India time, never in the future) count. branchId narrows to one branch\
+        \ (the supplier's own opening balance is then left out). Totals and ageing\
+        \ cover every open bill; page / size only page the bill list. Money is a decimal\
+        \ string with 4 places, never negative: a side field says CR or DR."
+      operationId: getSupplierOutstanding
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: "The supplier, one page of open bills, totals and ageing"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: "PARTY_LEDGER_ASOF_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: "A supplier's open bills with their age, totals and ageing"
+      tags:
+      - Supplier outstanding
   /api/v1/suppliers/{supplierId}/prices:
     get:
       description: "Medicines that have an agreed rate with the supplier or were bought\
@@ -32735,6 +32814,147 @@ components:
         outstanding:
           type: string
         outstandingSide:
+          type: string
+    SupplierOutstandingAgeing:
+      type: object
+      properties:
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOutstandingBucket"
+        total:
+          type: string
+    SupplierOutstandingBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    SupplierOutstandingBill:
+      type: object
+      properties:
+        billAmount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        bucketLabel:
+          type: string
+        daysOverdue:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        openAmount:
+          type: string
+        settledByDebitNotes:
+          type: string
+    SupplierOutstandingBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierOutstandingBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    SupplierOutstandingPage:
+      type: object
+      properties:
+        ageing:
+          $ref: "#/components/schemas/SupplierOutstandingAgeing"
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOutstandingBill"
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOutstandingBranch"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/SupplierOutstandingBalance"
+        openingRecorded:
+          type: boolean
+        openingStillOpen:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/SupplierOutstandingSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SupplierOutstandingTotals"
+    SupplierOutstandingSupplier:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierOutstandingTotals:
+      type: object
+      properties:
+        billed:
+          type: string
+        debitNotes:
+          type: string
+        notYetDue:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
+        overdue:
+          type: string
+        unappliedCredit:
           type: string
     SupplierPage:
       type: object

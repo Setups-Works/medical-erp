@@ -49,3 +49,4 @@ export * from "./purchaseEntry";
 export * from "./shortBook";
 export * from "./onboardingData";
 export * from "./supplierLedger";
+export * from "./supplierOutstanding";

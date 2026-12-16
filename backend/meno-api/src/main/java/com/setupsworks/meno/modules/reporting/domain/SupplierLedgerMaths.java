@@ -87,44 +87,77 @@ public final class SupplierLedgerMaths {
     }
 
     /**
-     * Ageing of what is still owed on bills. Credits (debit notes, and an opening balance that is Dr) are applied to
-     * the oldest bills first (FIFO by due date). An opening balance that is Cr has no date, so it counts as the oldest
-     * amount and lands in the last bucket. {@code dueDates} gives each invoice's due date; days past due =
-     * {@code asOf - due}. {@code bucketDays} are the upper edges (30, 60, 90 gives five buckets).
+     * One amount that was owed: a bill, or the supplier's Cr opening balance ({@code doc} null, {@code due} null =
+     * undated, oldest). {@code open} is what is left after credits are applied oldest first.
      */
-    public static Ageing ageing(BigDecimal signedOpening, List<Doc> docs, java.util.function.Function<Doc, LocalDate> dueDates,
-            LocalDate asOf, List<Integer> bucketDays) {
-        List<BigDecimal> amounts = new ArrayList<>();
-        List<LocalDate> due = new ArrayList<>();
+    public record OpenItem(Doc doc, LocalDate due, BigDecimal amount, BigDecimal open) {
+
+        public BigDecimal settled() {
+            return amount.subtract(open);
+        }
+    }
+
+    /** {@code items} are oldest first (opening, then bills by due date); {@code unapplied} = credits beyond everything owed. */
+    public record Settlement(List<OpenItem> items, BigDecimal unapplied) {
+    }
+
+    /**
+     * Applies credits (debit notes, and an opening balance that is Dr) to what is owed, oldest first (FIFO by due date).
+     * An opening balance that is Cr has no date, so it is the oldest amount. This is the one FIFO of the supplier
+     * pages: the ageing and the open-bills view both read it. {@code dueDates} gives each invoice's due date.
+     */
+    public static Settlement settle(BigDecimal signedOpening, List<Doc> docs, java.util.function.Function<Doc, LocalDate> dueDates) {
+        List<OpenItem> owed = new ArrayList<>();
         BigDecimal credits = BigDecimal.ZERO;
         if (signedOpening.signum() > 0) {
-            amounts.add(signedOpening);
-            due.add(null); // undated: oldest
+            owed.add(new OpenItem(null, null, signedOpening, signedOpening));
         } else {
             credits = credits.add(signedOpening.negate());
         }
         List<Doc> invoices = docs.stream().filter(Doc::isCredit)
                 .sorted(Comparator.comparing((Doc d) -> dueDates.apply(d)).thenComparing(ORDER)).toList();
         for (Doc d : invoices) {
-            amounts.add(money(d.amount()));
-            due.add(dueDates.apply(d));
+            BigDecimal amount = money(d.amount());
+            owed.add(new OpenItem(d, dueDates.apply(d), amount, amount));
         }
         for (Doc d : docs) {
             if (!d.isCredit()) {
                 credits = credits.add(money(d.amount()));
             }
         }
+        List<OpenItem> settled = new ArrayList<>(owed.size());
+        BigDecimal remaining = credits;
+        for (OpenItem i : owed) {
+            BigDecimal take = remaining.min(i.amount());
+            remaining = remaining.subtract(take);
+            settled.add(new OpenItem(i.doc(), i.due(), i.amount(), i.amount().subtract(take)));
+        }
+        return new Settlement(settled, money(remaining));
+    }
 
+    /** Days past due as of {@code asOf}; 0 when not yet due (or undated, which has no age to count). */
+    public static long daysOverdue(LocalDate due, LocalDate asOf) {
+        return due == null ? 0 : Math.max(0, ChronoUnit.DAYS.between(due, asOf));
+    }
+
+    /** The label of the bucket an amount due on {@code due} falls in (undated = the last bucket). */
+    public static String bucketLabel(LocalDate due, LocalDate asOf, List<Integer> bucketDays) {
+        return bucket(bucketIndex(due, asOf, bucketDays), bucketDays, BigDecimal.ZERO).label();
+    }
+
+    /**
+     * Ageing of what is still owed on bills: {@link #settle} then each open amount into its bucket by days past due
+     * ({@code asOf - due}). {@code bucketDays} are the upper edges (30, 60, 90 gives five buckets).
+     */
+    public static Ageing ageing(BigDecimal signedOpening, List<Doc> docs, java.util.function.Function<Doc, LocalDate> dueDates,
+            LocalDate asOf, List<Integer> bucketDays) {
+        Settlement settlement = settle(signedOpening, docs, dueDates);
         BigDecimal[] sums = new BigDecimal[bucketDays.size() + 2];
         java.util.Arrays.fill(sums, BigDecimal.ZERO.setScale(SCALE));
-        BigDecimal remaining = credits;
-        for (int i = 0; i < amounts.size(); i++) {
-            BigDecimal take = remaining.min(amounts.get(i));
-            remaining = remaining.subtract(take);
-            BigDecimal open = amounts.get(i).subtract(take);
-            if (open.signum() > 0) {
-                int b = bucketIndex(due.get(i), asOf, bucketDays);
-                sums[b] = sums[b].add(open);
+        for (OpenItem i : settlement.items()) {
+            if (i.open().signum() > 0) {
+                int b = bucketIndex(i.due(), asOf, bucketDays);
+                sums[b] = sums[b].add(i.open());
             }
         }
         List<Bucket> buckets = new ArrayList<>();
@@ -133,7 +166,7 @@ public final class SupplierLedgerMaths {
             buckets.add(bucket(i, bucketDays, money(sums[i])));
             total = total.add(sums[i]);
         }
-        return new Ageing(buckets, money(total), money(remaining));
+        return new Ageing(buckets, money(total), settlement.unapplied());
     }
 
     /** 0 = not yet due (days past due 0 or less), then one bucket per edge, last = over the final edge. Undated = last. */

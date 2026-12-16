@@ -4761,10 +4761,10 @@ const LEDGER_DOCS: Record<string, LedgerDoc[]> = {
 };
 const LEDGER_OPENING: Record<string, { paise: number; side: "CR" | "DR" }> = { "00000000-0000-4000-8000-000000000a03": { paise: 150000, side: "CR" } };
 const ledgerMode = (name: string) => mockSwitch("meno.mock.supplierledger", name);
-const ledgerDocsOf = (id: string): LedgerDoc[] => {
-  if (ledgerMode("empty")) return [];
+const ledgerDocsOf = (id: string, empty = ledgerMode("empty"), many = ledgerMode("many")): LedgerDoc[] => {
+  if (empty) return [];
   const docs = [...(LEDGER_DOCS[id] ?? [])];
-  if (ledgerMode("many") && id === "00000000-0000-4000-8000-000000000a01") {
+  if (many && id === "00000000-0000-4000-8000-000000000a01") {
     const start = Date.parse("2026-01-01T00:00:00Z");
     for (let i = 0; i < 120; i++) docs.push(ledgerDoc("PURCHASE_INVOICE", 100 + i, `PI/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000));
   }
@@ -4836,6 +4836,88 @@ const supplierLedgerHandlers = [
           ...(rec ? [] : ["No opening balance is recorded for this supplier."]),
           ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
           "Debit notes are applied to the oldest bills first when ageing the outstanding.",
+        ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+// ---- supplier outstanding (PTY-06 + ACC-09): the open bills of the same synthetic documents (debit notes clear the oldest bills
+// first, due date = bill date + credit days). sessionStorage "meno.mock.supplieroutstanding" (comma separated): "empty", "many"
+// (the first supplier gets 120 more older bills, so there is a second page), "error" (a 500); "sample" is the default.
+const outstandingMode = (name: string) => mockSwitch("meno.mock.supplieroutstanding", name);
+const outstandingLabel = (late: number | null) => (late == null || late > 90 ? "Over 90 days" : late <= 0 ? "Not yet due" : late <= 30 ? "1 to 30 days" : late <= 60 ? "31 to 60 days" : "61 to 90 days");
+const supplierOutstandingHandlers = [
+  http.get(
+    `${API}/suppliers/:id/outstanding`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (outstandingMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const branchId = p.get("branchId");
+      const asOf = p.get("asOf") ?? LEDGER_TODAY;
+      if (asOf > LEDGER_TODAY) return invalid("PARTY_LEDGER_ASOF_INVALID", "The as-of date can't be in the future.");
+      const all = ledgerDocsOf(id, outstandingMode("empty"), outstandingMode("many"));
+      const branches = [...new Map(all.map((d) => [d.branchId, d.branchName])).entries()].map(([bid, name]) => ({ id: bid, name })).sort((a, b) => a.name.localeCompare(b.name));
+      const scope = branchId ? all.filter((d) => d.branchId === branchId) : all;
+      const rec = (!outstandingMode("empty") && LEDGER_OPENING[id]) || undefined;
+      const opening = branchId || !rec ? 0 : rec.side === "CR" ? rec.paise : -rec.paise;
+      const aged = scope.filter((d) => d.date <= asOf);
+      const creditDays = supplier.creditDays;
+      type Owed = { doc: LedgerDoc | null; due: string | null; paise: number; open: number };
+      const owed: Owed[] = [
+        ...(opening > 0 ? [{ doc: null, due: null, paise: opening, open: opening }] : []),
+        ...aged.filter((d) => d.type === "PURCHASE_INVOICE").map((d) => ({ doc: d, due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise, open: d.paise })).sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "") || a.doc!.date.localeCompare(b.doc!.date) || a.doc!.id.localeCompare(b.doc!.id)),
+      ];
+      let credit = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0) + (opening < 0 ? -opening : 0);
+      for (const o of owed) {
+        const take = Math.min(credit, o.paise);
+        credit -= take;
+        o.open = o.paise - take;
+      }
+      const lateOf = (due: string | null) => (due == null ? null : daysBetween(due, asOf));
+      const sums = [0, 0, 0, 0, 0];
+      for (const o of owed) if (o.open > 0) {
+        const late = lateOf(o.due);
+        const at = late == null || late > 90 ? 4 : late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3;
+        sums[at] = (sums[at] ?? 0) + o.open;
+      }
+      const bills = owed
+        .filter((o) => o.doc && o.open > 0)
+        .map((o) => ({ docId: o.doc!.id, docNo: o.doc!.docNo, docDate: o.doc!.date, dueDate: o.due!, branchId: o.doc!.branchId, branchName: o.doc!.branchName, billAmount: paise4(o.paise), settledByDebitNotes: paise4(o.paise - o.open), openAmount: paise4(o.open), daysOverdue: Math.max(0, lateOf(o.due)!), bucketLabel: outstandingLabel(lateOf(o.due)) }))
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.docNo.localeCompare(b.docNo));
+      const billed = aged.filter((d) => d.type === "PURCHASE_INVOICE").reduce((a, d) => a + d.paise, 0);
+      const debited = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0);
+      const balance = opening + billed - debited;
+      const ageTotal = sums.reduce((a, b) => a + b, 0);
+      const labels = [["Not yet due", null, 0], ["1 to 30 days", 1, 30], ["31 to 60 days", 31, 60], ["61 to 90 days", 61, 90], ["Over 90 days", 91, null]] as const;
+      const openingOpen = owed.find((o) => !o.doc)?.open ?? 0;
+      const page = pageOf(bills, p);
+      return HttpResponse.json({
+        supplier: { id: supplier.id, name: supplier.name, gstin: supplier.gstin, ...(creditDays == null ? {} : { creditDays }) },
+        asOf,
+        basis: creditDays == null ? "INVOICE_DATE" : "INVOICE_DATE_PLUS_CREDIT_DAYS",
+        openingBalance: { amount: paise4(opening), side: sideOf(opening) },
+        openingRecorded: Boolean(rec),
+        openingStillOpen: paise4(openingOpen),
+        bills: page.items,
+        totals: { billed: paise4(billed), debitNotes: paise4(debited), outstanding: paise4(balance), outstandingSide: sideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
+        ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
+        branches,
+        notes: [
+          "Payments to suppliers are not recorded yet, so this is bills minus debit notes, before payments.",
+          ...(rec ? [] : ["No opening balance is recorded for this supplier."]),
+          ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
+          ...(openingOpen > 0 ? ["The supplier's opening balance has no date, so it counts as the oldest amount: it is not a bill, and sits in the oldest age bucket until it is cleared."] : []),
+          "Debit notes are applied to the oldest bills first, so a bill's open amount is its amount less what the debit notes cleared.",
+          "Payment reminders are not available yet: they need payments and a messaging provider.",
         ],
         page: page.page,
         size: page.size,
@@ -9145,6 +9227,7 @@ export const builtHandlers = [
   ...partyAddHandlers,
   ...purchaseHandlers,
   ...supplierLedgerHandlers,
+  ...supplierOutstandingHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,

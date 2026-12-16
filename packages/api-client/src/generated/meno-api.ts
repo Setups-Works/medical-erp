@@ -6650,6 +6650,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/suppliers/{supplierId}/outstanding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A supplier's open bills with their age, totals and ageing
+         * @description Posted purchase invoices still open after posted debit notes are applied to the oldest bills first, ordered by due date (oldest first), then bill number. Due date = bill date + the supplier's credit days (the bill date when none is recorded). Drafts, reversed invoices and cancelled debit notes are neither listed nor counted. Payments are not recorded yet, so the outstanding is before payments. Only documents dated up to asOf (default today, India time, never in the future) count. branchId narrows to one branch (the supplier's own opening balance is then left out). Totals and ageing cover every open bill; page / size only page the bill list. Money is a decimal string with 4 places, never negative: a side field says CR or DR.
+         */
+        get: operations["getSupplierOutstanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/suppliers/{supplierId}/prices": {
         parameters: {
             query?: never;
@@ -13627,6 +13647,84 @@ export interface components {
             debitNotes?: string;
             outstanding?: string;
             outstandingSide?: string;
+        };
+        SupplierOutstandingAgeing: {
+            buckets?: components["schemas"]["SupplierOutstandingBucket"][];
+            total?: string;
+        };
+        SupplierOutstandingBalance: {
+            amount?: string;
+            side?: string;
+        };
+        SupplierOutstandingBill: {
+            billAmount?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            bucketLabel?: string;
+            /** Format: int64 */
+            daysOverdue?: number;
+            /** Format: date */
+            docDate?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            /** Format: date */
+            dueDate?: string;
+            openAmount?: string;
+            settledByDebitNotes?: string;
+        };
+        SupplierOutstandingBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SupplierOutstandingBucket: {
+            amount?: string;
+            /** Format: int32 */
+            fromDays?: number;
+            label?: string;
+            /** Format: int32 */
+            toDays?: number;
+        };
+        SupplierOutstandingPage: {
+            ageing?: components["schemas"]["SupplierOutstandingAgeing"];
+            /** Format: date */
+            asOf?: string;
+            basis?: string;
+            bills?: components["schemas"]["SupplierOutstandingBill"][];
+            branches?: components["schemas"]["SupplierOutstandingBranch"][];
+            notes?: string[];
+            openingBalance?: components["schemas"]["SupplierOutstandingBalance"];
+            openingRecorded?: boolean;
+            openingStillOpen?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            supplier?: components["schemas"]["SupplierOutstandingSupplier"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["SupplierOutstandingTotals"];
+        };
+        SupplierOutstandingSupplier: {
+            /** Format: int32 */
+            creditDays?: number;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SupplierOutstandingTotals: {
+            billed?: string;
+            debitNotes?: string;
+            notYetDue?: string;
+            outstanding?: string;
+            outstandingSide?: string;
+            overdue?: string;
+            unappliedCredit?: string;
         };
         SupplierPage: {
             items?: components["schemas"]["SupplierSummary"][];
@@ -32097,6 +32195,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierLedgerPage"];
+                };
+            };
+        };
+    };
+    getSupplierOutstanding: {
+        parameters: {
+            query?: {
+                asOf?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The supplier, one page of open bills, totals and ageing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOutstandingPage"];
+                };
+            };
+            /** @description PARTY_LEDGER_ASOF_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOutstandingPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOutstandingPage"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOutstandingPage"];
                 };
             };
         };

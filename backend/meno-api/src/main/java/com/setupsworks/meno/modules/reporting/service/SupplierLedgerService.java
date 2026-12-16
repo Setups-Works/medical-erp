@@ -1,9 +1,7 @@
 package com.setupsworks.meno.modules.reporting.service;
 
 import java.math.BigDecimal;
-import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,16 +10,12 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
-import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.meno.modules.party.api.SupplierTerms;
-import com.setupsworks.meno.modules.purchase.api.PurchaseLedgerSource;
 import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths;
 import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Ageing;
 import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Doc;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.DocType;
 import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Row;
-import com.setupsworks.meno.modules.returns.api.DebitNoteLedgerSource;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -51,27 +45,14 @@ public class SupplierLedgerService {
     public static final String BASIS_CREDIT_DAYS = "INVOICE_DATE_PLUS_CREDIT_DAYS";
     public static final String BASIS_INVOICE_DATE = "INVOICE_DATE";
 
-    /** Business day = India (no per-tenant time zone setting yet), as the other "today" rules. */
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
-
-    private final SupplierLookup suppliers;
-    private final SupplierTerms terms;
-    private final PurchaseLedgerSource invoices;
-    private final DebitNoteLedgerSource debitNotes;
+    private final SupplierBooks books;
     private final PermissionChecker permissions;
     private final SupplierLedgerProperties properties;
-    private final Clock clock;
 
-    SupplierLedgerService(SupplierLookup suppliers, SupplierTerms terms, PurchaseLedgerSource invoices,
-            DebitNoteLedgerSource debitNotes, PermissionChecker permissions, SupplierLedgerProperties properties,
-            Clock clock) {
-        this.suppliers = suppliers;
-        this.terms = terms;
-        this.invoices = invoices;
-        this.debitNotes = debitNotes;
+    SupplierLedgerService(SupplierBooks books, PermissionChecker permissions, SupplierLedgerProperties properties) {
+        this.books = books;
         this.permissions = permissions;
         this.properties = properties;
-        this.clock = clock;
     }
 
     @Schema(name = "SupplierLedgerSupplier")
@@ -116,23 +97,12 @@ public class SupplierLedgerService {
             int page, int size) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        SupplierRef supplier = suppliers.find(tenantId, supplierId).orElseThrow(() -> new MenoException(
-                HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
-        SupplierTerms.Terms t = terms.find(tenantId, supplierId).orElse(new SupplierTerms.Terms(null, null, null));
+        SupplierBooks.Books loaded = books.load(tenantId, supplierId);
+        SupplierRef supplier = loaded.supplier();
+        SupplierTerms.Terms t = loaded.terms();
         checkRange(from, to);
-        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
-        LocalDate asOf = asOfParam == null ? today : asOfParam;
-        if (asOf.isAfter(today)) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "PARTY_LEDGER_ASOF_INVALID",
-                    "The as-of date can't be in the future.");
-        }
-
-        List<Doc> all = new ArrayList<>();
-        invoices.postedInvoices(tenantId, supplierId).forEach(i -> all.add(new Doc(DocType.PURCHASE_INVOICE, i.id(),
-                i.docNo(), i.docDate(), i.branchId(), i.branchName(), i.amount())));
-        debitNotes.postedDebitNotes(tenantId, supplierId).forEach(d -> all.add(new Doc(DocType.DEBIT_NOTE, d.id(),
-                d.docNo(), d.docDate(), d.branchId(), d.branchName(), d.amount())));
-        all.sort(SupplierLedgerMaths.ORDER);
+        LocalDate asOf = books.asOf(asOfParam);
+        List<Doc> all = loaded.docs();
 
         // The branch choices are the branches this supplier has documents in, before any filter is applied.
         Map<UUID, String> branchNames = new LinkedHashMap<>();

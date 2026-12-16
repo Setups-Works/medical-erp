@@ -8,7 +8,7 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
-import { creditDaysText, stateText, supplierLedgerHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
+import { creditDaysText, stateText, supplierLedgerHref, supplierOutstandingHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SupplierBankCard } from "./SupplierBankCard";
 import { PartyTermsCard } from "./PartyTermsCard";
@@ -73,6 +73,11 @@ export function SupplierDetailsScreen() {
             {permissions.has("party.ledger.view") && (
               <Link href={supplierLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-ledger-link">
                 Ledger
+              </Link>
+            )}
+            {permissions.has("party.outstanding.view") && (
+              <Link href={supplierOutstandingHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-outstanding-link">
+                Outstanding
               </Link>
             )}
             {permissions.has("returns.purchase.view") && (
