@@ -3392,6 +3392,9 @@ const batchCategoryHandlers = [
       const same = checked.name === c.name && checked.description === c.description && b.active === c.active;
       if (!same) Object.assign(c, { name: checked.name, description: checked.description, active: b.active, updatedAt: new Date().toISOString(), version: c.version + 1 });
       return HttpResponse.json(bcView(c), { headers: { ETag: `"${c.version}"` } });
+    }),
+  ),
+];
 // ---- bundles / kits (CAT-26): synthetic, over the medicines above. Switch (sessionStorage, comma separated): "meno.mock.bundles" =
 // "error" (the list fails) / "empty" (no bundles) / "conflict" (saving answers a version conflict) / "many" (30 more bundles, to test paging).
 type MockBundle = { id: string; code?: string; name: string; barcode?: string; active: boolean; components: { itemId: string; qty: string }[]; updatedAt: string; version: number };
@@ -4433,6 +4436,7 @@ const shortcutHandlers = [
   ),
   http.delete(`${API}/me/shortcuts/:id`, withAuth(({ user, params }) => { shortcutsOf(user.id).delete(String(params.id)); return new HttpResponse(null, { status: 204 }); })),
   http.delete(`${API}/me/shortcuts`, withAuth(({ user }) => { shortcutsOf(user.id).clear(); return new HttpResponse(null, { status: 204 }); })),
+];
 // ---- reorder management (/inventory/reorder, PUR-11, MKT-01). One low medicine; the short book is kept in memory per business.
 type MockShort = { id: string; itemId: string; itemCode: string; itemName: string; qty: string | null; note: string | null; status: string; createdAt: string; version: number };
 const mockShortBook: Record<string, MockShort[]> = {};

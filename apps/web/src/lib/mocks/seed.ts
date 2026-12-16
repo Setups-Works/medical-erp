@@ -187,8 +187,7 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     "tenancy.settings.view",
   ],
   BRANCH_MANAGER: ["catalog.item.manage", "catalog.item.view", "catalog.rack.view", "identity.user.view", "inventory.adjustment.approve", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.view", "inventory.stock.view", "party.customer.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "reporting.purchase.view", "tenancy.settings.view"],
-  INVENTORY_MANAGER: ["catalog.barcode.print", "catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
-  INVENTORY_MANAGER: ["catalog.bundle.manage", "catalog.bundle.view", "catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
+  INVENTORY_MANAGER: ["Purchases, GRN, batches, expiry, stock audit and transfers.", "catalog.barcode.print", "catalog.bundle.manage", "catalog.bundle.view", "catalog.item.view", "catalog.rack.manage", "catalog.rack.view", "inventory.adjustment.create", "inventory.adjustment.view", "inventory.batch.block", "inventory.dashboard.view", "inventory.lowstock.view", "inventory.reconciliation.run", "inventory.reconciliation.view", "inventory.reorder.manage", "inventory.stock.view", "inventory.valuation.view", "party.supplier.view", "purchase.dashboard.view", "purchase.invoice.view", "purchase.order.manage", "purchase.order.view", "purchase.supplierprice.manage", "purchase.supplierprice.view"],
 };
 
 // Batch categories (IJX-03, V202612141200): OW IM see and manage them.
@@ -338,7 +337,6 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
   BRANCH_MANAGER: "Runs their branches: sales, stock, approvals and staff.",
   PHARMACIST: "Prescriptions, medicine search, billing and registers.",
   BILLING_OPERATOR: "Counter billing, invoices, customers and returns within limits.",
-  INVENTORY_MANAGER: "Purchases, GRN, batches, expiry, stock audit and transfers.",
   ACCOUNTANT: "Ledgers, receipts, payments, expenses, GST and financial reports.",
 };
 // Doctor master (PTY-05, PTY-32, V202612081200): OW BM PH see and change it.

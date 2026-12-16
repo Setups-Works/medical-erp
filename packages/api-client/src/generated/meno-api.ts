@@ -13021,6 +13021,7 @@ export interface components {
         };
         ShortcutKeysRequest: {
             keys: string;
+        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
