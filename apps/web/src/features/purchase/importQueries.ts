@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ImportMappingRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
@@ -17,7 +17,3 @@ export function useSaveImportMapping(supplierId: string) {
     onSuccess: (saved) => qc.setQueryData(keys.purchase.importMapping(supplierId), saved),
   });
 }
-
-/** Active medicines by name, composition, code or barcode, to match a supplier's item. */
-export const useImportMedicineSearch = (q: string | undefined) =>
-  useQuery({ queryKey: keys.purchase.importMedicineSearch(q ?? ""), queryFn: () => api.get("/api/v1/items/search", { query: { q: q ?? "", limit: 8 } }), enabled: Boolean(q), placeholderData: keepPreviousData });

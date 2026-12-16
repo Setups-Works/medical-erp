@@ -133,6 +133,7 @@ export const keys = {
 
   // medicine master (catalog /api/v1/items, CAT-01)
   catalog: {
+    search: (q: string) => ["catalog", "search", q] as const,
     all: ["catalog"] as const,
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
@@ -145,6 +146,11 @@ export const keys = {
     reference: (q: string) => ["catalog", "reference", q] as const,
     profile: (id: string) => ["catalog", "profile", id] as const,
     barcodeKinds: ["catalog", "barcode-kinds"] as const,
+    labelOptions: ["catalog", "label-options"] as const,
+    itemBarcodes: (id: string) => ["catalog", "item-barcodes", id] as const,
+    labelBatches: (id: string) => ["catalog", "label-batches", id] as const,
+    bundles: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "bundles", "list", filter, page] as const,
+    bundleOptions: ["catalog", "bundles", "options"] as const,
     barcodes: (filter: Record<string, string | undefined>, page: number) => ["catalog", "barcodes", filter, page] as const,
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
@@ -182,6 +188,7 @@ export const keys = {
     adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
     pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
     racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
+    batchCategories: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "batch-categories", filter, page] as const,
     lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
     reorderLevels: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "levels", filter, page] as const,
     valuation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "valuation", filter, page] as const,
@@ -280,10 +287,20 @@ export const keys = {
   },
 
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
+  // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
+  shortcuts: ["shortcuts"] as const,
   purchase: {
+    // purchase invoice entry (/purchase/invoices/new)
+    all: ["purchase"] as const,
+    entry: (id: string) => ["purchase", "entry", id] as const,
+    medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
+    // reorder management (/inventory/reorder, PUR-11, MKT-01)
+    reorderAll: ["purchase", "reorder"] as const,
+    reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
+    shortBookAll: ["purchase", "short-book"] as const,
+    shortBook: (branchId: string) => ["purchase", "short-book", branchId] as const,
     // purchase import mapping wizard (/purchase/import, PUR-04)
     importMapping: (supplierId: string) => ["purchase", "import-mapping", supplierId] as const,
-    importMedicineSearch: (q: string) => ["purchase", "import-medicine-search", q] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,

@@ -21,6 +21,7 @@ import { useCreateGoodsReceipt, useGrnOptions } from "../grnQueries";
 import { GRN_HREF, GRN_NOT_BUILT, GRN_NUMBER_SERIES_HREF, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
 import { PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { MERGE_HREF, orderIdsFrom, pendingByMedicine } from "../mergeUtils";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { GrnLinesGrid } from "./GrnLinesGrid";
 import { GrnPicker } from "./GrnPicker";
 
@@ -209,6 +210,9 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
   const received = sumQty((lines ?? []).map((l) => l.receivedQty));
   const damaged = sumQty((lines ?? []).map((l) => l.damagedQty));
+
+  // F2 item search, F10 save (KEYBOARD_SHORTCUTS.md, Transaction grids).
+  useGridShortcuts({ item: () => medicineInput.current?.focus(), save: () => void onSubmit() });
 
   return (
     <>

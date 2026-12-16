@@ -17,6 +17,10 @@ GstCalculator.calculate(TaxRequest), EInvoiceService
 ## Allowed dependencies
 audit::api (every write is recorded), tenancy::api (`CompanyDirectory`: the GST registrations list)
 
+## Cess and place of supply (GST-01, Hub #1298 / #1299, 15-12-2026)
+- `taxation.api` `GstCalculator.lineWithCess` / `invoiceWithCess` (cess on the taxable value, never split; with cess 0 identical to `line`) and `PlaceOfSupply.determine(branchState, gstin, stateCode)` (GSTIN state, else state on record, else the branch's). TypeScript twins in `packages/billing-engine` (`calcLineWithCess`, `placeOfSupply`). Vectors `gst/cess.json` (8) and `gst/place-of-supply.json` (6), written first by `scripts/vectors/generate_cess_vectors.py`; both engines pass all 86. Rules R-54 / R-55 (⚠ CA).
+- Not wired into a screen: there is no POS billing yet. Purchase entry still decides intra / inter-state itself and refuses a medicine whose rate carries cess.
+
 ## Error codes
 TAX_RATE_NOT_FOUND (404 for a path id, also another tenant's; 400 with `field: taxRateId` when an HSN rate names an unknown rate), TAX_HSN_RATE_NOT_FOUND (404), TAX_PERCENT_INVALID / TAX_HSN_INVALID / TAX_PERIOD_INVALID (400, with `field`; normally caught earlier as COMMON_VALIDATION_FAILED), TAX_RATE_DUPLICATE / TAX_RATE_OVERLAP / TAX_HSN_OVERLAP / TAX_RATE_PERIOD_MISMATCH (409); GST rate changes: TAX_CHANGE_HSN_DUPLICATE, TAX_CHANGE_HSN_COUNT, TAX_CHANGE_DATE_PAST (400, `field`), TAX_CHANGE_NOT_APPLICABLE (409, property `hsns`), TAX_CHANGE_NOT_FOUND (404); HSN summary: TAX_HSN_SUMMARY_RANGE_INVALID, TAX_HSN_SUMMARY_WINDOW_TOO_LONG (400, `field`), TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, TAX_HSN_SUMMARY_BRANCH_NOT_FOUND (404, also another tenant's); TAX_EINVOICE_FAILED (planned)
 

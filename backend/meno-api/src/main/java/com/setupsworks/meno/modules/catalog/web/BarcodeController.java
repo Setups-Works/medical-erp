@@ -6,6 +6,7 @@ import com.setupsworks.meno.modules.catalog.service.BarcodeService;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodePage;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodeView;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.KindOption;
+import com.setupsworks.meno.modules.catalog.service.BarcodeService.LabelOptions;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -59,6 +60,16 @@ class BarcodeController {
     @GetMapping("/kinds")
     List<KindOption> barcodeKinds() {
         return service.kinds();
+    }
+
+    @Operation(summary = "Options of the label print screen (INV-15)",
+            description = "Label sizes in millimetres, the fields a label can show and the most labels in one job. All "
+                    + "from configuration (meno.catalog.labels.*), the same for every business. Needs catalog.barcode.print.")
+    @ApiResponse(responseCode = "200", description = "The options")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/label-options")
+    LabelOptions labelOptions() {
+        return service.labelOptions();
     }
 
     @Operation(summary = "What a scanned code finds", description = "The barcode and its medicine, ignoring case.")

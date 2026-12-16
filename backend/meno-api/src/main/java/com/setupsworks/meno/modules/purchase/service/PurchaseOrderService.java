@@ -349,7 +349,7 @@ public class PurchaseOrderService {
         return s;
     }
 
-    private List<BranchSummary> usableBranches(UUID tenantId) {
+    List<BranchSummary> usableBranches(UUID tenantId) {
         List<BranchSummary> all = branches.branches(tenantId);
         Set<UUID> usable = branchAccess.usable(tenantId, TenantContext.userId().orElse(null),
                 all.stream().map(BranchSummary::id).toList());

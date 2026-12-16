@@ -44,6 +44,8 @@ final class VectorEngine {
     /** Vector function name (input.fn, or "invoice" when absent) to its Java implementation. */
     static final Map<String, Function<JsonNode, JsonNode>> ENGINE = Map.ofEntries(
             Map.entry("invoice", VectorEngine::invoice),
+            Map.entry("invoiceCess", VectorEngine::invoiceCess),
+            Map.entry("placeOfSupply", VectorEngine::placeOfSupply),
             Map.entry("looseSale", VectorEngine::looseSale),
             Map.entry("allocateBillDiscount", VectorEngine::allocateBillDiscount),
             Map.entry("landedCost", VectorEngine::landedCost),
@@ -99,6 +101,32 @@ final class VectorEngine {
         return out.put("taxable", fixed(r.taxable(), 4)).put("cgst", fixed(r.cgst(), 2)).put("sgst", fixed(r.sgst(), 2))
                 .put("igst", fixed(r.igst(), 2)).put("total", fixed(r.total(), 4)).put("roundOff", fixed(r.roundOff(), 2))
                 .put("grandTotal", fixed(r.grandTotal(), 2));
+    }
+
+    private static JsonNode invoiceCess(JsonNode in) {
+        List<GstCalculator.CessInput> lines = new ArrayList<>();
+        in.path("lines").forEach(l -> lines.add(new GstCalculator.CessInput(line(l), num(l, "cessPct"))));
+        GstCalculator.CessInvoiceResult r = GstCalculator.invoiceWithCess(lines,
+                GstCalculator.PriceMode.valueOf(in.path("mode").asString()), in.path("intraState").asBoolean(), SPLIT,
+                GRAND_TOTAL_PLACES);
+        ObjectNode out = JSON.createObjectNode();
+        ArrayNode ls = out.putArray("lines");
+        for (GstCalculator.CessLineResult l : r.lines()) {
+            ls.addObject().put("gross", fixed(l.gross(), 4)).put("scheme", fixed(l.scheme(), 4)).put("discount", fixed(l.discount(), 4))
+                    .put("taxable", fixed(l.taxable(), 4)).put("gst", fixed(l.gst(), 2)).put("cgst", fixed(l.cgst(), 2))
+                    .put("sgst", fixed(l.sgst(), 2)).put("igst", fixed(l.igst(), 2)).put("cess", fixed(l.cess(), 2))
+                    .put("total", fixed(l.total(), 4));
+        }
+        return out.put("taxable", fixed(r.taxable(), 4)).put("cgst", fixed(r.cgst(), 2)).put("sgst", fixed(r.sgst(), 2))
+                .put("igst", fixed(r.igst(), 2)).put("cess", fixed(r.cess(), 2)).put("total", fixed(r.total(), 4))
+                .put("roundOff", fixed(r.roundOff(), 2)).put("grandTotal", fixed(r.grandTotal(), 2));
+    }
+
+    private static JsonNode placeOfSupply(JsonNode in) {
+        String gstin = in.path("gstin").isMissingNode() ? null : in.path("gstin").asString();
+        String state = in.path("stateCode").isMissingNode() ? null : in.path("stateCode").asString();
+        var r = com.setupsworks.meno.modules.taxation.api.PlaceOfSupply.determine(in.path("branchState").asString(), gstin, state);
+        return JSON.createObjectNode().put("supplyState", r.supplyState()).put("supplyType", r.supplyType());
     }
 
     private static JsonNode looseSale(JsonNode in) {

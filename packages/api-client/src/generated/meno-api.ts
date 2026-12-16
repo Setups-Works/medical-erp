@@ -861,6 +861,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes/label-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Options of the label print screen (INV-15)
+         * @description Label sizes in millimetres, the fields a label can show and the most labels in one job. All from configuration (meno.catalog.labels.*), the same for every business. Needs catalog.barcode.print.
+         */
+        get: operations["labelOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/barcodes/lookup": {
         parameters: {
             query?: never;
@@ -874,6 +894,54 @@ export interface paths {
          */
         get: operations["lookupBarcode"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/batch-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch categories by code or name (page envelope)
+         * @description q finds codes and names containing it (those starting with it first); active = true / false filters. counts gives the active and inactive categories that match q, whatever the active filter. Giving a batch a category and reporting by category are NOT built yet.
+         */
+        get: operations["listBatchCategories"];
+        put?: never;
+        /**
+         * Add a batch category
+         * @description The code is stored upper-case and must be free whatever the case; it cannot be changed later. The name must be free ignoring case and spaces. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same category (200, Idempotent-Replayed: true).
+         */
+        post: operations["createBatchCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/batch-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One batch category
+         * @description ETag = version. Another business's id is 404.
+         */
+        get: operations["getBatchCategory"];
+        /**
+         * Change a batch category (whole set of values)
+         * @description If-Match: its version. The code cannot change. active = false deactivates it, active = true brings it back. Saving without changes keeps the version. Never deleted.
+         */
+        put: operations["updateBatchCategory"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1965,7 +2033,7 @@ export interface paths {
          * Free-quantity schemes (page envelope)
          * @description By medicine name, newest start first. q searches medicine name and code (2+ characters); use = SALE lists sale and both-ways schemes, PURCHASE purchase and both-ways, BOTH only both-ways; state = CURRENT, UPCOMING, ENDED or OFF (today is the Asia/Kolkata day). RULES (the builder's, Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals; free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two active schemes of one medicine may overlap in use and dates. Quantities are decimal text.
          */
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         /**
          * Add a free-quantity scheme
@@ -2010,7 +2078,7 @@ export interface paths {
          * Goods received notes (page envelope)
          * @description Notes of every branch of the tenant, newest first. Filters (all optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number, supplier challan / bill number or supplier name, 2+ characters), from / to (receipt date, inclusive). Needs purchase.grn.view.
          */
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         /**
          * Record a goods received note (as a draft)
@@ -2602,6 +2670,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/item-bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bundles by name (page envelope)
+         * @description q finds names, codes, barcodes and component medicine names containing it (names starting with it first); active = true / false filters. counts holds the active and inactive bundles for the search (whatever the active filter) for the tabs. Each bundle carries its components. Selling a bundle and taking stock from its components is NOT built.
+         */
+        get: operations["listBundles"];
+        put?: never;
+        /**
+         * Add a bundle
+         * @description A name, an optional code and barcode, and 2 or more different active medicines with a quantity each (limits: GET /options). The code and barcode must not belong to another bundle or to a medicine. No price is stored. Send an Idempotency-Key (UUID): repeating the request with the same key returns the same bundle (200, Idempotent-Replayed: true).
+         */
+        post: operations["createBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/item-bundles/by-item/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active bundles that use a medicine
+         * @description For the warning before a medicine is deactivated or discontinued: it is NOT blocked, the bundle would just no longer be usable. Another business's medicine is 404 CATALOG_ITEM_NOT_FOUND.
+         */
+        get: operations["getBundlesUsingItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/item-bundles/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Limits for the bundle form
+         * @description The fewest and most medicines a bundle may be made of (configuration) and the text limits. Needs catalog.bundle.view.
+         */
+        get: operations["getBundleOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/item-bundles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One bundle
+         * @description ETag = version. Another business's id is 404.
+         */
+        get: operations["getBundle"];
+        /**
+         * Change a bundle (whole set of values)
+         * @description If-Match: its version. The components are replaced by the list sent. An active bundle's components may be edited (nothing is posted against bundles yet). Only components that are new are checked for being active and not discontinued; making an inactive bundle active again checks them all. Saving without changes keeps the version. Never deleted: make it inactive (active = false) to keep its history.
+         */
+        put: operations["updateBundle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/item-categories": {
         parameters: {
             query?: never;
@@ -3044,6 +3200,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/shortcuts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The keys I changed */
+        get: operations["listMyShortcuts"];
+        put?: never;
+        post?: never;
+        /** Put every shortcut back to its default */
+        delete: operations["resetMyShortcuts"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/shortcuts/{shortcutId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the keys of one shortcut */
+        put: operations["setMyShortcut"];
+        post?: never;
+        /** Put one shortcut back to its default */
+        delete: operations["resetMyShortcut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/medicine-reference/products/{productId}": {
         parameters: {
             query?: never;
@@ -3422,6 +3614,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Data step: record how the data comes in (start fresh, files or current software)
+         * @description The path is an option of the list onboarding_data_path (see /options).
+         */
+        post: operations["chooseDataPath"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding/go-live": {
         parameters: {
             query?: never;
@@ -3568,6 +3780,26 @@ export interface paths {
         put?: never;
         /** Skip an optional step (team, data, devices, plan, practice) */
         post: operations["skip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the default discounts documents copy
+         * @description If-Match: the party's version.
+         */
+        put: operations["setPartyDiscounts"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4122,7 +4354,7 @@ export interface paths {
             cookie?: never;
         };
         /** List prescription records without patient fields */
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         /** Capture an encrypted prescription record */
         post: operations["create_4"];
@@ -4323,9 +4555,70 @@ export interface paths {
          * Purchase invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Drafts and reversed invoices are included (see status). Filters (all optional): status (DRAFT, POSTED, REVERSED, any case), supplierId, branchId, q (our document number, the supplier's invoice number or the supplier's name, 2+ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST + IGST + cess. Needs purchase.invoice.view.
          */
-        get: operations["list_11"];
+        get: operations["list_4"];
+        put?: never;
+        /**
+         * Enter a purchase invoice as a draft
+         * @description Send an Idempotency-Key.
+         */
+        post: operations["createPurchaseInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One purchase invoice with its lines */
+        get: operations["getPurchaseInvoice"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a draft into stock
+         * @description If-Match: its version.
+         */
+        post: operations["postPurchaseInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a posted invoice
+         * @description If-Match: its version.
+         */
+        post: operations["reversePurchaseInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4610,6 +4903,26 @@ export interface paths {
         };
         /** State, district and localities for a PIN code */
         get: operations["lookupPincode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reorder/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What to order in a branch
+         * @description CALCULATIONS.md section 17. Without branchId, the first branch the person works at.
+         */
+        get: operations["getReorderSuggestions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5093,7 +5406,7 @@ export interface paths {
          * Returned items to inspect (page envelope)
          * @description Lines of sales returns, newest return first. status: PENDING (default; lines of DRAFT returns with no result yet), INSPECTED (lines with a result) or ALL; a posted or cancelled return's lines show only once inspected, read only (canInspect false). Filters (optional): q (return number, customer, invoice number, medicine or batch, 2+ characters), branchId, from / to (return date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines for the same q / branch / dates whatever the status. Needs returns.inspection.view.
          */
-        get: operations["list_10"];
+        get: operations["list_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5153,7 +5466,7 @@ export interface paths {
          * Sales credit notes (page envelope)
          * @description Notes of every branch of the tenant, newest note date first, drafts included. Filters (all optional): q (note number, customer name or sales return number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any case), partyId (a customer), branchId, settleMode (a code from /options), from / to (note date, yyyy-MM-dd, inclusive; from not after to). net is the note total after round-off. summary covers the whole filtered set: noteCount, netTotal (POSTED notes only) and draftCount. actions lists what can be done on the page; none is built yet so each says available false with a reason. Needs returns.creditnote.view.
          */
-        get: operations["list_9"];
+        get: operations["list_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5401,7 +5714,7 @@ export interface paths {
          * Sales invoices (page envelope)
          * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available false with a reason. Needs sales.invoice.view.
          */
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5509,6 +5822,44 @@ export interface paths {
          */
         put: operations["saveSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/short-book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The short book of a branch */
+        get: operations["listShortBook"];
+        put?: never;
+        /** Add a medicine to the short book */
+        post: operations["addToShortBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/short-book/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a short book entry ordered or closed
+         * @description If-Match: its version.
+         */
+        post: operations["closeShortBookEntry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5810,7 +6161,7 @@ export interface paths {
          * Damaged stock bucket (page envelope)
          * @description One row per batch that an approved stock adjustment with the damage reason took stock out of, latest first. damagedQty is the total taken out; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
          */
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7168,6 +7519,46 @@ export interface components {
             kind?: string;
             kindLabel?: string;
         };
+        BatchCategory: {
+            active?: boolean;
+            code?: string;
+            description?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        BatchCategoryCounts: {
+            /** Format: int64 */
+            activeCount?: number;
+            /** Format: int64 */
+            inactiveCount?: number;
+        };
+        BatchCategoryCreateRequest: {
+            code: string;
+            description?: string;
+            name: string;
+        };
+        BatchCategoryPage: {
+            counts?: components["schemas"]["BatchCategoryCounts"];
+            items?: components["schemas"]["BatchCategory"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BatchCategoryUpdateRequest: {
+            active: boolean;
+            description?: string;
+            name: string;
+        };
         BatchDetail: {
             batchNo?: string;
             blockReason?: string;
@@ -7556,6 +7947,75 @@ export interface components {
             before?: {
                 [key: string]: string;
             };
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        Bundle: {
+            active?: boolean;
+            barcode?: string;
+            code?: string;
+            components?: components["schemas"]["BundleComponent"][];
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        BundleComponent: {
+            itemActive?: boolean;
+            itemCode?: string;
+            itemDiscontinued?: boolean;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            qty?: string;
+        };
+        BundleComponentRequest: {
+            /** Format: uuid */
+            itemId: string;
+            /** @description Decimal text above 0, below 100000, up to 4 decimals, e.g. "2" or "0.5" */
+            qty: string;
+        };
+        BundleCounts: {
+            /** Format: int64 */
+            active?: number;
+            /** Format: int64 */
+            inactive?: number;
+        };
+        BundleOptions: {
+            /** Format: int32 */
+            codeMax?: number;
+            /** Format: int32 */
+            maxComponents?: number;
+            /** Format: int32 */
+            minComponents?: number;
+            /** Format: int32 */
+            nameMax?: number;
+        };
+        BundlePage: {
+            counts?: components["schemas"]["BundleCounts"];
+            items?: components["schemas"]["Bundle"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        BundleUpdateRequest: {
+            active: boolean;
+            barcode?: string;
+            code?: string;
+            components: components["schemas"]["BundleComponentRequest"][];
+            name: string;
+        };
+        BundleUse: {
             code?: string;
             /** Format: uuid */
             id?: string;
@@ -8099,6 +8559,9 @@ export interface components {
             damagedQty?: string;
             unclaimedQty?: string;
             value?: string;
+        };
+        DataPathRequest: {
+            path: string;
         };
         DebitNoteDetail: {
             /** Format: uuid */
@@ -9301,6 +9764,7 @@ export interface components {
             totalPages: number;
         };
         ImportJobView: {
+            createMissing: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: uuid */
@@ -9314,6 +9778,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             message?: string | null;
+            newMasters: components["schemas"]["ImportNewMaster"][];
             originalName: string;
             /** Format: uuid */
             rerunOf?: string | null;
@@ -9338,6 +9803,12 @@ export interface components {
                 [key: string]: string;
             };
             items?: components["schemas"]["ImportItemCodeRequest"][];
+        };
+        ImportNewMaster: {
+            kind: string;
+            name: string;
+            /** Format: int32 */
+            rows: number;
         };
         ImportRowError: {
             code: string;
@@ -9372,6 +9843,7 @@ export interface components {
         };
         ImportTypeView: {
             allowed: boolean;
+            canCreateMasters: boolean;
             columns: components["schemas"]["ImportColumn"][];
             label: string;
             /** Format: int64 */
@@ -9464,6 +9936,11 @@ export interface components {
             /** Format: int32 */
             max?: number;
         };
+        ItemBundles: {
+            /** Format: uuid */
+            itemId?: string;
+            items?: components["schemas"]["BundleUse"][];
+        };
         ItemCreateRequest: {
             active?: boolean;
             barcodeEnabled?: boolean;
@@ -9474,6 +9951,7 @@ export interface components {
             categoryId?: string;
             code?: string;
             composition?: string;
+            defaults?: components["schemas"]["ItemDefaultsRequest"];
             department?: string;
             dosageForm?: string;
             generateBarcode?: boolean;
@@ -9506,6 +9984,28 @@ export interface components {
             therapeuticClassId?: string;
             /** Format: int32 */
             warrantyMonths?: number;
+        };
+        ItemDefaultsRequest: {
+            commissionPct?: string;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            maxDiscountPct?: string;
+            maxMarkupPct?: string;
+            minMarkupPct?: string;
+            preferredSupplierIds?: string[];
+            purchaseDiscountPct?: string;
+            saleDiscountPct?: string;
+        };
+        ItemDefaultsView: {
+            commissionPct?: string;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            maxDiscountPct?: string;
+            maxMarkupPct?: string;
+            minMarkupPct?: string;
+            preferredSuppliers?: components["schemas"]["PreferredSupplier"][];
+            purchaseDiscountPct?: string;
+            saleDiscountPct?: string;
         };
         ItemDetail: {
             active?: boolean;
@@ -9601,6 +10101,7 @@ export interface components {
             barcodes?: components["schemas"]["BarcodeView"][];
             batchEnabled?: boolean;
             category?: components["schemas"]["Named"];
+            defaults?: components["schemas"]["ItemDefaultsView"];
             department?: string;
             departmentLabel?: string;
             gst?: components["schemas"]["Gst"];
@@ -9678,6 +10179,23 @@ export interface components {
         KindOption: {
             code?: string;
             label?: string;
+        };
+        LabelField: {
+            code?: string;
+            defaultOn?: boolean;
+            label?: string;
+        };
+        LabelOptions: {
+            fields?: components["schemas"]["LabelField"][];
+            /** Format: int32 */
+            maxPerJob?: number;
+            sizes?: components["schemas"]["LabelSize"][];
+        };
+        LabelSize: {
+            code?: string;
+            heightMm?: string;
+            label?: string;
+            widthMm?: string;
         };
         LegalHoldRequest: {
             legalHold: boolean;
@@ -9981,6 +10499,12 @@ export interface components {
             manufacturerId?: string;
             /** Format: uuid */
             marketerId?: string;
+            name: string;
+        };
+        NewBundleRequest: {
+            barcode?: string;
+            code?: string;
+            components: components["schemas"]["BundleComponentRequest"][];
             name: string;
         };
         NewCategoryRequest: {
@@ -10336,6 +10860,11 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        PartyDiscountsRequest: {
+            cashDiscountPct?: string;
+            discountPct?: string;
+            specialDiscountPct?: string;
+        };
         PartyGroupRequest: {
             /** Format: uuid */
             groupId?: string;
@@ -10387,18 +10916,26 @@ export interface components {
             addresses?: components["schemas"]["PartyAddressView"][];
             contacts?: components["schemas"]["PartyContactView"][];
             creditLimit?: string;
+            /** Format: date-time */
+            gstCheckedAt?: string;
+            gstLegalName?: string;
+            gstStatus?: string;
             kind?: string;
             licences?: components["schemas"]["PartyLicenceView"][];
             rateMode?: string;
             registrationType?: string;
         };
         PartyTerms: {
+            cashDiscountPct?: string;
+            discountPct?: string;
+            groupDiscountPct?: string;
             groupId?: string;
             groupName?: string;
             openingBalance?: string;
             openingSide?: string;
             /** Format: uuid */
             partyId?: string;
+            specialDiscountPct?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -10665,6 +11202,11 @@ export interface components {
             status?: "NOT_STARTED" | "ACTIVE" | "ENDED";
             steps?: components["schemas"]["PracticeStepView"][];
         };
+        PreferredSupplier: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         PrescriptionDetail: {
             attachments?: components["schemas"]["AttachmentSummary"][];
             /** Format: uuid */
@@ -10817,6 +11359,90 @@ export interface components {
         };
         PurchaseDashboard: {
             tiles?: components["schemas"]["PurchaseTile"][];
+        };
+        PurchaseEntryDetail: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            cgst?: string;
+            discount?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            igst?: string;
+            lines?: components["schemas"]["PurchaseEntryLine"][];
+            notes?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            reverseReason?: string;
+            /** Format: date-time */
+            reversedAt?: string;
+            roundOff?: string;
+            sgst?: string;
+            status?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: date */
+            supplierInvoiceDate?: string;
+            supplierInvoiceNo?: string;
+            supplierName?: string;
+            taxable?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PurchaseEntryLine: {
+            batchNo?: string;
+            cgst?: string;
+            discountPct?: string;
+            expiry?: string;
+            freeQty?: string;
+            gstRate?: string;
+            igst?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            mrp?: string;
+            ptr?: string;
+            pts?: string;
+            qty?: string;
+            rate?: string;
+            schemePct?: string;
+            sellingRate?: string;
+            sgst?: string;
+            taxable?: string;
+            total?: string;
+        };
+        PurchaseEntryLineRequest: {
+            batchNo: string;
+            discountPct?: string;
+            expiry: string;
+            freeQty?: string;
+            /** Format: uuid */
+            itemId: string;
+            mrp: string;
+            ptr?: string;
+            pts?: string;
+            qty: string;
+            rate: string;
+            schemePct?: string;
+            sellingRate?: string;
+        };
+        PurchaseEntryRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            lines: components["schemas"]["PurchaseEntryLineRequest"][];
+            notes?: string;
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: date */
+            supplierInvoiceDate: string;
+            supplierInvoiceNo: string;
         };
         PurchaseInvoicePage: {
             items?: components["schemas"]["PurchaseInvoiceSummary"][];
@@ -11020,6 +11646,9 @@ export interface components {
             qty: string;
             /** @description Per unit, before GST, above 0, decimal text */
             rate: string;
+        };
+        PurchaseReverseRequest: {
+            reason: string;
         };
         PurchaseSummary: {
             discount?: string;
@@ -11433,6 +12062,11 @@ export interface components {
             description?: string;
             label: string;
         };
+        ReorderBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         ReorderLevel: {
             /** Format: uuid */
             branchId?: string;
@@ -11468,6 +12102,44 @@ export interface components {
             maxQty?: string;
             minQty: string;
             reorderQty?: string;
+        };
+        ReorderRow: {
+            avgDailySale?: string;
+            computedMax?: string;
+            computedMin?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            maxQty?: string;
+            minQty?: string;
+            onHand?: string;
+            onOrder?: string;
+            rate?: string;
+            reasons?: string[];
+            reorderPoint?: string;
+            /** Format: uuid */
+            shortBookId?: string;
+            /** Format: int64 */
+            shortBookVersion?: number;
+            soldQty?: string;
+            suggestedQty?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierName?: string;
+        };
+        ReorderSuggestions: {
+            /** Format: uuid */
+            branchId?: string;
+            branches?: components["schemas"]["ReorderBranch"][];
+            canManage?: boolean;
+            /** Format: int32 */
+            coverDays?: number;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            rows?: components["schemas"]["ReorderRow"][];
+            /** Format: int32 */
+            velocityDays?: number;
         };
         ReplacementItem: {
             /** Format: uuid */
@@ -12388,6 +13060,42 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        ShortBook: {
+            items?: components["schemas"]["ShortBookEntry"][];
+        };
+        ShortBookCloseRequest: {
+            outcome: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+        };
+        ShortBookEntry: {
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: uuid */
+            id?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            note?: string;
+            /** Format: uuid */
+            purchaseOrderId?: string;
+            qty?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ShortBookRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            itemId: string;
+            note?: string;
+            qty?: string;
+        };
+        ShortcutKeysRequest: {
+            keys: string;
+        };
         SignupRequest: {
             acceptedTermsVersion: string;
             businessName: string;
@@ -13113,6 +13821,8 @@ export interface components {
             count?: number;
         };
         UploadForm: {
+            /** @description Create missing masters the type supports, after review (CAT-29) */
+            createMissing?: boolean;
             /**
              * Format: binary
              * @description CSV (UTF-8) or Excel .xlsx file
@@ -13140,6 +13850,13 @@ export interface components {
             assignable?: boolean;
             code?: string;
             label?: string;
+        };
+        UserShortcut: {
+            keys?: string;
+            shortcutId?: string;
+        };
+        UserShortcuts: {
+            items?: components["schemas"]["UserShortcut"][];
         };
         UserView: {
             email?: string;
@@ -14126,7 +14843,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -14175,7 +14892,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -15206,6 +15923,35 @@ export interface operations {
             };
         };
     };
+    labelOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelOptions"];
+                };
+            };
+        };
+    };
     lookupBarcode: {
         parameters: {
             query: {
@@ -15242,6 +15988,225 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+        };
+    };
+    listBatchCategories: {
+        parameters: {
+            query?: {
+                q?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of batch categories */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategoryPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategoryPage"];
+                };
+            };
+        };
+    };
+    createBatchCategory: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; repeat it when retrying the same category */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCategoryCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier create with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description Added; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description INVENTORY_BATCH_CATEGORY_CODE_TAKEN, INVENTORY_BATCH_CATEGORY_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+        };
+    };
+    getBatchCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch category */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description INVENTORY_BATCH_CATEGORY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+        };
+    };
+    updateBatchCategory: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCategoryUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description INVENTORY_BATCH_CATEGORY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description INVENTORY_BATCH_CATEGORY_NAME_TAKEN, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchCategory"];
                 };
             };
         };
@@ -18491,7 +19456,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 q?: string;
@@ -18717,7 +19682,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 status?: string;
@@ -20291,6 +21256,303 @@ export interface operations {
             };
         };
     };
+    listBundles: {
+        parameters: {
+            query?: {
+                q?: string;
+                active?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of bundles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundlePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundlePage"];
+                };
+            };
+        };
+    };
+    createBundle: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated UUID; repeat it when retrying the same bundle */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBundleRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier create with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description Added; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, CATALOG_BUNDLE_QTY_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description CATALOG_BUNDLE_NAME_TAKEN, CATALOG_BUNDLE_CODE_TAKEN, CATALOG_BUNDLE_BARCODE_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description CATALOG_BUNDLE_COMPONENTS_COUNT, CATALOG_BUNDLE_COMPONENT_DUPLICATE, CATALOG_BUNDLE_COMPONENT_INVALID, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+        };
+    };
+    getBundlesUsingItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundles, by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBundles"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBundles"];
+                };
+            };
+            /** @description CATALOG_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemBundles"];
+                };
+            };
+        };
+    };
+    getBundleOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundleOptions"];
+                };
+            };
+        };
+    };
+    getBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bundle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description CATALOG_BUNDLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+        };
+    };
+    updateBundle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, CATALOG_BUNDLE_QTY_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description CATALOG_BUNDLE_NOT_FOUND (also another business's bundle) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, CATALOG_BUNDLE_NAME_TAKEN, CATALOG_BUNDLE_CODE_TAKEN, CATALOG_BUNDLE_BARCODE_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description CATALOG_BUNDLE_COMPONENTS_COUNT, CATALOG_BUNDLE_COMPONENT_DUPLICATE, CATALOG_BUNDLE_COMPONENT_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bundle"];
+                };
+            };
+        };
+    };
     listCategories: {
         parameters: {
             query?: {
@@ -21628,6 +22890,108 @@ export interface operations {
             };
         };
     };
+    listMyShortcuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only changed shortcuts; the rest are the defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcuts"];
+                };
+            };
+        };
+    };
+    resetMyShortcuts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setMyShortcut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shortcutId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortcutKeysRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcut"];
+                };
+            };
+            /** @description IDENTITY_SHORTCUT_KEYS_INVALID, IDENTITY_SHORTCUT_ID_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcut"];
+                };
+            };
+            /** @description IDENTITY_SHORTCUT_KEYS_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserShortcut"];
+                };
+            };
+        };
+    };
+    resetMyShortcut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shortcutId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done, also when it was never changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     product: {
         parameters: {
             query?: never;
@@ -22473,6 +23837,39 @@ export interface operations {
             };
         };
     };
+    chooseDataPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataPathRequest"];
+            };
+        };
+        responses: {
+            /** @description TENANCY_OPTION_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            /** @description TENANCY_ALREADY_LIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
     readiness: {
         parameters: {
             query?: never;
@@ -22780,6 +24177,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
+    setPartyDiscounts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyDiscountsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description PARTY_DISCOUNT_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
                 };
             };
         };
@@ -24184,7 +25627,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query: {
                 purpose: string;
@@ -24676,7 +26119,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    list_4: {
         parameters: {
             query?: {
                 status?: string;
@@ -24719,6 +26162,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoicePage"];
+                };
+            };
+        };
+    };
+    createPurchaseInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+            /** @description PURCHASE_DUPLICATE_SUPPLIER_INVOICE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+        };
+    };
+    getPurchaseInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ETag = its version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+            /** @description PURCHASE_INVOICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+        };
+    };
+    postPurchaseInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+            /** @description PURCHASE_STATUS_CONFLICT, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+        };
+    };
+    reversePurchaseInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReverseRequest"];
+            };
+        };
+        responses: {
+            /** @description Reversed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
+                };
+            };
+            /** @description INVENTORY_STOCK_ALREADY_USED, PURCHASE_STATUS_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseEntryDetail"];
                 };
             };
         };
@@ -25603,6 +27191,37 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getReorderSuggestions: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Medicines in the short book or at their reorder point */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderSuggestions"];
+                };
+            };
+            /** @description PURCHASE_ORDER_BRANCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderSuggestions"];
                 };
             };
         };
@@ -26627,7 +28246,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_11: {
         parameters: {
             query?: {
                 status?: string;
@@ -26784,7 +28403,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_10: {
         parameters: {
             query?: {
                 q?: string;
@@ -27496,7 +29115,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 q?: string;
@@ -27866,6 +29485,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsPage"];
+                };
+            };
+        };
+    };
+    listShortBook: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortBook"];
+                };
+            };
+        };
+    };
+    addToShortBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortBookRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortBookEntry"];
+                };
+            };
+            /** @description PURCHASE_SHORTBOOK_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortBookEntry"];
+                };
+            };
+        };
+    };
+    closeShortBookEntry: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortBookCloseRequest"];
+            };
+        };
+        responses: {
+            /** @description Closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortBookEntry"];
+                };
+            };
+            /** @description PURCHASE_SHORTBOOK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortBookEntry"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortBookEntry"];
                 };
             };
         };
@@ -28697,7 +30418,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 q?: string;

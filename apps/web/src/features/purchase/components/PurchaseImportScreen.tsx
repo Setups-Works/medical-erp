@@ -169,7 +169,13 @@ function Wizard() {
       {step === 3 && (
         <div className="flex flex-col gap-3" data-testid="import-review-step">
           <Callout tone="success">The columns and item codes are saved for {supplier?.name}. Their next bill matches on its own.</Callout>
-          <Callout tone="info">Turning these lines into a purchase invoice isn&rsquo;t available yet: it needs purchase invoice entry.</Callout>
+          <Callout tone="info">
+            This wizard doesn&rsquo;t fill in the purchase invoice yet. Enter the bill in{" "}
+            <Link href="/purchase/invoices/new/" className="font-medium text-ink underline" data-testid="import-enter-invoice">
+              New purchase invoice
+            </Link>
+            .
+          </Callout>
           <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
             {lines.map((l) => {
               const medicine = chosen[codeKey(l.supplierCode ?? "")];
@@ -193,7 +199,7 @@ function Wizard() {
 /**
  * Purchase import (/purchase/import, PUR-04, Hub #512): the mapping wizard. It reads a distributor's CSV bill in the
  * browser, remembers per supplier which column and which item code means what, and shows the lines matched to
- * medicines. Creating the purchase invoice from them is part of purchase entry.
+ * medicines. It does not yet fill in the purchase invoice from them.
  */
 export function PurchaseImportScreen() {
   const permissions = usePermissions();

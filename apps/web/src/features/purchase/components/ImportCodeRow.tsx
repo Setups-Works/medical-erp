@@ -5,7 +5,7 @@ import { Badge, Button } from "@meno/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
-import { useImportMedicineSearch } from "../importQueries";
+import { useMedicineSearch } from "../entryQueries";
 import { SearchPicker } from "./SearchPicker";
 
 export type Chosen = { itemId: string; itemName: string };
@@ -14,7 +14,7 @@ export type Chosen = { itemId: string; itemName: string };
 export function ImportCodeRow({ code, name, chosen, index, onChoose }: { code: string; name: string; chosen: Chosen | undefined; index: number; onChoose: (c: Chosen | undefined) => void }) {
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
-  const found = useImportMedicineSearch(q);
+  const found = useMedicineSearch(q);
 
   return (
     <li className="flex flex-col gap-2 px-4 py-3" data-testid="import-code">

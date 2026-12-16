@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { isApiError, type BarcodeView, type ItemSummary } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Select, Skeleton } from "@meno/ui";
+import { Badge, Button, Callout, ConfirmDialog, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
 import { barcodeProblem } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -13,16 +13,19 @@ import { BARCODE_PAGE_SIZE, useAddBarcode, useBarcodeKinds, useBarcodes, useGene
 import { NOTHING } from "../addUtils";
 import { MIN_SEARCH, itemHref, searchTerm } from "../utils";
 import { MedicinePicker } from "./MedicinePicker";
+import { PrintLabelsPanel } from "./PrintLabelsPanel";
 
 /**
  * Barcode management (/masters/barcodes, CAT-04): every barcode of the business with its medicine. Search by code or
  * medicine ("/" focuses), filter by kind, scan a code to see which medicine has it. With catalog.item.manage: add a
- * barcode to a medicine (typed or scanned, checked against GS1), make an own-label EAN-13, remove one. Label printing
- * (INV-15) is not built. The API checks every call.
+ * barcode to a medicine (typed or scanned, checked against GS1), make an own-label EAN-13, remove one. With
+ * catalog.barcode.print a second tab prints barcode labels for loose and repacked medicines (INV-15). The API checks every call.
  */
 export function BarcodesScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has("catalog.item.manage");
+  const canPrint = permissions.has("catalog.barcode.print");
+  const [tab, setTab] = useState<"list" | "labels">("list");
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
   const [kind, setKind] = useState(NOTHING);
@@ -71,9 +74,8 @@ export function BarcodesScreen() {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
   const filtered = Boolean(q) || kind !== NOTHING;
 
-  return (
-    <div className="flex flex-col gap-4">
-      {header}
+  const body = (
+    <>
       <ScanLookup />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -144,6 +146,24 @@ export function BarcodesScreen() {
           );
         }}
       />
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {header}
+      {canPrint ? (
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "list" | "labels")}>
+          <TabsList aria-label="Barcode tools">
+            <TabsTrigger value="list">Barcodes</TabsTrigger>
+            <TabsTrigger value="labels">Print labels</TabsTrigger>
+          </TabsList>
+          <TabsContent value="list" className="flex flex-col gap-4">{body}</TabsContent>
+          <TabsContent value="labels"><PrintLabelsPanel /></TabsContent>
+        </Tabs>
+      ) : (
+        <div className="flex flex-col gap-4">{body}</div>
+      )}
     </div>
   );
 }

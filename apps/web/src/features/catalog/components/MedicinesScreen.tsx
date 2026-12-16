@@ -91,6 +91,7 @@ export function MedicinesScreen() {
             </Link>
           )}
           {permissions.has("catalog.item.view") && <Link href="/masters/barcodes/" data-testid="barcodes-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Barcodes</Link>}
+          {permissions.has("catalog.bundle.view") && <Link href="/masters/items/bundles/" data-testid="bundles-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Bundles</Link>}
           {permissions.has("catalog.item.view") && <Link href="/masters/items/discontinued/" data-testid="discontinued-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Discontinued</Link>}
           {permissions.has("catalog.item.merge") ? (
           <Link href={MERGE_HREF} data-testid="item-merge-link" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">

@@ -11,26 +11,26 @@ services:
     labels:
       meno.logs: "true"
   prometheus:
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.17.0
     volumes:
       - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infrastructure/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
   loki:
-    image: grafana/loki:3.5.0
+    image: grafana/loki:3.7.11
     command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
       - ./infrastructure/monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
       - lokidata:/loki
   promtail:
-    image: grafana/promtail:3.5.0
+    image: grafana/promtail:3.6.8
     command: ["-config.file=/etc/promtail/promtail.yml"]
     volumes:
       - ./infrastructure/monitoring/loki/promtail.yml:/etc/promtail/promtail.yml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
   grafana:
-    image: grafana/grafana:12.1.0
+    image: grafana/grafana:13.4.0
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"

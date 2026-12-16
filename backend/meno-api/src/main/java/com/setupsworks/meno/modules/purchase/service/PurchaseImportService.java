@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * What the purchase import wizard remembers for each supplier (PUR-04, Hub #512): the file column behind each field,
  * and the medicine behind each of the supplier's item codes (matched without regard to case). Turning the mapped lines
- * into a purchase invoice belongs to purchase entry and is not done here.
+ * into a draft purchase invoice is not done here yet.
  */
 @Service
 public class PurchaseImportService {
