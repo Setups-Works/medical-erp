@@ -9521,6 +9521,7 @@ export interface components {
             categoryId?: string;
             code?: string;
             composition?: string;
+            defaults?: components["schemas"]["ItemDefaultsRequest"];
             department?: string;
             dosageForm?: string;
             generateBarcode?: boolean;
@@ -9553,6 +9554,28 @@ export interface components {
             therapeuticClassId?: string;
             /** Format: int32 */
             warrantyMonths?: number;
+        };
+        ItemDefaultsRequest: {
+            commissionPct?: string;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            maxDiscountPct?: string;
+            maxMarkupPct?: string;
+            minMarkupPct?: string;
+            preferredSupplierIds?: string[];
+            purchaseDiscountPct?: string;
+            saleDiscountPct?: string;
+        };
+        ItemDefaultsView: {
+            commissionPct?: string;
+            /** Format: int32 */
+            leadTimeDays?: number;
+            maxDiscountPct?: string;
+            maxMarkupPct?: string;
+            minMarkupPct?: string;
+            preferredSuppliers?: components["schemas"]["PreferredSupplier"][];
+            purchaseDiscountPct?: string;
+            saleDiscountPct?: string;
         };
         ItemDetail: {
             active?: boolean;
@@ -9648,6 +9671,7 @@ export interface components {
             barcodes?: components["schemas"]["BarcodeView"][];
             batchEnabled?: boolean;
             category?: components["schemas"]["Named"];
+            defaults?: components["schemas"]["ItemDefaultsView"];
             department?: string;
             departmentLabel?: string;
             gst?: components["schemas"]["Gst"];
@@ -10704,6 +10728,11 @@ export interface components {
             /** @enum {string} */
             status?: "NOT_STARTED" | "ACTIVE" | "ENDED";
             steps?: components["schemas"]["PracticeStepView"][];
+        };
+        PreferredSupplier: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         PrescriptionDetail: {
             attachments?: components["schemas"]["AttachmentSummary"][];

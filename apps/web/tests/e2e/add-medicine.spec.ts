@@ -6,6 +6,28 @@ import { signUpThroughForm } from "./fixtures";
  * spec moves between pages by clicking (a reload would start from the synthetic list again). Synthetic medicines only.
  */
 test.describe("add medicine and barcodes", () => {
+  test("price and buying defaults are checked, saved and shown on the medicine", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/items/");
+    await page.getByTestId("item-add-link").click();
+    await page.getByTestId("add-name").fill("Defaults Tablet 10");
+
+    await page.getByRole("tab", { name: "Pricing & tax" }).click();
+    await page.getByTestId("add-saleDiscountPct").fill("9");
+    await page.getByTestId("add-maxDiscountPct").fill("8");
+    await page.keyboard.press("Control+s");
+    await expect(page.getByText("The usual sale discount can't be above the maximum discount.")).toBeVisible();
+    await page.getByTestId("add-saleDiscountPct").fill("5");
+
+    await page.getByRole("tab", { name: "Stock & barcodes" }).click();
+    await page.getByTestId("add-leadTimeDays").fill("4");
+    await page.keyboard.press("Control+s");
+    await expect(page.getByRole("heading", { name: "Defaults Tablet 10" })).toBeVisible();
+    const card = page.getByTestId("item-defaults");
+    await expect(card).toContainText("Maximum discount");
+    await expect(card).toContainText("4 days");
+  });
+
   test("owner adds a medicine with barcodes, then finds and removes one on the Barcodes page", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/masters/items/");
