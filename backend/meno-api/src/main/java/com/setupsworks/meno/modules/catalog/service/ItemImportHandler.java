@@ -1,5 +1,13 @@
 package com.setupsworks.meno.modules.catalog.service;
 
+import com.setupsworks.meno.modules.imports.api.NewMaster;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import java.util.Map;
+import java.time.Instant;
+import java.time.Clock;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +45,8 @@ import org.springframework.stereotype.Component;
  * <li>⚠ Duplicate: the same code (ignoring case) when the row has one, otherwise the same name and pack, against the
  * pharmacy's medicines and against earlier rows of the file. No update mode: a duplicate row is an error.</li>
  * <li>⚠ An unknown manufacturer (or a deactivated one, or a schedule not on the list) makes the row an error; nothing
- * is created silently, unlike the form, which adds a manufacturer on the fly.</li>
+ * is created silently. With "create missing" switched on for the job (CAT-29) an unknown manufacturer is instead listed
+ * as "will be created" for review, and approval adds it (audited), as the form does. A deactivated one stays an error.</li>
  * <li>⚠ HSN is checked for shape only (4, 6 or 8 digits); whether it exists in the tax tables waits for the taxation lookup.</li>
  * <li>⚠ Rx required accepts yes / no / true / false / y / n / 1 / 0 in any case.</li>
  * </ul>
@@ -52,9 +61,14 @@ class ItemImportHandler implements ImportHandler {
     private final ItemStore store;
     private final ItemQueries queries;
     private final ItemCreateService creator;
+    private final AuditRecorder audit;
+    private final Clock clock;
     private final Validator validator;
 
-    ItemImportHandler(ItemStore store, ItemQueries queries, ItemCreateService creator, Validator validator) {
+    ItemImportHandler(ItemStore store, ItemQueries queries, ItemCreateService creator, Validator validator,
+            AuditRecorder audit, Clock clock) {
+        this.audit = audit;
+        this.clock = clock;
         this.store = store;
         this.queries = queries;
         this.creator = creator;
@@ -155,11 +169,11 @@ class ItemImportHandler implements ImportHandler {
         }
         if (f.manufacturerName() != null && !bad.contains("manufacturerName")) {
             ItemStore.ManufacturerRef m = store.manufacturerByName(tenantId, f.manufacturerName()).orElse(null);
-            if (m == null) {
+            if (m == null && !row.createMissing()) {
                 errors.add(new RowError("manufacturerName", "CATALOG_MANUFACTURER_UNKNOWN",
                         "There is no manufacturer named \"" + f.manufacturerName()
                                 + "\" in your masters. Add it first, then run the import again."));
-            } else if (!m.active()) {
+            } else if (m != null && !m.active()) {
                 errors.add(new RowError("manufacturerName", "CATALOG_MANUFACTURER_INACTIVE",
                         "This manufacturer is inactive. Make it active first, or choose another."));
             }
@@ -178,14 +192,44 @@ class ItemImportHandler implements ImportHandler {
     }
 
     @Override
+    public boolean canCreateMasters() {
+        return true;
+    }
+
+    @Override
+    public List<NewMaster> newMasters(ImportRow row) {
+        String name = row.text("manufacturerName");
+        if (!row.createMissing() || name == null
+                || store.manufacturerByName(TenantContext.requireTenantId(), name).isPresent()) {
+            return List.of();
+        }
+        // The same name however it is spaced is one manufacturer.
+        return List.of(new NewMaster("MANUFACTURER", oneSpace(name)));
+    }
+
+    @Override
     public UUID create(ImportRow row) {
         UUID tenantId = TenantContext.requireTenantId();
         ItemFieldRules.Fields f = fields(row);
         ItemStore.ManufacturerRef m = null;
         if (f.manufacturerName() != null) {
-            m = store.manufacturerByName(tenantId, f.manufacturerName()).filter(ItemStore.ManufacturerRef::active)
-                    .orElseThrow(() -> new ImportRowRejected(List.of(new RowError("manufacturerName",
-                            "CATALOG_MANUFACTURER_UNKNOWN", "This manufacturer is no longer available."))));
+            m = store.manufacturerByName(tenantId, row.createMissing() ? oneSpace(f.manufacturerName())
+                    : f.manufacturerName()).orElse(null);
+            if (m == null && row.createMissing()) {
+                Instant now = clock.instant();
+                ItemStore.Manufacturer added = store.findOrAddManufacturer(tenantId, oneSpace(f.manufacturerName()),
+                        TenantContext.userId().orElse(null), now);
+                if (added.created()) {
+                    audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.MANUFACTURER, added.id(),
+                            "Added manufacturer " + added.name() + " from an import")
+                            .after(Map.of("name", added.name())));
+                }
+                m = store.manufacturerByName(tenantId, oneSpace(f.manufacturerName())).orElse(null);
+            }
+            if (m == null || !m.active()) {
+                throw new ImportRowRejected(List.of(new RowError("manufacturerName", "CATALOG_MANUFACTURER_UNKNOWN",
+                        "This manufacturer is no longer available.")));
+            }
         }
         ItemStore.Values values = new ItemStore.Values(f.code(), f.name(), f.printName(), f.brand(), f.genericName(),
                 f.composition(), m == null ? null : m.id(), f.dosageForm(), f.packType(),
@@ -219,5 +263,9 @@ class ItemImportHandler implements ImportHandler {
     private static String constraintCode(ConstraintViolation<?> v) {
         String simple = v.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
         return simple.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
+    }
+
+    private static String oneSpace(String name) {
+        return name.trim().replaceAll("\\s+", " ");
     }
 }

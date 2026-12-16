@@ -115,6 +115,9 @@ function AddForm({ options }: { options: ItemAddOptions }) {
 
   const department = form.watch("department");
   const hsn = form.watch("hsnCode").trim();
+  // A typed manufacturer that isn't in the list is added with the medicine (CAT-29): say so before saving.
+  const typedMaker = form.watch("manufacturerName").trim().replace(/\s+/g, " ");
+  const newMaker = typedMaker !== "" && !(options.manufacturers ?? []).some((m) => (m.name ?? "").toLowerCase() === typedMaker.toLowerCase()) ? typedMaker : null;
   const generate = form.watch("generateBarcode");
   const hsnTax = useHsnTax(hsn);
   const mapped = hsnTax.data?.mapped === true;
@@ -236,7 +239,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               <Field label="Generic name" error={errors.genericName?.message} hint={marked("genericName")} optional>
                 <Input autoComplete="off" {...form.register("genericName")} />
               </Field>
-              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint={marked("manufacturerName") ?? "Pick one or type a new name to add it."} optional className="md:col-span-2">
+              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint={marked("manufacturerName") ?? (newMaker ? `Will be created: ${newMaker}` : "Pick one or type a new name to add it.")} optional className="md:col-span-2">
                 <Controller control={form.control} name="manufacturerName" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={(options.manufacturers ?? []).map((m) => m.name ?? "")} autoComplete="off" />} />
               </Field>
             </div>

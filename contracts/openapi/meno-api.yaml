@@ -23687,6 +23687,8 @@ components:
     ImportJobView:
       type: object
       properties:
+        createMissing:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -23713,6 +23715,10 @@ components:
           type:
           - string
           - "null"
+        newMasters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportNewMaster"
         originalName:
           type: string
         rerunOf:
@@ -23756,10 +23762,12 @@ components:
           items:
             type: string
       required:
+      - createMissing
       - createdAt
       - createdRows
       - errorRows
       - id
+      - newMasters
       - originalName
       - status
       - totalRows
@@ -23769,6 +23777,20 @@ components:
       - validRows
       - version
       - warnings
+    ImportNewMaster:
+      type: object
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+        rows:
+          type: integer
+          format: int32
+      required:
+      - kind
+      - name
+      - rows
     ImportRowError:
       type: object
       properties:
@@ -23855,6 +23877,8 @@ components:
       properties:
         allowed:
           type: boolean
+        canCreateMasters:
+          type: boolean
         columns:
           type: array
           items:
@@ -23873,6 +23897,7 @@ components:
           type: string
       required:
       - allowed
+      - canCreateMasters
       - columns
       - label
       - maxFileBytes
@@ -31251,6 +31276,9 @@ components:
     UploadForm:
       type: object
       properties:
+        createMissing:
+          type: boolean
+          description: "Create missing masters the type supports, after review (CAT-29)"
         file:
           type: string
           format: binary

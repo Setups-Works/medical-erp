@@ -138,6 +138,17 @@ export function JobDetail({ id, types, canManage, onBack, onOpenJob }: { id: str
           {meta.hint}
         </Callout>
       )}
+      {(j.newMasters ?? []).length > 0 && (
+        <Callout tone="info" title={j.status === "COMPLETED" ? "Created with this import" : "Will be created when you approve"}>
+          <ul className="list-disc pl-4" data-testid="new-masters">
+            {(j.newMasters ?? []).map((m) => (
+              <li key={`${m.kind}-${m.name}`}>
+                {m.kind === "MANUFACTURER" ? "Manufacturer" : m.kind}: <span className="font-medium">{m.name}</span> ({rowWord(m.rows)})
+              </li>
+            ))}
+          </ul>
+        </Callout>
+      )}
       {j.warnings.length > 0 && (
         <Callout tone="warning" title="Things to know">
           <ul className="list-disc pl-4" data-testid="job-warnings">

@@ -6150,14 +6150,17 @@ const roleHandlers = [
 type MockImportRow = { rowNumber: number; values: Record<string, string>; errors: { field: string; code: string; message: string }[] };
 type MockImportJob = {
   id: string; type?: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
-  rerunOf?: string; version: number; userId: string; tenantId: string;
+  rerunOf?: string; version: number; userId: string; tenantId: string; createMissing?: boolean;
 };
+/** CAT-29 in the mock: manufacturer names (lower case) the business already has. */
+const knownMakers = () => new Set(allMakers().map((m) => m.name.toLowerCase()));
 const IMPORT_KEY = "meno.mock-imports.v1";
 const IMPORT_CHECK_MS = 1200;
 const IMPORT_COMMIT_MS = 1000;
 const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const IMPORT_MAX_ROWS = 5000;
 const ITEM_IMPORT_COLUMNS = [
+  { key: "manufacturerName", label: "Manufacturer", required: false, help: "Must be in your manufacturers, or switch on creating missing ones.", example: "Example Pharma Ltd" },
   { key: "name", label: "Medicine name", required: true, help: "The name as printed on the pack.", example: "Paracetamol 500 mg" },
   { key: "dosage_form", label: "Dosage form", required: false, help: "Tablet, syrup, injection and so on.", example: "Tablet" },
   { key: "pack_size", label: "Pack size", required: false, help: "Units in one pack.", example: "15" },
@@ -6324,6 +6327,13 @@ function importJobView(job: MockImportJob) {
   return {
     id: job.id, type: jobType(job), typeLabel: IMPORT_TYPES[jobType(job)]?.label ?? "Import", status, originalName: job.originalName,
     totalRows: job.rows.length, validRows: known ? valid : 0, errorRows: known ? job.rows.length - valid : 0, createdRows: status === "COMPLETED" ? valid : 0,
+    createMissing: job.createMissing ?? false,
+    newMasters: known && job.createMissing ? Object.values(job.rows.filter((r) => r.errors.length === 0 && r.values.manufacturerName && !knownMakers().has(r.values.manufacturerName.toLowerCase())).reduce<Record<string, { kind: string; name: string; rows: number }>>((all, r) => {
+      const name = r.values.manufacturerName!;
+      const entry = (all[name.toLowerCase()] ??= { kind: "MANUFACTURER", name, rows: 0 });
+      entry.rows += 1;
+      return all;
+    }, {})) : [],
     rerunOf: job.rerunOf, startedAt: new Date(job.createdAtMs).toISOString(), finishedAt: known ? new Date(job.createdAtMs + IMPORT_CHECK_MS).toISOString() : undefined,
     message: undefined, warnings: known ? job.warnings : [], createdAt: new Date(job.createdAtMs).toISOString(), createdBy: job.userId,
     updatedAt: new Date(job.approvedAtMs ?? job.createdAtMs).toISOString(), version: job.version,
@@ -6338,7 +6348,7 @@ const findJob = (id: string, user: MockUser) => jobsOf().find((j) => j.id === id
 const jobNotFound = () => problem(404, "IMPORTS_JOB_NOT_FOUND", "We couldn't find this import.");
 const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT", message);
 const importHandlers = [
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission) }))) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
@@ -6369,7 +6379,15 @@ const importHandlers = [
       if (!(file instanceof File)) return problem(400, "IMPORTS_FILE_EMPTY", "Choose a file to upload.");
       const read = await readImportFile(type, file);
       if (read instanceof Response) return read;
-      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
+      const createMissing = type === "items" && form.get("createMissing") === "true";
+      if (type === "items" && !createMissing) {
+        const makers = knownMakers();
+        for (const r of read.rows) {
+          const maker = r.values.manufacturerName;
+          if (maker && !makers.has(maker.toLowerCase())) r.errors.push({ field: "manufacturerName", code: "CATALOG_MANUFACTURER_UNKNOWN", message: `There is no manufacturer named "${maker}".` });
+        }
+      }
+      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, createMissing };
       jobsOf().push(job);
       saveJobs();
       const view = importJobView(job);

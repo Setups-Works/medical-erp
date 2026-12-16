@@ -297,3 +297,4 @@ All effective-dated values are read for the **document date** and snapshotted on
 - **Built (V202612121600, party licence scans and reminders, PTY-19):** `party_licence.scan_file_id → stored_file` (PDF / JPEG / PNG, 5 MB); `party_licence_reminder(tenant_id, licence_id, valid_to, days_before, sent_at)` so each reminder goes once; RLS.
 - **Built (V202612121700, retailer trade setup, PTY-03):** `sales_route(id, tenant_id, name unique, is_active, audit cols, version)` (a document master) and `customer_sales_setup(tenant_id, party_id, rate_level, route_id, salesman_id, audit cols, version)`; RLS; owned by `sales`.
 - **V202612121800 (PLT-22):** `reference_dataset_load.loaded_by` is empty for a scheduled refresh.
+- **Built (V202612161100, CAT-29):** `import_job` gains `create_missing` boolean and `new_masters` jsonb (`[{kind,name,rows}]`).

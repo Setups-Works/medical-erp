@@ -219,3 +219,6 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
+
+## Create missing masters (Hub #1303, CAT-29)
+The medicine import has a "Create missing manufacturers" switch (`UploadCard`, only when the type says `canCreateMasters`); the job page lists what "Will be created when you approve" (`JobDetail`, `newMasters`), and "Created with this import" after. On Add medicine the manufacturer field says "Will be created: <name>" for a name not in the list.

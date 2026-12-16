@@ -86,3 +86,8 @@ CATALOG_MANUFACTURER_INACTIVE, CATALOG_ITEM_CODE_TAKEN, CATALOG_ITEM_DUPLICATE).
 Allowed: `files::api`, `audit::api`. New dependency: Apache Commons CSV 1.14.1 (reading and writing CSV) and fastexcel-reader 0.20.3 (read-only xlsx streaming; no Apache POI).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Create missing masters (CAT-29, Hub #1302 / #1303, 16-12-2026, V202612161100)
+- Opt-in per job: `createMissing` on the upload (kept on a re-run), ignored for a type whose handler says `canCreateMasters()` false. A handler may return `newMasters(row)` for a valid row; the dry run stores them once per kind and name with the number of rows (`import_job.new_masters`), and the job view returns `createMissing` and `newMasters`. Nothing is created until approval, which creates them in the commit transaction, audited.
+- Only `items` supports it, for **manufacturers** (an unknown one is then not an error; a deactivated one still is). Brand is free text on a medicine, and category and unit are not import columns, so there is nothing to create for them here (the Add medicine page already adds a category, unit, class or storage condition from the form).
+- The AI bill-photo onboarding page (`/masters/items/ai-onboard`, MKT-09, P7) is not built.
