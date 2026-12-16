@@ -1,0 +1,93 @@
+[
+  {
+    "name": "counter sale to an unknown walk-in: the branch's state",
+    "featureId": "GST-01",
+    "status": "draft",
+    "source": "Rule: delivery state decides (IGST Act s.10); recipient GSTIN, else recipient state, else the branch (counter sale). RESEARCHED_ANSWERS R-54; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "placeOfSupply",
+      "branchState": "33"
+    },
+    "expected": {
+      "supplyState": "33",
+      "supplyType": "INTRA_STATE"
+    }
+  },
+  {
+    "name": "registered recipient in the same state (GSTIN)",
+    "featureId": "GST-01",
+    "status": "draft",
+    "source": "Rule: delivery state decides (IGST Act s.10); recipient GSTIN, else recipient state, else the branch (counter sale). RESEARCHED_ANSWERS R-54; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "placeOfSupply",
+      "branchState": "33",
+      "gstin": "33ABCDE1234F1Z5"
+    },
+    "expected": {
+      "supplyState": "33",
+      "supplyType": "INTRA_STATE"
+    }
+  },
+  {
+    "name": "registered recipient in another state (GSTIN)",
+    "featureId": "GST-01",
+    "status": "draft",
+    "source": "Rule: delivery state decides (IGST Act s.10); recipient GSTIN, else recipient state, else the branch (counter sale). RESEARCHED_ANSWERS R-54; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "placeOfSupply",
+      "branchState": "33",
+      "gstin": "29ABCDE1234F1Z5"
+    },
+    "expected": {
+      "supplyState": "29",
+      "supplyType": "INTER_STATE"
+    }
+  },
+  {
+    "name": "GSTIN wins over a stale state on the party",
+    "featureId": "GST-01",
+    "status": "draft",
+    "source": "Rule: delivery state decides (IGST Act s.10); recipient GSTIN, else recipient state, else the branch (counter sale). RESEARCHED_ANSWERS R-54; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "placeOfSupply",
+      "branchState": "33",
+      "gstin": "29ABCDE1234F1Z5",
+      "stateCode": "33"
+    },
+    "expected": {
+      "supplyState": "29",
+      "supplyType": "INTER_STATE"
+    }
+  },
+  {
+    "name": "unregistered recipient with a state on record",
+    "featureId": "GST-01",
+    "status": "draft",
+    "source": "Rule: delivery state decides (IGST Act s.10); recipient GSTIN, else recipient state, else the branch (counter sale). RESEARCHED_ANSWERS R-54; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "placeOfSupply",
+      "branchState": "33",
+      "stateCode": "27"
+    },
+    "expected": {
+      "supplyState": "27",
+      "supplyType": "INTER_STATE"
+    }
+  },
+  {
+    "name": "blank GSTIN falls back to the state",
+    "featureId": "GST-01",
+    "status": "draft",
+    "source": "Rule: delivery state decides (IGST Act s.10); recipient GSTIN, else recipient state, else the branch (counter sale). RESEARCHED_ANSWERS R-54; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "placeOfSupply",
+      "branchState": "33",
+      "gstin": "  ",
+      "stateCode": "33"
+    },
+    "expected": {
+      "supplyState": "33",
+      "supplyType": "INTRA_STATE"
+    }
+  }
+]

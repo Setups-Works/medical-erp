@@ -58,6 +58,7 @@ public class ImportJobService {
     public static final String MANAGE = "imports.job.manage";
     /** What an import file may be (found from the bytes, not the name). */
     private static final EnumSet<FileKind> ACCEPTED = EnumSet.of(FileKind.CSV, FileKind.XLSX);
+    private static final TypeReference<List<ImportNewMaster>> NEW_MASTERS = new TypeReference<>() { };
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() { };
     private static final TypeReference<List<Map<String, String>>> ERRORS = new TypeReference<>() { };
     private static final TypeReference<Map<String, String>> VALUES = new TypeReference<>() { };
@@ -98,7 +99,8 @@ public class ImportJobService {
             @Schema(requiredMode = RequiredMode.REQUIRED) long maxFileBytes,
             @Schema(requiredMode = RequiredMode.REQUIRED) int maxRows,
             @Schema(requiredMode = RequiredMode.REQUIRED) String permission,
-            @Schema(requiredMode = RequiredMode.REQUIRED) boolean allowed) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean allowed,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean canCreateMasters) {
     }
 
     /**
@@ -124,7 +126,16 @@ public class ImportJobService {
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant createdAt,
             @Schema(nullable = true) UUID createdBy,
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt,
-            @Schema(requiredMode = RequiredMode.REQUIRED) long version) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) long version,
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean createMissing,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<ImportNewMaster> newMasters) {
+    }
+
+    /** A master the approval will create (or did), and how many rows asked for it (CAT-29). */
+    public record ImportNewMaster(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String kind,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String name,
+            @Schema(requiredMode = RequiredMode.REQUIRED) int rows) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -177,8 +188,8 @@ public class ImportJobService {
     public List<ImportTypeView> types() {
         permissions.require(VIEW);
         return handlers.all().stream().map(h -> new ImportTypeView(h.type(), h.label(), h.columns(),
-                properties.maxFileBytes(), properties.maxRows(), h.permission(), permissions.has(h.permission())))
-                .toList();
+                properties.maxFileBytes(), properties.maxRows(), h.permission(), permissions.has(h.permission()),
+                h.canCreateMasters())).toList();
     }
 
     /** A CSV with the header (the columns' labels) and one example row, so a person sees what each column takes. */
@@ -242,7 +253,7 @@ public class ImportJobService {
      * 400, with nothing kept) and creates the job; the rows are checked afterwards on a worker.
      */
     @Transactional
-    public ImportJobView upload(String type, String fileName, InputStream content) {
+    public ImportJobView upload(String type, String fileName, InputStream content, boolean createMissing) {
         permissions.require(MANAGE);
         ImportHandler handler = handlers.find(type).orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST,
                 "IMPORTS_TYPE_UNKNOWN", "We can't import this kind of data."));
@@ -267,7 +278,8 @@ public class ImportJobService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "IMPORTS_FILE_EMPTY",
                     "This file has a header but no data rows.");
         }
-        return start(tenantId, userId, handler, file.id(), file.originalName(), null);
+        return start(tenantId, userId, handler, file.id(), file.originalName(), null,
+                createMissing && handler.canCreateMasters());
     }
 
     /** A new job from the stored file of {@code id}, checked again (use after fixing what the errors pointed at). */
@@ -282,7 +294,8 @@ public class ImportJobService {
             throw stateConflict(old.status(), "run it again");
         }
         dispatcher.requireCapacity();
-        return start(tenantId, TenantContext.userId().orElse(null), handler, old.fileId(), old.originalName(), old.id());
+        return start(tenantId, TenantContext.userId().orElse(null), handler, old.fileId(), old.originalName(), old.id(),
+                old.createMissing());
     }
 
     /**
@@ -340,9 +353,9 @@ public class ImportJobService {
     // ------------------------------------------------------------------ helpers
 
     private ImportJobView start(UUID tenantId, UUID userId, ImportHandler handler, UUID fileId, String fileName,
-            UUID rerunOf) {
+            UUID rerunOf, boolean createMissing) {
         UUID id = Uuids.v7();
-        jobs.insert(tenantId, id, handler.type(), fileId, fileName, rerunOf, userId, clock.instant());
+        jobs.insert(tenantId, id, handler.type(), fileId, fileName, rerunOf, createMissing, userId, clock.instant());
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("type", handler.type());
         after.put("file", fileName);
@@ -384,7 +397,8 @@ public class ImportJobService {
         String label = handlers.find(j.type()).map(ImportHandler::label).orElse(j.type());
         return new ImportJobView(j.id(), j.type(), label, j.status().name(), j.originalName(), j.totalRows(),
                 j.validRows(), j.errorRows(), j.createdRows(), j.rerunOf(), j.startedAt(), j.finishedAt(), j.message(),
-                json.readValue(j.warningsJson(), STRINGS), j.createdAt(), j.createdBy(), j.updatedAt(), j.version());
+                json.readValue(j.warningsJson(), STRINGS), j.createdAt(), j.createdBy(), j.updatedAt(), j.version(),
+                j.createMissing(), json.readValue(j.newMastersJson(), NEW_MASTERS));
     }
 
     private ImportRowView rowView(ImportRowStore.Row r) {

@@ -6,7 +6,7 @@
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
 
 ## Owns tables
-item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
+item_bundle, item_bundle_line (built, CAT-26), item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
 CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
@@ -350,3 +350,38 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Barcode drawing is on the frontend (`packages/ui` `barcode.ts`): EAN-13 only for a valid 13-digit code, Code 128 (set B) for everything else (EAN-8, UPC-A, GTIN-14 and supplier codes are drawn as Code 128).
 - Not built: QR labels, direct thermal / ESC-POS printing (desktop app), sheets of stickers (A4 grids), a print history, per-printer label calibration.
 
+## Built: Bundles / kits (CAT-26, Hub BE #1292, 14-12-2026) — the master only
+- `V202612141000__catalog_item_bundle.sql` (`item_bundle` header + `item_bundle_line`, see DATA_MODEL.md) and `V202612141001__catalog_bundle_permissions.sql`:
+  `catalog.bundle.view` / `catalog.bundle.manage` for OWNER and INVENTORY_MANAGER (PAGES.md roles OW IM). Config `meno.catalog.bundle.min-components` (2) /
+  `max-components` (20) (`BundleProperties`, env `MENO_CATALOG_BUNDLE_*`). Code: `BundleRules` (domain), `BundleService`, `BundleStore` (JDBC), `BundleController`.
+- **Model choice (mine): a separate header + line table, not a flagged `item` row.** An item carries schedule, HSN, pack, barcodes and appears in the Medicine
+  list, search, import / export and bulk update; a kit fits none of that and would need an "is bundle" flag on every one of those queries. As its own table it can
+  never be a component (no nesting, no self-reference) by construction, and `item` is untouched. This replaces the planned `item_bundle(bundle_item_id, ...)`
+  sketch. Cost: billing will have to look a scanned code up in `item_bundle` too (barcode / code are kept unique across both, so one scan finds one thing).
+- Endpoints (all `/api/v1/item-bundles`): `GET ?q&active&page&size` (page envelope, default 25, max 100, plus `counts{active,inactive}` for the search whatever the
+  `active` filter; q = name, code, barcode or a component's name, names starting with q first), `GET /options` `{minComponents, maxComponents, nameMax, codeMax}`,
+  `GET /{id}` (ETag), `POST` (201 + ETag + Location; optional `Idempotency-Key`: the same key and bundle returns 200 + `Idempotent-Replayed: true`, a different bundle
+  is 422 COMMON_IDEMPOTENCY_MISMATCH), `PUT /{id}` (whole set; `If-Match`), `GET /by-item/{itemId}` (active bundles using a medicine, `{itemId, items[{id,name,code}]}`).
+  A bundle is `{id, code, name, barcode, active, components[{itemId, itemName, itemCode, itemActive, itemDiscontinued, qty}], updatedAt, version}`; `qty` is decimal text.
+  Request: `{name, code?, barcode?, components[{itemId, qty}]}` (PUT adds `active`).
+- Rules (mine, **Prakalya to confirm**; no statutory value anywhere): name 1-200, unique per business ignoring case and spaces; optional code (1-30 of `A-Za-z0-9._/-`) and
+  barcode (3-48 of the same set), each unique per business ignoring case AND not equal to any medicine's code / barcode (a scan or typed code must find one thing);
+  at least `min-components` and at most `max-components` different medicines, each once; qty above 0, below 100000, up to 4 decimals (text pattern, 400
+  CATALOG_BUNDLE_QTY_INVALID or `COMMON_VALIDATION_FAILED` from the DTO); a component must be an **active, not discontinued** medicine of the business (unknown,
+  another business's, inactive and discontinued all answer 422 CATALOG_BUNDLE_COMPONENT_INVALID); no price is stored (pricing is not built). Never deleted, only made
+  inactive (`active:false`), which keeps the components for history. An **active** bundle's components may be edited (nothing is posted against bundles yet); on a save
+  only NEW components are checked for being usable, so a bundle whose old component was deactivated still saves other changes and can be made inactive; making an
+  inactive bundle active again checks every component. An unchanged save writes no version or audit entry (a changed component order counts as a change).
+- **A medicine in an active bundle is NOT blocked** from being deactivated or discontinued (Edit medicine and Discontinued items are unchanged). Chosen: `GET
+  /item-bundles/by-item/{itemId}` lists the active bundles that use it, for a warning in those screens; the bundle detail shows a component that is no longer usable
+  (`itemActive` / `itemDiscontinued`). Wiring the warning into the Edit medicine / Discontinued screens is not built.
+- Audit entity `ITEM_BUNDLE` ("Bundle or kit"): CREATE (all values, components as "Name x qty" text) and UPDATE (only changed values before / after).
+- Error codes: `CATALOG_BUNDLE_NOT_FOUND` (404, also another business's), `CATALOG_BUNDLE_NAME_TAKEN`, `CATALOG_BUNDLE_CODE_TAKEN`, `CATALOG_BUNDLE_BARCODE_TAKEN` (409),
+  `CATALOG_BUNDLE_COMPONENTS_COUNT`, `CATALOG_BUNDLE_COMPONENT_DUPLICATE`, `CATALOG_BUNDLE_COMPONENT_INVALID` (422), `CATALOG_BUNDLE_QTY_INVALID` (400),
+  `COMMON_REQUEST_IN_PROGRESS` (409, the same Idempotency-Key is being saved by another request). Errors name the field in the `field` property (`components[1].itemId`).
+- **Not built (said on the page):** selling a bundle, taking stock from its components at sale posting, bundle price / MRP / GST, billing and search finding a bundle,
+  returns of a bundle, the warning inside Edit medicine / Discontinued items, a bundle photo or description, bundles in import / export.
+## Built: price and buying defaults on Add medicine (PRC-12, PRC-13, CAT-27, Hub #180, 14-12-2026, V202612141100)
+- `POST /api/v1/items` takes an optional `defaults`: purchase / sale / maximum discount %, minimum / maximum mark-up %, commission %, lead time days, up to 5 ranked preferred suppliers (`item_preferred_supplier`); `GET /items/{id}/profile` returns `defaults`. Errors `CATALOG_{PERCENT,LEAD_TIME,PREFERRED_SUPPLIER}_INVALID`, `CATALOG_DISCOUNT_ORDER_INVALID`, `CATALOG_MARKUP_ORDER_INVALID`. `catalog` depends on `party::api`.
+- Stored only: billing and purchase apply none of them yet (PRC-13's "block below cost" is a ⚠ policy for billing). Builder's ranges, Prakalya to confirm: discounts and commission 0 to 100, mark-up 0 to 1000, lead time 0 to 365.
+- Not built: default warehouses (CAT-27, no warehouses), item images (CAT-13), openFDA (INT-10, only for CAT-21), cold-chain storage reports (INV-14; the storage condition is already chosen on the page), a bundled medicine database (CAT-10: needs a written licence, R-30 / R-46; the DrugDB search-and-fill already covers quick item creation).

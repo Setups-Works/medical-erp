@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.persistence.Uuids;
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
@@ -387,6 +388,49 @@ class ItemAddIntegrationTest {
     // ---------------------------------------------------------------- helpers
 
     /** Units with a strip-to-tablet conversion, a category, a class, a storage condition and two GST rates (one mapped to an HSN). */
+    @Test
+    void priceAndStockDefaultsAreCheckedStoredAndKeptToTheBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "defa", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "defb", "items-terms");
+        UUID mine = supplier(a, "Anand Pharma");
+        UUID theirs = supplier(b, "Other Pharma");
+
+        String made = addItem(a, """
+                {"name":"Defaults Tablet","defaults":{"purchaseDiscountPct":"10","saleDiscountPct":"5","maxDiscountPct":"8",
+                 "minMarkupPct":"12.5","maxMarkupPct":"40","commissionPct":"2","leadTimeDays":4,
+                 "preferredSupplierIds":["%s"]}}""".formatted(mine)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(made, "$.item.id");
+        call(get(ITEMS + "/" + id + "/profile"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaults.maxDiscountPct").value("8.00"))
+                .andExpect(jsonPath("$.defaults.leadTimeDays").value(4))
+                .andExpect(jsonPath("$.defaults.preferredSuppliers[0].name").value("Anand Pharma"));
+        call(get(ITEMS + "/" + id + "/profile"), b).andExpect(status().isNotFound());
+
+        String[][] bad = {
+                { "{\"maxDiscountPct\":\"101\"}", "CATALOG_PERCENT_INVALID" },
+                { "{\"saleDiscountPct\":\"9\",\"maxDiscountPct\":\"8\"}", "CATALOG_DISCOUNT_ORDER_INVALID" },
+                { "{\"minMarkupPct\":\"20\",\"maxMarkupPct\":\"10\"}", "CATALOG_MARKUP_ORDER_INVALID" },
+                { "{\"preferredSupplierIds\":[\"" + theirs + "\"]}", "CATALOG_PREFERRED_SUPPLIER_INVALID" },
+                { "{\"preferredSupplierIds\":[\"" + mine + "\",\"" + mine + "\"]}",
+                        "CATALOG_PREFERRED_SUPPLIER_INVALID" } };
+        for (String[] one : bad) {
+            addItem(a, "{\"name\":\"Refused\",\"defaults\":" + one[0] + "}").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(one[1]));
+        }
+        addItem(a, "{\"name\":\"Late\",\"defaults\":{\"leadTimeDays\":366}}").andExpect(status().isBadRequest());
+        assertThat(count(a, "select count(*) from item")).isEqualTo(1);
+        assertThat(count(a, "select count(*) from item_preferred_supplier")).isEqualTo(1);
+    }
+
+    private UUID supplier(SignedUp who, String name) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into party (id, tenant_id, party_type, name, is_active, created_at, updated_at)
+                values (?, ?, 'SUPPLIER', ?, true, now(), now())""", id, who.tenantId(), name));
+        return id;
+    }
+
     private Masters masters(SignedUp owner) throws Exception {
         UUID strip = create(owner, "/api/v1/units", "{\"code\":\"STRIP\",\"name\":\"Strip\",\"allowsDecimal\":false}");
         UUID tablet = create(owner, "/api/v1/units", "{\"code\":\"TAB\",\"name\":\"Tablet\",\"allowsDecimal\":false}");

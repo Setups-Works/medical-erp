@@ -27,6 +27,11 @@ jobs:
     name: Verify + package
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # SEC-08: keyless (Sigstore) signing of the build provenance and the SBOM of the jar that gets deployed.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     # Several merges in a row: only the newest commit is built and deployed. Back-to-back restarts on the
     # shared B1 pinned its CPU at 100% and made each start take minutes (26-11-2026).
     concurrency:
@@ -36,8 +41,8 @@ jobs:
       run:
         working-directory: backend/meno-api
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -45,8 +50,32 @@ jobs:
       # Same gate as CI: nothing is deployed unless every test passes on this exact commit.
       - run: ./mvnw -B -ntp verify
       - name: Rename jar
-        run: cp target/meno-api-*.jar target/app.jar
-      - uses: actions/upload-artifact@v7
+        run: |
+          cp target/meno-api-*.jar target/app.jar
+          mkdir -p target/sbom-input && cp target/app.jar target/sbom-input/
+      - name: SBOM of the jar (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: rootfs
+          scan-ref: backend/meno-api/target/sbom-input
+          format: cyclonedx
+          output: sbom-api-jar.cdx.json
+      - name: Sign build provenance (SLSA)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: backend/meno-api/target/app.jar
+      - name: Sign the SBOM to the jar
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: backend/meno-api/target/app.jar
+          sbom-path: sbom-api-jar.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-api-jar
+          path: sbom-api-jar.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: meno-api-jar
           path: backend/meno-api/target/app.jar
@@ -62,6 +91,7 @@ jobs:
     permissions:
       contents: read
       id-token: write   # OIDC token for azure/login; unused with a publish profile
+      attestations: read
     environment:
       name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
       url: ${{ steps.deploy.outputs.webapp-url }}
@@ -83,12 +113,17 @@ jobs:
           else echo "::error::Set AZURE_CLIENT_ID/AZURE_TENANT_ID/AZURE_SUBSCRIPTION_ID (OIDC) or the AZURE_WEBAPP_PUBLISH_PROFILE secret."; missing=1
           fi
           exit $missing
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: meno-api-jar
+      # SEC-08: deploy only a jar this repository's workflow built and signed; a swapped artifact stops here.
+      - name: Verify the jar's provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify app.jar --repo "$GITHUB_REPOSITORY"
       - name: Azure login (OIDC)
         if: vars.AZURE_CLIENT_ID != ''
-        uses: azure/login@v3
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

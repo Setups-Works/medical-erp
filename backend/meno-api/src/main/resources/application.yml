@@ -167,6 +167,10 @@ meno:
     export:
       max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
       batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+    # Bundles / kits (CAT-26). ⚠ Starting values, Prakalya to confirm: how many different medicines one bundle is made of.
+    bundle:
+      min-components: ${MENO_CATALOG_BUNDLE_MIN_COMPONENTS:2}
+      max-components: ${MENO_CATALOG_BUNDLE_MAX_COMPONENTS:20}
     # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
     barcode:
       max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}

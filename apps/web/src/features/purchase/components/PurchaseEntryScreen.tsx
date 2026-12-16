@@ -1,0 +1,168 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Textarea, isoDateInZone } from "@meno/ui";
+import { purchaseEntryForm, type PurchaseEntryForm } from "@meno/validation";
+import { searchTerm } from "@/features/catalog/utils";
+import { useSuppliers } from "@/features/party/queries";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { usePermissions } from "@/hooks/usePermissions";
+import { problemMessage } from "@/lib/problem";
+import { useCreatePurchaseInvoice, useMedicineSearch } from "../entryQueries";
+import { useOrderOptions, useRateLookup } from "../queries";
+import { PurchaseInvoiceView } from "./PurchaseInvoiceView";
+import { PurchaseLineRow } from "./PurchaseLineRow";
+import { SearchPicker } from "./SearchPicker";
+
+const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
+const today = () => isoDateInZone("Asia/Kolkata");
+const EMPTY = { batchNo: "", expiry: "", qty: "", freeQty: "", rate: "", mrp: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "" };
+
+function EntryForm() {
+  const router = useRouter();
+  const options = useOrderOptions();
+  const create = useCreatePurchaseInvoice();
+  const key = useIdempotencyKey();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<PurchaseEntryForm>({ resolver: zodResolver(purchaseEntryForm), defaultValues: { supplierId: "", branchId: "", supplierInvoiceNo: "", supplierInvoiceDate: today(), notes: "", lines: [] } });
+  const lines = useFieldArray({ control: form.control, name: "lines" });
+  const { errors, isSubmitting } = form.formState;
+
+  const [supplierName, setSupplierName] = useState<string | null>(null);
+  const [supplierText, setSupplierText] = useState("");
+  const supplierHits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
+  const rates = useRateLookup(form.watch("supplierId"));
+  const agreed = useMemo(() => new Map((rates.data?.items ?? []).filter((r) => r.itemId && r.agreedRate).map((r) => [r.itemId as string, r.agreedRate as string])), [rates.data]);
+
+  const [medicineText, setMedicineText] = useState("");
+  const medicineQ = searchTerm(useDebouncedValue(medicineText));
+  const medicines = useMedicineSearch(medicineQ);
+  const medicineInput = useRef<HTMLInputElement | null>(null);
+  const branches = options.data?.branches ?? [];
+  const maxLines = options.data?.maxLines;
+
+  const addLine = (id: string) => {
+    const item = medicines.data?.items?.find((i) => i.id === id);
+    if (!item || (maxLines && lines.fields.length >= maxLines)) return;
+    lines.append({ ...EMPTY, itemId: id, itemName: item.name ?? "" }, { focusName: `lines.${lines.fields.length}.batchNo` });
+    setMedicineText("");
+  };
+
+  const onSubmit = form.handleSubmit(async (v) => {
+    setFormError(null);
+    try {
+      const saved = await create.mutateAsync({
+        idempotencyKey: key.get(),
+        body: {
+          supplierId: v.supplierId,
+          branchId: v.branchId || undefined,
+          supplierInvoiceNo: v.supplierInvoiceNo,
+          supplierInvoiceDate: v.supplierInvoiceDate,
+          notes: blank(v.notes),
+          lines: v.lines.map((l) => ({
+            itemId: l.itemId, batchNo: l.batchNo, expiry: l.expiry, qty: l.qty, freeQty: blank(l.freeQty), rate: l.rate, mrp: l.mrp,
+            ptr: blank(l.ptr), pts: blank(l.pts), sellingRate: blank(l.sellingRate), schemePct: blank(l.schemePct), discountPct: blank(l.discountPct),
+          })),
+        },
+      });
+      key.reset();
+      router.replace(`/purchase/invoices/new/?id=${saved.id}`);
+    } catch (e) {
+      key.reset();
+      setFormError(problemMessage(e, "Couldn't save the invoice."));
+    }
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="purchase-entry" onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void onSubmit(); } }}>
+      <PageHeader eyebrow="Purchase" title="Create purchase invoice" description="Enter the supplier's bill, check the totals, then post it into stock." className="mb-0" />
+      {formError && <Callout tone="critical"><span data-testid="purchase-error">{formError}</span></Callout>}
+      <Card className="grid gap-4 md:grid-cols-2">
+        <div className="md:col-span-2">
+          {supplierName ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[12.5px] text-ink-3">Supplier</span>
+              <span className="text-[13.5px] font-medium text-ink" data-testid="purchase-supplier">{supplierName}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setSupplierName(null); form.setValue("supplierId", ""); }}>Change</Button>
+            </div>
+          ) : (
+            <SearchPicker
+              label="Supplier"
+              placeholder="Search by name, code, GSTIN or phone"
+              testId="purchase-supplier-picker"
+              text={supplierText}
+              onTextChange={setSupplierText}
+              hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
+              searching={supplierHits.isFetching}
+              active
+              error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
+              emptyText="No active supplier matches."
+              fieldError={errors.supplierId?.message}
+              onPick={(id) => {
+                setSupplierName(supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "");
+                form.setValue("supplierId", id, { shouldValidate: true });
+              }}
+            />
+          )}
+        </div>
+        {branches.length > 1 && (
+          <Field label="Branch" error={errors.branchId?.message}>
+            <Controller control={form.control} name="branchId" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))} />} />
+          </Field>
+        )}
+        <Field label="Supplier invoice number" error={errors.supplierInvoiceNo?.message}>
+          <Input maxLength={40} autoComplete="off" data-testid="purchase-number" {...form.register("supplierInvoiceNo")} />
+        </Field>
+        <Field label="Invoice date" error={errors.supplierInvoiceDate?.message}>
+          <Controller control={form.control} name="supplierInvoiceDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} max={today()} />} />
+        </Field>
+        <Field label="Notes" optional error={errors.notes?.message} className="md:col-span-2">
+          <Textarea rows={2} {...form.register("notes")} />
+        </Field>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <SearchPicker
+          label="Add a medicine"
+          hint="Search by name, salt, code or barcode, then press Enter."
+          placeholder="Search a medicine"
+          testId="purchase-medicine-picker"
+          text={medicineText}
+          onTextChange={setMedicineText}
+          hits={medicineQ ? medicines.data?.items?.map((i) => ({ id: i.id ?? "", title: i.name ?? "", code: i.code, detail: i.manufacturerName })) : undefined}
+          searching={medicines.isFetching}
+          active={Boolean(medicineQ)}
+          error={medicines.isError ? problemMessage(medicines.error, "Couldn't search the medicines.") : null}
+          emptyText="No active medicine matches."
+          onPick={addLine}
+          inputRef={medicineInput}
+        />
+        {errors.lines?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.lines.message}</p>}
+        {lines.fields.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
+            {lines.fields.map((l, i) => (
+              <PurchaseLineRow key={l.id} form={form} index={i} agreed={agreed.get(l.itemId)} onRemove={() => { lines.remove(i); medicineInput.current?.focus(); }} />
+            ))}
+          </ul>
+        )}
+        <p className="text-[12.5px] text-ink-3">Rates are per pack and before GST. Tax and totals are worked out when you save.</p>
+      </Card>
+      <Button type="submit" className="self-start" loading={isSubmitting} data-testid="purchase-save">
+        Save draft
+      </Button>
+    </form>
+  );
+}
+
+/** /purchase/invoices/new: enter a supplier's bill; with `?id=` the saved invoice, to post or reverse. */
+export function PurchaseEntryScreen() {
+  const id = useSearchParams().get("id") ?? "";
+  const permissions = usePermissions();
+  if (!permissions.isPending && !permissions.isError && !permissions.has(id ? "purchase.invoice.view" : "purchase.invoice.create")) {
+    return <Callout tone="warning">You don&rsquo;t have permission to {id ? "see" : "enter"} purchase invoices. Ask the business owner if you need it.</Callout>;
+  }
+  return id ? <PurchaseInvoiceView id={id} /> : <EntryForm />;
+}

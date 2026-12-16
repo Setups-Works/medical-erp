@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ImportJobView, ImportTypeView } from "@meno/api-client";
-import { Badge, Button, Callout, Icon, Input, cn, formatCount, formatFileSize } from "@meno/ui";
+import { Badge, Button, Callout, Checkbox, Icon, Input, cn, formatCount, formatFileSize } from "@meno/ui";
 import { fetchTemplate, useUploadImport } from "../queries";
 import { ACCEPT, fileProblem, firstFile, importMessage } from "../utils";
 import { DownloadButton } from "./DownloadButton";
@@ -23,6 +23,7 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [createMissing, setCreateMissing] = useState(false);
   const locked = lockedReason(type, canManage);
   const problem = file ? fileProblem(file, type) : null;
 
@@ -33,7 +34,7 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
   const send = async () => {
     if (!file || problem || locked) return;
     try {
-      onUploaded(await upload.mutateAsync({ type: type.type, file }));
+      onUploaded(await upload.mutateAsync({ type: type.type, file, createMissing: type.canCreateMasters && createMissing }));
     } catch {
       /* shown from upload.error */
     }
@@ -110,6 +111,15 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
             <p role="alert" className="text-[13px] text-critical" data-testid="import-file-problem">
               {problem}
             </p>
+          )}
+          {type.canCreateMasters && (
+            <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
+              <Checkbox className="mt-0.5" checked={createMissing} onChange={(e) => setCreateMissing(e.target.checked)} data-testid="create-missing" />
+              <span>
+                <span className="block">Create missing manufacturers</span>
+                <span className="block text-[12.5px] text-ink-3">Names that aren&rsquo;t in your list are shown as &ldquo;will be created&rdquo; to review before you approve. Off: those rows are errors.</span>
+              </span>
+            </label>
           )}
           {upload.isError && <Callout tone="critical">{importMessage(upload.error, "Couldn't upload the file. Try again.")}</Callout>}
           <div>

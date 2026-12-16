@@ -93,7 +93,8 @@ class ImportController {
     @ApiResponse(responseCode = "503", description = "IMPORTS_BUSY")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<ImportJobView> upload(@Valid @ModelAttribute UploadForm form) throws IOException {
-        ImportJobView job = service.upload(form.type(), form.file().getOriginalFilename(), form.file().getInputStream());
+        ImportJobView job = service.upload(form.type(), form.file().getOriginalFilename(), form.file().getInputStream(),
+                Boolean.TRUE.equals(form.createMissing()));
         return ResponseEntity.status(HttpStatus.ACCEPTED).header(HttpHeaders.ETAG, Versions.etag(job.version())).body(job);
     }
 
@@ -188,7 +189,8 @@ class ImportController {
     /** The multipart form: {@code type} (an import type from GET /types) and the {@code file}. */
     record UploadForm(
             @NotBlank @Pattern(regexp = TYPE) @Schema(description = "Import type, for example items") String type,
-            @NotNull @Schema(description = "CSV (UTF-8) or Excel .xlsx file") MultipartFile file) {
+            @NotNull @Schema(description = "CSV (UTF-8) or Excel .xlsx file") MultipartFile file,
+            @Schema(description = "Create missing masters the type supports, after review (CAT-29)") Boolean createMissing) {
     }
 
     private static ResponseEntity<byte[]> csv(Download file) {
