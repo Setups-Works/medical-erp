@@ -37,6 +37,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class BarcodeService {
 
     public static final String MANAGE = ItemEditService.MANAGE;
+    public static final String PRINT = "catalog.barcode.print";
     private static final int MIN_SEARCH = 2;
     private static final int GENERATE_ATTEMPTS = 5;
     private static final Map<String, String> KIND_LABELS = Map.of(
@@ -46,15 +47,17 @@ public class BarcodeService {
     private final BarcodeStore barcodes;
     private final ItemStore items;
     private final BarcodeProperties properties;
+    private final LabelProperties labels;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    BarcodeService(BarcodeStore barcodes, ItemStore items, BarcodeProperties properties, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock) {
+    BarcodeService(BarcodeStore barcodes, ItemStore items, BarcodeProperties properties, LabelProperties labels,
+            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.barcodes = barcodes;
         this.items = items;
         this.properties = properties;
+        this.labels = labels;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
@@ -74,6 +77,28 @@ public class BarcodeService {
 
     /** The kinds in the API order, for the filter on the Barcodes page. */
     public record KindOption(String code, String label) {
+    }
+
+    /** A label size the print screen offers, in millimetres. */
+    public record LabelSize(String code, String label, String widthMm, String heightMm) {
+    }
+
+    /** A field a label can show. */
+    public record LabelField(String code, String label, boolean defaultOn) {
+    }
+
+    /** What the label print screen offers: sizes, fields and the most labels in one job (all from configuration). */
+    public record LabelOptions(List<LabelSize> sizes, List<LabelField> fields, int maxPerJob) {
+    }
+
+    /** The label print screen's options. Printing is only a read of data already on screen, so nothing is recorded. */
+    public LabelOptions labelOptions() {
+        permissions.require(PRINT);
+        return new LabelOptions(
+                labels.sizes().stream().map(s -> new LabelSize(s.code(), s.label(), s.widthMm().stripTrailingZeros().toPlainString(),
+                        s.heightMm().stripTrailingZeros().toPlainString())).toList(),
+                labels.fields().stream().map(f -> new LabelField(f.code(), f.label(), f.defaultOn())).toList(),
+                labels.maxPerJob());
     }
 
     public List<KindOption> kinds() {

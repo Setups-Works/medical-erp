@@ -88,6 +88,20 @@ class OnboardingController {
         return onboarding.skip(step);
     }
 
+    record DataPathRequest(@NotBlank(message = "Choose how to bring in your data.")
+            @Size(max = 30) String path) {
+    }
+
+    @Operation(summary = "Data step: record how the data comes in (start fresh, files or current software)",
+            description = "The path is an option of the list onboarding_data_path (see /options).")
+    @ApiResponse(responseCode = "400", description = "TENANCY_OPTION_INVALID")
+    @ApiResponse(responseCode = "409", description = "TENANCY_ALREADY_LIVE")
+    @PostMapping("/data")
+    Checklist chooseDataPath(@Valid @RequestBody DataPathRequest request) {
+        permissions.require(MANAGE);
+        return onboarding.chooseDataPath(request.path());
+    }
+
     // ---- business profile (AUT-05)
 
     @GetMapping("/business")

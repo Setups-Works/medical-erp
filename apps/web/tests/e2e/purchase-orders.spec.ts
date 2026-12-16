@@ -159,6 +159,23 @@ test.describe("purchase orders", () => {
     await expect(page.getByTestId("pos-line")).toHaveCount(0);
   });
 
+  test("a scanned barcode adds its medicine; the same code typed slowly is looked up on Enter", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/orders/new/");
+    await pickSupplier(page);
+    const search = page.getByTestId("pos-search");
+    // A scanner sends the code in a few milliseconds and ends with Enter: the box clears and the line is added.
+    await search.pressSequentially("8901234567890", { delay: 0 });
+    await search.press("Enter");
+    await expect(page.getByTestId("pos-line")).toHaveCount(1);
+    await expect(search).toHaveValue("");
+    // The same code typed with pauses is not a scan, but with no medicine matching it is still tried as a barcode.
+    await search.pressSequentially("8901234567890", { delay: 80 });
+    await search.press("Enter");
+    await expect(qty(page)).toHaveValue("2");
+    await expect(search).toHaveValue("");
+  });
+
   test("an empty order says what is missing, and a bad quantity names its medicine", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/orders/new/");

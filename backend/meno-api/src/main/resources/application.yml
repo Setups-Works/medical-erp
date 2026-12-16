@@ -167,9 +167,28 @@ meno:
     export:
       max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
       batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+    # Bundles / kits (CAT-26). ⚠ Starting values, Prakalya to confirm: how many different medicines one bundle is made of.
+    bundle:
+      min-components: ${MENO_CATALOG_BUNDLE_MIN_COMPONENTS:2}
+      max-components: ${MENO_CATALOG_BUNDLE_MAX_COMPONENTS:20}
     # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
     barcode:
       max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
+    # Barcode label printing (INV-15). ⚠ Starting values, Prakalya to confirm: the sizes the print screen offers
+    # (millimetres), the most labels in one job, and the fields a label can show. The screen draws what this lists.
+    labels:
+      max-per-job: ${MENO_CATALOG_LABELS_MAX_PER_JOB:200}
+      sizes:
+        - { code: SMALL_38X25, label: "38 x 25 mm (small)", width-mm: 38, height-mm: 25 }
+        - { code: STANDARD_50X25, label: "50 x 25 mm (standard)", width-mm: 50, height-mm: 25 }
+        - { code: LARGE_50X30, label: "50 x 30 mm (large)", width-mm: 50, height-mm: 30 }
+      fields:
+        - { code: NAME, label: "Medicine name", default-on: true }
+        - { code: PACK, label: "Pack", default-on: true }
+        - { code: BATCH, label: "Batch no", default-on: true }
+        - { code: EXPIRY, label: "Expiry", default-on: true }
+        - { code: MRP, label: "MRP", default-on: true }
+        - { code: BARCODE_TEXT, label: "Barcode number", default-on: true }
     # Medicine reference lookups (CAT-24): searches one tenant may make per minute. ⚠ Starting value, Prakalya to confirm.
     medicine-reference:
       lookups-per-minute-per-tenant: ${MENO_MEDICINE_LOOKUPS_PER_MINUTE:60}

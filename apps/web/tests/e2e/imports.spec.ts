@@ -164,3 +164,16 @@ test.describe("import centre", () => {
     await expect(page.getByTestId("upload-card")).toBeHidden();
   });
 });
+
+test.describe("create missing masters (CAT-29)", () => {
+  test("unknown manufacturers are listed for review and created on approval", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/imports/?type=items");
+    await page.getByTestId("create-missing").check();
+    await upload(page, "makers.csv", "Medicine name,Manufacturer\nAlpha 5,Brand New Labs\nBeta 10,brand new labs\n");
+    const list = page.getByTestId("new-masters");
+    await expect(list).toContainText("Brand New Labs");
+    await expect(list).toContainText("2 rows");
+    await expect(page.getByText("Will be created when you approve")).toBeVisible();
+  });
+});

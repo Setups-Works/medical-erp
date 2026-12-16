@@ -29,13 +29,13 @@ const job = (patch: Partial<ImportJobView> = {}): ImportJobView => ({
   validRows: 8,
   errorRows: 2,
   createdRows: 0,
-  warnings: [],
+  warnings: [], createMissing: false, newMasters: [],
   createdAt: "2026-12-03T10:00:00Z",
   updatedAt: "2026-12-03T10:00:00Z",
   version: 3,
   ...patch,
 });
-const type = (t: string, allowed: boolean) => ({ type: t, label: t, columns: [], maxFileBytes: 1000, maxRows: 10, permission: "x.y.z", allowed });
+const type = (t: string, allowed: boolean) => ({ type: t, label: t, columns: [], maxFileBytes: 1000, maxRows: 10, permission: "x.y.z", allowed, canCreateMasters: false });
 
 describe("polling", () => {
   it("polls while a worker is on the job and stops once it settles", () => {

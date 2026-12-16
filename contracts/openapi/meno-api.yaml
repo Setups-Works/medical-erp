@@ -12,6 +12,8 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: Kits sold as one line and made of component medicines (master only).
+  name: Bundles
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -113,6 +115,8 @@ tags:
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
+- description: "Enter, post and reverse a purchase invoice."
+  name: Purchase entry
 - description: "Sign in, refresh, sign out. Errors are Problem Details with a `code`."
   name: Auth
 - description: The business's own bank accounts. The number is stored encrypted and
@@ -223,6 +227,8 @@ tags:
   name: Devices
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
+- description: "What to order in a branch, and the short book."
+  name: Reorder
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
 - description: Set-up steps from sign-up to go-live; resume anywhere.
@@ -277,6 +283,9 @@ tags:
   name: Brands
 - description: In-app alerts switched off per role or by a person for themselves.
   name: Notification choices
+- description: "Groups a pharmacy makes for its batches, such as cold chain or high\
+    \ value."
+  name: Batch categories
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
@@ -1176,11 +1185,14 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - PURCHASE_INVOICE
+          - SHORT_BOOK
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
           - FREE_QTY_SCHEME
           - RACK
+          - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
           - ITEM_BRANCH_SETTING
           - BATCH
@@ -1207,6 +1219,7 @@ paths:
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
+          - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
@@ -1382,11 +1395,14 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - PURCHASE_INVOICE
+          - SHORT_BOOK
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
           - FREE_QTY_SCHEME
           - RACK
+          - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
           - ITEM_BRANCH_SETTING
           - BATCH
@@ -1413,6 +1429,7 @@ paths:
           - DOCTOR
           - HELD_BILL
           - BANNED_DRUG
+          - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
@@ -2269,6 +2286,28 @@ paths:
       summary: "The barcode kinds, for the filter"
       tags:
       - Barcodes
+  /api/v1/barcodes/label-options:
+    get:
+      description: "Label sizes in millimetres, the fields a label can show and the\
+        \ most labels in one job. All from configuration (meno.catalog.labels.*),\
+        \ the same for every business. Needs catalog.barcode.print."
+      operationId: labelOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelOptions"
+          description: The options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Options of the label print screen (INV-15)
+      tags:
+      - Barcodes
   /api/v1/barcodes/lookup:
     get:
       description: "The barcode and its medicine, ignoring case."
@@ -2303,6 +2342,215 @@ paths:
       summary: What a scanned code finds
       tags:
       - Barcodes
+  /api/v1/batch-categories:
+    get:
+      description: "q finds codes and names containing it (those starting with it\
+        \ first); active = true / false filters. counts gives the active and inactive\
+        \ categories that match q, whatever the active filter. Giving a batch a category\
+        \ and reporting by category are NOT built yet."
+      operationId: listBatchCategories
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategoryPage"
+          description: One page of batch categories
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategoryPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Batch categories by code or name (page envelope)
+      tags:
+      - Batch categories
+    post:
+      description: "The code is stored upper-case and must be free whatever the case;\
+        \ it cannot be changed later. The name must be free ignoring case and spaces.\
+        \ Send an Idempotency-Key (UUID): repeating the request with the same key\
+        \ returns the same category (200, Idempotent-Replayed: true)."
+      operationId: createBatchCategory
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same category
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCategoryCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Added; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: "INVENTORY_BATCH_CATEGORY_CODE_TAKEN, INVENTORY_BATCH_CATEGORY_NAME_TAKEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_IDEMPOTENCY_MISMATCH
+      summary: Add a batch category
+      tags:
+      - Batch categories
+  /api/v1/batch-categories/{id}:
+    get:
+      description: ETag = version. Another business's id is 404.
+      operationId: getBatchCategory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: The batch category
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: INVENTORY_BATCH_CATEGORY_NOT_FOUND
+      summary: One batch category
+      tags:
+      - Batch categories
+    put:
+      description: "If-Match: its version. The code cannot change. active = false\
+        \ deactivates it, active = true brings it back. Saving without changes keeps\
+        \ the version. Never deleted."
+      operationId: updateBatchCategory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCategoryUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: INVENTORY_BATCH_CATEGORY_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: "INVENTORY_BATCH_CATEGORY_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a batch category (whole set of values)
+      tags:
+      - Batch categories
   /api/v1/branches:
     get:
       description: "Head office first, then in the order they were added. Each item\
@@ -5268,7 +5516,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: q
@@ -5492,7 +5740,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -7027,6 +7275,285 @@ paths:
       summary: "Join: create your account from the invitation and sign in"
       tags:
       - Invitations
+  /api/v1/item-bundles:
+    get:
+      description: "q finds names, codes, barcodes and component medicine names containing\
+        \ it (names starting with it first); active = true / false filters. counts\
+        \ holds the active and inactive bundles for the search (whatever the active\
+        \ filter) for the tabs. Each bundle carries its components. Selling a bundle\
+        \ and taking stock from its components is NOT built."
+      operationId: listBundles
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundlePage"
+          description: One page of bundles
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundlePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Bundles by name (page envelope)
+      tags:
+      - Bundles
+    post:
+      description: "A name, an optional code and barcode, and 2 or more different\
+        \ active medicines with a quantity each (limits: GET /options). The code and\
+        \ barcode must not belong to another bundle or to a medicine. No price is\
+        \ stored. Send an Idempotency-Key (UUID): repeating the request with the same\
+        \ key returns the same bundle (200, Idempotent-Replayed: true)."
+      operationId: createBundle
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same bundle
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewBundleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: Added; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "COMMON_VALIDATION_FAILED, CATALOG_BUNDLE_QTY_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "CATALOG_BUNDLE_NAME_TAKEN, CATALOG_BUNDLE_CODE_TAKEN, CATALOG_BUNDLE_BARCODE_TAKEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "CATALOG_BUNDLE_COMPONENTS_COUNT, CATALOG_BUNDLE_COMPONENT_DUPLICATE,\
+            \ CATALOG_BUNDLE_COMPONENT_INVALID, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Add a bundle
+      tags:
+      - Bundles
+  /api/v1/item-bundles/by-item/{itemId}:
+    get:
+      description: "For the warning before a medicine is deactivated or discontinued:\
+        \ it is NOT blocked, the bundle would just no longer be usable. Another business's\
+        \ medicine is 404 CATALOG_ITEM_NOT_FOUND."
+      operationId: getBundlesUsingItem
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBundles"
+          description: "The bundles, by name"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBundles"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemBundles"
+          description: CATALOG_ITEM_NOT_FOUND
+      summary: Active bundles that use a medicine
+      tags:
+      - Bundles
+  /api/v1/item-bundles/options:
+    get:
+      description: The fewest and most medicines a bundle may be made of (configuration)
+        and the text limits. Needs catalog.bundle.view.
+      operationId: getBundleOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundleOptions"
+          description: The limits
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BundleOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Limits for the bundle form
+      tags:
+      - Bundles
+  /api/v1/item-bundles/{id}:
+    get:
+      description: ETag = version. Another business's id is 404.
+      operationId: getBundle
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: The bundle
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: CATALOG_BUNDLE_NOT_FOUND
+      summary: One bundle
+      tags:
+      - Bundles
+    put:
+      description: "If-Match: its version. The components are replaced by the list\
+        \ sent. An active bundle's components may be edited (nothing is posted against\
+        \ bundles yet). Only components that are new are checked for being active\
+        \ and not discontinued; making an inactive bundle active again checks them\
+        \ all. Saving without changes keeps the version. Never deleted: make it inactive\
+        \ (active = false) to keep its history."
+      operationId: updateBundle
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BundleUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "COMMON_VALIDATION_FAILED, CATALOG_BUNDLE_QTY_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: CATALOG_BUNDLE_NOT_FOUND (also another business's bundle)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "COMMON_VERSION_CONFLICT, CATALOG_BUNDLE_NAME_TAKEN, CATALOG_BUNDLE_CODE_TAKEN,\
+            \ CATALOG_BUNDLE_BARCODE_TAKEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: "CATALOG_BUNDLE_COMPONENTS_COUNT, CATALOG_BUNDLE_COMPONENT_DUPLICATE,\
+            \ CATALOG_BUNDLE_COMPONENT_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bundle"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a bundle (whole set of values)
+      tags:
+      - Bundles
   /api/v1/item-categories:
     get:
       description: "Top-level groups first, each followed by its sub-groups. kind\
@@ -9082,6 +9609,33 @@ paths:
       summary: Save billing / stock preferences
       tags:
       - Onboarding
+  /api/v1/onboarding/data:
+    post:
+      description: The path is an option of the list onboarding_data_path (see /options).
+      operationId: chooseDataPath
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataPathRequest"
+        required: true
+      responses:
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: TENANCY_OPTION_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: TENANCY_ALREADY_LIVE
+      summary: "Data step: record how the data comes in (start fresh, files or current\
+        \ software)"
+      tags:
+      - Onboarding
   /api/v1/onboarding/go-live:
     get:
       operationId: readiness
@@ -10510,7 +11064,7 @@ paths:
       - Platform releases
   /api/v1/prescriptions:
     get:
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: purpose
@@ -10951,7 +11505,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_11
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -11031,6 +11585,140 @@ paths:
       summary: Purchase invoices (page envelope)
       tags:
       - Purchase invoices
+    post:
+      description: Send an Idempotency-Key.
+      operationId: createPurchaseInvoice
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseEntryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Replay of the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: PURCHASE_DUPLICATE_SUPPLIER_INVOICE
+      summary: Enter a purchase invoice as a draft
+      tags:
+      - Purchase entry
+  /api/v1/purchase-invoices/{id}:
+    get:
+      operationId: getPurchaseInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: ETag = its version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: PURCHASE_INVOICE_NOT_FOUND
+      summary: One purchase invoice with its lines
+      tags:
+      - Purchase entry
+  /api/v1/purchase-invoices/{id}/post:
+    post:
+      description: "If-Match: its version."
+      operationId: postPurchaseInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Posted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: "PURCHASE_STATUS_CONFLICT, COMMON_VERSION_CONFLICT"
+      summary: Post a draft into stock
+      tags:
+      - Purchase entry
+  /api/v1/purchase-invoices/{id}/reverse:
+    post:
+      description: "If-Match: its version."
+      operationId: reversePurchaseInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseReverseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: Reversed
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseEntryDetail"
+          description: "INVENTORY_STOCK_ALREADY_USED, PURCHASE_STATUS_CONFLICT"
+      summary: Reverse a posted invoice
+      tags:
+      - Purchase entry
   /api/v1/purchase-orders:
     get:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
@@ -11948,6 +12636,34 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/reorder/suggestions:
+    get:
+      description: "CALCULATIONS.md section 17. Without branchId, the first branch\
+        \ the person works at."
+      operationId: getReorderSuggestions
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderSuggestions"
+          description: Medicines in the short book or at their reorder point
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderSuggestions"
+          description: PURCHASE_ORDER_BRANCH_INVALID
+      summary: What to order in a branch
+      tags:
+      - Reorder
   /api/v1/report-centre:
     get:
       description: "Reports this person may open (grouped by `group`), with favourite\
@@ -13198,7 +13914,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_10
+      operationId: list_11
       parameters:
       - in: query
         name: status
@@ -13378,7 +14094,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -14152,7 +14868,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -14521,6 +15237,101 @@ paths:
       summary: Change some settings
       tags:
       - Settings
+  /api/v1/short-book:
+    get:
+      operationId: listShortBook
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBook"
+          description: Newest first
+      summary: The short book of a branch
+      tags:
+      - Reorder
+    post:
+      operationId: addToShortBook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortBookRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: Added
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: PURCHASE_SHORTBOOK_EXISTS
+      summary: Add a medicine to the short book
+      tags:
+      - Reorder
+  /api/v1/short-book/{id}/close:
+    post:
+      description: "If-Match: its version."
+      operationId: closeShortBookEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortBookCloseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: Closed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: PURCHASE_SHORTBOOK_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: COMMON_VERSION_CONFLICT
+      summary: Mark a short book entry ordered or closed
+      tags:
+      - Reorder
   /api/v1/stock:
     get:
       description: "One line per medicine that has a batch, summed over its batches,\
@@ -15477,7 +16288,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: q
@@ -19505,6 +20316,94 @@ components:
           type: string
         kindLabel:
           type: string
+    BatchCategory:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BatchCategoryCounts:
+      type: object
+      properties:
+        activeCount:
+          type: integer
+          format: int64
+        inactiveCount:
+          type: integer
+          format: int64
+    BatchCategoryCreateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/_-]{1,30}\\s*"
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - code
+      - name
+    BatchCategoryPage:
+      type: object
+      properties:
+        counts:
+          $ref: "#/components/schemas/BatchCategoryCounts"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchCategory"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BatchCategoryUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - name
     BatchDetail:
       type: object
       properties:
@@ -20275,6 +21174,145 @@ components:
           type: object
           additionalProperties:
             type: string
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    Bundle:
+      type: object
+      properties:
+        active:
+          type: boolean
+        barcode:
+          type: string
+        code:
+          type: string
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleComponent"
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BundleComponent:
+      type: object
+      properties:
+        itemActive:
+          type: boolean
+        itemCode:
+          type: string
+        itemDiscontinued:
+          type: boolean
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+    BundleComponentRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          description: "Decimal text above 0, below 100000, up to 4 decimals, e.g.\
+            \ \"2\" or \"0.5\""
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+      required:
+      - itemId
+      - qty
+    BundleCounts:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        inactive:
+          type: integer
+          format: int64
+    BundleOptions:
+      type: object
+      properties:
+        codeMax:
+          type: integer
+          format: int32
+        maxComponents:
+          type: integer
+          format: int32
+        minComponents:
+          type: integer
+          format: int32
+        nameMax:
+          type: integer
+          format: int32
+    BundlePage:
+      type: object
+      properties:
+        counts:
+          $ref: "#/components/schemas/BundleCounts"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bundle"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BundleUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        barcode:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{3,48})?\\s*"
+        code:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{1,30})?\\s*"
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleComponentRequest"
+          maxItems: 200
+          minItems: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - components
+      - name
+    BundleUse:
+      type: object
+      properties:
         code:
           type: string
         id:
@@ -21421,6 +22459,15 @@ components:
           type: string
         value:
           type: string
+    DataPathRequest:
+      type: object
+      properties:
+        path:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - path
     DebitNoteDetail:
       type: object
       properties:
@@ -23761,6 +24808,8 @@ components:
     ImportJobView:
       type: object
       properties:
+        createMissing:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -23787,6 +24836,10 @@ components:
           type:
           - string
           - "null"
+        newMasters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportNewMaster"
         originalName:
           type: string
         rerunOf:
@@ -23830,10 +24883,12 @@ components:
           items:
             type: string
       required:
+      - createMissing
       - createdAt
       - createdRows
       - errorRows
       - id
+      - newMasters
       - originalName
       - status
       - totalRows
@@ -23843,6 +24898,20 @@ components:
       - validRows
       - version
       - warnings
+    ImportNewMaster:
+      type: object
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+        rows:
+          type: integer
+          format: int32
+      required:
+      - kind
+      - name
+      - rows
     ImportRowError:
       type: object
       properties:
@@ -23929,6 +24998,8 @@ components:
       properties:
         allowed:
           type: boolean
+        canCreateMasters:
+          type: boolean
         columns:
           type: array
           items:
@@ -23947,6 +25018,7 @@ components:
           type: string
       required:
       - allowed
+      - canCreateMasters
       - columns
       - label
       - maxFileBytes
@@ -24114,6 +25186,16 @@ components:
         max:
           type: integer
           format: int32
+    ItemBundles:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleUse"
     ItemCreateRequest:
       type: object
       properties:
@@ -24150,6 +25232,8 @@ components:
           maxLength: 500
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        defaults:
+          $ref: "#/components/schemas/ItemDefaultsRequest"
         department:
           type: string
           maxLength: 50
@@ -24249,6 +25333,67 @@ components:
           minimum: 1
       required:
       - name
+    ItemDefaultsRequest:
+      type: object
+      properties:
+        commissionPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        leadTimeDays:
+          type: integer
+          format: int32
+          maximum: 365
+          minimum: 0
+        maxDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        maxMarkupPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        minMarkupPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        preferredSupplierIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 5
+          minItems: 0
+        purchaseDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+        saleDiscountPct:
+          type: string
+          maxLength: 10
+          minLength: 0
+    ItemDefaultsView:
+      type: object
+      properties:
+        commissionPct:
+          type: string
+        leadTimeDays:
+          type: integer
+          format: int32
+        maxDiscountPct:
+          type: string
+        maxMarkupPct:
+          type: string
+        minMarkupPct:
+          type: string
+        preferredSuppliers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PreferredSupplier"
+        purchaseDiscountPct:
+          type: string
+        saleDiscountPct:
+          type: string
     ItemDetail:
       type: object
       properties:
@@ -24432,6 +25577,8 @@ components:
           type: boolean
         category:
           $ref: "#/components/schemas/Named"
+        defaults:
+          $ref: "#/components/schemas/ItemDefaultsView"
         department:
           type: string
         departmentLabel:
@@ -24614,6 +25761,40 @@ components:
         code:
           type: string
         label:
+          type: string
+    LabelField:
+      type: object
+      properties:
+        code:
+          type: string
+        defaultOn:
+          type: boolean
+        label:
+          type: string
+    LabelOptions:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelField"
+        maxPerJob:
+          type: integer
+          format: int32
+        sizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelSize"
+    LabelSize:
+      type: object
+      properties:
+        code:
+          type: string
+        heightMm:
+          type: string
+        label:
+          type: string
+        widthMm:
           type: string
     LegalHoldRequest:
       type: object
@@ -25230,6 +26411,33 @@ components:
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
       required:
+      - name
+    NewBundleRequest:
+      type: object
+      properties:
+        barcode:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{3,48})?\\s*"
+        code:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "\\s*([A-Za-z0-9._/-]{1,30})?\\s*"
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/BundleComponentRequest"
+          maxItems: 200
+          minItems: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - components
       - name
     NewCategoryRequest:
       type: object
@@ -26185,6 +27393,13 @@ components:
             $ref: "#/components/schemas/PartyContactView"
         creditLimit:
           type: string
+        gstCheckedAt:
+          type: string
+          format: date-time
+        gstLegalName:
+          type: string
+        gstStatus:
+          type: string
         kind:
           type: string
         licences:
@@ -26712,6 +27927,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PracticeStepView"
+    PreferredSupplier:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PrescriptionDetail:
       type: object
       properties:
@@ -27009,6 +28232,200 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PurchaseTile"
+    PurchaseEntryDetail:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        cgst:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igst:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseEntryLine"
+        notes:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        reverseReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        roundOff:
+          type: string
+        sgst:
+          type: string
+        status:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+        supplierName:
+          type: string
+        taxable:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PurchaseEntryLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        discountPct:
+          type: string
+        expiry:
+          type: string
+        freeQty:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        mrp:
+          type: string
+        ptr:
+          type: string
+        pts:
+          type: string
+        qty:
+          type: string
+        rate:
+          type: string
+        schemePct:
+          type: string
+        sellingRate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    PurchaseEntryLineRequest:
+      type: object
+      properties:
+        batchNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        expiry:
+          type: string
+          maxLength: 7
+          minLength: 0
+        freeQty:
+          type: string
+          maxLength: 14
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+          maxLength: 14
+          minLength: 0
+        ptr:
+          type: string
+          maxLength: 14
+          minLength: 0
+        pts:
+          type: string
+          maxLength: 14
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 14
+          minLength: 0
+        rate:
+          type: string
+          maxLength: 14
+          minLength: 0
+        schemePct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        sellingRate:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - batchNo
+      - expiry
+      - itemId
+      - mrp
+      - qty
+      - rate
+    PurchaseEntryRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseEntryLineRequest"
+          maxItems: 500
+          minItems: 0
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        supplierId:
+          type: string
+          format: uuid
+        supplierInvoiceDate:
+          type: string
+          format: date
+        supplierInvoiceNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+      required:
+      - lines
+      - supplierId
+      - supplierInvoiceDate
+      - supplierInvoiceNo
     PurchaseInvoicePage:
       type: object
       properties:
@@ -27378,6 +28795,15 @@ components:
       - batchId
       - qty
       - rate
+    PurchaseReverseRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
     PurchaseSummary:
       type: object
       properties:
@@ -28161,6 +29587,14 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    ReorderBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ReorderLevel:
       type: object
       properties:
@@ -28228,6 +29662,78 @@ components:
       required:
       - branchId
       - minQty
+    ReorderRow:
+      type: object
+      properties:
+        avgDailySale:
+          type: string
+        computedMax:
+          type: string
+        computedMin:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        onHand:
+          type: string
+        onOrder:
+          type: string
+        rate:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        reorderPoint:
+          type: string
+        shortBookId:
+          type: string
+          format: uuid
+        shortBookVersion:
+          type: integer
+          format: int64
+        soldQty:
+          type: string
+        suggestedQty:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    ReorderSuggestions:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderBranch"
+        canManage:
+          type: boolean
+        coverDays:
+          type: integer
+          format: int32
+        leadTimeDays:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderRow"
+        velocityDays:
+          type: integer
+          format: int32
     ReplacementItem:
       type: object
       properties:
@@ -29949,6 +31455,72 @@ components:
           minLength: 0
       required:
       - keys
+    ShortBook:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShortBookEntry"
+    ShortBookCloseRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          maxLength: 10
+          minLength: 0
+        purchaseOrderId:
+          type: string
+          format: uuid
+      required:
+      - outcome
+    ShortBookEntry:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        note:
+          type: string
+        purchaseOrderId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ShortBookRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - itemId
     SignupRequest:
       type: object
       properties:
@@ -31334,6 +32906,9 @@ components:
     UploadForm:
       type: object
       properties:
+        createMissing:
+          type: boolean
+          description: "Create missing masters the type supports, after review (CAT-29)"
         file:
           type: string
           format: binary
