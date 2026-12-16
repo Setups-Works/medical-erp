@@ -1,8 +1,10 @@
 "use client";
 
 import { Badge, Kbd } from "@meno/ui";
-import { GROUPS, combosOf, shortcutsIn, type ShortcutSpec } from "@/config/shortcuts";
+import { GROUPS, combosOf, isChangeable, shortcutsIn, type ShortcutSpec } from "@/config/shortcuts";
+import { useShortcutOverrides } from "../queries";
 import { shortcutState } from "../state";
+import { ShortcutKeyEditor } from "./ShortcutKeyEditor";
 
 /** Keys as small key caps: "G H" is two caps, "Ctrl+K" is one, "Alt+← / Alt+→" is two. */
 export function KeyCaps({ keys }: { keys: string }) {
@@ -20,7 +22,8 @@ export function KeyCaps({ keys }: { keys: string }) {
 }
 
 /** Every shortcut of the document in its groups. `query` narrows by action or keys; `badges` shows what works today. */
-export function ShortcutList({ query = "", badges = false }: { query?: string; badges?: boolean }) {
+export function ShortcutList({ query = "", badges = false, editable = false }: { query?: string; badges?: boolean; editable?: boolean }) {
+  useShortcutOverrides(); // the keys in force, mine included
   const q = query.trim().toLowerCase();
   const match = (s: ShortcutSpec) => !q || s.action.toLowerCase().includes(q) || s.keys.toLowerCase().includes(q);
   const groups = GROUPS.map((g) => ({ ...g, items: shortcutsIn(g.group).filter(match) })).filter((g) => g.items.length > 0);
@@ -43,6 +46,7 @@ export function ShortcutList({ query = "", badges = false }: { query?: string; b
                 <span className="flex items-center gap-3">
                   {badges && <StateBadge shortcut={s} />}
                   <KeyCaps keys={s.keys} />
+                  {editable && isChangeable(s) && <ShortcutKeyEditor shortcut={s} />}
                 </span>
               </li>
             ))}

@@ -13,6 +13,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError } from "@/lib/problem";
 import { useAdjustmentReasons, useCreateAdjustment } from "../queries";
 import { ADJUSTMENTS_HREF, ADJUSTMENT_CREATE, RULE_SOMEONE_ELSE, adjustmentProblem, directionHint, exceedsOnHand, expiryBadge, fitsDirection, formatQty } from "../utils";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { BatchPicker } from "./BatchPicker";
 
 type LineField = { id: string; batchId: string; qtyChange: string };
@@ -44,6 +45,10 @@ export function NewAdjustmentScreen() {
   const direction = reasonList.find((r) => r.code === reasonCode)?.direction;
   const denied = !permissions.isPending && !permissions.isError && !permissions.has(ADJUSTMENT_CREATE);
   const leave = () => router.push(ADJUSTMENTS_HREF);
+  // F2 item search (the batch picker), F10 save (KEYBOARD_SHORTCUTS.md, Transaction grids). Called before the denied
+  // return so the hook count never changes; the ref points at the submit defined below.
+  const submitRef = useRef<() => void>(() => undefined);
+  useGridShortcuts({ item: () => pickerRef.current?.focus(), save: () => submitRef.current() }, !denied);
 
   const header = { eyebrow: "Inventory", title: "New stock adjustment", description: "Change the stock of a batch with a reason. " + RULE_SOMEONE_ELSE };
   if (denied) {
@@ -99,6 +104,7 @@ export function NewAdjustmentScreen() {
       setFormError(mapped ?? applyApiError(e, form.setError));
     }
   });
+  submitRef.current = () => void onSubmit();
 
   const columns: GridColumn<LineField>[] = [
     {

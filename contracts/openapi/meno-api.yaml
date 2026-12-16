@@ -160,6 +160,8 @@ tags:
   name: Retail dashboard
 - description: "Current stock per medicine, its batches and its movement history."
   name: Stock
+- description: Keys the signed-in person changed from the defaults.
+  name: My shortcuts
 - description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
   name: Unit conversions
 - description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
@@ -8820,6 +8822,78 @@ paths:
       summary: Change a company (whole set of values)
       tags:
       - Manufacturers
+  /api/v1/me/shortcuts:
+    delete:
+      operationId: resetMyShortcuts
+      responses:
+        "204":
+          description: Done
+      summary: Put every shortcut back to its default
+      tags:
+      - My shortcuts
+    get:
+      operationId: listMyShortcuts
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserShortcuts"
+          description: Only changed shortcuts; the rest are the defaults
+      summary: The keys I changed
+      tags:
+      - My shortcuts
+  /api/v1/me/shortcuts/{shortcutId}:
+    delete:
+      operationId: resetMyShortcut
+      parameters:
+      - in: path
+        name: shortcutId
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: "Done, also when it was never changed"
+      summary: Put one shortcut back to its default
+      tags:
+      - My shortcuts
+    put:
+      operationId: setMyShortcut
+      parameters:
+      - in: path
+        name: shortcutId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortcutKeysRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserShortcut"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserShortcut"
+          description: "IDENTITY_SHORTCUT_KEYS_INVALID, IDENTITY_SHORTCUT_ID_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserShortcut"
+          description: IDENTITY_SHORTCUT_KEYS_TAKEN
+      summary: Change the keys of one shortcut
+      tags:
+      - My shortcuts
   /api/v1/medicine-reference/products/{productId}:
     get:
       operationId: product
@@ -31372,6 +31446,15 @@ components:
         version:
           type: integer
           format: int64
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     ShortBook:
       type: object
       properties:
@@ -32892,6 +32975,20 @@ components:
           type: string
         label:
           type: string
+    UserShortcut:
+      type: object
+      properties:
+        keys:
+          type: string
+        shortcutId:
+          type: string
+    UserShortcuts:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserShortcut"
     UserView:
       type: object
       properties:

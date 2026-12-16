@@ -13,6 +13,7 @@ import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -25,7 +26,7 @@ import { SearchPicker } from "./SearchPicker";
  * version, laid out for keyboard entry. Supplier, branch and expected date are chosen in a dialog; medicines are found
  * by name or a scanned barcode and added one line each (quantity and the expected rate before GST, filled from the
  * supplier's agreed rate when there is one). Saves a draft with POST /purchase-orders and an Idempotency-Key.
- * Keys: F2 search, Enter adds the top match / moves to the next field, F9 saves, Esc closes the dialog.
+ * Keys: F2 search, Enter adds the top match / moves to the next field, F10 saves, Esc closes the dialog.
  */
 type Supplier = { id: string; name: string; code?: string };
 type Line = { itemId: string; name: string; pack: string; qty: string; rate: string };
@@ -171,17 +172,12 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && editing) closeDialog();
-      else if (e.key === "F2") {
-        e.preventDefault();
-        search.current?.focus();
-      } else if (e.key === "F9") {
-        e.preventDefault();
-        void save();
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+  // The grid keys of KEYBOARD_SHORTCUTS.md: F2 item search, F10 save (F9 is the payment panel on sales screens).
+  useGridShortcuts({ item: () => search.current?.focus(), save: () => void save() });
 
   const set = (i: number, patch: Partial<Line>) => {
     setLines((cur) => cur.map((l, k) => (k === i ? { ...l, ...patch } : l)));

@@ -287,6 +287,8 @@ export const keys = {
   },
 
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
+  // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
+  shortcuts: ["shortcuts"] as const,
   purchase: {
     // purchase invoice entry (/purchase/invoices/new)
     all: ["purchase"] as const,
