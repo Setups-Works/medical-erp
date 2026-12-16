@@ -63,10 +63,11 @@ function useJobWrites() {
 export function useUploadImport() {
   const { done } = useJobWrites();
   return useMutation({
-    mutationFn: ({ type, file }: { type: string; file: File }) => {
+    mutationFn: ({ type, file, createMissing }: { type: string; file: File; createMissing?: boolean }) => {
       const formData = new FormData();
       formData.append("type", type);
       formData.append("file", file);
+      if (createMissing) formData.append("createMissing", "true");
       return api.post("/api/v1/imports", { formData });
     },
     onSuccess: (job) => done(job),

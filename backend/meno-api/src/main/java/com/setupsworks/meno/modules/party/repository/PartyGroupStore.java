@@ -104,6 +104,20 @@ public class PartyGroupStore {
                         .addValue("cash", cash, Types.NUMERIC).addValue("special", special, Types.NUMERIC)) == 1;
     }
 
+    /**
+     * The supplier, customer or retailer of {@code type} (SUPPLIER, CUSTOMER, RETAILER) with this code, or, when the
+     * code is null, this name (case and spaces ignored). Null when none or when the name is ambiguous.
+     */
+    public UUID findParty(UUID tenantId, String type, String code, String name) {
+        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("type", type);
+        String where = code != null ? "lower(code) = :key" : "lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) = :key";
+        p.addValue("key", code != null ? code.toLowerCase(java.util.Locale.ROOT)
+                : name.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT));
+        List<UUID> ids = jdbc.queryForList("select id from party where tenant_id = :tenantId and party_type = :type and "
+                + where + " limit 2", p, UUID.class);
+        return ids.size() == 1 ? ids.get(0) : null;
+    }
+
     public boolean setOpening(UUID tenantId, UUID partyId, BigDecimal amount, String side, long version, UUID by,
             Instant now) {
         return jdbc.update("""

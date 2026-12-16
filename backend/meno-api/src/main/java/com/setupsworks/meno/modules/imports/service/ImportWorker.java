@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +24,7 @@ import com.setupsworks.meno.modules.files.api.FileStore;
 import com.setupsworks.meno.modules.files.api.StoredFileContent;
 import com.setupsworks.meno.modules.imports.api.DuplicateKey;
 import com.setupsworks.meno.modules.imports.api.ImportHandler;
+import com.setupsworks.meno.modules.imports.api.NewMaster;
 import com.setupsworks.meno.modules.imports.api.ImportRow;
 import com.setupsworks.meno.modules.imports.api.ImportRowRejected;
 import com.setupsworks.meno.modules.imports.api.RowError;
@@ -114,12 +117,14 @@ public class ImportWorker {
         }
 
         Map<String, Integer> firstRowOfKey = new HashMap<>();
+        // What "will be created": one entry per kind and name (case ignored), with how many rows want it.
+        Map<String, Map<String, Object>> masters = new LinkedHashMap<>();
         List<ImportRowStore.NewRow> batch = new ArrayList<>(BATCH);
         Instant now = clock.instant();
         int valid = 0;
         int errors = 0;
         for (TabularReader.SheetRow raw : table.rows()) {
-            ImportRow row = mapping.row(raw);
+            ImportRow row = mapping.row(raw).withCreateMissing(job.createMissing());
             List<RowError> problems = new ArrayList<>(handler.validate(row));
             if (problems.isEmpty()) {
                 // Only a row that would be created claims its keys: a later row repeating it is the duplicate.
@@ -133,6 +138,12 @@ public class ImportWorker {
             }
             if (problems.isEmpty()) {
                 valid++;
+                for (NewMaster m : handler.newMasters(row)) {
+                    Map<String, Object> entry = masters.computeIfAbsent(
+                            m.kind() + "\u0000" + m.name().toLowerCase(Locale.ROOT),
+                            k -> new LinkedHashMap<>(Map.of("kind", m.kind(), "name", m.name(), "rows", 0)));
+                    entry.put("rows", (Integer) entry.get("rows") + 1);
+                }
                 batch.add(new ImportRowStore.NewRow(row.rowNumber(), RowStatus.VALID, toJson(row.values()), null, null,
                         null, "[]"));
             } else {
@@ -146,7 +157,8 @@ public class ImportWorker {
         }
         rows.insertAll(tenantId, jobId, batch, userId, now);
         int total = table.rows().size();
-        if (!jobs.markValidated(tenantId, jobId, total, valid, errors, toJson(warnings), userId, clock.instant())) {
+        if (!jobs.markValidated(tenantId, jobId, total, valid, errors, toJson(warnings),
+                toJson(List.copyOf(masters.values())), userId, clock.instant())) {
             throw new IllegalStateException("Import job " + jobId + " left VALIDATING while it was being checked");
         }
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.IMPORT_JOB, jobId,
@@ -169,7 +181,7 @@ public class ImportWorker {
         Instant now = clock.instant();
         int created = 0;
         for (ImportRowStore.Row stored : rows.all(tenantId, jobId, RowStatus.VALID)) {
-            ImportRow row = new ImportRow(stored.rowNumber(), values(stored.valuesJson()));
+            ImportRow row = new ImportRow(stored.rowNumber(), values(stored.valuesJson()), job.createMissing());
             List<RowError> problems = handler.validate(row);
             UUID entityId = null;
             if (problems.isEmpty()) {

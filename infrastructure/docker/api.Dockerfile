@@ -3,7 +3,7 @@
 # Used by CI (build + Trivy scan) and by docker compose. The free App Service deploy ships the jar instead (ADR-0018).
 
 # ---- build ----
-FROM eclipse-temurin:21.0.13.1_2-jdk-noble AS build
+FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:a14f6874e06bff96fbb3eba067a30fdb3581cf6ec59e1666b0e32b8635242138 AS build
 WORKDIR /src
 # Dependencies first so they stay cached until the pom changes.
 COPY .mvn/ .mvn/
@@ -15,7 +15,7 @@ RUN ./mvnw -B -q -DskipTests package \
  && java -Djarmode=tools -jar target/meno-api-*.jar extract --layers --launcher --destination /extracted
 
 # ---- runtime ----
-FROM eclipse-temurin:21.0.13.1_2-jre-noble
+FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25
 RUN groupadd --system meno && useradd --system --gid meno --home /app --shell /usr/sbin/nologin meno
 WORKDIR /app
 # Least-changing layers first.

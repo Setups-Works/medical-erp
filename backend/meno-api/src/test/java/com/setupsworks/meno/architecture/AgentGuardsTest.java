@@ -58,6 +58,8 @@ class AgentGuardsTest {
             Map.entry("subscription.service.SubscriptionAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.CustomerStatusService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformChangeLogService", "writes platform_change itself: the staff realm audit"),
+            Map.entry("identity.service.UserShortcutService", "a person's own key preferences, not business data"),
+            Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
             Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),

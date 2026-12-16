@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
-import { isApiError, type PartyOptions } from "@meno/api-client";
+import { isApiError, type GstinView, type PartyOptions } from "@meno/api-client";
 import { Button, Callout, Card, DatePicker, Field, FormPage, Input, Select, Skeleton, SuggestInput } from "@meno/ui";
 import { checkGstin, partyForm, toPartyRequest, type GstinRule, type PartyFormInput, type PartyFormValues } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { useGstinLookup } from "@/features/onboarding/queries";
+import { gstStatusTone } from "@/features/onboarding/utils";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
 import { useAddCustomer, useAddSupplier, usePartyOptions } from "../queries";
@@ -97,6 +99,8 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
   const addCustomer = useAddCustomer();
   const save = mode === "supplier" ? addSupplier : addCustomer;
   const [formError, setFormError] = useState<string | null>(null);
+  const lookup = useGstinLookup();
+  const [fetched, setFetched] = useState<GstinView | null>(null);
 
   const rules = useMemo(() => Object.fromEntries((options.registrationTypes ?? []).map((r) => [r.code ?? "", (r.gstinRule ?? "OPTIONAL") as GstinRule])), [options]);
   const schema = useMemo(() => partyForm(rules, PARTY_CODES), [rules]);
@@ -137,6 +141,40 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
   useEffect(() => {
     if (rule === "NOT_ALLOWED" && form.getValues("gstin")) form.setValue("gstin", "");
   }, [rule, form]);
+
+  /** GSTIN Fetch (PTY-15): fills the name, registration type and billing address only where they are still empty. */
+  const onFetch = async () => {
+    const value = form.getValues("gstin").trim().toUpperCase();
+    if (!value) return form.setError("gstin", { type: "manual", message: "Enter the GSTIN to fetch details." });
+    if (value.length !== 15 || checkGstin(value) !== null) return form.setError("gstin", { type: "manual", message: "Check the GSTIN: it must be 15 characters with the right last character." });
+    form.clearErrors("gstin");
+    try {
+      const g = await lookup.mutateAsync(value);
+      setFetched(g);
+      form.setValue("gstin", value, { shouldDirty: true });
+      if (!form.getValues("name").trim()) form.setValue("name", g.tradeName || g.legalName || "", { shouldDirty: true });
+      if (!form.getValues("registrationType") && g.registrationType && (options.registrationTypes ?? []).some((r) => r.code === g.registrationType)) {
+        form.setValue("registrationType", g.registrationType, { shouldDirty: true });
+      }
+      const a = g.address;
+      if (a && !form.getValues("addresses.0.line1").trim()) {
+        form.setValue("addresses.0.line1", a.line1 ?? "", { shouldDirty: true });
+        if (!form.getValues("addresses.0.line2").trim()) form.setValue("addresses.0.line2", a.line2 ?? "", { shouldDirty: true });
+        if (!form.getValues("addresses.0.pincode").trim()) form.setValue("addresses.0.pincode", a.pin ?? "", { shouldDirty: true });
+        if (!form.getValues("addresses.0.city").trim()) form.setValue("addresses.0.city", a.city ?? "", { shouldDirty: true });
+      }
+    } catch {
+      setFetched(null); // the message comes from `lookupMessage`
+    }
+  };
+  const lookupMessage = (() => {
+    if (!lookup.isError) return null;
+    const code = isApiError(lookup.error) ? lookup.error.code : "";
+    if (code === "PARTY_GSTIN_SERVICE_UNAVAILABLE") return "Couldn't verify now. Enter the details by hand; you can save without it.";
+    if (code === "PARTY_GSTIN_NOT_FOUND") return "The GST portal doesn't know this GSTIN. Check it on the GST certificate.";
+    return problemMessage(lookup.error, "Couldn't fetch the GSTIN details.");
+  })();
+  const tone = fetched ? gstStatusTone(fetched.status) : null;
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -193,8 +231,32 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
             required={rule === "REQUIRED"}
             optional={rule !== "REQUIRED"}
           >
-            <Input autoCapitalize="characters" maxLength={15} disabled={rule === "NOT_ALLOWED"} className="font-mono uppercase tracking-wide" data-testid="party-gstin" {...form.register("gstin", { setValueAs: (v: string) => v.toUpperCase() })} />
+            <Input
+              autoCapitalize="characters"
+              maxLength={15}
+              disabled={rule === "NOT_ALLOWED"}
+              className="font-mono uppercase tracking-wide"
+              data-testid="party-gstin"
+              {...form.register("gstin", { setValueAs: (v: string) => v.toUpperCase(), onChange: () => setFetched(null) })}
+              suffix={
+                <Button type="button" size="sm" variant="outline" disabled={rule === "NOT_ALLOWED"} onClick={onFetch} loading={lookup.isPending} data-testid="gstin-fetch">
+                  Fetch
+                </Button>
+              }
+            />
           </Field>
+          {(lookupMessage || fetched) && (
+            <div className="md:col-span-2" data-testid="gstin-result">
+              {lookupMessage && <Callout tone="warning">{lookupMessage}</Callout>}
+              {fetched && tone === "blocked" && (
+                <Callout tone="critical" title="GSTIN cancelled">
+                  The GST portal shows this GSTIN as cancelled{fetched.cancelledOn ? ` on ${fetched.cancelledOn}` : ""}, so it can&rsquo;t be saved. Check it on the certificate, or clear it and save without one.
+                </Callout>
+              )}
+              {fetched && tone === "warning" && <Callout tone="warning" title="GSTIN suspended">The GST portal shows this GSTIN as suspended. You can save it; bills to or from them need care.</Callout>}
+              {fetched && tone === "ok" && <Callout tone="success">{fetched.legalName ? `${fetched.legalName}. ` : ""}Name, registration type and address filled from the GST portal where they were empty. Check them before saving.</Callout>}
+            </div>
+          )}
           <Field label="Rates on their bills" error={errors.rateMode?.message} hint="The default when entering their bills; it can change per bill." optional>
             <Controller control={form.control} name="rateMode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={toSelect(options.rateModes)} placeholder="Choose" />} />
           </Field>

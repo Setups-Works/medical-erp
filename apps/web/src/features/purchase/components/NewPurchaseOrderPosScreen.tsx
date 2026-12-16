@@ -6,13 +6,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import type { PurchaseOrderOptions } from "@meno/api-client";
-import { Button, Callout, Card, DatePicker, Icon, Input, Kbd, Select, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import { BarcodeInput, Button, Callout, Card, DatePicker, Icon, Input, Kbd, Select, Skeleton, formatDate, formatMoney } from "@meno/ui";
 import { purchaseOrderFormFor } from "@meno/validation";
 import { useLookupBarcode } from "@/features/catalog/addQueries";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -25,7 +26,7 @@ import { SearchPicker } from "./SearchPicker";
  * version, laid out for keyboard entry. Supplier, branch and expected date are chosen in a dialog; medicines are found
  * by name or a scanned barcode and added one line each (quantity and the expected rate before GST, filled from the
  * supplier's agreed rate when there is one). Saves a draft with POST /purchase-orders and an Idempotency-Key.
- * Keys: F2 search, Enter adds the top match / moves to the next field, F9 saves, Esc closes the dialog.
+ * Keys: F2 search, Enter adds the top match / moves to the next field, F10 saves, Esc closes the dialog.
  */
 type Supplier = { id: string; name: string; code?: string };
 type Line = { itemId: string; name: string; pack: string; qty: string; rate: string };
@@ -79,6 +80,10 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
   const create = useCreateOrder();
   const key = useIdempotencyKey();
   const lookupBarcode = useLookupBarcode();
+  // BarcodeInput is uncontrolled (it tells a scan from typing by key times), so a cleared query clears the box.
+  useEffect(() => {
+    if (query === "" && search.current) search.current.value = "";
+  }, [query]);
 
   // The supplier's agreed rates fill a line's rate when there is one (a 403 only means the rate starts empty).
   const rates = useRateLookup(head.supplier?.id ?? "");
@@ -116,10 +121,9 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
     requestAnimationFrame(() => search.current?.focus());
   };
 
-  // A scanner types the code and presses Enter: a long numeric text is looked up as a barcode.
-  const scan = async () => {
-    const code = typed;
-    if (!/^[A-Za-z0-9/_-]{6,}$/.test(code)) return;
+  // A scan (fast keystrokes ending in Enter, told apart by BarcodeInput) and typed text with no match are both looked up as a barcode.
+  const scan = async (code: string, scanned = false) => {
+    if (!scanned && !/^[A-Za-z0-9/_-]{6,}$/.test(code)) return;
     try {
       const b = await lookupBarcode.mutateAsync(code);
       if (b.itemId && b.itemActive !== false) add({ id: b.itemId, name: b.itemName ?? code, pack: "" });
@@ -168,17 +172,12 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && editing) closeDialog();
-      else if (e.key === "F2") {
-        e.preventDefault();
-        search.current?.focus();
-      } else if (e.key === "F9") {
-        e.preventDefault();
-        void save();
-      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+  // The grid keys of KEYBOARD_SHORTCUTS.md: F2 item search, F10 save (F9 is the payment panel on sales screens).
+  useGridShortcuts({ item: () => search.current?.focus(), save: () => void save() });
 
   const set = (i: number, patch: Partial<Line>) => {
     setLines((cur) => cur.map((l, k) => (k === i ? { ...l, ...patch } : l)));
@@ -234,12 +233,13 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
         <Card className="flex min-w-0 flex-col gap-3 p-0">
           <div className="relative px-3 pt-3">
             <Icon name="search" className="pointer-events-none absolute left-6 top-1/2 mt-1.5 -translate-y-1/2 text-ink-4" />
-            <Input ref={search} autoFocus value={query} placeholder="Scan a barcode or type a medicine name" aria-label="Find a medicine" className="h-11 pl-9 text-[15px]" data-testid="pos-search"
+            <BarcodeInput ref={search} autoFocus placeholder="Scan a barcode or type a medicine name" aria-label="Find a medicine" className="h-11 pl-9 text-[15px]" data-testid="pos-search"
               onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+              onScan={(code) => { setQuery(""); void scan(code, true); }}
+              onSubmitText={(text) => { if (matches[active]) add(matches[active]!); else void scan(text); }}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, matches.length - 1)); }
                 else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-                else if (e.key === "Enter") { e.preventDefault(); if (matches[active] && !/^\d{8,}$/.test(typed)) add(matches[active]!); else void scan(); }
                 else if (e.key === "Escape") setQuery("");
               }} />
             <span className="absolute right-6 top-1/2 mt-1.5 -translate-y-1/2"><Kbd>F2</Kbd></span>

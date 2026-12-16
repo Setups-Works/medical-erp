@@ -1,5 +1,6 @@
 "use client";
 
+import { useApplyMyShortcuts } from "@/features/shortcuts/queries";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { NAV_ITEMS } from "@/config/nav.generated";
@@ -32,6 +33,7 @@ export function ShellFrame({ menu, items, home, label, account, children }: { me
 export function AppShell({ children }: { children: React.ReactNode }) {
   useGoToShortcuts();
   useGlobalShortcuts();
+  useApplyMyShortcuts();
   const permissions = usePermissions();
   // Edition is unknown until company.edition ships (PLT-02): both editions show.
   const menu = useMemo(() => buildMenu(null, permissions.has), [permissions]);
