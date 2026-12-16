@@ -6,6 +6,7 @@ import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { BANNED_PAGE_SIZE } from "./bannedDrugs";
+import { ALERT_PAGE_SIZE } from "./restrictedAlerts";
 
 export const DOCTOR_PAGE_SIZE = 50;
 
@@ -195,3 +196,24 @@ export async function downloadPrescriptionAttachment(id: string, attachmentId: s
   const filename = /filename="?([^";]+)"?/i.exec(result.contentDisposition ?? "")?.[1]?.trim() || "prescription-file";
   return { blob: result.blob, filename };
 }
+
+// ---------------------------------------------------------------- restricted medicine alerts (CMP-09)
+
+export type AlertFilter = { q?: string; schedule?: string; onlyBanned?: boolean };
+
+/** Read only. The summary in the answer counts every restricted medicine whatever the filter. */
+export function useRestrictedAlerts(filter: AlertFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.alerts(filter, page),
+    queryFn: () => api.get("/api/v1/compliance/restricted-alerts", { query: { ...filter, page, size: ALERT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    // The rules come from Drug classification, saved on another page: always read them fresh when this page opens.
+    staleTime: 0,
+    refetchOnMount: "always",
+    enabled,
+  });
+}
+
+/** The schedules with whether the pharmacy recorded their rules, the limits and the mode (ADVISORY). */
+export const useRestrictedAlertOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.alertOptions, queryFn: () => api.get("/api/v1/compliance/restricted-alerts/options"), staleTime: 0, refetchOnMount: "always", enabled });

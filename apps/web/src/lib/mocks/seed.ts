@@ -348,3 +348,5 @@ for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_P
 for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.ceiling.view", "compliance.ceiling.manage"];
 // Banned and recalled drugs (CAT-12, V202612091100): OW PH see and change it (no auditor role yet).
 for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.banned.view", "compliance.banned.manage"];
+// Restricted medicine alerts (CMP-09, V202612171100): OW BM PH see them (read only).
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.alerts.view"];

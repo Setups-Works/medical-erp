@@ -491,6 +491,13 @@ export type BannedDrugOptions = S["BannedDrugOptions"];
 export type BannedDrugCheck = S["BannedDrugCheck"];
 export type BannedDrugRequest = S["BannedDrugRequest"];
 export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
+// restricted medicine alerts (CMP-09)
+export type RestrictedAlertRow = S["RestrictedAlertRow"];
+export type RestrictedAlertPage = S["RestrictedAlertPage"];
+export type RestrictedAlertOptions = S["RestrictedAlertOptions"];
+export type RestrictedAlertCheck = S["RestrictedAlertCheck"];
+export type RestrictedAlertWarning = S["RestrictedAlertWarning"];
+export type RestrictedAlertSummary = S["RestrictedAlertSummary"];
 
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];
