@@ -221,6 +221,8 @@ tags:
   name: Devices
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
+- description: "What to order in a branch, and the short book."
+  name: Reorder
 - description: "How medicines are stored: temperature range and cold chain."
   name: Storage conditions
 - description: Set-up steps from sign-up to go-live; resume anywhere.
@@ -1174,6 +1176,7 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - SHORT_BOOK
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
@@ -1380,6 +1383,7 @@ paths:
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
+          - SHORT_BOOK
           - SUPPLIER_CLAIM
           - PURCHASE_RETURN
           - SALES_RETURN
@@ -9008,6 +9012,33 @@ paths:
       summary: Save billing / stock preferences
       tags:
       - Onboarding
+  /api/v1/onboarding/data:
+    post:
+      description: The path is an option of the list onboarding_data_path (see /options).
+      operationId: chooseDataPath
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataPathRequest"
+        required: true
+      responses:
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: TENANCY_OPTION_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: TENANCY_ALREADY_LIVE
+      summary: "Data step: record how the data comes in (start fresh, files or current\
+        \ software)"
+      tags:
+      - Onboarding
   /api/v1/onboarding/go-live:
     get:
       operationId: readiness
@@ -11874,6 +11905,34 @@ paths:
       summary: "State, district and localities for a PIN code"
       tags:
       - Reference data
+  /api/v1/reorder/suggestions:
+    get:
+      description: "CALCULATIONS.md section 17. Without branchId, the first branch\
+        \ the person works at."
+      operationId: getReorderSuggestions
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderSuggestions"
+          description: Medicines in the short book or at their reorder point
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReorderSuggestions"
+          description: PURCHASE_ORDER_BRANCH_INVALID
+      summary: What to order in a branch
+      tags:
+      - Reorder
   /api/v1/report-centre:
     get:
       description: "Reports this person may open (grouped by `group`), with favourite\
@@ -14447,6 +14506,101 @@ paths:
       summary: Change some settings
       tags:
       - Settings
+  /api/v1/short-book:
+    get:
+      operationId: listShortBook
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBook"
+          description: Newest first
+      summary: The short book of a branch
+      tags:
+      - Reorder
+    post:
+      operationId: addToShortBook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortBookRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: Added
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: PURCHASE_SHORTBOOK_EXISTS
+      summary: Add a medicine to the short book
+      tags:
+      - Reorder
+  /api/v1/short-book/{id}/close:
+    post:
+      description: "If-Match: its version."
+      operationId: closeShortBookEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortBookCloseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: Closed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: PURCHASE_SHORTBOOK_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShortBookEntry"
+          description: COMMON_VERSION_CONFLICT
+      summary: Mark a short book entry ordered or closed
+      tags:
+      - Reorder
   /api/v1/stock:
     get:
       description: "One line per medicine that has a batch, summed over its batches,\
@@ -21347,6 +21501,15 @@ components:
           type: string
         value:
           type: string
+    DataPathRequest:
+      type: object
+      properties:
+        path:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - path
     DebitNoteDetail:
       type: object
       properties:
@@ -28160,6 +28323,14 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - label
+    ReorderBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     ReorderLevel:
       type: object
       properties:
@@ -28227,6 +28398,78 @@ components:
       required:
       - branchId
       - minQty
+    ReorderRow:
+      type: object
+      properties:
+        avgDailySale:
+          type: string
+        computedMax:
+          type: string
+        computedMin:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        maxQty:
+          type: string
+        minQty:
+          type: string
+        onHand:
+          type: string
+        onOrder:
+          type: string
+        rate:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        reorderPoint:
+          type: string
+        shortBookId:
+          type: string
+          format: uuid
+        shortBookVersion:
+          type: integer
+          format: int64
+        soldQty:
+          type: string
+        suggestedQty:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+    ReorderSuggestions:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderBranch"
+        canManage:
+          type: boolean
+        coverDays:
+          type: integer
+          format: int32
+        leadTimeDays:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReorderRow"
+        velocityDays:
+          type: integer
+          format: int32
     ReplacementItem:
       type: object
       properties:
@@ -29939,6 +30182,72 @@ components:
         version:
           type: integer
           format: int64
+    ShortBook:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShortBookEntry"
+    ShortBookCloseRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          maxLength: 10
+          minLength: 0
+        purchaseOrderId:
+          type: string
+          format: uuid
+      required:
+      - outcome
+    ShortBookEntry:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        note:
+          type: string
+        purchaseOrderId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    ShortBookRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+        qty:
+          type: string
+          maxLength: 20
+          minLength: 0
+      required:
+      - itemId
     SignupRequest:
       type: object
       properties:
