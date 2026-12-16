@@ -49,6 +49,7 @@ public enum AuditEntity {
     FREE_QTY_SCHEME("Free-quantity scheme"),
 
     RACK("Rack"),
+    BATCH_CATEGORY("Batch category"),
     STOCK_ADJUSTMENT("Stock adjustment"),
     ITEM_BRANCH_SETTING("Reorder level"),
     BATCH("Batch"),

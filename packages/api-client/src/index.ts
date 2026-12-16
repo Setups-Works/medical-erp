@@ -392,6 +392,11 @@ export type Rack = S["Rack"];
 export type RackPage = S["RackPage"];
 export type NewRackRequest = S["NewRackRequest"];
 export type RackUpdateRequest = S["RackUpdateRequest"];
+// batch categories (IJX-03)
+export type BatchCategory = S["BatchCategory"];
+export type BatchCategoryPage = S["BatchCategoryPage"];
+export type BatchCategoryCreateRequest = S["BatchCategoryCreateRequest"];
+export type BatchCategoryUpdateRequest = S["BatchCategoryUpdateRequest"];
 export type ExpiryPage = S["ExpiryPage"];
 export type ExpiryBatch = S["ExpiryBatch"];
 export type DamagedLine = S["DamagedLine"];

@@ -757,7 +757,7 @@ const ACTIVITY_MODULES = [
   ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
   ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE", "SALES_ROUTE", "CUSTOMER_SALES_SETUP"]],
   ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
-  ["INVENTORY", "Inventory", ["RACK", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
+  ["INVENTORY", "Inventory", ["RACK", "BATCH_CATEGORY", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
   ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
   ["DEVICES", "Devices and counters", ["DEVICE", "PRINTER_PROFILE", "COUNTER"]],
   ["OTHER", "Other", []],
@@ -3287,6 +3287,111 @@ const rackHandlers = [
   ),
 ];
 
+// ---- batch categories (IJX-03): synthetic. Starts EMPTY, like the real API (the pharmacy makes its own). E2E / dev switches, sessionStorage
+// (comma separated): "meno.mock.batchcategories" = "sample" (a few categories, one inactive, to look at) / "many" (60 more, to test paging) /
+// "conflict" (the next change answers a version conflict) / "error" (the list answers 500).
+type MockBatchCategory = { id: string; code: string; name: string; description?: string; active: boolean; updatedAt: string; version: number; key?: string };
+const mockBatchCategories: MockBatchCategory[] = [];
+let batchCategoriesSeeded = false;
+const bcAt = (n: number) => new Date(Date.UTC(2026, 11, 1) + n * 3_600_000).toISOString();
+const bcId = (n: number) => `00000000-0000-4000-8000-0000000f${String(n).padStart(4, "0")}`;
+/** Sample rows are loaded once, when the switch is on at the first request. */
+function seedBatchCategories() {
+  if (batchCategoriesSeeded) return;
+  batchCategoriesSeeded = true;
+  if (mockSwitch("meno.mock.batchcategories", "sample")) {
+    mockBatchCategories.push(
+      { id: bcId(1), code: "COLD-CHAIN", name: "Cold chain", description: "Keep at 2 to 8 degrees", active: true, updatedAt: bcAt(1), version: 0 },
+      { id: bcId(2), code: "HIGH-VALUE", name: "High value", description: "Locked cabinet", active: true, updatedAt: bcAt(2), version: 0 },
+      { id: bcId(3), code: "NARCOTIC", name: "Narcotics", active: true, updatedAt: bcAt(3), version: 0 },
+      { id: bcId(4), code: "OLD-GROUP", name: "Old group", description: "No longer used", active: false, updatedAt: bcAt(4), version: 1 },
+    );
+  }
+  if (mockSwitch("meno.mock.batchcategories", "many")) {
+    for (let n = 0; n < 60; n++) mockBatchCategories.push({ id: bcId(100 + n), code: `GROUP-${String(n).padStart(2, "0")}`, name: `Sample group ${String(n).padStart(2, "0")}`, active: true, updatedAt: bcAt(100 + n), version: 0 });
+  }
+}
+const bcView = (c: MockBatchCategory) => ({ id: c.id, code: c.code, name: c.name, description: c.description, active: c.active, updatedAt: c.updatedAt, version: c.version });
+const canBc = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "inventory.batchcategory.manage" : "inventory.batchcategory.view");
+const bcKey = (name: string) => name.replace(/\s/g, "").toLowerCase();
+/** The values to store, or the Problem answer, following BatchCategoryService and BatchCategoryController. */
+function checkBatchCategory(b: Json, withCode: boolean, exceptId?: string) {
+  const code = withCode ? str(b.code)?.toUpperCase() : undefined;
+  const name = str(b.name)?.replace(/\s+/g, " ");
+  const description = str(b.description)?.replace(/\s+/g, " ");
+  if (withCode && (!code || !/^[A-Z0-9/_-]{1,30}$/.test(code))) return adjField("code", "Use 1 to 30 letters, digits, hyphens, underscores or slashes.");
+  if (!name || name.length > 100) return adjField("name", "Enter the category name (up to 100 characters).");
+  if (description && description.length > 300) return adjField("description", "Use up to 300 characters.");
+  if (withCode && mockBatchCategories.some((c) => c.code === code)) return problem(409, "INVENTORY_BATCH_CATEGORY_CODE_TAKEN", "A batch category with this code already exists.");
+  if (mockBatchCategories.some((c) => c.id !== exceptId && bcKey(c.name) === bcKey(name))) return problem(409, "INVENTORY_BATCH_CATEGORY_NAME_TAKEN", "A batch category with this name already exists.");
+  return { code, name, description: description || undefined };
+}
+const batchCategoryHandlers = [
+  http.get(
+    `${API}/batch-categories`,
+    withAuth(({ user, request }) => {
+      if (!canBc(user)) return denied();
+      if (mockSwitch("meno.mock.batchcategories", "error")) return problem(500, "HTTP_500", "Server error.");
+      seedBatchCategories();
+      const p = new URL(request.url).searchParams;
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      const active = p.get("active");
+      const matching = mockBatchCategories.filter((c) => !q || `${c.code} ${c.name}`.toLowerCase().includes(q));
+      const all = matching.filter((c) => active == null || c.active === (active === "true")).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      const counts = { activeCount: matching.filter((c) => c.active).length, inactiveCount: matching.filter((c) => !c.active).length };
+      return HttpResponse.json({ ...pageOf(all.map(bcView), p), counts });
+    }),
+  ),
+  http.get(
+    `${API}/batch-categories/:id`,
+    withAuth(({ user, params }) => {
+      if (!canBc(user)) return denied();
+      seedBatchCategories();
+      const c = mockBatchCategories.find((x) => x.id === params.id);
+      if (!c) return problem(404, "INVENTORY_BATCH_CATEGORY_NOT_FOUND", "This batch category doesn't exist.");
+      return HttpResponse.json(bcView(c), { headers: { ETag: `"${c.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/batch-categories`,
+    withAuth(async ({ user, request }) => {
+      if (!canBc(user, true)) return denied();
+      seedBatchCategories();
+      const b = await body(request);
+      const key = request.headers.get("Idempotency-Key") ?? undefined;
+      const earlier = key ? mockBatchCategories.find((c) => c.key === key) : undefined;
+      if (earlier) {
+        if (earlier.code !== str(b.code)?.toUpperCase()) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request key was already used for a different batch category.");
+        return HttpResponse.json(bcView(earlier), { headers: { ETag: `"${earlier.version}"`, "Idempotent-Replayed": "true" } });
+      }
+      const checked = checkBatchCategory(b, true);
+      if (checked instanceof Response) return checked;
+      const c: MockBatchCategory = { id: newId(), code: checked.code ?? "", name: checked.name ?? "", description: checked.description, active: true, updatedAt: new Date().toISOString(), version: 0, key };
+      mockBatchCategories.push(c);
+      return HttpResponse.json(bcView(c), { status: 201, headers: { ETag: '"0"', Location: `/api/v1/batch-categories/${c.id}` } });
+    }),
+  ),
+  http.put(
+    `${API}/batch-categories/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canBc(user, true)) return denied();
+      seedBatchCategories();
+      const c = mockBatchCategories.find((x) => x.id === params.id);
+      if (!c) return problem(404, "INVENTORY_BATCH_CATEGORY_NOT_FOUND", "This batch category doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== c.version) return conflict();
+      if (mockSwitch("meno.mock.batchcategories", "conflict")) {
+        // Someone else saved first: the stored version moves on, so reloading shows a current one.
+        c.version += 1;
+        return conflict();
+      }
+      const b = await body(request);
+      if (typeof b.active !== "boolean") return adjField("active", "must not be null");
+      const checked = checkBatchCategory(b, false, c.id);
+      if (checked instanceof Response) return checked;
+      const same = checked.name === c.name && checked.description === c.description && b.active === c.active;
+      if (!same) Object.assign(c, { name: checked.name, description: checked.description, active: b.active, updatedAt: new Date().toISOString(), version: c.version + 1 });
+      return HttpResponse.json(bcView(c), { headers: { ETag: `"${c.version}"` } });
 // ---- bundles / kits (CAT-26): synthetic, over the medicines above. Switch (sessionStorage, comma separated): "meno.mock.bundles" =
 // "error" (the list fails) / "empty" (no bundles) / "conflict" (saving answers a version conflict) / "many" (30 more bundles, to test paging).
 type MockBundle = { id: string; code?: string; name: string; barcode?: string; active: boolean; components: { itemId: string; qty: string }[]; updatedAt: string; version: number };
@@ -8910,6 +9015,7 @@ export const builtHandlers = [
   ...damagedHandlers,
   ...adjustmentHandlers,
   ...rackHandlers,
+  ...batchCategoryHandlers,
   ...bundleHandlers,
   ...lowStockHandlers,
   ...valuationHandlers,

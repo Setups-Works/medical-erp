@@ -281,6 +281,9 @@ tags:
   name: Brands
 - description: In-app alerts switched off per role or by a person for themselves.
   name: Notification choices
+- description: "Groups a pharmacy makes for its batches, such as cold chain or high\
+    \ value."
+  name: Batch categories
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
@@ -1187,6 +1190,7 @@ paths:
           - SALES_RETURN
           - FREE_QTY_SCHEME
           - RACK
+          - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
           - ITEM_BRANCH_SETTING
           - BATCH
@@ -1396,6 +1400,7 @@ paths:
           - SALES_RETURN
           - FREE_QTY_SCHEME
           - RACK
+          - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
           - ITEM_BRANCH_SETTING
           - BATCH
@@ -2335,6 +2340,215 @@ paths:
       summary: What a scanned code finds
       tags:
       - Barcodes
+  /api/v1/batch-categories:
+    get:
+      description: "q finds codes and names containing it (those starting with it\
+        \ first); active = true / false filters. counts gives the active and inactive\
+        \ categories that match q, whatever the active filter. Giving a batch a category\
+        \ and reporting by category are NOT built yet."
+      operationId: listBatchCategories
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategoryPage"
+          description: One page of batch categories
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategoryPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Batch categories by code or name (page envelope)
+      tags:
+      - Batch categories
+    post:
+      description: "The code is stored upper-case and must be free whatever the case;\
+        \ it cannot be changed later. The name must be free ignoring case and spaces.\
+        \ Send an Idempotency-Key (UUID): repeating the request with the same key\
+        \ returns the same category (200, Idempotent-Replayed: true)."
+      operationId: createBatchCategory
+      parameters:
+      - description: Client-generated UUID; repeat it when retrying the same category
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCategoryCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Added; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: "INVENTORY_BATCH_CATEGORY_CODE_TAKEN, INVENTORY_BATCH_CATEGORY_NAME_TAKEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_IDEMPOTENCY_MISMATCH
+      summary: Add a batch category
+      tags:
+      - Batch categories
+  /api/v1/batch-categories/{id}:
+    get:
+      description: ETag = version. Another business's id is 404.
+      operationId: getBatchCategory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: The batch category
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: INVENTORY_BATCH_CATEGORY_NOT_FOUND
+      summary: One batch category
+      tags:
+      - Batch categories
+    put:
+      description: "If-Match: its version. The code cannot change. active = false\
+        \ deactivates it, active = true brings it back. Saving without changes keeps\
+        \ the version. Never deleted."
+      operationId: updateBatchCategory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCategoryUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: INVENTORY_BATCH_CATEGORY_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: "INVENTORY_BATCH_CATEGORY_NAME_TAKEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCategory"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a batch category (whole set of values)
+      tags:
+      - Batch categories
   /api/v1/branches:
     get:
       description: "Head office first, then in the order they were added. Each item\
@@ -20028,6 +20242,94 @@ components:
           type: string
         kindLabel:
           type: string
+    BatchCategory:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        description:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    BatchCategoryCounts:
+      type: object
+      properties:
+        activeCount:
+          type: integer
+          format: int64
+        inactiveCount:
+          type: integer
+          format: int64
+    BatchCategoryCreateRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: "\\s*[A-Za-z0-9/_-]{1,30}\\s*"
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - code
+      - name
+    BatchCategoryPage:
+      type: object
+      properties:
+        counts:
+          $ref: "#/components/schemas/BatchCategoryCounts"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchCategory"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    BatchCategoryUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        description:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - active
+      - name
     BatchDetail:
       type: object
       properties:
