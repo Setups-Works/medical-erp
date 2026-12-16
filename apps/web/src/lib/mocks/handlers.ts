@@ -1483,6 +1483,30 @@ const addItemHandlers = [
       return new HttpResponse(null, { status: 204 });
     }),
   ),
+  // Label print options (INV-15): the same lists as meno.catalog.labels.* in application.yml. "meno.mock.labels" = "error" makes it answer 500.
+  http.get(
+    `${API}/barcodes/label-options`,
+    withAuth(({ user }) => {
+      if (!permissionsOf(user).includes("catalog.barcode.print")) return denied();
+      if (mockSwitch("meno.mock.labels", "error")) return problem(500, "HTTP_500", "Server error.");
+      return HttpResponse.json({
+        sizes: [
+          { code: "SMALL_38X25", label: "38 x 25 mm (small)", widthMm: "38", heightMm: "25" },
+          { code: "STANDARD_50X25", label: "50 x 25 mm (standard)", widthMm: "50", heightMm: "25" },
+          { code: "LARGE_50X30", label: "50 x 30 mm (large)", widthMm: "50", heightMm: "30" },
+        ],
+        fields: [
+          { code: "NAME", label: "Medicine name", defaultOn: true },
+          { code: "PACK", label: "Pack", defaultOn: true },
+          { code: "BATCH", label: "Batch no", defaultOn: true },
+          { code: "EXPIRY", label: "Expiry", defaultOn: true },
+          { code: "MRP", label: "MRP", defaultOn: true },
+          { code: "BARCODE_TEXT", label: "Barcode number", defaultOn: true },
+        ],
+        maxPerJob: 200,
+      });
+    }),
+  ),
   http.get(`${API}/barcodes/kinds`, withAuth(({ user }) => (permissionsOf(user).includes("catalog.item.view") ? HttpResponse.json(MOCK_BARCODE_KINDS.map(([code, label]) => ({ code, label }))) : denied()))),
   http.get(
     `${API}/barcodes/lookup`,
@@ -2747,7 +2771,9 @@ const stockHandlers = [
     withAuth(({ user, params, request }) => {
       if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
       if (stockMode() === "error") return problem(500, "HTTP_500", "Server error.");
-      const item = stockItems().find((i) => i.id === String(params.itemId));
+      // The mock stock list has its own ids: catalog medicine number N (Print labels) shows stock item N.
+      const catalogNo = mockItems().some((c) => c.id === String(params.itemId)) ? Number(String(params.itemId).slice(-12)) : undefined;
+      const item = stockItems().find((i) => i.id === String(params.itemId) || (catalogNo !== undefined && i.id === stockId(catalogNo)));
       if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
       const includeEmpty = new URL(request.url).searchParams.get("includeEmpty") === "true";
       return HttpResponse.json({ item: { id: item.id, code: item.code, name: item.name }, batches: item.batches.filter((b) => includeEmpty || b.qty > 0).sort((a, b) => a.expiryInDays - b.expiryInDays).map(batchView) });

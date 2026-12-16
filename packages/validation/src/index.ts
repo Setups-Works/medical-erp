@@ -42,6 +42,7 @@ export * from "./auditStream";
 export * from "./platformPlans";
 export * from "./platformSubscription";
 export * from "./customerHealth";
+export * from "./barcodeLabels";
 export * from "./bundle";
 export * from "./purchaseEntry";
 export * from "./shortBook";

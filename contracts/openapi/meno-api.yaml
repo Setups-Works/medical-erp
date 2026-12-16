@@ -2279,6 +2279,28 @@ paths:
       summary: "The barcode kinds, for the filter"
       tags:
       - Barcodes
+  /api/v1/barcodes/label-options:
+    get:
+      description: "Label sizes in millimetres, the fields a label can show and the\
+        \ most labels in one job. All from configuration (meno.catalog.labels.*),\
+        \ the same for every business. Needs catalog.barcode.print."
+      operationId: labelOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelOptions"
+          description: The options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabelOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Options of the label print screen (INV-15)
+      tags:
+      - Barcodes
   /api/v1/barcodes/lookup:
     get:
       description: "The barcode and its medicine, ignoring case."
@@ -25363,6 +25385,40 @@ components:
         code:
           type: string
         label:
+          type: string
+    LabelField:
+      type: object
+      properties:
+        code:
+          type: string
+        defaultOn:
+          type: boolean
+        label:
+          type: string
+    LabelOptions:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelField"
+        maxPerJob:
+          type: integer
+          format: int32
+        sizes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelSize"
+    LabelSize:
+      type: object
+      properties:
+        code:
+          type: string
+        heightMm:
+          type: string
+        label:
+          type: string
+        widthMm:
           type: string
     LegalHoldRequest:
       type: object
