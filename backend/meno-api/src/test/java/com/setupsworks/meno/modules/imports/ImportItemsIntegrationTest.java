@@ -87,6 +87,51 @@ class ImportItemsIntegrationTest {
     // ------------------------------------------------------------------ the whole flow, every rule
 
     @Test
+    void missingManufacturersAreListedForReviewAndCreatedOnApproval() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "impmiss", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "impmiss2", "items-terms");
+        addManufacturer(owner, "Sleepy Pharma", false);
+        addManufacturer(other, "New Pharma", true); // another business's does not count
+        String csv = String.join("\n", "Medicine name,Manufacturer",
+                "One Tablet,New Pharma",
+                "Two Tablet,new  pharma",
+                "Three Tablet,Second Maker",
+                "Four Tablet,Sleepy Pharma");
+
+        // Off (the default): unknown manufacturers are row errors, as before.
+        UUID strict = upload(owner, "items", "strict.csv", csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        awaitStatus(owner, strict, "VALIDATED");
+        call(get(URL + "/" + strict), owner).andExpect(jsonPath("$.validRows").value(0))
+                .andExpect(jsonPath("$.createMissing").value(false)).andExpect(jsonPath("$.newMasters").isEmpty());
+
+        // On: listed once per name with the rows asking, nothing created yet.
+        String res = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(URL)
+                .file(csvFile("make.csv", csv.getBytes(java.nio.charset.StandardCharsets.UTF_8))).param("type", "items")
+                .param("createMissing", "true").header("Authorization", owner.bearer()))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        UUID job = UUID.fromString(com.jayway.jsonpath.JsonPath.read(res, "$.id"));
+        awaitStatus(owner, job, "VALIDATED");
+        call(get(URL + "/" + job), owner).andExpect(jsonPath("$.validRows").value(3))
+                .andExpect(jsonPath("$.errorRows").value(1)) // the inactive one stays an error
+                .andExpect(jsonPath("$.newMasters.length()").value(2))
+                .andExpect(jsonPath("$.newMasters[0].kind").value("MANUFACTURER"))
+                .andExpect(jsonPath("$.newMasters[0].name").value("New Pharma"))
+                .andExpect(jsonPath("$.newMasters[0].rows").value(2))
+                .andExpect(jsonPath("$.newMasters[1].name").value("Second Maker"));
+        assertThat(count(owner, "select count(*) from manufacturer")).isEqualTo(1);
+
+        approve(owner, job);
+        awaitStatus(owner, job, "COMPLETED");
+        call(get(URL + "/" + job), owner).andExpect(jsonPath("$.createdRows").value(3));
+        assertThat(count(owner, "select count(*) from manufacturer")).isEqualTo(3);
+        assertThat(count(owner, "select count(*) from item i join manufacturer m on m.id = i.manufacturer_id"
+                + " where m.name = 'New Pharma'")).isEqualTo(2);
+        assertThat(count(owner, "select count(*) from audit_log where entity_type = 'MANUFACTURER' and action = 'CREATE'"))
+                .isEqualTo(2);
+        assertThat(count(other, "select count(*) from manufacturer")).isEqualTo(1);
+    }
+
+    @Test
     void checkReviewApproveWithEveryRowRule() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "impowner", "items-terms");
         addManufacturer(owner, "Acme Labs", true);

@@ -9354,6 +9354,7 @@ export interface components {
             totalPages: number;
         };
         ImportJobView: {
+            createMissing: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: uuid */
@@ -9367,6 +9368,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             message?: string | null;
+            newMasters: components["schemas"]["ImportNewMaster"][];
             originalName: string;
             /** Format: uuid */
             rerunOf?: string | null;
@@ -9385,6 +9387,12 @@ export interface components {
             /** Format: int64 */
             version: number;
             warnings: string[];
+        };
+        ImportNewMaster: {
+            kind: string;
+            name: string;
+            /** Format: int32 */
+            rows: number;
         };
         ImportRowError: {
             code: string;
@@ -9419,6 +9427,7 @@ export interface components {
         };
         ImportTypeView: {
             allowed: boolean;
+            canCreateMasters: boolean;
             columns: components["schemas"]["ImportColumn"][];
             label: string;
             /** Format: int64 */
@@ -13253,6 +13262,8 @@ export interface components {
             count?: number;
         };
         UploadForm: {
+            /** @description Create missing masters the type supports, after review (CAT-29) */
+            createMissing?: boolean;
             /**
              * Format: binary
              * @description CSV (UTF-8) or Excel .xlsx file
