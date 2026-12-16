@@ -4,6 +4,8 @@ Format and approval rules: [../AGENTS.md](../AGENTS.md). Formulas: [docs/archite
 
 | File | Cases | Covers |
 |---|---|---|
+| `gst/cess.json` | 8 | §3a cess on exclusive and MRP-inclusive lines, inter-state (never split), discount before cess, per-line rounding |
+| `gst/place-of-supply.json` | 6 | §4 delivery state from GSTIN, state on record or the branch |
 | `gst/gst-core.json` | 10 | MRP-inclusive retail at 0 / 5 / 18 %, intra vs inter-state, discount before back-calculation, odd paisa split ⚠, mixed rates, round-off up and down |
 | `pricing/exclusive.json` | 6 | PTR (GST-exclusive) lines, trade discount, multi-line, large quantity, half-up at the third decimal, 100 % discount |
 | `schemes/free-and-scheme.json` | 4 | Free quantity, scheme % then trade discount ⚠, half scheme in loose units, inter-state scheme |
@@ -16,7 +18,7 @@ Format and approval rules: [../AGENTS.md](../AGENTS.md). Formulas: [docs/archite
 | `inventory/reorder-expiry.json` | 8 | §17 reorder point and quantity, §18 expiry status |
 | `documents/combined-bill.json` | 3 | §22 combined distributor bill with returns, replacement and charges |
 
-**72 cases, all `"draft"`, all passing** in `packages/billing-engine` (`pnpm --filter @meno/billing-engine test`). The first 20 come from `scripts/vectors/generate-draft-vectors.ts` (Hub teaching engine); the other 52 from `scripts/vectors/generate_extended_vectors.py`, an independent Python implementation — so the TypeScript engine was checked against numbers it did not produce. Before any engine treats them as the contract:
+**86 cases, all `"draft"`, all passing** (the 14 cess and place-of-supply cases were added on 15-12-2026 by `scripts/vectors/generate_cess_vectors.py`) in `packages/billing-engine` (`pnpm --filter @meno/billing-engine test`). The first 20 come from `scripts/vectors/generate-draft-vectors.ts` (Hub teaching engine); the other 52 from `scripts/vectors/generate_extended_vectors.py`, an independent Python implementation — so the TypeScript engine was checked against numbers it did not produce. Before any engine treats them as the contract:
 
 1. Prakalya recomputes each case by hand (or in a spreadsheet) and records it in `source`.
 2. Cases that touch a ⚠ rule (odd-paisa split, scheme order, cash discount) wait for the CA's answer in `docs/compliance/RULES_TO_CONFIRM.md`.
