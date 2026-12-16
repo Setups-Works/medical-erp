@@ -8233,6 +8233,120 @@ const doctorHandlers = [
   http.put(`${API}/doctors/:id`, withAuth(({ user, request, params }) => (permissionsOf(user).includes("compliance.doctor.manage") ? saveDoctor(request, user.tenantId, String(params.id)) : denied()))),
 ];
 
+// ---------------------------------------------------------------- pharmacist master (compliance PharmacistController, CMP-04)
+// Starts EMPTY, like the real API. E2E / dev switches, sessionStorage (comma separated): "meno.mock.pharmacists" = "sample" (a few
+// pharmacists, one inactive, one expired, one ending soon) / "many" (60 more, to test paging) / "conflict" (the next change answers a
+// version conflict) / "error" (the list answers 500) / "empty" (explicitly nothing, the default).
+type MockPharmacist = { id: string; tenantId: string; name: string; regNo: string; councilState: string; qualification?: string; phone?: string; branchId?: string; validUntil?: string; notes?: string; active: boolean; version: number; updatedAt: string };
+const mockPharmacists: MockPharmacist[] = [];
+let pharmacistsSeeded = false;
+const PHARMACIST_WARNING_DAYS = 60;
+const phDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+const phId = (n: number) => `00000000-0000-4000-8000-0000000e${String(n).padStart(4, "0")}`;
+/** Sample rows are loaded once, when the switch is on at the first request. */
+function seedPharmacists(tenantId: string) {
+  if (pharmacistsSeeded) return;
+  pharmacistsSeeded = true;
+  const base = { tenantId, active: true, version: 0, updatedAt: new Date().toISOString() };
+  if (mockSwitch("meno.mock.pharmacists", "sample")) {
+    mockPharmacists.push(
+      { ...base, id: phId(1), name: "Test Priya", regNo: "TNPC 1001", councilState: "33", qualification: "B.Pharm", phone: "9876500001", validUntil: phDay(400) },
+      { ...base, id: phId(2), name: "Test Mani", regNo: "TNPC 2002", councilState: "33", qualification: "D.Pharm", branchId: MOCK_BRANCH_MAIN, validUntil: phDay(20) },
+      { ...base, id: phId(3), name: "Test Old", regNo: "KSPC 3003", councilState: "29", validUntil: phDay(-5) },
+      { ...base, id: phId(4), name: "Test Retired", regNo: "TNPC 4004", councilState: "33", active: false, version: 1 },
+    );
+  }
+  if (mockSwitch("meno.mock.pharmacists", "many")) {
+    for (let n = 0; n < 60; n++) mockPharmacists.push({ ...base, id: phId(100 + n), name: `Test Pharmacist ${String(n).padStart(2, "0")}`, regNo: `TNPC ${5000 + n}`, councilState: "33" });
+  }
+}
+const phExpiry = (p: MockPharmacist) => (!p.validUntil ? undefined : p.validUntil < phDay(0) ? "EXPIRED" : p.validUntil <= phDay(PHARMACIST_WARNING_DAYS) ? "EXPIRING" : undefined);
+const pharmacistView = (p: MockPharmacist) => {
+  const { tenantId: _tenantId, active, ...rest } = p;
+  return { ...rest, councilStateName: doctorStateName(p.councilState), branchName: p.branchId ? MOCK_BRANCH_NAMES[p.branchId] : undefined, expiry: active ? phExpiry(p) : undefined, status: active ? "ACTIVE" : "INACTIVE" };
+};
+const canPharmacist = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "compliance.pharmacist.manage" : "compliance.pharmacist.view");
+async function savePharmacist(request: Request, tenantId: string, id?: string) {
+  seedPharmacists(tenantId);
+  const existing = id ? mockPharmacists.find((x) => x.id === id && x.tenantId === tenantId) : undefined;
+  if (id && !existing) return problem(404, "COMPLIANCE_PHARMACIST_NOT_FOUND", "This pharmacist doesn't exist.");
+  if (existing && mockSwitch("meno.mock.pharmacists", "conflict")) {
+    // Someone else saved first: the stored version moves on, so reloading shows a current one.
+    existing.version += 1;
+    return conflict();
+  }
+  if (existing && ifMatchOf(request) !== existing.version) return conflict();
+  const b = await body(request);
+  const tidy = (v: unknown) => str(v)?.replace(/\s+/g, " ");
+  const name = tidy(b.name);
+  const regNo = tidy(b.regNo);
+  const councilState = str(b.councilState);
+  const branchId = str(b.branchId);
+  const validUntil = str(b.validUntil);
+  const phone = str(b.phone);
+  if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter the pharmacist's name.");
+  if (!regNo) return invalid("COMMON_VALIDATION_FAILED", "Enter the registration number.");
+  if (!councilState) return invalid("COMMON_VALIDATION_FAILED", "Choose the state council.");
+  if (phone && !/^[6-9][0-9]{9}$/.test(phone)) return invalid("COMMON_VALIDATION_FAILED", "Enter a 10-digit mobile number starting with 6, 7, 8 or 9.");
+  if (!STATES.some((s) => s.code === councilState)) return problem(422, "COMPLIANCE_STATE_UNKNOWN", "Choose a state from the list.", { field: "councilState" });
+  if (branchId && !MOCK_BRANCH_NAMES[branchId]) return problem(422, "COMPLIANCE_BRANCH_UNAVAILABLE", "Choose a branch from the list.", { field: "branchId" });
+  if (validUntil && (validUntil < "1950-01-01" || validUntil > phDay(50 * 365))) return problem(422, "COMPLIANCE_PHARMACIST_DATE_INVALID", "Enter a valid-until date between 1950-01-01 and " + phDay(50 * 365) + ".", { field: "validUntil" });
+  if (mockPharmacists.some((x) => x.tenantId === tenantId && x.id !== id && x.councilState === councilState && regKey(x.regNo) === regKey(regNo)))
+    return problem(409, "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN", "A pharmacist with this registration number is already saved for this state council.", { field: "regNo" });
+  const values = { name, regNo, councilState, qualification: tidy(b.qualification), phone, branchId, validUntil, notes: tidy(b.notes), active: existing ? b.active !== false : true };
+  const same = existing && (Object.keys(values) as (keyof typeof values)[]).every((k) => values[k] === existing[k]);
+  const next: MockPharmacist = same ? existing : { ...values, id: existing?.id ?? newId(), tenantId, version: existing ? existing.version + 1 : 0, updatedAt: new Date().toISOString() };
+  if (existing && !same) mockPharmacists[mockPharmacists.indexOf(existing)] = next;
+  else if (!existing) mockPharmacists.push(next);
+  return HttpResponse.json(pharmacistView(next), { status: existing ? 200 : 201, headers: { ETag: `"${next.version}"` } });
+}
+const pharmacistHandlers = [
+  http.get(
+    `${API}/pharmacists/options`,
+    withAuth(({ user }) =>
+      canPharmacist(user)
+        ? HttpResponse.json({
+            states: STATES.map(({ code, name }) => ({ code, name })),
+            branches: Object.entries(MOCK_BRANCH_NAMES).map(([id, name]) => ({ id, name, code: name.slice(0, 4).toUpperCase() })),
+            limits: { nameMax: 100, regNoMax: 40, qualificationMax: 40, notesMax: 200, expiryWarningDays: PHARMACIST_WARNING_DAYS, minSearchLength: 2, earliestValidUntil: "1950-01-01", latestValidUntil: phDay(50 * 365) },
+          })
+        : denied(),
+    ),
+  ),
+  http.get(
+    `${API}/pharmacists`,
+    withAuth(({ user, request }) => {
+      if (!canPharmacist(user)) return denied();
+      if (mockSwitch("meno.mock.pharmacists", "error")) return problem(500, "HTTP_500", "Server error.");
+      seedPharmacists(user.tenantId);
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return problem(400, "COMPLIANCE_SEARCH_TOO_SHORT", "Type at least 2 characters to search.", { field: "q" });
+      const status = p.get("status") ?? "ACTIVE";
+      const branchId = p.get("branchId");
+      const matching = mockPharmacists
+        .filter((x) => x.tenantId === user.tenantId)
+        .filter((x) => !q || [x.name, x.regNo].some((v) => v.toLowerCase().includes(q)))
+        .filter((x) => !branchId || !x.branchId || x.branchId === branchId);
+      const rows = matching.filter((x) => status === "ALL" || (status === "ACTIVE") === x.active).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      const live = matching.filter((x) => x.active).map(phExpiry);
+      const summary = { active: live.length, inactive: matching.length - live.length, expiring: live.filter((e) => e === "EXPIRING").length, expired: live.filter((e) => e === "EXPIRED").length };
+      return HttpResponse.json({ ...pageOf(rows.map(pharmacistView), p), summary });
+    }),
+  ),
+  http.get(
+    `${API}/pharmacists/:id`,
+    withAuth(({ user, params }) => {
+      if (!canPharmacist(user)) return denied();
+      seedPharmacists(user.tenantId);
+      const x = mockPharmacists.find((r) => r.id === params.id && r.tenantId === user.tenantId);
+      return x ? HttpResponse.json(pharmacistView(x), { headers: { ETag: `"${x.version}"` } }) : problem(404, "COMPLIANCE_PHARMACIST_NOT_FOUND", "This pharmacist doesn't exist.");
+    }),
+  ),
+  http.post(`${API}/pharmacists`, withAuth(({ user, request }) => (canPharmacist(user, true) ? savePharmacist(request, user.tenantId) : denied()))),
+  http.put(`${API}/pharmacists/:id`, withAuth(({ user, request, params }) => (canPharmacist(user, true) ? savePharmacist(request, user.tenantId, String(params.id)) : denied()))),
+];
+
 // ---------------------------------------------------------------- prescription register (compliance PrescriptionController, CMP-03)
 // Local-only stand-in for the encrypted vault: records live in memory for the session. Every name, address, drug and batch is
 // synthetic test text typed by the tester; nothing is seeded. Reads need a purpose, like the API.
@@ -9071,6 +9185,7 @@ export const builtHandlers = [
   ...supplierClaimHandlers,
   ...heldBillHandlers,
   ...doctorHandlers,
+  ...pharmacistHandlers,
   ...prescriptionHandlers,
   ...ceilingHandlers,
   ...bannedHandlers,

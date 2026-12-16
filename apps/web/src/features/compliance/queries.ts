@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PharmacistRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
 import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
@@ -30,6 +30,38 @@ export function useSaveDoctor() {
   return useMutation({
     mutationFn: ({ id, version, body }: { id?: string; version?: number; body: DoctorRequest }) =>
       id ? api.put("/api/v1/doctors/{id}", { params: { id }, body, ifMatch: version ?? 0 }) : api.post("/api/v1/doctors", { body }),
+    onSuccess: reload,
+    // Someone else saved first: reload so the list shows what they wrote.
+    onError: (e) => (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? reload() : undefined),
+  });
+}
+
+// ---------------------------------------------------------------- pharmacists (CMP-04)
+
+export const PHARMACIST_PAGE_SIZE = 25;
+
+export type PharmacistFilter = { q?: string; status: string; branchId?: string };
+
+/** `status` is ACTIVE, INACTIVE or ALL; the summary counts in the answer cover the searched, branch-filtered list. */
+export function usePharmacists(filter: PharmacistFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.pharmacists(filter, page),
+    queryFn: () => api.get("/api/v1/pharmacists", { query: { ...filter, page, size: PHARMACIST_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The states, the branches and the limits for the form; they change rarely. */
+export const usePharmacistOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.pharmacistOptions, queryFn: () => api.get("/api/v1/pharmacists/options"), staleTime: 60 * 60_000, enabled });
+
+export function useSavePharmacist() {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: keys.compliance.all });
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id?: string; version?: number; body: PharmacistRequest }) =>
+      id ? api.put("/api/v1/pharmacists/{id}", { params: { id }, body, ifMatch: version ?? 0 }) : api.post("/api/v1/pharmacists", { body }),
     onSuccess: reload,
     // Someone else saved first: reload so the list shows what they wrote.
     onError: (e) => (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? reload() : undefined),
