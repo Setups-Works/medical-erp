@@ -83,3 +83,15 @@ export function useGstinLookup() {
 // ---------------------------------------------------------------- team step (identity /api/v1/team, AUT-09)
 // Shared with /admin/users, so they live in features/users.
 export { useInvitationAction, useInvitations, useInviteStaff, useTeamOptions } from "@/features/users/queries";
+
+/** The data step: record how the data comes in (start fresh, files, or current software). Imports run in the Import centre. */
+export function useChooseDataPath() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (path: string) => api.post("/api/v1/onboarding/data", { body: { path } }),
+    onSuccess: (checklist) => {
+      qc.setQueryData(k.checklist, checklist);
+      return qc.invalidateQueries({ queryKey: k.readiness });
+    },
+  });
+}

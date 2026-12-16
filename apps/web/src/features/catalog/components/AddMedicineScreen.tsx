@@ -12,6 +12,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions, useCreateItem, useHsnTax } from "../addQueries";
 import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, mrpHint, referenceToForm, type AddTab, type ReferenceField } from "../addUtils";
+import { ItemPriceDefaults } from "./ItemPriceDefaults";
+import { ItemStockDefaults } from "./ItemStockDefaults";
 import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
 import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 import { itemHref } from "../utils";
@@ -26,6 +28,10 @@ const RX_OPTIONS = [
 /** Error codes the API answers with that belong to one field. */
 const API_FIELDS = {
   CATALOG_ITEM_CODE_TAKEN: "code",
+  CATALOG_PREFERRED_SUPPLIER_INVALID: "supplier1",
+  CATALOG_DISCOUNT_ORDER_INVALID: "saleDiscountPct",
+  CATALOG_MARKUP_ORDER_INVALID: "minMarkupPct",
+  CATALOG_LEAD_TIME_INVALID: "leadTimeDays",
   CATALOG_SCHEDULE_UNKNOWN: "schedule",
   CATALOG_PACK_QUANTITY_INVALID: "packQuantity",
   CATALOG_DEPARTMENT_UNKNOWN: "department",
@@ -341,6 +347,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               </label>
             </div>
           </FieldGroup>
+          <ItemPriceDefaults form={form} />
         </TabsContent>
 
         <TabsContent value="stock" forceMount hidden={tab !== "stock"}>
@@ -365,6 +372,8 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               </div>
             </div>
           </FieldGroup>
+
+          <ItemStockDefaults form={form} />
 
           <FieldGroup title="Barcodes" description="Scan or type the code on the pack. EAN-8, UPC-A, EAN-13 and GTIN-14 need a right check digit. The same barcode can't be on two medicines." className="mt-6">
             <div className="flex flex-col gap-3" data-testid="add-barcodes">

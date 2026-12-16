@@ -89,3 +89,66 @@ export function invoiceToStrings(r: ReturnType<typeof calcInvoice>) {
     grandTotal: fixed(r.grandTotal, 2),
   };
 }
+
+// ---------------------------------------------------------------- cess (GST-01, CALCULATIONS.md section 3a)
+
+export type CessLineInput = LineInput & { cessPct?: DecimalString };
+export type CessLineResult = Omit<LineResult, "total"> & { cess: Dec; total: Dec };
+
+/**
+ * One line with compensation cess on the same taxable value as GST. Exclusive prices add cess on top; MRP-inclusive
+ * prices hold both: the taxable value is back-calculated at GST % + cess %, then the tax is split GST : cess. With
+ * cess 0 this equals `calcLine`. Cess is never split between CGST and SGST.
+ */
+export function calcLineWithCess(l: CessLineInput, mode: PriceMode, intraState: boolean, opts: CalcOptions = {}): CessLineResult {
+  const c = d(l.cessPct ?? "0");
+  if (c.isZero() || mode === "EXCLUSIVE") {
+    const r = calcLine(l, mode, intraState, opts);
+    const cess = c.isZero() ? ZERO : round(r.taxable.times(c).div(100), 2);
+    return { ...r, cess, total: r.total.plus(cess) };
+  }
+  const g = d(l.gstRate);
+  const gross = round(d(l.rate).times(l.qty), 4);
+  const scheme = round(gross.times(l.schemePct ?? "0").div(100), 4);
+  const discount = round(gross.minus(scheme).times(l.discountPct ?? "0").div(100), 4);
+  const amount = gross.minus(scheme).minus(discount);
+  const taxable4 = round(amount.times(100).div(g.plus(c).plus(100)), 4);
+  const tax = round(amount.minus(taxable4), 2);
+  const cess = round(tax.times(c).div(g.plus(c)), 2);
+  const gst = tax.minus(cess);
+  const taxable = amount.minus(tax);
+  const half = round(gst.div(2), 2);
+  const first = (opts.splitRounding ?? "cgst_first") === "cgst_first" ? half : gst.minus(half);
+  return { gross, scheme, discount, taxable, gst, cgst: intraState ? first : ZERO, sgst: intraState ? gst.minus(first) : ZERO, igst: intraState ? ZERO : gst, cess, total: amount };
+}
+
+export type CessInvoiceInput = { mode: PriceMode; intraState: boolean; lines: CessLineInput[] };
+
+export function calcInvoiceWithCess(inv: CessInvoiceInput, opts: CalcOptions & { roundToPlaces?: number } = {}) {
+  const lines = inv.lines.map((l) => calcLineWithCess(l, inv.mode, inv.intraState, opts));
+  const total = sum(lines.map((l) => l.total));
+  const grand = round(total, opts.roundToPlaces ?? 0);
+  return {
+    lines,
+    taxable: sum(lines.map((l) => l.taxable)),
+    cgst: sum(lines.map((l) => l.cgst)),
+    sgst: sum(lines.map((l) => l.sgst)),
+    igst: sum(lines.map((l) => l.igst)),
+    cess: sum(lines.map((l) => l.cess)),
+    total,
+    roundOff: grand.minus(total),
+    grandTotal: grand,
+  };
+}
+
+/** String view used by contracts/test-vectors (4 dp amounts, 2 dp taxes and cess). */
+export function cessInvoiceToStrings(r: ReturnType<typeof calcInvoiceWithCess>) {
+  return {
+    lines: r.lines.map((l) => ({
+      gross: fixed(l.gross, 4), scheme: fixed(l.scheme, 4), discount: fixed(l.discount, 4), taxable: fixed(l.taxable, 4),
+      gst: fixed(l.gst, 2), cgst: fixed(l.cgst, 2), sgst: fixed(l.sgst, 2), igst: fixed(l.igst, 2), cess: fixed(l.cess, 2), total: fixed(l.total, 4),
+    })),
+    taxable: fixed(r.taxable, 4), cgst: fixed(r.cgst, 2), sgst: fixed(r.sgst, 2), igst: fixed(r.igst, 2), cess: fixed(r.cess, 2),
+    total: fixed(r.total, 4), roundOff: fixed(r.roundOff, 2), grandTotal: fixed(r.grandTotal, 2),
+  };
+}
