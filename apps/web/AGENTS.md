@@ -220,6 +220,8 @@ Keyboard registry: `docs/design/KEYBOARD_SHORTCUTS.md` -> `scripts/shortcuts/bui
 ## Dashboard widgets (Hub #982)
 Build dashboard screens from `features/dashboard/components`: `KpiGrid` + `KpiTile` (no value = "Not available yet" and the reason, never 0), `TopList`, `TrendCard` (bars from decimal strings, `features/dashboard/trend.ts`; no screen uses it yet), `DashboardSkeleton` and `DashboardError`. Values arrive already formatted. Used by the financial and wholesale dashboards. Ask Meyyarivu before moving any of them to `packages/ui`.
 
+## Barcode in the purchase order screen (Hub #509)
+`/purchase/orders/new` (`NewPurchaseOrderPosScreen`) uses `BarcodeInput` from `@meno/ui` for its search box: a scan (fast keystrokes ending in Enter) looks the code up with `GET /api/v1/barcodes/lookup` and adds the medicine; typed text and Enter adds the top match, or, with no match, is tried as a barcode. The box is uncontrolled, so the screen clears it when its query is cleared. Item and supplier search stay on `SearchPicker` / the list endpoints; the lean `GET /api/v1/items/search` (#491) is not wired into a screen yet.
 ## Purchase invoice entry (Hub #1291)
 `/purchase/invoices/new` (`features/purchase` `PurchaseEntryScreen`, `PurchaseLineRow`, `PurchaseInvoiceView`, `entryQueries.ts`): draft, then `?id=` shows it to post or reverse; the list's document numbers link there. Totals come from the API only; a rate above the supplier's agreed rate is flagged (PTY-14). E2E `purchase-entry.spec.ts`.
 ## Create missing masters (Hub #1303, CAT-29)
