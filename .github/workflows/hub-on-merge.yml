@@ -40,9 +40,9 @@ jobs:
           nums=$(printf '%s' "$line" | grep -oE '#[0-9]{1,6}' | tr -d '#' | head -4 | tr '\n' ' ' || true)
           echo "tasks=${nums}" >> "$GITHUB_OUTPUT"
           if [ -z "$nums" ]; then echo "::notice::No 'Hub tasks: #n' line in the PR description; nothing to tick."; fi
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.hub.outputs.tasks != ''
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.hub.outputs.tasks != ''
         with:
           node-version: "22"

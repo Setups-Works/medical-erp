@@ -32,6 +32,15 @@ export function PartyProfileCards({ partyId, createPermission, profile }: { part
           <Row label="GST registration">{labelOf(options?.registrationTypes, profile.registrationType)}</Row>
           <Row label="Rates on their bills">{labelOf(options?.rateModes, profile.rateMode)}</Row>
           <Row label="Credit limit">{profile.creditLimit ? `₹${profile.creditLimit}` : ""}</Row>
+          {profile.gstStatus && (
+            <Row label="GST status (from the GST portal)">
+              <span data-testid="party-gst-status">
+                <Badge tint={profile.gstStatus === "ACTIVE" ? "green" : "amber"}>{profile.gstStatus === "ACTIVE" ? "Active" : profile.gstStatus === "SUSPENDED" ? "Suspended" : "Cancelled"}</Badge>
+                {profile.gstLegalName && <span className="ml-2 text-ink-2">{profile.gstLegalName}</span>}
+                {profile.gstCheckedAt && <span className="ml-2 text-[12.5px] text-ink-3">checked {profile.gstCheckedAt.slice(0, 10)}</span>}
+              </span>
+            </Row>
+          )}
         </dl>
       </Card>
 
