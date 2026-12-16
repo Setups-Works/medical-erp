@@ -181,6 +181,20 @@ public class OnboardingService implements OnboardingSteps {
         return checklist();
     }
 
+    /**
+     * The data step (AUT-10): the person chose how to bring their data in (an option of the platform list
+     * {@code onboarding_data_path}). Imports themselves run in the Import centre; this records the choice as done.
+     */
+    @Transactional
+    public Checklist chooseDataPath(String path) {
+        UUID tenantId = editableTenant().getId();
+        requireOption("onboarding_data_path", path, "path");
+        mark(tenantId, "DATA", DONE);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ONBOARDING, "DATA",
+                "Chose how to bring in data: " + path));
+        return checklist();
+    }
+
     /** A step whose data another module owns (Team → identity invitations) is done once that data is saved. */
     @Override
     @Transactional

@@ -95,7 +95,7 @@ class ImportItemsIntegrationTest {
         addItem(owner, null, "Existing Cream", "Tube", "1", null);
 
         // The type list: columns, limits, permission, and that this person may use it.
-        call(get(URL + "/types"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+        call(get(URL + "/types"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5))
                 .andExpect(jsonPath("$[1].type").value("items")).andExpect(jsonPath("$[1].label").value("Medicines"))
                 .andExpect(jsonPath("$[1].permission").value("catalog.item.manage"))
                 .andExpect(jsonPath("$[1].allowed").value(true)).andExpect(jsonPath("$[1].maxRows").value(20))
