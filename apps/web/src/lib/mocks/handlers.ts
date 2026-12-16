@@ -1226,7 +1226,7 @@ const MOCK_DEPARTMENTS: [string, string][] = [["PHARMA", "Pharma"], ["OTC", "OTC
 const MOCK_NATURES: [string, string][] = [["GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]];
 const MOCK_BARCODE_KINDS: [string, string][] = [["EAN13", "EAN-13"], ["EAN8", "EAN-8"], ["UPCA", "UPC-A"], ["GTIN14", "GTIN-14"], ["INTERNAL", "Own label"], ["OTHER", "Other"]];
 const MOCK_MAX_BARCODES = 20;
-type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string };
+type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string; defaults?: { purchaseDiscountPct?: string; saleDiscountPct?: string; maxDiscountPct?: string; minMarkupPct?: string; maxMarkupPct?: string; commissionPct?: string; leadTimeDays?: number; preferredSupplierIds?: string[] } };
 type MockBarcode = { id: string; itemId: string; code: string; kind: string; createdAt: string };
 const itemExtras = new Map<string, MockItemExtras>();
 const mockBarcodes: MockBarcode[] = [{ id: "00000000-0000-7000-8000-00000000ba01", itemId: "00000000-0000-7000-8000-000000000001", code: "8901234567890", kind: "EAN13", createdAt: "2026-11-20T09:00:00.000Z" }];
@@ -1285,6 +1285,7 @@ const itemProfile = (item: MockItem) => {
     remarks: x?.remarks,
     barcodes: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView),
     maxBarcodes: MOCK_MAX_BARCODES,
+    defaults: x?.defaults && { ...x.defaults, preferredSuppliers: (x.defaults.preferredSupplierIds ?? []).map((id) => ({ id, name: "Sample Distributors" })) },
   };
 };
 const addItemHandlers = [
@@ -1412,6 +1413,7 @@ const addItemHandlers = [
         barcodeEnabled: b.barcodeEnabled !== false,
         batchEnabled,
         remarks: str(b.remarks),
+        defaults: b.defaults as MockItemExtras["defaults"],
       });
       codes.forEach((c, i) => mockBarcodes.push({ id: newId(), itemId: item.id, code: c, kind: kinds[i] ?? "OTHER", createdAt: new Date().toISOString() }));
       if (b.generateBarcode) {
@@ -4281,6 +4283,56 @@ const financeHandlers = [
     }),
   ),
 ];
+// ---- reorder management (/inventory/reorder, PUR-11, MKT-01). One low medicine; the short book is kept in memory per business.
+type MockShort = { id: string; itemId: string; itemCode: string; itemName: string; qty: string | null; note: string | null; status: string; createdAt: string; version: number };
+const mockShortBook: Record<string, MockShort[]> = {};
+const REORDER_ITEM = "00000000-0000-7000-8000-000000000001";
+const reorderHandlers = [
+  http.get(
+    `${API}/reorder/suggestions`,
+    withAuth(({ tenant, user }) => {
+      if (!permissionsOf(user).includes("purchase.reorder.view")) return denied();
+      const item = mockItems().find((i) => i.id === REORDER_ITEM);
+      const open = (mockShortBook[tenant.id] ?? []).find((e) => e.status === "OPEN" && e.itemId === REORDER_ITEM);
+      const rows = [
+        { itemId: REORDER_ITEM, itemCode: item?.code ?? "", itemName: item?.name ?? "Sample medicine", onHand: "4", onOrder: "0", minQty: "10", maxQty: "50", soldQty: "60", avgDailySale: "2.0000", reorderPoint: "24", computedMin: "14", computedMax: "44", suggestedQty: "46", supplierId: "00000000-0000-4000-8000-000000000a01", supplierName: "Sample Distributors", rate: "12.5000", shortBookId: open?.id ?? null, shortBookVersion: open?.version ?? 0, reasons: open ? ["SHORT_BOOK", "BELOW_MINIMUM"] : ["BELOW_MINIMUM"] },
+      ];
+      const branches = tenant.branches.length ? tenant.branches.map((b) => ({ id: b.id, name: b.details.name ?? "" })) : [{ id: "00000000-0000-7000-8000-0000000000b1", name: "Main shop" }];
+      return HttpResponse.json({ branches, branchId: branches[0]?.id ?? null, velocityDays: 30, leadTimeDays: 7, coverDays: 15, canManage: permissionsOf(user).includes("purchase.reorder.manage"), rows });
+    }),
+  ),
+  http.get(`${API}/short-book`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("purchase.reorder.view") ? HttpResponse.json({ items: (mockShortBook[tenant.id] ?? []).filter((e) => e.status === "OPEN") }) : denied()))),
+  http.get(
+    `${API}/items/search`,
+    withAuth(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: mockItems().filter((i) => i.active && `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)).slice(0, 10).map((i) => ({ id: i.id, code: i.code, name: i.name, manufacturerName: null })) });
+    }),
+  ),
+  http.post(
+    `${API}/short-book`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("purchase.reorder.manage")) return denied();
+      const b = (await request.json()) as { itemId: string; qty?: string; note?: string };
+      const rows = (mockShortBook[tenant.id] ??= []);
+      if (rows.some((e) => e.status === "OPEN" && e.itemId === b.itemId)) return problem(409, "PURCHASE_SHORTBOOK_EXISTS", "This medicine is already in the short book for this branch.");
+      const item = mockItems().find((i) => i.id === b.itemId);
+      const row: MockShort = { id: crypto.randomUUID(), itemId: b.itemId, itemCode: item?.code ?? "", itemName: item?.name ?? "Medicine", qty: b.qty ?? null, note: b.note ?? null, status: "OPEN", createdAt: new Date().toISOString(), version: 0 };
+      rows.unshift(row);
+      return HttpResponse.json(row, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/short-book/:id/close`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("purchase.reorder.manage")) return denied();
+      const row = (mockShortBook[tenant.id] ?? []).find((e) => e.id === params.id);
+      if (!row) return problem(404, "PURCHASE_SHORTBOOK_NOT_FOUND", "This short book entry doesn't exist.");
+      Object.assign(row, { status: ((await request.json()) as { outcome: string }).outcome, version: row.version + 1 });
+      return HttpResponse.json(row);
+    }),
+  ),
+];
 // ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
 const wholesaleHandlers = [
   http.get(
@@ -4409,7 +4461,7 @@ const supplierHandlers = [
 ];
 // ---- Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24): the options and the create calls. Parties
 // are pushed into the sample lists above, so they show in the lists and details until the page is reloaded.
-type MockProfile = { kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
+type MockProfile = { gstStatus?: string; gstLegalName?: string; gstCheckedAt?: string; kind?: string; registrationType?: string; rateMode?: string; creditLimit?: string; contacts: Record<string, unknown>[]; addresses: Record<string, unknown>[]; licences: Record<string, unknown>[] };
 const EMPTY_PROFILE: MockProfile = { contacts: [], addresses: [], licences: [] };
 const PARTY_PROFILES = new Map<string, MockProfile>();
 const withScans = (profile: MockProfile) => ({
@@ -4461,6 +4513,15 @@ function profileOf(b: Record<string, unknown>): MockProfile {
   return { kind: String(b.kind), registrationType: String(b.registrationType), rateMode: b.rateMode ? String(b.rateMode) : undefined, creditLimit: b.creditLimit ? Number(b.creditLimit).toFixed(2) : undefined, contacts: withId(b.contacts), addresses: withId(b.addresses), licences: withId(b.licences) };
 }
 const nextPartyCode = (type: string, prefix: string) => `${prefix}-${String(++partyCounters[type]!).padStart(6, "0")}`;
+/** E2E only: sessionStorage "meno.mock.gstin" = "cancelled" | "suspended" | "down" changes what the GST portal answers (PTY-15). */
+const gstinMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.gstin") ?? "";
+  } catch {
+    return "";
+  }
+};
+const gstStatusOf = () => (gstinMode() === "cancelled" ? "CANCELLED" : gstinMode() === "suspended" ? "SUSPENDED" : "ACTIVE");
 const partyAddHandlers = [
   http.get(`${API}/party-options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
@@ -4472,12 +4533,13 @@ const partyAddHandlers = [
     const b = await body(request);
     const failed = checkNewParty(b, MOCK_SUPPLIERS, "SUPPLIER");
     if (failed) return failed;
+    if (b.gstin && gstStatusOf() === "CANCELLED" && gstinMode() === "cancelled") return problem(422, "PARTY_GSTIN_CANCELLED", "The GST portal shows this GSTIN as cancelled, so it can't be saved.", { field: "gstin" });
     const contacts = b.contacts as { type: string; mobile?: string }[];
     const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
     const id = newId();
     const code = b.code ? String(b.code) : nextPartyCode("SUPPLIER", "SUP");
     MOCK_SUPPLIERS.push({ id, code, name: tidyName(String(b.name)), printName: b.printName ? String(b.printName) : undefined, gstin: b.gstin ? String(b.gstin).toUpperCase() : undefined, stateCode: billing.stateCode, phone: contacts.find((c) => c.type === "PRIMARY")?.mobile, creditDays: b.creditDays == null ? undefined : Number(b.creditDays), active: true });
-    PARTY_PROFILES.set(id, profileOf(b));
+    PARTY_PROFILES.set(id, { ...profileOf(b), ...(b.gstin && gstStatusOf() !== "ACTIVE" ? { gstStatus: gstStatusOf(), gstLegalName: "Demo Pharma Private Limited", gstCheckedAt: new Date().toISOString() } : {}) });
     return HttpResponse.json({ id, type: "SUPPLIER", code, name: tidyName(String(b.name)), version: 0 }, { status: 201, headers: { ETag: '"0"', Location: `/api/v1/suppliers/${id}` } });
   })),
   http.post(`${API}/customers`, withAuth(async ({ user, request }) => {
@@ -4487,6 +4549,7 @@ const partyAddHandlers = [
     const type = b.kind === "RETAILER" ? "RETAILER" : "CUSTOMER";
     const failed = checkNewParty(b, MOCK_CUSTOMERS.filter((c) => c.type === type), "CUSTOMER");
     if (failed) return failed;
+    if (b.gstin && gstinMode() === "cancelled") return problem(422, "PARTY_GSTIN_CANCELLED", "The GST portal shows this GSTIN as cancelled, so it can't be saved.", { field: "gstin" });
     const contacts = b.contacts as { type: string; mobile?: string }[];
     const billing = (b.addresses as { type: string; stateCode: string }[]).find((a) => a.type === "BILLING")!;
     const id = newId();
@@ -4713,6 +4776,51 @@ const invoiceFlag = () => {
     return "";
   }
 };
+// ---- purchase invoice entry (/purchase/invoices/new). Mock totals only: one rate, same state.
+type MockEntry = Record<string, unknown> & { id: string; status: string; version: number };
+const mockEntries: MockEntry[] = [];
+const paise = (n: number) => n.toFixed(2);
+const purchaseEntryHandlers = [
+  http.get(
+    `${API}/items/search`,
+    withAuth(({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      return HttpResponse.json({ items: mockItems().filter((i) => i.active && `${i.name} ${i.composition} ${i.code ?? ""}`.toLowerCase().includes(q)).slice(0, 10).map((i) => ({ id: i.id, code: i.code, name: i.name })) });
+    }),
+  ),
+  http.post(
+    `${API}/purchase-invoices`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("purchase.invoice.create")) return denied();
+      const b = (await request.json()) as { supplierInvoiceNo: string; supplierInvoiceDate: string; lines: Record<string, string>[] };
+      if (mockEntries.some((e) => e.supplierInvoiceNo === b.supplierInvoiceNo && e.status !== "REVERSED")) return problem(409, "PURCHASE_DUPLICATE_SUPPLIER_INVOICE", "This supplier invoice number has already been entered this year.");
+      const lines = b.lines.map((l, i) => {
+        const taxable = Number(l.qty) * Number(l.rate);
+        return { ...l, lineNo: i + 1, itemName: mockItems().find((m) => m.id === l.itemId)?.name ?? "Medicine", freeQty: l.freeQty ?? "0", gstRate: "12", taxable: paise(taxable), total: paise(taxable * 1.12) };
+      });
+      const taxable = lines.reduce((a, l) => a + Number(l.taxable), 0);
+      const entry: MockEntry = { id: crypto.randomUUID(), docNo: `PI/${mockEntries.length + 1}`, supplierName: "Sample Distributors", branchName: "Main shop", supplierInvoiceNo: b.supplierInvoiceNo, supplierInvoiceDate: b.supplierInvoiceDate, status: "DRAFT", version: 0, discount: "0.00", taxable: paise(taxable), cgst: paise(taxable * 0.06), sgst: paise(taxable * 0.06), igst: "0.00", roundOff: "0.00", grandTotal: paise(taxable * 1.12), lines };
+      mockEntries.push(entry);
+      return HttpResponse.json(entry, { status: 201 });
+    }),
+  ),
+  http.get(`${API}/purchase-invoices/:id`, withAuth(({ params }) => {
+    const e = mockEntries.find((x) => x.id === params.id);
+    return e ? HttpResponse.json(e) : problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+  })),
+  http.post(`${API}/purchase-invoices/:id/post`, withAuth(({ params }) => {
+    const e = mockEntries.find((x) => x.id === params.id);
+    if (!e) return problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+    Object.assign(e, { status: "POSTED", version: e.version + 1 });
+    return HttpResponse.json(e);
+  })),
+  http.post(`${API}/purchase-invoices/:id/reverse`, withAuth(async ({ params, request }) => {
+    const e = mockEntries.find((x) => x.id === params.id);
+    if (!e) return problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+    Object.assign(e, { status: "REVERSED", version: e.version + 1, reverseReason: ((await request.json()) as { reason: string }).reason });
+    return HttpResponse.json(e);
+  })),
+];
 const purchaseInvoiceHandlers = [
   http.get(
     `${API}/purchase-invoices`,
@@ -6289,14 +6397,17 @@ const roleHandlers = [
 type MockImportRow = { rowNumber: number; values: Record<string, string>; errors: { field: string; code: string; message: string }[] };
 type MockImportJob = {
   id: string; type?: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
-  rerunOf?: string; version: number; userId: string; tenantId: string;
+  rerunOf?: string; version: number; userId: string; tenantId: string; createMissing?: boolean;
 };
+/** CAT-29 in the mock: manufacturer names (lower case) the business already has. */
+const knownMakers = () => new Set(allMakers().map((m) => m.name.toLowerCase()));
 const IMPORT_KEY = "meno.mock-imports.v1";
 const IMPORT_CHECK_MS = 1200;
 const IMPORT_COMMIT_MS = 1000;
 const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 const IMPORT_MAX_ROWS = 5000;
 const ITEM_IMPORT_COLUMNS = [
+  { key: "manufacturerName", label: "Manufacturer", required: false, help: "Must be in your manufacturers, or switch on creating missing ones.", example: "Example Pharma Ltd" },
   { key: "name", label: "Medicine name", required: true, help: "The name as printed on the pack.", example: "Paracetamol 500 mg" },
   { key: "dosage_form", label: "Dosage form", required: false, help: "Tablet, syrup, injection and so on.", example: "Tablet" },
   { key: "pack_size", label: "Pack size", required: false, help: "Units in one pack.", example: "15" },
@@ -6322,10 +6433,28 @@ const CUSTOMER_IMPORT_COLUMNS = [
   { key: "phone", label: "Phone", required: false, help: "10 digit mobile number starting with 6 to 9.", example: "9876543210" },
   { key: "creditDays", label: "Credit days", required: false, help: "Days of credit you give. 0 or more.", example: "0" },
 ];
+const OPENING_STOCK_IMPORT_COLUMNS = [
+  { key: "itemCode", label: "Medicine code", required: true, help: "The code of an active medicine.", example: "MED001" },
+  { key: "branchCode", label: "Branch code", required: false, help: "The branch's code. Empty is fine when you have one branch.", example: "MAIN" },
+  { key: "batchNo", label: "Batch number", required: true, help: "Up to 40 characters, as printed on the strip.", example: "B2401" },
+  { key: "expiry", label: "Expiry", required: true, help: "MM/YYYY or YYYY-MM-DD: the last day of that month.", example: "12/2027" },
+  { key: "mrp", label: "MRP", required: true, help: "Rupees per pack, above 0, up to 2 decimals.", example: "45.50" },
+  { key: "purchaseRate", label: "Purchase rate", required: false, help: "Rupees per pack you paid. Used for stock value.", example: "32.00" },
+  { key: "quantity", label: "Quantity", required: true, help: "Packs in stock (a part pack as a decimal), above 0, up to 4 decimals.", example: "120" },
+];
+const OPENING_BALANCE_IMPORT_COLUMNS = [
+  { key: "partyType", label: "Type", required: true, help: "Supplier, Customer or Retailer.", example: "Supplier" },
+  { key: "code", label: "Code", required: false, help: "The party's code. Use this or the name.", example: "SUP001" },
+  { key: "name", label: "Name", required: false, help: "The party's exact name, if there is no code.", example: "Example Distributors" },
+  { key: "amount", label: "Amount", required: true, help: "Rupees, above 0, up to 2 decimals.", example: "12500.50" },
+  { key: "side", label: "Dr or Cr", required: true, help: "Dr: they owe you. Cr: you owe them.", example: "Cr" },
+];
 const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
   items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
   suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
   customers: { label: "Customers", permission: "party.customer.create", columns: CUSTOMER_IMPORT_COLUMNS },
+  "opening_stock": { label: "Opening stock", permission: "inventory.opening.manage", columns: OPENING_STOCK_IMPORT_COLUMNS },
+  "opening_balances": { label: "Opening balances", permission: "party.opening.manage", columns: OPENING_BALANCE_IMPORT_COLUMNS },
 };
 const jobType = (job: { type?: string }) => job.type ?? "items";
 const loadImportJobs = (): MockImportJob[] => {
@@ -6463,6 +6592,13 @@ function importJobView(job: MockImportJob) {
   return {
     id: job.id, type: jobType(job), typeLabel: IMPORT_TYPES[jobType(job)]?.label ?? "Import", status, originalName: job.originalName,
     totalRows: job.rows.length, validRows: known ? valid : 0, errorRows: known ? job.rows.length - valid : 0, createdRows: status === "COMPLETED" ? valid : 0,
+    createMissing: job.createMissing ?? false,
+    newMasters: known && job.createMissing ? Object.values(job.rows.filter((r) => r.errors.length === 0 && r.values.manufacturerName && !knownMakers().has(r.values.manufacturerName.toLowerCase())).reduce<Record<string, { kind: string; name: string; rows: number }>>((all, r) => {
+      const name = r.values.manufacturerName!;
+      const entry = (all[name.toLowerCase()] ??= { kind: "MANUFACTURER", name, rows: 0 });
+      entry.rows += 1;
+      return all;
+    }, {})) : [],
     rerunOf: job.rerunOf, startedAt: new Date(job.createdAtMs).toISOString(), finishedAt: known ? new Date(job.createdAtMs + IMPORT_CHECK_MS).toISOString() : undefined,
     message: undefined, warnings: known ? job.warnings : [], createdAt: new Date(job.createdAtMs).toISOString(), createdBy: job.userId,
     updatedAt: new Date(job.approvedAtMs ?? job.createdAtMs).toISOString(), version: job.version,
@@ -6477,7 +6613,7 @@ const findJob = (id: string, user: MockUser) => jobsOf().find((j) => j.id === id
 const jobNotFound = () => problem(404, "IMPORTS_JOB_NOT_FOUND", "We couldn't find this import.");
 const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT", message);
 const importHandlers = [
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission) }))) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
@@ -6508,7 +6644,15 @@ const importHandlers = [
       if (!(file instanceof File)) return problem(400, "IMPORTS_FILE_EMPTY", "Choose a file to upload.");
       const read = await readImportFile(type, file);
       if (read instanceof Response) return read;
-      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId };
+      const createMissing = type === "items" && form.get("createMissing") === "true";
+      if (type === "items" && !createMissing) {
+        const makers = knownMakers();
+        for (const r of read.rows) {
+          const maker = r.values.manufacturerName;
+          if (maker && !makers.has(maker.toLowerCase())) r.errors.push({ field: "manufacturerName", code: "CATALOG_MANUFACTURER_UNKNOWN", message: `There is no manufacturer named "${maker}".` });
+        }
+      }
+      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, createMissing };
       jobsOf().push(job);
       saveJobs();
       const view = importJobView(job);
@@ -8236,6 +8380,9 @@ const bannedHandlers = [
 ];
 
 export const builtHandlers = [
+  // before the item routes: /items/search must not be read as /items/:id
+  ...purchaseEntryHandlers,
+  ...reorderHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
@@ -8341,11 +8488,13 @@ export const builtHandlers = [
       const failed = checkGstin(g);
       if (failed) return problem(422, "PARTY_GSTIN_INVALID", "Check the GSTIN: it doesn't pass the format check.", { failedCheck: failed });
       if (!STATES.some((s) => s.code === g.slice(0, 2))) return problem(422, "PARTY_GSTIN_INVALID", "Check the GSTIN: the state code is unknown.", { failedCheck: "STATE" });
+      if (gstinMode() === "down") return problem(503, "PARTY_GSTIN_SERVICE_UNAVAILABLE", "Couldn't verify now. Enter the details by hand.");
       return HttpResponse.json({
         gstin: g,
         legalName: "Demo Pharma Private Limited",
         tradeName: "Demo Medicals",
-        status: "ACTIVE",
+        status: gstStatusOf(),
+        cancelledOn: gstStatusOf() === "CANCELLED" ? "2025-05-05" : undefined,
         registrationType: "REGULAR",
         registeredOn: "2023-12-12",
         constitution: "Private Limited Company",
@@ -8375,6 +8524,17 @@ export const builtHandlers = [
       if (!def) return problem(404, "TENANCY_STEP_UNKNOWN", "Unknown onboarding step.");
       if (def.required) return problem(409, "TENANCY_STEP_REQUIRED", "This step can't be skipped.");
       mark(tenant, def.code, "SKIPPED");
+      return HttpResponse.json(checklist(tenant));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/data`,
+    withAuth(async ({ tenant, request }) => {
+      const blocked = editable(tenant);
+      if (blocked) return blocked;
+      const path = String(((await request.json()) as { path?: string }).path ?? "");
+      if (!LISTS.onboarding_data_path.some((o) => o.code === path)) return problem(400, "TENANCY_OPTION_INVALID", "Choose a valid value for path.");
+      mark(tenant, "DATA", "DONE");
       return HttpResponse.json(checklist(tenant));
     }),
   ),
