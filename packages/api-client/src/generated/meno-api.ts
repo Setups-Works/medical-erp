@@ -3786,6 +3786,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{id}/discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the default discounts documents copy
+         * @description If-Match: the party's version.
+         */
+        put: operations["setPartyDiscounts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{id}/group": {
         parameters: {
             query?: never;
@@ -10799,6 +10819,11 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        PartyDiscountsRequest: {
+            cashDiscountPct?: string;
+            discountPct?: string;
+            specialDiscountPct?: string;
+        };
         PartyGroupRequest: {
             /** Format: uuid */
             groupId?: string;
@@ -10860,12 +10885,16 @@ export interface components {
             registrationType?: string;
         };
         PartyTerms: {
+            cashDiscountPct?: string;
+            discountPct?: string;
+            groupDiscountPct?: string;
             groupId?: string;
             groupName?: string;
             openingBalance?: string;
             openingSide?: string;
             /** Format: uuid */
             partyId?: string;
+            specialDiscountPct?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -24097,6 +24126,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
+    setPartyDiscounts: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyDiscountsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description PARTY_DISCOUNT_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTerms"];
                 };
             };
         };

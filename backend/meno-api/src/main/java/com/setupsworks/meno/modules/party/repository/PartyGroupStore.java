@@ -29,7 +29,8 @@ public class PartyGroupStore {
     }
 
     public record Terms(String partyType, UUID groupId, String groupName, BigDecimal openingBalance,
-            String openingSide, long version) {
+            String openingSide, long version, BigDecimal discountPct, BigDecimal cashDiscountPct,
+            BigDecimal specialDiscountPct, BigDecimal groupDiscountPct) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -71,14 +72,17 @@ public class PartyGroupStore {
 
     public Optional<Terms> terms(UUID tenantId, UUID partyId) {
         return jdbc.query("""
-                select p.party_type, p.party_group_id, g.name, p.opening_balance, p.opening_side, p.version
+                select p.party_type, p.party_group_id, g.name, p.opening_balance, p.opening_side, p.version,
+                       p.discount_pct, p.cash_discount_pct, p.special_discount_pct, g.discount_pct as group_discount_pct
                   from party p
                   left join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
                  where p.tenant_id = :tenantId and p.id = :id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
                 (rs, n) -> new Terms(rs.getString("party_type"), rs.getObject("party_group_id", UUID.class),
                         rs.getString("name"), rs.getBigDecimal("opening_balance"), rs.getString("opening_side"),
-                        rs.getLong("version")))
+                        rs.getLong("version"), rs.getBigDecimal("discount_pct"),
+                        rs.getBigDecimal("cash_discount_pct"), rs.getBigDecimal("special_discount_pct"),
+                        rs.getBigDecimal("group_discount_pct")))
                 .stream().findFirst();
     }
 
@@ -88,6 +92,16 @@ public class PartyGroupStore {
                        coalesce(sum(opening_balance) filter (where opening_side = 'CR'), 0) as credit
                   from party where tenant_id = :tenantId""", new MapSqlParameterSource("tenantId", tenantId),
                 (rs, n) -> new OpeningTotals(rs.getBigDecimal("debit"), rs.getBigDecimal("credit")));
+    }
+
+    public boolean setDiscounts(UUID tenantId, UUID partyId, BigDecimal discount, BigDecimal cash,
+            BigDecimal special, long version, UUID by, Instant now) {
+        return jdbc.update("""
+                update party set discount_pct = :discount, cash_discount_pct = :cash, special_discount_pct = :special,
+                       updated_at = :now, updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id and version = :version""",
+                partyParams(tenantId, partyId, version, by, now).addValue("discount", discount, Types.NUMERIC)
+                        .addValue("cash", cash, Types.NUMERIC).addValue("special", special, Types.NUMERIC)) == 1;
     }
 
     /**

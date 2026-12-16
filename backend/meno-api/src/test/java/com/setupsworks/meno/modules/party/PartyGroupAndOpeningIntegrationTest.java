@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.party;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -12,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
+import com.setupsworks.meno.modules.party.api.PartyDiscounts;
 import com.setupsworks.meno.common.persistence.Uuids;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
@@ -117,6 +119,48 @@ class PartyGroupAndOpeningIntegrationTest {
                 "{\"amount\":\"5\",\"side\":\"DR\"}").andExpect(status().isForbidden());
     }
 
+    @Test
+    void defaultDiscountsAreCheckedStoredAndCopiedWithTheGroupAsFallback() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "discpa", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "discpb", "items-terms");
+        String group = JsonPath.read(call(post(GROUPS), a.bearer(), HOSPITALS).andReturn().getResponse()
+                .getContentAsString(), "$.id");
+        UUID customer = party(a, "CUSTOMER", "Discount Hospital");
+        call(put(path(customer, "/group")).header("If-Match", "\"0\""), a.bearer(), "{\"groupId\":\"" + group + "\"}")
+                .andExpect(status().isOk());
+
+        // Nothing of its own yet: the group's 5% is what a document copies.
+        call(get(path(customer, "/terms")), a.bearer(), null).andExpect(jsonPath("$.discountPct").doesNotExist())
+                .andExpect(jsonPath("$.groupDiscountPct").value("5.00"));
+        var from = TenantContext.callAs(a.tenantId(), a.userId(), () -> discounts.of(a.tenantId(), customer));
+        assertThat(from.orElseThrow().discountPct()).isEqualByComparingTo("5");
+
+        String url = path(customer, "/discounts");
+        for (String bad : new String[] { "101", "-1", "1.234", "ten" }) {
+            call(put(url).header("If-Match", "\"1\""), a.bearer(), "{\"discountPct\":\"" + bad + "\"}")
+                    .andExpect(status().isBadRequest());
+        }
+        call(put(url).header("If-Match", "\"1\""), a.bearer(),
+                "{\"discountPct\":\"12.5\",\"cashDiscountPct\":\"2\",\"specialDiscountPct\":\"0\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.discountPct").value("12.50"))
+                .andExpect(jsonPath("$.cashDiscountPct").value("2.00"))
+                .andExpect(jsonPath("$.specialDiscountPct").value("0.00"));
+        call(put(url).header("If-Match", "\"1\""), a.bearer(), "{}").andExpect(status().isConflict());
+        var own = TenantContext.callAs(a.tenantId(), a.userId(), () -> discounts.of(a.tenantId(), customer));
+        assertThat(own.orElseThrow().discountPct()).isEqualByComparingTo("12.5");
+        assertThat(own.orElseThrow().cashDiscountPct()).isEqualByComparingTo("2");
+
+        // Another business can neither change nor copy it; a billing operator cannot change it.
+        call(put(url).header("If-Match", "\"2\""), b.bearer(), "{\"discountPct\":\"1\"}").andExpect(status().isNotFound());
+        assertThat(TenantContext.callAs(b.tenantId(), b.userId(), () -> discounts.of(b.tenantId(), customer))).isEmpty();
+        call(put(url).header("If-Match", "\"2\""), staffBearer(a, "BILLING_OPERATOR"), "{\"discountPct\":\"1\"}")
+                .andExpect(status().isForbidden());
+
+        // Blank clears: the group's discount applies again.
+        call(put(url).header("If-Match", "\"2\""), a.bearer(), "{\"discountPct\":\"\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.discountPct").doesNotExist());
+    }
+
     private static String path(UUID party, String tail) {
         return PARTY.replace("{id}", party.toString()) + "/" + tail;
     }
@@ -149,6 +193,9 @@ class PartyGroupAndOpeningIntegrationTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    PartyDiscounts discounts;
 
     @Autowired
     JdbcTemplate jdbc;

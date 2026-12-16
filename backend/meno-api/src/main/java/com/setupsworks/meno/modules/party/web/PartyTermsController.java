@@ -36,6 +36,10 @@ class PartyTermsController {
     record PartyGroupRequest(UUID groupId) {
     }
 
+    record PartyDiscountsRequest(@Size(max = 6) String discountPct, @Size(max = 6) String cashDiscountPct,
+            @Size(max = 6) String specialDiscountPct) {
+    }
+
     private final PartyTermsService service;
 
     PartyTermsController(PartyTermsService service) {
@@ -68,6 +72,18 @@ class PartyTermsController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody PartyGroupRequest r) {
         return tagged(service.setGroup(id, r.groupId(), Versions.fromIfMatch(ifMatch)));
+    }
+
+    @Operation(summary = "Set the default discounts documents copy", description = "If-Match: the party's version.")
+    @ApiResponse(responseCode = "200", description = "Saved")
+    @ApiResponse(responseCode = "400", description = "PARTY_DISCOUNT_INVALID")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
+    @PutMapping(path = "/discounts", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<PartyTerms> setPartyDiscounts(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody PartyDiscountsRequest r) {
+        return tagged(service.setDiscounts(id, r.discountPct(), r.cashDiscountPct(), r.specialDiscountPct(),
+                Versions.fromIfMatch(ifMatch)));
     }
 
     private static ResponseEntity<PartyTerms> tagged(PartyTerms t) {

@@ -5,13 +5,18 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { PartyTerms } from "@meno/api-client";
 import { Button, Callout, Card, Field, Input, Select, Skeleton, formatMoney } from "@meno/ui";
-import { openingBalanceForm, type OpeningBalanceFormValues } from "@meno/validation";
+import { openingBalanceForm, partyDiscountsForm, type OpeningBalanceFormValues, type PartyDiscountsFormValues } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useCustomerGroups, usePartyTerms, useSetOpeningBalance, useSetPartyGroup } from "../groupQueries";
+import { useCustomerGroups, usePartyTerms, useSetOpeningBalance, useSetPartyDiscounts, useSetPartyGroup } from "../groupQueries";
 
 const NONE = "none";
 const API_FIELDS = { PARTY_OPENING_AMOUNT_INVALID: "amount", PARTY_OPENING_SIDE_REQUIRED: "side" } as const;
+const DISCOUNTS = [
+  ["discountPct", "Discount %"],
+  ["cashDiscountPct", "Cash discount %"],
+  ["specialDiscountPct", "Special discount %"],
+] as const;
 const SIDES = [
   { value: "DR", label: "Dr (they owe us)" },
   { value: "CR", label: "Cr (we owe them)" },
@@ -66,16 +71,54 @@ function GroupPicker({ id, terms }: { id: string; terms: PartyTerms }) {
   );
 }
 
-/** One supplier's or customer's opening balance, and a customer's group, on its details page. */
+/** Default discounts (PTY-27) that new sale and purchase documents copy. Blank = not set. */
+function DiscountsForm({ id, terms, customer }: { id: string; terms: PartyTerms; customer: boolean }) {
+  const save = useSetPartyDiscounts(id);
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<PartyDiscountsFormValues>({
+    resolver: zodResolver(partyDiscountsForm),
+    defaultValues: { discountPct: terms.discountPct ?? "", cashDiscountPct: terms.cashDiscountPct ?? "", specialDiscountPct: terms.specialDiscountPct ?? "" },
+  });
+  const { errors, isSubmitting, isDirty } = form.formState;
+  const onSubmit = form.handleSubmit(async (v) => {
+    setFormError(null);
+    try {
+      await save.mutateAsync({ body: { discountPct: v.discountPct, cashDiscountPct: v.cashDiscountPct, specialDiscountPct: v.specialDiscountPct }, version: terms.version ?? 0 });
+    } catch (e) {
+      setFormError(problemMessage(e, "Couldn't save the discounts."));
+    }
+  });
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3" data-testid="party-discounts">
+      <p className="text-[13px] text-ink-3">
+        New bills copy these. Blank means none{customer && terms.groupDiscountPct && !terms.discountPct ? `; the group gives ${terms.groupDiscountPct}% discount` : ""}.
+      </p>
+      {formError && <Callout tone="critical">{formError}</Callout>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {DISCOUNTS.map(([name, label]) => (
+          <Field key={name} label={label} error={errors[name]?.message}>
+            <Input inputMode="decimal" className="font-mono" data-testid={`discount-${name}`} {...form.register(name)} />
+          </Field>
+        ))}
+      </div>
+      <Button type="submit" size="sm" className="self-start" loading={isSubmitting} disabled={!isDirty} data-testid="discounts-save">
+        Save discounts
+      </Button>
+    </form>
+  );
+}
+
+/** One supplier's or customer's default discounts, opening balance, and a customer's group, on its details page. */
 export function PartyTermsCard({ id, customer }: { id: string; customer: boolean }) {
   const permissions = usePermissions();
   const terms = usePartyTerms(id);
   const canOpening = permissions.has("party.opening.manage");
   const canGroup = customer && permissions.has("party.group.manage");
+  const canDiscounts = permissions.has("party.discount.manage");
 
   return (
     <Card className="flex flex-col gap-4" data-testid="party-terms">
-      <h2 className="text-[14px] font-medium text-ink">{customer ? "Group and opening balance" : "Opening balance"}</h2>
+      <h2 className="text-[14px] font-medium text-ink">{customer ? "Group, discounts and opening balance" : "Discounts and opening balance"}</h2>
       {terms.isError ? (
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void terms.refetch()}>Try again</Button>}>
           {problemMessage(terms.error, "Couldn't load these details.")}
@@ -85,6 +128,13 @@ export function PartyTermsCard({ id, customer }: { id: string; customer: boolean
       ) : (
         <>
           {customer && (canGroup ? <GroupPicker id={id} terms={terms.data} /> : <p className="text-[13.5px] text-ink">Group: {terms.data.groupName ?? "none"}</p>)}
+          {canDiscounts ? (
+            <DiscountsForm key={`d-${terms.data.version}`} id={id} terms={terms.data} customer={customer} />
+          ) : (
+            <p className="text-[13.5px] text-ink">
+              Discounts: <span className="font-mono tabular-nums">{[terms.data.discountPct, terms.data.cashDiscountPct, terms.data.specialDiscountPct].some(Boolean) ? DISCOUNTS.map(([name, label]) => (terms.data[name] ? `${label} ${terms.data[name]}` : null)).filter(Boolean).join(" · ") : "none"}</span>
+            </p>
+          )}
           {canOpening ? (
             <OpeningForm key={terms.data.version} id={id} terms={terms.data} />
           ) : (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CustomerGroupRequest, OpeningBalanceRequest } from "@meno/api-client";
+import type { CustomerGroupRequest, OpeningBalanceRequest, PartyDiscountsRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -33,5 +33,13 @@ export function useSetPartyGroup(id: string) {
   return useMutation({
     mutationFn: ({ groupId, version }: { groupId: string | undefined; version: number }) => api.put("/api/v1/parties/{id}/group", { params: { id }, body: { groupId }, ifMatch: version }),
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: keys.partyTerms(id) }), qc.invalidateQueries({ queryKey: keys.customerGroups })]),
+  });
+}
+
+export function useSetPartyDiscounts(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, version }: { body: PartyDiscountsRequest; version: number }) => api.put("/api/v1/parties/{id}/discounts", { params: { id }, body, ifMatch: version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.partyTerms(id) }),
   });
 }
