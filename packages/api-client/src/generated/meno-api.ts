@@ -3422,6 +3422,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Data step: record how the data comes in (start fresh, files or current software)
+         * @description The path is an option of the list onboarding_data_path (see /options).
+         */
+        post: operations["chooseDataPath"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding/go-live": {
         parameters: {
             query?: never;
@@ -8139,6 +8159,9 @@ export interface components {
             damagedQty?: string;
             unclaimedQty?: string;
             value?: string;
+        };
+        DataPathRequest: {
+            path: string;
         };
         DebitNoteDetail: {
             /** Format: uuid */
@@ -22553,6 +22576,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    chooseDataPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataPathRequest"];
+            };
+        };
+        responses: {
+            /** @description TENANCY_OPTION_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
+                };
+            };
+            /** @description TENANCY_ALREADY_LIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checklist"];
                 };
             };
         };

@@ -9012,6 +9012,33 @@ paths:
       summary: Save billing / stock preferences
       tags:
       - Onboarding
+  /api/v1/onboarding/data:
+    post:
+      description: The path is an option of the list onboarding_data_path (see /options).
+      operationId: chooseDataPath
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataPathRequest"
+        required: true
+      responses:
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: TENANCY_OPTION_INVALID
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checklist"
+          description: TENANCY_ALREADY_LIVE
+      summary: "Data step: record how the data comes in (start fresh, files or current\
+        \ software)"
+      tags:
+      - Onboarding
   /api/v1/onboarding/go-live:
     get:
       operationId: readiness
@@ -21474,6 +21501,15 @@ components:
           type: string
         value:
           type: string
+    DataPathRequest:
+      type: object
+      properties:
+        path:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - path
     DebitNoteDetail:
       type: object
       properties:
