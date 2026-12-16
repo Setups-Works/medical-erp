@@ -11408,6 +11408,111 @@ paths:
       summary: Download an encrypted attachment for a recorded purpose
       tags:
       - Prescriptions
+  /api/v1/prescriptions/{id}/billing:
+    get:
+      description: Opened by POS with ?rx=id. Logged like the detail read with the
+        purpose fixed to DISPENSING. ETag = the version; canLink is true when it is
+        not linked and the caller may link.
+      operationId: billing
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "Prescription summary, drug lines and the linked sale"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND (also another business's)
+      summary: A prescription as counter billing needs it (no patient identity)
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-link:
+    post:
+      description: If-Match = the prescription version. The sale must be a posted
+        sale of this business and the prescription's branch. The same sale again changes
+        nothing (200); another sale is 409. Linking is not edited or removed here.
+      operationId: linkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Linked (or already linked to that sale); ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -25203,6 +25308,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    InvoiceLinkRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - invoiceId
     IssueView:
       type: object
       properties:
@@ -28002,6 +28115,57 @@ components:
           format: uuid
         name:
           type: string
+    PrescriptionBillingInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    PrescriptionBillingLine:
+      type: object
+      properties:
+        drugName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        quantity:
+          type: number
+    PrescriptionBillingView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        canLink:
+          type: boolean
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionBillingLine"
+        linkedInvoice:
+          $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     PrescriptionDetail:
       type: object
       properties:
@@ -31513,15 +31677,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +31743,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:
