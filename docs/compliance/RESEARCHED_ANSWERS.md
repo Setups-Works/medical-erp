@@ -63,6 +63,8 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-50 | Rolling out a GST rate change | GST-15, rate change roll-over | CA |
 | R-51 | Default chart of accounts | chart of accounts, CHART_OF_ACCOUNTS | CA |
 | R-52 | AI assistant and an external LLM provider | AI assistant, LLM, Groq, AIA-03, AIA-08, R-52 | Lawyer |
+| R-54 | Place of supply of goods (intra / inter-state) | GST-01, place of supply, IGST, CGST SGST | CA |
+| R-55 | Compensation cess on a line | GST-01, cess, compensation cess | CA |
 
 ## Answers
 
@@ -316,3 +318,12 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - A person who is not registered must not collect any amount as tax (CGST Act s.32(1)); a composition taxpayer must not collect tax from the recipient (s.10(4)). MENO therefore records no GST on a purchase invoice from such a supplier. Which registration types may charge is data (`party_registration_type.can_charge_tax`, V202612141200); without a registration type, a supplier with no GSTIN is treated as unregistered.
 - Not covered: reverse charge on purchases from unregistered persons (s.9(3) / 9(4)), which MENO does not compute.
 - Sources (searched 14-12-2026, confidence B: several secondary reproductions of the bare Act agree; the CBIC page was not readable): https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/acts/2017_CGST_act/documents/Central_Goods_and_Services_Tax_Act__2017_28-September-2022.html · https://indiacode.nic.in/bitstream/123456789/15689/5/A2017-12.pdf
+### R-54 Place of supply of goods — proposed (CA to confirm)
+- For goods, the place of supply is where the goods are when their movement ends, on delivery to the recipient (IGST Act s.10(1)(a)); with no movement, where they are at delivery (s.10(1)(c)). MENO takes the recipient's state from their GSTIN, else the state on their record, else the branch's own state for a counter sale. Same state as the branch = CGST + SGST, else IGST. Not covered: third-party "bill to ship to" supplies (s.10(1)(b)), SEZ, overseas and other-territory cases.
+- Sources (searched 15-12-2026, confidence B: a CBIC / GST Council flyer and several consistent secondary notes; the statute text itself was not retrieved): https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/51_GST_Flyer_Chapter21.pdf · https://cbic-gst.gov.in/hindi/pdf/e-version-igst-fliers/eflier-IGST-23062017.pdf
+
+### R-55 Compensation cess on a line — proposed (CA to confirm)
+- Where a medicine's tax row carries a cess %, it is charged on the same value as GST (Compensation Cess Act s.8: for an ad valorem cess the value is determined under CGST s.15) and shown separately; it is not split into CGST and SGST. Composition taxpayers do not collect it. Which rows carry cess is data (`tax_rate.cess`). Nearly all medicines have none.
+- For an MRP that already includes GST and cess, MENO back-calculates at GST % + cess % and splits the tax in the proportion GST : cess: the builder's reading, to be confirmed by the CA, so the vectors stay `draft`.
+- Sources (searched 15-12-2026, confidence B: the Act's definition and a fragment of s.8(2) read via secondary reproductions): https://www.indiacode.nic.in/bitstream/123456789/7772/1/gst-compensation-to-states-act.pdf · https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Compensation%20Cess-050819.pdf
+

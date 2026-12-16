@@ -133,6 +133,7 @@ export const keys = {
 
   // medicine master (catalog /api/v1/items, CAT-01)
   catalog: {
+    search: (q: string) => ["catalog", "search", q] as const,
     all: ["catalog"] as const,
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
@@ -285,6 +286,11 @@ export const keys = {
     all: ["purchase"] as const,
     entry: (id: string) => ["purchase", "entry", id] as const,
     medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
+    // reorder management (/inventory/reorder, PUR-11, MKT-01)
+    reorderAll: ["purchase", "reorder"] as const,
+    reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
+    shortBookAll: ["purchase", "short-book"] as const,
+    shortBook: (branchId: string) => ["purchase", "short-book", branchId] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,

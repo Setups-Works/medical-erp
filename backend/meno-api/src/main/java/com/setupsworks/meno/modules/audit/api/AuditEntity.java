@@ -42,6 +42,7 @@ public enum AuditEntity {
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
     PURCHASE_INVOICE("Purchase invoice"),
+    SHORT_BOOK("Short book"),
     SUPPLIER_CLAIM("Supplier claim"),
     PURCHASE_RETURN("Purchase return"),
     SALES_RETURN("Sales return"),

@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.integrations.api.GstinVerifier;
 import com.setupsworks.meno.common.gst.Gstin;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
@@ -83,9 +84,11 @@ public class PartyAddService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final GstinVerificationService gstins;
 
     PartyAddService(PartyMasterStore master, SupplierStore suppliers, CustomerStore customers, LookupLists lookups,
-            TenantFacade tenants, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            TenantFacade tenants, PermissionChecker permissions, AuditRecorder audit, Clock clock, GstinVerificationService gstins) {
+        this.gstins = gstins;
         this.master = master;
         this.suppliers = suppliers;
         this.customers = customers;
@@ -130,6 +133,12 @@ public class PartyAddService {
         }
 
         checkGstin(gstin, registration);
+        GstinVerifier.GstinDetails portal = gstin == null ? null : portalFacts(gstin, tenantId, userId);
+        if (portal != null && "CANCELLED".equals(portal.status())) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_CANCELLED",
+                    "The GST portal shows this GSTIN as cancelled, so it can't be saved. Check the GSTIN on the "
+                            + "certificate, or save the " + noun + " without one.").setProperty("field", "gstin");
+        }
         List<PartyInput.Contact> contacts = in.contacts();
         List<PartyInput.Address> addresses = in.addresses();
         List<PartyInput.Licence> licences = in.licences() == null ? List.of() : in.licences();
@@ -163,6 +172,10 @@ public class PartyAddService {
             id = master.insertParty(tenantId, new PartyMasterStore.NewParty(partyType, in.kind(), code, name,
                     blank(in.printName()), registration.code(), gstin, billing.stateCode(), primaryMobile,
                     in.rateMode(), in.creditDays(), creditLimit), userId, now);
+            if (portal != null && List.of("ACTIVE", "SUSPENDED").contains(portal.status())) {
+                master.saveGstFacts(tenantId, id, new PartyMasterStore.GstFacts(portal.status(), portal.legalName(),
+                        portal.cancelledOn(), portal.fetchedAt(), portal.source()));
+            }
             for (PartyInput.Contact c : contacts) {
                 master.insertContact(tenantId, id, new PartyMasterStore.NewContact(c.type(), c.person().trim(),
                         blank(c.designation()), blank(c.email()) == null ? null : c.email().trim().toLowerCase(Locale.ROOT),
@@ -191,6 +204,9 @@ public class PartyAddService {
         after.put("printName", blank(in.printName()));
         after.put("registrationType", registration.code());
         after.put("gstin", gstin);
+        if (portal != null && !"UNKNOWN".equals(portal.status())) {
+            after.put("gstStatus", portal.status());
+        }
         after.put("stateCode", billing.stateCode());
         after.put("rateMode", in.rateMode());
         after.put("creditDays", in.creditDays());
@@ -201,6 +217,18 @@ public class PartyAddService {
         after.put("licences", licences.size());
         audit.record(AuditEvent.of(AuditAction.CREATE, entity, id, "Added " + noun + " " + name).after(after));
         return new Created(id, partyType, code, name, 0);
+    }
+
+    /**
+     * What the GST portal says about this GSTIN (cached 24 h), or null when it can't be asked: the provider is off,
+     * slow, rate limited or doesn't know it. Saving a party never depends on the provider (GSTIN_FETCH.md section 1).
+     */
+    private GstinVerifier.GstinDetails portalFacts(String gstin, UUID tenantId, UUID userId) {
+        try {
+            return gstins.verify(gstin, tenantId, userId).details();
+        } catch (MenoException e) {
+            return null;
+        }
     }
 
     /** The counter's next code that no party uses yet (an imported or typed code may already hold the number). */

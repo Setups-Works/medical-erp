@@ -20,6 +20,8 @@ function files(dir: string): string[] {
 }
 
 const FNS: Record<string, (input: never) => unknown> = {
+  invoiceCess: (i: engine.CessInvoiceInput) => engine.cessInvoiceToStrings(engine.calcInvoiceWithCess(i)),
+  placeOfSupply: engine.placeOfSupply,
   looseSale: engine.looseSale,
   allocateBillDiscount: engine.allocateBillDiscount,
   landedCost: engine.landedCost,
