@@ -112,6 +112,8 @@ tags:
   name: Medicines
 - description: Open a staff invitation link and join the business.
   name: Invitations
+- description: "What is owed to one supplier: posted purchase invoices and debit notes."
+  name: Supplier ledger
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -18201,6 +18203,96 @@ paths:
       summary: Add or replace the supplier's bank account
       tags:
       - Supplier bank account
+  /api/v1/suppliers/{supplierId}/ledger:
+    get:
+      description: "Posted purchase invoices (credit) and posted debit notes (debit),\
+        \ oldest first, with the running balance (what is owed to the supplier). Drafts,\
+        \ reversed invoices and cancelled debit notes are neither listed nor counted.\
+        \ Payments are not recorded yet, so the outstanding is before payments. from\
+        \ / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days\
+        \ apart); totals and the closing balance cover that period; the opening balance\
+        \ carries everything before from. branchId narrows to one branch (the supplier's\
+        \ own opening balance is then left out). Ageing covers everything up to asOf\
+        \ (default today, India time), whatever from / to say. Money is a decimal\
+        \ string with 4 places."
+      operationId: getSupplierLedger
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: "The supplier, one page of entries, totals and ageing"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: "PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, PARTY_LEDGER_ASOF_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: "A supplier's ledger: entries with a running balance, totals and ageing"
+      tags:
+      - Supplier ledger
   /api/v1/suppliers/{supplierId}/prices:
     get:
       description: "Medicines that have an agreed rate with the supplier or were bought\
@@ -31513,15 +31605,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +31671,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:
@@ -32513,6 +32605,137 @@ components:
         totalPages:
           type: integer
           format: int32
+    SupplierLedgerAgeing:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierLedgerBucket"
+        creditDays:
+          type: integer
+          format: int32
+        total:
+          type: string
+        unappliedCredit:
+          type: string
+    SupplierLedgerBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    SupplierLedgerBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierLedgerBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    SupplierLedgerEntry:
+      type: object
+      properties:
+        balance:
+          type: string
+        balanceSide:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        credit:
+          type: string
+        date:
+          type: string
+          format: date
+        debit:
+          type: string
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        docType:
+          type: string
+    SupplierLedgerPage:
+      type: object
+      properties:
+        ageing:
+          $ref: "#/components/schemas/SupplierLedgerAgeing"
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierLedgerBranch"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierLedgerEntry"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/SupplierLedgerBalance"
+        openingRecorded:
+          type: boolean
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/SupplierLedgerSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SupplierLedgerTotals"
+    SupplierLedgerSupplier:
+      type: object
+      properties:
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierLedgerTotals:
+      type: object
+      properties:
+        billed:
+          type: string
+        debitNotes:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
     SupplierPage:
       type: object
       properties:

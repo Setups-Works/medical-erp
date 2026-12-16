@@ -1,4 +1,5 @@
 import type { Supplier, SupplierDetail } from "@meno/api-client";
+import { formatMoney } from "@meno/ui";
 
 /** "30 days credit" from the supplier's credit days; nothing when none is recorded (the API leaves it empty). */
 export function creditText(supplier: Pick<Supplier, "creditDays">): string {
@@ -34,6 +35,30 @@ export function partyTypeLabel(type: string): string {
 
 /** Where to open a supplier's purchase history (same static-export reason as the details page). */
 export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchases/?id=${encodeURIComponent(id)}`;
+/** Where to open a supplier's ledger (same static-export reason as the details page; PAGES.md route /masters/suppliers/[id]/ledger). */
+export const supplierLedgerHref = (id: string) => `/masters/suppliers/ledger/?id=${encodeURIComponent(id)}`;
+
+/** "₹1,250.00 Cr" (we owe the supplier) or "Dr" (the supplier owes us); a zero balance has no side. */
+export function balanceText(amount: string | undefined, side: string | undefined): string {
+  const money = formatMoney(amount);
+  if (side === "CR") return `${money} Cr`;
+  if (side === "DR") return `${money} Dr`;
+  return money;
+}
+
+/** The ledger's document kinds in words. */
+export function ledgerDocLabel(docType: string | undefined): string {
+  return docType === "DEBIT_NOTE" ? "Debit note" : "Purchase invoice";
+}
+
+/** One sentence on how the ageing counts days, from the API's basis code (the invoice has no due date column yet). */
+export function ageingBasisText(basis: string | undefined, creditDays: number | null | undefined): string {
+  if (basis === "INVOICE_DATE_PLUS_CREDIT_DAYS" && creditDays != null) {
+    return `Age is counted from each bill's due date: the bill date plus this supplier's ${creditDays === 1 ? "1 day" : `${creditDays} days`} of credit.`;
+  }
+  return "This supplier has no credit days recorded, so age is counted from the bill date.";
+}
+
 /** The supplier's returns: Supplier returns (RET-03) filtered to this supplier. */
 export const supplierReturnsHref = (id: string) => `/purchase/returns/?supplier=${encodeURIComponent(id)}`;
 

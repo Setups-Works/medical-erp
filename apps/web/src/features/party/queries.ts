@@ -96,6 +96,27 @@ export function useSupplierPurchaseItems(supplierId: string, filter: Pick<Purcha
   });
 }
 
+// ---------------------------------------------------------------- supplier ledger (reporting read, PTY-06)
+
+export const LEDGER_PAGE_SIZE = 50;
+
+/** Date range (yyyy-MM-dd, either may be empty) and a branch id (undefined = all branches). */
+export type LedgerFilter = { from?: string; to?: string; branchId?: string };
+
+/**
+ * One page of a supplier's ledger: entries with a running balance, totals, ageing, the branch choices and the API's notes
+ * (the first note is the "payments are not recorded" one, which the screen shows as its banner). The previous page stays
+ * while the next loads.
+ */
+export function useSupplierLedger(supplierId: string, filter: LedgerFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.supplierLedger(supplierId, filter, page),
+    queryFn: () => api.get("/api/v1/suppliers/{supplierId}/ledger", { params: { supplierId }, query: { ...filter, page, size: LEDGER_PAGE_SIZE } }),
+    enabled: Boolean(supplierId),
+    placeholderData: keepPreviousData,
+  });
+}
+
 // ---------------------------------------------------------------- supplier price list (purchase, PTY-11)
 
 export const PRICE_PAGE_SIZE = 25;

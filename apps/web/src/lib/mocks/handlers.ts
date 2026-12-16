@@ -4735,6 +4735,116 @@ const MOCK_PURCHASES: MockPurchase[] = [
 const MOCK_PURCHASE_ITEMS = [
   { itemId: "00000000-0000-4000-8000-000000000c01", itemCode: "MED-001", itemName: "Paracetamol 500 mg Tablet", qty: "30.000", freeQty: "3.000", invoiceCount: 2, taxable: "3000.0000", tax: "150.0000", total: "3150.0000", lastPurchaseDate: "2026-05-20" },
 ];
+// ---- supplier ledger (PTY-06): synthetic posted invoices and debit notes, with the same running balance and FIFO ageing as the
+// API (money in whole paise here). "Today" is fixed so the ageing is the same on every run. E2E / dev switches, sessionStorage
+// "meno.mock.supplierledger" (comma separated): "empty" (every ledger is empty), "many" (the first supplier gets 120 more
+// older bills, so there is a second page), "error" (the ledger fails with a 500), "sample" is the default.
+type LedgerDoc = { type: "PURCHASE_INVOICE" | "DEBIT_NOTE"; id: string; docNo: string; date: string; branchId: string; branchName: string; paise: number };
+const LEDGER_TODAY = "2026-12-15";
+const ledgerDoc = (type: LedgerDoc["type"], n: number, docNo: string, date: string, paise: number, anna = false): LedgerDoc => ({
+  type,
+  id: `00000000-0000-4000-8000-0000000e${String(n).padStart(4, "0")}`,
+  docNo,
+  date,
+  branchId: anna ? MOCK_BRANCH_ANNA : MOCK_BRANCH_MAIN,
+  branchName: anna ? "Anna Nagar shop" : "Main shop",
+  paise,
+});
+const LEDGER_DOCS: Record<string, LedgerDoc[]> = {
+  "00000000-0000-4000-8000-000000000a01": [
+    ledgerDoc("PURCHASE_INVOICE", 1, "PI/26-27/000001", "2026-04-10", 100000),
+    ledgerDoc("PURCHASE_INVOICE", 2, "PI/26-27/000002", "2026-05-20", 200000),
+    ledgerDoc("DEBIT_NOTE", 3, "DN/26-27/000001", "2026-06-01", 30000),
+    ledgerDoc("PURCHASE_INVOICE", 4, "PI/26-27/000004", "2026-11-05", 50000, true),
+    ledgerDoc("PURCHASE_INVOICE", 5, "PI/26-27/000005", "2026-12-10", 25000),
+  ],
+};
+const LEDGER_OPENING: Record<string, { paise: number; side: "CR" | "DR" }> = { "00000000-0000-4000-8000-000000000a03": { paise: 150000, side: "CR" } };
+const ledgerMode = (name: string) => mockSwitch("meno.mock.supplierledger", name);
+const ledgerDocsOf = (id: string): LedgerDoc[] => {
+  if (ledgerMode("empty")) return [];
+  const docs = [...(LEDGER_DOCS[id] ?? [])];
+  if (ledgerMode("many") && id === "00000000-0000-4000-8000-000000000a01") {
+    const start = Date.parse("2026-01-01T00:00:00Z");
+    for (let i = 0; i < 120; i++) docs.push(ledgerDoc("PURCHASE_INVOICE", 100 + i, `PI/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000));
+  }
+  return docs.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.id.localeCompare(b.id) : a.type === "PURCHASE_INVOICE" ? -1 : 1));
+};
+const paise4 = (p: number) => (Math.abs(p) / 100).toFixed(4);
+const sideOf = (p: number) => (p > 0 ? "CR" : p < 0 ? "DR" : "NIL");
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const supplierLedgerHandlers = [
+  http.get(
+    `${API}/suppliers/:id/ledger`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.ledger.view")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === id);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      if (ledgerMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      const branchId = p.get("branchId");
+      const asOf = p.get("asOf") ?? LEDGER_TODAY;
+      if (from && to && from > to) return invalid("PARTY_LEDGER_RANGE_INVALID", "The From date must be on or before the To date.");
+      if (from && to && daysBetween(from, to) + 1 > 1100) return invalid("PARTY_LEDGER_RANGE_TOO_LONG", "Choose a period of at most 1100 days.");
+      if (asOf > LEDGER_TODAY) return invalid("PARTY_LEDGER_ASOF_INVALID", "The as-of date can't be in the future.");
+      const all = ledgerDocsOf(id);
+      const branches = [...new Map(all.map((d) => [d.branchId, d.branchName])).entries()].map(([bid, name]) => ({ id: bid, name })).sort((a, b) => a.name.localeCompare(b.name));
+      const scope = branchId ? all.filter((d) => d.branchId === branchId) : all;
+      const rec = (!ledgerMode("empty") && LEDGER_OPENING[id]) || undefined;
+      const partyOpening = branchId || !rec ? 0 : rec.side === "CR" ? rec.paise : -rec.paise;
+      const signed = (d: LedgerDoc) => (d.type === "PURCHASE_INVOICE" ? d.paise : -d.paise);
+      const windowOpening = partyOpening + scope.filter((d) => from && d.date < from).reduce((a, d) => a + signed(d), 0);
+      const window = scope.filter((d) => (!from || d.date >= from) && (!to || d.date <= to));
+      let balance = windowOpening;
+      const rows = window.map((d) => {
+        balance += signed(d);
+        return { date: d.date, docType: d.type, docNo: d.docNo, docId: d.id, branchId: d.branchId, branchName: d.branchName, debit: paise4(d.type === "DEBIT_NOTE" ? d.paise : 0), credit: paise4(d.type === "PURCHASE_INVOICE" ? d.paise : 0), balance: paise4(balance), balanceSide: sideOf(balance) };
+      });
+      const billed = window.filter((d) => d.type === "PURCHASE_INVOICE").reduce((a, d) => a + d.paise, 0);
+      const debited = window.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0);
+      // ageing: debit notes (and a Dr opening) clear the oldest bills first; a Cr opening is the oldest, undated amount
+      const aged = scope.filter((d) => d.date <= asOf);
+      const creditDays = supplier.creditDays;
+      const bills = [...(partyOpening > 0 ? [{ due: null as string | null, paise: partyOpening }] : []), ...aged.filter((d) => d.type === "PURCHASE_INVOICE").map((d) => ({ due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise }))].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+      let credit = aged.filter((d) => d.type === "DEBIT_NOTE").reduce((a, d) => a + d.paise, 0) + (partyOpening < 0 ? -partyOpening : 0);
+      const sums = [0, 0, 0, 0, 0];
+      for (const b of bills) {
+        const take = Math.min(credit, b.paise);
+        credit -= take;
+        const open = b.paise - take;
+        if (open <= 0) continue;
+        const late = b.due == null ? 9999 : daysBetween(b.due, asOf);
+        const at = late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : late <= 90 ? 3 : 4;
+        sums[at] = (sums[at] ?? 0) + open;
+      }
+      const labels = [["Not yet due", null, 0], ["1 to 30 days", 1, 30], ["31 to 60 days", 31, 60], ["61 to 90 days", 61, 90], ["Over 90 days", 91, null]] as const;
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        supplier: { id: supplier.id, name: supplier.name, gstin: supplier.gstin },
+        openingBalance: { amount: paise4(windowOpening), side: sideOf(windowOpening) },
+        openingRecorded: Boolean(rec),
+        entries: page.items,
+        totals: { billed: paise4(billed), debitNotes: paise4(debited), outstanding: paise4(balance), outstandingSide: sideOf(balance) },
+        ageing: { asOf, basis: creditDays == null ? "INVOICE_DATE" : "INVOICE_DATE_PLUS_CREDIT_DAYS", ...(creditDays == null ? {} : { creditDays }), buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(sums.reduce((a, b) => a + b, 0)), unappliedCredit: paise4(credit) },
+        branches,
+        notes: [
+          "Payments to suppliers are not recorded yet, so the outstanding is bills minus debit notes, before payments.",
+          ...(rec ? [] : ["No opening balance is recorded for this supplier."]),
+          ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
+          "Debit notes are applied to the oldest bills first when ageing the outstanding.",
+        ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
 const money = (n: number) => n.toFixed(4);
 const purchaseHandlers = [
   http.get(
@@ -9034,6 +9144,7 @@ export const builtHandlers = [
   ...supplierHandlers,
   ...partyAddHandlers,
   ...purchaseHandlers,
+  ...supplierLedgerHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,

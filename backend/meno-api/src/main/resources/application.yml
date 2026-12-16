@@ -263,6 +263,11 @@ meno:
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
   party:
+    # Supplier ledger (PTY-06): upper edges, in days past due, of the ageing buckets (30,60,90 = Not yet due, 1 to 30,
+    # 31 to 60, 61 to 90, over 90) and the longest From-To period one request may ask for. Builder's choice, to confirm.
+    ledger:
+      ageing-buckets-days: ${MENO_PARTY_LEDGER_AGEING_BUCKETS_DAYS:30,60,90}
+      max-range-days: ${MENO_PARTY_LEDGER_MAX_RANGE_DAYS:1100}
     gstin:
       cache-ttl: ${MENO_GSTIN_CACHE_TTL:PT24H}
       lookups-per-minute-per-tenant: ${MENO_GSTIN_LOOKUPS_PER_MINUTE:30}

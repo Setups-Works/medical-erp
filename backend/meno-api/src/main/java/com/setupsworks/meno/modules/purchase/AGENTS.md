@@ -92,3 +92,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `purchase` now depends on `inventory::api`. Units sold come through `inventory::api` `UnitsSold`, implemented by `sales` (a direct `sales::api` dependency would close a module cycle through taxation).
 - Builder's choices, Prakalya to confirm: minimum = safety stock; order up to max, else point + reorder quantity, else computed max + minimum; one lead time for all suppliers; defaults above; roles OWNER, BRANCH_MANAGER, INVENTORY_MANAGER.
 - Not built: sales forecasting (RPT-12), per-item / per-supplier lead time, expiry risk in the figures, short-book fulfilment rate (needs counter requests), adding to the short book from the counter (no POS screen).
+
+## Supplier ledger feed (PTY-06, Hub BE #1314, 17-12-2026)
+`purchase.api.PurchaseLedgerSource.postedInvoices(tenantId, supplierId)` (read-only, no permission check): the supplier's POSTED invoices (id, number, date, branch, grand total), oldest first. `PurchaseLedgerService` over `PurchaseLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
+

@@ -82,3 +82,7 @@ The J. Returns management row **Debit note management** (`/purchase/debit-notes`
 2. Returned stock goes back to saleable only if not expired/damaged.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Supplier ledger feed (PTY-06, Hub BE #1314, 17-12-2026)
+`returns.api.DebitNoteLedgerSource.postedDebitNotes(tenantId, supplierId)` (read-only, no permission check): the supplier's POSTED `purchase_debit_note` rows (id, number, date, branch, grand total), oldest first; drafts and cancelled notes are never returned. `DebitNoteLedgerService` over `DebitNoteLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
+

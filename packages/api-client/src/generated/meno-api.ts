@@ -6630,6 +6630,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/suppliers/{supplierId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A supplier's ledger: entries with a running balance, totals and ageing
+         * @description Posted purchase invoices (credit) and posted debit notes (debit), oldest first, with the running balance (what is owed to the supplier). Drafts, reversed invoices and cancelled debit notes are neither listed nor counted. Payments are not recorded yet, so the outstanding is before payments. from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days apart); totals and the closing balance cover that period; the opening balance carries everything before from. branchId narrows to one branch (the supplier's own opening balance is then left out). Ageing covers everything up to asOf (default today, India time), whatever from / to say. Money is a decimal string with 4 places.
+         */
+        get: operations["getSupplierLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/suppliers/{supplierId}/prices": {
         parameters: {
             query?: never;
@@ -13019,9 +13039,6 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        ShortcutKeysRequest: {
-            keys: string;
-        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
@@ -13054,6 +13071,9 @@ export interface components {
             itemId: string;
             note?: string;
             qty?: string;
+        };
+        ShortcutKeysRequest: {
+            keys: string;
         };
         SignupRequest: {
             acceptedTermsVersion: string;
@@ -13535,6 +13555,78 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        SupplierLedgerAgeing: {
+            /** Format: date */
+            asOf?: string;
+            basis?: string;
+            buckets?: components["schemas"]["SupplierLedgerBucket"][];
+            /** Format: int32 */
+            creditDays?: number;
+            total?: string;
+            unappliedCredit?: string;
+        };
+        SupplierLedgerBalance: {
+            amount?: string;
+            side?: string;
+        };
+        SupplierLedgerBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SupplierLedgerBucket: {
+            amount?: string;
+            /** Format: int32 */
+            fromDays?: number;
+            label?: string;
+            /** Format: int32 */
+            toDays?: number;
+        };
+        SupplierLedgerEntry: {
+            balance?: string;
+            balanceSide?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            credit?: string;
+            /** Format: date */
+            date?: string;
+            debit?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            docType?: string;
+        };
+        SupplierLedgerPage: {
+            ageing?: components["schemas"]["SupplierLedgerAgeing"];
+            branches?: components["schemas"]["SupplierLedgerBranch"][];
+            entries?: components["schemas"]["SupplierLedgerEntry"][];
+            notes?: string[];
+            openingBalance?: components["schemas"]["SupplierLedgerBalance"];
+            openingRecorded?: boolean;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            supplier?: components["schemas"]["SupplierLedgerSupplier"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["SupplierLedgerTotals"];
+        };
+        SupplierLedgerSupplier: {
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        SupplierLedgerTotals: {
+            billed?: string;
+            debitNotes?: string;
+            outstanding?: string;
+            outstandingSide?: string;
         };
         SupplierPage: {
             items?: components["schemas"]["SupplierSummary"][];
@@ -31949,6 +32041,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    getSupplierLedger: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                branchId?: string;
+                asOf?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The supplier, one page of entries, totals and ageing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierLedgerPage"];
+                };
+            };
+            /** @description PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, PARTY_LEDGER_ASOF_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierLedgerPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierLedgerPage"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierLedgerPage"];
                 };
             };
         };
