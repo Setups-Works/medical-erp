@@ -97,6 +97,15 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+  subscription:
+    license:
+      # Secret that keys the hash of every license key (base64 of at least 32 random bytes: openssl rand -base64 32).
+      # Empty = keys cannot be issued or activated (503 SUBSCRIPTION_LICENSE_NOT_CONFIGURED). Set once and keep it:
+      # changing it makes every key already issued unusable. Never in git.
+      key-pepper: ${MENO_LICENSE_KEY_PEPPER:}
+      # Activation tries per business in the window (LIC-03: 5 tries in 15 minutes).
+      max-attempts: ${MENO_LICENSE_MAX_ATTEMPTS:5}
+      window-minutes: ${MENO_LICENSE_WINDOW_MINUTES:15}
   payment:
     vault:
       # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault
@@ -116,6 +125,12 @@ meno:
       min-search-length: ${MENO_COMPLIANCE_BANNED_MIN_SEARCH_LENGTH:2}
       default-page-size: ${MENO_COMPLIANCE_BANNED_DEFAULT_PAGE_SIZE:25}
       max-page-size: ${MENO_COMPLIANCE_BANNED_MAX_PAGE_SIZE:100}
+    # Restricted medicine alerts (CMP-09): letters before a search runs and the list page sizes. Builder's choices,
+    # Prakalya to confirm.
+    alerts:
+      min-search-length: ${MENO_COMPLIANCE_ALERTS_MIN_SEARCH_LENGTH:2}
+      default-page-size: ${MENO_COMPLIANCE_ALERTS_DEFAULT_PAGE_SIZE:25}
+      max-page-size: ${MENO_COMPLIANCE_ALERTS_MAX_PAGE_SIZE:100}
   sync:
     # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
     # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.
@@ -282,6 +297,11 @@ meno:
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
   party:
+    # Supplier ledger (PTY-06): upper edges, in days past due, of the ageing buckets (30,60,90 = Not yet due, 1 to 30,
+    # 31 to 60, 61 to 90, over 90) and the longest From-To period one request may ask for. Builder's choice, to confirm.
+    ledger:
+      ageing-buckets-days: ${MENO_PARTY_LEDGER_AGEING_BUCKETS_DAYS:30,60,90}
+      max-range-days: ${MENO_PARTY_LEDGER_MAX_RANGE_DAYS:1100}
     gstin:
       cache-ttl: ${MENO_GSTIN_CACHE_TTL:PT24H}
       lookups-per-minute-per-tenant: ${MENO_GSTIN_LOOKUPS_PER_MINUTE:30}
@@ -307,6 +327,8 @@ meno:
       verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
       invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
+      # Per IP on top of the per-business limit in the license activation itself (generous: one office shares an IP).
+      license-activate: { method: POST, path: /api/v1/license/activate, capacity: "${MENO_RATE_LIMIT_LICENSE_ACTIVATE:30}", window: PT15M }
 
 springdoc:
   # Off unless asked for: local and staging set MENO_API_DOCS_ENABLED=true, production leaves it false.

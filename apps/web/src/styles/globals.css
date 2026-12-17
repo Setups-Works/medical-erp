@@ -4,3 +4,31 @@
 
 /* Workspace packages live outside this app, so tell Tailwind to scan them for class names. */
 @source "../../../../packages/ui/src";
+
+/* Schedule H / H1 register (/compliance/registers/h1): printing shows only the register, wide, with the page chrome hidden.
+   The screen sets data-print-register on <body> while it is open, so the browser's own Print command behaves the same as the button. */
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+  body[data-print-register] * {
+    visibility: hidden;
+  }
+  body[data-print-register] .register-print,
+  body[data-print-register] .register-print * {
+    visibility: visible;
+  }
+  body[data-print-register] .register-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+  body[data-print-register] .register-print .overflow-x-auto {
+    overflow: visible;
+  }
+  body[data-print-register] .register-print tr {
+    break-inside: avoid;
+  }
+}

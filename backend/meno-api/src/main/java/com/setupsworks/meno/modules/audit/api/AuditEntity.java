@@ -77,12 +77,15 @@ public enum AuditEntity {
     SALES_ROUTE("Delivery route"),
     CUSTOMER_SALES_SETUP("Customer route and salesman"),
     DOCTOR("Doctor"),
+    PHARMACIST("Pharmacist"),
     HELD_BILL("Held bill"),
     BANNED_DRUG("Banned or recalled drug"),
     ITEM_BUNDLE("Bundle or kit"),
     RETURN_INSPECTION("Return inspection"),
     CEILING_PRICE("Ceiling price"),
     BANK_ACCOUNT("Bank account"),
+    LICENSE("License"),
+    SUPPLIER_PAYMENT("Supplier payment"),
     REPORT("Report");
 
     private final String label;

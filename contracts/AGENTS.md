@@ -12,6 +12,7 @@ test-vectors/schemes/     Free qty, scheme %, landed cost, suggested PTR
 test-vectors/accounting/  Payment allocation, change, credit check, interest, TDS
 test-vectors/inventory/   Reorder, expiry status
 test-vectors/documents/   Combined distributor bill
+licensing/                License key format vectors (LIC-03), read by Java (LicenseKeyCodecTest) and TS (packages/validation licenseKey.test.ts)
 reference-data/           Chart of accounts, statutory settings (researched, effective-dated)
 sync/                     Sync protocol: JSON schemas for push/pull payloads, conflict codes, versioning
 ```
