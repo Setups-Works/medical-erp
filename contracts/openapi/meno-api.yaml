@@ -31513,15 +31513,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +31579,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:
