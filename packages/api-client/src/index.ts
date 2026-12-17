@@ -173,6 +173,10 @@ export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
 export type SupplierLedger = S["SupplierLedgerPage"];
 export type SupplierLedgerEntry = S["SupplierLedgerEntry"];
 export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
+// supplier outstanding (PTY-06 + ACC-09)
+export type SupplierOutstanding = S["SupplierOutstandingPage"];
+export type SupplierOutstandingBill = S["SupplierOutstandingBill"];
+export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
 export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];

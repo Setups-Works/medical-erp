@@ -38,6 +38,9 @@ export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchas
 /** Where to open a supplier's ledger (same static-export reason as the details page; PAGES.md route /masters/suppliers/[id]/ledger). */
 export const supplierLedgerHref = (id: string) => `/masters/suppliers/ledger/?id=${encodeURIComponent(id)}`;
 
+/** Where to open a supplier's outstanding bills (PAGES.md route /masters/suppliers/[id]/outstanding). */
+export const supplierOutstandingHref = (id: string) => `/masters/suppliers/outstanding/?id=${encodeURIComponent(id)}`;
+
 /** "₹1,250.00 Cr" (we owe the supplier) or "Dr" (the supplier owes us); a zero balance has no side. */
 export function balanceText(amount: string | undefined, side: string | undefined): string {
   const money = formatMoney(amount);

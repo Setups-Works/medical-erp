@@ -123,4 +123,38 @@ class SupplierLedgerMathsTest {
         assertThat(a.buckets()).extracting(b -> b.label()).containsExactly("Not yet due", "1 to 7 days", "8 to 14 days", "Over 14 days");
         assertThat(amounts(a)).containsExactly("0.0000", "0.0000", "7.0000", "0.0000");
     }
+
+    @Test
+    void settleGivesEachBillItsOpenAmountOldestFirst() {
+        Doc old = invoice("2026-09-01", "1000");
+        Doc newer = invoice("2026-11-20", "500");
+        SupplierLedgerMaths.Settlement s = SupplierLedgerMaths.settle(BigDecimal.ZERO,
+                List.of(newer, old, note("2026-12-01", "1200")), Doc::date);
+        assertThat(s.items()).extracting(i -> i.doc().id()).containsExactly(old.id(), newer.id());
+        assertThat(s.items()).extracting(i -> i.open().toPlainString()).containsExactly("0.0000", "300.0000");
+        assertThat(s.items().get(1).settled().toPlainString()).isEqualTo("200.0000");
+        assertThat(s.unapplied().toPlainString()).isEqualTo("0.0000");
+    }
+
+    @Test
+    void settleKeepsACreditOpeningAsTheFirstUndatedItem() {
+        SupplierLedgerMaths.Settlement s = SupplierLedgerMaths.settle(new BigDecimal("400"),
+                List.of(invoice("2026-12-10", "100"), note("2026-12-11", "150")), Doc::date);
+        assertThat(s.items().get(0).doc()).isNull();
+        assertThat(s.items().get(0).due()).isNull();
+        assertThat(s.items()).extracting(i -> i.open().toPlainString()).containsExactly("250.0000", "100.0000");
+    }
+
+    @Test
+    void daysOverdueIsZeroUntilPastDueAndBucketLabelFollowsTheEdges() {
+        assertThat(SupplierLedgerMaths.daysOverdue(LocalDate.parse("2026-12-15"), AS_OF)).isZero();
+        assertThat(SupplierLedgerMaths.daysOverdue(LocalDate.parse("2026-12-20"), AS_OF)).isZero();
+        assertThat(SupplierLedgerMaths.daysOverdue(LocalDate.parse("2026-11-15"), AS_OF)).isEqualTo(30);
+        assertThat(SupplierLedgerMaths.daysOverdue(null, AS_OF)).isZero();
+        assertThat(SupplierLedgerMaths.bucketLabel(LocalDate.parse("2026-12-15"), AS_OF, EDGES)).isEqualTo("Not yet due");
+        assertThat(SupplierLedgerMaths.bucketLabel(LocalDate.parse("2026-11-15"), AS_OF, EDGES)).isEqualTo("1 to 30 days");
+        assertThat(SupplierLedgerMaths.bucketLabel(LocalDate.parse("2026-11-14"), AS_OF, EDGES)).isEqualTo("31 to 60 days");
+        assertThat(SupplierLedgerMaths.bucketLabel(LocalDate.parse("2026-09-15"), AS_OF, EDGES)).isEqualTo("Over 90 days");
+        assertThat(SupplierLedgerMaths.bucketLabel(null, AS_OF, EDGES)).isEqualTo("Over 90 days");
+    }
 }
