@@ -301,6 +301,8 @@ export const keys = {
     reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
     shortBookAll: ["purchase", "short-book"] as const,
     shortBook: (branchId: string) => ["purchase", "short-book", branchId] as const,
+    // purchase import mapping wizard (/purchase/import, PUR-04)
+    importMapping: (supplierId: string) => ["purchase", "import-mapping", supplierId] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,
