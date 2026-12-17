@@ -4487,6 +4487,33 @@ const reorderHandlers = [
     }),
   ),
 ];
+// ---- purchase import mapping (/purchase/import, PUR-04). Kept in memory per business and supplier.
+const mockImportMaps: Record<string, { columns: Record<string, string>; items: Record<string, string> }> = {};
+const IMPORT_FIELDS = [["supplierCode", "Supplier item code", true], ["itemName", "Item name", false], ["batchNo", "Batch number", true], ["expiry", "Expiry", true], ["qty", "Quantity", true], ["freeQty", "Free quantity", false], ["rate", "Rate", true], ["mrp", "MRP", true], ["discountPct", "Discount %", false]] as const;
+const importMapView = (tenantId: string, supplierId: string) => {
+  const m = mockImportMaps[`${tenantId}:${supplierId}`];
+  return {
+    fields: IMPORT_FIELDS.map(([key, label, required]) => ({ key, label, required })),
+    columns: m?.columns ?? {},
+    items: Object.entries(m?.items ?? {}).map(([supplierCode, itemId]) => ({ supplierCode, itemId, itemName: mockItems().find((i) => i.id === itemId)?.name ?? "", usable: true })),
+    maxItems: 1000,
+  };
+};
+const purchaseImportHandlers = [
+  http.get(`${API}/purchase-import/mappings/:supplierId`, withAuth(({ tenant, user, params }) => (permissionsOf(user).includes("purchase.import.manage") ? HttpResponse.json(importMapView(tenant.id, String(params.supplierId))) : denied()))),
+  http.put(
+    `${API}/purchase-import/mappings/:supplierId`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("purchase.import.manage")) return denied();
+      const b = (await request.json()) as { columns: Record<string, string>; items?: { supplierCode: string; itemId: string }[] };
+      const key = `${tenant.id}:${String(params.supplierId)}`;
+      const m = (mockImportMaps[key] ??= { columns: {}, items: {} });
+      m.columns = Object.fromEntries(Object.entries(b.columns).filter(([, v]) => v));
+      for (const i of b.items ?? []) m.items[i.supplierCode] = i.itemId;
+      return HttpResponse.json(importMapView(tenant.id, String(params.supplierId)));
+    }),
+  ),
+];
 // ---- wholesale dashboard (DSH-03). No invoices can be made yet, so the real figures are zero.
 const wholesaleHandlers = [
   http.get(
@@ -8237,13 +8264,13 @@ const doctorHandlers = [
 // Local-only stand-in for the encrypted vault: records live in memory for the session. Every name, address, drug and batch is
 // synthetic test text typed by the tester; nothing is seeded. Reads need a purpose, like the API.
 type MockRxLine = { lineNo: number; drugName: string; quantity: number; manufacturer: string; batchNo: string; expiryDate: string };
-type MockRx = { id: string; tenantId: string; branchId: string; schedule: string; rxNumber?: string; rxDate?: string; patientName: string; patientAddress?: string; doctorId?: string; doctorName?: string; invoiceId?: string; lines: MockRxLine[]; createdAt: string; attachments: { id: string; originalName: string; contentType: string; sizeBytes: number; sha256: string; createdAt: string }[] };
+type MockRx = { id: string; tenantId: string; branchId: string; schedule: string; rxNumber?: string; rxDate?: string; patientName: string; patientAddress?: string; doctorId?: string; doctorName?: string; invoiceId?: string; invoiceNumber?: string; version?: number; lines: MockRxLine[]; createdAt: string; attachments: { id: string; originalName: string; contentType: string; sizeBytes: number; sha256: string; createdAt: string }[] };
 const mockPrescriptions: MockRx[] = [];
 const RX_PURPOSES = ["DISPENSING", "CUSTOMER_REQUEST", "LEGAL_INSPECTION", "PHARMACY_AUDIT", "OTHER"];
 const rxCan = (user: MockUser, code: string) => permissionsOf(user).includes(`compliance.prescription.${code}`);
 const rxSummary = (r: MockRx) => ({
   id: r.id, branchId: r.branchId, invoiceId: r.invoiceId, schedule: r.schedule, rxNumber: r.rxNumber, rxDate: r.rxDate, attachments: r.attachments.length,
-  doctorId: r.doctorId, doctorName: r.doctorName, createdAt: r.createdAt, version: 1,
+  doctorId: r.doctorId, doctorName: r.doctorName, invoiceNumber: r.invoiceNumber, createdAt: r.createdAt, version: r.version ?? 1,
 });
 const rxPurpose = (request: Request) => {
   const purpose = new URL(request.url).searchParams.get("purpose") ?? "";
@@ -8327,6 +8354,55 @@ const prescriptionHandlers = [
       const att = { id: newId(), originalName: "prescription.pdf", contentType: file?.type || "application/pdf", sizeBytes: file?.size ?? 1, sha256: "0".repeat(64), createdAt: new Date().toISOString() };
       r.attachments.push(att);
       return HttpResponse.json(att, { status: 201 });
+    }),
+  ),
+];
+
+// Prescription-linked billing (POS-06). E2E only: sessionStorage "meno.mock.rxbilling" = "error" makes the billing view answer 500, "conflict" makes
+// the next link answer 409 COMMON_VERSION_CONFLICT, "linked-elsewhere" answers COMPLIANCE_PRESCRIPTION_ALREADY_LINKED. Sales to pick come from
+// "meno.mock.salesinvoices" = "many" (posted ones of "Main shop"; the 30 sample sales are the same list the invoices page shows).
+const rxBillingFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.rxbilling") ?? "";
+  } catch {
+    return "";
+  }
+};
+const rxBillingView = (r: MockRx, canLink: boolean) => ({
+  id: r.id, branchId: r.branchId, branchName: MOCK_HSN_BRANCHES.find((b) => b.id === r.branchId)?.name, rxNumber: r.rxNumber, rxDate: r.rxDate,
+  schedule: r.schedule, scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === r.schedule)?.[1], doctorName: r.doctorName,
+  lines: r.lines.map((l) => ({ lineNo: l.lineNo, drugName: l.drugName, quantity: l.quantity })),
+  linkedInvoice: r.invoiceId ? { invoiceId: r.invoiceId, docNo: r.invoiceNumber } : null, canLink: !r.invoiceId && canLink, version: r.version ?? 1,
+});
+const prescriptionBillingHandlers = [
+  http.get(
+    `${API}/prescriptions/:id/billing`,
+    withAuth(({ user, params }) => {
+      if (!rxCan(user, "view") && !rxCan(user, "link")) return denied();
+      if (rxBillingFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+      const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+      if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
+      return HttpResponse.json(rxBillingView(r, rxCan(user, "link")), { headers: { ETag: `"${r.version ?? 1}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/prescriptions/:id/invoice-link`,
+    withAuth(async ({ user, request, params }) => {
+      if (!rxCan(user, "link")) return denied();
+      const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+      if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
+      const invoiceId = str((await body(request)).invoiceId);
+      if (!invoiceId) return invalid("COMMON_VALIDATION_FAILED", "Choose the sale to link.");
+      if (r.invoiceId) return r.invoiceId === invoiceId ? HttpResponse.json(rxBillingView(r, true)) : problem(409, "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED", "This prescription is already linked to another sale.");
+      if (rxBillingFlag() === "linked-elsewhere") return problem(409, "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED", "This prescription is already linked to another sale.");
+      if (rxBillingFlag() === "conflict" || ifMatchOf(request) !== (r.version ?? 1)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      const sale = SAMPLE_SALES_INVOICES.find((i) => i.id === invoiceId && i.status === "POSTED");
+      if (!sale || salesInvoiceFlag() !== "many") return problem(422, "COMPLIANCE_INVOICE_NOT_FOUND", "That invoice wasn't found. Choose an invoice from this pharmacy.");
+      // The sample sales carry one fixed branch id that no capture branch shares, so the same-branch rule is the API's (and its tests'), not mocked.
+      r.invoiceId = sale.id;
+      r.invoiceNumber = sale.docNo;
+      r.version = (r.version ?? 1) + 1;
+      return HttpResponse.json(rxBillingView(r, true), { headers: { ETag: `"${r.version}"` } });
     }),
   ),
 ];
@@ -8447,6 +8523,11 @@ const REGISTER_SCHEDULES = ["H", "H1", "NDPS"];
 const registerFlag = () => {
   try {
     return sessionStorage.getItem("meno.mock.register");
+// ---------------------------------------------------------------- restricted medicine alerts (compliance RestrictedAlertController, CMP-09)
+// Built from the mock medicines, the drug classification the person recorded and the banned list, like the API. E2E only:
+// sessionStorage "meno.mock.alerts" = "empty" (no restricted medicines), "many" (60 more, to page), or "error" (the list fails).
+const alertFlag = () => {
+    return sessionStorage.getItem("meno.mock.alerts");
   } catch {
     return null;
   }
@@ -8530,6 +8611,79 @@ const registerHandlers = [
     const items = r.rows.slice(page * size, (page + 1) * size).map(registerView);
     return HttpResponse.json({ items, page, size, totalItems: r.rows.length, totalPages: Math.ceil(r.rows.length / size), summary: { entries: items.length, lines: items.reduce((n, e) => n + e.lines.length, 0) } });
   })),
+type AlertItem = { id: string; name: string; genericName?: string; dosageForm?: string; packLabel?: string; schedule?: string; rxRequired?: boolean };
+const alertItems = (): AlertItem[] => {
+  const flag = alertFlag();
+  if (flag === "empty") return [];
+  const base: AlertItem[] = mockItems().filter((i) => i.active).map((i) => ({ id: i.id, name: i.name, genericName: i.genericName ?? i.composition, dosageForm: i.dosageForm, packLabel: i.packLabel, schedule: i.schedule, rxRequired: i.rxRequired }));
+  if (flag !== "many") return base;
+  const more: AlertItem[] = Array.from({ length: 60 }, (_, n) => ({ id: `00000000-0000-7000-8000-${String(900 + n).padStart(12, "0")}`, name: `Sample Restricted Medicine ${String(n + 1).padStart(2, "0")}`, dosageForm: "Tablet", packLabel: "strip of 10", schedule: "H", rxRequired: true }));
+  return [...base, ...more];
+const isRestricted = (i: AlertItem) => i.rxRequired === true || (!!i.schedule && i.schedule !== "OTC");
+const alertWarnings = (i: AlertItem) => {
+  const r = i.schedule ? mockRules.get(i.schedule) : undefined;
+  const rx = i.rxRequired === true || r?.rxRequired === true ? "REQUIRED" : r?.rxRequired === false ? "NOT_REQUIRED" : "NOT_CONFIRMED";
+  const reg = r?.registerRequired == null ? "NOT_CONFIRMED" : r.registerRequired ? "REQUIRED" : "NOT_REQUIRED";
+  const years = r?.retentionYears;
+  const ret = years == null ? "NOT_CONFIRMED" : years === 0 ? "NOT_REQUIRED" : "REQUIRED";
+  return [
+    { key: "PRESCRIPTION_REQUIRED", status: rx, text: rx === "REQUIRED" ? "A prescription is required." : rx === "NOT_REQUIRED" ? "No prescription is needed." : "Not confirmed yet: whether a prescription is needed is not recorded in Drug classification." },
+    { key: "REGISTER_REQUIRED", status: reg, text: reg === "REQUIRED" ? "The sale must be entered in the register." : reg === "NOT_REQUIRED" ? "No register entry is needed." : "Not confirmed yet: whether a register entry is needed is not recorded in Drug classification." },
+    { key: "RETENTION", status: ret, years: years ?? undefined, text: ret === "REQUIRED" ? `Keep the records for ${years} ${years === 1 ? "year" : "years"}.` : ret === "NOT_REQUIRED" ? "No retention period is recorded (0 years)." : "Not confirmed yet: how long to keep the records is not recorded in Drug classification." },
+  ];
+const alertRow = (i: AlertItem, tenantId: string) => {
+  const hit = mockBanned.filter((e) => e.tenantId === tenantId && e.status === "ACTIVE" && e.itemId === i.id).sort((a, b) => b.notifiedOn.localeCompare(a.notifiedOn))[0];
+  const restricted = isRestricted(i);
+  return {
+    itemId: i.id,
+    name: i.name,
+    genericName: i.genericName,
+    dosageForm: i.dosageForm,
+    packLabel: i.packLabel,
+    scheduleCode: i.schedule,
+    scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === i.schedule)?.[1] ?? i.schedule,
+    restricted,
+    rxRequired: i.rxRequired,
+    warnings: restricted ? alertWarnings(i) : [],
+    banned: hit ? { active: true, kind: hit.kind, title: hit.title, batchNo: hit.batchNo, referenceNo: hit.referenceNo, entryCount: 1 } : undefined,
+    source: i.schedule ? mockRules.get(i.schedule)?.source : undefined,
+  };
+const alertHandlers = [
+  http.get(`${API}/compliance/restricted-alerts/options`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
+    const recorded = (code: string) => {
+      const r = mockRules.get(code);
+      const n = [r?.rxRequired, r?.registerRequired, r?.retentionYears].filter((v) => v != null).length;
+      return n === 3 ? "RECORDED" : n === 0 ? "NOT_CONFIRMED" : "PARTLY_RECORDED";
+    return HttpResponse.json({ schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label, status: recorded(code) })), limits: { minSearchLength: 2, defaultPageSize: 25, maxPageSize: 100 }, mode: "ADVISORY" });
+  http.get(`${API}/compliance/restricted-alerts/check`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
+    const itemId = new URL(request.url).searchParams.get("itemId") ?? "";
+    const item = alertItems().find((i) => i.id === itemId);
+    return item ? HttpResponse.json({ itemId, mode: "ADVISORY", alert: alertRow(item, user.tenantId) }) : problem(404, "COMPLIANCE_ALERT_ITEM_NOT_FOUND", "We couldn't find that medicine.");
+  http.get(`${API}/compliance/restricted-alerts`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
+    if (alertFlag() === "error") return problem(500, "HTTP_500", "Server error.");
+    const query = new URL(request.url).searchParams;
+    const q = (query.get("q") ?? "").trim().toLowerCase();
+    if (q && q.length < 2) return problem(400, "COMPLIANCE_ALERT_SEARCH_TOO_SHORT", "Type at least 2 characters to search.", { field: "q" });
+    const schedule = (query.get("schedule") ?? "").toUpperCase();
+    if (schedule && !MOCK_SCHEDULES.some(([c]) => c === schedule)) return problem(400, "COMPLIANCE_ALERT_SCHEDULE_INVALID", "Choose a drug schedule from the list.", { field: "schedule" });
+    const page = Number(query.get("page") ?? 0);
+    const size = Number(query.get("size") ?? 25);
+    if (!(size >= 1 && size <= 100) || page < 0) return problem(400, "COMMON_VALIDATION_FAILED", "Choose a page size from 1 to 100.", { field: "size" });
+    const onlyBanned = query.get("onlyBanned") === "true";
+    const order = (c?: string) => (c ? MOCK_SCHEDULES.findIndex(([x]) => x === c) : 99);
+    const all = alertItems().filter(isRestricted).map((i) => ({ i, row: alertRow(i, user.tenantId) }));
+    const rows = all
+      .filter(({ i, row }) => (!schedule || i.schedule === schedule) && (!onlyBanned || row.banned) && (!q || [i.name, i.genericName].some((v) => v?.toLowerCase().includes(q))))
+      .sort((a, b) => order(a.i.schedule) - order(b.i.schedule) || a.i.name.localeCompare(b.i.name));
+      items: rows.slice(page * size, (page + 1) * size).map((r) => r.row),
+      page,
+      size,
+      totalItems: rows.length,
+      totalPages: Math.ceil(rows.length / size),
+      summary: { restrictedMedicines: all.length, withBannedMatch: all.filter((r) => r.row.banned).length, withUnconfirmedRules: all.filter((r) => r.row.warnings.some((w) => w.status === "NOT_CONFIRMED")).length },
 ];
 
 // ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)
@@ -8638,6 +8792,7 @@ const bannedHandlers = [
 ];
 
 export const builtHandlers = [
+  ...purchaseImportHandlers,
   ...shortcutHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,
@@ -9166,8 +9321,10 @@ export const builtHandlers = [
   ...doctorHandlers,
   ...prescriptionHandlers,
   ...registerHandlers,
+  ...prescriptionBillingHandlers,
   ...ceilingHandlers,
   ...bannedHandlers,
+  ...alertHandlers,
   ...schemeHandlers,
   ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
