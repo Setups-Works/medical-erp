@@ -7,11 +7,13 @@ export const NOTHING = "NONE";
 
 /** Add medicine starts empty; the nature is "Finished goods" until chosen, flags are on. */
 export const emptyAddForm: ItemAddForm = {
-  name: "", printName: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
+  name: "", printName: "", marketedBy: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
   categoryId: "", therapeuticClassId: "", storageConditionId: "", shelfLifeMonths: "", warrantyMonths: "",
   barcodeEnabled: true, batchEnabled: true, remarks: "", composition: "", dosageForm: "", packType: "", packQuantity: "",
   packLabel: "", packUnitId: "", looseUnitId: "", schedule: "", rxRequired: "UNSET", hsnCode: "", taxRateId: "",
   taxInclusive: false, active: true, barcodes: [], generateBarcode: false,
+  purchaseDiscountPct: "", saleDiscountPct: "", maxDiscountPct: "", minMarkupPct: "", maxMarkupPct: "", commissionPct: "",
+  leadTimeDays: "", supplier1: "", supplier2: "", supplier3: "",
 };
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
@@ -22,6 +24,7 @@ export function formToCreateRequest(v: ItemAddForm): ItemCreateRequest {
     name: v.name.trim(),
     code: blank(v.code),
     printName: blank(v.printName),
+    marketedBy: blank(v.marketedBy),
     brand: blank(v.brand),
     genericName: blank(v.genericName),
     composition: blank(v.composition),
@@ -50,16 +53,35 @@ export function formToCreateRequest(v: ItemAddForm): ItemCreateRequest {
     remarks: blank(v.remarks),
     barcodes: v.barcodes.map((b) => b.code.trim()).filter(Boolean),
     generateBarcode: v.generateBarcode,
+    defaults: defaultsOf(v),
   };
+}
+
+/** The price and stock defaults, or undefined when none were entered. Suppliers keep their order. */
+function defaultsOf(v: ItemAddForm): ItemCreateRequest["defaults"] {
+  const suppliers = [v.supplier1, v.supplier2, v.supplier3].filter(Boolean);
+  const defaults = {
+    purchaseDiscountPct: blank(v.purchaseDiscountPct),
+    saleDiscountPct: blank(v.saleDiscountPct),
+    maxDiscountPct: blank(v.maxDiscountPct),
+    minMarkupPct: blank(v.minMarkupPct),
+    maxMarkupPct: blank(v.maxMarkupPct),
+    commissionPct: blank(v.commissionPct),
+    leadTimeDays: blank(v.leadTimeDays) ? Number(v.leadTimeDays) : undefined,
+    preferredSupplierIds: suppliers.length ? suppliers : undefined,
+  };
+  return Object.values(defaults).some((x) => x !== undefined) ? defaults : undefined;
 }
 
 /** Which tab holds a field, so a failed save can open the tab with the first error. */
 export const FIELD_TABS: Record<string, "details" | "pharmacy" | "tax" | "stock"> = {
-  name: "details", printName: "details", code: "details", brand: "details", genericName: "details", manufacturerName: "details",
+  name: "details", printName: "details", marketedBy: "details", code: "details", brand: "details", genericName: "details", manufacturerName: "details",
   department: "details", nature: "details", categoryId: "details", therapeuticClassId: "details", remarks: "details", active: "details",
   composition: "pharmacy", dosageForm: "pharmacy", packType: "pharmacy", packQuantity: "pharmacy", packLabel: "pharmacy", schedule: "pharmacy",
   rxRequired: "pharmacy", storageConditionId: "pharmacy", shelfLifeMonths: "pharmacy", warrantyMonths: "pharmacy",
   hsnCode: "tax", taxRateId: "tax", taxInclusive: "tax",
+  purchaseDiscountPct: "tax", saleDiscountPct: "tax", maxDiscountPct: "tax", minMarkupPct: "tax", maxMarkupPct: "tax", commissionPct: "tax",
+  leadTimeDays: "stock", supplier1: "stock", supplier2: "stock", supplier3: "stock",
   packUnitId: "stock", looseUnitId: "stock", barcodeEnabled: "stock", batchEnabled: "stock", barcodes: "stock", generateBarcode: "stock",
 };
 

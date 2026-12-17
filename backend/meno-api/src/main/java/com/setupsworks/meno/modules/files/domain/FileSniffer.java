@@ -38,10 +38,37 @@ public final class FileSniffer {
         if (bytes.length == 0) {
             return Optional.empty();
         }
+        Optional<FileKind> document = document(bytes);
+        if (document.isPresent()) {
+            return document;
+        }
         if (looksLikeZip(bytes)) {
             return isXlsx(bytes, maxInflatedBytes) ? Optional.of(FileKind.XLSX) : Optional.empty();
         }
         return isCsv(bytes) ? Optional.of(FileKind.CSV) : Optional.empty();
+    }
+
+    /** Scans: PDF, JPEG and PNG, told apart by their first bytes. */
+    private static Optional<FileKind> document(byte[] b) {
+        if (startsWith(b, '%', 'P', 'D', 'F', '-')) {
+            return Optional.of(FileKind.PDF);
+        }
+        if (startsWith(b, 0xFF, 0xD8, 0xFF)) {
+            return Optional.of(FileKind.JPEG);
+        }
+        return startsWith(b, 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n') ? Optional.of(FileKind.PNG) : Optional.empty();
+    }
+
+    private static boolean startsWith(byte[] b, int... head) {
+        if (b.length < head.length) {
+            return false;
+        }
+        for (int i = 0; i < head.length; i++) {
+            if ((b[i] & 0xFF) != head[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean looksLikeZip(byte[] b) {

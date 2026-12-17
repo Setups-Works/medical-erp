@@ -6,10 +6,10 @@
 Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categories, rack locations, substitutes, banned list.
 
 ## Owns tables
-item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
+item_bundle, item_bundle_line (built, CAT-26), item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); `scheduleRules()`, `restrictedItems(...)`, `restrictedGroups()`, `countRestrictedAmong(ids)`, `classifiedItem(id)` (built, read side of compliance "Restricted medicine alerts" CMP-09, over `RestrictedItemQueries`; "restricted" = active medicine with a schedule other than `UNSCHEDULED_CODE` ("OTC", the platform list's no-schedule code) or `rx_required` true); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
 ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
@@ -180,7 +180,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - Other rules (builder's): PHARMA is always batch-enabled; a loose unit needs a pack unit, a different unit and a conversion (`UnitConversions.factor`); a duplicate name + pack is refused (`CATALOG_ITEM_DUPLICATE`); HSN and GST are not required at save.
 - Barcodes (`BarcodeService`, `BarcodeRules`, `BarcodeStore`, V202612071540): kind detected from the code: 8 / 12 / 13 / 14 digits need a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); 13 digits starting with 2 is the pharmacy's own label; other 3 to 48 of `[A-Za-z0-9._/-]` is OTHER. Unique per business ignoring case; max `meno.catalog.barcode.max-per-item` (20). Own label = `2` + 11-digit per-tenant counter (`barcode_counter`, atomic) + check digit. Endpoints: `GET /api/v1/barcodes` (q, kind, page, size <= 100), `/barcodes/kinds`, `/barcodes/lookup?code=`, `GET|POST /items/{id}/barcodes`, `POST /items/{id}/barcodes/generate`, `DELETE /items/{id}/barcodes/{barcodeId}` (audited as ITEM UPDATE / DELETE). Barcodes of a merged-away medicine move to the survivor (`ItemsMerged` listener, before commit).
 - Error codes: `CATALOG_BARCODE_INVALID`, `CATALOG_DUPLICATE_BARCODE`, `CATALOG_BARCODE_NOT_FOUND`, `CATALOG_BARCODE_LIMIT`, `CATALOG_BARCODE_KIND_UNKNOWN`, `CATALOG_BARCODE_GENERATE_FAILED`, `CATALOG_DEPARTMENT_UNKNOWN`, `CATALOG_NATURE_UNKNOWN`, `CATALOG_CLASS_NOT_FOUND`, `CATALOG_ITEM_BATCH_REQUIRED`, `CATALOG_ITEM_TAX_FROM_HSN`, `CATALOG_ITEM_OWN_GST_NOT_ALLOWED`, `CATALOG_ITEM_UNIT_PACK_REQUIRED`, `CATALOG_ITEM_UNIT_SAME`, `CATALOG_ITEM_UNIT_NO_CONVERSION`, `CATALOG_ITEM_DUPLICATE`.
-- Not built: editing the new fields after creation (the Edit medicine PUT is unchanged); CAT-27, PRC-12, PRC-13; CAT-10, CAT-13, CAT-23, CAT-24, INT-10 to INT-12 (rules / licensing pending); INV-14; barcode label printing (INV-15); structured composition and brand links; "GST required before sale"; Idempotency-Key on create (unique name + pack and code checks stop a replay).
+- Not built: editing the new fields after creation (the Edit medicine PUT is unchanged); CAT-27, PRC-12, PRC-13; CAT-10, CAT-13, CAT-23, CAT-24, INT-10 to INT-12 (rules / licensing pending); INV-14; structured composition and brand links; "GST required before sale"; Idempotency-Key on create (unique name + pack and code checks stop a replay).
 
 ## Built so far (P3, Medicine import, Hub BE #1080, 02-12-2026)
 - No table changes. `catalog` now depends on `imports::api` (one-way; `imports` knows nothing of medicines). Allowed dependencies: audit::api, tenancy::api, imports::api.
@@ -335,3 +335,54 @@ CATALOG_RACK_NOT_FOUND, CATALOG_BRANCH_NOT_FOUND (404), CATALOG_RACK_CODE_TAKEN 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
 - `CatalogFacade.findItem(id)` (03-12-2026, for the supplier price list): the tenant's medicine as `ItemRef(id, name, active, discontinued)`, empty for an unknown id or another tenant's. No permission check: the caller checks its own.
+
+## Built: medicine search (Hub #491, 11-12-2026)
+- `GET /api/v1/items/search?q=&limit=` (`catalog.item.view`; q 2 to 100 characters, limit 1 to 20, default 10): active medicines by name, brand, generic name, composition, code or exact barcode. Order: barcode, code, name starts with the text, name. No count query; salt synonyms and typo tolerance (POS-02) are not built.
+- Measured locally on 11-12-2026 with 50,000 medicines in one business, 100 calls through MockMvc: p95 57 ms (the list `/items?q=`: 76 ms).
+- **The trigram index `ix_item_search_trgm` is not used by the application role**: `LIKE` is not leakproof, so under the RLS policy PostgreSQL filters rows instead of using it. The time grows with the business's own medicine count. Check the plan again before relying on the index.
+
+## Built: marketed by (CAT-01, Hub #171, 12-12-2026)
+- `item.marketed_by` (V202612121300): the company that sells a medicine when it is not the manufacturer. Optional text, on add, edit and details. The Excel import does not carry it yet.
+
+## Built: barcode label printing (INV-15, Hub BE #1294 / FE #1295, 14-12-2026)
+- `GET /api/v1/barcodes/label-options` (`BarcodeService.labelOptions`, new permission `catalog.barcode.print`, V202612141100: OWNER, INVENTORY_MANAGER): `{sizes:[{code,label,widthMm,heightMm}], fields:[{code,label,defaultOn}], maxPerJob}`, all from configuration `meno.catalog.labels.*` (`LabelProperties`; the same for every business, nothing tenant-owned is read). Starting sizes 38 x 25, 50 x 25 and 50 x 30 mm; fields NAME, PACK, BATCH, EXPIRY, MRP, BARCODE_TEXT; `max-per-job` 200. **Builder's choices, Prakalya to confirm** (no statutory value): the sizes, the 200 limit, the field list, that a label shows only these fields, and that an unbatched label simply omits batch no, expiry and MRP.
+- The screen (Print labels tab on `/masters/barcodes`) reads the medicine's barcodes (`GET /items/{id}/barcodes`), makes an own-label one with the existing `POST /items/{id}/barcodes/generate` (needs `catalog.item.manage`), and takes batch no, expiry and MRP from `GET /stock/items/{id}/batches` (`inventory.stock.view`). Printing is a read of data already on screen, so there is **no write endpoint and nothing is audited or recorded** (no print log). The printer profile (DSK-03) has only a paper size for bills and no label type or size, so label sizes come from this configuration, not from the profile.
+- Barcode drawing is on the frontend (`packages/ui` `barcode.ts`): EAN-13 only for a valid 13-digit code, Code 128 (set B) for everything else (EAN-8, UPC-A, GTIN-14 and supplier codes are drawn as Code 128).
+- Not built: QR labels, direct thermal / ESC-POS printing (desktop app), sheets of stickers (A4 grids), a print history, per-printer label calibration.
+
+## Built: Bundles / kits (CAT-26, Hub BE #1292, 14-12-2026) — the master only
+- `V202612141000__catalog_item_bundle.sql` (`item_bundle` header + `item_bundle_line`, see DATA_MODEL.md) and `V202612141001__catalog_bundle_permissions.sql`:
+  `catalog.bundle.view` / `catalog.bundle.manage` for OWNER and INVENTORY_MANAGER (PAGES.md roles OW IM). Config `meno.catalog.bundle.min-components` (2) /
+  `max-components` (20) (`BundleProperties`, env `MENO_CATALOG_BUNDLE_*`). Code: `BundleRules` (domain), `BundleService`, `BundleStore` (JDBC), `BundleController`.
+- **Model choice (mine): a separate header + line table, not a flagged `item` row.** An item carries schedule, HSN, pack, barcodes and appears in the Medicine
+  list, search, import / export and bulk update; a kit fits none of that and would need an "is bundle" flag on every one of those queries. As its own table it can
+  never be a component (no nesting, no self-reference) by construction, and `item` is untouched. This replaces the planned `item_bundle(bundle_item_id, ...)`
+  sketch. Cost: billing will have to look a scanned code up in `item_bundle` too (barcode / code are kept unique across both, so one scan finds one thing).
+- Endpoints (all `/api/v1/item-bundles`): `GET ?q&active&page&size` (page envelope, default 25, max 100, plus `counts{active,inactive}` for the search whatever the
+  `active` filter; q = name, code, barcode or a component's name, names starting with q first), `GET /options` `{minComponents, maxComponents, nameMax, codeMax}`,
+  `GET /{id}` (ETag), `POST` (201 + ETag + Location; optional `Idempotency-Key`: the same key and bundle returns 200 + `Idempotent-Replayed: true`, a different bundle
+  is 422 COMMON_IDEMPOTENCY_MISMATCH), `PUT /{id}` (whole set; `If-Match`), `GET /by-item/{itemId}` (active bundles using a medicine, `{itemId, items[{id,name,code}]}`).
+  A bundle is `{id, code, name, barcode, active, components[{itemId, itemName, itemCode, itemActive, itemDiscontinued, qty}], updatedAt, version}`; `qty` is decimal text.
+  Request: `{name, code?, barcode?, components[{itemId, qty}]}` (PUT adds `active`).
+- Rules (mine, **Prakalya to confirm**; no statutory value anywhere): name 1-200, unique per business ignoring case and spaces; optional code (1-30 of `A-Za-z0-9._/-`) and
+  barcode (3-48 of the same set), each unique per business ignoring case AND not equal to any medicine's code / barcode (a scan or typed code must find one thing);
+  at least `min-components` and at most `max-components` different medicines, each once; qty above 0, below 100000, up to 4 decimals (text pattern, 400
+  CATALOG_BUNDLE_QTY_INVALID or `COMMON_VALIDATION_FAILED` from the DTO); a component must be an **active, not discontinued** medicine of the business (unknown,
+  another business's, inactive and discontinued all answer 422 CATALOG_BUNDLE_COMPONENT_INVALID); no price is stored (pricing is not built). Never deleted, only made
+  inactive (`active:false`), which keeps the components for history. An **active** bundle's components may be edited (nothing is posted against bundles yet); on a save
+  only NEW components are checked for being usable, so a bundle whose old component was deactivated still saves other changes and can be made inactive; making an
+  inactive bundle active again checks every component. An unchanged save writes no version or audit entry (a changed component order counts as a change).
+- **A medicine in an active bundle is NOT blocked** from being deactivated or discontinued (Edit medicine and Discontinued items are unchanged). Chosen: `GET
+  /item-bundles/by-item/{itemId}` lists the active bundles that use it, for a warning in those screens; the bundle detail shows a component that is no longer usable
+  (`itemActive` / `itemDiscontinued`). Wiring the warning into the Edit medicine / Discontinued screens is not built.
+- Audit entity `ITEM_BUNDLE` ("Bundle or kit"): CREATE (all values, components as "Name x qty" text) and UPDATE (only changed values before / after).
+- Error codes: `CATALOG_BUNDLE_NOT_FOUND` (404, also another business's), `CATALOG_BUNDLE_NAME_TAKEN`, `CATALOG_BUNDLE_CODE_TAKEN`, `CATALOG_BUNDLE_BARCODE_TAKEN` (409),
+  `CATALOG_BUNDLE_COMPONENTS_COUNT`, `CATALOG_BUNDLE_COMPONENT_DUPLICATE`, `CATALOG_BUNDLE_COMPONENT_INVALID` (422), `CATALOG_BUNDLE_QTY_INVALID` (400),
+  `COMMON_REQUEST_IN_PROGRESS` (409, the same Idempotency-Key is being saved by another request). Errors name the field in the `field` property (`components[1].itemId`).
+- **Not built (said on the page):** selling a bundle, taking stock from its components at sale posting, bundle price / MRP / GST, billing and search finding a bundle,
+  returns of a bundle, the warning inside Edit medicine / Discontinued items, a bundle photo or description, bundles in import / export.
+## Built: price and buying defaults on Add medicine (PRC-12, PRC-13, CAT-27, Hub #180, 14-12-2026, V202612141100)
+- `POST /api/v1/items` takes an optional `defaults`: purchase / sale / maximum discount %, minimum / maximum mark-up %, commission %, lead time days, up to 5 ranked preferred suppliers (`item_preferred_supplier`); `GET /items/{id}/profile` returns `defaults`. Errors `CATALOG_{PERCENT,LEAD_TIME,PREFERRED_SUPPLIER}_INVALID`, `CATALOG_DISCOUNT_ORDER_INVALID`, `CATALOG_MARKUP_ORDER_INVALID`. `catalog` depends on `party::api`.
+- Stored only: billing and purchase apply none of them yet (PRC-13's "block below cost" is a ⚠ policy for billing). Builder's ranges, Prakalya to confirm: discounts and commission 0 to 100, mark-up 0 to 1000, lead time 0 to 365.
+- Not built: default warehouses (CAT-27, no warehouses), item images (CAT-13), openFDA (INT-10, only for CAT-21), cold-chain storage reports (INV-14; the storage condition is already chosen on the page), a bundled medicine database (CAT-10: needs a written licence, R-30 / R-46; the DrugDB search-and-fill already covers quick item creation).
+- Party merge (PTY-31): `CatalogPartyMergeListener` re-points `item_preferred_supplier` rows to the surviving supplier (an item that already lists the survivor keeps its list).

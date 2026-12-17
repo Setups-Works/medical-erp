@@ -1,0 +1,26 @@
+package com.setupsworks.meno.modules.identity.service;
+
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.meno.modules.identity.api.PermissionHolders;
+import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class PermissionHoldersService implements PermissionHolders {
+
+    private final AppUserRepository users;
+
+    PermissionHoldersService(AppUserRepository users) {
+        this.users = users;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> activeUserIds(UUID tenantId, String permission) {
+        return users.findActiveIdsWithPermission(tenantId, permission);
+    }
+}

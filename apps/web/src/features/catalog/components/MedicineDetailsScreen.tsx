@@ -8,6 +8,7 @@ import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatD
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
+import { ItemDefaultsCard } from "./ItemDefaultsCard";
 import { itemHistoryHref } from "../historyUtils";
 import { changeLines, editItemHref, itemHref, itemSubstitutesHref, packText, scheduleBadge } from "../utils";
 
@@ -109,6 +110,7 @@ export function MedicineDetailsScreen() {
         </div>
       )}
       <Profile item={item.data} />
+      <ItemDefaultsCard id={id} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
         <Section title="Batches" empty="Batches, expiry and rates appear here once purchases are in." />
@@ -173,6 +175,7 @@ function Profile({ item }: { item: ItemDetail }) {
         <Fact label="Brand">{item.brand}</Fact>
         <Fact label="Generic name">{item.genericName}</Fact>
         <Fact label="Manufacturer">{item.manufacturerName}</Fact>
+        <Fact label="Marketed by">{item.marketedBy}</Fact>
         <Fact label="Dosage form">{item.dosageForm}</Fact>
         <Fact label="Pack">{packText(item)}</Fact>
         <Fact label="HSN code">{item.hsnCode && <span className="font-mono">{item.hsnCode}</span>}</Fact>

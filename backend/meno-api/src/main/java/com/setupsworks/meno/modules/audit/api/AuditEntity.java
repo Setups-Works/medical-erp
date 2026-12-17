@@ -6,6 +6,8 @@ package com.setupsworks.meno.modules.audit.api;
  */
 public enum AuditEntity {
     USER("Person"),
+    AUDIT_LOG("Audit log"),
+    AUDIT_STREAM("Audit stream"),
     ROLE("Role"),
     PERMISSION("Permission"),
     INVITATION("Invitation"),
@@ -39,12 +41,15 @@ public enum AuditEntity {
     SUPPLIER_PRICE("Supplier price"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
+    PURCHASE_INVOICE("Purchase invoice"),
+    SHORT_BOOK("Short book"),
     SUPPLIER_CLAIM("Supplier claim"),
     PURCHASE_RETURN("Purchase return"),
     SALES_RETURN("Sales return"),
     FREE_QTY_SCHEME("Free-quantity scheme"),
 
     RACK("Rack"),
+    BATCH_CATEGORY("Batch category"),
     STOCK_ADJUSTMENT("Stock adjustment"),
     ITEM_BRANCH_SETTING("Reorder level"),
     BATCH("Batch"),
@@ -54,11 +59,14 @@ public enum AuditEntity {
     PRESCRIPTION_ACCESS("Prescription access"),
     PRESCRIPTION_ATTACHMENT("Prescription attachment"),
     PRESCRIPTION_VAULT_POLICY("Prescription legal hold"),
+    CUSTOMER_HEALTH("Customer health notes"),
 
     DEVICE("Device"),
     PRINTER_PROFILE("Printer profile"),
     COUNTER("Counter"),
     PRACTICE_SESSION("Practice session"),
+    CALL_REQUEST("Set-up call request"),
+    SUPPORT_ACCESS_GRANT("Support access"),
     ALERT_RULE("Alert rule"),
     EMAIL_SETTING("Email notification settings"),
     SALESMAN("Salesman or agent"),
@@ -66,12 +74,19 @@ public enum AuditEntity {
     TERMS_CONDITION("Terms and conditions"),
     NARRATION("Narration"),
     PAYMENT_MODE("Payment mode"),
+    SALES_ROUTE("Delivery route"),
+    CUSTOMER_SALES_SETUP("Customer route and salesman"),
     DOCTOR("Doctor"),
+    PHARMACIST("Pharmacist"),
     HELD_BILL("Held bill"),
     BANNED_DRUG("Banned or recalled drug"),
+    ITEM_BUNDLE("Bundle or kit"),
     RETURN_INSPECTION("Return inspection"),
     CEILING_PRICE("Ceiling price"),
-    BANK_ACCOUNT("Bank account");
+    BANK_ACCOUNT("Bank account"),
+    LICENSE("License"),
+    SUPPLIER_PAYMENT("Supplier payment"),
+    REPORT("Report");
 
     private final String label;
 

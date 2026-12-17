@@ -25,6 +25,7 @@ import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.modules.notification.api.EmailSender.OutgoingEmail;
 import com.setupsworks.meno.modules.notification.api.SmsSender;
 import com.setupsworks.meno.modules.notification.api.SmsSender.OutgoingSms;
+import com.setupsworks.meno.modules.subscription.api.EntitlementGuard;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.meno.modules.tenancy.api.OnboardingSteps;
@@ -60,6 +61,7 @@ public class InvitationService {
     private final AppUserRepository users;
     private final BranchDirectory branchDirectory;
     private final TenantFacade tenants;
+    private final EntitlementGuard entitlements;
     private final OnboardingSteps onboardingSteps;
     private final EmailSender emailSender;
     private final SmsSender smsSender;
@@ -69,7 +71,8 @@ public class InvitationService {
     private final Clock clock;
 
     InvitationService(InvitationRepository invitations, RoleDefinitionRepository roles, AppUserRepository users,
-            BranchDirectory branchDirectory, TenantFacade tenants, OnboardingSteps onboardingSteps,
+            BranchDirectory branchDirectory, TenantFacade tenants, EntitlementGuard entitlements,
+            OnboardingSteps onboardingSteps,
             EmailSender emailSender, SmsSender smsSender, PermissionChecker permissions,
             InvitationProperties properties, AuditRecorder audit, Clock clock) {
         this.audit = audit;
@@ -78,6 +81,7 @@ public class InvitationService {
         this.users = users;
         this.branchDirectory = branchDirectory;
         this.tenants = tenants;
+        this.entitlements = entitlements;
         this.onboardingSteps = onboardingSteps;
         this.emailSender = emailSender;
         this.smsSender = smsSender;
@@ -179,6 +183,10 @@ public class InvitationService {
             throw new MenoException(HttpStatus.CONFLICT, "IDENTITY_INVITATION_PENDING",
                     "This person already has an open invitation. Resend it instead.");
         }
+        // A person invited counts as a user already, so an open invitation can't take the plan past its limit.
+        entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.USERS,
+                users.countByTenantIdAndStatus(tenantId, AppUser.Status.ACTIVE)
+                        + invitations.countByTenantIdAndStatus(tenantId, Invitation.Status.PENDING));
         Instant now = clock.instant();
         String token = OneTimeTokens.newToken();
         Invitation invitation = invitations.save(new Invitation(tenantId, cmd.fullName().trim(), email, mobile,

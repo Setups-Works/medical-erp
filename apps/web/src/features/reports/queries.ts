@@ -1,9 +1,11 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Paths } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { fileNameFromDisposition } from "@/features/catalog/utils";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
 
 // ---------------------------------------------------------------- audit report (audit /api/v1/audit-events)
 
@@ -23,6 +25,46 @@ export function useAuditEvents(filter: AuditFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+// ---------------------------------------------------------------- tamper-evident log, export and streaming (SEC-01, ADM-18)
+
+/** Size of the chain, signed anchors and the nightly check's latest answer. */
+export const useAuditIntegrity = (enabled = true) => useQuery({ queryKey: keys.audit.integrity, queryFn: () => api.get("/api/v1/audit-events/integrity"), enabled });
+
+/** "Verify records": recomputes the whole chain now. Read-only; the answer comes back, nothing is stored. */
+export const useVerifyAudit = () => useMutation({ mutationFn: () => api.post("/api/v1/audit-events/integrity/verify") });
+
+export type AuditExportRequest = { format: "CSV" | "JSON"; from?: string; to?: string };
+
+/** Downloads the log as a file; the download itself is written to the audit trail by the API. */
+export function useExportAudit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (req: AuditExportRequest) => {
+      const res = await api.download("/api/v1/audit-events/export", { query: req });
+      const name = fileNameFromDisposition(res.contentDisposition, req.format === "CSV" ? "audit-log.csv" : "audit-log.json");
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.audit.all }),
+  });
+}
+
+export const useAuditStreams = (enabled = true) => useQuery({ queryKey: keys.audit.streams, queryFn: () => api.get("/api/v1/audit-stream-endpoints"), enabled, refetchInterval: 30_000 });
+
+function useStreamMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: keys.audit.all }) });
+}
+
+export const useCreateAuditStream = () => useStreamMutation((body: { label: string; url: string }) => api.post("/api/v1/audit-stream-endpoints", { body }));
+
+export const useUpdateAuditStream = () =>
+  useStreamMutation(({ id, body }: { id: string; body: { label: string; url: string; enabled: boolean } }) => api.put("/api/v1/audit-stream-endpoints/{id}", { params: { id }, body }));
+
+export const useRotateAuditStreamSecret = () => useStreamMutation((id: string) => api.post("/api/v1/audit-stream-endpoints/{id}/rotate-secret", { params: { id } }));
+
+export const useDeleteAuditStream = () => useStreamMutation((id: string) => api.delete("/api/v1/audit-stream-endpoints/{id}", { params: { id } }));
 
 // ---------------------------------------------------------------- purchase history, all suppliers (reporting, RPT-03)
 
@@ -130,5 +172,50 @@ export function useDiscountUsers(filter: DiscountFilter, page: number, enabled: 
     queryFn: () => api.get("/api/v1/reports/discounts/users", { query: { ...filter, page, size: DISCOUNT_PAGE_SIZE } }),
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- report downloads (RPT-16)
+
+/**
+ * The reports that can be downloaded as a file. The first group are their own `/export` endpoints; the second are the
+ * list endpoints themselves, which answer `Accept: text/csv` with every row of the filter instead of one page.
+ */
+export type ReportExportPath =
+  | "/api/v1/reports/purchase/export/invoices"
+  | "/api/v1/reports/purchase/export/items"
+  | "/api/v1/reports/purchase/export/suppliers"
+  | "/api/v1/reports/sales/export/items"
+  | "/api/v1/reports/discounts/export/items"
+  | "/api/v1/reports/discounts/export/users"
+  | "/api/v1/reports/sales/export/batches"
+  | "/api/v1/reports/sales/export/batches/recipients"
+  | "/api/v1/stock"
+  | "/api/v1/stock/batches"
+  | "/api/v1/stock/expiry"
+  | "/api/v1/stock/expiry/suppliers"
+  | "/api/v1/stock/low-stock"
+  | "/api/v1/stock/valuation";
+
+export type ReportExportRequest = {
+  path: ReportExportPath;
+  /** The screen's own filters (no page, no size: a file holds every row). undefined values are left out. */
+  query: Record<string, string | number | boolean | undefined>;
+  /** Used only if the server sent no file name. */
+  fallbackName: string;
+};
+
+/** Asks for the file first, JSON second, so a refusal (too many rows, bad filter) still arrives as a readable Problem. */
+const CSV_ACCEPT = "text/csv, application/json;q=0.9, application/problem+json;q=0.9";
+
+/** Downloads a report as a CSV file with the filters on screen. The API audits every download and refuses an over-long one (422). */
+export function useReportExport() {
+  return useMutation({
+    mutationFn: async ({ path, query, fallbackName }: ReportExportRequest) => {
+      const res = await api.download(path, { query, accept: CSV_ACCEPT });
+      const name = fileNameFromDisposition(res.contentDisposition, fallbackName);
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
   });
 }

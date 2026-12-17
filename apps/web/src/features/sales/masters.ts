@@ -18,6 +18,7 @@ export const MASTER_KINDS: readonly MasterKindInfo[] = [
   { kind: "terms-and-conditions", tab: "Terms and conditions", noun: "terms entry", nameLabel: "Title", nameHint: "For example Return policy.", empty: "Add the terms a purchase order or invoice can carry, such as the return policy." },
   { kind: "narrations", tab: "Narrations", noun: "narration", nameLabel: "Narration", nameHint: "The line a voucher can start from.", empty: "Add the standard lines vouchers can use, so nobody retypes them." },
   { kind: "payment-modes", tab: "Payment modes", noun: "payment mode", nameLabel: "Name", empty: "Add the ways customers pay and you pay: your pharmacy's own list. Nothing is pre-loaded." },
+  { kind: "routes", tab: "Routes", noun: "route", nameLabel: "Name", nameHint: "A delivery round or beat, for example North side.", empty: "Add your delivery routes, then set one on each wholesale customer." },
 ];
 
 export const masterInfo = (kind: DocumentMasterKind): MasterKindInfo => MASTER_KINDS.find((k) => k.kind === kind) ?? MASTER_KINDS[0]!;

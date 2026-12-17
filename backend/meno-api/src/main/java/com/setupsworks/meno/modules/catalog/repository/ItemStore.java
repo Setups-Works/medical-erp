@@ -25,7 +25,7 @@ public class ItemStore {
     /** The editable values of an item, as stored. */
     public record Values(String code, String name, String printName, String brand, String genericName,
             String composition, UUID manufacturerId, String dosageForm, String packType, BigDecimal packQuantity,
-            String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active) {
+            String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active, String marketedBy) {
     }
 
     /** The discontinued flag (CAT-28): the date, the reason and the replacement (id and name), if one was chosen. */
@@ -53,7 +53,7 @@ public class ItemStore {
     /** {@code forUpdate} locks the row for the rest of the transaction (the update compares versions under it). */
     public Optional<Detail> find(UUID tenantId, UUID id, boolean forUpdate) {
         String sql = """
-                select i.id, i.code, i.name, i.print_name, i.brand, i.generic_name, i.composition, i.manufacturer_id,
+                select i.id, i.code, i.name, i.print_name, i.marketed_by, i.brand, i.generic_name, i.composition, i.manufacturer_id,
                        m.name as manufacturer_name, i.dosage_form, i.pack_type, i.pack_quantity, i.pack_label,
                        i.schedule, i.rx_required, i.hsn_code, i.is_active, i.source, i.created_at, i.updated_at,
                        i.version, i.discontinued_at, i.discontinued_reason, i.replacement_item_id,
@@ -70,7 +70,7 @@ public class ItemStore {
                                 rs.getString("pack_type"), rs.getBigDecimal("pack_quantity"),
                                 rs.getString("pack_label"), rs.getString("schedule"),
                                 (Boolean) rs.getObject("rx_required"), rs.getString("hsn_code"),
-                                rs.getBoolean("is_active")),
+                                rs.getBoolean("is_active"), rs.getString("marketed_by")),
                         rs.getString("manufacturer_name"), rs.getString("source"),
                         rs.getObject("discontinued_at", LocalDate.class) == null ? null
                                 : new Discontinuation(rs.getObject("discontinued_at", LocalDate.class),
@@ -97,14 +97,14 @@ public class ItemStore {
     /** Writes the values and bumps the version; the caller has locked the row and checked the version. */
     public void update(UUID tenantId, UUID id, Values v, UUID userId, Instant now) {
         jdbc.update("""
-                update item set code = :code, name = :name, print_name = :printName, brand = :brand,
+                update item set code = :code, name = :name, print_name = :printName, marketed_by = :marketedBy, brand = :brand,
                        generic_name = :genericName, composition = :composition, manufacturer_id = :manufacturerId,
                        dosage_form = :dosageForm, pack_type = :packType, pack_quantity = :packQuantity,
                        pack_label = :packLabel, schedule = :schedule, rx_required = :rxRequired, hsn_code = :hsnCode,
                        is_active = :active, updated_at = :now, updated_by = :userId, version = version + 1
                  where tenant_id = :tenantId and id = :id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
-                        .addValue("code", v.code()).addValue("name", v.name()).addValue("printName", v.printName())
+                        .addValue("code", v.code()).addValue("name", v.name()).addValue("printName", v.printName()).addValue("marketedBy", v.marketedBy())
                         .addValue("brand", v.brand()).addValue("genericName", v.genericName())
                         .addValue("composition", v.composition()).addValue("manufacturerId", v.manufacturerId())
                         .addValue("dosageForm", v.dosageForm()).addValue("packType", v.packType())
@@ -189,18 +189,18 @@ public class ItemStore {
         jdbc.update("""
                 insert into item (id, tenant_id, code, name, print_name, brand, generic_name, composition,
                                   manufacturer_id, dosage_form, pack_type, pack_quantity, pack_label, schedule,
-                                  rx_required, hsn_code, is_active, department, nature, category_id,
+                                  rx_required, hsn_code, is_active, marketed_by, department, nature, category_id,
                                   therapeutic_class_id, storage_condition_id, pack_unit_id, loose_unit_id, tax_rate_id,
                                   tax_inclusive, shelf_life_months, warranty_months, barcode_enabled, batch_enabled,
                                   remarks, created_at, created_by, updated_at, updated_by)
                 values (:id, :tenantId, :code, :name, :printName, :brand, :genericName, :composition,
                         :manufacturerId, :dosageForm, :packType, :packQuantity, :packLabel, :schedule,
-                        :rxRequired, :hsnCode, :active, :department, :nature, :categoryId,
+                        :rxRequired, :hsnCode, :active, :marketedBy, :department, :nature, :categoryId,
                         :therapeuticClassId, :storageConditionId, :packUnitId, :looseUnitId, :taxRateId,
                         :taxInclusive, :shelfLife, :warranty, :barcodeEnabled, :batchEnabled,
                         :remarks, :now, :userId, :now, :userId)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
-                        .addValue("code", v.code()).addValue("name", v.name()).addValue("printName", v.printName())
+                        .addValue("code", v.code()).addValue("name", v.name()).addValue("printName", v.printName()).addValue("marketedBy", v.marketedBy())
                         .addValue("brand", v.brand()).addValue("genericName", v.genericName())
                         .addValue("composition", v.composition()).addValue("manufacturerId", v.manufacturerId())
                         .addValue("dosageForm", v.dosageForm()).addValue("packType", v.packType())

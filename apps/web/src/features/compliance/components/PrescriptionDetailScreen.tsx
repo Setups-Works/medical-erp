@@ -68,15 +68,21 @@ export function PrescriptionDetailScreen({ attachmentsOnly = false }: { attachme
       {detail.data && <>
         {!attachmentsOnly && <section className="grid gap-3 rounded-panel border border-line bg-raised p-4 sm:grid-cols-2 lg:grid-cols-3">
           <Fact label="Patient name" value={detail.data.patientName ?? "Unavailable"} restricted />
+          <Fact label="Patient address" value={detail.data.patientAddress || "Not recorded"} restricted />
           <Fact label="Prescription number" value={detail.data.rxNumber || "Not recorded"} />
           <Fact label="Drug schedule" value={detail.data.schedule ?? "Not recorded"} />
           <Fact label="Prescription date" value={dateText(detail.data.rxDate)} />
+          <Fact label="Prescriber" value={detail.data.doctorName || "Not recorded"} />
           <Fact label="Branch" value={prescriptionBranchName(detail.data.branchId, options.data?.branches)} />
           <Fact label="Invoice reference" value={detail.data.invoiceNumber || "Not linked"} />
           <Fact label="Retention setting" value={detail.data.retentionYears == null ? "Not configured" : `${detail.data.retentionYears} years`} />
           <Fact label="Retention source" value={detail.data.retentionSource || "Tenant schedule configuration"} />
           <Fact label="Retention start date" value={detail.data.retentionStartDate ? dateText(detail.data.retentionStartDate) : "Undetermined — rule pending"} />
           {detail.data.retentionYears == null && <p className="sm:col-span-2 lg:col-span-3"><Badge tint="amber">Retention rule needs configuration</Badge></p>}
+        </section>}
+        {!attachmentsOnly && <section aria-label="Drugs supplied" className="flex flex-col gap-2 rounded-panel border border-line bg-raised p-4">
+          <h2 className="text-[14px] font-medium text-ink">Drugs supplied</h2>
+          {(detail.data.lines ?? []).length === 0 ? <p className="text-[13px] text-ink-3">No drugs recorded on this prescription.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-[13px]"><thead className="text-[12px] text-ink-3"><tr><th className="py-1 pr-3 font-medium">#</th><th className="py-1 pr-3 font-medium">Drug</th><th className="py-1 pr-3 font-medium">Quantity</th><th className="py-1 pr-3 font-medium">Manufacturer</th><th className="py-1 pr-3 font-medium">Batch</th><th className="py-1 font-medium">Expiry</th></tr></thead><tbody>{(detail.data.lines ?? []).map((l) => <tr key={l.lineNo} data-testid="rx-detail-line" className="border-t border-line"><td className="py-1 pr-3 tabular-nums">{l.lineNo}</td><td className="py-1 pr-3">{l.drugName}</td><td className="py-1 pr-3 tabular-nums">{l.quantity}</td><td className="py-1 pr-3">{l.manufacturer}</td><td className="py-1 pr-3">{l.batchNo}</td><td className="py-1">{dateText(l.expiryDate)}</td></tr>)}</tbody></table></div>}
         </section>}
         {attachmentsOnly && <section aria-label="Prescription retention" className="grid gap-3 rounded-panel border border-line bg-raised p-4 sm:grid-cols-3">
           <Fact label="Retention setting" value={detail.data.retentionYears == null ? "Not configured" : `${detail.data.retentionYears} years`} />

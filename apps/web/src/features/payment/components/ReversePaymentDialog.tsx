@@ -1,0 +1,61 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { isApiError } from "@meno/api-client";
+import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Textarea, formatMoney } from "@meno/ui";
+import { PAYMENT_REASON_MAX, reversePaymentForm, type ReversePaymentValues } from "@meno/validation";
+import { applyApiError, problemMessage } from "@/lib/problem";
+import { useReversePayment } from "../queries";
+import { paymentProblem } from "../utils";
+
+/** Reverse a payment: a reason is required and the dialog says plainly that it can't be undone. Esc closes. */
+export function ReversePaymentDialog({ id, version, docNo, amount, onClose, onFailed }: { id: string; version: number; docNo: string; amount: string; onClose: () => void; onFailed: (message: string) => void }) {
+  const reverse = useReversePayment();
+  const form = useForm<ReversePaymentValues>({ resolver: zodResolver(reversePaymentForm), defaultValues: { reason: "" } });
+  const { errors, isSubmitting } = form.formState;
+  const length = form.watch("reason").length;
+
+  const onSubmit = form.handleSubmit(async (v) => {
+    try {
+      await reverse.mutateAsync({ id, version, reason: v.reason.trim().replace(/\s+/g, " ") });
+      toast.success(`Payment ${docNo} reversed.`);
+      onClose();
+    } catch (e) {
+      if (isApiError(e) && e.fieldErrors.length > 0) {
+        const message = applyApiError(e, form.setError);
+        if (message) onFailed(message);
+        return;
+      }
+      onFailed(isApiError(e) ? (paymentProblem(e.code, e.detail) ?? problemMessage(e, "Couldn't reverse the payment.")) : problemMessage(e, "Couldn't reverse the payment."));
+    }
+  });
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !isSubmitting && onClose()}>
+      <DialogContent
+        title="Reverse this payment?"
+        description={`${docNo} for ${formatMoney(amount)}. The supplier will owe you that amount again.`}
+        hideClose
+        footer={
+          <>
+            <DialogClose asChild>
+              <Button variant="outline" disabled={isSubmitting}>Keep the payment</Button>
+            </DialogClose>
+            <Button type="submit" form="reverse-form" variant="destructive" loading={isSubmitting} data-testid="reverse-confirm">
+              Reverse payment
+            </Button>
+          </>
+        }
+      >
+        <Callout tone="warning">This cannot be undone. A reversed payment stays on record but stops counting. To correct it, record a new payment.</Callout>
+        <form id="reverse-form" onSubmit={onSubmit} noValidate>
+          <Field label="Why is it being reversed?" required error={errors.reason?.message} hint={`${length} of ${PAYMENT_REASON_MAX}`}>
+            <Textarea rows={3} maxLength={PAYMENT_REASON_MAX} autoFocus data-testid="reverse-reason" {...form.register("reason")} />
+          </Field>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

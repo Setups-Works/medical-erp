@@ -55,7 +55,7 @@ export function DatasetCard({ dataset: d, canLoad }: { dataset: ReferenceDataset
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] sm:grid-cols-4">
           <Fact label="Rows" value={d.loadedAt ? count(d.rowCount) : "—"} mono />
           <Fact label="File dated" value={d.sourceDate ? formatDate(d.sourceDate) : "—"} />
-          <Fact label="Loaded" value={d.loadedAt ? `${formatDate(d.loadedAt)}${d.loadedByName ? ` · ${d.loadedByName}` : ""}` : "Never"} />
+          <Fact label="Loaded" value={d.loadedAt ? `${formatDate(d.loadedAt)}${` · ${d.loadedByName ?? "Scheduled refresh"}`}` : "Never"} />
           <Fact label="Next refresh" value={d.dueOn ? `${formatDate(d.dueOn)} · ${cadence(d.refreshMonths).toLowerCase()}` : cadence(d.refreshMonths)} />
         </dl>
       )}

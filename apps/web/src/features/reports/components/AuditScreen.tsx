@@ -18,9 +18,9 @@ const NO_FILTERS: Picked = { userId: ANY, module: ANY, entityType: ANY, action: 
  * /reports/audit (PLT-12): who changed what and when, newest first. Filters for period, person, kind of record and
  * action; an entry opens its before / after values, and "History of this record" narrows to one record. Read-only,
  * needs audit.log.view (the API checks every call). Keyboard: rows are buttons, Esc closes the open entry. Also the
- * Audit logs page (/admin/audit): the same screen under Administration, so both stay one rule.
+ * Audit logs page (/admin/audit): the same screen as its Log tab (hideHeader: the page has its own), so both stay one rule.
  */
-export function AuditScreen({ eyebrow = "Reports", title = "Audit report" }: { eyebrow?: string; title?: string } = {}) {
+export function AuditScreen({ eyebrow = "Reports", title = "Audit report", hideHeader = false }: { eyebrow?: string; title?: string; hideHeader?: boolean } = {}) {
   const permissions = usePermissions();
   const canView = permissions.has("audit.log.view");
   const [picked, setPicked] = useState<Picked>(NO_FILTERS);
@@ -75,7 +75,7 @@ export function AuditScreen({ eyebrow = "Reports", title = "Audit report" }: { e
   if (!permissions.isPending && !permissions.isError && !canView) {
     return (
       <div className="flex flex-col gap-4">
-        <PageHeader eyebrow={eyebrow} title={title} className="mb-0" />
+        {!hideHeader && <PageHeader eyebrow={eyebrow} title={title} className="mb-0" />}
         <Callout tone="warning">You don&rsquo;t have access to the audit log. Ask the business owner if you need it.</Callout>
       </div>
     );
@@ -88,12 +88,14 @@ export function AuditScreen({ eyebrow = "Reports", title = "Audit report" }: { e
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        eyebrow={eyebrow}
-        title={title}
-        description="Who changed what, and when: sign-ins, set-up, people, roles and permissions. Entries can't be edited or removed."
-        className="mb-0"
-      />
+      {!hideHeader && (
+        <PageHeader
+          eyebrow={eyebrow}
+          title={title}
+          description="Who changed what, and when: sign-ins, set-up, people, roles and permissions. Entries can't be edited or removed."
+          className="mb-0"
+        />
+      )}
 
       <FilterBar onClear={clearAll} canClear={filtered} data-testid="audit-filters">
         <Field label="From">

@@ -19,7 +19,7 @@ Rules:
 | Dashboard | Financial dashboard | /dashboard/finance | B | DSH-05, ACX-13 |  |  | `finance.reports.view` |
 | Dashboard | Branch dashboard | /dashboard/branches | B | DSH-06, MKT-10 |  |  |  |
 | Dashboard | Activity timeline | /activity | B | DSH-07 |  |  | `audit.activity.view` |
-| Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` |  |
+| Sales | POS Billing | /sales/pos | R | POS-01, POS-02, POS-03, POS-07, POS-09, POS-10, POS-15 |  | `G P` | `compliance.prescription.link` |
 | Sales | Sales Invoices | /sales/invoices | B | WHS-03, POS-10, GST-02 |  | `G I` | `sales.invoice.view` |
 | Sales | Sales Orders | /sales/orders | W | WHS-01, WHS-02, DOC-01 |  | `G O` |  |
 | Sales | Quotations | /sales/quotations | B | POS-19, DOC-01 |  |  |  |
@@ -46,7 +46,7 @@ Rules:
 | Inventory | Low Stock | /inventory/low-stock | B | INV-06 |  |  | `inventory.lowstock.view` |
 | Inventory | Stock Valuation | /inventory/valuation | B | INV-10 |  |  | `inventory.valuation.view` |
 | Inventory | Stock Reconciliation | /inventory/reconciliation | B | INV-12 |  |  | `inventory.reconciliation.view` |
-| Inventory | Reorder Management | /inventory/reorder | B | CAT-08, PUR-11, MKT-01 |  |  |  |
+| Inventory | Reorder Management | /inventory/reorder | B | CAT-08, PUR-11, MKT-01 |  |  | `purchase.reorder.view` |
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  |  |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
 | Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  | `catalog.item.view` |
@@ -73,7 +73,7 @@ Rules:
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  |  |
-| Finance | Payments | /finance/payments | B | ACC-02 |  |  |  |
+| Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  |  |
 | Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  |  |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` |  |
@@ -105,7 +105,7 @@ Rules:
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
 | Administration | Settings Home | /admin | B | PLT-13 |  | `G ,` | `all` |
-| Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  |  |
+| Administration | Company Settings | /admin/company | B | PLT-01, PLT-02, PLT-13 |  |  | `tenancy.company.view` |
 | Administration | Firms | /admin/firms | B | PLT-02, POS-29 |  |  | `tenancy.firm.view` |
 | Administration | Branches & Warehouses | /admin/branches | B | PLT-03, MKT-06 |  |  | `tenancy.branch.view` |
 | Administration | Number Series | /admin/number-series | B | PLT-05 |  |  | `tenancy.numbering.manage` |
@@ -125,10 +125,10 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 
 | Group | Menu item | Route | Feature IDs | Permission |
 |---|---|---|---|---|
-| Overview | Platform dashboard | /platform | DSH-09, PLT-15 |  |
+| Overview | Platform dashboard | /platform | DSH-09, PLT-15 | `platform.customer.view` |
 | Customers | Onboarding pipeline | /platform/onboarding | PLT-28 |  |
 | Customers | License console | /platform/licenses | LIC-08, LIC-02, LIC-11 |  |
-| Customers | Plan catalogue | /platform/plans | LIC-01 |  |
+| Customers | Plan catalogue | /platform/plans | LIC-01 | `platform.plan.manage` |
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
 | Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 |  |

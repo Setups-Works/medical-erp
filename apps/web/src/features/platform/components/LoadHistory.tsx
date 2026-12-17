@@ -32,7 +32,7 @@ export function LoadHistory({ code }: { code: string }) {
               <span className="text-ink-4">{fileSize(l.fileBytes)}</span>
               <span className="ml-auto text-ink-3">
                 {formatDate(l.startedAt)}
-                {l.loadedByName ? ` · ${l.loadedByName}` : ""}
+                {` · ${l.loadedByName ?? "Scheduled refresh"}`}
               </span>
             </div>
             <p className="text-ink-3">

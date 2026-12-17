@@ -380,6 +380,16 @@ export const rackToForm = (r: { branchId?: string; code?: string; name?: string;
 /** The note is optional: an empty box is sent as no note. */
 export const noteOrUndefined = (note: string) => (note.trim() ? note.trim() : undefined);
 
+// ---------------------------------------------------------------- batch categories (IJX-03)
+
+export const BATCH_CATEGORY_VIEW = "inventory.batchcategory.view";
+export const BATCH_CATEGORY_MANAGE = "inventory.batchcategory.manage";
+export const BATCH_CATEGORY_NOT_BUILT = "Batches are not assigned to these categories yet, and reports do not group by them: this comes later.";
+export const emptyBatchCategoryForm = { code: "", name: "", description: "" };
+
+/** The description box is optional: an empty box is sent as no description. */
+export const descriptionOrUndefined = (description: string) => (description.trim() ? description.trim() : undefined);
+
 // ---------------------------------------------------------------- low stock and reorder levels (INV-06)
 
 export const LOW_STOCK_HREF = "/inventory/low-stock/";

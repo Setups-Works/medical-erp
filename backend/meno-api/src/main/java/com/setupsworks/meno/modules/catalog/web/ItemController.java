@@ -15,6 +15,7 @@ import com.setupsworks.meno.modules.catalog.service.ItemAddService;
 import com.setupsworks.meno.modules.catalog.service.ItemAddService.AddOptions;
 import com.setupsworks.meno.modules.catalog.service.ItemAddService.HsnTax;
 import com.setupsworks.meno.modules.catalog.service.ItemAddService.NewItem;
+import com.setupsworks.meno.modules.catalog.service.ItemDefaultsRules;
 import com.setupsworks.meno.modules.catalog.service.ItemProfileService;
 import com.setupsworks.meno.modules.catalog.service.ItemProfileService.ItemProfile;
 import com.setupsworks.meno.modules.catalog.service.ItemEditService;
@@ -150,7 +151,7 @@ class ItemController {
                 r.shelfLifeMonths(), r.warrantyMonths(), r.barcodeEnabled() == null || r.barcodeEnabled(),
                 r.batchEnabled() == null || r.batchEnabled(), text(r.remarks()),
                 r.barcodes() == null ? List.of() : r.barcodes(), Boolean.TRUE.equals(r.generateBarcode()),
-                text(r.referenceId())));
+                text(r.referenceId()), text(r.marketedBy())), r.defaults() == null ? null : r.defaults().typed());
         return ResponseEntity.created(URI.create("/api/v1/items/" + created.item().id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.item().version())).body(created);
     }
@@ -228,6 +229,7 @@ class ItemController {
             @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
             @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
             @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String marketedBy,
             @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
             @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
             @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,
@@ -253,7 +255,22 @@ class ItemController {
             @Size(max = 20, message = "Add up to 20 barcodes.") List<@NotBlank(message = BarcodeRules.REQUIRED_MESSAGE) @Size(max = 60)
                     @Pattern(regexp = BarcodeRules.CODE, message = BarcodeRules.CODE_MESSAGE) String> barcodes,
             Boolean generateBarcode,
-            @Pattern(regexp = "^DDID[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId) {
+            @Pattern(regexp = "^DDID[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId,
+            @Valid ItemDefaultsRequest defaults) {
+    }
+
+    /** Price and stock defaults of a new medicine (PRC-12, PRC-13, CAT-27); percentages are decimal text. */
+    record ItemDefaultsRequest(@Size(max = 10) String purchaseDiscountPct, @Size(max = 10) String saleDiscountPct,
+            @Size(max = 10) String maxDiscountPct, @Size(max = 10) String minMarkupPct,
+            @Size(max = 10) String maxMarkupPct, @Size(max = 10) String commissionPct,
+            @Min(value = 0, message = "Enter a lead time from 0 to 365 days.")
+            @Max(value = 365, message = "Enter a lead time from 0 to 365 days.") Integer leadTimeDays,
+            @Size(max = 5, message = "Choose up to 5 different suppliers.") List<@NotNull UUID> preferredSupplierIds) {
+
+        ItemDefaultsRules.Typed typed() {
+            return new ItemDefaultsRules.Typed(purchaseDiscountPct, saleDiscountPct, maxDiscountPct, minMarkupPct,
+                    maxMarkupPct, commissionPct, leadTimeDays, preferredSupplierIds);
+        }
     }
 
     @Operation(summary = "Filter lists: manufacturers and dosage forms in use, and the drug schedules")
@@ -368,7 +385,7 @@ class ItemController {
                 text(r.brand()), text(r.genericName()), text(r.composition()), text(r.manufacturerName()),
                 text(r.dosageForm()), text(r.packType()),
                 text(r.packQuantity()) == null ? null : new BigDecimal(r.packQuantity().trim()), text(r.packLabel()),
-                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version));
+                text(r.schedule()), r.rxRequired(), text(r.hsnCode()), r.active(), version, text(r.marketedBy())));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(item.version())).body(item);
     }
 
@@ -421,6 +438,7 @@ class ItemController {
             @Size(max = ItemFieldRules.GENERIC_NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String genericName,
             @Size(max = ItemFieldRules.COMPOSITION_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String composition,
             @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String manufacturerName,
+            @Size(max = ItemFieldRules.NAME_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String marketedBy,
             @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String dosageForm,
             @Size(max = ItemFieldRules.PACK_TYPE_MAX) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String packType,
             @Pattern(regexp = ItemFieldRules.PACK_QUANTITY, message = ItemFieldRules.PACK_QUANTITY_MESSAGE) String packQuantity,

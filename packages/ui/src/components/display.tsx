@@ -34,16 +34,20 @@ export function Callout({
   children,
   action,
   className,
+  "data-testid": testId,
 }: {
   tone?: keyof typeof CALLOUT;
   title?: React.ReactNode;
   children?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
+  /** TypeScript accepts any `data-*` attribute on JSX, so a prop not listed here is dropped without an error. */
+  "data-testid"?: string;
 }) {
   const { Icon, tone: color } = CALLOUT[tone];
   return (
     <div
+      data-testid={testId}
       role={tone === "critical" ? "alert" : "status"}
       className={cn("flex gap-2.5 rounded-tile bg-side px-3 py-2.5 text-[13px] shadow-[inset_0_0_0_1px_var(--line)]", className)}
     >
@@ -88,7 +92,7 @@ export function PageHeader({ eyebrow, title, description, actions, className }: 
         <h1 className="font-display text-[clamp(26px,3vw,32px)] leading-[1.1] font-semibold tracking-[-0.022em] text-ink">{title}</h1>
         {description && <p className="mt-2 max-w-[62ch] text-[14px] text-ink-3">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

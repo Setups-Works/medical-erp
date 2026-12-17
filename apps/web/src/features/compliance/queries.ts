@@ -1,11 +1,15 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PharmacistRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionBillingView, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
 import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { fileNameFromDisposition } from "@/features/catalog/utils";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { BANNED_PAGE_SIZE } from "./bannedDrugs";
+import { ALERT_PAGE_SIZE } from "./restrictedAlerts";
 
 export const DOCTOR_PAGE_SIZE = 50;
 
@@ -30,6 +34,38 @@ export function useSaveDoctor() {
   return useMutation({
     mutationFn: ({ id, version, body }: { id?: string; version?: number; body: DoctorRequest }) =>
       id ? api.put("/api/v1/doctors/{id}", { params: { id }, body, ifMatch: version ?? 0 }) : api.post("/api/v1/doctors", { body }),
+    onSuccess: reload,
+    // Someone else saved first: reload so the list shows what they wrote.
+    onError: (e) => (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? reload() : undefined),
+  });
+}
+
+// ---------------------------------------------------------------- pharmacists (CMP-04)
+
+export const PHARMACIST_PAGE_SIZE = 25;
+
+export type PharmacistFilter = { q?: string; status: string; branchId?: string };
+
+/** `status` is ACTIVE, INACTIVE or ALL; the summary counts in the answer cover the searched, branch-filtered list. */
+export function usePharmacists(filter: PharmacistFilter, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.pharmacists(filter, page),
+    queryFn: () => api.get("/api/v1/pharmacists", { query: { ...filter, page, size: PHARMACIST_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** The states, the branches and the limits for the form; they change rarely. */
+export const usePharmacistOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.pharmacistOptions, queryFn: () => api.get("/api/v1/pharmacists/options"), staleTime: 60 * 60_000, enabled });
+
+export function useSavePharmacist() {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: keys.compliance.all });
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id?: string; version?: number; body: PharmacistRequest }) =>
+      id ? api.put("/api/v1/pharmacists/{id}", { params: { id }, body, ifMatch: version ?? 0 }) : api.post("/api/v1/pharmacists", { body }),
     onSuccess: reload,
     // Someone else saved first: reload so the list shows what they wrote.
     onError: (e) => (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? reload() : undefined),
@@ -151,13 +187,50 @@ export function usePrescription(id: string, purpose: string) {
     enabled: Boolean(id && purpose),
   });
 }
+/** The form keeps quantities as text; the API takes numbers (4 decimals at most, so no precision is lost). */
+function toCaptureRequest({ lines, patientAddress, ...rest }: PrescriptionCapture): PrescriptionCaptureRequest {
+  return {
+    ...rest,
+    patientAddress: patientAddress?.trim() || undefined,
+    lines: lines?.length ? lines.map((l) => ({ ...l, quantity: Number(l.quantity) })) : undefined,
+  } as PrescriptionCaptureRequest;
+}
+
 export function useCreatePrescription() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: PrescriptionCapture) => api.post("/api/v1/prescriptions", { body: body as unknown as PrescriptionCaptureRequest }),
+    mutationFn: (body: PrescriptionCapture) => api.post("/api/v1/prescriptions", { body: toCaptureRequest(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.prescriptions.all }),
   });
 }
+/** One prescription as counter billing needs it (no patient identity). Each read is logged by the API, so it is not refetched on focus. */
+export function usePrescriptionBilling(id: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.prescriptions.billing(id),
+    queryFn: () => api.get("/api/v1/prescriptions/{id}/billing", { params: { id } }),
+    enabled: Boolean(id) && enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Links the prescription to a posted sale; sends the version it was read at (If-Match). The answer replaces the cached billing view. */
+export function useLinkPrescriptionInvoice(id: string) {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: keys.prescriptions.billing(id) });
+  return useMutation({
+    mutationFn: ({ invoiceId, version }: { invoiceId: string; version: number }) =>
+      api.post("/api/v1/prescriptions/{id}/invoice-link", { params: { id }, body: { invoiceId }, ifMatch: version }),
+    onSuccess: (view: PrescriptionBillingView) => {
+      client.setQueryData(keys.prescriptions.billing(id), view);
+      void client.invalidateQueries({ queryKey: ["prescriptions", "list"] });
+      void client.invalidateQueries({ queryKey: ["prescriptions", "detail", id] });
+    },
+    // Someone else changed or linked it first: show what is there now.
+    onError: (e) => (isApiError(e) && (e.code === "COMMON_VERSION_CONFLICT" || e.code === "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED") ? reload() : undefined),
+  });
+}
+
 export function useUploadPrescriptionAttachment() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -186,3 +259,53 @@ export async function downloadPrescriptionAttachment(id: string, attachmentId: s
   const filename = /filename="?([^";]+)"?/i.exec(result.contentDisposition ?? "")?.[1]?.trim() || "prescription-file";
   return { blob: result.blob, filename };
 }
+
+// ---------------------------------------------------------------- Schedule H / H1 register (CMP-01, RPT-09)
+
+export type RegisterEntryRow = NonNullable<NonNullable<ReturnType<typeof useRegisterEntries>["data"]>["items"]>[number];
+export type RegisterFilter = { purpose: string; schedule: string; from?: string; to?: string; branchId?: string; q?: string };
+
+/** The schedules, branches, access purposes and limits of the register page; they change rarely. */
+export const useRegisterOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.registerOptions, queryFn: () => api.get("/api/v1/compliance/registers/options"), staleTime: 5 * 60_000, enabled });
+
+/** Opening a page of the register decrypts patient names, so the API logs every read: only ask when the filter is valid. */
+export function useRegisterEntries(filter: RegisterFilter, page: number, size: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.compliance.registerEntries(filter, page, size),
+    queryFn: () => api.get("/api/v1/compliance/registers/entries", { query: { ...filter, page, size } }),
+    placeholderData: keepPreviousData,
+    enabled,
+    // A logged read is not refetched on focus or reconnect: each fetch is one more access event.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 60_000,
+  });
+}
+
+/** Asks for the file first, JSON second, so a refusal (too many entries, bad filter) still arrives as a readable Problem. */
+const REGISTER_CSV_ACCEPT = "text/csv, application/json;q=0.9, application/problem+json;q=0.9";
+
+/** Downloads the filtered register as a CSV file (one row per drug). The API logs the download and caps the rows. */
+export function useRegisterCsv() {
+  return useMutation({
+    mutationFn: async (filter: RegisterFilter) => {
+      const res = await api.download("/api/v1/compliance/registers/entries/export", { query: { ...filter }, accept: REGISTER_CSV_ACCEPT });
+      const name = fileNameFromDisposition(res.contentDisposition, "schedule-register.csv");
+      triggerBlobDownload(res.blob, name);
+      return name;
+    },
+  });
+}
+// ---------------------------------------------------------------- restricted medicine alerts (CMP-09)
+export type AlertFilter = { q?: string; schedule?: string; onlyBanned?: boolean };
+/** Read only. The summary in the answer counts every restricted medicine whatever the filter. */
+export function useRestrictedAlerts(filter: AlertFilter, page: number, enabled: boolean) {
+    queryKey: keys.compliance.alerts(filter, page),
+    queryFn: () => api.get("/api/v1/compliance/restricted-alerts", { query: { ...filter, page, size: ALERT_PAGE_SIZE } }),
+    // The rules come from Drug classification, saved on another page: always read them fresh when this page opens.
+    staleTime: 0,
+    refetchOnMount: "always",
+/** The schedules with whether the pharmacy recorded their rules, the limits and the mode (ADVISORY). */
+export const useRestrictedAlertOptions = (enabled: boolean) =>
+  useQuery({ queryKey: keys.compliance.alertOptions, queryFn: () => api.get("/api/v1/compliance/restricted-alerts/options"), staleTime: 0, refetchOnMount: "always", enabled });

@@ -2,13 +2,20 @@ package com.setupsworks.meno.modules.inventory.web;
 
 import java.util.UUID;
 
+import com.setupsworks.meno.common.export.ReportDownload;
 import com.setupsworks.meno.modules.inventory.service.ExpiryDashboardService;
+import com.setupsworks.meno.modules.inventory.service.ExpiryDashboardService.ExpirySupplierPage;
+import com.setupsworks.meno.modules.inventory.service.InventoryReportExportService;
 import com.setupsworks.meno.modules.inventory.service.ExpiryDashboardService.ExpiryPage;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -27,9 +34,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ExpiryController {
 
     private final ExpiryDashboardService service;
+    private final InventoryReportExportService exports;
 
-    ExpiryController(ExpiryDashboardService service) {
+    ExpiryController(ExpiryDashboardService service, InventoryReportExportService exports) {
         this.service = service;
+        this.exports = exports;
     }
 
     @Operation(summary = "Batches expiring soon or already expired (page envelope with a tab summary)",
@@ -43,17 +52,57 @@ class ExpiryController {
                     + "Quantities and money are decimal text with 4 decimals; value = qty x landed cost (else "
                     + "purchase rate), null when neither is known (unconfirmed valuation rule). actions lists "
                     + "RETURN_TO_SUPPLIER, DISCOUNT and TRANSFER, all available=false with the reason: the modules "
-                    + "they need are not built. These rules are the builder's, Prakalya to confirm.")
-    @ApiResponse(responseCode = "200", description = "One page of batches, the windows, the summary and the actions")
+                    + "they need are not built. These rules are the builder's, Prakalya to confirm. Accept: text/csv "
+                    + "returns every row of the filter as a file (no paging, same permission, audited, at most "
+                    + "meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).")
+    @ApiResponse(responseCode = "200", description = "One page of batches, the windows, the summary and the actions "
+            + "(JSON), or the file expiry-report CSV for Accept: text/csv",
+            content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ExpiryPage.class)),
+                    @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
     @ApiResponse(responseCode = "400", description = "INVENTORY_EXPIRY_WINDOW_INVALID, INVENTORY_SEARCH_TOO_SHORT, "
             + "field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
-    @GetMapping
+    @GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
     ExpiryPage listExpiry(@RequestParam(required = false) @Size(max = 10) String window,
             @RequestParam(required = false) UUID branchId, @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,
+            HttpServletResponse response) {
+        if (ReportDownload.wantsCsv(request)) {
+            exports.expiry(window, branchId, q, ReportDownload.sink(response));
+            return null; // the file is already written to the response
+        }
         return service.get(window, branchId, q, page, size);
+    }
+
+    @Operation(summary = "Expiring and expired stock grouped by supplier, for returns (page envelope)",
+            description = "RPT-05. Same window semantics as GET /api/v1/stock/expiry (cumulative; EXPIRED = before "
+                    + "today); branchId limits to one branch. One row per supplier with the number of batches, the "
+                    + "quantity and the value (null when no cost is known). A batch belongs to a supplier only when "
+                    + "every inbound movement that says where it came from (purchase, opening stock, transfer in) is "
+                    + "a purchase invoice of that ONE supplier; every other batch is in the row with a null "
+                    + "supplierId (no single supplier), so stock is never returned to the wrong party. This is the "
+                    + "builder's choice, Prakalya to confirm. Accept: text/csv returns every row as a file (empty "
+                    + "Supplier cell = no single supplier; same permission, audited).")
+    @ApiResponse(responseCode = "200", description = "One page of suppliers with their expiring stock, or the CSV file",
+            content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ExpirySupplierPage.class)),
+                    @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
+    @ApiResponse(responseCode = "400", description = "INVENTORY_EXPIRY_WINDOW_INVALID, field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only)")
+    @GetMapping(path = "/suppliers", produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
+    ExpirySupplierPage listExpiryBySupplier(@RequestParam(required = false) @Size(max = 10) String window,
+            @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,
+            HttpServletResponse response) {
+        if (ReportDownload.wantsCsv(request)) {
+            exports.expirySuppliers(window, branchId, ReportDownload.sink(response));
+            return null; // the file is already written to the response
+        }
+        return service.suppliers(window, branchId, page, size);
     }
 }

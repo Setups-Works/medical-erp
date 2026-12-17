@@ -26,6 +26,7 @@ import com.setupsworks.meno.modules.catalog.repository.CategoryStore;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
+import com.setupsworks.meno.modules.catalog.repository.ItemDefaultsStore;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.modules.catalog.repository.StorageConditionStore;
 import com.setupsworks.meno.modules.catalog.repository.UnitStore;
@@ -33,6 +34,7 @@ import com.setupsworks.meno.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ManufacturerOption;
 import com.setupsworks.meno.modules.catalog.service.ItemListService.ScheduleOption;
 import com.setupsworks.meno.modules.catalog.service.ItemProfileService.ItemProfile;
+import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -71,11 +73,16 @@ public class ItemAddService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final SupplierLookup suppliers;
+    private final ItemDefaultsStore defaultsStore;
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
             CategoryStore categories, StorageConditionStore storage, UnitStore units, UnitConversions conversions,
-            TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            SupplierLookup suppliers, ItemDefaultsStore defaultsStore) {
+        this.suppliers = suppliers;
+        this.defaultsStore = defaultsStore;
         this.store = store;
         this.queries = queries;
         this.profileQueries = profileQueries;
@@ -125,7 +132,7 @@ public class ItemAddService {
             String nature, UUID categoryId, UUID therapeuticClassId, UUID storageConditionId, UUID packUnitId,
             UUID looseUnitId, UUID taxRateId, boolean taxInclusive, Integer shelfLifeMonths, Integer warrantyMonths,
             boolean barcodeEnabled, boolean batchEnabled, String remarks, List<String> barcodes,
-            boolean generateBarcode, String referenceId) {
+            boolean generateBarcode, String referenceId, String marketedBy) {
     }
 
     /** The saved medicine, its profile (GST in force, barcodes) and its version (= the ETag). */
@@ -161,8 +168,14 @@ public class ItemAddService {
                 .orElse(new HsnTax(hsn, false, null, null, null, null));
     }
 
+    /** A new medicine without price or stock defaults (the importer). */
     @Transactional
     public Created create(NewItem n) {
+        return create(n, null);
+    }
+
+    @Transactional
+    public Created create(NewItem n, ItemDefaultsRules.Typed typedDefaults) {
         permissions.require(ItemEditService.MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
@@ -179,6 +192,14 @@ public class ItemAddService {
         }
         ItemStore.Extras extras = extras(tenantId, n);
         List<BarcodeRules.Parsed> typed = typedBarcodes(n);
+        var defaults = ItemDefaultsRules.check(typedDefaults);
+        if (defaults != null) {
+            for (UUID supplier : defaults.preferredSupplierIds()) {
+                if (suppliers.find(tenantId, supplier).filter(s -> s.active()).isEmpty()) {
+                    throw bad("CATALOG_PREFERRED_SUPPLIER_INVALID", "Choose one of your active suppliers.");
+                }
+            }
+        }
 
         if (n.code() != null && store.codeTaken(tenantId, n.code(), new UUID(0, 0))) {
             throw new MenoException(HttpStatus.CONFLICT, "CATALOG_ITEM_CODE_TAKEN", ItemFieldRules.CODE_TAKEN_MESSAGE);
@@ -201,7 +222,7 @@ public class ItemAddService {
 
         ItemStore.Values values = new ItemStore.Values(n.code(), n.name(), n.printName(), n.brand(), n.genericName(),
                 n.composition(), manufacturerId, n.dosageForm(), n.packType(), n.packQuantity(), n.packLabel(),
-                schedule, n.rxRequired(), n.hsnCode(), n.active());
+                schedule, n.rxRequired(), n.hsnCode(), n.active(), n.marketedBy());
         UUID id = Uuids.v7();
         try {
             store.insert(tenantId, id, values, extras, userId, now);
@@ -217,6 +238,17 @@ public class ItemAddService {
         if (n.referenceId() != null) {
             after.put("source", "DRUGDB");
             after.put("sourceId", n.referenceId());
+        }
+        if (defaults != null) {
+            defaultsStore.save(tenantId, id, defaults, userId, now);
+            after.put("purchaseDiscountPct", defaults.purchaseDiscountPct());
+            after.put("saleDiscountPct", defaults.saleDiscountPct());
+            after.put("maxDiscountPct", defaults.maxDiscountPct());
+            after.put("minMarkupPct", defaults.minMarkupPct());
+            after.put("maxMarkupPct", defaults.maxMarkupPct());
+            after.put("commissionPct", defaults.commissionPct());
+            after.put("leadTimeDays", defaults.leadTimeDays());
+            after.put("preferredSuppliers", defaults.preferredSupplierIds().size());
         }
         after.values().removeIf(Objects::isNull);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ITEM, id, "Added medicine " + n.name()).after(after));

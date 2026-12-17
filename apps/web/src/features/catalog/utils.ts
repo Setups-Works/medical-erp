@@ -47,6 +47,7 @@ export function itemToForm(item: ItemDetail): ItemForm {
   return {
     name: item.name ?? "",
     printName: item.printName ?? "",
+    marketedBy: item.marketedBy ?? "",
     code: item.code ?? "",
     brand: item.brand ?? "",
     genericName: item.genericName ?? "",
@@ -69,6 +70,7 @@ export function formToItemRequest(v: ItemForm): ItemUpdateRequest {
   return {
     name: v.name.trim(),
     printName: t(v.printName),
+    marketedBy: t(v.marketedBy),
     code: t(v.code),
     brand: t(v.brand),
     genericName: t(v.genericName),
@@ -97,6 +99,7 @@ export const FIELD_LABELS: Record<string, string> = {
   code: "Code",
   name: "Medicine name",
   printName: "Print name",
+  marketedBy: "Marketed by",
   brand: "Brand",
   genericName: "Generic name",
   composition: "Composition",

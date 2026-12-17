@@ -110,7 +110,21 @@ public class ReferenceDataService {
      */
     public Load load(String code, Upload upload, LocalDate sourceDate, boolean replaceAnyway) {
         access.require(MANAGE);
-        UUID by = access.requireUserId();
+        return apply(code, upload, sourceDate, replaceAnyway, access.requireUserId());
+    }
+
+    /** The same load for the scheduled refresh: no staff member, and never "replace anyway". */
+    Load loadScheduled(String code, Upload upload, LocalDate sourceDate) {
+        return apply(code, upload, sourceDate, false, null);
+    }
+
+    /** The hash of the file the list was last loaded from, or null. */
+    String lastLoadedHash(String code) {
+        return tx.execute(s -> rows.recentLoads(code, HISTORY).stream().filter(l -> "LOADED".equals(l.status()))
+                .map(ReferenceRows.Load::fileSha256).findFirst().orElse(null));
+    }
+
+    private Load apply(String code, Upload upload, LocalDate sourceDate, boolean replaceAnyway, UUID by) {
         ReferenceDataset dataset = find(code);
         if (!dataset.isLoadable()) {
             throw new MenoException(HttpStatus.CONFLICT, "REFERENCE_DATASET_NOT_LOADABLE",

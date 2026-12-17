@@ -67,7 +67,7 @@ public class ItemEditService {
             String packQuantity, String packLabel, String schedule, String scheduleLabel, Boolean rxRequired,
             String hsnCode, String source, boolean active, LocalDate discontinuedAt, String discontinuedReason,
             ReplacementItem replacement, Instant createdAt, Instant updatedAt, long version, UUID mergedIntoId,
-            String mergedIntoName, Instant mergedAt) {
+            String mergedIntoName, Instant mergedAt, String marketedBy) {
     }
 
     /** The medicine suggested instead of a discontinued one. */
@@ -85,7 +85,7 @@ public class ItemEditService {
      */
     public record ItemChange(String code, String name, String printName, String brand, String genericName,
             String composition, String manufacturerName, String dosageForm, String packType, BigDecimal packQuantity,
-            String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active, long version) {
+            String packLabel, String schedule, Boolean rxRequired, String hsnCode, boolean active, long version, String marketedBy) {
     }
 
     @Transactional(readOnly = true)
@@ -155,7 +155,7 @@ public class ItemEditService {
 
         ItemStore.Values next = new ItemStore.Values(c.code(), c.name(), c.printName(), c.brand(), c.genericName(),
                 c.composition(), manufacturerId, c.dosageForm(), c.packType(), c.packQuantity(), c.packLabel(),
-                schedule, c.rxRequired(), c.hsnCode(), c.active());
+                schedule, c.rxRequired(), c.hsnCode(), c.active(), c.marketedBy());
         Map<String, Object> before = auditValues(current.values(), current.manufacturerName());
         Map<String, Object> after = auditValues(next, manufacturerName);
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
@@ -185,6 +185,7 @@ public class ItemEditService {
         m.put("genericName", v.genericName());
         m.put("composition", v.composition());
         m.put("manufacturer", manufacturerName);
+        m.put("marketedBy", v.marketedBy());
         m.put("dosageForm", v.dosageForm());
         m.put("packType", v.packType());
         m.put("packQuantity", plain(v.packQuantity()));
@@ -208,7 +209,7 @@ public class ItemEditService {
                 flag == null ? null : flag.at(), flag == null ? null : flag.reason(),
                 flag == null || flag.replacementId() == null ? null
                         : new ReplacementItem(flag.replacementId(), flag.replacementName()),
-                d.createdAt(), d.updatedAt(), d.version(), d.mergedIntoId(), d.mergedIntoName(), d.mergedAt());
+                d.createdAt(), d.updatedAt(), d.version(), d.mergedIntoId(), d.mergedIntoName(), d.mergedAt(), v.marketedBy());
     }
 
     private static String plain(BigDecimal n) {

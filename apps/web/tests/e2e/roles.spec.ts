@@ -36,7 +36,10 @@ test.describe("role management", () => {
 
     await list.getByText("Branch manager").click();
     const editor = page.getByTestId("role-editor");
-    await editor.getByLabel(/Create customers/).check();
+    // A permission the Branch manager does not have by default, so ticking it is a change that can be saved.
+    const extra = editor.getByLabel(/Upload, approve, run again and discard imports/);
+    await expect(extra).not.toBeChecked();
+    await extra.check();
     await page.getByTestId("role-permissions-save").click();
     await expect(list.getByText("Changed")).toBeVisible();
     await page.getByTestId("role-reset").click();

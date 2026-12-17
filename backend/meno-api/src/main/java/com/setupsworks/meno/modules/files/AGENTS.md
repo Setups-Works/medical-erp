@@ -13,7 +13,7 @@ allows and not too large, then stores it for the signed-in tenant.
 - `FileStore.put(purpose, originalName, bytes, allowedKinds, maxBytes)` → `StoredFileInfo` (id, purpose, name, `FileKind`, size, sha256); `FileStore.get(id)` →
   `Optional<StoredFileContent>` (empty for another tenant's id, RLS + tenant filter).
 - `FileKind` CSV | XLSX (the kinds the sniffer can recognise; add a value and its check in `FileSniffer` for a new kind such as PDF).
-- No `signedUrl` yet: it comes with object storage. Nothing downloads a stored file through the API today.
+- `FileLinks.downloadLink(id, ttl)` → `Optional<URI>`: a signed GET link (≤ `FileLinks.MAX_TTL`, 5 minutes) when the bytes are in object storage, empty when they are in the database (read them with `FileStore.get`) or the file is not this tenant's. The caller checks its own permission first. Issuing a link is audited (FILE, EXPORT).
 
 ## Built so far (Hub BE #1080, 02-12-2026)
 - Bytes live in `stored_file.content` (bytea) for files up to `meno.files.max-inline-bytes` (default 5 MB). ⚠ Builder's choice, Nitheesh to confirm. The
@@ -26,6 +26,13 @@ allows and not too large, then stores it for the signed-in tenant.
 - The original name is only shown back to the person: path parts and control characters are removed, at most 255 characters, never used as a path.
 - Storing is audited (entity FILE, CREATE: purpose, size, type; never content).
 
+## Object storage (Hub #10, 12-12-2026)
+- `V202612122100`: `stored_file.storage_key`, `content` nullable, exactly one of the two (CHECK), key must start with the row's tenant id.
+- `S3ObjectStorage` (AWS SDK v2 `s3` + `url-connection-client`, no Apache / Netty clients) is created only when `meno.files.s3.bucket` is set; credentials from `MENO_FILES_S3_*`, never git. Works with any S3-compatible store (Cloudflare R2 and Backblaze B2 have free tiers). With no bucket, nothing changes: bytes stay in the table. Files already in the table stay there.
+- New files go to the bucket when it is on, ceiling `meno.files.s3.max-object-bytes` (25 MB, builder's choice, Nitheesh to confirm) instead of `max-inline-bytes`. The object is written before its row, so a failed insert can leave an unreferenced object (clean-up not built); a row whose object has gone missing reads as "no file".
+- Test: `FilesObjectStorageIntegrationTest` against `adobe/s3mock` (round trip, signed link downloads the bytes, TTL limits, audit, other tenant sees nothing, row constraints).
+- Needs a PRIVATE bucket. Not built: Azure Blob adapter (use an S3-compatible store), moving old rows to the bucket, deleting objects.
+
 ## Events published
 —
 
@@ -36,9 +43,9 @@ allows and not too large, then stores it for the signed-in tenant.
 FILES_TOO_LARGE (400), FILES_TYPE_NOT_ALLOWED (400)
 
 ## Module rules
-1. Private storage; signed URLs ≤ 5 min (when object storage arrives).
+1. Private storage; signed URLs ≤ 5 min (`FileLinks`).
 2. Validate the type by content sniffing; size limits per purpose come from the caller's configuration (no limit is written in code or SQL).
 3. Tenant on every row (RLS); the object key / path prefix = tenant id once object storage is used.
-4. Not built: virus scan (P5, SEC-17), download endpoint, retention / clean-up of files whose job was discarded, other kinds (PDF, images).
+4. Not built: virus scan (P5, SEC-17), a download endpoint for database-stored files, retention / clean-up of files whose job was discarded, other kinds (PDF, images).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.

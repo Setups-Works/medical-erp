@@ -184,6 +184,9 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
           <Field label="Print name" error={errors.printName?.message} hint="Shorter name for bills. Leave blank to print the medicine name." optional>
             <Input autoComplete="off" {...form.register("printName")} />
           </Field>
+          <Field label="Marketed by" error={errors.marketedBy?.message} hint="The company that sells it, if that is not the manufacturer." optional>
+            <Input autoComplete="off" {...form.register("marketedBy")} />
+          </Field>
           <Field label="Code" error={errors.code?.message} hint="Your own short code. Letters, digits, / _ or -." optional>
             <Input autoComplete="off" className="font-mono" {...form.register("code")} />
           </Field>

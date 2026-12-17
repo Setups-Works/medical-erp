@@ -27,7 +27,7 @@ test.describe("customer details", () => {
     // What the API cannot hold yet is said plainly; there is no edit.
     const notBuilt = page.getByTestId("customer-not-built");
     await expect(notBuilt).toContainText("Not built yet");
-    for (const t of ["Age and gender", "Allergies note"]) await expect(notBuilt).toContainText(t);
+    for (const t of ["Sales history and outstanding"]) await expect(notBuilt).toContainText(t);
     await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
   });
 
@@ -67,5 +67,37 @@ test.describe("customer details", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Customers" })).toBeVisible();
     await expect(page.getByTestId("customer-list")).toBeVisible();
+  });
+
+  test("owner records health notes and sees them only after saying why", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+
+    const card = page.getByTestId("customer-health");
+    await expect(page.getByTestId("health-values")).toHaveCount(0);
+    await card.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Dispensing" }).click();
+    await page.getByTestId("health-view").click();
+    await page.getByTestId("health-edit").click();
+    await page.getByTestId("health-birth-year").fill("1980");
+    await page.getByTestId("health-allergies").fill("Synthetic allergy note");
+    await page.getByTestId("health-save").click();
+
+    await expect(page.getByTestId("health-values")).toHaveCount(0);
+    await page.getByTestId("health-view").click();
+    await expect(page.getByTestId("health-values")).toContainText("Synthetic allergy note");
+  });
+
+  test("owner sets a retailer's price level", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Example Medicals" }).click();
+
+    await page.getByTestId("sales-setup-edit").click();
+    await page.getByRole("combobox", { name: "Price level" }).click();
+    await page.getByRole("option", { name: "Level B" }).click();
+    await page.getByTestId("sales-setup-save").click();
+    await expect(page.getByTestId("sales-setup")).toContainText("Level B");
   });
 });

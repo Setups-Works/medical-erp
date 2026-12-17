@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { GSTIN_MESSAGES, INDIAN_MOBILE_PATTERN, checkGstin } from "./fields";
 
-export const DOCUMENT_MASTER_KINDS = ["salesmen", "transporters", "terms-and-conditions", "narrations", "payment-modes"] as const;
+export const DOCUMENT_MASTER_KINDS = ["salesmen", "transporters", "terms-and-conditions", "narrations", "payment-modes", "routes"] as const;
 export type DocumentMasterKind = (typeof DOCUMENT_MASTER_KINDS)[number];
 
 /** The longest name (title, text) per kind: the width of its column. */
@@ -18,6 +18,7 @@ export const DOCUMENT_MASTER_NAME_MAX: Record<DocumentMasterKind, number> = {
   "terms-and-conditions": 100,
   narrations: 200,
   "payment-modes": 60,
+  routes: 100,
 };
 
 /** Which optional fields a kind carries. */
@@ -27,6 +28,7 @@ export const DOCUMENT_MASTER_FIELDS: Record<DocumentMasterKind, readonly ("code"
   "terms-and-conditions": ["body"],
   narrations: [],
   "payment-modes": ["code"],
+  routes: [],
 };
 
 export const DOCUMENT_MASTER_BODY_MAX = 2000;

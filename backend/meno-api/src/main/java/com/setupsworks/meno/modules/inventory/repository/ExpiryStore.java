@@ -35,12 +35,44 @@ public class ExpiryStore {
     public record Summary(Figures expired, List<Figures> windows) {
     }
 
-    private static final String FROM = """
+    private static final String JOINS = " " + """
               from batch b
               join item m on m.tenant_id = b.tenant_id and m.id = b.item_id
               join branch br on br.tenant_id = b.tenant_id and br.id = b.branch_id
-              left join stock_balance s on s.tenant_id = b.tenant_id and s.batch_id = b.id
-             where b.tenant_id = :tenantId""" + " and " + StockStore.BATCHES_WITH_STOCK;
+              left join stock_balance s on s.tenant_id = b.tenant_id and s.batch_id = b.id""";
+
+    private static final String WHERE = " where b.tenant_id = :tenantId and " + StockStore.BATCHES_WITH_STOCK;
+
+    private static final String FROM = JOINS + WHERE;
+
+    /**
+     * The supplier of a batch (RPT-05, for returns), builder's rule, Prakalya to confirm: only when every inbound
+     * movement that says where the batch came from (PURCHASE, OPENING, TRANSFER_IN) is a purchase invoice of ONE
+     * supplier. A batch with opening stock, a transfer in, a purchase with no invoice link, or invoices of several
+     * suppliers has no single supplier (null), so stock is never returned to the wrong party. Other inbound
+     * movements (sales return, count, adjustment) say nothing about origin and are ignored. Nothing writes
+     * PURCHASE movements yet, so until purchase posting does (source_type PURCHASE_INVOICE) every batch is "no
+     * single supplier".
+     */
+    static final String PURCHASE_INVOICE_SOURCE = "PURCHASE_INVOICE";
+
+    private static final String SUPPLIER_JOIN = " " + """
+              left join lateral (
+                    select case when count(*) > 0
+                                 and count(*) filter (where mv.movement_type <> 'PURCHASE' or pi.party_id is null) = 0
+                                 and count(distinct pi.party_id) = 1
+                                then (array_agg(pi.party_id))[1] end as party_id
+                      from inventory_movement mv
+                      left join purchase_invoice pi on mv.source_type = :purchaseSource
+                           and pi.tenant_id = mv.tenant_id and pi.id = mv.source_id
+                     where mv.tenant_id = b.tenant_id and mv.batch_id = b.id and mv.qty_change > 0
+                       and mv.movement_type in ('PURCHASE', 'OPENING', 'TRANSFER_IN')) sup on true
+              left join party sp on sp.tenant_id = b.tenant_id and sp.id = sup.party_id""";
+
+    /** One supplier (or none) with the expiring batches attributed to it. {@code value} is null when no cost is known. */
+    public record SupplierRow(UUID supplierId, String supplierName, long batchCount, BigDecimal qty,
+            BigDecimal value) {
+    }
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -68,6 +100,30 @@ public class ExpiryStore {
                         rs.getObject("branch_id", UUID.class), rs.getString("branch_name"),
                         rs.getObject("expiry_date", LocalDate.class), rs.getBigDecimal("qty"), rs.getBigDecimal("mrp"),
                         rs.getBigDecimal("landed_cost"), rs.getBigDecimal("purchase_rate"), rs.getString("status")));
+    }
+
+    public long supplierCount(UUID tenantId, Range range, UUID branchId) {
+        Long n = jdbc.queryForObject("select count(*) from (select 1 " + JOINS + SUPPLIER_JOIN + WHERE
+                + filters(range, branchId, null) + " group by sup.party_id) g",
+                supplierParams(tenantId, range, branchId), Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** By supplier name, the batches with no single supplier last; ties by id so pages never overlap. */
+    public List<SupplierRow> suppliers(UUID tenantId, Range range, UUID branchId, int offset, int limit) {
+        MapSqlParameterSource p = supplierParams(tenantId, range, branchId).addValue("offset", offset)
+                .addValue("limit", limit);
+        return jdbc.query("select sup.party_id, min(sp.name) as supplier_name, count(*) as n, "
+                + "coalesce(sum(coalesce(s.qty, 0)), 0) as q, case when bool_or(coalesce(b.landed_cost, "
+                + "b.purchase_rate) is not null) then sum(" + StockStore.VALUE + ") end as v "
+                + JOINS + SUPPLIER_JOIN + WHERE + filters(range, branchId, null) + " group by sup.party_id "
+                + "order by lower(min(sp.name)) nulls last, sup.party_id nulls last offset :offset limit :limit", p,
+                (rs, n) -> new SupplierRow(rs.getObject("party_id", UUID.class), rs.getString("supplier_name"),
+                        rs.getLong("n"), rs.getBigDecimal("q"), rs.getBigDecimal("v")));
+    }
+
+    private static MapSqlParameterSource supplierParams(UUID tenantId, Range range, UUID branchId) {
+        return params(tenantId, range, branchId, null).addValue("purchaseSource", PURCHASE_INVOICE_SOURCE);
     }
 
     /** One pass over the filtered batches: the expired ones and, cumulatively, those expiring within each window. */

@@ -50,7 +50,8 @@ public class PartyMasterStore {
     }
 
     /** What the detail pages show of the new fields. Null columns of older rows stay null. */
-    public record Master(String kind, String registrationType, String rateMode, BigDecimal creditLimit) {
+    public record Master(String kind, String registrationType, String rateMode, BigDecimal creditLimit, String gstStatus,
+            String gstLegalName, java.time.Instant gstCheckedAt) {
     }
 
     public record ContactRow(UUID id, String type, String person, String designation, String email, String mobile,
@@ -61,7 +62,8 @@ public class PartyMasterStore {
             String stateCode, String district, String city) {
     }
 
-    public record LicenceRow(UUID id, String kind, String form, String number, LocalDate validFrom, LocalDate validTo) {
+    public record LicenceRow(UUID id, String kind, String form, String number, LocalDate validFrom, LocalDate validTo,
+            boolean hasScan) {
     }
 
     // ---------------------------------------------------------------- registration types
@@ -160,13 +162,32 @@ public class PartyMasterStore {
 
     // ---------------------------------------------------------------- reads for the detail pages
 
+    /** What the GST portal said at creation, stored read-only with the party (PTY-15). */
+    public record GstFacts(String status, String legalName, java.time.LocalDate cancelledOn, java.time.Instant checkedAt,
+            String source) {
+    }
+
+    public void saveGstFacts(UUID tenantId, UUID partyId, GstFacts f) {
+        jdbc.update("""
+                update party set gst_status = :status, gst_legal_name = :legal, gst_cancelled_on = :cancelled,
+                       gst_checked_at = :checked, gst_source = :source where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId).addValue("status", f.status())
+                        .addValue("legal", f.legalName(), java.sql.Types.VARCHAR)
+                        .addValue("cancelled", f.cancelledOn() == null ? null : java.sql.Date.valueOf(f.cancelledOn()),
+                                java.sql.Types.DATE)
+                        .addValue("checked", java.sql.Timestamp.from(f.checkedAt()))
+                        .addValue("source", f.source(), java.sql.Types.VARCHAR));
+    }
+
     public Master master(UUID tenantId, UUID partyId) {
-        return jdbc.query("select party_kind, registration_type, rate_mode, credit_limit from party "
-                + "where tenant_id = :tenantId and id = :id",
+        return jdbc.query("select party_kind, registration_type, rate_mode, credit_limit, gst_status, gst_legal_name, "
+                + "gst_checked_at from party where tenant_id = :tenantId and id = :id",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
                 (rs, n) -> new Master(rs.getString("party_kind"), rs.getString("registration_type"),
-                        rs.getString("rate_mode"), rs.getBigDecimal("credit_limit"))).stream().findFirst()
-                .orElse(new Master(null, null, null, null));
+                        rs.getString("rate_mode"), rs.getBigDecimal("credit_limit"), rs.getString("gst_status"),
+                        rs.getString("gst_legal_name"),
+                        rs.getTimestamp("gst_checked_at") == null ? null : rs.getTimestamp("gst_checked_at").toInstant()))
+                .stream().findFirst().orElse(new Master(null, null, null, null, null, null, null));
     }
 
     public List<ContactRow> contacts(UUID tenantId, UUID partyId) {
@@ -190,12 +211,12 @@ public class PartyMasterStore {
     }
 
     public List<LicenceRow> licences(UUID tenantId, UUID partyId) {
-        return jdbc.query("select id, kind, form, number, valid_from, valid_to from party_licence "
+        return jdbc.query("select id, kind, form, number, valid_from, valid_to, scan_file_id is not null as has_scan from party_licence "
                 + "where tenant_id = :tenantId and party_id = :id order by kind, valid_to, id",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
                 (rs, n) -> new LicenceRow(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("form"),
                         rs.getString("number"),
                         rs.getDate("valid_from") == null ? null : rs.getDate("valid_from").toLocalDate(),
-                        rs.getDate("valid_to").toLocalDate()));
+                        rs.getDate("valid_to").toLocalDate(), rs.getBoolean("has_scan")));
     }
 }

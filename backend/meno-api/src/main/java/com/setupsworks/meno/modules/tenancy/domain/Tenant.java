@@ -123,6 +123,23 @@ public class Tenant {
         updatedAt = now;
     }
 
+    public void rename(String newName, Instant now) {
+        this.name = newName;
+        this.updatedAt = now;
+    }
+
+    public long getVersion() {
+        return version;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public String getPartnerCode() {
+        return partnerCode;
+    }
+
     public boolean isLive() {
         return goLiveAt != null;
     }

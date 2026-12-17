@@ -140,6 +140,8 @@ It creates the managed identity `id-meno-github-deploy` (no app registration nee
 
 ### 4. Branch protection
 
+Import `.github/rulesets/develop-and-main.json` (steps and what it enforces: `docs/security/SUPPLY_CHAIN.md`).
+
 On `develop` and `main`, require the status checks **Backend verify**, **API image + scan**, **Frontend checks** and **CodeQL (java-kotlin)**.
 
 ### 5. First deploy

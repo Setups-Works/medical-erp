@@ -12,6 +12,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions, useCreateItem, useHsnTax } from "../addQueries";
 import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, mrpHint, referenceToForm, type AddTab, type ReferenceField } from "../addUtils";
+import { ItemPriceDefaults } from "./ItemPriceDefaults";
+import { ItemStockDefaults } from "./ItemStockDefaults";
 import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
 import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 import { itemHref } from "../utils";
@@ -26,6 +28,10 @@ const RX_OPTIONS = [
 /** Error codes the API answers with that belong to one field. */
 const API_FIELDS = {
   CATALOG_ITEM_CODE_TAKEN: "code",
+  CATALOG_PREFERRED_SUPPLIER_INVALID: "supplier1",
+  CATALOG_DISCOUNT_ORDER_INVALID: "saleDiscountPct",
+  CATALOG_MARKUP_ORDER_INVALID: "minMarkupPct",
+  CATALOG_LEAD_TIME_INVALID: "leadTimeDays",
   CATALOG_SCHEDULE_UNKNOWN: "schedule",
   CATALOG_PACK_QUANTITY_INVALID: "packQuantity",
   CATALOG_DEPARTMENT_UNKNOWN: "department",
@@ -115,6 +121,9 @@ function AddForm({ options }: { options: ItemAddOptions }) {
 
   const department = form.watch("department");
   const hsn = form.watch("hsnCode").trim();
+  // A typed manufacturer that isn't in the list is added with the medicine (CAT-29): say so before saving.
+  const typedMaker = form.watch("manufacturerName").trim().replace(/\s+/g, " ");
+  const newMaker = typedMaker !== "" && !(options.manufacturers ?? []).some((m) => (m.name ?? "").toLowerCase() === typedMaker.toLowerCase()) ? typedMaker : null;
   const generate = form.watch("generateBarcode");
   const hsnTax = useHsnTax(hsn);
   const mapped = hsnTax.data?.mapped === true;
@@ -224,6 +233,9 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               <Field label="Print name" error={errors.printName?.message} hint={marked("printName") ?? "Shorter name for bills. Leave blank to print the medicine name."} optional>
                 <Input autoComplete="off" {...form.register("printName")} />
               </Field>
+              <Field label="Marketed by" error={errors.marketedBy?.message} hint="The company that sells it, if that is not the manufacturer." optional>
+                <Input autoComplete="off" {...form.register("marketedBy")} />
+              </Field>
               <Field label="Code" error={errors.code?.message} hint="Your own short code. Letters, digits, / _ or -." optional>
                 <Input autoComplete="off" className="font-mono" {...form.register("code")} />
               </Field>
@@ -233,7 +245,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               <Field label="Generic name" error={errors.genericName?.message} hint={marked("genericName")} optional>
                 <Input autoComplete="off" {...form.register("genericName")} />
               </Field>
-              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint={marked("manufacturerName") ?? "Pick one or type a new name to add it."} optional className="md:col-span-2">
+              <Field label="Manufacturer" error={errors.manufacturerName?.message} hint={marked("manufacturerName") ?? (newMaker ? `Will be created: ${newMaker}` : "Pick one or type a new name to add it.")} optional className="md:col-span-2">
                 <Controller control={form.control} name="manufacturerName" render={({ field }) => <SuggestInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} suggestions={(options.manufacturers ?? []).map((m) => m.name ?? "")} autoComplete="off" />} />
               </Field>
             </div>
@@ -335,6 +347,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               </label>
             </div>
           </FieldGroup>
+          <ItemPriceDefaults form={form} />
         </TabsContent>
 
         <TabsContent value="stock" forceMount hidden={tab !== "stock"}>
@@ -359,6 +372,8 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               </div>
             </div>
           </FieldGroup>
+
+          <ItemStockDefaults form={form} />
 
           <FieldGroup title="Barcodes" description="Scan or type the code on the pack. EAN-8, UPC-A, EAN-13 and GTIN-14 need a right check digit. The same barcode can't be on two medicines." className="mt-6">
             <div className="flex flex-col gap-3" data-testid="add-barcodes">

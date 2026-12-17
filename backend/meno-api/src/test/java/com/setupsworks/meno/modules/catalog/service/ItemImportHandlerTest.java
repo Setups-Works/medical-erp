@@ -38,7 +38,8 @@ class ItemImportHandlerTest {
     private final ItemQueries queries = mock(ItemQueries.class);
     private final ItemCreateService creator = mock(ItemCreateService.class);
     private final ItemImportHandler handler = new ItemImportHandler(store, queries, creator,
-            Validation.buildDefaultValidatorFactory().getValidator());
+            Validation.buildDefaultValidatorFactory().getValidator(), mock(com.setupsworks.meno.modules.audit.api.AuditRecorder.class),
+                java.time.Clock.systemUTC());
 
     private static ImportRow row(String... pairs) {
         Map<String, String> values = new LinkedHashMap<>();
@@ -140,7 +141,7 @@ class ItemImportHandlerTest {
         org.mockito.ArgumentCaptor<ItemStore.Values> values = org.mockito.ArgumentCaptor.forClass(ItemStore.Values.class);
         verify(creator).create(values.capture(), eq("Acme Labs"));
         assertThat(values.getValue()).isEqualTo(new ItemStore.Values("A1", "Alpha", null, null, null, null, maker, null,
-                null, new BigDecimal("2.5"), null, "H", true, null, true));
+                null, new BigDecimal("2.5"), null, "H", true, null, true, null));
     }
 
     @Test

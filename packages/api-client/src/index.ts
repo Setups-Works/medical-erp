@@ -67,6 +67,10 @@ export type FirmPage = S["FirmPage"];
 export type FirmOptions = S["FirmOptions"];
 export type FirmRequest = S["FirmRequest"];
 export type NewFirmRequest = S["NewFirmRequest"];
+// company profile (/admin/company)
+export type CompanyProfileView = S["CompanyProfileView"];
+export type CompanyProfileOptions = S["CompanyProfileOptions"];
+export type CompanyProfileRequest = S["CompanyProfileRequest"];
 export type BranchSettingsView = S["BranchSettingsView"];
 export type BranchSettingsPage = S["BranchPage"];
 export type BranchSettingsOptions = S["BranchOptions"];
@@ -93,6 +97,9 @@ export type ItemCreated = S["Created"];
 export type ItemProfile = S["ItemProfile"];
 export type ItemHsnTax = S["HsnTax"];
 export type BarcodeView = S["BarcodeView"];
+export type LabelOptions = S["LabelOptions"];
+export type LabelSize = S["LabelSize"];
+export type LabelField = S["LabelField"];
 export type BarcodePage = S["BarcodePage"];
 export type ItemBarcodes = S["ItemBarcodes"];
 // categories, therapeutic classes and storage conditions (CAT-06)
@@ -162,6 +169,25 @@ export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
 export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+// supplier ledger (PTY-06)
+export type SupplierLedger = S["SupplierLedgerPage"];
+export type SupplierLedgerEntry = S["SupplierLedgerEntry"];
+export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
+// supplier outstanding (PTY-06 + ACC-09)
+export type SupplierOutstanding = S["SupplierOutstandingPage"];
+export type SupplierOutstandingBill = S["SupplierOutstandingBill"];
+export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
+
+// Supplier payments (ACC-02)
+export type SupplierPaymentOptions = S["SupplierPaymentOptions"];
+export type SupplierPaymentMode = S["SupplierPaymentMode"];
+export type SupplierPaymentPage = S["SupplierPaymentPage"];
+export type SupplierPaymentSummaryRow = S["SupplierPaymentSummaryRow"];
+export type SupplierPaymentTotals = S["SupplierPaymentTotals"];
+export type SupplierPaymentDetail = S["SupplierPaymentDetail"];
+export type SupplierPaymentAllocationRow = S["SupplierPaymentAllocationRow"];
+export type RecordSupplierPaymentRequest = S["RecordSupplierPaymentRequest"];
+export type ReverseSupplierPaymentRequest = S["ReverseSupplierPaymentRequest"];
 export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
@@ -256,8 +282,26 @@ export type EmailSettings = S["EmailSettingView"];
 export type EmailTestResult = S["EmailTestResult"];
 export type RetailDashboard = S["RetailDashboard"];
 export type RetailTile = S["RetailTile"];
+export type Plan = S["Plan"];
+export type PlanRequest = S["PlanRequest"];
+export type PlatformDashboard = S["PlatformDashboard"];
+export type PlatformBusiness = S["Business"];
+export type PlatformBusinessPage = S["BusinessPage"];
+export type PlatformSubscriptionView = S["BusinessSubscription"];
+export type PlatformSubscription = S["Subscription"];
+export type PlatformPlanOption = S["PlanOption"];
+export type PlatformSubscriptionRequest = S["AssignRequest"];
+export type PlatformReasonRequest = S["ReasonRequest"];
 export type FinanceDashboard = S["FinanceDashboard"];
 export type FinanceTile = S["FinanceTile"];
+export type ImportMappingRequest = S["ImportMappingRequest"];
+export type PartyDiscountsRequest = S["PartyDiscountsRequest"];
+export type PurchaseEntryRequest = S["PurchaseEntryRequest"];
+export type PurchaseEntryDetail = S["PurchaseEntryDetail"];
+export type ReorderRow = S["ReorderRow"];
+export type ReorderSuggestions = S["ReorderSuggestions"];
+export type ShortBookRequest = S["ShortBookRequest"];
+export type ShortBookEntry = S["ShortBookEntry"];
 export type WholesaleDashboard = S["WholesaleDashboard"];
 export type WholesaleTile = S["WholesaleTile"];
 export type CustomerPage = S["CustomerPage"];
@@ -266,6 +310,9 @@ export type PrescriptionSummary = S["PrescriptionSummary"];
 export type PrescriptionPage = S["PrescriptionPage"];
 export type PrescriptionDetail = S["PrescriptionDetail"];
 export type PrescriptionOptions = S["PrescriptionOptions"];
+export type PrescriptionBillingView = S["PrescriptionBillingView"];
+export type PrescriptionBillingLine = S["PrescriptionBillingLine"];
+export type PrescriptionBillingInvoice = S["PrescriptionBillingInvoice"];
 export type PrescriptionAttachment = S["AttachmentSummary"];
 export type PrescriptionPolicy = S["VaultPolicy"];
 export type PrescriptionCaptureRequest = S["CaptureRequest"];
@@ -327,6 +374,8 @@ export type OpeningBalanceRequest = S["OpeningBalanceRequest"];
 export type BankAccount = S["BankAccount"];
 export type BankAccountUpdateRequest = S["BankAccountUpdateRequest"];
 export type NewBankAccountRequest = S["NewBankAccountRequest"];
+export type SupplierBank = S["SupplierBank"];
+export type SupplierBankRequest = S["SupplierBankRequest"];
 export type DiscountItemRow = S["DiscountItemRow"];
 export type DiscountUserRow = S["DiscountUserRow"];
 export type BatchSalesRow = S["BatchSalesRow"];
@@ -356,10 +405,22 @@ export type GoodsReceiptLine = S["GoodsReceiptLine"];
 export type GoodsReceiptOptions = S["GoodsReceiptOptions"];
 export type GoodsReceiptRequest = S["GoodsReceiptCreateRequest"];
 // racks (CAT-07), expiry dashboard (INV-05) and stock adjustments (INV-07)
+export type Bundle = S["Bundle"];
+export type BundleComponent = S["BundleComponent"];
+export type BundlePage = S["BundlePage"];
+export type BundleOptions = S["BundleOptions"];
+export type NewBundleRequest = S["NewBundleRequest"];
+export type BundleUpdateRequest = S["BundleUpdateRequest"];
+export type ItemBundles = S["ItemBundles"];
 export type Rack = S["Rack"];
 export type RackPage = S["RackPage"];
 export type NewRackRequest = S["NewRackRequest"];
 export type RackUpdateRequest = S["RackUpdateRequest"];
+// batch categories (IJX-03)
+export type BatchCategory = S["BatchCategory"];
+export type BatchCategoryPage = S["BatchCategoryPage"];
+export type BatchCategoryCreateRequest = S["BatchCategoryCreateRequest"];
+export type BatchCategoryUpdateRequest = S["BatchCategoryUpdateRequest"];
 export type ExpiryPage = S["ExpiryPage"];
 export type ExpiryBatch = S["ExpiryBatch"];
 export type DamagedLine = S["DamagedLine"];
@@ -407,6 +468,16 @@ export type DeviceCounterRequest = S["DeviceCounterRequest"];
 export type PracticeView = S["PracticeView"];
 export type PracticeSessionView = S["PracticeSessionView"];
 export type PracticeStepView = S["PracticeStepView"];
+// Set-up help (AUT-14): call request, support access consent, what support did.
+export type HelpView = S["HelpView"];
+export type HelpCallRequestView = S["HelpCallRequestView"];
+export type HelpCallRequestBody = S["HelpCallRequestBody"];
+export type HelpSupportGrantView = S["HelpSupportGrantView"];
+export type HelpSupportAccessBody = S["HelpSupportAccessBody"];
+export type HelpSupportEventView = S["HelpSupportEventView"];
+export type HelpSupportEventPage = S["HelpSupportEventPage"];
+export type HelpPartnerView = S["HelpPartnerView"];
+export type HelpLimitsView = S["HelpLimitsView"];
 
 // feature flags, channels and desktop releases (PLT-39)
 export type PlatformFlag = S["PlatformFlag"];
@@ -439,6 +510,12 @@ export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
 
+// pharmacist master (CMP-04)
+export type Pharmacist = S["Pharmacist"];
+export type PharmacistPage = S["PharmacistPage"];
+export type PharmacistOptions = S["PharmacistOptions"];
+export type PharmacistRequest = S["PharmacistRequest"];
+
 // NPPA / DPCO ceiling prices and the advisory MRP check (CMP-12)
 export type CeilingEntry = S["CeilingEntry"];
 export type CeilingEntryPage = S["CeilingEntryPage"];
@@ -453,9 +530,29 @@ export type BannedDrugOptions = S["BannedDrugOptions"];
 export type BannedDrugCheck = S["BannedDrugCheck"];
 export type BannedDrugRequest = S["BannedDrugRequest"];
 export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
+// restricted medicine alerts (CMP-09)
+export type RestrictedAlertRow = S["RestrictedAlertRow"];
+export type RestrictedAlertPage = S["RestrictedAlertPage"];
+export type RestrictedAlertOptions = S["RestrictedAlertOptions"];
+export type RestrictedAlertCheck = S["RestrictedAlertCheck"];
+export type RestrictedAlertWarning = S["RestrictedAlertWarning"];
+export type RestrictedAlertSummary = S["RestrictedAlertSummary"];
 
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];
 export type PendingOrderLinePage = S["PendingOrderLinePage"];
 
 export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
+export type CustomerHealth = S["Health"];
+export type CustomerHealthStatus = S["HealthStatus"];
+export type CustomerHealthRequest = S["HealthRequest"];
+export type CustomerSalesSetup = S["SalesSetup"];
+export type CustomerSalesSetupRequest = S["SalesSetupRequest"];
+
+// Party merge (PTY-31)
+export type PartyMergeCandidate = S["PartyMergeCandidate"];
+export type PartyMergePreview = S["PartyMergePreview"];
+export type PartyMergeResult = S["PartyMergeResult"];
+export type LicenseState = S["LicenseState"];
+export type LicenseLimits = S["LicenseLimits"];
+export type LicensePlan = S["LicensePlan"];

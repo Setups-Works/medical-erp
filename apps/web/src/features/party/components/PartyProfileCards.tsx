@@ -3,6 +3,7 @@
 import type { PartyProfileView } from "@meno/api-client";
 import { Badge, Card, formatDate } from "@meno/ui";
 import { usePartyOptions } from "../queries";
+import { LicenceScanActions } from "./LicenceScanActions";
 
 type Item = { code?: string; label?: string };
 const labelOf = (items: readonly Item[] | undefined, code: string | undefined) => items?.find((i) => i.code === code)?.label ?? code ?? "";
@@ -12,7 +13,7 @@ const labelOf = (items: readonly Item[] | undefined, code: string | undefined) =
  * addresses and licences (PTY-16 to PTY-19, PTY-24). Labels come from the options API. Shows nothing for a party
  * created before these fields existed (an import), and an expired licence is marked in words, never by colour alone.
  */
-export function PartyProfileCards({ profile }: { profile: PartyProfileView | undefined }) {
+export function PartyProfileCards({ partyId, createPermission, profile }: { partyId: string; createPermission: string; profile: PartyProfileView | undefined }) {
   const options = usePartyOptions().data;
   if (!profile) return null;
   const contacts = profile.contacts ?? [];
@@ -31,6 +32,15 @@ export function PartyProfileCards({ profile }: { profile: PartyProfileView | und
           <Row label="GST registration">{labelOf(options?.registrationTypes, profile.registrationType)}</Row>
           <Row label="Rates on their bills">{labelOf(options?.rateModes, profile.rateMode)}</Row>
           <Row label="Credit limit">{profile.creditLimit ? `₹${profile.creditLimit}` : ""}</Row>
+          {profile.gstStatus && (
+            <Row label="GST status (from the GST portal)">
+              <span data-testid="party-gst-status">
+                <Badge tint={profile.gstStatus === "ACTIVE" ? "green" : "amber"}>{profile.gstStatus === "ACTIVE" ? "Active" : profile.gstStatus === "SUSPENDED" ? "Suspended" : "Cancelled"}</Badge>
+                {profile.gstLegalName && <span className="ml-2 text-ink-2">{profile.gstLegalName}</span>}
+                {profile.gstCheckedAt && <span className="ml-2 text-[12.5px] text-ink-3">checked {profile.gstCheckedAt.slice(0, 10)}</span>}
+              </span>
+            </Row>
+          )}
         </dl>
       </Card>
 
@@ -73,6 +83,7 @@ export function PartyProfileCards({ profile }: { profile: PartyProfileView | und
                   {l.validFrom ? `Valid ${formatDate(l.validFrom)} to ` : "Valid to "}{l.validTo ? formatDate(l.validTo) : ""}
                   {(l.validTo ?? "") < today && <> · <span className="text-warning">Expired</span></>}
                 </div>
+                <LicenceScanActions partyId={partyId} licenceId={l.id ?? ""} number={l.number ?? ""} hasScan={Boolean(l.hasScan)} createPermission={createPermission} />
               </li>
             ))}
           </ul>

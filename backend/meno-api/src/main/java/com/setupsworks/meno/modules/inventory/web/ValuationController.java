@@ -4,13 +4,19 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.inventory.domain.ValuationGroup;
+import com.setupsworks.meno.common.export.ReportDownload;
+import com.setupsworks.meno.modules.inventory.service.InventoryReportExportService;
 import com.setupsworks.meno.modules.inventory.service.ValuationService;
 import com.setupsworks.meno.modules.inventory.service.ValuationService.ValuationPage;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -30,9 +36,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ValuationController {
 
     private final ValuationService service;
+    private final InventoryReportExportService exports;
 
-    ValuationController(ValuationService service) {
+    ValuationController(ValuationService service, InventoryReportExportService exports) {
         this.service = service;
+        this.exports = exports;
     }
 
     @Operation(summary = "Stock value as on a date (page of groups with totals)",
@@ -45,20 +53,31 @@ class ValuationController {
                     + "BATCH_COST (unconfirmed, the builder's rule, Prakalya to confirm: FIFO / weighted average are "
                     + "not built). groupBy BRANCH (default) or MEDICINE; q searches medicine name and code (2+ "
                     + "characters); branchId limits to one branch. totals cover the whole filtered set. Quantities "
-                    + "and money are 4-decimal text.")
-    @ApiResponse(responseCode = "200", description = "One page of groups and the totals")
+                    + "and money are 4-decimal text. Accept: text/csv returns every row of the filter as a file "
+                    + "instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, "
+                    + "else 422 REPORTING_EXPORT_TOO_LARGE).")
+    @ApiResponse(responseCode = "200", description = "One page of groups and the totals, or the CSV file for Accept: text/csv",
+            content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    schema = @Schema(implementation = ValuationPage.class)),
+                    @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
+    @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)")
     @ApiResponse(responseCode = "400", description = "INVENTORY_AS_ON_DATE_INVALID, INVENTORY_SEARCH_TOO_SHORT, field "
             + "errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
-    @GetMapping
+    @GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
     ValuationPage valuation(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOn,
             @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "BRANCH") ValuationGroup groupBy,
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,
+            HttpServletResponse response) {
+        if (ReportDownload.wantsCsv(request)) {
+            exports.valuation(asOn, branchId, groupBy, q, ReportDownload.sink(response));
+            return null; // the file is already written to the response
+        }
         return service.valuation(asOn, branchId, groupBy, q, page, size);
     }
 }

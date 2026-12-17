@@ -27,7 +27,7 @@ erDiagram
 
 ## Platform (super-admin) access
 
-Platform staff are a separate realm (ADR-0020): `platform_user`, their own login and a token with no tenant that only `/api/v1/platform/*` accepts. Today that realm reads no tenant data at all. When support access arrives, it will use a separate connection role with `BYPASSRLS`, only in `/api/v1/platform/*` endpoints, every call audited. Support staff impersonation requires the tenant admin's time-boxed consent.
+Platform staff are a separate realm (ADR-0020): `platform_user`, their own login and a token with no tenant that only `/api/v1/platform/*` accepts. Today that realm reads no tenant data at all. When support access arrives, it will use a separate connection role with `BYPASSRLS`, only in `/api/v1/platform/*` endpoints, every call audited. Support staff impersonation requires the tenant admin's time-boxed consent. The consent record exists (`support_access_grant`, set-up help AUT-14, owner-only, immutable except revoke, expires by the database clock) and so does the tenant-readable `support_access_event` list, but nothing reads tenant data with a grant yet: no platform endpoint or connection role uses it.
 
 ## Future
 

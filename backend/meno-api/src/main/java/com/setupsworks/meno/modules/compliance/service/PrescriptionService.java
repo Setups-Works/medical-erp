@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.compliance.service;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -21,6 +22,7 @@ import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.compliance.domain.PatientVaultCipher;
 import com.setupsworks.meno.modules.compliance.domain.PrescriptionAccessPurpose;
+import com.setupsworks.meno.modules.compliance.repository.DoctorStore;
 import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore;
 import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.Attachment;
 import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.Filter;
@@ -28,6 +30,7 @@ import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.NewA
 import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.NewPrescription;
 import com.setupsworks.meno.modules.compliance.repository.PrescriptionStore.Row;
 import com.setupsworks.meno.modules.identity.api.BranchAccess;
+import com.setupsworks.meno.modules.sales.api.SalesInvoiceLookup;
 import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
@@ -46,10 +49,16 @@ public class PrescriptionService {
     public static final String ATTACH = "compliance.prescription.attach";
     public static final String READ = "compliance.prescription.read";
     public static final String LEGAL_HOLD = "compliance.prescription.legalhold";
+    public static final String LINK = "compliance.prescription.link";
 
     private static final int MIN_SEARCH = 2;
+    private static final int MAX_ADDRESS = 300;
+    private static final int MAX_LINES = 50;
+    private static final BigDecimal MAX_QUANTITY = new BigDecimal("1000000");
     private final PrescriptionStore store;
     private final CatalogFacade catalog;
+    private final DoctorStore doctors;
+    private final SalesInvoiceLookup invoices;
     private final BranchAccess branchAccess;
     private final BranchDirectory branchDirectory;
     private final PermissionChecker permissions;
@@ -58,12 +67,15 @@ public class PrescriptionService {
     private final Clock clock;
     private final long maxAttachmentBytes;
 
-    public PrescriptionService(PrescriptionStore store, CatalogFacade catalog, BranchAccess branchAccess,
+    public PrescriptionService(PrescriptionStore store, CatalogFacade catalog, DoctorStore doctors,
+            SalesInvoiceLookup invoices, BranchAccess branchAccess,
             BranchDirectory branchDirectory,
             PermissionChecker permissions, AuditRecorder audit, PatientVaultCipher cipher, Clock clock,
             @Value("${meno.compliance.vault.max-file-bytes:5242880}") long maxAttachmentBytes) {
         this.store = store;
         this.catalog = catalog;
+        this.doctors = doctors;
+        this.invoices = invoices;
         this.branchAccess = branchAccess;
         this.branchDirectory = branchDirectory;
         this.permissions = permissions;
@@ -75,7 +87,8 @@ public class PrescriptionService {
 
     public record PrescriptionSummary(UUID id, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, Integer retentionYears, String retentionSource,
-            LocalDate retentionStartDate, long attachments, Instant createdAt, long version) { }
+            LocalDate retentionStartDate, long attachments, UUID doctorId, String doctorName, Instant createdAt,
+            long version) { }
 
     public record PrescriptionPage(List<PrescriptionSummary> items, int page, int size, long totalItems,
             int totalPages, boolean legalHold) { }
@@ -83,13 +96,39 @@ public class PrescriptionService {
     public record PrescriptionDetail(UUID id, UUID branchId, UUID invoiceId, String invoiceNumber,
             String schedule, String rxNumber, LocalDate rxDate, String patientName, Integer retentionYears,
             String retentionSource, LocalDate retentionStartDate, List<AttachmentSummary> attachments,
-            Instant createdAt, long version) { }
+            UUID doctorId, String doctorName, String patientAddress, List<RegisterLine> lines, Instant createdAt,
+            long version) { }
+
+    /** One supply on the register: drug, quantity, manufacturer, batch and expiry (Rule 65(3)). */
+    public record RegisterLine(int lineNo, String drugName, BigDecimal quantity, String manufacturer, String batchNo,
+            LocalDate expiryDate) { }
+
+    /** One medicine of the prescription as billing needs it: name and quantity only. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingLine")
+    public record BillingLine(int lineNo, String drugName, BigDecimal quantity) { }
+
+    /** The sale a prescription is linked to; {@code docNo} is the sales record's own number. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingInvoice")
+    public record BillingInvoice(UUID invoiceId, String docNo) { }
+
+    /**
+     * What counter billing needs when it opens with a prescription. No patient identity field exists on this type
+     * (no name, address or phone), by design.
+     */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingView")
+    public record BillingView(UUID id, UUID branchId, String branchName, String rxNumber, LocalDate rxDate,
+            String schedule, String scheduleLabel, String doctorName, List<BillingLine> lines,
+            BillingInvoice linkedInvoice, boolean canLink, long version) { }
+
+    /** The result of a link call: the view plus whether anything changed (false = it was already linked to that sale). */
+    public record Linked(BillingView view, boolean changed) { }
 
     public record AttachmentSummary(UUID id, String originalName, String contentType, long sizeBytes,
             String sha256, Instant createdAt) { }
 
     public record NewPrescription(UUID branchId, UUID invoiceId, String invoiceNumber, String schedule,
-            String rxNumber, LocalDate rxDate, String patientName) { }
+            String rxNumber, LocalDate rxDate, String patientName, UUID doctorId, String patientAddress,
+            List<RegisterLine> lines) { }
 
     public record UploadedAttachment(UUID id, String originalName, String contentType, long sizeBytes,
             String sha256, Instant createdAt) { }
@@ -164,20 +203,54 @@ public class PrescriptionService {
         String name = patientName(command.patientName());
         String rxNumber = optionalText(command.rxNumber(), 80, "The prescription number must be 80 characters or fewer.");
         String invoiceNumber = optionalText(command.invoiceNumber(), 40, "The invoice number must be 40 characters or fewer.");
-        if ((command.invoiceId() == null) != (invoiceNumber == null)) {
+        if (command.invoiceId() == null && invoiceNumber != null) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
-                    "Enter both invoice ID and invoice number, or leave both blank.");
+                    "Choose the invoice, or leave the invoice number blank.");
         }
+        if (command.invoiceId() != null) {
+            // The number is the sales module's own snapshot, never the typed text: the register must match the bill.
+            SalesInvoiceLookup.InvoiceRef invoice = invoices.find(tenantId, command.invoiceId()).orElseThrow(() ->
+                    new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_INVOICE_NOT_FOUND",
+                            "That invoice wasn't found. Choose an invoice from this pharmacy."));
+            if (!invoice.branchId().equals(command.branchId())) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_INVOICE_BRANCH_MISMATCH",
+                        "That invoice belongs to a different branch.");
+            }
+            invoiceNumber = invoice.docNo();
+        }
+        UUID doctorId = command.doctorId();
+        String doctorName = null;
+        if (doctorId != null) {
+            DoctorStore.Values doctor = doctors.find(tenantId, doctorId, false).map(DoctorStore.Row::values).orElseThrow(() ->
+                    new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_DOCTOR_NOT_FOUND",
+                            "Choose a doctor from your doctor list."));
+            if (!doctor.active()) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_DOCTOR_INACTIVE",
+                        "That doctor is inactive. Choose another doctor or make this one active first.");
+            }
+            doctorName = doctor.name();
+        }
+        String address = optionalText(command.patientAddress(), MAX_ADDRESS, "The patient address must be " + MAX_ADDRESS + " characters or fewer.");
+        List<PrescriptionStore.Line> lines = registerLines(command.lines());
         UUID id = Uuids.v7();
         PatientVaultCipher.Sealed sealed = cipher.seal(tenantId, id, name.getBytes(StandardCharsets.UTF_8));
+        PrescriptionStore.SealedAddress sealedAddress = null;
+        if (address != null) {
+            PatientVaultCipher.Sealed a = cipher.seal(tenantId, id, address.getBytes(StandardCharsets.UTF_8));
+            sealedAddress = new PrescriptionStore.SealedAddress(a.ciphertext(), a.nonce(), a.wrappedKey(), a.keyId());
+        }
         Instant now = clock.instant();
         // TODO(SEC-17, R-09): set the retention start date and schedule deletion only after the trigger and exceptions are signed off.
         store.insert(new PrescriptionStore.NewPrescription(id, tenantId, command.branchId(), command.invoiceId(), invoiceNumber,
                 schedule, rxNumber, command.rxDate(), sealed.ciphertext(), sealed.nonce(), (short) name.length(),
-                sealed.wrappedKey(), sealed.keyId(), retention.retentionYears(), retention.source(), null, actor, now));
+                sealed.wrappedKey(), sealed.keyId(), retention.retentionYears(), retention.source(), null, doctorId, doctorName,
+                sealedAddress, actor, now));
+        store.insertLines(tenantId, id, lines, actor, now);
+        // Counts only: the address, drug and batch particulars belong to the register, not to the audit trail.
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PRESCRIPTION, id,
                 "Captured a prescription record").after(Map.of("schedule", schedule,
-                        "retentionYears", retention.retentionYears() == null ? "not configured" : retention.retentionYears())));
+                        "retentionYears", retention.retentionYears() == null ? "not configured" : retention.retentionYears(),
+                        "registerLines", lines.size(), "addressRecorded", address != null)));
         return summary(store.find(tenantId, id).orElseThrow());
     }
 
@@ -194,7 +267,90 @@ public class PrescriptionService {
                 "Read prescription details for a recorded purpose").after(Map.of("purpose", reason)));
         String patientName = new String(cipher.open(tenantId, row.id(), row.patientCiphertext(), row.patientNonce(),
                 row.wrappedDataKey(), row.wrappingKeyId()), StandardCharsets.UTF_8);
-        return detail(row, patientName, attachments(row));
+        String address = row.addressCiphertext() == null ? null : new String(cipher.open(tenantId, row.id(),
+                row.addressCiphertext(), row.addressNonce(), row.addressWrappedKey(), row.addressKeyId()), StandardCharsets.UTF_8);
+        List<RegisterLine> lines = store.lines(tenantId, id).stream().map(l -> new RegisterLine(l.lineNo(), l.drugName(),
+                l.quantity(), l.manufacturer(), l.batchNo(), l.expiryDate())).toList();
+        return detail(row, patientName, address, lines, attachments(row));
+    }
+
+    /**
+     * The prescription as the counter needs it (POS-06). Same purpose-logged read as the detail endpoint, with the
+     * purpose fixed to DISPENSING (billing a prescription is supplying against it); no patient identity is read or
+     * decrypted. Needs the view permission, or the link permission (a billing operator links but may not browse).
+     */
+    @Transactional
+    public BillingView billing(UUID id) {
+        requireViewOrLink();
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        String reason = PrescriptionAccessPurpose.DISPENSING.name();
+        store.logAccess(tenantId, id, actor, reason, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, id,
+                "Opened a prescription for billing").after(Map.of("purpose", reason)));
+        return billingView(row);
+    }
+
+    /**
+     * Links a captured prescription to a posted sale of the same business and branch. Linking is not edited: the
+     * same sale again changes nothing; another sale is {@code COMPLIANCE_PRESCRIPTION_ALREADY_LINKED}.
+     */
+    @Transactional
+    public Linked linkInvoice(UUID id, UUID invoiceId, long expectedVersion) {
+        permissions.require(LINK);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        if (row.invoiceId() != null) {
+            if (row.invoiceId().equals(invoiceId)) return new Linked(billingView(row), false);
+            throw new MenoException(HttpStatus.CONFLICT, "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED",
+                    "This prescription is already linked to another sale.");
+        }
+        if (row.version() != expectedVersion) throw versionConflict();
+        SalesInvoiceLookup.InvoiceRef invoice = invoices.find(tenantId, invoiceId)
+                .filter(i -> "POSTED".equals(i.status())).orElseThrow(PrescriptionService::invoiceNotFound);
+        if (!invoice.branchId().equals(row.branchId())) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_INVOICE_BRANCH_MISMATCH",
+                    "That invoice belongs to a different branch.");
+        }
+        // The number is the sales module's own snapshot, never typed text.
+        if (!store.linkInvoice(tenantId, id, invoice.id(), invoice.docNo(), expectedVersion, actor, clock.instant())) {
+            throw versionConflict();
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRESCRIPTION, id, "Linked a prescription to a sale")
+                .before(Map.of("linkedInvoice", "none"))
+                .after(Map.of("linkedInvoice", invoice.docNo(), "invoiceId", invoice.id())));
+        return new Linked(billingView(store.find(tenantId, id).orElseThrow()), true);
+    }
+
+    private void requireViewOrLink() {
+        if (!permissions.has(LINK)) permissions.require(VIEW);
+    }
+
+    private BillingView billingView(Row row) {
+        UUID tenantId = row.tenantId();
+        String branchName = branchDirectory.branches(tenantId).stream().filter(b -> b.id().equals(row.branchId()))
+                .map(BranchDirectory.BranchSummary::name).findFirst().orElse(null);
+        String label = catalog.drugSchedules().stream().filter(s -> s.code().equals(row.schedule()))
+                .map(CatalogFacade.ScheduleOption::label).findFirst().orElse(row.schedule());
+        List<BillingLine> lines = store.lines(tenantId, row.id()).stream()
+                .map(l -> new BillingLine(l.lineNo(), l.drugName(), l.quantity())).toList();
+        BillingInvoice linked = row.invoiceId() == null ? null : new BillingInvoice(row.invoiceId(), row.invoiceNumber());
+        return new BillingView(row.id(), row.branchId(), branchName, row.rxNumber(), row.rxDate(), row.schedule(), label,
+                row.doctorName(), lines, linked, linked == null && permissions.has(LINK), row.version());
+    }
+
+    private static MenoException versionConflict() {
+        return new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+                "Someone else changed this just now. Reload to see the latest and try again.");
+    }
+
+    private static MenoException invoiceNotFound() {
+        return new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_INVOICE_NOT_FOUND",
+                "That invoice wasn't found. Choose an invoice from this pharmacy.");
     }
 
     @Transactional
@@ -289,13 +445,14 @@ public class PrescriptionService {
     private static PrescriptionSummary summary(Row r) {
         return new PrescriptionSummary(r.id(), r.branchId(), r.invoiceId(), r.invoiceNumber(), r.schedule(),
                 r.rxNumber(), r.rxDate(), r.retentionYears(), r.retentionSource(), r.retentionStartDate(),
-                r.attachmentCount(), r.createdAt(), r.version());
+                r.attachmentCount(), r.doctorId(), r.doctorName(), r.createdAt(), r.version());
     }
 
-    private static PrescriptionDetail detail(Row r, String name, List<AttachmentSummary> attachments) {
+    private static PrescriptionDetail detail(Row r, String name, String address, List<RegisterLine> lines,
+            List<AttachmentSummary> attachments) {
         return new PrescriptionDetail(r.id(), r.branchId(), r.invoiceId(), r.invoiceNumber(), r.schedule(),
                 r.rxNumber(), r.rxDate(), name, r.retentionYears(), r.retentionSource(), r.retentionStartDate(),
-                attachments, r.createdAt(), r.version());
+                attachments, r.doctorId(), r.doctorName(), address, lines, r.createdAt(), r.version());
     }
 
     private static String normalize(String value) {
@@ -313,6 +470,40 @@ public class PrescriptionService {
         if (text == null) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", "Enter the patient name.");
         if (text.length() > 120) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
                 "The patient name must be 120 characters or fewer.");
+        return text;
+    }
+
+    /** Validates the supplies of one capture; every field is required on a line because the register needs all of them. */
+    private static List<PrescriptionStore.Line> registerLines(List<RegisterLine> input) {
+        if (input == null || input.isEmpty()) return List.of();
+        if (input.size() > MAX_LINES) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                    "A prescription can list at most " + MAX_LINES + " drugs.");
+        }
+        List<PrescriptionStore.Line> lines = new java.util.ArrayList<>();
+        int n = 0;
+        for (RegisterLine l : input) {
+            n++;
+            String where = "Drug " + n + ": ";
+            String drug = requiredText(l.drugName(), 200, where + "enter the drug name (200 characters or fewer).");
+            String maker = requiredText(l.manufacturer(), 200, where + "enter the manufacturer (200 characters or fewer).");
+            String batch = requiredText(l.batchNo(), 60, where + "enter the batch number (60 characters or fewer).");
+            if (l.quantity() == null || l.quantity().signum() <= 0 || l.quantity().compareTo(MAX_QUANTITY) > 0
+                    || l.quantity().scale() > 4) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                        where + "enter a quantity above 0 and up to " + MAX_QUANTITY.toPlainString() + ", with at most 4 decimals.");
+            }
+            if (l.expiryDate() == null) {
+                throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", where + "enter the expiry date.");
+            }
+            lines.add(new PrescriptionStore.Line(Uuids.v7(), n, drug, l.quantity(), maker, batch, l.expiryDate()));
+        }
+        return lines;
+    }
+
+    private static String requiredText(String value, int max, String message) {
+        String text = normalize(value);
+        if (text == null || text.length() > max) throw new MenoException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", message);
         return text;
     }
 

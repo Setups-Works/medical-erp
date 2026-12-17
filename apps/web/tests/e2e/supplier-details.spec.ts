@@ -28,7 +28,7 @@ test.describe("supplier details", () => {
     // What the API cannot hold yet is said plainly; there is no edit.
     const notBuilt = page.getByTestId("supplier-not-built");
     await expect(notBuilt).toContainText("Not built yet");
-    for (const t of ["Bank accounts", "Tax details (PAN, TDS, MSME)", "Outstanding balance"]) await expect(notBuilt).toContainText(t);
+    for (const t of ["More than one bank account", "Tax details (PAN, TDS, MSME)", "Outstanding balance"]) await expect(notBuilt).toContainText(t);
     await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
   });
 
@@ -69,5 +69,24 @@ test.describe("supplier details", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Suppliers" })).toBeVisible();
     await expect(page.getByTestId("supplier-list")).toBeVisible();
+  });
+
+  test("owner adds the supplier's bank account and only the last four digits show", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/suppliers/");
+    await page.getByRole("link", { name: "Sample Distributors" }).click();
+
+    await page.getByTestId("supplier-bank-edit").click();
+    await page.getByTestId("supplier-bank-holder").fill("Sample Distributors");
+    await page.getByTestId("supplier-bank-ifsc").fill("ZZZZ0000000");
+    await page.getByTestId("supplier-bank-name").fill("Sample Bank");
+    await page.getByTestId("supplier-bank-branch").fill("Main");
+    await page.getByTestId("supplier-bank-number").fill("123456789012");
+    await page.getByTestId("supplier-bank-confirm").fill("123456789012");
+    await page.getByTestId("supplier-bank-save").click();
+
+    const card = page.getByTestId("supplier-bank");
+    await expect(card).toContainText("ending 9012");
+    await expect(card).not.toContainText("123456789012");
   });
 });

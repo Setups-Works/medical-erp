@@ -13,6 +13,8 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
 
     Optional<Branch> findByIdAndTenantId(UUID id, UUID tenantId);
 
+    long countByTenantId(UUID tenantId);
+
     long countByTenantIdAndCompanyId(UUID tenantId, UUID companyId);
 
     boolean existsByTenantIdAndCode(UUID tenantId, String code);

@@ -1,0 +1,4 @@
+# Vectors the Java engine does not implement yet (Hub #377). One key per line: <file>#<index>::<featureId> · <name>.
+# A ratchet, not a skip: TestVectorsTest fails if a vector is in neither the Java engine nor this list, and fails if a
+# vector that now passes in Java is still listed. Delete lines in the PR that builds the Java calculator.
+

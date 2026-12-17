@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.persistence.Uuids;
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
@@ -102,7 +103,7 @@ class ItemAddIntegrationTest {
 
         // A full medicine: identity, pack units with their conversion, a typed barcode and a generated one.
         String body = """
-                {"code":"PCM650","name":"Paracip 650 Tablet","printName":"Paracip 650","brand":"Paracip","genericName":"Paracetamol",
+                {"code":"PCM650","name":"Paracip 650 Tablet","printName":"Paracip 650","marketedBy":"Cipla Health","brand":"Paracip","genericName":"Paracetamol",
                  "composition":"Paracetamol (650mg)","manufacturerName":"Demo Remedies Ltd","dosageForm":"Tablet",
                  "packType":"Strip","packQuantity":"15","packLabel":"strip of 15 tablets","schedule":"h","rxRequired":true,
                  "hsnCode":"30049099","department":"pharma","nature":"GOODS","categoryId":"%s","therapeuticClassId":"%s",
@@ -111,7 +112,7 @@ class ItemAddIntegrationTest {
                 .formatted(m.category, m.therapeuticClass, m.storage, m.strip, m.tablet, EAN_A);
         String res = addItem(owner, body).andExpect(status().isCreated()).andExpect(header().string("ETag", "\"0\""))
                 .andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.item.name").value("Paracip 650 Tablet")).andExpect(jsonPath("$.item.schedule").value("H"))
+                .andExpect(jsonPath("$.item.name").value("Paracip 650 Tablet")).andExpect(jsonPath("$.item.marketedBy").value("Cipla Health")).andExpect(jsonPath("$.item.schedule").value("H"))
                 .andExpect(jsonPath("$.item.manufacturerName").value("Demo Remedies Ltd")).andExpect(jsonPath("$.item.source").value("MANUAL"))
                 .andExpect(jsonPath("$.profile.department").value("PHARMA")).andExpect(jsonPath("$.profile.departmentLabel").value("Pharma"))
                 .andExpect(jsonPath("$.profile.natureLabel").value("Finished goods"))
@@ -368,6 +369,16 @@ class ItemAddIntegrationTest {
                 .content("{\"code\":\"NOPE-1\"}")).andExpect(status().isForbidden());
         mvc.perform(post(ITEMS + "/" + itemA + "/barcodes/generate").header("Authorization", billing)).andExpect(status().isForbidden());
         mvc.perform(delete(ITEMS + "/" + itemA + "/barcodes/" + UUID.randomUUID()).header("Authorization", billing)).andExpect(status().isForbidden());
+        // Label printing (INV-15): the options are configuration for owner and inventory manager only.
+        call(get(BARCODES + "/label-options"), a).andExpect(status().isOk()).andExpect(jsonPath("$.sizes.length()").value(3))
+                .andExpect(jsonPath("$.sizes[1].code").value("STANDARD_50X25")).andExpect(jsonPath("$.sizes[1].widthMm").value("50"))
+                .andExpect(jsonPath("$.fields.length()").value(6)).andExpect(jsonPath("$.fields[0].code").value("NAME"))
+                .andExpect(jsonPath("$.maxPerJob").value(200));
+        call(get(BARCODES + "/label-options"), b).andExpect(status().isOk());
+        mvc.perform(get(BARCODES + "/label-options").header("Authorization", billing)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
+        mvc.perform(get(BARCODES + "/label-options").header("Authorization", staffBearer(a, "INVENTORY_MANAGER"))).andExpect(status().isOk());
+        mvc.perform(get(BARCODES + "/label-options").header("Authorization", staffBearer(a, "PHARMACIST"))).andExpect(status().isForbidden());
         // An inventory manager can add.
         String inventory = staffBearer(a, "INVENTORY_MANAGER");
         mvc.perform(post(ITEMS).header("Authorization", inventory).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"By Manager\"}"))
@@ -377,6 +388,49 @@ class ItemAddIntegrationTest {
     // ---------------------------------------------------------------- helpers
 
     /** Units with a strip-to-tablet conversion, a category, a class, a storage condition and two GST rates (one mapped to an HSN). */
+    @Test
+    void priceAndStockDefaultsAreCheckedStoredAndKeptToTheBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "defa", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "defb", "items-terms");
+        UUID mine = supplier(a, "Anand Pharma");
+        UUID theirs = supplier(b, "Other Pharma");
+
+        String made = addItem(a, """
+                {"name":"Defaults Tablet","defaults":{"purchaseDiscountPct":"10","saleDiscountPct":"5","maxDiscountPct":"8",
+                 "minMarkupPct":"12.5","maxMarkupPct":"40","commissionPct":"2","leadTimeDays":4,
+                 "preferredSupplierIds":["%s"]}}""".formatted(mine)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(made, "$.item.id");
+        call(get(ITEMS + "/" + id + "/profile"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaults.maxDiscountPct").value("8.00"))
+                .andExpect(jsonPath("$.defaults.leadTimeDays").value(4))
+                .andExpect(jsonPath("$.defaults.preferredSuppliers[0].name").value("Anand Pharma"));
+        call(get(ITEMS + "/" + id + "/profile"), b).andExpect(status().isNotFound());
+
+        String[][] bad = {
+                { "{\"maxDiscountPct\":\"101\"}", "CATALOG_PERCENT_INVALID" },
+                { "{\"saleDiscountPct\":\"9\",\"maxDiscountPct\":\"8\"}", "CATALOG_DISCOUNT_ORDER_INVALID" },
+                { "{\"minMarkupPct\":\"20\",\"maxMarkupPct\":\"10\"}", "CATALOG_MARKUP_ORDER_INVALID" },
+                { "{\"preferredSupplierIds\":[\"" + theirs + "\"]}", "CATALOG_PREFERRED_SUPPLIER_INVALID" },
+                { "{\"preferredSupplierIds\":[\"" + mine + "\",\"" + mine + "\"]}",
+                        "CATALOG_PREFERRED_SUPPLIER_INVALID" } };
+        for (String[] one : bad) {
+            addItem(a, "{\"name\":\"Refused\",\"defaults\":" + one[0] + "}").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(one[1]));
+        }
+        addItem(a, "{\"name\":\"Late\",\"defaults\":{\"leadTimeDays\":366}}").andExpect(status().isBadRequest());
+        assertThat(count(a, "select count(*) from item")).isEqualTo(1);
+        assertThat(count(a, "select count(*) from item_preferred_supplier")).isEqualTo(1);
+    }
+
+    private UUID supplier(SignedUp who, String name) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into party (id, tenant_id, party_type, name, is_active, created_at, updated_at)
+                values (?, ?, 'SUPPLIER', ?, true, now(), now())""", id, who.tenantId(), name));
+        return id;
+    }
+
     private Masters masters(SignedUp owner) throws Exception {
         UUID strip = create(owner, "/api/v1/units", "{\"code\":\"STRIP\",\"name\":\"Strip\",\"allowsDecimal\":false}");
         UUID tablet = create(owner, "/api/v1/units", "{\"code\":\"TAB\",\"name\":\"Tablet\",\"allowsDecimal\":false}");

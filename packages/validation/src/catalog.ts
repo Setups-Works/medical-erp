@@ -21,6 +21,7 @@ export const RX_CHOICES = ["UNSET", "YES", "NO"] as const;
 export const itemForm = z.object({
   name: z.string().trim().min(1, "Enter the medicine name.").max(200, "Use up to 200 characters.").regex(noControl, "Remove special characters."),
   printName: text(200),
+    marketedBy: text(200),
   code: z.string().trim().max(30, "Use up to 30 characters.").regex(ITEM_CODE_PATTERN, "Use letters, digits, / _ or - only."),
   brand: text(120),
   genericName: text(300),

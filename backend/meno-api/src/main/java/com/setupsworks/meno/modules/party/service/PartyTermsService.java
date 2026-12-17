@@ -31,6 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class PartyTermsService {
 
     public static final String OPENING_MANAGE = "party.opening.manage";
+    public static final String DISCOUNT_MANAGE = "party.discount.manage";
+
+    private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
 
     private static final Pattern MONEY = Pattern.compile("^\\d{1,12}(\\.\\d{1,2})?$");
 
@@ -46,9 +49,13 @@ public class PartyTermsService {
         this.clock = clock;
     }
 
-    /** {@code openingSide}: DR = they owe us, CR = we owe them. Both null when there is no opening balance. */
+    /**
+     * {@code openingSide}: DR = they owe us, CR = we owe them. Both null when there is no opening balance. The discounts
+     * are the party's own (null = not set); {@code groupDiscountPct} is what the customer group would give instead.
+     */
     public record PartyTerms(UUID partyId, String groupId, String groupName, String openingBalance,
-            String openingSide, long version) {
+            String openingSide, long version, String discountPct, String cashDiscountPct, String specialDiscountPct,
+            String groupDiscountPct) {
     }
 
     @Transactional(readOnly = true)
@@ -62,6 +69,7 @@ public class PartyTermsService {
         permissions.require(OPENING_MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Terms before = load(tenantId, partyId);
+        requireNotMerged(before);
         String raw = amount == null ? "" : amount.trim();
         if (!raw.isEmpty() && !MONEY.matcher(raw).matches()) {
             throw CustomerGroupService.bad("PARTY_OPENING_AMOUNT_INVALID",
@@ -81,12 +89,49 @@ public class PartyTermsService {
         return view(partyId, after);
     }
 
+    /** A blank percentage clears that default. */
+    @Transactional
+    public PartyTerms setDiscounts(UUID partyId, String discount, String cash, String special, long version) {
+        permissions.require(DISCOUNT_MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Terms before = load(tenantId, partyId);
+        requireNotMerged(before);
+        if (!store.setDiscounts(tenantId, partyId, percent(discount), percent(cash), percent(special), version,
+                TenantContext.userId().orElse(null), clock.instant())) {
+            throw CustomerGroupService.conflict();
+        }
+        Terms after = load(tenantId, partyId);
+        record(partyId, after, "Changed the default discounts", discounts(before), discounts(after));
+        return view(partyId, after);
+    }
+
+    private static BigDecimal percent(String text) {
+        String s = text == null ? "" : text.trim();
+        if (s.isEmpty()) {
+            return null;
+        }
+        if (!PERCENT.matcher(s).matches() || new BigDecimal(s).compareTo(new BigDecimal("100")) > 0) {
+            throw CustomerGroupService.bad("PARTY_DISCOUNT_INVALID",
+                    "Enter a percentage from 0 to 100, with up to 2 decimals.");
+        }
+        return new BigDecimal(s);
+    }
+
+    private static Map<String, Object> discounts(Terms t) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("discountPct", text(t.discountPct()));
+        m.put("cashDiscountPct", text(t.cashDiscountPct()));
+        m.put("specialDiscountPct", text(t.specialDiscountPct()));
+        return m;
+    }
+
     /** {@code groupId} null takes the customer out of their group. A switched-off group takes no new customers. */
     @Transactional
     public PartyTerms setGroup(UUID partyId, UUID groupId, long version) {
         permissions.require(CustomerGroupService.MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Terms before = load(tenantId, partyId);
+        requireNotMerged(before);
         if ("SUPPLIER".equals(before.partyType())) {
             throw CustomerGroupService.bad("PARTY_GROUP_CUSTOMERS_ONLY", "Only customers and retailers have groups.");
         }
@@ -104,6 +149,12 @@ public class PartyTermsService {
         Terms after = load(tenantId, partyId);
         record(partyId, after, "Changed the customer group", group(before), group(after));
         return view(partyId, after);
+    }
+
+    private static void requireNotMerged(Terms t) {
+        if (t.merged()) {
+            throw PartyMergeService.merged();
+        }
     }
 
     private Terms load(UUID tenantId, UUID partyId) {
@@ -139,7 +190,8 @@ public class PartyTermsService {
 
     private static PartyTerms view(UUID id, Terms t) {
         return new PartyTerms(id, t.groupId() == null ? null : t.groupId().toString(), t.groupName(),
-                text(t.openingBalance()), t.openingSide(), t.version());
+                text(t.openingBalance()), t.openingSide(), t.version(), text(t.discountPct()),
+                text(t.cashDiscountPct()), text(t.specialDiscountPct()), text(t.groupDiscountPct()));
     }
 
     private static MenoException notFound() {

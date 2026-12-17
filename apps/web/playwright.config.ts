@@ -9,8 +9,10 @@ const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
   testDir: "tests/e2e",
-  // CI runs `next dev` on a small runner: a route compiled on first visit can take longer than the 5 s default.
-  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
+  // CI runs `next dev` on a small runner: a route compiled on first visit can take longer than the defaults (5 s per
+  // assertion, 30 s per test), and every test signs up through the form before it starts.
+  timeout: process.env.CI ? 60_000 : 30_000,
+  expect: { timeout: process.env.CI ? 30_000 : 5_000 },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

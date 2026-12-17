@@ -53,6 +53,11 @@ spring:
     detection-strategy: explicitly-annotated
 
 meno:
+  reporting:
+    # Report exports (RPT-16): most rows in one file and rows read per batch. Builder's choice, to be confirmed by the BA.
+    export:
+      max-rows: ${MENO_REPORTING_EXPORT_MAX_ROWS:50000}
+      batch-size: ${MENO_REPORTING_EXPORT_BATCH_SIZE:1000}
   inventory:
     # Stock expiring within this many days is "near expiry" (CALCULATIONS.md section 18, default 90; a branch setting
     # inventory.near_expiry_days will replace this). To be confirmed by the BA.
@@ -70,9 +75,37 @@ meno:
       enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
+  tenancy:
+    # Set-up help (AUT-14): call-request windows (code + words shown), how far ahead a call may be asked for, and the
+    # hours a support access grant may last. Builder's choices, Prakalya / Nitheesh to confirm (tenancy AGENTS.md).
+    help:
+      zone: Asia/Kolkata
+      max-advance-days: 30
+      min-hours: 1
+      default-hours: 24
+      max-hours: 168
+      history-size: 50
+      events-page-size: 20
+      events-max-page-size: 100
+      call-windows:
+        - code: MORNING
+          label: Morning (9 am to 12 noon)
+        - code: AFTERNOON
+          label: Afternoon (12 noon to 4 pm)
+        - code: EVENING
+          label: Evening (4 pm to 7 pm)
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+  subscription:
+    license:
+      # Secret that keys the hash of every license key (base64 of at least 32 random bytes: openssl rand -base64 32).
+      # Empty = keys cannot be issued or activated (503 SUBSCRIPTION_LICENSE_NOT_CONFIGURED). Set once and keep it:
+      # changing it makes every key already issued unusable. Never in git.
+      key-pepper: ${MENO_LICENSE_KEY_PEPPER:}
+      # Activation tries per business in the window (LIC-03: 5 tries in 15 minutes).
+      max-attempts: ${MENO_LICENSE_MAX_ATTEMPTS:5}
+      window-minutes: ${MENO_LICENSE_WINDOW_MINUTES:15}
   payment:
     vault:
       # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault
@@ -92,6 +125,12 @@ meno:
       min-search-length: ${MENO_COMPLIANCE_BANNED_MIN_SEARCH_LENGTH:2}
       default-page-size: ${MENO_COMPLIANCE_BANNED_DEFAULT_PAGE_SIZE:25}
       max-page-size: ${MENO_COMPLIANCE_BANNED_MAX_PAGE_SIZE:100}
+    # Restricted medicine alerts (CMP-09): letters before a search runs and the list page sizes. Builder's choices,
+    # Prakalya to confirm.
+    alerts:
+      min-search-length: ${MENO_COMPLIANCE_ALERTS_MIN_SEARCH_LENGTH:2}
+      default-page-size: ${MENO_COMPLIANCE_ALERTS_DEFAULT_PAGE_SIZE:25}
+      max-page-size: ${MENO_COMPLIANCE_ALERTS_MAX_PAGE_SIZE:100}
   sync:
     # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
     # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.
@@ -162,9 +201,28 @@ meno:
     export:
       max-rows: ${MENO_CATALOG_EXPORT_MAX_ROWS:50000}
       batch-size: ${MENO_CATALOG_EXPORT_BATCH_SIZE:1000}
+    # Bundles / kits (CAT-26). ⚠ Starting values, Prakalya to confirm: how many different medicines one bundle is made of.
+    bundle:
+      min-components: ${MENO_CATALOG_BUNDLE_MIN_COMPONENTS:2}
+      max-components: ${MENO_CATALOG_BUNDLE_MAX_COMPONENTS:20}
     # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
     barcode:
       max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
+    # Barcode label printing (INV-15). ⚠ Starting values, Prakalya to confirm: the sizes the print screen offers
+    # (millimetres), the most labels in one job, and the fields a label can show. The screen draws what this lists.
+    labels:
+      max-per-job: ${MENO_CATALOG_LABELS_MAX_PER_JOB:200}
+      sizes:
+        - { code: SMALL_38X25, label: "38 x 25 mm (small)", width-mm: 38, height-mm: 25 }
+        - { code: STANDARD_50X25, label: "50 x 25 mm (standard)", width-mm: 50, height-mm: 25 }
+        - { code: LARGE_50X30, label: "50 x 30 mm (large)", width-mm: 50, height-mm: 30 }
+      fields:
+        - { code: NAME, label: "Medicine name", default-on: true }
+        - { code: PACK, label: "Pack", default-on: true }
+        - { code: BATCH, label: "Batch no", default-on: true }
+        - { code: EXPIRY, label: "Expiry", default-on: true }
+        - { code: MRP, label: "MRP", default-on: true }
+        - { code: BARCODE_TEXT, label: "Barcode number", default-on: true }
     # Medicine reference lookups (CAT-24): searches one tenant may make per minute. ⚠ Starting value, Prakalya to confirm.
     medicine-reference:
       lookups-per-minute-per-tenant: ${MENO_MEDICINE_LOOKUPS_PER_MINUTE:60}
@@ -183,6 +241,21 @@ meno:
       enabled: ${MENO_AUDIT_PARTITIONS_ENABLED:true}
       months-ahead: ${MENO_AUDIT_PARTITIONS_MONTHS_AHEAD:12}
       cron: ${MENO_AUDIT_PARTITIONS_CRON:0 30 2 * * *}
+    # Server key for signed daily anchors (SEC-01) and audit stream secrets (ADM-18): key-id:base64(32 bytes), entries
+    # separated by ';'. Empty = nothing is signed or streamed (the chain itself still works and is verified).
+    keyring: ${MENO_AUDIT_KEYRING:}
+    key-id: ${MENO_AUDIT_KEY_ID:}
+    chain:
+      enabled: ${MENO_AUDIT_CHAIN_ENABLED:true}
+      cron: ${MENO_AUDIT_CHAIN_CRON:0 10 0 * * *}
+    # Most entries in one CSV / JSON download (ADM-18). Builder's choice, Prakalya to confirm.
+    export:
+      max-rows: ${MENO_AUDIT_EXPORT_MAX_ROWS:50000}
+    stream:
+      poll-ms: ${MENO_AUDIT_STREAM_POLL_MS:15000}
+      batch-size: ${MENO_AUDIT_STREAM_BATCH_SIZE:100}
+      # http:// and private addresses are refused unless this is on. Local development only, never staging or production.
+      allow-insecure: ${MENO_AUDIT_STREAM_ALLOW_INSECURE:false}
   onboarding:
     financial-year-start-month: ${MENO_FY_START_MONTH:4}
     go-live-max-days-ahead: ${MENO_GO_LIVE_MAX_DAYS_AHEAD:7}
@@ -193,6 +266,12 @@ meno:
     lock-duration: ${MENO_PLATFORM_LOCK_DURATION:PT30M}
     min-password-length: ${MENO_PLATFORM_MIN_PASSWORD_LENGTH:12}
     min-retained-ratio: ${MENO_REFERENCE_MIN_RETAINED_RATIO:0.5}
+    # Weekly PIN / IFSC refresh. Blank = off; confirm the source's licence before setting an address.
+    reference-refresh:
+      cron: ${MENO_REFERENCE_REFRESH_CRON:0 0 3 * * SUN}
+      urls:
+        PINCODE: ${MENO_REFERENCE_PINCODE_URL:}
+        IFSC: ${MENO_REFERENCE_IFSC_URL:}
     bootstrap:
       email: ${MENO_PLATFORM_BOOTSTRAP_EMAIL:}
       full-name: ${MENO_PLATFORM_BOOTSTRAP_NAME:MENO Admin}
@@ -218,11 +297,23 @@ meno:
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
   party:
+    # Supplier ledger (PTY-06): upper edges, in days past due, of the ageing buckets (30,60,90 = Not yet due, 1 to 30,
+    # 31 to 60, 61 to 90, over 90) and the longest From-To period one request may ask for. Builder's choice, to confirm.
+    ledger:
+      ageing-buckets-days: ${MENO_PARTY_LEDGER_AGEING_BUCKETS_DAYS:30,60,90}
+      max-range-days: ${MENO_PARTY_LEDGER_MAX_RANGE_DAYS:1100}
     gstin:
       cache-ttl: ${MENO_GSTIN_CACHE_TTL:PT24H}
       lookups-per-minute-per-tenant: ${MENO_GSTIN_LOOKUPS_PER_MINUTE:30}
   rate-limit:
     enabled: ${MENO_RATE_LIMIT_ENABLED:true}
+    # JSON bodies above this are refused with 413 before being read (uploads: spring.servlet.multipart.*). 0 = off.
+    max-request-bytes: ${MENO_MAX_REQUEST_BYTES:1048576}
+    # Ceilings across all /api traffic. Capacity 0 turns one off. Per IP covers anonymous floods; user and tenant
+    # are counted after the token is verified. Tune per environment through the env vars (docs/runbooks/api-edge-protection.md).
+    ip: { capacity: "${MENO_RATE_LIMIT_IP:600}", window: PT1M }
+    user: { capacity: "${MENO_RATE_LIMIT_USER:300}", window: PT1M }
+    tenant: { capacity: "${MENO_RATE_LIMIT_TENANT:1200}", window: PT1M }
     rules:
       login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
       platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
@@ -236,6 +327,8 @@ meno:
       verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
       invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
+      # Per IP on top of the per-business limit in the license activation itself (generous: one office shares an IP).
+      license-activate: { method: POST, path: /api/v1/license/activate, capacity: "${MENO_RATE_LIMIT_LICENSE_ACTIVATE:30}", window: PT15M }
 
 springdoc:
   # Off unless asked for: local and staging set MENO_API_DOCS_ENABLED=true, production leaves it false.
@@ -257,4 +350,6 @@ management:
   endpoints:
     web:
       exposure:
+        # `prometheus` is added only by the observability overlay (infrastructure/monitoring), together with a separate
+        # management port that is never published. Production on App Service keeps health,info on the public port.
         include: health,info

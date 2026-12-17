@@ -11,13 +11,17 @@ export { Card, Badge, Kbd, Callout, Skeleton, Wordmark, Progress, PageHeader, Em
 export { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
 export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataColumn } from "./components/list";
 export { Icon, type IconName } from "./icons/icon";
-export { formatCount, formatDate, formatDateLong, formatFileSize, formatFinancialYear, formatMoney, isoDateInZone } from "./format";
+export { formatCount, formatDate, formatDateLong, formatFileSize, formatFinancialYear, formatInstantInZone, formatMoney, isoDateInZone } from "./format";
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from "./components/dialog";
 export { Sheet } from "./components/sheet";
 export { ConfirmDialog } from "./components/confirm";
 export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "./components/menu";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { Combobox } from "./components/combobox";
+export { BarcodeInput, type BarcodeInputProps } from "./components/barcode-input";
+export { BarcodeSvg } from "./components/barcode-svg";
+export { barcodeSymbol, encodeCode128, encodeEan13, isEan13, code128Values, CODE128_PATTERN, type BarcodeSymbol } from "./barcode";
+export { isScan, cleanCode, SCAN_MAX_GAP_MS, SCAN_MIN_LENGTH } from "./scan";
 export { DataTable, Table, TBody, Td, Th, THead, Tr, type SortState, type TableColumn } from "./components/table";
 export { ListPage } from "./patterns/ListPage";
 export { FormPage } from "./patterns/FormPage";

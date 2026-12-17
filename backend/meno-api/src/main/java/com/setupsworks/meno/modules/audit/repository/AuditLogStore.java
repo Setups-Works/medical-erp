@@ -123,6 +123,11 @@ public class AuditLogStore {
                         rs.getBoolean("blocked")));
     }
 
+    /** The filter as SQL conditions on bound parameters; shared with the export, which reads the same entries. */
+    static String whereClause(Filter f, MapSqlParameterSource params) {
+        return where(f, params);
+    }
+
     private static String where(Filter f, MapSqlParameterSource params) {
         List<String> clauses = new ArrayList<>();
         clauses.add("tenant_id = :tenantId");

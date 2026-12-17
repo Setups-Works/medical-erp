@@ -43,3 +43,9 @@ IDENTITY_VERIFICATION_INVALID / IDENTITY_VERIFICATION_EXPIRED (400), IDENTITY_VE
 3. Permission checks live in services, not only controllers.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## My keyboard shortcuts (MKT-08, Hub #1184 / #1185, 15-12-2026, V202612151100)
+- `GET /api/v1/me/shortcuts` (only the keys the person changed), `PUT /api/v1/me/shortcuts/{shortcutId}` `{keys}`, `DELETE /{shortcutId}` and `DELETE` (reset one / all). Needs a sign-in only: each person reads and writes their own rows (`user_shortcut`, key `(tenant_id, user_id, shortcut_id)`, RLS). `UserShortcutService`, JDBC.
+- Keys are a single combination: a function key F1 to F12, or Ctrl / Alt (not Shift alone) with a letter, digit, function key or one of Esc Del Enter Tab Space ← ↑ → ↓ and a few punctuation marks. Checked in Zod, the service and a CHECK constraint. One person cannot give two actions the same keys (unique, 409 `IDENTITY_SHORTCUT_KEYS_TAKEN`). Errors `IDENTITY_SHORTCUT_KEYS_INVALID`, `_ID_INVALID`, `_TOO_MANY` (`meno.identity.shortcuts.max-per-user`, 200).
+- The server does not know the shortcut list (it lives in `docs/design/KEYBOARD_SHORTCUTS.md` and the web registry), so it checks shape only; clashes with other shortcuts and with the browser's own keys are checked on the screen. Personal preference, so not audited (`NOT_AUDITED`).
+- Not built: syncing to the desktop app (the keys are stored per person, so the desktop can read them once it calls this endpoint).

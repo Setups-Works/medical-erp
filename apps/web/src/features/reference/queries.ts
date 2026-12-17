@@ -33,3 +33,20 @@ export function usePincode(pin: string | undefined) {
 export function citySuggestions(info: PincodeInfo | null | undefined): string[] {
   return [...new Set([...(info?.localities ?? []), info?.district ?? ""].filter(Boolean))];
 }
+
+/** Bank and branch for a complete IFSC; null when the directory doesn't know it (the person then types them). */
+export function useIfsc(ifsc: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.ifsc(ifsc),
+    queryFn: async () => {
+      try {
+        return await api.get("/api/v1/reference/ifsc/{ifsc}", { params: { ifsc } });
+      } catch (e) {
+        if (isApiError(e) && e.status === 404) return null;
+        throw e;
+      }
+    },
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}

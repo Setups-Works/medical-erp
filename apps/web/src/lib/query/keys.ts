@@ -13,6 +13,9 @@ export const keys = {
     options: ["onboarding", "options"] as const,
     step: (step: string) => ["onboarding", "step", step] as const,
     readiness: ["onboarding", "go-live"] as const,
+    // set-up help (tenancy /api/v1/onboarding/help, AUT-14)
+    help: ["onboarding", "help"] as const,
+    helpEvents: (size: number) => ["onboarding", "help", "events", size] as const,
   },
 
   // notification centre and alert rules (notification /api/v1/notifications, /api/v1/alert-rules, NTF-01, NTF-05) — Nitheesh
@@ -43,6 +46,11 @@ export const keys = {
     list: ["devices", "list"] as const,
     printerProfiles: ["devices", "printer-profiles"] as const,
     counters: ["devices", "counters"] as const,
+  },
+
+  // the business's license (subscription /api/v1/license, LIC-03) — Nitheesh
+  license: {
+    state: ["license", "state"] as const,
   },
 
   // practice mode (tenancy /api/v1/onboarding/practice, AUT-12) — Nitheesh
@@ -76,6 +84,12 @@ export const keys = {
 
   // number series (tenancy /api/v1/number-series, PLT-05) — Nitheesh
   // firms (tenancy /api/v1/firms, PLT-02) and branch settings (tenancy /api/v1/branches, PLT-03) — Nitheesh
+  // company profile (tenancy /api/v1/company-profile, /admin/company) — Nitheesh
+  companyProfile: {
+    all: ["companyProfile"] as const,
+    options: ["companyProfile", "options"] as const,
+    detail: ["companyProfile", "detail"] as const,
+  },
   firms: {
     all: ["firms"] as const,
     options: ["firms", "options"] as const,
@@ -116,17 +130,27 @@ export const keys = {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+    // pharmacist master (/api/v1/pharmacists, CMP-04)
+    pharmacistOptions: ["compliance", "pharmacists", "options"] as const,
+    pharmacists: (filter: { q?: string; status?: string; branchId?: string }, page: number) => ["compliance", "pharmacists", "list", filter, page] as const,
     // NPPA ceiling prices and the MRP check (CMP-12)
     ceilingOptions: ["compliance", "ceiling", "options"] as const,
     ceilings: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "ceiling", "list", filter, page] as const,
     mrpCheck: (status: string, page: number) => ["compliance", "ceiling", "mrp-check", status, page] as const,
+    // Schedule H / H1 register (/api/v1/compliance/registers, CMP-01)
+    registerOptions: ["compliance", "register", "options"] as const,
+    registerEntries: (filter: Record<string, string | undefined>, page: number, size: number) => ["compliance", "register", "entries", filter, page, size] as const,
     // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
     bannedOptions: ["compliance", "banned-drugs", "options"] as const,
     banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
+    // restricted medicine alerts (/api/v1/compliance/restricted-alerts, CMP-09)
+    alertOptions: ["compliance", "restricted-alerts", "options"] as const,
+    alerts: (filter: Record<string, string | boolean | undefined>, page: number) => ["compliance", "restricted-alerts", "list", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
   catalog: {
+    search: (q: string) => ["catalog", "search", q] as const,
     all: ["catalog"] as const,
     options: ["catalog", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["catalog", "list", filter, page] as const,
@@ -139,6 +163,11 @@ export const keys = {
     reference: (q: string) => ["catalog", "reference", q] as const,
     profile: (id: string) => ["catalog", "profile", id] as const,
     barcodeKinds: ["catalog", "barcode-kinds"] as const,
+    labelOptions: ["catalog", "label-options"] as const,
+    itemBarcodes: (id: string) => ["catalog", "item-barcodes", id] as const,
+    labelBatches: (id: string) => ["catalog", "label-batches", id] as const,
+    bundles: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "bundles", "list", filter, page] as const,
+    bundleOptions: ["catalog", "bundles", "options"] as const,
     barcodes: (filter: Record<string, string | undefined>, page: number) => ["catalog", "barcodes", filter, page] as const,
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
@@ -176,6 +205,7 @@ export const keys = {
     adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
     pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
     racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
+    batchCategories: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "batch-categories", filter, page] as const,
     lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
     reorderLevels: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "levels", filter, page] as const,
     valuation: (filter: Record<string, string | undefined>, page: number) => ["inventory", "valuation", filter, page] as const,
@@ -196,16 +226,33 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
     detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
     policy: ["prescriptions", "policy"] as const,
+    // prescription-linked billing (POS-06): one prescription as the counter needs it
+    billing: (id: string) => ["prescriptions", "billing", id] as const,
   },
 
+  // supplier payments (payment /api/v1/supplier-payments, ACC-02) — Nitheesh
+  payment: {
+    all: ["payment"] as const,
+    options: ["payment", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
+    detail: (id: string) => ["payment", "detail", id] as const,
+  },
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,
     suppliers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "suppliers", filter, page] as const,
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
+    supplierLedger: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-ledger", id, filter, page] as const,
+    supplierOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-outstanding", id, filter, page] as const,
+    customerHealth: (id: string) => ["party", "customer-health", id] as const,
+    salesSetup: (id: string) => ["party", "sales-setup", id] as const,
+    supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
     options: ["party", "options"] as const,
+    // party merge (PTY-31)
+    mergeCandidates: (kind: string, q: string, page: number) => ["party", "merge-candidates", kind, q, page] as const,
+    mergePreview: (keepId: string, mergeId: string) => ["party", "merge-preview", keepId, mergeId] as const,
   },
 
   // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh
@@ -271,7 +318,20 @@ export const keys = {
   },
 
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
+  // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
+  shortcuts: ["shortcuts"] as const,
   purchase: {
+    // purchase invoice entry (/purchase/invoices/new)
+    all: ["purchase"] as const,
+    entry: (id: string) => ["purchase", "entry", id] as const,
+    medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
+    // reorder management (/inventory/reorder, PUR-11, MKT-01)
+    reorderAll: ["purchase", "reorder"] as const,
+    reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
+    shortBookAll: ["purchase", "short-book"] as const,
+    shortBook: (branchId: string) => ["purchase", "short-book", branchId] as const,
+    // purchase import mapping wizard (/purchase/import, PUR-04)
+    importMapping: (supplierId: string) => ["purchase", "import-mapping", supplierId] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,
@@ -304,6 +364,8 @@ export const keys = {
     all: ["audit"] as const,
     options: ["audit", "options"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["audit", "list", filter, page] as const,
+    integrity: ["audit", "integrity"] as const,
+    streams: ["audit", "streams"] as const,
   },
 
   // import centre (imports /api/v1/imports, PLT-16 / ADM-06) — Nitheesh
@@ -319,6 +381,10 @@ export const keys = {
 
   // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
+    plans: ["platform", "plans"] as const,
+    dashboard: ["platform", "dashboard"] as const,
+    subscription: (tenantId: string) => ["platform", "subscription", tenantId] as const,
+    businesses: (q: string, status: string, page: number) => ["platform", "businesses", q, status, page] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
     // feature flags, channels, desktop releases PLT-39

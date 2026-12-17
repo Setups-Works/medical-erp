@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { AuditScreen } from "@/features/reports/components/AuditScreen";
+import { AuditLogsScreen } from "@/features/admin/components/AuditLogsScreen";
 
 export const metadata: Metadata = { title: "Audit logs" };
 
 export default function Page() {
-  return <AuditScreen eyebrow="Administration" title="Audit logs" />;
+  return <AuditLogsScreen />;
 }

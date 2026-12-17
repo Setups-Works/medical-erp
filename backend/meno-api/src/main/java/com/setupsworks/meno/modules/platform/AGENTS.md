@@ -9,11 +9,12 @@ MENO staff realm (sign-in, platform permissions) and shared reference lists ever
 platform_user, platform_permission, platform_user_permission, reference_dataset, reference_dataset_load, ref_pincode, ref_ifsc (V202611272000); release_channel, rollout_stage, feature_flag, feature_flag_tenant, tenant_release_channel, desktop_release, platform_change (V202612061600)
 
 ## Public API (`platform.api`)
-`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
+`FeatureFlags.enabled(code)` / `.resolved()`: the flags as the current tenant sees them (other modules ask this, never read the flag tables). `PlatformChangeLog.record(action, subject, summary)` writes a staff change for another module's platform endpoints. `ReferenceLookup.pincode(pin)` / `.ifsc(code)` for address and bank forms in other modules. `pincode` reads `ref_pincode` first, then the online directory (`integrations::api.PincodeDirectory`, ADR-0021); answers kept in memory 24 h (max 5,000), outages not cached, never written to `ref_pincode`.
 
 ## Endpoints
 - `POST /api/v1/platform/auth/login`, `GET /api/v1/platform/auth/me` (staff; token `realm=platform`, 1 h, no refresh)
 - `GET /api/v1/platform/reference-data` (`platform.reference.view`; PINCODE carries `onlineLookup` = the online directory, or null when off), `GET …/{code}/loads` (last 20), `POST …/{code}/loads` multipart `file` + `sourceDate` + `replaceAnyway` (`platform.reference.manage`)
+- `GET /api/v1/platform/dashboard` (totals) and `GET /api/v1/platform/customers?q&status&page&size` (businesses newest first, with active users, branches, set-up steps done of required, release channel) (PLT-15 / DSH-09; `platform.customer.view`, V202612131100, given to staff who may load reference data)
 - `/api/v1/platform/releases/**` (PLT-39; `platform.release.view` reads, `platform.release.manage` writes): `options`; `flags` (GET, POST, PUT `/{code}` with If-Match), `flags/{code}/tenants` (GET) and `flags/{code}/tenants/{tenantId}` (PUT on / off, DELETE); `tenants?q` (find a business, with its channel) and `tenants/{id}/channel`; `desktop-releases` (GET, POST) with `/{id}/advance`, `/halt`, `/resume` (If-Match); `changes` (last 50)
 - `GET /api/v1/feature-flags` (any signed-in person): the business's channel and every flag on or off
 - `GET /api/v1/reference/pincodes/{pin}`, `GET /api/v1/reference/ifsc/{ifsc}` (any tenant user)
@@ -30,6 +31,8 @@ platform_user, platform_permission, platform_user_permission, reference_dataset,
 - Flags (builder's rule, Prakalya to confirm): on for a business when it has its own setting, else when on for everyone, else when it is on the EARLY_ACCESS channel and the flag is on for early access. A business with no channel row is on STABLE.
 - Desktop release: DRAFT (0 %) then each `rollout_stage` in order (5, 25, 100 are rows, not code); the last stage is COMPLETE. Only ROLLING_OUT can be HALTED (reason 3 to 200 characters); RESUME goes back to ROLLING_OUT at the same stage. A version is unique per channel.
 - Every change by staff is a `platform_change` row (who, what, when); staff are not tenant users, so it is not a tenant audit.
+- Business sizes come from the security-definer function `platform_customer_usage()` (counts only, empty outside the platform realm); staff still cannot read `app_user`, `branch` or `onboarding_progress` rows. "New" = signed up in the last 30 days and "set-up complete" = every required, available onboarding step done are the builder's rules, Prakalya to confirm.
+- Suspend / resume (PLT-15): `POST /api/v1/platform/customers/{id}/suspend|resume` with `{reason}` (3 to 300 characters, `platform.customer.manage`). The status changes only through `platform_set_tenant_status()`; `security/TenantStatusFilter` (via `TenantStatusGate`, answers cached 5 s and forgotten on a change; `meno.security.tenant-status-cache`) refuses every call of a suspended business with 403 `TENANT_SUSPENDED`, and sign-in / refresh already refuse it. Data is never deleted. Errors: PLATFORM_CUSTOMER_REASON_INVALID (400), PLATFORM_CUSTOMER_ALREADY_SUSPENDED / PLATFORM_CUSTOMER_NOT_SUSPENDED (409). Every action is a `platform_change` row (TENANT_SUSPEND / TENANT_RESUME).
 - The platform realm may read the `tenant` row (policy `platform_read`) so staff can pick a business by name or code; no other tenant table is open to staff.
 
 ## Error codes
@@ -40,3 +43,6 @@ PLATFORM_INVALID_CREDENTIALS (401), PLATFORM_ACCOUNT_DISABLED (403), PLATFORM_LO
 
 ## Not built yet
 Automatic halt of a desktop rollout on crash rate (needs crash reports from the desktop app, DSK-01), rollout by business rather than by percentage, flag rules by plan, Staff management screen, MFA (SEC-06), scheduled auto-download from data.gov.in / RBI, bank forms calling the IFSC lookup; party address forms (customers, suppliers, doctors) calling the PIN lookup when those screens ship.
+
+## Built: scheduled reference refresh (PLT-22, Hub #777, 12-12-2026)
+- `ReferenceRefreshService`, Sunday 03:00 IST: fetches `MENO_REFERENCE_PINCODE_URL` / `_IFSC_URL` (https, CSV, 100 MB), skips an unchanged file, loads through the same checks as an upload; `loaded_by` empty. Off until an address is set. ⚠ R-30 licence (GODL-India with attribution) not confirmed by a lawyer.

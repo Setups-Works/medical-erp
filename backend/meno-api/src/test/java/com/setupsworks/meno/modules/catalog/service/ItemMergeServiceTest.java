@@ -128,7 +128,7 @@ class ItemMergeServiceTest {
 
     private void given(UUID id, String schedule, boolean active, UUID mergedInto, long version) {
         Values v = new Values(null, "Item " + id.getMostSignificantBits(), null, null, null, null, maker, "Tablet",
-                null, null, null, schedule, null, null, active);
+                null, null, null, schedule, null, null, active, null);
         when(store.find(tenantId, id, true)).thenReturn(Optional.of(new Detail(id, v, "Alpha", "MANUAL", null, NOW, NOW,
                 version, mergedInto, null, mergedInto == null ? null : NOW)));
         when(store.find(tenantId, id, false)).thenReturn(Optional.of(new Detail(id, v, "Alpha", "MANUAL", null, NOW, NOW,

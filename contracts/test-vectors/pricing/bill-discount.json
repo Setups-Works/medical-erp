@@ -3,7 +3,7 @@
     "name": "bill discount 50.00 over ['100.00', '200.00', '300.00']",
     "featureId": "PRC-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocateBillDiscount",
       "amounts": [
@@ -29,7 +29,7 @@
     "name": "bill discount 10.00 over ['33.60', '118.00', '95.00']",
     "featureId": "PRC-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocateBillDiscount",
       "amounts": [
@@ -55,7 +55,7 @@
     "name": "bill discount 1.00 over ['10.00', '10.00', '10.00']",
     "featureId": "PRC-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocateBillDiscount",
       "amounts": [
@@ -81,7 +81,7 @@
     "name": "bill discount 100.00 over ['999.99', '0.01']",
     "featureId": "PRC-07",
     "status": "draft",
-    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA",
+    "source": "Independent Python implementation (scripts/vectors/generate_extended_vectors.py) of CALCULATIONS.md; NOT yet confirmed by Prakalya / CA Recomputed 2026-12-13 from CALCULATIONS.md by scripts/vectors/recompute_vectors.py: MATCH.",
     "input": {
       "fn": "allocateBillDiscount",
       "amounts": [

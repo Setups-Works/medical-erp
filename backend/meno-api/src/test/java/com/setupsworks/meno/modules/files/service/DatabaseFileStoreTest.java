@@ -27,7 +27,8 @@ class DatabaseFileStoreTest {
 
     private final StoredFileStore rows = mock(StoredFileStore.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
-    private final DatabaseFileStore store = new DatabaseFileStore(rows, new FileProperties(1000, 100_000), audit,
+    private final DatabaseFileStore store = new DatabaseFileStore(rows, new FileProperties(1000, 100_000),
+            new S3Properties(null, "auto", null, null, null, true, 1000), java.util.Optional.empty(), audit,
             Clock.fixed(Instant.parse("2026-12-02T10:00:00Z"), ZoneOffset.UTC));
     private final UUID tenant = UUID.randomUUID();
 

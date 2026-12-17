@@ -141,3 +141,25 @@ export function toPartyRequest(v: PartyFormValues) {
     licences: v.licences.map((l) => ({ kind: l.kind, form: orNull(l.form), number: l.number, validFrom: orNull(l.validFrom), validTo: l.validTo })),
   };
 }
+
+/**
+ * Party merge (PTY-31): mirrors PartyMergeRequest in meno-api, with the same messages. The versions are the ones the
+ * person saw (optimistic lock). `confirmGstinDiffers` is the owner's tick when both parties carry a different GSTIN;
+ * whether it is needed is the API's answer (PARTY_MERGE_GSTIN_MISMATCH). Same kind, active, not merged before and no
+ * clashing supplier invoice numbers are the API's answers (PARTY_MERGE_*).
+ */
+const partyMergeVersion = z
+  .number({ required_error: "Reload the parties and try again.", invalid_type_error: "Reload the parties and try again." })
+  .int("Reload the parties and try again.")
+  .min(0, "Reload the parties and try again.");
+
+export const partyMergeForm = z
+  .object({
+    keepId: z.string().min(1, "Choose the party to keep.").uuid("Choose the party to keep."),
+    mergeId: z.string().min(1, "Choose the party to merge.").uuid("Choose the party to merge."),
+    keepVersion: partyMergeVersion,
+    mergeVersion: partyMergeVersion,
+    confirmGstinDiffers: z.boolean().optional(),
+  })
+  .refine((v) => v.keepId !== v.mergeId, { message: "Pick two different parties to merge.", path: ["mergeId"] });
+export type PartyMergeForm = z.infer<typeof partyMergeForm>;

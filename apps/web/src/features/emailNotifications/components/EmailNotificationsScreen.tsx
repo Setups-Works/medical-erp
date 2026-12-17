@@ -2,7 +2,7 @@
 
 import { Button, Callout, PageHeader, Skeleton } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
-import { useEmailSettings } from "../queries";
+import { useEmailSettings, useSaveEmailSettings } from "../queries";
 import { EmailSettingsForm } from "./EmailSettingsForm";
 import { TestEmailCard } from "./TestEmailCard";
 
@@ -13,6 +13,7 @@ import { TestEmailCard } from "./TestEmailCard";
  */
 export function EmailNotificationsScreen() {
   const settings = useEmailSettings();
+  const save = useSaveEmailSettings();
   return (
     <div className="flex flex-col gap-6" data-testid="email-notifications">
       <PageHeader eyebrow="Customers & engagement" title="Email notifications" description="Choose what MENO may email for your business." className="mb-0" />
@@ -30,7 +31,7 @@ export function EmailNotificationsScreen() {
             </Callout>
           )}
           {/* key: a new version (after a save or a reload) restarts the form from what is stored */}
-          <EmailSettingsForm key={settings.data.version} settings={settings.data} />
+          <EmailSettingsForm key={settings.data.version} settings={settings.data} save={save} />
           <TestEmailCard />
         </>
       )}

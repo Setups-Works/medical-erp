@@ -1,0 +1,45 @@
+# Observability overlay (Hub #137, #375). Use together with the local stack:
+#   docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile api up -d
+# Grafana http://localhost:3000 (admin password from GRAFANA_ADMIN_PASSWORD in .env), Prometheus http://localhost:9090.
+# The API's management port 8081 (metrics and health) is NOT published to the host; only Prometheus inside the network reaches it.
+# Rollback: stop using this file; the API without these variables behaves exactly as before.
+services:
+  api:
+    environment:
+      MANAGEMENT_SERVER_PORT: "8081"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+    labels:
+      meno.logs: "true"
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./infrastructure/monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
+      - lokidata:/loki
+  promtail:
+    image: grafana/promtail:3.6.8
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./infrastructure/monitoring/loki/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+volumes:
+  promdata:
+  lokidata:
+  grafanadata:

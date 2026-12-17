@@ -14,7 +14,8 @@ test.describe("purchase history", () => {
     await page.goto("/reports/purchase/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase history" })).toBeVisible();
     await expect(page.getByText("No purchase invoices have been entered yet. Entering invoices is not built yet.")).toBeVisible();
-    await expect(page.getByTestId("purchase-invoices")).toHaveCount(0);
+    // The empty list keeps its test id; it has no rows and no links.
+    await expect(page.getByTestId("purchase-invoices").locator("li, tr, a")).toHaveCount(0);
     await expect(page.getByTestId("report-figures")).toContainText("₹0.00");
     await expect(page.getByTestId("report-figures")).toContainText("Posted invoices");
     await page.getByRole("radio", { name: "By medicine" }).click();

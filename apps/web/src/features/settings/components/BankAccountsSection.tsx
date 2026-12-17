@@ -8,7 +8,8 @@ import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, Skeleton } 
 import { IFSC_PATTERN, editBankAccountForm, newBankAccountForm, type EditBankAccountFormValues, type NewBankAccountFormInput, type NewBankAccountFormValues } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useBankAccounts, useCreateBankAccount, useIfsc, useUpdateBankAccount } from "../bankQueries";
+import { useIfsc } from "@/features/reference/queries";
+import { useBankAccounts, useCreateBankAccount, useUpdateBankAccount } from "../bankQueries";
 
 const API_FIELDS = {
   PAYMENT_BANK_HOLDER_INVALID: "holderName",
