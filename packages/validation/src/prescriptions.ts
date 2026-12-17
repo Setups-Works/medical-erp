@@ -42,3 +42,10 @@ export const prescriptionAccess = z.object({
 });
 
 export type PrescriptionCapture = z.infer<typeof prescriptionCapture>;
+
+/** Linking a captured prescription to a posted sale (POS-06). The number on the record is the sale's own, never typed. */
+export const prescriptionInvoiceLink = z.object({
+  invoiceId: z.string().uuid("Choose the sale to link."),
+});
+
+export type PrescriptionInvoiceLink = z.infer<typeof prescriptionInvoiceLink>;

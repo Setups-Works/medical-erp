@@ -84,3 +84,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Routes are the sixth document master (`/api/v1/document-masters/routes`).
 - `GET` / `PUT /api/v1/customers/{id}/sales-setup`: price level (A/B/C), route, salesman of a wholesale customer. View `party.customer.view`, change `party.customer.create`. The level carries no rates until PRC-02.
 - Party merge (PTY-31): `SalesPartyMergeListener` re-points `sales_invoice`, `held_bill` and `customer_sales_setup` (only if the survivor has none) on `PartiesMerged`; snapshots stay. Sales setup writes on a merged customer are 409 `PARTY_MERGED`.
+
+## Supplier payments (ACC-02)
+- `sales.api.PaymentModeLookup` (`activeModes`, `activeMode`) reads the `payment_mode` master for the `payment` module (supplier payments use the same modes as sales).

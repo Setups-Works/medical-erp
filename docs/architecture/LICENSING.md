@@ -117,6 +117,8 @@ Plans and licenses are **platform data**: created by super admins through `/api/
 
 The plan's limits and features are **snapshotted onto the license** when it is issued, like prices on an invoice: changing a plan later never changes licenses already sold.
 
+> **Built (LIC-03, 17-12-2026):** `POST /license/activate` (permission `subscription.license.activate`, not `admin.license.activate`), `GET /license`, the `license` and `license_activation_attempt` tables (limits as four columns, REVOKED allowed before activation, attempt table also keeps a key fingerprint and outcome, not an IP hash), the key codec (one Java class, one TS file, shared vectors in `contracts/licensing/`). Not built: issuing and the other platform endpoints, the certificate, `license_event`, the expiry lifecycle. Details and the builder's rules: `modules/subscription/AGENTS.md`.
+
 ## 8. API
 
 | Who | Method & path | Notes |

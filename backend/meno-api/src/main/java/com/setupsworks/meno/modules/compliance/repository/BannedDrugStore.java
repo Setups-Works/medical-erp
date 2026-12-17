@@ -127,6 +127,27 @@ public class BannedDrugStore {
                 (rs, n) -> row(rs));
     }
 
+    /**
+     * The ACTIVE entries linked to any of these medicines (any batch), newest notice first. For the restricted-medicine
+     * alerts, which show one line per medicine; an empty id list reads nothing.
+     */
+    public List<Row> activeForItems(UUID tenantId, java.util.Collection<UUID> itemIds) {
+        if (itemIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(SELECT + " and b.status = 'ACTIVE' and b.item_id in (:itemIds)"
+                + " order by b.notified_on desc, b.id desc",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("itemIds", itemIds), (rs, n) -> row(rs));
+    }
+
+    /** Ids of the medicines that have at least one ACTIVE entry (entries without a linked medicine never match). */
+    public List<UUID> activeItemIds(UUID tenantId) {
+        return jdbc.queryForList("""
+                select distinct item_id from compliance_banned_drug
+                 where tenant_id = :tenantId and status = 'ACTIVE' and item_id is not null""",
+                new MapSqlParameterSource("tenantId", tenantId), UUID.class);
+    }
+
     public UUID insert(UUID tenantId, NewEntry e, UUID userId, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
-import { creditDaysText, creditText, partyTypeLabel, stateText, supplierHref } from "@/features/party/utils";
+import { ageingBasisText, balanceText, creditDaysText, creditText, ledgerDocLabel, partyTypeLabel, stateText, supplierHref, supplierLedgerHref } from "@/features/party/utils";
 
 describe("supplier list helpers", () => {
   it("reuses the shared search rule (2+ letters, like PARTY_SEARCH_TOO_SHORT)", () => {
@@ -41,5 +41,28 @@ describe("supplier details helpers", () => {
     expect(creditDaysText({ creditDays: 1 })).toBe("1 day");
     expect(creditDaysText({ creditDays: 0 })).toBe("0 days");
     expect(creditDaysText({})).toBe("Not set");
+  });
+});
+
+describe("supplier ledger helpers", () => {
+  it("builds the static-export link with the id as a query parameter", () => {
+    expect(supplierLedgerHref("a b")).toBe("/masters/suppliers/ledger/?id=a%20b");
+  });
+
+  it("words a balance with Cr (we owe) or Dr (they owe us), and nothing for zero", () => {
+    expect(balanceText("1250.0000", "CR")).toBe("₹1,250.00 Cr");
+    expect(balanceText("40.5000", "DR")).toBe("₹40.50 Dr");
+    expect(balanceText("0.0000", "NIL")).toBe("₹0.00");
+  });
+
+  it("names the document kinds", () => {
+    expect(ledgerDocLabel("DEBIT_NOTE")).toBe("Debit note");
+    expect(ledgerDocLabel("PURCHASE_INVOICE")).toBe("Purchase invoice");
+  });
+
+  it("states how the ageing counts days", () => {
+    expect(ageingBasisText("INVOICE_DATE_PLUS_CREDIT_DAYS", 30)).toContain("30 days of credit");
+    expect(ageingBasisText("INVOICE_DATE_PLUS_CREDIT_DAYS", 1)).toContain("1 day of credit");
+    expect(ageingBasisText("INVOICE_DATE", undefined)).toContain("no credit days");
   });
 });

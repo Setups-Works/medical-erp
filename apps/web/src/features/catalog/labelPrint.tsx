@@ -37,10 +37,14 @@ export function printLabels(args: { label: LabelData; fields: ReadonlySet<string
   doc.close();
   const root = createRoot(doc.getElementById("labels")!);
   flushSync(() => root.render(<LabelSheet {...args} layout="print" />));
+  // Some browsers (and headless Chromium in the E2E run) fire afterprint at once because print() returns without a dialog.
+  // Removing the frame then races whoever inspects it, so cleanup waits; the next print also removes a leftover frame.
   win.onafterprint = () => {
-    root.unmount();
-    frame.remove();
-    if (current === frame) current = null;
+    window.setTimeout(() => {
+      root.unmount();
+      frame.remove();
+      if (current === frame) current = null;
+    }, 30_000);
   };
   win.focus();
   win.print();
