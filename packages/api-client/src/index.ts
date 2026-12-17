@@ -481,6 +481,12 @@ export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
 
+// pharmacist master (CMP-04)
+export type Pharmacist = S["Pharmacist"];
+export type PharmacistPage = S["PharmacistPage"];
+export type PharmacistOptions = S["PharmacistOptions"];
+export type PharmacistRequest = S["PharmacistRequest"];
+
 // NPPA / DPCO ceiling prices and the advisory MRP check (CMP-12)
 export type CeilingEntry = S["CeilingEntry"];
 export type CeilingEntryPage = S["CeilingEntryPage"];

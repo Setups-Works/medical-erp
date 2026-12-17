@@ -220,6 +220,8 @@ tags:
   name: Customer health notes
 - description: The number is stored encrypted and only its last four digits come back.
   name: Supplier bank account
+- description: The registered pharmacists a pharmacy authorises (CMP-04).
+  name: Pharmacists
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
@@ -1222,6 +1224,7 @@ paths:
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
+          - PHARMACIST
           - HELD_BILL
           - BANNED_DRUG
           - ITEM_BUNDLE
@@ -1432,6 +1435,7 @@ paths:
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
+          - PHARMACIST
           - HELD_BILL
           - BANNED_DRUG
           - ITEM_BUNDLE
@@ -10255,6 +10259,243 @@ paths:
       summary: Option lists of the supplier and customer forms
       tags:
       - Party options
+  /api/v1/pharmacists:
+    get:
+      description: "q (2+ characters) finds names and registration numbers containing\
+        \ it; status = ACTIVE (default), INACTIVE or ALL; branchId keeps that branch's\
+        \ pharmacists and those working at every branch. summary counts the searched,\
+        \ branch-filtered list whatever the status."
+      operationId: listPharmacists
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: One page of pharmacists
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: "COMPLIANCE_SEARCH_TOO_SHORT, COMPLIANCE_PHARMACIST_STATUS_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Pharmacists by name (page envelope)
+      tags:
+      - Pharmacists
+    post:
+      description: "Name, registration number and state council are required; the\
+        \ registration must be free for that council. Branch (null = all branches),\
+        \ qualification, mobile, valid-until date and notes are optional. The valid-until\
+        \ date is a record only and never blocks anything."
+      operationId: createPharmacist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PharmacistRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REQUIRED, COMPLIANCE_STATE_UNKNOWN,\
+            \ COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_PHARMACIST_DATE_INVALID"
+      summary: Add a pharmacist
+      tags:
+      - Pharmacists
+  /api/v1/pharmacists/options:
+    get:
+      description: "The states (for the council), the tenant's branches and the limits."
+      operationId: getPharmacistOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the pharmacist form
+      tags:
+      - Pharmacists
+  /api/v1/pharmacists/{id}:
+    get:
+      operationId: getPharmacist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: The pharmacist; ETag = its version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_NOT_FOUND (also another tenant's)
+      summary: One pharmacist
+      tags:
+      - Pharmacists
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make the pharmacist inactive (active = false) and reactivate\
+        \ the same way."
+      operationId: changePharmacist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PharmacistRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REQUIRED, COMPLIANCE_STATE_UNKNOWN,\
+            \ COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_PHARMACIST_DATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a pharmacist (whole set of values)
+      tags:
+      - Pharmacists
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -27945,6 +28186,179 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PermissionEntry"
+    Pharmacist:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        councilState:
+          type: string
+        councilStateName:
+          type: string
+        expiry:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        notes:
+          type: string
+        phone:
+          type: string
+        qualification:
+          type: string
+        regNo:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    PharmacistBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PharmacistLimits:
+      type: object
+      properties:
+        earliestValidUntil:
+          type: string
+          format: date
+        expiryWarningDays:
+          type: integer
+          format: int32
+        latestValidUntil:
+          type: string
+          format: date
+        minSearchLength:
+          type: integer
+          format: int32
+        nameMax:
+          type: integer
+          format: int32
+        notesMax:
+          type: integer
+          format: int32
+        qualificationMax:
+          type: integer
+          format: int32
+        regNoMax:
+          type: integer
+          format: int32
+    PharmacistOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistBranch"
+        limits:
+          $ref: "#/components/schemas/PharmacistLimits"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistState"
+    PharmacistPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pharmacist"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PharmacistSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PharmacistRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        councilState:
+          type: string
+          maxLength: 2
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "^([6-9][0-9]{9})?$"
+        qualification:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        regNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        validUntil:
+          type: string
+          format: date
+      required:
+      - councilState
+      - name
+      - regNo
+    PharmacistState:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    PharmacistSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        expired:
+          type: integer
+          format: int64
+        expiring:
+          type: integer
+          format: int64
+        inactive:
+          type: integer
+          format: int64
     PickableBatch:
       type: object
       properties:
