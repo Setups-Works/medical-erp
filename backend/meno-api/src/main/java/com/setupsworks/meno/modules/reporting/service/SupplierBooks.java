@@ -75,6 +75,11 @@ class SupplierBooks {
 
     /** The as-of date: today (India) when none is given; a future date is a 400. */
     LocalDate asOf(LocalDate asOfParam) {
+        return resolveAsOf(asOfParam, clock);
+    }
+
+    /** Shared by the supplier and customer outstanding pages: one rule for "as of". */
+    static LocalDate resolveAsOf(LocalDate asOfParam, Clock clock) {
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
         LocalDate asOf = asOfParam == null ? today : asOfParam;
         if (asOf.isAfter(today)) {

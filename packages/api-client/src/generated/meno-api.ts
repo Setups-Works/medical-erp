@@ -1728,6 +1728,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customerId}/outstanding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's open invoices with their age, totals and ageing
+         * @description Posted sales invoices still open after posted credit notes are applied to the oldest invoices first, ordered by due date (oldest first), then invoice number. Due date = invoice date + the customer's credit days (the invoice date when none is recorded). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from customers are not recorded yet, so the outstanding is before receipts. Only documents dated up to asOf (default today, India time, never in the future) count. branchId narrows to one branch (the customer's own opening balance is then left out). Totals and ageing cover every open invoice; page / size only page the invoice list. A customer merged into another answers 200 with mergedIntoId and no invoices. Money is a decimal string with 4 places, never negative: a side field says DR or CR.
+         */
+        get: operations["getCustomerOutstanding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customerId}/sales-setup": {
         parameters: {
             query?: never;
@@ -9161,6 +9181,88 @@ export interface components {
             invoiced?: string;
             outstanding?: string;
             outstandingSide?: string;
+        };
+        CustomerOutstandingAgeing: {
+            buckets?: components["schemas"]["CustomerOutstandingBucket"][];
+            total?: string;
+        };
+        CustomerOutstandingBalance: {
+            amount?: string;
+            side?: string;
+        };
+        CustomerOutstandingBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        CustomerOutstandingBucket: {
+            amount?: string;
+            /** Format: int32 */
+            fromDays?: number;
+            label?: string;
+            /** Format: int32 */
+            toDays?: number;
+        };
+        CustomerOutstandingCustomer: {
+            /** Format: int32 */
+            creditDays?: number;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
+            name?: string;
+            type?: string;
+        };
+        CustomerOutstandingInvoice: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            bucketLabel?: string;
+            /** Format: int64 */
+            daysOverdue?: number;
+            /** Format: date */
+            docDate?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            /** Format: date */
+            dueDate?: string;
+            invoiceAmount?: string;
+            openAmount?: string;
+            settledByCreditNotes?: string;
+        };
+        CustomerOutstandingPage: {
+            ageing?: components["schemas"]["CustomerOutstandingAgeing"];
+            /** Format: date */
+            asOf?: string;
+            basis?: string;
+            branches?: components["schemas"]["CustomerOutstandingBranch"][];
+            customer?: components["schemas"]["CustomerOutstandingCustomer"];
+            invoices?: components["schemas"]["CustomerOutstandingInvoice"][];
+            notes?: string[];
+            openingBalance?: components["schemas"]["CustomerOutstandingBalance"];
+            openingRecorded?: boolean;
+            openingStillOpen?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["CustomerOutstandingTotals"];
+        };
+        CustomerOutstandingTotals: {
+            creditNotes?: string;
+            invoiced?: string;
+            notYetDue?: string;
+            outstanding?: string;
+            outstandingSide?: string;
+            overdue?: string;
+            unappliedCredit?: string;
         };
         CustomerPage: {
             items?: components["schemas"]["CustomerSummary"][];
@@ -20102,6 +20204,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+        };
+    };
+    getCustomerOutstanding: {
+        parameters: {
+            query?: {
+                asOf?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer, one page of open invoices, totals and ageing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+            /** @description PARTY_LEDGER_ASOF_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
                 };
             };
         };

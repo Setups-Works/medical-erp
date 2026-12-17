@@ -5378,15 +5378,16 @@ const CUSTOMER_LEDGER_DOCS: Record<string, CustomerLedgerDoc[]> = {
 };
 const CUSTOMER_LEDGER_OPENING: Record<string, { paise: number; side: "DR" | "CR" }> = { [CUSTOMER_OPENING_ONLY]: { paise: 150000, side: "DR" } };
 const customerLedgerMode = (name: string) => mockSwitch("meno.mock.customerledger", name);
-const customerLedgerDocsOf = (id: string): CustomerLedgerDoc[] => {
-  if (customerLedgerMode("empty") || customerLedgerMode("merged")) return [];
+const customerDocsFor = (id: string, none: boolean, many: boolean): CustomerLedgerDoc[] => {
+  if (none) return [];
   const docs = [...(CUSTOMER_LEDGER_DOCS[id] ?? [])];
-  if (customerLedgerMode("many") && id === CUSTOMER_RETAILER) {
+  if (many && id === CUSTOMER_RETAILER) {
     const start = Date.parse("2026-01-01T00:00:00Z");
     for (let i = 0; i < 120; i++) docs.push(customerLedgerDoc("SALES_INVOICE", 100 + i, `INV/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000));
   }
   return docs.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.id.localeCompare(b.id) : a.type === "SALES_INVOICE" ? -1 : 1));
 };
+const customerLedgerDocsOf = (id: string): CustomerLedgerDoc[] => customerDocsFor(id, customerLedgerMode("empty") || customerLedgerMode("merged"), customerLedgerMode("many"));
 const customerLedgerHandlers = [
   http.get(
     `${API}/customers/:id/ledger`,
@@ -5523,6 +5524,89 @@ const supplierOutstandingHandlers = [
           ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
           ...(openingOpen > 0 ? ["The supplier's opening balance has no date, so it counts as the oldest amount: it is not a bill, and sits in the oldest age bucket until it is cleared."] : []),
           "A payment settles the bills it names first; debit notes and what stays on account are applied to the oldest bills first, so a bill's open amount is its amount less what they cleared.",
+          "Payment reminders are not available yet: they need a messaging provider.",
+        ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+// ---- customer outstanding (PTY-06 + ACC-09, customer side): the open invoices of the same synthetic documents (credit notes and a
+// Cr opening balance clear the oldest invoices first, a Dr opening balance is the oldest amount; due date = invoice date + the
+// customer's credit days). sessionStorage "meno.mock.customeroutstanding" (comma separated): "empty", "many" (the first retailer
+// gets 120 more older invoices, so there is a second page), "merged", "forbidden", "notfound", "error"; "sample" is the default.
+const customerOutstandingMode = (name: string) => mockSwitch("meno.mock.customeroutstanding", name);
+const customerOutstandingHandlers = [
+  http.get(
+    `${API}/customers/:id/outstanding`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || customerOutstandingMode("forbidden")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+      const customer = customersFor(user).find((m) => m.id === id);
+      if (!customer || customerOutstandingMode("notfound")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (customerOutstandingMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const branchId = p.get("branchId");
+      const asOf = p.get("asOf") ?? LEDGER_TODAY;
+      if (asOf > LEDGER_TODAY) return invalid("PARTY_LEDGER_ASOF_INVALID", "The as-of date can't be in the future.");
+      const merged = customerOutstandingMode("merged") ? { intoId: CUSTOMER_REGULAR, intoName: "Demo Regular Customer" } : mergedParties()[id];
+      const all = customerDocsFor(id, customerOutstandingMode("empty") || customerOutstandingMode("merged"), customerOutstandingMode("many"));
+      const branches = [...new Map(all.map((d) => [d.branchId, d.branchName])).entries()].map(([bid, name]) => ({ id: bid, name })).sort((a, b) => a.name.localeCompare(b.name));
+      const scope = branchId ? all.filter((d) => d.branchId === branchId) : all;
+      const rec = (!customerOutstandingMode("empty") && CUSTOMER_LEDGER_OPENING[id]) || undefined;
+      const opening = branchId || !rec ? 0 : rec.side === "DR" ? rec.paise : -rec.paise;
+      const aged = scope.filter((d) => d.date <= asOf);
+      const creditDays = customer.creditDays;
+      type Owed = { doc: CustomerLedgerDoc | null; due: string | null; paise: number; open: number };
+      const owed: Owed[] = [
+        ...(opening > 0 ? [{ doc: null, due: null, paise: opening, open: opening }] : []),
+        ...aged.filter((d) => d.type === "SALES_INVOICE").map((d) => ({ doc: d, due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise, open: d.paise })).sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "") || a.doc!.date.localeCompare(b.doc!.date) || a.doc!.id.localeCompare(b.doc!.id)),
+      ];
+      let credit = aged.filter((d) => d.type === "CREDIT_NOTE").reduce((a, d) => a + d.paise, 0) + (opening < 0 ? -opening : 0);
+      for (const o of owed) {
+        const take = Math.min(credit, o.open);
+        credit -= take;
+        o.open -= take;
+      }
+      const lateOf = (due: string | null) => (due == null ? null : daysBetween(due, asOf));
+      const sums = [0, 0, 0, 0, 0];
+      for (const o of owed) if (o.open > 0) {
+        const late = lateOf(o.due);
+        const at = late == null || late > 90 ? 4 : late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3;
+        sums[at] = (sums[at] ?? 0) + o.open;
+      }
+      const invoices = owed
+        .filter((o) => o.doc && o.open > 0)
+        .map((o) => ({ docId: o.doc!.id, docNo: o.doc!.docNo, docDate: o.doc!.date, dueDate: o.due!, branchId: o.doc!.branchId, branchName: o.doc!.branchName, invoiceAmount: paise4(o.paise), settledByCreditNotes: paise4(o.paise - o.open), openAmount: paise4(o.open), daysOverdue: Math.max(0, lateOf(o.due)!), bucketLabel: outstandingLabel(lateOf(o.due)) }))
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.docNo.localeCompare(b.docNo));
+      const invoiced = aged.filter((d) => d.type === "SALES_INVOICE").reduce((a, d) => a + d.paise, 0);
+      const credited = aged.filter((d) => d.type === "CREDIT_NOTE").reduce((a, d) => a + d.paise, 0);
+      const balance = opening + invoiced - credited;
+      const ageTotal = sums.reduce((a, b) => a + b, 0);
+      const labels = [["Not yet due", null, 0], ["1 to 30 days", 1, 30], ["31 to 60 days", 31, 60], ["61 to 90 days", 61, 90], ["Over 90 days", 91, null]] as const;
+      const openingOpen = owed.find((o) => !o.doc)?.open ?? 0;
+      const page = pageOf(invoices, p);
+      return HttpResponse.json({
+        customer: { id: customer.id, name: customer.name, gstin: customer.gstin, type: customer.type, ...(creditDays == null ? {} : { creditDays }), ...(merged ? { mergedIntoId: merged.intoId, mergedIntoName: merged.intoName } : {}) },
+        asOf,
+        basis: creditDays == null ? "INVOICE_DATE" : "INVOICE_DATE_PLUS_CREDIT_DAYS",
+        openingBalance: { amount: paise4(opening), side: customerSideOf(opening) },
+        openingRecorded: Boolean(rec),
+        openingStillOpen: paise4(openingOpen),
+        invoices: page.items,
+        totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
+        ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
+        branches,
+        notes: [
+          "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
+          ...(rec ? [] : ["No opening balance is recorded for this customer."]),
+          ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
+          ...(openingOpen > 0 ? ["The customer's opening balance has no date, so it counts as the oldest amount: it is not an invoice, and sits in the oldest age bucket until it is cleared."] : []),
+          "Credit notes clear the oldest invoices first, so an invoice's open amount is its amount less the credit notes applied. Credit notes settled by refund are left out.",
           "Payment reminders are not available yet: they need a messaging provider.",
         ],
         page: page.page,
@@ -10190,6 +10274,7 @@ export const builtHandlers = [
   ...supplierLedgerHandlers,
   ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,
+  ...customerOutstandingHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,

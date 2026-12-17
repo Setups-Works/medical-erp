@@ -87,6 +87,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Which invoices of one customer are still open, and how old they are."
+  name: Customer outstanding
 - description: "What each role may do, permission by permission."
   name: Permissions
 - description: "The report catalogue for the signed-in person, their favourites, recently\
@@ -4951,6 +4953,86 @@ paths:
       summary: "A customer's ledger: entries with a running balance and totals"
       tags:
       - Customer ledger
+  /api/v1/customers/{customerId}/outstanding:
+    get:
+      description: "Posted sales invoices still open after posted credit notes are\
+        \ applied to the oldest invoices first, ordered by due date (oldest first),\
+        \ then invoice number. Due date = invoice date + the customer's credit days\
+        \ (the invoice date when none is recorded). Drafts, cancelled documents, credit\
+        \ notes settled by refund and walk-in bills (no customer) are neither listed\
+        \ nor counted. Receipts from customers are not recorded yet, so the outstanding\
+        \ is before receipts. Only documents dated up to asOf (default today, India\
+        \ time, never in the future) count. branchId narrows to one branch (the customer's\
+        \ own opening balance is then left out). Totals and ageing cover every open\
+        \ invoice; page / size only page the invoice list. A customer merged into\
+        \ another answers 200 with mergedIntoId and no invoices. Money is a decimal\
+        \ string with 4 places, never negative: a side field says DR or CR."
+      operationId: getCustomerOutstanding
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: "The customer, one page of open invoices, totals and ageing"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: "PARTY_LEDGER_ASOF_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
+            \ tenant's customer)"
+      summary: "A customer's open invoices with their age, totals and ageing"
+      tags:
+      - Customer outstanding
   /api/v1/customers/{customerId}/sales-setup:
     get:
       operationId: customerSalesSetup
@@ -24362,6 +24444,154 @@ components:
         outstanding:
           type: string
         outstandingSide:
+          type: string
+    CustomerOutstandingAgeing:
+      type: object
+      properties:
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOutstandingBucket"
+        total:
+          type: string
+    CustomerOutstandingBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    CustomerOutstandingBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerOutstandingBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    CustomerOutstandingCustomer:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+    CustomerOutstandingInvoice:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        bucketLabel:
+          type: string
+        daysOverdue:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        invoiceAmount:
+          type: string
+        openAmount:
+          type: string
+        settledByCreditNotes:
+          type: string
+    CustomerOutstandingPage:
+      type: object
+      properties:
+        ageing:
+          $ref: "#/components/schemas/CustomerOutstandingAgeing"
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOutstandingBranch"
+        customer:
+          $ref: "#/components/schemas/CustomerOutstandingCustomer"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOutstandingInvoice"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/CustomerOutstandingBalance"
+        openingRecorded:
+          type: boolean
+        openingStillOpen:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/CustomerOutstandingTotals"
+    CustomerOutstandingTotals:
+      type: object
+      properties:
+        creditNotes:
+          type: string
+        invoiced:
+          type: string
+        notYetDue:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
+        overdue:
+          type: string
+        unappliedCredit:
           type: string
     CustomerPage:
       type: object

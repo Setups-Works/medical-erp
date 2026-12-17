@@ -153,6 +153,22 @@ export function useSupplierOutstanding(supplierId: string, filter: OutstandingFi
   });
 }
 
+// ---------------------------------------------------------------- customer outstanding (reporting read, PTY-06 + ACC-09)
+
+/**
+ * One page of a customer's open invoices with their age, plus totals and ageing over every open invoice, the branch choices and
+ * the API's notes (the first note says receipts are not recorded, which the screen shows as its banner). The previous page stays
+ * while the next loads.
+ */
+export function useCustomerOutstanding(customerId: string, filter: OutstandingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.customerOutstanding(customerId, filter, page),
+    queryFn: () => api.get("/api/v1/customers/{customerId}/outstanding", { params: { customerId }, query: { ...filter, page, size: OUTSTANDING_PAGE_SIZE } }),
+    enabled: Boolean(customerId),
+    placeholderData: keepPreviousData,
+  });
+}
+
 // ---------------------------------------------------------------- supplier price list (purchase, PTY-11)
 
 export const PRICE_PAGE_SIZE = 25;

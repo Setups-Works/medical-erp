@@ -77,4 +77,37 @@ public final class CustomerLedgerMaths {
         int s = signed.signum();
         return s > 0 ? "DR" : s < 0 ? "CR" : "NIL";
     }
+
+    // ---- Outstanding (open invoices and their age) ----------------------------------------------------------------
+    // The customer side of the supplier outstanding view runs on the SAME FIFO and ageing buckets as the supplier
+    // pages (one settlement rule in the codebase): an invoice is "owed" (the supplier side's bill) and a credit note is
+    // a credit (the supplier side's debit note). Receipts from customers are not recorded yet, so there is no payment.
+
+    /** The invoice's due date: the invoice date plus the customer's credit days (the invoice date when none is recorded). */
+    public static LocalDate due(LocalDate docDate, Integer creditDays) {
+        return creditDays == null ? docDate : docDate.plusDays(creditDays);
+    }
+
+    private static SupplierLedgerMaths.Doc owedForm(Doc d) {
+        return new SupplierLedgerMaths.Doc(d.isDebit() ? SupplierLedgerMaths.DocType.PURCHASE_INVOICE
+                : SupplierLedgerMaths.DocType.DEBIT_NOTE, d.id(), d.docNo(), d.date(), d.branchId(), d.branchName(),
+                d.amount());
+    }
+
+    /**
+     * Credit notes and a Cr opening balance (negative {@code signedOpening}) clear the oldest invoices first (FIFO by
+     * due date); a Dr opening balance has no date, so it is the oldest amount. Items come oldest first, opening first
+     * (its {@code doc} is null); {@code unapplied} is credit beyond everything owed.
+     */
+    public static SupplierLedgerMaths.Settlement settle(BigDecimal signedOpening, List<Doc> docs, Integer creditDays) {
+        return SupplierLedgerMaths.settle(signedOpening, docs.stream().map(CustomerLedgerMaths::owedForm).toList(),
+                d -> due(d.date(), creditDays));
+    }
+
+    /** Ageing of what is still owed on invoices after {@link #settle}, by days past due, with the configured bucket edges. */
+    public static SupplierLedgerMaths.Ageing ageing(BigDecimal signedOpening, List<Doc> docs, Integer creditDays,
+            LocalDate asOf, List<Integer> bucketDays) {
+        return SupplierLedgerMaths.ageing(signedOpening, docs.stream().map(CustomerLedgerMaths::owedForm).toList(),
+                d -> due(d.date(), creditDays), asOf, bucketDays);
+    }
 }
