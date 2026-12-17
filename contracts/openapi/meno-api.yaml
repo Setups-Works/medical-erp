@@ -12,8 +12,13 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "The warnings and steps counter billing will show for restricted medicines,\
+    \ from the pharmacy's own drug classification."
+  name: Restricted medicine alerts
 - description: Kits sold as one line and made of component medicines (master only).
   name: Bundles
+- description: "Which column and which item code means what, per supplier."
+  name: Purchase import mapping
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -4015,6 +4020,137 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/restricted-alerts:
+    get:
+      description: "Active medicines under a schedule other than the 'no schedule'\
+        \ one, or with the prescription flag on, by schedule then name. Each carries\
+        \ warnings (PRESCRIPTION_REQUIRED, REGISTER_REQUIRED, RETENTION; status REQUIRED,\
+        \ NOT_REQUIRED or NOT_CONFIRMED) built only from what the pharmacy recorded\
+        \ in Drug classification, and any ACTIVE banned or recalled entry. Filters\
+        \ (optional): q (2+ characters over name, generic name, code), schedule (a\
+        \ code from /options), onlyBanned. size defaults to meno.compliance.alerts.default-page-size,\
+        \ at most max-page-size. summary counts the whole list. Needs compliance.alerts.view."
+      operationId: listRestrictedAlerts
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: onlyBanned
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: One page of alerts and the counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: "COMPLIANCE_ALERT_SEARCH_TOO_SHORT, COMPLIANCE_ALERT_SCHEDULE_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Restricted medicines with their alerts (page envelope)
+      tags:
+      - Restricted medicine alerts
+  /api/v1/compliance/restricted-alerts/check:
+    get:
+      description: "The seam counter billing will call: the same alert as a list row\
+        \ for any medicine of the business (restricted=false and no warnings for an\
+        \ unrestricted one). mode is always ADVISORY: nothing is shown or refused\
+        \ at the sale yet. Needs compliance.alerts.view."
+      operationId: checkRestrictedMedicine
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: The alert
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMMON_VALIDATION_FAILED (itemId missing or not a UUID)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMPLIANCE_ALERT_ITEM_NOT_FOUND (also another business's)
+      summary: The alert for one medicine
+      tags:
+      - Restricted medicine alerts
+  /api/v1/compliance/restricted-alerts/options:
+    get:
+      description: "The drug schedules with whether the pharmacy has recorded their\
+        \ rules (RECORDED, PARTLY_RECORDED, NOT_CONFIRMED), the limits, and mode:\
+        \ ADVISORY while billing does not show these alerts."
+      operationId: getRestrictedAlertOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the restricted medicine alerts screen
+      tags:
+      - Restricted medicine alerts
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -11649,6 +11785,111 @@ paths:
       summary: Download an encrypted attachment for a recorded purpose
       tags:
       - Prescriptions
+  /api/v1/prescriptions/{id}/billing:
+    get:
+      description: Opened by POS with ?rx=id. Logged like the detail read with the
+        purpose fixed to DISPENSING. ETag = the version; canLink is true when it is
+        not linked and the caller may link.
+      operationId: billing
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "Prescription summary, drug lines and the linked sale"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND (also another business's)
+      summary: A prescription as counter billing needs it (no patient identity)
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-link:
+    post:
+      description: If-Match = the prescription version. The sale must be a posted
+        sale of this business and the prescription's branch. The same sale again changes
+        nothing (200); another sale is 409. Linking is not edited or removed here.
+      operationId: linkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Linked (or already linked to that sale); ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -11782,6 +12023,65 @@ paths:
       summary: One supplier debit note
       tags:
       - Purchase debit notes
+  /api/v1/purchase-import/mappings/{supplierId}:
+    get:
+      operationId: getImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Empty columns and items the first time
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PARTY_SUPPLIER_NOT_FOUND
+      summary: "The fields, and what this supplier's columns and item codes meant\
+        \ last time"
+      tags:
+      - Purchase import mapping
+    put:
+      operationId: saveImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportMappingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PURCHASE_IMPORT_COLUMN_REQUIRED and other PURCHASE_IMPORT_
+            codes
+      summary: Remember the columns and item codes
+      tags:
+      - Purchase import mapping
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -25065,6 +25365,28 @@ components:
           type: string
         required:
           type: boolean
+    ImportField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportItemCodeRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - itemId
+      - supplierCode
     ImportJobPage:
       type: object
       properties:
@@ -25183,6 +25505,21 @@ components:
       - validRows
       - version
       - warnings
+    ImportMappingRequest:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportItemCodeRequest"
+          maxItems: 5000
+          minItems: 0
+      required:
+      - columns
     ImportNewMaster:
       type: object
       properties:
@@ -25444,6 +25781,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    InvoiceLinkRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - invoiceId
     IssueView:
       type: object
       properties:
@@ -26447,6 +26792,18 @@ components:
       - manufacturer
       - marketer
       - name
+    MappedItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        supplierCode:
+          type: string
+        usable:
+          type: boolean
     MarkedRead:
       type: object
       properties:
@@ -28416,6 +28773,57 @@ components:
           format: uuid
         name:
           type: string
+    PrescriptionBillingInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    PrescriptionBillingLine:
+      type: object
+      properties:
+        drugName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        quantity:
+          type: number
+    PrescriptionBillingView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        canLink:
+          type: boolean
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionBillingLine"
+        linkedInvoice:
+          $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     PrescriptionDetail:
       type: object
       properties:
@@ -30315,6 +30723,139 @@ components:
           type: object
           additionalProperties:
             type: boolean
+    RestrictedAlertBanned:
+      type: object
+      properties:
+        active:
+          type: boolean
+        batchNo:
+          type: string
+        entryCount:
+          type: integer
+          format: int32
+        kind:
+          type: string
+        referenceNo:
+          type: string
+        title:
+          type: string
+    RestrictedAlertCheck:
+      type: object
+      properties:
+        alert:
+          $ref: "#/components/schemas/RestrictedAlertRow"
+        itemId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+    RestrictedAlertLimits:
+      type: object
+      properties:
+        defaultPageSize:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        minSearchLength:
+          type: integer
+          format: int32
+    RestrictedAlertOptions:
+      type: object
+      properties:
+        limits:
+          $ref: "#/components/schemas/RestrictedAlertLimits"
+        mode:
+          type: string
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertSchedule"
+    RestrictedAlertPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/RestrictedAlertSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RestrictedAlertRow:
+      type: object
+      properties:
+        banned:
+          $ref: "#/components/schemas/RestrictedAlertBanned"
+        dosageForm:
+          type: string
+        genericName:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        packLabel:
+          type: string
+        restricted:
+          type: boolean
+        rxRequired:
+          type: boolean
+        scheduleCode:
+          type: string
+        scheduleLabel:
+          type: string
+        source:
+          type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertWarning"
+    RestrictedAlertSchedule:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+    RestrictedAlertSummary:
+      type: object
+      properties:
+        restrictedMedicines:
+          type: integer
+          format: int64
+        withBannedMatch:
+          type: integer
+          format: int64
+        withUnconfirmedRules:
+          type: integer
+          format: int64
+    RestrictedAlertWarning:
+      type: object
+      properties:
+        key:
+          type: string
+        status:
+          type: string
+        text:
+          type: string
+        years:
+          type: integer
+          format: int32
     RetailDashboard:
       type: object
       properties:
@@ -32925,6 +33466,24 @@ components:
           type: integer
           format: int64
         totalPages:
+          type: integer
+          format: int32
+    SupplierMapping:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportField"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MappedItem"
+        maxItems:
           type: integer
           format: int32
     SupplierPage:
