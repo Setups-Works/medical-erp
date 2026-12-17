@@ -14,6 +14,7 @@ import { CustomerHealthCard } from "./CustomerHealthCard";
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SalesSetupCard } from "./SalesSetupCard";
 import { PartyTermsCard } from "./PartyTermsCard";
+import { PartyTransportCard } from "./PartyTransportCard";
 
 const LIST = "/masters/customers/";
 
@@ -125,6 +126,7 @@ export function CustomerDetailsScreen() {
       </div>
       <PartyProfileCards partyId={id} createPermission="party.customer.create" profile={data.profile} />
       <PartyTermsCard id={id} customer={true} />
+      <PartyTransportCard id={id} />
       {data.type === "CUSTOMER" ? <CustomerHealthCard customerId={id} /> : <SalesSetupCard customerId={id} />}
       <NotBuilt />
     </div>

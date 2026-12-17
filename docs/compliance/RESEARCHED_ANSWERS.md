@@ -65,6 +65,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-52 | AI assistant and an external LLM provider | AI assistant, LLM, Groq, AIA-03, AIA-08, R-52 | Lawyer |
 | R-54 | Place of supply of goods (intra / inter-state) | GST-01, place of supply, IGST, CGST SGST | CA |
 | R-55 | Compensation cess on a line | GST-01, cess, compensation cess | CA |
+| R-56 | E-way bill transport mode and vehicle type options | transport mode, vehicle type, PTY-26 | CA |
 
 ## Answers
 
@@ -327,3 +328,7 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - For an MRP that already includes GST and cess, MENO back-calculates at GST % + cess % and splits the tax in the proportion GST : cess: the builder's reading, to be confirmed by the CA, so the vectors stay `draft`.
 - Sources (searched 15-12-2026, confidence B: the Act's definition and a fragment of s.8(2) read via secondary reproductions): https://www.indiacode.nic.in/bitstream/123456789/7772/1/gst-compensation-to-states-act.pdf · https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Compensation%20Cess-050819.pdf
 
+### R-56 E-way bill transport mode and vehicle type options — confidence B (@prakalya to sign off)
+- The e-way bill asks for a **mode of transport** and, for road movement, a **vehicle type**. Modes: **Road, Rail, Air, Ship** (coded 1, 2, 3, 4 in the NIC e-way bill interface; some integrations also show a fifth "in transit" value, not used here). Vehicle types: **Regular** (`R`) and **Over Dimensional Cargo** (`O`, ODC: a single indivisible load above the limits of rule 93 of the Central Motor Vehicles Rules, 1989; validity is one day per 20 km instead of one day per 200 km). For rail, air and ship the transporter ID and transport document number / date replace the vehicle number.
+- MENO: the options are platform reference rows (`lookup_option` lists `transport_mode`: ROAD, RAIL, AIR, SHIP, and `vehicle_type`: REGULAR, ODC), never code; the official numeric / letter codes are for the future e-way bill export to map. They are what PTY-26 (default transporter, mode and vehicle type on a supplier or customer) offers. **Because the confidence is below A, the whole defaults feature is the tenant setting `party.transport_defaults`, OFF by default** (Settings, group Stock); turn it on once the values are signed off. MENO only prepares and exports e-way bill data; it does not file or generate an e-way bill.
+- Sources (searched 18-12-2026, confidence B: the official NIC master-codes page https://docs.ewaybillgst.gov.in/apidocs/master-codes-list.html answered 403 to our fetch, so the codes were taken from several consistent secondary sources that quote it): https://docs.cleartax.in/cleartax-docs/e-waybill-api/e-waybill-api-reference/e-waybill-json-api-reference/multi-vehicle-e-waybill · https://www.zoho.com/inventory/api/v1/ewaybills/ · https://authbridge.com/knowledge-centre/insights/eway-bill-over-dimensional-cargo · https://cbic-gst.gov.in/pdf/18062019-FAQs-EwayBill-Faq.pdf (CBIC FAQ, links to the NIC pages). **CA / Prakalya to confirm against the NIC master codes list.**

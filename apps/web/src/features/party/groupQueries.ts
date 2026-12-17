@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CustomerGroupRequest, OpeningBalanceRequest, PartyDiscountsRequest } from "@meno/api-client";
+import type { CustomerGroupRequest, OpeningBalanceRequest, PartyDiscountsRequest, PartyTransportDefaultsRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -41,5 +41,18 @@ export function useSetPartyDiscounts(id: string) {
   return useMutation({
     mutationFn: ({ body, version }: { body: PartyDiscountsRequest; version: number }) => api.put("/api/v1/parties/{id}/discounts", { params: { id }, body, ifMatch: version }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.partyTerms(id) }),
+  });
+}
+
+// ---------------------------------------------------------------- default transport (PTY-26)
+
+export const usePartyTransport = (id: string) => useQuery({ queryKey: keys.partyTransport(id), queryFn: () => api.get("/api/v1/parties/{id}/transport-defaults", { params: { id } }), enabled: id !== "" });
+
+export function useSetPartyTransport(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, version }: { body: PartyTransportDefaultsRequest; version: number }) => api.put("/api/v1/parties/{id}/transport-defaults", { params: { id }, body, ifMatch: version }),
+    // The party's own version moved too, so the terms card (same version) reloads with it.
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: keys.partyTransport(id) }), qc.invalidateQueries({ queryKey: keys.partyTerms(id) })]),
   });
 }

@@ -241,6 +241,9 @@ tags:
   name: Stock adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
+- description: "Default transporter, transport mode and vehicle type of one supplier\
+    \ or customer."
+  name: Party transport defaults
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
@@ -10890,6 +10893,78 @@ paths:
       summary: Opening balance and group
       tags:
       - Party terms
+  /api/v1/parties/{id}/transport-defaults:
+    get:
+      description: ETag = the party's version. Includes the transport mode and vehicle
+        type options.
+      operationId: getPartyTransportDefaults
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: The defaults
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: "Default transporter, transport mode and vehicle type"
+      tags:
+      - Party transport defaults
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyTransportDefaults
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyTransportDefaultsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: "PARTY_TRANSPORTER_INVALID, PARTY_TRANSPORT_MODE_INVALID, PARTY_VEHICLE_TYPE_INVALID,\
+            \ PARTY_TRANSPORT_DEFAULTS_OFF"
+      summary: Set the default transport
+      tags:
+      - Party transport defaults
   /api/v1/parties/{partyId}/licences/{licenceId}/scan:
     get:
       operationId: licenceScan
@@ -29800,6 +29875,55 @@ components:
         version:
           type: integer
           format: int64
+    PartyTransportDefaults:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        transportMode:
+          type: string
+        transportModeLabel:
+          type: string
+        transportModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        transporterActive:
+          type: boolean
+        transporterId:
+          type: string
+        transporterName:
+          type: string
+        vehicleType:
+          type: string
+        vehicleTypeLabel:
+          type: string
+        vehicleTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        version:
+          type: integer
+          format: int64
+    PartyTransportDefaultsRequest:
+      type: object
+      properties:
+        transportMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]*"
+        transporterId:
+          type: string
+          format: uuid
+        vehicleType:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]*"
     PendingOrderLine:
       type: object
       properties:
