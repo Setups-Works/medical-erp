@@ -21,7 +21,7 @@
 		<springdoc.version>3.2.1</springdoc.version>
 		<!-- Data import (PLT-16): a CSV parser and a small read-only XLSX reader (no Apache POI) -->
 		<commons-csv.version>1.14.1</commons-csv.version>
-		<fastexcel-reader.version>0.20.3</fastexcel-reader.version>
+		<fastexcel-reader.version>0.20.4</fastexcel-reader.version>
 	</properties>
 
 	<dependencies>
@@ -93,7 +93,7 @@
 		<dependency>
 			<groupId>org.apache.poi</groupId>
 			<artifactId>poi-ooxml</artifactId>
-			<version>6.0.0</version>
+			<version>6.0.1</version>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>

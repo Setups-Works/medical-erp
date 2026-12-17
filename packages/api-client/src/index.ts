@@ -169,6 +169,25 @@ export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
 export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+// supplier ledger (PTY-06)
+export type SupplierLedger = S["SupplierLedgerPage"];
+export type SupplierLedgerEntry = S["SupplierLedgerEntry"];
+export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
+// supplier outstanding (PTY-06 + ACC-09)
+export type SupplierOutstanding = S["SupplierOutstandingPage"];
+export type SupplierOutstandingBill = S["SupplierOutstandingBill"];
+export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
+
+// Supplier payments (ACC-02)
+export type SupplierPaymentOptions = S["SupplierPaymentOptions"];
+export type SupplierPaymentMode = S["SupplierPaymentMode"];
+export type SupplierPaymentPage = S["SupplierPaymentPage"];
+export type SupplierPaymentSummaryRow = S["SupplierPaymentSummaryRow"];
+export type SupplierPaymentTotals = S["SupplierPaymentTotals"];
+export type SupplierPaymentDetail = S["SupplierPaymentDetail"];
+export type SupplierPaymentAllocationRow = S["SupplierPaymentAllocationRow"];
+export type RecordSupplierPaymentRequest = S["RecordSupplierPaymentRequest"];
+export type ReverseSupplierPaymentRequest = S["ReverseSupplierPaymentRequest"];
 export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
@@ -275,6 +294,7 @@ export type PlatformSubscriptionRequest = S["AssignRequest"];
 export type PlatformReasonRequest = S["ReasonRequest"];
 export type FinanceDashboard = S["FinanceDashboard"];
 export type FinanceTile = S["FinanceTile"];
+export type ImportMappingRequest = S["ImportMappingRequest"];
 export type PartyDiscountsRequest = S["PartyDiscountsRequest"];
 export type PurchaseEntryRequest = S["PurchaseEntryRequest"];
 export type PurchaseEntryDetail = S["PurchaseEntryDetail"];
@@ -290,6 +310,9 @@ export type PrescriptionSummary = S["PrescriptionSummary"];
 export type PrescriptionPage = S["PrescriptionPage"];
 export type PrescriptionDetail = S["PrescriptionDetail"];
 export type PrescriptionOptions = S["PrescriptionOptions"];
+export type PrescriptionBillingView = S["PrescriptionBillingView"];
+export type PrescriptionBillingLine = S["PrescriptionBillingLine"];
+export type PrescriptionBillingInvoice = S["PrescriptionBillingInvoice"];
 export type PrescriptionAttachment = S["AttachmentSummary"];
 export type PrescriptionPolicy = S["VaultPolicy"];
 export type PrescriptionCaptureRequest = S["CaptureRequest"];
@@ -477,6 +500,12 @@ export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
 
+// pharmacist master (CMP-04)
+export type Pharmacist = S["Pharmacist"];
+export type PharmacistPage = S["PharmacistPage"];
+export type PharmacistOptions = S["PharmacistOptions"];
+export type PharmacistRequest = S["PharmacistRequest"];
+
 // NPPA / DPCO ceiling prices and the advisory MRP check (CMP-12)
 export type CeilingEntry = S["CeilingEntry"];
 export type CeilingEntryPage = S["CeilingEntryPage"];
@@ -491,6 +520,13 @@ export type BannedDrugOptions = S["BannedDrugOptions"];
 export type BannedDrugCheck = S["BannedDrugCheck"];
 export type BannedDrugRequest = S["BannedDrugRequest"];
 export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
+// restricted medicine alerts (CMP-09)
+export type RestrictedAlertRow = S["RestrictedAlertRow"];
+export type RestrictedAlertPage = S["RestrictedAlertPage"];
+export type RestrictedAlertOptions = S["RestrictedAlertOptions"];
+export type RestrictedAlertCheck = S["RestrictedAlertCheck"];
+export type RestrictedAlertWarning = S["RestrictedAlertWarning"];
+export type RestrictedAlertSummary = S["RestrictedAlertSummary"];
 
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];

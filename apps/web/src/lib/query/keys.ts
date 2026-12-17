@@ -127,13 +127,22 @@ export const keys = {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
+    // pharmacist master (/api/v1/pharmacists, CMP-04)
+    pharmacistOptions: ["compliance", "pharmacists", "options"] as const,
+    pharmacists: (filter: { q?: string; status?: string; branchId?: string }, page: number) => ["compliance", "pharmacists", "list", filter, page] as const,
     // NPPA ceiling prices and the MRP check (CMP-12)
     ceilingOptions: ["compliance", "ceiling", "options"] as const,
     ceilings: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "ceiling", "list", filter, page] as const,
     mrpCheck: (status: string, page: number) => ["compliance", "ceiling", "mrp-check", status, page] as const,
+    // Schedule H / H1 register (/api/v1/compliance/registers, CMP-01)
+    registerOptions: ["compliance", "register", "options"] as const,
+    registerEntries: (filter: Record<string, string | undefined>, page: number, size: number) => ["compliance", "register", "entries", filter, page, size] as const,
     // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
     bannedOptions: ["compliance", "banned-drugs", "options"] as const,
     banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
+    // restricted medicine alerts (/api/v1/compliance/restricted-alerts, CMP-09)
+    alertOptions: ["compliance", "restricted-alerts", "options"] as const,
+    alerts: (filter: Record<string, string | boolean | undefined>, page: number) => ["compliance", "restricted-alerts", "list", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -214,14 +223,25 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
     detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
     policy: ["prescriptions", "policy"] as const,
+    // prescription-linked billing (POS-06): one prescription as the counter needs it
+    billing: (id: string) => ["prescriptions", "billing", id] as const,
   },
 
+  // supplier payments (payment /api/v1/supplier-payments, ACC-02) — Nitheesh
+  payment: {
+    all: ["payment"] as const,
+    options: ["payment", "options"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
+    detail: (id: string) => ["payment", "detail", id] as const,
+  },
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,
     suppliers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "suppliers", filter, page] as const,
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
+    supplierLedger: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-ledger", id, filter, page] as const,
+    supplierOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-outstanding", id, filter, page] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
     salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
@@ -304,6 +324,8 @@ export const keys = {
     reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
     shortBookAll: ["purchase", "short-book"] as const,
     shortBook: (branchId: string) => ["purchase", "short-book", branchId] as const,
+    // purchase import mapping wizard (/purchase/import, PUR-04)
+    importMapping: (supplierId: string) => ["purchase", "import-mapping", supplierId] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,

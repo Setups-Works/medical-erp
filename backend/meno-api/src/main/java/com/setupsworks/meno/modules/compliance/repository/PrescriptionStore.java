@@ -186,6 +186,21 @@ public class PrescriptionStore {
                 .addValue("now", Timestamp.from(now)).addValue("actor", actor));
     }
 
+    /**
+     * Sets the invoice link of a prescription that has none, only while its version is still {@code expectedVersion}.
+     * Returns false when the row changed (or was linked) in the meantime.
+     */
+    public boolean linkInvoice(UUID tenantId, UUID id, UUID invoiceId, String invoiceNumber, long expectedVersion,
+            UUID actor, Instant now) {
+        return jdbc.update("""
+                update prescription set invoice_id = :invoiceId, invoice_number_snapshot = :invoiceNo,
+                       updated_at = :now, updated_by = :actor, version = version + 1
+                 where tenant_id = :tenant and id = :id and version = :version and invoice_id is null
+                """, new MapSqlParameterSource("invoiceId", invoiceId).addValue("invoiceNo", invoiceNumber)
+                .addValue("now", Timestamp.from(now)).addValue("actor", actor).addValue("tenant", tenantId)
+                .addValue("id", id).addValue("version", expectedVersion)) == 1;
+    }
+
     public void logAccess(UUID tenantId, UUID prescriptionId, UUID actor, String purpose, Instant now) {
         jdbc.update("insert into prescription_access_event (id, tenant_id, prescription_id, actor_id, purpose, accessed_at) values (:id, :tenant, :prescription, :actor, :purpose, :now)",
                 new MapSqlParameterSource("id", Uuids.v7()).addValue("tenant", tenantId).addValue("prescription", prescriptionId)

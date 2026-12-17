@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.catalog.service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -7,6 +8,7 @@ import java.util.UUID;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.repository.ItemHsnQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
+import com.setupsworks.meno.modules.catalog.repository.RestrictedItemQueries;
 import com.setupsworks.meno.modules.catalog.repository.ScheduleRuleStore;
 import com.setupsworks.meno.modules.catalog.repository.ItemSubstituteQueries;
 import com.setupsworks.meno.security.TenantContext;
@@ -26,12 +28,15 @@ class CatalogFacadeService implements CatalogFacade {
     private final ItemHsnQueries hsn;
     private final ScheduleRuleStore scheduleRules;
     private final ItemSubstituteQueries substitutes;
+    private final RestrictedItemQueries restricted;
 
-    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ScheduleRuleStore scheduleRules, ItemSubstituteQueries substitutes) {
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ScheduleRuleStore scheduleRules, ItemSubstituteQueries substitutes,
+            RestrictedItemQueries restricted) {
         this.store = store;
         this.hsn = hsn;
         this.scheduleRules = scheduleRules;
         this.substitutes = substitutes;
+        this.restricted = restricted;
     }
 
     @Override
@@ -80,5 +85,34 @@ class CatalogFacadeService implements CatalogFacade {
                 .map(d -> substitutes.find(tenantId, itemId, ItemSubstituteService.LIMIT).stream()
                         .filter(s -> !s.discontinued()).map(ItemSubstituteService.Substitute::id).toList())
                 .orElse(List.of());
+    }
+
+    @Override
+    public List<ScheduleRule> scheduleRules() {
+        return scheduleRules.list(TenantContext.requireTenantId()).stream()
+                .map(r -> new ScheduleRule(r.code(), r.label(), r.values().rxRequired(), r.values().registerRequired(),
+                        r.values().retentionYears(), r.values().source())).toList();
+    }
+
+    @Override
+    public RestrictedItemPage restrictedItems(String q, String scheduleCode, Collection<UUID> onlyItemIds, int offset,
+            int limit) {
+        return restricted.page(TenantContext.requireTenantId(), UNSCHEDULED_CODE, q, scheduleCode, onlyItemIds, offset,
+                limit);
+    }
+
+    @Override
+    public List<RestrictedGroup> restrictedGroups() {
+        return restricted.groups(TenantContext.requireTenantId(), UNSCHEDULED_CODE);
+    }
+
+    @Override
+    public long countRestrictedAmong(Collection<UUID> itemIds) {
+        return restricted.countAmong(TenantContext.requireTenantId(), UNSCHEDULED_CODE, itemIds);
+    }
+
+    @Override
+    public Optional<RestrictedItem> classifiedItem(UUID itemId) {
+        return restricted.find(TenantContext.requireTenantId(), UNSCHEDULED_CODE, itemId);
     }
 }

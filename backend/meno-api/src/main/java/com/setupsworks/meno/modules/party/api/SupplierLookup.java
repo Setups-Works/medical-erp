@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.party.api;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -8,6 +11,15 @@ public interface SupplierLookup {
 
     /** The tenant's supplier; empty for a customer, doctor, unknown id or another tenant's id. */
     Optional<SupplierRef> find(UUID tenantId, UUID id);
+
+    /** Names of the tenant's suppliers among {@code ids} (an id that is not a supplier of the tenant is left out). */
+    default Map<UUID, String> names(UUID tenantId, Collection<UUID> ids) {
+        Map<UUID, String> names = new HashMap<>();
+        for (UUID id : ids) {
+            find(tenantId, id).ifPresent(s -> names.put(id, s.name()));
+        }
+        return names;
+    }
 
     record SupplierRef(UUID id, String code, String name, String gstin, boolean active) {
     }

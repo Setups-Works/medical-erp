@@ -28,6 +28,8 @@ public enum AuditAction {
     MERGE("Merged"),
     EXPORT("Downloaded"),
     ACTIVATE("Activated"),
+    CLEAR("Marked cleared"),
+    REVERSE("Reversed"),
     DELETE("Removed");
 
     private final String label;
