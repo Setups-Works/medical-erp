@@ -445,6 +445,16 @@ export type DeviceCounterRequest = S["DeviceCounterRequest"];
 export type PracticeView = S["PracticeView"];
 export type PracticeSessionView = S["PracticeSessionView"];
 export type PracticeStepView = S["PracticeStepView"];
+// Set-up help (AUT-14): call request, support access consent, what support did.
+export type HelpView = S["HelpView"];
+export type HelpCallRequestView = S["HelpCallRequestView"];
+export type HelpCallRequestBody = S["HelpCallRequestBody"];
+export type HelpSupportGrantView = S["HelpSupportGrantView"];
+export type HelpSupportAccessBody = S["HelpSupportAccessBody"];
+export type HelpSupportEventView = S["HelpSupportEventView"];
+export type HelpSupportEventPage = S["HelpSupportEventPage"];
+export type HelpPartnerView = S["HelpPartnerView"];
+export type HelpLimitsView = S["HelpLimitsView"];
 
 // feature flags, channels and desktop releases (PLT-39)
 export type PlatformFlag = S["PlatformFlag"];

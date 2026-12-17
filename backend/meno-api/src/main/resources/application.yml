@@ -75,6 +75,25 @@ meno:
       enabled: ${MENO_INVENTORY_RECONCILIATION_ENABLED:true}
       cron: ${MENO_INVENTORY_RECONCILIATION_CRON:0 30 2 * * *}
       zone: ${MENO_INVENTORY_RECONCILIATION_ZONE:Asia/Kolkata}
+  tenancy:
+    # Set-up help (AUT-14): call-request windows (code + words shown), how far ahead a call may be asked for, and the
+    # hours a support access grant may last. Builder's choices, Prakalya / Nitheesh to confirm (tenancy AGENTS.md).
+    help:
+      zone: Asia/Kolkata
+      max-advance-days: 30
+      min-hours: 1
+      default-hours: 24
+      max-hours: 168
+      history-size: 50
+      events-page-size: 20
+      events-max-page-size: 100
+      call-windows:
+        - code: MORNING
+          label: Morning (9 am to 12 noon)
+        - code: AFTERNOON
+          label: Afternoon (12 noon to 4 pm)
+        - code: EVENING
+          label: Evening (4 pm to 7 pm)
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}

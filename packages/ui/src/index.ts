@@ -11,7 +11,7 @@ export { Card, Badge, Kbd, Callout, Skeleton, Wordmark, Progress, PageHeader, Em
 export { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
 export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataColumn } from "./components/list";
 export { Icon, type IconName } from "./icons/icon";
-export { formatCount, formatDate, formatDateLong, formatFileSize, formatFinancialYear, formatMoney, isoDateInZone } from "./format";
+export { formatCount, formatDate, formatDateLong, formatFileSize, formatFinancialYear, formatInstantInZone, formatMoney, isoDateInZone } from "./format";
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from "./components/dialog";
 export { Sheet } from "./components/sheet";
 export { ConfirmDialog } from "./components/confirm";

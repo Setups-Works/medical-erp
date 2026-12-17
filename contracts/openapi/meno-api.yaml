@@ -237,6 +237,9 @@ tags:
   name: Company profile
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "Ask for a set-up call and give or stop time-boxed support access.\
+    \ Consent record only: no support tool reads data with it yet. There is no chat."
+  name: Set-up help
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
@@ -1207,6 +1210,8 @@ paths:
           - PRINTER_PROFILE
           - COUNTER
           - PRACTICE_SESSION
+          - CALL_REQUEST
+          - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
           - SALESMAN
@@ -1417,6 +1422,8 @@ paths:
           - PRINTER_PROFILE
           - COUNTER
           - PRACTICE_SESSION
+          - CALL_REQUEST
+          - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
           - SALESMAN
@@ -9674,6 +9681,270 @@ paths:
       summary: Go live
       tags:
       - Onboarding
+  /api/v1/onboarding/help:
+    get:
+      description: "The open call request, the grant in force (derived from the database\
+        \ clock), the grant history, the newest support activity (page one), the sign-up\
+        \ partner code (null when none) and the limits the form needs. chat.available\
+        \ is false: there is no chat yet."
+      operationId: getSetUpHelp
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Whole state
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Set-up help: call request, support access, what support did"
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/call-requests:
+    post:
+      description: One open request per business. MENO staff handling requests is
+        not built yet. Send an optional Idempotency-Key (UUID); a repeat is refused
+        with 409 while the first is open.
+      operationId: requestSetUpCall
+      parameters:
+      - description: Client-generated UUID; optional
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpCallRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Requested; whole state
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "COMMON_VALIDATION_FAILED, TENANCY_HELP_CALL_DATE_INVALID,\
+            \ TENANCY_HELP_CALL_WINDOW_INVALID, TENANCY_OPTION_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_HELP_CALL_ALREADY_OPEN
+      summary: Ask for a set-up call
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/call-requests/{id}/cancel:
+    post:
+      description: "If-Match: its version."
+      operationId: cancelSetUpCall
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Cancelled; whole state
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_HELP_CALL_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "TENANCY_HELP_CALL_NOT_OPEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel the open call request
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/support-access:
+    post:
+      description: "scope VIEW or ASSIST and grantedToKind SUPPORT or PARTNER are\
+        \ both required (nothing is chosen for the owner). hours between the configured\
+        \ minimum and maximum. The grant starts now and ends hours later by the server's\
+        \ clock; it can only be stopped, never changed. One active grant per business.\
+        \ It records consent only: nothing can read or change data with it yet. Send\
+        \ an optional Idempotency-Key (UUID); a repeat is refused with 409 while the\
+        \ first is active."
+      operationId: grantSupportAccess
+      parameters:
+      - description: Client-generated UUID; optional
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpSupportAccessBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Granted; whole state
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "COMMON_VALIDATION_FAILED, TENANCY_SUPPORT_ACCESS_HOURS_INVALID,\
+            \ TENANCY_SUPPORT_ACCESS_NO_PARTNER"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_SUPPORT_ACCESS_ALREADY_ACTIVE
+      summary: Give time-boxed support access (consent only)
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/support-access/{id}/revoke:
+    post:
+      description: "If-Match: its version. Only a grant that is active right now;\
+        \ an ended one answers 409."
+      operationId: revokeSupportAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Stopped; whole state
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_SUPPORT_ACCESS_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "TENANCY_SUPPORT_ACCESS_NOT_ACTIVE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Stop support access now (final)
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/support-events:
+    get:
+      description: Written only by future MENO support tools; empty today.
+      operationId: listSupportEvents
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSupportEventPage"
+          description: One page of events
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSupportEventPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What support did (page envelope, newest first)"
+      tags:
+      - Set-up help
   /api/v1/onboarding/licences:
     get:
       operationId: licences
@@ -24574,6 +24845,247 @@ components:
         openCount:
           type: integer
           format: int64
+    HelpCallRequestBody:
+      type: object
+      properties:
+        language:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "|[A-Z][A-Z0-9_]{0,29}"
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          minLength: 1
+          pattern: "[6-9][0-9]{9}"
+        preferredDate:
+          type: string
+          format: date
+        window:
+          type: string
+          minLength: 1
+          pattern: "[A-Z][A-Z0-9_]{0,29}"
+      required:
+      - phone
+      - preferredDate
+      - window
+    HelpCallRequestView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        note:
+          type: string
+        phone:
+          type: string
+        preferredDate:
+          type: string
+          format: date
+        requestedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        window:
+          type: string
+        windowLabel:
+          type: string
+    HelpCallWindowView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    HelpChatView:
+      type: object
+      properties:
+        available:
+          type: boolean
+    HelpLanguageView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    HelpLimitsView:
+      type: object
+      properties:
+        callWindows:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpCallWindowView"
+        defaultHours:
+          type: integer
+          format: int32
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpLanguageView"
+        maxAdvanceDays:
+          type: integer
+          format: int32
+        maxHours:
+          type: integer
+          format: int32
+        minHours:
+          type: integer
+          format: int32
+        timeZone:
+          type: string
+    HelpPartnerView:
+      type: object
+      properties:
+        code:
+          type: string
+        linked:
+          type: boolean
+    HelpSupportAccessBody:
+      type: object
+      properties:
+        grantedToKind:
+          type: string
+          enum:
+          - SUPPORT
+          - PARTNER
+        hours:
+          type: integer
+          format: int32
+          maximum: 720
+          minimum: 1
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        scope:
+          type: string
+          enum:
+          - VIEW
+          - ASSIST
+      required:
+      - grantedToKind
+      - hours
+      - scope
+    HelpSupportEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpSupportEventView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    HelpSupportEventView:
+      type: object
+      properties:
+        action:
+          type: string
+        actorName:
+          type: string
+        entityId:
+          type: string
+        entityType:
+          type: string
+        grantId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        summary:
+          type: string
+    HelpSupportGrantView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        durationHours:
+          type: integer
+          format: int32
+        expiresAt:
+          type: string
+          format: date-time
+        grantedAt:
+          type: string
+          format: date-time
+        grantedByName:
+          type: string
+        grantedToKind:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        partnerCode:
+          type: string
+        revokedAt:
+          type: string
+          format: date-time
+        revokedByName:
+          type: string
+        scope:
+          type: string
+        status:
+          type: string
+        timeLeftSeconds:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+    HelpView:
+      type: object
+      properties:
+        activeGrant:
+          $ref: "#/components/schemas/HelpSupportGrantView"
+        callRequest:
+          $ref: "#/components/schemas/HelpCallRequestView"
+        chat:
+          $ref: "#/components/schemas/HelpChatView"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpSupportEventView"
+        eventsTotal:
+          type: integer
+          format: int64
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpSupportGrantView"
+        limits:
+          $ref: "#/components/schemas/HelpLimitsView"
+        partner:
+          $ref: "#/components/schemas/HelpPartnerView"
+        serverTime:
+          type: string
+          format: date-time
     Hit:
       type: object
       properties:
@@ -31513,15 +32025,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +32091,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:

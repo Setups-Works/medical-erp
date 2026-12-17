@@ -65,6 +65,8 @@ public enum AuditEntity {
     PRINTER_PROFILE("Printer profile"),
     COUNTER("Counter"),
     PRACTICE_SESSION("Practice session"),
+    CALL_REQUEST("Set-up call request"),
+    SUPPORT_ACCESS_GRANT("Support access"),
     ALERT_RULE("Alert rule"),
     EMAIL_SETTING("Email notification settings"),
     SALESMAN("Salesman or agent"),
