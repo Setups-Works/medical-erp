@@ -212,6 +212,8 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
     detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
     policy: ["prescriptions", "policy"] as const,
+    // prescription-linked billing (POS-06): one prescription as the counter needs it
+    billing: (id: string) => ["prescriptions", "billing", id] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
@@ -302,6 +304,8 @@ export const keys = {
     reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
     shortBookAll: ["purchase", "short-book"] as const,
     shortBook: (branchId: string) => ["purchase", "short-book", branchId] as const,
+    // purchase import mapping wizard (/purchase/import, PUR-04)
+    importMapping: (supplierId: string) => ["purchase", "import-mapping", supplierId] as const,
     dashboard: ["purchase", "dashboard"] as const,
     supplierPricesAll: (supplierId: string) => ["purchase", "supplier-prices", supplierId] as const,
     supplierPrices: (supplierId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "supplier-prices", supplierId, filter, page] as const,

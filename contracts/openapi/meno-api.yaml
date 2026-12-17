@@ -17,6 +17,8 @@ tags:
   name: Restricted medicine alerts
 - description: Kits sold as one line and made of component medicines (master only).
   name: Bundles
+- description: "Which column and which item code means what, per supplier."
+  name: Purchase import mapping
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -11542,6 +11544,111 @@ paths:
       summary: Download an encrypted attachment for a recorded purpose
       tags:
       - Prescriptions
+  /api/v1/prescriptions/{id}/billing:
+    get:
+      description: Opened by POS with ?rx=id. Logged like the detail read with the
+        purpose fixed to DISPENSING. ETag = the version; canLink is true when it is
+        not linked and the caller may link.
+      operationId: billing
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "Prescription summary, drug lines and the linked sale"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND (also another business's)
+      summary: A prescription as counter billing needs it (no patient identity)
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-link:
+    post:
+      description: If-Match = the prescription version. The sale must be a posted
+        sale of this business and the prescription's branch. The same sale again changes
+        nothing (200); another sale is 409. Linking is not edited or removed here.
+      operationId: linkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Linked (or already linked to that sale); ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -11675,6 +11782,65 @@ paths:
       summary: One supplier debit note
       tags:
       - Purchase debit notes
+  /api/v1/purchase-import/mappings/{supplierId}:
+    get:
+      operationId: getImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Empty columns and items the first time
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PARTY_SUPPLIER_NOT_FOUND
+      summary: "The fields, and what this supplier's columns and item codes meant\
+        \ last time"
+      tags:
+      - Purchase import mapping
+    put:
+      operationId: saveImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportMappingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PURCHASE_IMPORT_COLUMN_REQUIRED and other PURCHASE_IMPORT_
+            codes
+      summary: Remember the columns and item codes
+      tags:
+      - Purchase import mapping
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -24958,6 +25124,28 @@ components:
           type: string
         required:
           type: boolean
+    ImportField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportItemCodeRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - itemId
+      - supplierCode
     ImportJobPage:
       type: object
       properties:
@@ -25076,6 +25264,21 @@ components:
       - validRows
       - version
       - warnings
+    ImportMappingRequest:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportItemCodeRequest"
+          maxItems: 5000
+          minItems: 0
+      required:
+      - columns
     ImportNewMaster:
       type: object
       properties:
@@ -25337,6 +25540,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    InvoiceLinkRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - invoiceId
     IssueView:
       type: object
       properties:
@@ -26340,6 +26551,18 @@ components:
       - manufacturer
       - marketer
       - name
+    MappedItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        supplierCode:
+          type: string
+        usable:
+          type: boolean
     MarkedRead:
       type: object
       properties:
@@ -28136,6 +28359,57 @@ components:
           format: uuid
         name:
           type: string
+    PrescriptionBillingInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    PrescriptionBillingLine:
+      type: object
+      properties:
+        drugName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        quantity:
+          type: number
+    PrescriptionBillingView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        canLink:
+          type: boolean
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionBillingLine"
+        linkedInvoice:
+          $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     PrescriptionDetail:
       type: object
       properties:
@@ -32778,6 +33052,24 @@ components:
           type: integer
           format: int64
         totalPages:
+          type: integer
+          format: int32
+    SupplierMapping:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportField"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MappedItem"
+        maxItems:
           type: integer
           format: int32
     SupplierPage:
