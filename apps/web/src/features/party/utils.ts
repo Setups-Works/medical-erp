@@ -51,8 +51,14 @@ export function balanceText(amount: string | undefined, side: string | undefined
 
 /** The ledger's document kinds in words. */
 export function ledgerDocLabel(docType: string | undefined): string {
-  return docType === "DEBIT_NOTE" ? "Debit note" : "Purchase invoice";
+  return docType === "DEBIT_NOTE" ? "Debit note" : docType === "PAYMENT" ? "Payment" : "Purchase invoice";
 }
+
+/** Where to open (and pay) a supplier's payments (ACC-02, /finance/payments?supplier=[id]). */
+export const supplierPaymentsHref = (id: string) => `/finance/payments/?supplier=${encodeURIComponent(id)}`;
+
+/** What the ledger and outstanding say about payments: said in plain words, always, even before the data loads. */
+export const PAYMENTS_INCLUDED = "Payments recorded on the Payments page are included; reversed ones are not.";
 
 /** One sentence on how the ageing counts days, from the API's basis code (the invoice has no due date column yet). */
 export function ageingBasisText(basis: string | undefined, creditDays: number | null | undefined): string {

@@ -177,6 +177,17 @@ export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
 export type SupplierOutstanding = S["SupplierOutstandingPage"];
 export type SupplierOutstandingBill = S["SupplierOutstandingBill"];
 export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
+
+// Supplier payments (ACC-02)
+export type SupplierPaymentOptions = S["SupplierPaymentOptions"];
+export type SupplierPaymentMode = S["SupplierPaymentMode"];
+export type SupplierPaymentPage = S["SupplierPaymentPage"];
+export type SupplierPaymentSummaryRow = S["SupplierPaymentSummaryRow"];
+export type SupplierPaymentTotals = S["SupplierPaymentTotals"];
+export type SupplierPaymentDetail = S["SupplierPaymentDetail"];
+export type SupplierPaymentAllocationRow = S["SupplierPaymentAllocationRow"];
+export type RecordSupplierPaymentRequest = S["RecordSupplierPaymentRequest"];
+export type ReverseSupplierPaymentRequest = S["ReverseSupplierPaymentRequest"];
 export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];

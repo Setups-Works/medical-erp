@@ -12,10 +12,10 @@ import java.util.UUID;
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.meno.modules.party.api.SupplierTerms;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Ageing;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Doc;
-import com.setupsworks.meno.modules.reporting.domain.SupplierLedgerMaths.Row;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Ageing;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Doc;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.Row;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -27,10 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The supplier ledger (/masters/suppliers/[id]/ledger, PTY-06): a statement of what the business owes one supplier,
- * built from POSTED purchase invoices (Cr) and POSTED purchase debit notes (Dr), oldest first with a running balance,
- * plus the supplier's opening balance when one is recorded. Drafts, reversed invoices and cancelled debit notes are not
- * listed and not counted. Payments, vouchers and journal entries do not exist yet, so the outstanding is "before
- * payments". Read-only; needs {@code party.ledger.view}. A customer, a doctor, an unknown id and another tenant's
+ * built from POSTED purchase invoices (Cr), POSTED purchase debit notes (Dr) and payments to the supplier (Dr), oldest
+ * first with a running balance, plus the supplier's opening balance when one is recorded. Drafts, reversed invoices,
+ * cancelled debit notes and reversed payments are not listed and not counted. Vouchers and journal entries do not
+ * exist yet, so nothing else changes the balance. Read-only; needs {@code party.ledger.view}. A customer, a doctor, an unknown id and another tenant's
  * supplier all answer the same 404. The maths is in {@link SupplierLedgerMaths}.
  * <p>
  * Reads every posted document of the supplier into memory (a supplier has at most some thousands) so that a page's
@@ -70,7 +70,7 @@ public class SupplierLedgerService {
     }
 
     @Schema(name = "SupplierLedgerTotals")
-    public record LedgerTotals(String billed, String debitNotes, String outstanding, String outstandingSide) {
+    public record LedgerTotals(String billed, String debitNotes, String payments, String outstanding, String outstandingSide) {
     }
 
     @Schema(name = "SupplierLedgerBucket")
@@ -125,9 +125,14 @@ public class SupplierLedgerService {
 
         BigDecimal billed = BigDecimal.ZERO;
         BigDecimal debited = BigDecimal.ZERO;
+        BigDecimal paid = BigDecimal.ZERO;
         for (Row r : rows) {
             billed = billed.add(r.credit());
-            debited = debited.add(r.debit());
+            if (r.doc().type() == SupplierLedgerMaths.DocType.PAYMENT) {
+                paid = paid.add(r.debit());
+            } else {
+                debited = debited.add(r.debit());
+            }
         }
         BigDecimal closing = rows.isEmpty() ? windowOpening : rows.get(rows.size() - 1).balance();
 
@@ -140,12 +145,14 @@ public class SupplierLedgerService {
         List<Doc> aged = scope.stream().filter(d -> !d.date().isAfter(asOf)).toList();
         Integer creditDays = t.creditDays();
         Ageing ageing = SupplierLedgerMaths.ageing(partyOpening, aged,
-                d -> creditDays == null ? d.date() : d.date().plusDays(creditDays), asOf, properties.ageingBucketsDays());
+                d -> creditDays == null ? d.date() : d.date().plusDays(creditDays), asOf, properties.ageingBucketsDays(),
+                SupplierLedgerMaths.applied(aged, loaded.payments()));
 
         return new SupplierLedger(new LedgerSupplier(supplier.id(), supplier.name(), supplier.gstin()),
                 balance(windowOpening), openingRecorded, pageRows,
                 new LedgerTotals(SupplierLedgerMaths.money(billed).toPlainString(),
-                        SupplierLedgerMaths.money(debited).toPlainString(), closing.abs().toPlainString(),
+                        SupplierLedgerMaths.money(debited).toPlainString(), SupplierLedgerMaths.money(paid).toPlainString(),
+                        closing.abs().toPlainString(),
                         SupplierLedgerMaths.side(closing)),
                 new LedgerAgeing(asOf, creditDays == null ? BASIS_INVOICE_DATE : BASIS_CREDIT_DAYS, creditDays,
                         ageing.buckets().stream().map(b -> new LedgerBucket(b.label(), b.fromDays(), b.toDays(),
@@ -165,17 +172,17 @@ public class SupplierLedgerService {
         return new LedgerBalance(signed.abs().toPlainString(), SupplierLedgerMaths.side(signed));
     }
 
-    /** Plain statements of what this statement is not. The first one is always the payments note (the screen shows it as the banner). */
+    /** Plain statements of what this statement is. The first one is always the payments note (the screen shows it as the banner). */
     private static List<String> notes(boolean openingRecorded, boolean branchFiltered) {
         List<String> notes = new ArrayList<>();
-        notes.add("Payments to suppliers are not recorded yet, so the outstanding is bills minus debit notes, before payments.");
+        notes.add("Payments recorded on the Payments page are included; reversed payments are not.");
         if (!openingRecorded) {
             notes.add("No opening balance is recorded for this supplier.");
         }
         if (branchFiltered) {
             notes.add("The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out.");
         }
-        notes.add("Debit notes are applied to the oldest bills first when ageing the outstanding.");
+        notes.add("When ageing the outstanding, a payment goes to the bills it was allocated to, then debit notes and payments on account clear the oldest bills first.");
         return notes;
     }
 

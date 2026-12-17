@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.purchase.service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,5 +24,11 @@ class PurchaseLedgerService implements PurchaseLedgerSource {
     @Transactional(readOnly = true)
     public List<LedgerInvoice> postedInvoices(UUID tenantId, UUID supplierId) {
         return queries.postedInvoices(tenantId, supplierId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InvoiceRef> invoices(UUID tenantId, Collection<UUID> ids) {
+        return ids.isEmpty() ? List.of() : queries.invoices(tenantId, ids);
     }
 }

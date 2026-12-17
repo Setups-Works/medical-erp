@@ -7,7 +7,7 @@ const useMock = (page: Page, value: string) => page.evaluate((v) => sessionStora
 
 /**
  * Supplier ledger (PTY-06) on the MSW mocks: the owner opens a supplier's ledger from its details, sees the plain-words
- * banner (payments are not recorded yet), the totals, the ageing, entries with a running balance and Dr / Cr words, the
+ * banner (payments are included), the totals, the ageing, entries with a running balance and Dr / Cr words, the
  * branch filter, paging with a running balance that carries over, an opening balance with no entries, an empty ledger, the
  * error state with Try again, and Esc back to the supplier. The documents are synthetic; "today" in the mock is fixed.
  */
@@ -19,7 +19,7 @@ test.describe("supplier ledger", () => {
     await page.getByTestId("supplier-ledger-link").click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Ledger of Sample Distributors" })).toBeVisible();
-    await expect(page.getByTestId("ledger-payments-banner")).toContainText("Payments to suppliers are not recorded yet");
+    await expect(page.getByTestId("ledger-payments-banner")).toContainText("Payments recorded on the Payments page are included");
     const figures = page.getByTestId("report-figures");
     await expect(figures).toContainText("₹3,750.00");
     await expect(figures).toContainText("₹300.00");
@@ -73,10 +73,10 @@ test.describe("supplier ledger", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Ledger of Example Wholesale Medicals" })).toBeVisible();
     await expect(page.getByTestId("ledger-opening")).toContainText("₹1,500.00 Cr");
     await expect(page.getByTestId("report-figures")).toContainText("₹1,500.00 Cr");
-    await expect(page.getByText("No bills or debit notes from this supplier yet.")).toBeVisible();
+    await expect(page.getByText("No bills, debit notes or payments for this supplier yet.")).toBeVisible();
 
     await page.goto("/masters/suppliers/ledger/?id=00000000-0000-4000-8000-000000000a02");
-    await expect(page.getByText("No bills or debit notes from this supplier yet.")).toBeVisible();
+    await expect(page.getByText("No bills, debit notes or payments for this supplier yet.")).toBeVisible();
     await expect(page.getByTestId("report-figures")).toContainText("₹0.00");
   });
 

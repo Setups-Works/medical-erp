@@ -96,6 +96,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Supplier ledger feed (PTY-06, Hub BE #1314, 17-12-2026)
 `purchase.api.PurchaseLedgerSource.postedInvoices(tenantId, supplierId)` (read-only, no permission check): the supplier's POSTED invoices (id, number, date, branch, grand total), oldest first. `PurchaseLedgerService` over `PurchaseLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
 
+
+## Supplier payments (ACC-02)
+- `PurchaseLedgerSource.invoices(tenantId, ids)` (any status, returns `InvoiceRef`) was added for `payment`, which checks that a bill is a POSTED invoice of the same supplier and branch before a payment is allocated to it.
 ## Built: purchase import mapping (Hub #512, PUR-04, 16-12-2026, V202612161200)
 - `GET|PUT /api/v1/purchase-import/mappings/{supplierId}` (`purchase.import.manage`: OWNER, INVENTORY_MANAGER). Per supplier: which file column is which field (`supplier_import_mapping`) and which supplier item code is which medicine (`supplier_item_map`, code lower-cased and trimmed). A save replaces the columns and adds or changes the given codes; others stay. Audited on the supplier. Errors `PURCHASE_IMPORT_*`; `meno.purchase.import.max-items` (1000).
 - The fields (supplierCode, batchNo, expiry, qty, rate, mrp required; itemName, freeQty, discountPct optional) come from the API.

@@ -1,9 +1,11 @@
 package com.setupsworks.meno.modules.purchase.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.meno.modules.purchase.api.PurchaseLedgerSource.InvoiceRef;
 import com.setupsworks.meno.modules.purchase.api.PurchaseLedgerSource.LedgerInvoice;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -31,5 +33,15 @@ public class PurchaseLedgerQueries {
                 (rs, n) -> new LedgerInvoice(rs.getObject("id", UUID.class), rs.getString("doc_no"),
                         rs.getObject("doc_date", LocalDate.class), rs.getObject("branch_id", UUID.class),
                         rs.getString("branch_name"), rs.getBigDecimal("grand_total")));
+    }
+
+    public List<InvoiceRef> invoices(UUID tenantId, Collection<UUID> ids) {
+        return jdbc.query("""
+                select id, doc_no, doc_date, party_id, branch_id, status, grand_total
+                  from purchase_invoice where tenant_id = :tenantId and id in (:ids)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", ids),
+                (rs, n) -> new InvoiceRef(rs.getObject("id", UUID.class), rs.getString("doc_no"),
+                        rs.getObject("doc_date", LocalDate.class), rs.getObject("party_id", UUID.class),
+                        rs.getObject("branch_id", UUID.class), rs.getString("status"), rs.getBigDecimal("grand_total")));
     }
 }

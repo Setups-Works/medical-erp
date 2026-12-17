@@ -7,7 +7,7 @@ const useMock = (page: Page, value: string) => page.evaluate((v) => sessionStora
 
 /**
  * Supplier outstanding (PTY-06 + ACC-09) on the MSW mocks: the owner opens it from the supplier's details, sees the
- * plain-words banner (payments are not recorded yet), the totals, the ageing and the open bills with their age in words,
+ * plain-words banner (payments are included), the totals, the ageing and the open bills with their age in words,
  * the branch filter, paging, an opening balance with no bills, an empty supplier, the error state with Try again, the
  * links to the details and the ledger, and Esc back to the supplier. The documents are the ledger's synthetic ones.
  */
@@ -19,7 +19,7 @@ test.describe("supplier outstanding", () => {
     await page.getByTestId("supplier-outstanding-link").click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Outstanding for Sample Distributors" })).toBeVisible();
-    await expect(page.getByTestId("outstanding-payments-banner")).toContainText("Payments to suppliers are not recorded yet");
+    await expect(page.getByTestId("outstanding-payments-banner")).toContainText("Payments recorded on the Payments page are included");
     const figures = page.getByTestId("outstanding-figures");
     await expect(figures).toContainText("₹3,750.00"); // billed
     await expect(figures).toContainText("₹300.00"); // debit notes

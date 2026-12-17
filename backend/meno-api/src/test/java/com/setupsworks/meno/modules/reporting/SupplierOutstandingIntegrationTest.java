@@ -125,7 +125,7 @@ class SupplierOutstandingIntegrationTest {
                 .andExpect(jsonPath("$.ageing.buckets[4].amount").value("250.0000"))
                 .andExpect(jsonPath("$.ageing.total").value("550.0000"))
                 .andExpect(jsonPath("$.branches.length()").value(1))
-                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("Payments to suppliers are not recorded")));
+                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("Payments recorded on the Payments page are included")));
         // An earlier as-of date leaves later bills and debit notes out: PI/1 and PI/4 only, DN/1 not yet raised.
         call(get(BASE + supplier + "/outstanding?asOf=2026-08-15"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(2))

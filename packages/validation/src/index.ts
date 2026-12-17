@@ -51,5 +51,6 @@ export * from "./shortBook";
 export * from "./onboardingData";
 export * from "./supplierLedger";
 export * from "./supplierOutstanding";
+export * from "./supplierPayment";
 export * from "./scheduleRegister";
 export * from "./restrictedAlert";
