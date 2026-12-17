@@ -36,6 +36,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Built: supplier bank account (PTY-01, Hub #185, 12-12-2026)
 - `GET|PUT /api/v1/suppliers/{id}/bank-account` (If-Match to replace), one per supplier, encrypted like `bank_account`; reads `party.api.SupplierLookup`. Needs `party.supplier.view` / `party.bank.manage` (OWNER, ACCOUNTANT; Prakalya to confirm).
 - Not built (PTY-20): several accounts, UPI ID, maker-checker approval of changes.
+- Party merge (PTY-31): a supplier's bank account is NOT moved (payment-diversion risk, sealed per supplier id); `PaymentPartyMergeListener` only counts it for the preview. Saving an account for a merged supplier is 409 `PARTY_MERGED`.
 
 ## Built: supplier payments (ACC-02, `/finance/payments`, Hub BE #1318 / FE #1319, 17-12-2026, V202612171500)
 **This touches money and stock-of-debt: tech lead Nitheesh (owner of `payment`) must review it before merge.**

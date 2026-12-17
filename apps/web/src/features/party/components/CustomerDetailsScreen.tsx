@@ -8,7 +8,8 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
-import { creditDaysText, partyTypeLabel, stateText } from "../utils";
+import { creditDaysText, customerHref, partyTypeLabel, stateText } from "../utils";
+import { PartyMergedNotice } from "./PartyMergedNotice";
 import { CustomerHealthCard } from "./CustomerHealthCard";
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SalesSetupCard } from "./SalesSetupCard";
@@ -117,6 +118,7 @@ export function CustomerDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="customer-details">
       {header}
+      <PartyMergedNotice intoId={data.mergedIntoId} intoName={data.mergedIntoName} href={customerHref} noun="customer" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Profile customer={data} />
         <Business customer={data} />

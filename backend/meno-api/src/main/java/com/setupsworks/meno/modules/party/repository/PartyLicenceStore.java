@@ -22,7 +22,8 @@ public class PartyLicenceStore {
         this.jdbc = jdbc;
     }
 
-    public record Scanned(UUID licenceId, String partyType, String partyName, String number, UUID scanFileId) {
+    public record Scanned(UUID licenceId, String partyType, String partyName, String number, UUID scanFileId,
+            boolean merged) {
     }
 
     public record Expiring(UUID licenceId, UUID partyId, String partyType, String partyName, String number,
@@ -31,12 +32,13 @@ public class PartyLicenceStore {
 
     public Optional<Scanned> find(UUID tenantId, UUID partyId, UUID licenceId) {
         return jdbc.query("""
-                select l.id, p.party_type, p.name, l.number, l.scan_file_id
+                select l.id, p.party_type, p.name, l.number, l.scan_file_id, p.merged_into_id is not null as merged
                   from party_licence l join party p on p.id = l.party_id and p.tenant_id = l.tenant_id
                  where l.tenant_id = :tenantId and l.party_id = :partyId and l.id = :id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("partyId", partyId).addValue("id", licenceId),
                 (rs, n) -> new Scanned(rs.getObject("id", UUID.class), rs.getString("party_type"), rs.getString("name"),
-                        rs.getString("number"), rs.getObject("scan_file_id", UUID.class))).stream().findFirst();
+                        rs.getString("number"), rs.getObject("scan_file_id", UUID.class), rs.getBoolean("merged")))
+                .stream().findFirst();
     }
 
     public void setScan(UUID tenantId, UUID licenceId, UUID fileId, UUID userId, Instant now) {

@@ -71,4 +71,11 @@ public class SupplierBankStore {
                 .addValue("wrappedKey", sealed.wrappedKey()).addValue("keyId", sealed.keyId())
                 .addValue("now", Timestamp.from(row.updatedAt())).addValue("userId", userId);
     }
+
+    /** How many party_bank_account rows a party holds (Party merge preview, PTY-31); a merge leaves them where they are. */
+    public long countAccounts(UUID tenantId, UUID partyId) {
+        Long n = jdbc.queryForObject("select count(*) from party_bank_account where tenant_id = :tenantId and party_id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId), Long.class);
+        return n == null ? 0 : n;
+    }
 }

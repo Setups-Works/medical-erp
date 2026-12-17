@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.party.repository.PartyMergeStore;
 import com.setupsworks.meno.modules.party.repository.CustomerQueries;
 import com.setupsworks.meno.modules.tenancy.api.TenantFacade;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -25,19 +26,22 @@ public class CustomerDetailService {
     private final TenantFacade tenants;
     private final PermissionChecker permissions;
     private final PartyProfile profile;
+    private final PartyMergeStore merges;
 
     CustomerDetailService(CustomerQueries queries, TenantFacade tenants, PermissionChecker permissions,
-            PartyProfile profile) {
+            PartyProfile profile, PartyMergeStore merges) {
         this.queries = queries;
         this.tenants = tenants;
         this.permissions = permissions;
         this.profile = profile;
+        this.merges = merges;
     }
 
     /** Everything the list shows plus the state's name and when the customer was created. */
     public record CustomerDetail(UUID id, String type, String code, String name, String printName, String gstin,
             String stateCode, String stateName, String phone, Integer creditDays, boolean active,
-            Instant createdAt, Instant updatedAt, long version, PartyProfile.Parts profile) {
+            Instant createdAt, Instant updatedAt, long version, PartyProfile.Parts profile,
+            UUID mergedIntoId, String mergedIntoName) {
     }
 
     @Transactional(readOnly = true)
@@ -48,8 +52,10 @@ public class CustomerDetailService {
                         "This customer doesn't exist."));
         CustomerQueries.Row r = d.row();
         String stateName = r.stateCode() == null ? null : tenants.stateName(r.stateCode()).orElse(null);
+        PartyMergeStore.MergedInto merged = merges.mergedInto(TenantContext.requireTenantId(), r.id()).orElse(null);
         return new CustomerDetail(r.id(), r.type(), r.code(), r.name(), r.printName(), r.gstin(), r.stateCode(),
                 stateName, r.phone(), r.creditDays(), r.active(), d.createdAt(), r.updatedAt(), r.version(),
-                profile.load(TenantContext.requireTenantId(), r.id()));
+                profile.load(TenantContext.requireTenantId(), r.id()),
+                merged == null ? null : merged.id(), merged == null ? null : merged.name());
     }
 }

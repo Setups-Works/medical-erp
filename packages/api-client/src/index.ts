@@ -548,6 +548,11 @@ export type CustomerHealthStatus = S["HealthStatus"];
 export type CustomerHealthRequest = S["HealthRequest"];
 export type CustomerSalesSetup = S["SalesSetup"];
 export type CustomerSalesSetupRequest = S["SalesSetupRequest"];
+
+// Party merge (PTY-31)
+export type PartyMergeCandidate = S["PartyMergeCandidate"];
+export type PartyMergePreview = S["PartyMergePreview"];
+export type PartyMergeResult = S["PartyMergeResult"];
 export type LicenseState = S["LicenseState"];
 export type LicenseLimits = S["LicenseLimits"];
 export type LicensePlan = S["LicensePlan"];
