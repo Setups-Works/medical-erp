@@ -1447,6 +1447,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/restricted-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Restricted medicines with their alerts (page envelope)
+         * @description Active medicines under a schedule other than the 'no schedule' one, or with the prescription flag on, by schedule then name. Each carries warnings (PRESCRIPTION_REQUIRED, REGISTER_REQUIRED, RETENTION; status REQUIRED, NOT_REQUIRED or NOT_CONFIRMED) built only from what the pharmacy recorded in Drug classification, and any ACTIVE banned or recalled entry. Filters (optional): q (2+ characters over name, generic name, code), schedule (a code from /options), onlyBanned. size defaults to meno.compliance.alerts.default-page-size, at most max-page-size. summary counts the whole list. Needs compliance.alerts.view.
+         */
+        get: operations["listRestrictedAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/restricted-alerts/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The alert for one medicine
+         * @description The seam counter billing will call: the same alert as a list row for any medicine of the business (restricted=false and no warnings for an unrestricted one). mode is always ADVISORY: nothing is shown or refused at the sale yet. Needs compliance.alerts.view.
+         */
+        get: operations["checkRestrictedMedicine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/restricted-alerts/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the restricted medicine alerts screen
+         * @description The drug schedules with whether the pharmacy has recorded their rules (RECORDED, PARTLY_RECORDED, NOT_CONFIRMED), the limits, and mode: ADVISORY while billing does not show these alerts.
+         */
+        get: operations["getRestrictedAlertOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compositions": {
         parameters: {
             query?: never;
@@ -12266,6 +12326,81 @@ export interface components {
                 [key: string]: boolean;
             };
         };
+        RestrictedAlertBanned: {
+            active?: boolean;
+            batchNo?: string;
+            /** Format: int32 */
+            entryCount?: number;
+            kind?: string;
+            referenceNo?: string;
+            title?: string;
+        };
+        RestrictedAlertCheck: {
+            alert?: components["schemas"]["RestrictedAlertRow"];
+            /** Format: uuid */
+            itemId?: string;
+            mode?: string;
+        };
+        RestrictedAlertLimits: {
+            /** Format: int32 */
+            defaultPageSize?: number;
+            /** Format: int32 */
+            maxPageSize?: number;
+            /** Format: int32 */
+            minSearchLength?: number;
+        };
+        RestrictedAlertOptions: {
+            limits?: components["schemas"]["RestrictedAlertLimits"];
+            mode?: string;
+            schedules?: components["schemas"]["RestrictedAlertSchedule"][];
+        };
+        RestrictedAlertPage: {
+            items?: components["schemas"]["RestrictedAlertRow"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["RestrictedAlertSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RestrictedAlertRow: {
+            banned?: components["schemas"]["RestrictedAlertBanned"];
+            dosageForm?: string;
+            genericName?: string;
+            /** Format: uuid */
+            itemId?: string;
+            name?: string;
+            packLabel?: string;
+            restricted?: boolean;
+            rxRequired?: boolean;
+            scheduleCode?: string;
+            scheduleLabel?: string;
+            source?: string;
+            warnings?: components["schemas"]["RestrictedAlertWarning"][];
+        };
+        RestrictedAlertSchedule: {
+            code?: string;
+            label?: string;
+            status?: string;
+        };
+        RestrictedAlertSummary: {
+            /** Format: int64 */
+            restrictedMedicines?: number;
+            /** Format: int64 */
+            withBannedMatch?: number;
+            /** Format: int64 */
+            withUnconfirmedRules?: number;
+        };
+        RestrictedAlertWarning: {
+            key?: string;
+            status?: string;
+            text?: string;
+            /** Format: int32 */
+            years?: number;
+        };
         RetailDashboard: {
             tiles?: components["schemas"]["RetailTile"][];
         };
@@ -17849,6 +17984,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CeilingEntry"];
+                };
+            };
+        };
+    };
+    listRestrictedAlerts: {
+        parameters: {
+            query?: {
+                q?: string;
+                schedule?: string;
+                onlyBanned?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of alerts and the counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertPage"];
+                };
+            };
+            /** @description COMPLIANCE_ALERT_SEARCH_TOO_SHORT, COMPLIANCE_ALERT_SCHEDULE_INVALID, COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertPage"];
+                };
+            };
+        };
+    };
+    checkRestrictedMedicine: {
+        parameters: {
+            query: {
+                itemId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertCheck"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED (itemId missing or not a UUID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertCheck"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertCheck"];
+                };
+            };
+            /** @description COMPLIANCE_ALERT_ITEM_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertCheck"];
+                };
+            };
+        };
+    };
+    getRestrictedAlertOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestrictedAlertOptions"];
                 };
             };
         };
