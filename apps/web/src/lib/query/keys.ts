@@ -13,6 +13,9 @@ export const keys = {
     options: ["onboarding", "options"] as const,
     step: (step: string) => ["onboarding", "step", step] as const,
     readiness: ["onboarding", "go-live"] as const,
+    // set-up help (tenancy /api/v1/onboarding/help, AUT-14)
+    help: ["onboarding", "help"] as const,
+    helpEvents: (size: number) => ["onboarding", "help", "events", size] as const,
   },
 
   // notification centre and alert rules (notification /api/v1/notifications, /api/v1/alert-rules, NTF-01, NTF-05) — Nitheesh

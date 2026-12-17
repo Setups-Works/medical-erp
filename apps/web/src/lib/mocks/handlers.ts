@@ -6,7 +6,7 @@
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
-import { db, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockHelp, type MockHelpCall, type MockHelpGrant, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -491,6 +491,148 @@ const practiceHandlers = [
   ),
 ];
 
+// ---------------------------------------------------------------- set-up help (tenancy HelpController, AUT-14)
+// E2E / dev switches, sessionStorage "meno.mock.help" (comma separated): "granted" (a View-only grant is already in force),
+// "expired" (an earlier grant has run out), "callrequested" (a call request is open), "partner" (a sign-up partner code),
+// "events" (support activity exists), "error" (every read fails with a 500), "noaccess" (no help permission).
+// Without a switch: nothing yet. The grant is a consent record only, as in the API: no mock endpoint reads data with it.
+const HELP_WINDOWS = [{ code: "MORNING", label: "Morning (9 am to 12 noon)" }, { code: "AFTERNOON", label: "Afternoon (12 noon to 4 pm)" }, { code: "EVENING", label: "Evening (4 pm to 7 pm)" }];
+const HELP_LIMITS = { minHours: 1, defaultHours: 24, maxHours: 168, maxAdvanceDays: 30, timeZone: "Asia/Kolkata" };
+const canHelp = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`tenancy.help.${p}`);
+const grantActive = (g: MockHelpGrant) => g.status === "ACTIVE" && Date.parse(g.expiresAt) > Date.now();
+function helpState(t: MockTenant, owner = "Owner"): MockHelp {
+  const h = (t.help ??= { call: [], grants: [], events: [], seeded: [] });
+  const once = (name: string, apply: () => void) => {
+    if (mockSwitch("meno.mock.help", name) && !h.seeded.includes(name)) {
+      h.seeded.push(name);
+      apply();
+    }
+  };
+  const hours = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+  once("partner", () => (h.partnerCode = "PARTNER-7"));
+  once("granted", () => h.grants.push({ id: newId(), scope: "VIEW", grantedToKind: "SUPPORT", status: "ACTIVE", durationHours: 24, grantedAt: hours(-1), grantedByName: owner, expiresAt: hours(23), version: 0 }));
+  once("expired", () => h.grants.push({ id: newId(), scope: "ASSIST", grantedToKind: "SUPPORT", status: "ACTIVE", durationHours: 2, grantedAt: hours(-5), grantedByName: owner, expiresAt: hours(-3), version: 0 }));
+  once("callrequested", () => h.call.push({ id: newId(), status: "REQUESTED", preferredDate: today(), window: "AFTERNOON", phone: "+919876543210", note: "Please call after lunch", requestedAt: new Date().toISOString(), version: 0 }));
+  once("events", () => {
+    const g = h.grants[0];
+    if (g) h.events.push({ id: newId(), grantId: g.id, occurredAt: hours(-0.5), actorName: "Asha (MENO support)", action: "VIEWED_ITEMS", entityType: "ITEM", summary: "Looked at the medicine list" });
+  });
+  return h;
+}
+function helpView(t: MockTenant, owner: string) {
+  const h = helpState(t, owner);
+  const callWindow = (c: MockHelpCall) => ({ ...c, windowLabel: HELP_WINDOWS.find((w) => w.code === c.window)?.label ?? c.window });
+  const grant = (g: MockHelpGrant) => {
+    const active = grantActive(g);
+    return { ...g, status: active ? "ACTIVE" : g.status === "REVOKED" ? "REVOKED" : "EXPIRED", active, timeLeftSeconds: active ? Math.floor((Date.parse(g.expiresAt) - Date.now()) / 1000) : 0 };
+  };
+  const grants = [...h.grants].reverse().map(grant);
+  const open = h.call.find((c) => c.status === "REQUESTED");
+  const active = grants.find((g) => g.active) ?? null;
+  const events = [...h.events].reverse();
+  return {
+    serverTime: new Date().toISOString(),
+    callRequest: open ? callWindow(open) : null,
+    activeGrant: active,
+    grants,
+    events: events.slice(0, 20),
+    eventsTotal: events.length,
+    partner: h.partnerCode ? { code: h.partnerCode, linked: Boolean(active && active.grantedToKind === "PARTNER") } : null,
+    limits: { ...HELP_LIMITS, callWindows: HELP_WINDOWS, languages: LISTS.language },
+    chat: { available: false },
+  };
+}
+const HELP_NOTE = /^[^\u0000-\u001f\u007f]*$/;
+
+const helpHandlers = [
+  http.get(
+    `${API}/onboarding/help`,
+    withAuth(({ tenant, user }) => {
+      if (!canHelp(user, "view") || mockSwitch("meno.mock.help", "noaccess")) return denied();
+      if (mockSwitch("meno.mock.help", "error")) return problem(500, "HTTP_500", "Server error.");
+      return HttpResponse.json(helpView(tenant, user.fullName));
+    }),
+  ),
+  http.get(
+    `${API}/onboarding/help/support-events`,
+    withAuth(({ tenant, user, request }) => {
+      if (!canHelp(user, "view")) return denied();
+      const u = new URL(request.url);
+      const size = Math.min(Math.max(Number(u.searchParams.get("size") ?? 20), 1), 100);
+      const page = Math.max(Number(u.searchParams.get("page") ?? 0), 0);
+      const all = [...helpState(tenant, user.fullName).events].reverse();
+      return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/help/call-requests`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canHelp(user, "manage")) return denied();
+      const h = helpState(tenant, user.fullName);
+      if (h.call.some((c) => c.status === "REQUESTED")) return problem(409, "TENANCY_HELP_CALL_ALREADY_OPEN", "You already have a call request open. Cancel it first to ask again.");
+      const b = await body(request);
+      const date = str(b.preferredDate) ?? "";
+      if (date < today() || date > addDays(today(), HELP_LIMITS.maxAdvanceDays)) return problem(400, "TENANCY_HELP_CALL_DATE_INVALID", `Pick a day from today to ${HELP_LIMITS.maxAdvanceDays} days ahead.`, { field: "preferredDate" });
+      const window = str(b.window) ?? "";
+      if (!HELP_WINDOWS.some((w) => w.code === window)) return problem(400, "TENANCY_HELP_CALL_WINDOW_INVALID", "Choose one of the times shown.", { field: "window" });
+      const phone = str(b.phone) ?? "";
+      const note = str(b.note);
+      if (!/^[6-9]\d{9}$/.test(phone) || (note && (note.length > 300 || !HELP_NOTE.test(note)))) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.");
+      h.call.push({ id: newId(), status: "REQUESTED", preferredDate: date, window, phone: `+91${phone}`, language: str(b.language), note, requestedAt: new Date().toISOString(), version: 0 });
+      db.save();
+      return HttpResponse.json(helpView(tenant, user.fullName), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/help/call-requests/:id/cancel`,
+    withAuth<{ id: string }>(({ tenant, user, params, request }) => {
+      if (!canHelp(user, "manage")) return denied();
+      const c = helpState(tenant, user.fullName).call.find((x) => x.id === params.id);
+      if (!c) return problem(404, "TENANCY_HELP_CALL_NOT_FOUND", "This call request doesn't exist.");
+      if (c.status !== "REQUESTED") return problem(409, "TENANCY_HELP_CALL_NOT_OPEN", "This call request is already cancelled.");
+      const stale = checkVersion(request, c.version);
+      if (stale) return stale;
+      Object.assign(c, { status: "CANCELLED", version: c.version + 1 });
+      db.save();
+      return HttpResponse.json(helpView(tenant, user.fullName));
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/help/support-access`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!canHelp(user, "manage")) return denied();
+      const h = helpState(tenant, user.fullName);
+      const b = await body(request);
+      const scope = b.scope === "ASSIST" || b.scope === "VIEW" ? b.scope : undefined;
+      const kind = b.grantedToKind === "PARTNER" || b.grantedToKind === "SUPPORT" ? b.grantedToKind : undefined;
+      const hours = typeof b.hours === "number" ? b.hours : NaN;
+      const note = str(b.note);
+      if (!scope || !kind || !Number.isInteger(hours) || (note && (note.length > 200 || !HELP_NOTE.test(note)))) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.");
+      if (hours < HELP_LIMITS.minHours || hours > HELP_LIMITS.maxHours) return problem(400, "TENANCY_SUPPORT_ACCESS_HOURS_INVALID", `Choose between ${HELP_LIMITS.minHours} and ${HELP_LIMITS.maxHours} hours.`, { field: "hours" });
+      if (kind === "PARTNER" && !h.partnerCode) return problem(400, "TENANCY_SUPPORT_ACCESS_NO_PARTNER", "No partner code was given at sign-up, so there is no partner to give access to.", { field: "grantedToKind" });
+      if (h.grants.some(grantActive)) return problem(409, "TENANCY_SUPPORT_ACCESS_ALREADY_ACTIVE", "Support access is already on. Stop it first to give it again.");
+      const now = Date.now();
+      h.grants.push({ id: newId(), scope, grantedToKind: kind, partnerCode: kind === "PARTNER" ? h.partnerCode : undefined, status: "ACTIVE", durationHours: hours, note, grantedAt: new Date(now).toISOString(), grantedByName: user.fullName, expiresAt: new Date(now + hours * 3_600_000).toISOString(), version: 0 });
+      db.save();
+      return HttpResponse.json(helpView(tenant, user.fullName), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/onboarding/help/support-access/:id/revoke`,
+    withAuth<{ id: string }>(({ tenant, user, params, request }) => {
+      if (!canHelp(user, "manage")) return denied();
+      const g = helpState(tenant, user.fullName).grants.find((x) => x.id === params.id);
+      if (!g) return problem(404, "TENANCY_SUPPORT_ACCESS_NOT_FOUND", "This support access doesn't exist.");
+      if (!grantActive(g)) return problem(409, "TENANCY_SUPPORT_ACCESS_NOT_ACTIVE", "This support access has already ended.");
+      const stale = checkVersion(request, g.version);
+      if (stale) return stale;
+      Object.assign(g, { status: "REVOKED", revokedAt: new Date().toISOString(), revokedByName: user.fullName, version: g.version + 1 });
+      db.save();
+      return HttpResponse.json(helpView(tenant, user.fullName));
+    }),
+  ),
+];
+
 // ---------------------------------------------------------------- users (identity UserAdminController, PLT-06)
 /** Defaults plus the tenant's own live roles (role table, V202611271600). */
 const tenantRoles = (t: MockTenant) => [
@@ -502,9 +644,11 @@ const permissionsOf = (u: MockUser) => {
   const t = db.get().tenants[u.tenantId];
   const all = [...new Set(u.roles.flatMap((r) => (t ? effectivePerms(t, r) : (ROLE_PERMISSIONS[r] ?? []))))].sort();
   const noPractice = mockSwitch("meno.mock.practice", "noaccess"); // e2e: a person with no practice permission
+  const noHelp = mockSwitch("meno.mock.help", "noaccess"); // e2e: a person with no set-up help permission
   // e2e: "noaccess" = no suspended-bills permission at all, "viewonly" = may look but not discard
   const noHeld = mockSwitch("meno.mock.heldbills", "noaccess");
   const heldViewOnly = mockSwitch("meno.mock.heldbills", "viewonly");
+  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHelp && p.startsWith("tenancy.help.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage"));
   const noLicense = mockSwitch("meno.mock.license", "noaccess"); // e2e: a person who isn't the owner
   return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
@@ -9780,6 +9924,7 @@ export const builtHandlers = [
   ...teamHandlers,
   ...deviceHandlers,
   ...practiceHandlers,
+  ...helpHandlers,
   ...printerHandlers,
   ...userHandlers,
   ...discountLimitHandlers, // before roleHandlers: /admin/roles/discount-limits must not match /admin/roles/:code

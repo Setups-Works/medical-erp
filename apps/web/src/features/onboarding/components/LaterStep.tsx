@@ -14,7 +14,6 @@ const PLANNED: Record<string, string[]> = {
   PLAN: ["Pick a plan for your edition", "Or enter a license key"],
   PRACTICE: ["A practice company with sample medicines", "Guided first purchase, bill and return", "Practice bills never reach GST reports"],
   LICENSE: ["Enter the license key you received", "We check the edition matches your business"],
-  HELP: ["Book a set-up call", "Give our team time-boxed access (view only or assist) that you can revoke any time"],
 };
 
 /**

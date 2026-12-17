@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BooksRequest, BranchRequest, BusinessRequest, CompanyRequest, LicencesRequest } from "@meno/api-client";
+import type { BooksRequest, BranchRequest, BusinessRequest, CompanyRequest, HelpCallRequestBody, HelpSupportAccessBody, LicencesRequest } from "@meno/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -95,3 +95,29 @@ export function useChooseDataPath() {
     },
   });
 }
+
+// ---------------------------------------------------------------- set-up help (AUT-14)
+
+/** The open call request, the grant in force, the grant history, the newest support activity, the partner code and the limits. */
+export const useHelp = (enabled = true) => useQuery({ queryKey: k.help, queryFn: () => api.get("/api/v1/onboarding/help"), enabled, staleTime: 0 });
+
+/** More of "what support did", newest first, `size` rows from the start (the page shows the first rows itself). */
+export const useSupportEvents = (size: number, enabled: boolean) =>
+  useQuery({ queryKey: k.helpEvents(size), queryFn: () => api.get("/api/v1/onboarding/help/support-events", { query: { page: 0, size } }), enabled });
+
+/** Every command answers with the whole state; after a failure (usually a 409: it changed meanwhile) the state is read again. */
+function useHelpCommand<TArg>(run: (arg: TArg) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (data) => qc.setQueryData(k.help, data),
+    onSettled: () => qc.invalidateQueries({ queryKey: k.help }),
+  });
+}
+
+export const useRequestCall = () => useHelpCommand((body: HelpCallRequestBody) => api.post("/api/v1/onboarding/help/call-requests", { body }));
+export const useCancelCall = () =>
+  useHelpCommand(({ id, version }: { id: string; version: number }) => api.post("/api/v1/onboarding/help/call-requests/{id}/cancel", { params: { id }, ifMatch: version }));
+export const useGrantSupportAccess = () => useHelpCommand((body: HelpSupportAccessBody) => api.post("/api/v1/onboarding/help/support-access", { body }));
+export const useRevokeSupportAccess = () =>
+  useHelpCommand(({ id, version }: { id: string; version: number }) => api.post("/api/v1/onboarding/help/support-access/{id}/revoke", { params: { id }, ifMatch: version }));

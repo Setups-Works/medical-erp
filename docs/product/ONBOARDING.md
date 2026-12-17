@@ -140,6 +140,8 @@ Readiness checks (each a link back to its step): company & GST complete · licen
 
 Book a set-up call (slot picker), chat, or grant **support access**: the owner chooses scope (view only / assist), duration (default 24 h) and can revoke anytime; every action by support is audited and shown to the owner. Partner code from sign-up links an implementation partner with the same consent rules.
 
+**Built (owner's side, Hub BE #1322 / FE #1323):** a call request (day, time of day, phone, note; MENO staff do not handle requests yet), the time-boxed support access consent (View only / Assist, hours from configuration, stop any time, one at a time), the partner code shown with the same consent, and the "What support did" list (empty: no support tool exists yet). **Not built:** the staff console that would use a grant (PLT-28), slot picker / staff calendar, confirmation messages, chat, partner list.
+
 ## 3. Platform side (`/platform/onboarding`, PLT-28)
 
 Super-admin pipeline: tenants by step, days stuck, trial days left, last activity, assigned helper; nudges (WhatsApp / email templates) for stuck owners; conversion funnel sign-up → verified → go-live → first 100 bills.
