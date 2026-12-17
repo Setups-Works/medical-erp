@@ -185,6 +185,22 @@ export type CustomerOutstanding = S["CustomerOutstandingPage"];
 export type CustomerOutstandingInvoice = S["CustomerOutstandingInvoice"];
 export type CustomerOutstandingBucket = S["CustomerOutstandingBucket"];
 
+// customer history, "customer 360" (CRM-01)
+export type CustomerHistorySummary = S["CustomerHistorySummary"];
+export type CustomerHistoryCustomer = S["CustomerHistoryCustomer"];
+export type CustomerHistoryFigures = S["CustomerHistoryFigures"];
+export type CustomerHistoryOutstanding = S["CustomerHistoryOutstanding"];
+export type CustomerHistoryRefill = S["CustomerHistoryRefill"];
+export type CustomerHistoryRefillItem = S["CustomerHistoryRefillItem"];
+export type CustomerHistoryAccess = S["CustomerHistoryAccess"];
+export type CustomerHistoryBill = S["CustomerHistoryBill"];
+export type CustomerHistoryBillPage = S["CustomerHistoryBillPage"];
+export type CustomerHistoryReturn = S["CustomerHistoryReturn"];
+export type CustomerHistoryReturnPage = S["CustomerHistoryReturnPage"];
+export type CustomerHistoryPrescription = S["CustomerHistoryPrescription"];
+export type CustomerHistoryDoctor = S["CustomerHistoryDoctor"];
+export type CustomerHistoryPrescriptionPage = S["CustomerHistoryPrescriptionPage"];
+
 // Supplier payments (ACC-02)
 export type SupplierPaymentOptions = S["SupplierPaymentOptions"];
 export type SupplierPaymentMode = S["SupplierPaymentMode"];

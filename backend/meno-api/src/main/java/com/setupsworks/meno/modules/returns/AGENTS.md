@@ -90,3 +90,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Customer ledger feed (PTY-06, Hub BE #1328, 18-12-2026)
 `returns.api.CreditNoteLedgerSource.postedCreditNotes(tenantId, customerId)` (read-only, no permission check): the customer's POSTED `sales_credit_note` rows with `settle_mode <> 'REFUND'` (id, number, date, branch, grand total), oldest first; drafts, cancelled notes and notes settled by refund are never returned. `CreditNoteLedgerService` over `CreditNoteLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
+
+## Customer history feed (CRM-01, Hub BE #1332, 18-12-2026)
+`returns.api.CustomerCreditNotes` (read-only, no permission check, `CustomerCreditNotesService` over `CustomerCreditNoteQueries`): for one customer and a set of branch ids (empty = nothing), POSTED `sales_credit_note` rows including those settled by REFUND (the ledger feed leaves those out; the history page shows what was given back): `totals` (count, sum) and `notes` (newest first, inclusive from / to, page + filtered total, settle mode code). Posted sales returns have no posting flow yet, so credit notes are the return documents shown.

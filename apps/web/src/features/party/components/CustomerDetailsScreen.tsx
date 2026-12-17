@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { isApiError, type CustomerDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
+import { customerHistoryHref } from "@/features/crm/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
@@ -42,6 +43,8 @@ export function CustomerDetailsScreen() {
   }, [router]);
 
   const data = customer.data;
+  // The history is for retail customers (a retailer has none) and needs the bills as well as the customer.
+  const canHistory = data?.type === "CUSTOMER" && permissions.has("sales.invoice.view") && !data.mergedIntoId;
   const header = (
     <PageHeader
       eyebrow={
@@ -60,8 +63,13 @@ export function CustomerDetailsScreen() {
       }
       description="Profile and business details."
       actions={
-        id && (permissions.has("party.ledger.view") || permissions.has("party.outstanding.view")) ? (
+        id && (canHistory || permissions.has("party.ledger.view") || permissions.has("party.outstanding.view")) ? (
           <div className="flex flex-wrap items-center gap-2">
+            {canHistory && (
+              <Link href={customerHistoryHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-history-link">
+                History
+              </Link>
+            )}
             {permissions.has("party.ledger.view") && (
               <Link href={customerLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-ledger-link">
                 Ledger

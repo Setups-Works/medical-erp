@@ -1708,6 +1708,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customerId}/history/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's posted bills, newest first
+         * @description Posted sales invoices made out to the customer at the viewer's branches, newest first, optionally between two inclusive invoice dates. filteredTotal sums every matching bill, not only the page.
+         */
+        get: operations["listCustomerHistoryBills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prescriptions linked to a customer's bills, and their prescribers
+         * @description Restricted: needs compliance.prescription.view and a purpose (DISPENSING, CUSTOMER_REQUEST, LEGAL_INSPECTION, PHARMACY_AUDIT or OTHER), exactly like the prescription list. Each prescription shown gets an access event and an audit entry (purpose only). No patient name, address or drug is returned. A prescription counts as the customer's only through the sale it was linked to. doctors counts every matching prescription by prescriber, not only the page.
+         */
+        get: operations["listCustomerHistoryPrescriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's posted returns (credit notes), newest first
+         * @description Posted credit notes given to the customer at the viewer's branches, including those settled by refund, newest first, optionally between two inclusive dates. filteredTotal sums every matching note.
+         */
+        get: operations["listCustomerHistoryReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's header figures, outstanding and refill pattern
+         * @description Identity, phone, group and credit terms; number of bills, total billed (posted invoices minus posted credit notes), average bill, first and last purchase date; the closing outstanding and overdue amount as of today (only for people who may see outstanding and work at every branch); and the refill pattern: medicines bought on at least the configured number of different days in the configured window, with the median gap and the day after that gap. Figures cover only the branches the viewer works at. access says which sections the viewer may open (prescriptions are never read here). A customer merged into another answers 200 with mergedIntoId and empty figures. Only retail customers (not retailers). Money is a decimal string with 4 places.
+         */
+        get: operations["getCustomerHistorySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customerId}/ledger": {
         parameters: {
             query?: never;
@@ -9124,6 +9204,189 @@ export interface components {
         };
         CustomerGroups: {
             groups?: components["schemas"]["CustomerGroup"][];
+        };
+        CustomerHistoryAccess: {
+            billsVisible?: boolean;
+            branchLimited?: boolean;
+            outstandingVisible?: boolean;
+            prescriptionsVisible?: boolean;
+            returnsVisible?: boolean;
+        };
+        CustomerHistoryBill: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            paymentMode?: string;
+            total?: string;
+        };
+        CustomerHistoryBillPage: {
+            /** Format: uuid */
+            customerId?: string;
+            filteredTotal?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CustomerHistoryBill"][];
+            /** Format: uuid */
+            mergedIntoId?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CustomerHistoryCustomer: {
+            active?: boolean;
+            code?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            groupName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
+            name?: string;
+            phone?: string;
+        };
+        CustomerHistoryDoctor: {
+            /** Format: uuid */
+            doctorId?: string;
+            doctorName?: string;
+            /** Format: int64 */
+            prescriptions?: number;
+        };
+        CustomerHistoryFigures: {
+            averageBill?: string;
+            /** Format: int64 */
+            billCount?: number;
+            creditNotesTotal?: string;
+            /** Format: date */
+            firstPurchaseDate?: string;
+            invoicedTotal?: string;
+            /** Format: date */
+            lastPurchaseDate?: string;
+            /** Format: int64 */
+            returnCount?: number;
+            totalBilled?: string;
+        };
+        CustomerHistoryOutstanding: {
+            amount?: string;
+            /** Format: date */
+            asOf?: string;
+            overdue?: string;
+            side?: string;
+        };
+        CustomerHistoryPrescription: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            doctorId?: string;
+            doctorName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNumber?: string;
+            /** Format: date */
+            rxDate?: string;
+            rxNumber?: string;
+            schedule?: string;
+        };
+        CustomerHistoryPrescriptionPage: {
+            /** Format: uuid */
+            customerId?: string;
+            doctors?: components["schemas"]["CustomerHistoryDoctor"][];
+            items?: components["schemas"]["CustomerHistoryPrescription"][];
+            /** Format: uuid */
+            mergedIntoId?: string;
+            /** Format: int32 */
+            page?: number;
+            purpose?: string;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            withoutDoctor?: number;
+        };
+        CustomerHistoryRefill: {
+            items?: components["schemas"]["CustomerHistoryRefillItem"][];
+            /** Format: int32 */
+            minPurchases?: number;
+            /** Format: int32 */
+            top?: number;
+            /** Format: date */
+            windowFrom?: string;
+            /** Format: int32 */
+            windowMonths?: number;
+            /** Format: date */
+            windowTo?: string;
+        };
+        CustomerHistoryRefillItem: {
+            /** Format: date */
+            expectedNext?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastPurchaseDate?: string;
+            /** Format: int32 */
+            purchases?: number;
+            /** Format: int32 */
+            typicalGapDays?: number;
+        };
+        CustomerHistoryReturn: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            settleMode?: string;
+            total?: string;
+        };
+        CustomerHistoryReturnPage: {
+            /** Format: uuid */
+            customerId?: string;
+            filteredTotal?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CustomerHistoryReturn"][];
+            /** Format: uuid */
+            mergedIntoId?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CustomerHistorySummary: {
+            access?: components["schemas"]["CustomerHistoryAccess"];
+            customer?: components["schemas"]["CustomerHistoryCustomer"];
+            figures?: components["schemas"]["CustomerHistoryFigures"];
+            notes?: string[];
+            outstanding?: components["schemas"]["CustomerHistoryOutstanding"];
+            refill?: components["schemas"]["CustomerHistoryRefill"];
         };
         CustomerLedgerBalance: {
             amount?: string;
@@ -20149,6 +20412,207 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    listCustomerHistoryBills: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of bills */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+            /** @description PARTY_HISTORY_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+        };
+    };
+    listCustomerHistoryPrescriptions: {
+        parameters: {
+            query?: {
+                purpose?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of prescription records and the prescriber counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+            /** @description COMPLIANCE_ACCESS_PURPOSE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+        };
+    };
+    listCustomerHistoryReturns: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of credit notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+            /** @description PARTY_HISTORY_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+        };
+    };
+    getCustomerHistorySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistorySummary"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistorySummary"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a retailer, supplier or doctor, or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistorySummary"];
                 };
             };
         };

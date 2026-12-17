@@ -90,3 +90,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Customer ledger feed (PTY-06, Hub BE #1328, 18-12-2026)
 `sales.api.SalesLedgerSource.postedInvoices(tenantId, customerId)` (read-only, no permission check): the customer's POSTED `sales_invoice` rows (id, number, date, branch, grand total), oldest first; drafts, cancelled invoices and walk-in bills (`party_id` null) are never returned. `SalesLedgerService` over `SalesLedgerQueries` (JDBC under RLS, tenant filtered too). The ledger and the customer outstanding view (Hub BE #1330, same feed, nothing changed here) are in `reporting`. No schema change. A future customer-receipts module gets its own feed; it does not change this one.
+
+## Customer history feed (CRM-01, Hub BE #1332, 18-12-2026)
+`sales.api.CustomerPurchases` (read-only, no permission check, `CustomerPurchasesService` over `CustomerPurchaseQueries`): for one customer and a set of branch ids (empty = nothing), POSTED invoices only (never drafts, cancelled or walk-in): `totals` (count, sum of grand totals, first and last date), `bills` (newest first, inclusive from / to, page + filtered total, payment mode label), `invoiceIds` (for modules that link to an invoice) and `purchasedItems` (one row per medicine and invoice date, item name from the line snapshot). The refill maths and permissions live in reporting.
