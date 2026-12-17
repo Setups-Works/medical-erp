@@ -4526,6 +4526,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-import/mappings/{supplierId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fields, and what this supplier's columns and item codes meant last time */
+        get: operations["getImportMapping"];
+        /** Remember the columns and item codes */
+        put: operations["saveImportMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-invoices": {
         parameters: {
             query?: never;
@@ -9724,6 +9742,16 @@ export interface components {
             label?: string;
             required?: boolean;
         };
+        ImportField: {
+            key?: string;
+            label?: string;
+            required?: boolean;
+        };
+        ImportItemCodeRequest: {
+            /** Format: uuid */
+            itemId: string;
+            supplierCode: string;
+        };
         ImportJobPage: {
             items: components["schemas"]["ImportJobView"][];
             /** Format: int32 */
@@ -9769,6 +9797,12 @@ export interface components {
             /** Format: int64 */
             version: number;
             warnings: string[];
+        };
+        ImportMappingRequest: {
+            columns: {
+                [key: string]: string;
+            };
+            items?: components["schemas"]["ImportItemCodeRequest"][];
         };
         ImportNewMaster: {
             kind: string;
@@ -10341,6 +10375,13 @@ export interface components {
             marketer: boolean;
             name: string;
             phone?: string;
+        };
+        MappedItem: {
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            supplierCode?: string;
+            usable?: boolean;
         };
         MarkedRead: {
             /** Format: int32 */
@@ -13535,6 +13576,15 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        SupplierMapping: {
+            columns?: {
+                [key: string]: string;
+            };
+            fields?: components["schemas"]["ImportField"][];
+            items?: components["schemas"]["MappedItem"][];
+            /** Format: int32 */
+            maxItems?: number;
         };
         SupplierPage: {
             items?: components["schemas"]["SupplierSummary"][];
@@ -25999,6 +26049,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DebitNoteDetail"];
+                };
+            };
+        };
+    };
+    getImportMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Empty columns and items the first time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierMapping"];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierMapping"];
+                };
+            };
+        };
+    };
+    saveImportMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportMappingRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierMapping"];
+                };
+            };
+            /** @description PURCHASE_IMPORT_COLUMN_REQUIRED and other PURCHASE_IMPORT_ codes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierMapping"];
                 };
             };
         };
