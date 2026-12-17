@@ -12,8 +12,13 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "The warnings and steps counter billing will show for restricted medicines,\
+    \ from the pharmacy's own drug classification."
+  name: Restricted medicine alerts
 - description: Kits sold as one line and made of component medicines (master only).
   name: Bundles
+- description: "Which column and which item code means what, per supplier."
+  name: Purchase import mapping
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -112,8 +117,6 @@ tags:
   name: Medicines
 - description: Open a staff invitation link and join the business.
   name: Invitations
-- description: "What is owed to one supplier: posted purchase invoices and debit notes."
-  name: Supplier ledger
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -132,8 +135,6 @@ tags:
   name: Printer profiles
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
-- description: "Which bills of one supplier are still open, and how old they are."
-  name: Supplier outstanding
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -219,6 +220,8 @@ tags:
   name: Customer health notes
 - description: The number is stored encrypted and only its last four digits come back.
   name: Supplier bank account
+- description: The registered pharmacists a pharmacy authorises (CMP-04).
+  name: Pharmacists
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
@@ -229,9 +232,6 @@ tags:
   name: Stock adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
-- description: "Record payments to suppliers, allocate them to bills, track cheques\
-    \ and reverse a wrong payment."
-  name: Supplier payments
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "What to order in a branch, and the short book."
@@ -1149,8 +1149,6 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
-          - CLEAR
-          - REVERSE
           - DELETE
       - in: query
         name: entityType
@@ -1226,13 +1224,13 @@ paths:
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
+          - PHARMACIST
           - HELD_BILL
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
-          - SUPPLIER_PAYMENT
           - REPORT
       - in: query
         name: module
@@ -1362,8 +1360,6 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
-          - CLEAR
-          - REVERSE
           - DELETE
       - in: query
         name: entityType
@@ -1439,13 +1435,13 @@ paths:
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
+          - PHARMACIST
           - HELD_BILL
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
-          - SUPPLIER_PAYMENT
           - REPORT
       - in: query
         name: entityId
@@ -4024,6 +4020,137 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/restricted-alerts:
+    get:
+      description: "Active medicines under a schedule other than the 'no schedule'\
+        \ one, or with the prescription flag on, by schedule then name. Each carries\
+        \ warnings (PRESCRIPTION_REQUIRED, REGISTER_REQUIRED, RETENTION; status REQUIRED,\
+        \ NOT_REQUIRED or NOT_CONFIRMED) built only from what the pharmacy recorded\
+        \ in Drug classification, and any ACTIVE banned or recalled entry. Filters\
+        \ (optional): q (2+ characters over name, generic name, code), schedule (a\
+        \ code from /options), onlyBanned. size defaults to meno.compliance.alerts.default-page-size,\
+        \ at most max-page-size. summary counts the whole list. Needs compliance.alerts.view."
+      operationId: listRestrictedAlerts
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: onlyBanned
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: One page of alerts and the counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: "COMPLIANCE_ALERT_SEARCH_TOO_SHORT, COMPLIANCE_ALERT_SCHEDULE_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Restricted medicines with their alerts (page envelope)
+      tags:
+      - Restricted medicine alerts
+  /api/v1/compliance/restricted-alerts/check:
+    get:
+      description: "The seam counter billing will call: the same alert as a list row\
+        \ for any medicine of the business (restricted=false and no warnings for an\
+        \ unrestricted one). mode is always ADVISORY: nothing is shown or refused\
+        \ at the sale yet. Needs compliance.alerts.view."
+      operationId: checkRestrictedMedicine
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: The alert
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMMON_VALIDATION_FAILED (itemId missing or not a UUID)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMPLIANCE_ALERT_ITEM_NOT_FOUND (also another business's)
+      summary: The alert for one medicine
+      tags:
+      - Restricted medicine alerts
+  /api/v1/compliance/restricted-alerts/options:
+    get:
+      description: "The drug schedules with whether the pharmacy has recorded their\
+        \ rules (RECORDED, PARTLY_RECORDED, NOT_CONFIRMED), the limits, and mode:\
+        \ ADVISORY while billing does not show these alerts."
+      operationId: getRestrictedAlertOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the restricted medicine alerts screen
+      tags:
+      - Restricted medicine alerts
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -10132,6 +10259,243 @@ paths:
       summary: Option lists of the supplier and customer forms
       tags:
       - Party options
+  /api/v1/pharmacists:
+    get:
+      description: "q (2+ characters) finds names and registration numbers containing\
+        \ it; status = ACTIVE (default), INACTIVE or ALL; branchId keeps that branch's\
+        \ pharmacists and those working at every branch. summary counts the searched,\
+        \ branch-filtered list whatever the status."
+      operationId: listPharmacists
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: One page of pharmacists
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: "COMPLIANCE_SEARCH_TOO_SHORT, COMPLIANCE_PHARMACIST_STATUS_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Pharmacists by name (page envelope)
+      tags:
+      - Pharmacists
+    post:
+      description: "Name, registration number and state council are required; the\
+        \ registration must be free for that council. Branch (null = all branches),\
+        \ qualification, mobile, valid-until date and notes are optional. The valid-until\
+        \ date is a record only and never blocks anything."
+      operationId: createPharmacist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PharmacistRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REQUIRED, COMPLIANCE_STATE_UNKNOWN,\
+            \ COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_PHARMACIST_DATE_INVALID"
+      summary: Add a pharmacist
+      tags:
+      - Pharmacists
+  /api/v1/pharmacists/options:
+    get:
+      description: "The states (for the council), the tenant's branches and the limits."
+      operationId: getPharmacistOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the pharmacist form
+      tags:
+      - Pharmacists
+  /api/v1/pharmacists/{id}:
+    get:
+      operationId: getPharmacist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: The pharmacist; ETag = its version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_NOT_FOUND (also another tenant's)
+      summary: One pharmacist
+      tags:
+      - Pharmacists
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make the pharmacist inactive (active = false) and reactivate\
+        \ the same way."
+      operationId: changePharmacist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PharmacistRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REQUIRED, COMPLIANCE_STATE_UNKNOWN,\
+            \ COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_PHARMACIST_DATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a pharmacist (whole set of values)
+      tags:
+      - Pharmacists
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -11421,6 +11785,111 @@ paths:
       summary: Download an encrypted attachment for a recorded purpose
       tags:
       - Prescriptions
+  /api/v1/prescriptions/{id}/billing:
+    get:
+      description: Opened by POS with ?rx=id. Logged like the detail read with the
+        purpose fixed to DISPENSING. ETag = the version; canLink is true when it is
+        not linked and the caller may link.
+      operationId: billing
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "Prescription summary, drug lines and the linked sale"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND (also another business's)
+      summary: A prescription as counter billing needs it (no patient identity)
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-link:
+    post:
+      description: If-Match = the prescription version. The sale must be a posted
+        sale of this business and the prescription's branch. The same sale again changes
+        nothing (200); another sale is 409. Linking is not edited or removed here.
+      operationId: linkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Linked (or already linked to that sale); ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -11554,6 +12023,65 @@ paths:
       summary: One supplier debit note
       tags:
       - Purchase debit notes
+  /api/v1/purchase-import/mappings/{supplierId}:
+    get:
+      operationId: getImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Empty columns and items the first time
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PARTY_SUPPLIER_NOT_FOUND
+      summary: "The fields, and what this supplier's columns and item codes meant\
+        \ last time"
+      tags:
+      - Purchase import mapping
+    put:
+      operationId: saveImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportMappingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PURCHASE_IMPORT_COLUMN_REQUIRED and other PURCHASE_IMPORT_
+            codes
+      summary: Remember the columns and item codes
+      tags:
+      - Purchase import mapping
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -17975,329 +18503,6 @@ paths:
       summary: Mark a claim as sent to the supplier
       tags:
       - Supplier claims
-  /api/v1/supplier-payments:
-    get:
-      description: "Newest payment date first. status is RECORDED, CLEARED or REVERSED;\
-        \ q searches the number, the reference and the cheque number (2+ characters);\
-        \ from / to (yyyy-MM-dd, inclusive) filter on the payment date. totals count\
-        \ the filter WITHOUT its status, so the tabs always show every status; paid\
-        \ and onAccount leave reversed payments out. Money is text with 4 decimals."
-      operationId: listSupplierPayments
-      parameters:
-      - in: query
-        name: supplierId
-        required: false
-        schema:
-          type: string
-          format: uuid
-      - in: query
-        name: status
-        required: false
-        schema:
-          type: string
-          enum:
-          - RECORDED
-          - CLEARED
-          - REVERSED
-      - in: query
-        name: from
-        required: false
-        schema:
-          type: string
-          format: date
-      - in: query
-        name: to
-        required: false
-        schema:
-          type: string
-          format: date
-      - in: query
-        name: q
-        required: false
-        schema:
-          type: string
-          maxLength: 100
-          minLength: 0
-      - in: query
-        name: page
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - in: query
-        name: size
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 25
-          maximum: 100
-          minimum: 1
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentPage"
-          description: One page of payments
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentPage"
-          description: "PAYMENT_SEARCH_TOO_SHORT, PAYMENT_DATE_RANGE_INVALID"
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentPage"
-          description: COMMON_PERMISSION_DENIED
-      summary: Supplier payments (page envelope with totals)
-      tags:
-      - Supplier payments
-    post:
-      description: "Needs payment.supplier.manage. Idempotency-Key (8-64 of letters,\
-        \ digits . _ : -) is required: a retry with the same key and content returns\
-        \ the original payment (201 with Idempotent-Replayed: true); the same key\
-        \ with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each\
-        \ allocation are text with up to 4 decimals above 0; the allocations add up\
-        \ to at most the amount, the rest stays on account. Each allocation must be\
-        \ a POSTED bill of this supplier and branch with at least that much still\
-        \ open (the same maths as the Supplier outstanding page). A recorded payment\
-        \ cannot be edited: reverse it. The number comes from the branch's PAY series.\
-        \ RULES (builder's, Prakalya to confirm)."
-      operationId: recordSupplierPayment
-      parameters:
-      - in: header
-        name: Idempotency-Key
-        required: true
-        schema:
-          type: string
-          pattern: "[A-Za-z0-9._:-]{8,64}"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RecordSupplierPaymentRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: "Recorded; ETag = its version, Location = the payment"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_VALIDATION_FAILED (field errors)
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: "PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BRANCH_NOT_FOUND"
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: TENANCY_NUMBER_SERIES_MISSING / _INACTIVE / _EXHAUSTED
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: "PAYMENT_OVER_ALLOCATED, PAYMENT_ALLOCATION_EXCEEDS_OPEN, PAYMENT_INVOICE_INVALID,\
-            \ PAYMENT_INVOICE_BRANCH_MISMATCH, PAYMENT_DUPLICATE_INVOICE, PAYMENT_MODE_UNKNOWN,\
-            \ PAYMENT_CHEQUE_INVALID, PAYMENT_DATE_INVALID, PAYMENT_NO_FINANCIAL_YEAR,\
-            \ COMMON_IDEMPOTENCY_MISMATCH"
-      summary: Record a payment to a supplier
-      tags:
-      - Supplier payments
-  /api/v1/supplier-payments/options:
-    get:
-      description: "The tenant's active payment modes (from the document masters,\
-        \ never a fixed list), its branches, the limits and whether the master marks\
-        \ cheque modes. Needs payment.supplier.view or .manage."
-      operationId: supplierPaymentOptions
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentOptions"
-          description: Options
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentOptions"
-          description: COMMON_PERMISSION_DENIED
-      summary: What the Record payment form offers
-      tags:
-      - Supplier payments
-  /api/v1/supplier-payments/{id}:
-    get:
-      description: ETag = its version (send it back in If-Match to mark it cleared
-        or reverse it).
-      operationId: getSupplierPayment
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: The payment
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: PAYMENT_NOT_FOUND (also another tenant's)
-      summary: One supplier payment with its allocations
-      tags:
-      - Supplier payments
-  /api/v1/supplier-payments/{id}/clear:
-    post:
-      description: "Needs payment.supplier.manage. If-Match: its version. Only a RECORDED\
-        \ payment that has cheque details; a post-dated cheque stops being pending\
-        \ clearance."
-      operationId: clearSupplierPayment
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - in: header
-        name: If-Match
-        required: false
-        schema:
-          type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: Cleared; ETag = the new version
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: PAYMENT_NOT_FOUND (also another tenant's)
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: "COMMON_VERSION_CONFLICT, PAYMENT_STATE_INVALID"
-        "428":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
-      summary: Mark a recorded cheque as cleared
-      tags:
-      - Supplier payments
-  /api/v1/supplier-payments/{id}/reverse:
-    post:
-      description: "Needs payment.supplier.manage. If-Match: its version. reason (1-200)\
-        \ is required. A RECORDED or CLEARED payment becomes REVERSED and stops counting\
-        \ on the supplier ledger and outstanding pages; it cannot be un-reversed (record\
-        \ a new payment instead)."
-      operationId: reverseSupplierPayment
-      parameters:
-      - in: path
-        name: id
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - in: header
-        name: If-Match
-        required: false
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReverseSupplierPaymentRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: Reversed; ETag = the new version
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_VALIDATION_FAILED
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: PAYMENT_NOT_FOUND (also another tenant's)
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: "COMMON_VERSION_CONFLICT, PAYMENT_STATE_INVALID"
-        "428":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierPaymentDetail"
-          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
-      summary: Reverse a payment (final)
-      tags:
-      - Supplier payments
   /api/v1/suppliers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -18537,173 +18742,6 @@ paths:
       summary: Add or replace the supplier's bank account
       tags:
       - Supplier bank account
-  /api/v1/suppliers/{supplierId}/ledger:
-    get:
-      description: "Posted purchase invoices (credit) and posted debit notes (debit),\
-        \ oldest first, with the running balance (what is owed to the supplier). Drafts,\
-        \ reversed invoices and cancelled debit notes are neither listed nor counted.\
-        \ Payments are not recorded yet, so the outstanding is before payments. from\
-        \ / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days\
-        \ apart); totals and the closing balance cover that period; the opening balance\
-        \ carries everything before from. branchId narrows to one branch (the supplier's\
-        \ own opening balance is then left out). Ageing covers everything up to asOf\
-        \ (default today, India time), whatever from / to say. Money is a decimal\
-        \ string with 4 places."
-      operationId: getSupplierLedger
-      parameters:
-      - in: path
-        name: supplierId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - in: query
-        name: from
-        required: false
-        schema:
-          type: string
-          format: date
-      - in: query
-        name: to
-        required: false
-        schema:
-          type: string
-          format: date
-      - in: query
-        name: branchId
-        required: false
-        schema:
-          type: string
-          format: uuid
-      - in: query
-        name: asOf
-        required: false
-        schema:
-          type: string
-          format: date
-      - in: query
-        name: page
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - in: query
-        name: size
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 50
-          maximum: 200
-          minimum: 1
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierLedgerPage"
-          description: "The supplier, one page of entries, totals and ageing"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierLedgerPage"
-          description: "PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, PARTY_LEDGER_ASOF_INVALID,\
-            \ field errors"
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierLedgerPage"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierLedgerPage"
-          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
-      summary: "A supplier's ledger: entries with a running balance, totals and ageing"
-      tags:
-      - Supplier ledger
-  /api/v1/suppliers/{supplierId}/outstanding:
-    get:
-      description: "Posted purchase invoices still open after posted debit notes are\
-        \ applied to the oldest bills first, ordered by due date (oldest first), then\
-        \ bill number. Due date = bill date + the supplier's credit days (the bill\
-        \ date when none is recorded). Drafts, reversed invoices and cancelled debit\
-        \ notes are neither listed nor counted. Payments are not recorded yet, so\
-        \ the outstanding is before payments. Only documents dated up to asOf (default\
-        \ today, India time, never in the future) count. branchId narrows to one branch\
-        \ (the supplier's own opening balance is then left out). Totals and ageing\
-        \ cover every open bill; page / size only page the bill list. Money is a decimal\
-        \ string with 4 places, never negative: a side field says CR or DR."
-      operationId: getSupplierOutstanding
-      parameters:
-      - in: path
-        name: supplierId
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - in: query
-        name: asOf
-        required: false
-        schema:
-          type: string
-          format: date
-      - in: query
-        name: branchId
-        required: false
-        schema:
-          type: string
-          format: uuid
-      - in: query
-        name: page
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - in: query
-        name: size
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 50
-          maximum: 200
-          minimum: 1
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierOutstandingPage"
-          description: "The supplier, one page of open bills, totals and ageing"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierOutstandingPage"
-          description: "PARTY_LEDGER_ASOF_INVALID, field errors"
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierOutstandingPage"
-          description: COMMON_PERMISSION_DENIED
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SupplierOutstandingPage"
-          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
-      summary: "A supplier's open bills with their age, totals and ageing"
-      tags:
-      - Supplier outstanding
   /api/v1/suppliers/{supplierId}/prices:
     get:
       description: "Medicines that have an agreed rate with the supplier or were bought\
@@ -25327,6 +25365,28 @@ components:
           type: string
         required:
           type: boolean
+    ImportField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportItemCodeRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - itemId
+      - supplierCode
     ImportJobPage:
       type: object
       properties:
@@ -25445,6 +25505,21 @@ components:
       - validRows
       - version
       - warnings
+    ImportMappingRequest:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportItemCodeRequest"
+          maxItems: 5000
+          minItems: 0
+      required:
+      - columns
     ImportNewMaster:
       type: object
       properties:
@@ -25706,6 +25781,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    InvoiceLinkRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - invoiceId
     IssueView:
       type: object
       properties:
@@ -26709,6 +26792,18 @@ components:
       - manufacturer
       - marketer
       - name
+    MappedItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        supplierCode:
+          type: string
+        usable:
+          type: boolean
     MarkedRead:
       type: object
       properties:
@@ -28091,6 +28186,179 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PermissionEntry"
+    Pharmacist:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        councilState:
+          type: string
+        councilStateName:
+          type: string
+        expiry:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        notes:
+          type: string
+        phone:
+          type: string
+        qualification:
+          type: string
+        regNo:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    PharmacistBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PharmacistLimits:
+      type: object
+      properties:
+        earliestValidUntil:
+          type: string
+          format: date
+        expiryWarningDays:
+          type: integer
+          format: int32
+        latestValidUntil:
+          type: string
+          format: date
+        minSearchLength:
+          type: integer
+          format: int32
+        nameMax:
+          type: integer
+          format: int32
+        notesMax:
+          type: integer
+          format: int32
+        qualificationMax:
+          type: integer
+          format: int32
+        regNoMax:
+          type: integer
+          format: int32
+    PharmacistOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistBranch"
+        limits:
+          $ref: "#/components/schemas/PharmacistLimits"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistState"
+    PharmacistPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pharmacist"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PharmacistSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PharmacistRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        councilState:
+          type: string
+          maxLength: 2
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "^([6-9][0-9]{9})?$"
+        qualification:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        regNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        validUntil:
+          type: string
+          format: date
+      required:
+      - councilState
+      - name
+      - regNo
+    PharmacistState:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    PharmacistSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        expired:
+          type: integer
+          format: int64
+        expiring:
+          type: integer
+          format: int64
+        inactive:
+          type: integer
+          format: int64
     PickableBatch:
       type: object
       properties:
@@ -28505,6 +28773,57 @@ components:
           format: uuid
         name:
           type: string
+    PrescriptionBillingInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    PrescriptionBillingLine:
+      type: object
+      properties:
+        drugName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        quantity:
+          type: number
+    PrescriptionBillingView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        canLink:
+          type: boolean
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionBillingLine"
+        linkedInvoice:
+          $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     PrescriptionDetail:
       type: object
       properties:
@@ -29866,55 +30185,6 @@ components:
           format: date-time
         lastRunStatus:
           type: string
-    RecordSupplierPaymentRequest:
-      type: object
-      properties:
-        allocations:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierPaymentAllocationRequest"
-          maxItems: 1000
-          minItems: 0
-        amount:
-          type: string
-          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
-        branchId:
-          type: string
-          format: uuid
-        chequeBank:
-          type: string
-          maxLength: 100
-          minLength: 0
-          pattern: "[^\\p{Cntrl}]*"
-        chequeDate:
-          type: string
-          format: date
-        chequeNo:
-          type: string
-          maxLength: 40
-          minLength: 0
-          pattern: "[^\\p{Cntrl}]*"
-        modeCode:
-          type: string
-          minLength: 1
-          pattern: "[A-Z0-9]{1,10}"
-        paymentDate:
-          type: string
-          format: date
-        reference:
-          type: string
-          maxLength: 200
-          minLength: 0
-          pattern: "[^\\p{Cntrl}]*"
-        supplierId:
-          type: string
-          format: uuid
-      required:
-      - amount
-      - branchId
-      - modeCode
-      - paymentDate
-      - supplierId
     ReferenceDataset:
       type: object
       properties:
@@ -30453,6 +30723,139 @@ components:
           type: object
           additionalProperties:
             type: boolean
+    RestrictedAlertBanned:
+      type: object
+      properties:
+        active:
+          type: boolean
+        batchNo:
+          type: string
+        entryCount:
+          type: integer
+          format: int32
+        kind:
+          type: string
+        referenceNo:
+          type: string
+        title:
+          type: string
+    RestrictedAlertCheck:
+      type: object
+      properties:
+        alert:
+          $ref: "#/components/schemas/RestrictedAlertRow"
+        itemId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+    RestrictedAlertLimits:
+      type: object
+      properties:
+        defaultPageSize:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        minSearchLength:
+          type: integer
+          format: int32
+    RestrictedAlertOptions:
+      type: object
+      properties:
+        limits:
+          $ref: "#/components/schemas/RestrictedAlertLimits"
+        mode:
+          type: string
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertSchedule"
+    RestrictedAlertPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/RestrictedAlertSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RestrictedAlertRow:
+      type: object
+      properties:
+        banned:
+          $ref: "#/components/schemas/RestrictedAlertBanned"
+        dosageForm:
+          type: string
+        genericName:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        packLabel:
+          type: string
+        restricted:
+          type: boolean
+        rxRequired:
+          type: boolean
+        scheduleCode:
+          type: string
+        scheduleLabel:
+          type: string
+        source:
+          type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertWarning"
+    RestrictedAlertSchedule:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+    RestrictedAlertSummary:
+      type: object
+      properties:
+        restrictedMedicines:
+          type: integer
+          format: int64
+        withBannedMatch:
+          type: integer
+          format: int64
+        withUnconfirmedRules:
+          type: integer
+          format: int64
+    RestrictedAlertWarning:
+      type: object
+      properties:
+        key:
+          type: string
+        status:
+          type: string
+        text:
+          type: string
+        years:
+          type: integer
+          format: int32
     RetailDashboard:
       type: object
       properties:
@@ -30882,16 +31285,6 @@ components:
         limit:
           type: integer
           format: int32
-    ReverseSupplierPaymentRequest:
-      type: object
-      properties:
-        reason:
-          type: string
-          maxLength: 200
-          minLength: 0
-          pattern: "[^\\p{Cntrl}]*"
-      required:
-      - reason
     RoleAlert:
       type: object
       properties:
@@ -33075,284 +33468,24 @@ components:
         totalPages:
           type: integer
           format: int32
-    SupplierLedgerAgeing:
+    SupplierMapping:
       type: object
       properties:
-        asOf:
-          type: string
-          format: date
-        basis:
-          type: string
-        buckets:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierLedgerBucket"
-        creditDays:
-          type: integer
-          format: int32
-        total:
-          type: string
-        unappliedCredit:
-          type: string
-    SupplierLedgerBalance:
-      type: object
-      properties:
-        amount:
-          type: string
-        side:
-          type: string
-    SupplierLedgerBranch:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    SupplierLedgerBucket:
-      type: object
-      properties:
-        amount:
-          type: string
-        fromDays:
-          type: integer
-          format: int32
-        label:
-          type: string
-        toDays:
-          type: integer
-          format: int32
-    SupplierLedgerEntry:
-      type: object
-      properties:
-        balance:
-          type: string
-        balanceSide:
-          type: string
-        branchId:
-          type: string
-          format: uuid
-        branchName:
-          type: string
-        credit:
-          type: string
-        date:
-          type: string
-          format: date
-        debit:
-          type: string
-        docId:
-          type: string
-          format: uuid
-        docNo:
-          type: string
-        docType:
-          type: string
-    SupplierLedgerPage:
-      type: object
-      properties:
-        ageing:
-          $ref: "#/components/schemas/SupplierLedgerAgeing"
-        branches:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierLedgerBranch"
-        entries:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierLedgerEntry"
-        notes:
-          type: array
-          items:
+        columns:
+          type: object
+          additionalProperties:
             type: string
-        openingBalance:
-          $ref: "#/components/schemas/SupplierLedgerBalance"
-        openingRecorded:
-          type: boolean
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        supplier:
-          $ref: "#/components/schemas/SupplierLedgerSupplier"
-        totalItems:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        totals:
-          $ref: "#/components/schemas/SupplierLedgerTotals"
-    SupplierLedgerSupplier:
-      type: object
-      properties:
-        gstin:
-          type: string
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    SupplierLedgerTotals:
-      type: object
-      properties:
-        billed:
-          type: string
-        debitNotes:
-          type: string
-        outstanding:
-          type: string
-        outstandingSide:
-          type: string
-        payments:
-          type: string
-    SupplierOutstandingAgeing:
-      type: object
-      properties:
-        buckets:
+        fields:
           type: array
           items:
-            $ref: "#/components/schemas/SupplierOutstandingBucket"
-        total:
-          type: string
-    SupplierOutstandingBalance:
-      type: object
-      properties:
-        amount:
-          type: string
-        side:
-          type: string
-    SupplierOutstandingBill:
-      type: object
-      properties:
-        billAmount:
-          type: string
-        branchId:
-          type: string
-          format: uuid
-        branchName:
-          type: string
-        bucketLabel:
-          type: string
-        daysOverdue:
-          type: integer
-          format: int64
-        docDate:
-          type: string
-          format: date
-        docId:
-          type: string
-          format: uuid
-        docNo:
-          type: string
-        dueDate:
-          type: string
-          format: date
-        openAmount:
-          type: string
-        paidByPayments:
-          type: string
-        settledByDebitNotes:
-          type: string
-    SupplierOutstandingBranch:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    SupplierOutstandingBucket:
-      type: object
-      properties:
-        amount:
-          type: string
-        fromDays:
-          type: integer
-          format: int32
-        label:
-          type: string
-        toDays:
-          type: integer
-          format: int32
-    SupplierOutstandingPage:
-      type: object
-      properties:
-        ageing:
-          $ref: "#/components/schemas/SupplierOutstandingAgeing"
-        asOf:
-          type: string
-          format: date
-        basis:
-          type: string
-        bills:
+            $ref: "#/components/schemas/ImportField"
+        items:
           type: array
           items:
-            $ref: "#/components/schemas/SupplierOutstandingBill"
-        branches:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierOutstandingBranch"
-        notes:
-          type: array
-          items:
-            type: string
-        openingBalance:
-          $ref: "#/components/schemas/SupplierOutstandingBalance"
-        openingRecorded:
-          type: boolean
-        openingStillOpen:
-          type: string
-        page:
+            $ref: "#/components/schemas/MappedItem"
+        maxItems:
           type: integer
           format: int32
-        size:
-          type: integer
-          format: int32
-        supplier:
-          $ref: "#/components/schemas/SupplierOutstandingSupplier"
-        totalItems:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        totals:
-          $ref: "#/components/schemas/SupplierOutstandingTotals"
-    SupplierOutstandingSupplier:
-      type: object
-      properties:
-        creditDays:
-          type: integer
-          format: int32
-        gstin:
-          type: string
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    SupplierOutstandingTotals:
-      type: object
-      properties:
-        billed:
-          type: string
-        debitNotes:
-          type: string
-        notYetDue:
-          type: string
-        outstanding:
-          type: string
-        outstandingSide:
-          type: string
-        overdue:
-          type: string
-        payments:
-          type: string
-        unappliedCredit:
-          type: string
     SupplierPage:
       type: object
       properties:
@@ -33372,279 +33505,6 @@ components:
         totalPages:
           type: integer
           format: int32
-    SupplierPaymentAllocationRequest:
-      type: object
-      properties:
-        amount:
-          type: string
-          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
-        invoiceId:
-          type: string
-          format: uuid
-      required:
-      - amount
-      - invoiceId
-    SupplierPaymentAllocationRow:
-      type: object
-      properties:
-        amount:
-          type: string
-        docDate:
-          type: string
-          format: date
-        docNo:
-          type: string
-        invoiceId:
-          type: string
-          format: uuid
-    SupplierPaymentBranch:
-      type: object
-      properties:
-        headOffice:
-          type: boolean
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    SupplierPaymentDetail:
-      type: object
-      properties:
-        allocated:
-          type: string
-        allocations:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierPaymentAllocationRow"
-        amount:
-          type: string
-        branchId:
-          type: string
-          format: uuid
-        branchName:
-          type: string
-        chequeBank:
-          type: string
-        chequeDate:
-          type: string
-          format: date
-        chequeNo:
-          type: string
-        clearedAt:
-          type: string
-          format: date-time
-        createdAt:
-          type: string
-          format: date-time
-        createdBy:
-          type: string
-          format: uuid
-        createdByName:
-          type: string
-        docNo:
-          type: string
-        id:
-          type: string
-          format: uuid
-        modeCode:
-          type: string
-        modeLabel:
-          type: string
-        onAccount:
-          type: string
-        paymentDate:
-          type: string
-          format: date
-        pdc:
-          type: boolean
-        pendingClearance:
-          type: boolean
-        reference:
-          type: string
-        reversalReason:
-          type: string
-        reversedAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum:
-          - RECORDED
-          - CLEARED
-          - REVERSED
-        supplierId:
-          type: string
-          format: uuid
-        supplierName:
-          type: string
-        updatedAt:
-          type: string
-          format: date-time
-        version:
-          type: integer
-          format: int64
-    SupplierPaymentLimits:
-      type: object
-      properties:
-        chequeBankMax:
-          type: integer
-          format: int32
-        chequeNoMax:
-          type: integer
-          format: int32
-        maxAllocations:
-          type: integer
-          format: int32
-        maxFutureDays:
-          type: integer
-          format: int32
-        maxPdcDays:
-          type: integer
-          format: int32
-        reasonMax:
-          type: integer
-          format: int32
-        referenceMax:
-          type: integer
-          format: int32
-    SupplierPaymentMode:
-      type: object
-      properties:
-        cheque:
-          type: boolean
-        code:
-          type: string
-        name:
-          type: string
-    SupplierPaymentOptions:
-      type: object
-      properties:
-        branches:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierPaymentBranch"
-        chequeModesConfigured:
-          type: boolean
-        countPdcBeforeClearance:
-          type: boolean
-        limits:
-          $ref: "#/components/schemas/SupplierPaymentLimits"
-        modes:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierPaymentMode"
-        today:
-          type: string
-          format: date
-    SupplierPaymentPage:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/SupplierPaymentSummaryRow"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        totalItems:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-        totals:
-          $ref: "#/components/schemas/SupplierPaymentTotals"
-    SupplierPaymentSummaryRow:
-      type: object
-      properties:
-        allocated:
-          type: string
-        amount:
-          type: string
-        branchId:
-          type: string
-          format: uuid
-        branchName:
-          type: string
-        chequeBank:
-          type: string
-        chequeDate:
-          type: string
-          format: date
-        chequeNo:
-          type: string
-        clearedAt:
-          type: string
-          format: date-time
-        createdAt:
-          type: string
-          format: date-time
-        docNo:
-          type: string
-        id:
-          type: string
-          format: uuid
-        modeCode:
-          type: string
-        modeLabel:
-          type: string
-        onAccount:
-          type: string
-        paymentDate:
-          type: string
-          format: date
-        pdc:
-          type: boolean
-        pendingClearance:
-          type: boolean
-        reference:
-          type: string
-        reversalReason:
-          type: string
-        reversedAt:
-          type: string
-          format: date-time
-        status:
-          type: string
-          enum:
-          - RECORDED
-          - CLEARED
-          - REVERSED
-        supplierId:
-          type: string
-          format: uuid
-        supplierName:
-          type: string
-        version:
-          type: integer
-          format: int64
-    SupplierPaymentTotals:
-      type: object
-      properties:
-        all:
-          type: integer
-          format: int64
-        cleared:
-          type: integer
-          format: int64
-        onAccount:
-          type: string
-        paid:
-          type: string
-        pendingClearanceAmount:
-          type: string
-        pendingClearanceCount:
-          type: integer
-          format: int64
-        recorded:
-          type: integer
-          format: int64
-        reversed:
-          type: integer
-          format: int64
     SupplierPrice:
       type: object
       properties:
