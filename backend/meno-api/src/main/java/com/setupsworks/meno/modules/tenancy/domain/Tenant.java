@@ -136,6 +136,10 @@ public class Tenant {
         return updatedAt;
     }
 
+    public String getPartnerCode() {
+        return partnerCode;
+    }
+
     public boolean isLive() {
         return goLiveAt != null;
     }

@@ -96,6 +96,48 @@ export function useSupplierPurchaseItems(supplierId: string, filter: Pick<Purcha
   });
 }
 
+// ---------------------------------------------------------------- supplier ledger (reporting read, PTY-06)
+
+export const LEDGER_PAGE_SIZE = 50;
+
+/** Date range (yyyy-MM-dd, either may be empty) and a branch id (undefined = all branches). */
+export type LedgerFilter = { from?: string; to?: string; branchId?: string };
+
+/**
+ * One page of a supplier's ledger: entries with a running balance, totals, ageing, the branch choices and the API's notes
+ * (the first note says payments are included, which the screen shows as its banner). The previous page stays
+ * while the next loads.
+ */
+export function useSupplierLedger(supplierId: string, filter: LedgerFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.supplierLedger(supplierId, filter, page),
+    queryFn: () => api.get("/api/v1/suppliers/{supplierId}/ledger", { params: { supplierId }, query: { ...filter, page, size: LEDGER_PAGE_SIZE } }),
+    enabled: Boolean(supplierId),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- supplier outstanding (reporting read, PTY-06 + ACC-09)
+
+export const OUTSTANDING_PAGE_SIZE = 50;
+
+/** As-of date (yyyy-MM-dd, empty = today) and a branch id (undefined = all branches). */
+export type OutstandingFilter = { asOf?: string; branchId?: string };
+
+/**
+ * One page of a supplier's open bills with their age, plus totals and ageing over every open bill, the branch choices and the
+ * API's notes (the first note says payments are included, which the screen shows as its banner). The previous page
+ * stays while the next loads.
+ */
+export function useSupplierOutstanding(supplierId: string, filter: OutstandingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.supplierOutstanding(supplierId, filter, page),
+    queryFn: () => api.get("/api/v1/suppliers/{supplierId}/outstanding", { params: { supplierId }, query: { ...filter, page, size: OUTSTANDING_PAGE_SIZE } }),
+    enabled: Boolean(supplierId),
+    placeholderData: keepPreviousData,
+  });
+}
+
 // ---------------------------------------------------------------- supplier price list (purchase, PTY-11)
 
 export const PRICE_PAGE_SIZE = 25;

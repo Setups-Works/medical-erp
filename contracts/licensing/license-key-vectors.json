@@ -1,0 +1,201 @@
+{
+  "description": "License key format vectors (LIC-03). See LicenseKeyCodec.java and packages/validation/src/licenseKey.ts.",
+  "alphabet": "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
+  "cases": [
+    {
+      "name": "valid key 1, as shown",
+      "input": "MENO-5NS3J-RB2M2-4QZRH-F7SW3",
+      "expected": {
+        "ok": true,
+        "canonical": "MENO5NS3JRB2M24QZRHF7SW3",
+        "display": "MENO-5NS3J-RB2M2-4QZRH-F7SW3"
+      }
+    },
+    {
+      "name": "valid key 2, as shown",
+      "input": "MENO-0GFCB-P6F26-WF5KS-0Z5NE",
+      "expected": {
+        "ok": true,
+        "canonical": "MENO0GFCBP6F26WF5KS0Z5NE",
+        "display": "MENO-0GFCB-P6F26-WF5KS-0Z5NE"
+      }
+    },
+    {
+      "name": "valid key 3, as shown",
+      "input": "MENO-R3VSZ-V2YCS-QGGYQ-ZD3BG",
+      "expected": {
+        "ok": true,
+        "canonical": "MENOR3VSZV2YCSQGGYQZD3BG",
+        "display": "MENO-R3VSZ-V2YCS-QGGYQ-ZD3BG"
+      }
+    },
+    {
+      "name": "valid key 4, as shown",
+      "input": "MENO-YH46W-C410B-12SRH-SBBMP",
+      "expected": {
+        "ok": true,
+        "canonical": "MENOYH46WC410B12SRHSBBMP",
+        "display": "MENO-YH46W-C410B-12SRH-SBBMP"
+      }
+    },
+    {
+      "name": "valid key 5, as shown",
+      "input": "MENO-00000-00000-00000-00000",
+      "expected": {
+        "ok": true,
+        "canonical": "MENO00000000000000000000",
+        "display": "MENO-00000-00000-00000-00000"
+      }
+    },
+    {
+      "name": "valid key 6, as shown",
+      "input": "MENO-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZK",
+      "expected": {
+        "ok": true,
+        "canonical": "MENOZZZZZZZZZZZZZZZZZZZK",
+        "display": "MENO-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZK"
+      }
+    },
+    {
+      "name": "valid, lower case with spaces",
+      "input": "meno 5ns3j rb2m2 4qzrh f7sw3",
+      "expected": {
+        "ok": true,
+        "canonical": "MENO5NS3JRB2M24QZRHF7SW3",
+        "display": "MENO-5NS3J-RB2M2-4QZRH-F7SW3"
+      }
+    },
+    {
+      "name": "valid, no separators",
+      "input": "MENO0GFCBP6F26WF5KS0Z5NE",
+      "expected": {
+        "ok": true,
+        "canonical": "MENO0GFCBP6F26WF5KS0Z5NE",
+        "display": "MENO-0GFCB-P6F26-WF5KS-0Z5NE"
+      }
+    },
+    {
+      "name": "valid, tabs, new line and no-break space between groups",
+      "input": "MENO\tR3VSZ\nV2YCS\u00a0QGGYQ-ZD3BG",
+      "expected": {
+        "ok": true,
+        "canonical": "MENOR3VSZV2YCSQGGYQZD3BG",
+        "display": "MENO-R3VSZ-V2YCS-QGGYQ-ZD3BG"
+      }
+    },
+    {
+      "name": "valid, MEN0 prefix with a zero",
+      "input": "MEN0YH46WC410B12SRHSBBMP",
+      "expected": {
+        "ok": true,
+        "canonical": "MENOYH46WC410B12SRHSBBMP",
+        "display": "MENO-YH46W-C410B-12SRH-SBBMP"
+      }
+    },
+    {
+      "name": "valid, I read as 1, O read as 0",
+      "input": "MENO3NTZAQJV2oTQZ3G9PR2I",
+      "expected": {
+        "ok": true,
+        "canonical": "MENO3NTZAQJV20TQZ3G9PR21",
+        "display": "MENO-3NTZA-QJV20-TQZ3G-9PR21"
+      }
+    },
+    {
+      "name": "wrong check character",
+      "input": "MENO-5NS3J-RB2M2-4QZRH-F7SW4",
+      "expected": {
+        "ok": false,
+        "problem": "CHECK"
+      }
+    },
+    {
+      "name": "one character mistyped",
+      "input": "MENO-0GACB-P6F26-WF5KS-0Z5NE",
+      "expected": {
+        "ok": false,
+        "problem": "CHECK"
+      }
+    },
+    {
+      "name": "two neighbouring characters swapped",
+      "input": "MENO-RV3SZ-V2YCS-QGGYQ-ZD3BG",
+      "expected": {
+        "ok": false,
+        "problem": "CHECK"
+      }
+    },
+    {
+      "name": "too short",
+      "input": "MENO-5NS3J-RB2M2-4QZRH-F7SW",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "too long",
+      "input": "MENO-5NS3J-RB2M2-4QZRH-F7SW3A",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "letter U is not in the alphabet",
+      "input": "MENO-UNS3J-RB2M2-4QZRH-F7SW3",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "missing prefix",
+      "input": "5NS3J-RB2M2-4QZRH-F7SW3",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "wrong prefix",
+      "input": "MENX-5NS3J-RB2M2-4QZRH-F7SW3",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "only spaces",
+      "input": "    ",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "other separators are not accepted",
+      "input": "MENO_5NS3J_RB2M2_4QZRH_F7SW3",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    },
+    {
+      "name": "input far longer than a key",
+      "input": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "expected": {
+        "ok": false,
+        "problem": "FORMAT"
+      }
+    }
+  ]
+}

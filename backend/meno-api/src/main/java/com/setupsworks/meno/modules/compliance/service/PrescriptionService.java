@@ -49,6 +49,7 @@ public class PrescriptionService {
     public static final String ATTACH = "compliance.prescription.attach";
     public static final String READ = "compliance.prescription.read";
     public static final String LEGAL_HOLD = "compliance.prescription.legalhold";
+    public static final String LINK = "compliance.prescription.link";
 
     private static final int MIN_SEARCH = 2;
     private static final int MAX_ADDRESS = 300;
@@ -101,6 +102,26 @@ public class PrescriptionService {
     /** One supply on the register: drug, quantity, manufacturer, batch and expiry (Rule 65(3)). */
     public record RegisterLine(int lineNo, String drugName, BigDecimal quantity, String manufacturer, String batchNo,
             LocalDate expiryDate) { }
+
+    /** One medicine of the prescription as billing needs it: name and quantity only. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingLine")
+    public record BillingLine(int lineNo, String drugName, BigDecimal quantity) { }
+
+    /** The sale a prescription is linked to; {@code docNo} is the sales record's own number. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingInvoice")
+    public record BillingInvoice(UUID invoiceId, String docNo) { }
+
+    /**
+     * What counter billing needs when it opens with a prescription. No patient identity field exists on this type
+     * (no name, address or phone), by design.
+     */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingView")
+    public record BillingView(UUID id, UUID branchId, String branchName, String rxNumber, LocalDate rxDate,
+            String schedule, String scheduleLabel, String doctorName, List<BillingLine> lines,
+            BillingInvoice linkedInvoice, boolean canLink, long version) { }
+
+    /** The result of a link call: the view plus whether anything changed (false = it was already linked to that sale). */
+    public record Linked(BillingView view, boolean changed) { }
 
     public record AttachmentSummary(UUID id, String originalName, String contentType, long sizeBytes,
             String sha256, Instant createdAt) { }
@@ -251,6 +272,85 @@ public class PrescriptionService {
         List<RegisterLine> lines = store.lines(tenantId, id).stream().map(l -> new RegisterLine(l.lineNo(), l.drugName(),
                 l.quantity(), l.manufacturer(), l.batchNo(), l.expiryDate())).toList();
         return detail(row, patientName, address, lines, attachments(row));
+    }
+
+    /**
+     * The prescription as the counter needs it (POS-06). Same purpose-logged read as the detail endpoint, with the
+     * purpose fixed to DISPENSING (billing a prescription is supplying against it); no patient identity is read or
+     * decrypted. Needs the view permission, or the link permission (a billing operator links but may not browse).
+     */
+    @Transactional
+    public BillingView billing(UUID id) {
+        requireViewOrLink();
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        String reason = PrescriptionAccessPurpose.DISPENSING.name();
+        store.logAccess(tenantId, id, actor, reason, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, id,
+                "Opened a prescription for billing").after(Map.of("purpose", reason)));
+        return billingView(row);
+    }
+
+    /**
+     * Links a captured prescription to a posted sale of the same business and branch. Linking is not edited: the
+     * same sale again changes nothing; another sale is {@code COMPLIANCE_PRESCRIPTION_ALREADY_LINKED}.
+     */
+    @Transactional
+    public Linked linkInvoice(UUID id, UUID invoiceId, long expectedVersion) {
+        permissions.require(LINK);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        if (row.invoiceId() != null) {
+            if (row.invoiceId().equals(invoiceId)) return new Linked(billingView(row), false);
+            throw new MenoException(HttpStatus.CONFLICT, "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED",
+                    "This prescription is already linked to another sale.");
+        }
+        if (row.version() != expectedVersion) throw versionConflict();
+        SalesInvoiceLookup.InvoiceRef invoice = invoices.find(tenantId, invoiceId)
+                .filter(i -> "POSTED".equals(i.status())).orElseThrow(PrescriptionService::invoiceNotFound);
+        if (!invoice.branchId().equals(row.branchId())) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_INVOICE_BRANCH_MISMATCH",
+                    "That invoice belongs to a different branch.");
+        }
+        // The number is the sales module's own snapshot, never typed text.
+        if (!store.linkInvoice(tenantId, id, invoice.id(), invoice.docNo(), expectedVersion, actor, clock.instant())) {
+            throw versionConflict();
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRESCRIPTION, id, "Linked a prescription to a sale")
+                .before(Map.of("linkedInvoice", "none"))
+                .after(Map.of("linkedInvoice", invoice.docNo(), "invoiceId", invoice.id())));
+        return new Linked(billingView(store.find(tenantId, id).orElseThrow()), true);
+    }
+
+    private void requireViewOrLink() {
+        if (!permissions.has(LINK)) permissions.require(VIEW);
+    }
+
+    private BillingView billingView(Row row) {
+        UUID tenantId = row.tenantId();
+        String branchName = branchDirectory.branches(tenantId).stream().filter(b -> b.id().equals(row.branchId()))
+                .map(BranchDirectory.BranchSummary::name).findFirst().orElse(null);
+        String label = catalog.drugSchedules().stream().filter(s -> s.code().equals(row.schedule()))
+                .map(CatalogFacade.ScheduleOption::label).findFirst().orElse(row.schedule());
+        List<BillingLine> lines = store.lines(tenantId, row.id()).stream()
+                .map(l -> new BillingLine(l.lineNo(), l.drugName(), l.quantity())).toList();
+        BillingInvoice linked = row.invoiceId() == null ? null : new BillingInvoice(row.invoiceId(), row.invoiceNumber());
+        return new BillingView(row.id(), row.branchId(), branchName, row.rxNumber(), row.rxDate(), row.schedule(), label,
+                row.doctorName(), lines, linked, linked == null && permissions.has(LINK), row.version());
+    }
+
+    private static MenoException versionConflict() {
+        return new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+                "Someone else changed this just now. Reload to see the latest and try again.");
+    }
+
+    private static MenoException invoiceNotFound() {
+        return new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_INVOICE_NOT_FOUND",
+                "That invoice wasn't found. Choose an invoice from this pharmacy.");
     }
 
     @Transactional
