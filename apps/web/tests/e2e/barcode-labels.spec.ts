@@ -53,6 +53,19 @@ test.describe("print barcode labels", () => {
     await page.getByRole("combobox", { name: /^Label size/ }).click();
     await page.getByRole("option", { name: /50 x 25 mm/ }).click();
 
+    // The screen removes the frame when printing ends, which a headless browser can report at once: keep the print
+    // dialog from running so the frame stays to be checked.
+    await page.evaluate(() => {
+      const own = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow")!;
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentWindow", {
+        configurable: true,
+        get() {
+          const win = own.get!.call(this) as Window | null;
+          if (win) win.print = () => {};
+          return win;
+        },
+      });
+    });
     // Print: a hidden frame holds only the 8 labels, with the page the size of one label.
     await page.getByTestId("label-print").click();
     await expect(page.getByTestId("label-sent")).toBeVisible();
