@@ -346,6 +346,8 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[r
 // Prescription register (CMP-03, V202612091400): view / capture / read for OW BM PH; files for OW PH.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.view", "compliance.prescription.manage", "compliance.prescription.read"];
 for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.attach"];
+// Schedule H / H1 register (CMP-01, V202612171000): OW PH (the AUDITOR role is not in the mock roles).
+for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.register.view"];
 // Prescription-linked billing (POS-06, V202612161200): link a captured prescription to a posted sale, OW PH BM BO (builder's choice, Prakalya to confirm).
 for (const role of ["OWNER", "PHARMACIST", "BRANCH_MANAGER", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.link"];
 // NPPA ceiling prices and the MRP check (CMP-12, V202612091200): OW PH only (no auditor role yet).
