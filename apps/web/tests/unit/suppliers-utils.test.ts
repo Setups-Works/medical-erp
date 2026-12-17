@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
-import { ageingBasisText, balanceText, creditDaysText, creditText, ledgerDocLabel, partyTypeLabel, stateText, supplierHref, supplierLedgerHref } from "@/features/party/utils";
+import { ageingBasisText, balanceText, creditDaysText, creditText, customerLedgerDocLabel, customerLedgerHref, ledgerDocLabel, partyTypeLabel, stateText, supplierHref, supplierLedgerHref } from "@/features/party/utils";
 
 describe("supplier list helpers", () => {
   it("reuses the shared search rule (2+ letters, like PARTY_SEARCH_TOO_SHORT)", () => {
@@ -64,5 +64,22 @@ describe("supplier ledger helpers", () => {
     expect(ageingBasisText("INVOICE_DATE_PLUS_CREDIT_DAYS", 30)).toContain("30 days of credit");
     expect(ageingBasisText("INVOICE_DATE_PLUS_CREDIT_DAYS", 1)).toContain("1 day of credit");
     expect(ageingBasisText("INVOICE_DATE", undefined)).toContain("no credit days");
+  });
+});
+
+describe("customer ledger helpers", () => {
+  it("builds the ledger link with the id in the query (static export)", () => {
+    expect(customerLedgerHref("a b")).toBe("/masters/customers/ledger/?id=a%20b");
+  });
+
+  it("names the document kinds in words", () => {
+    expect(customerLedgerDocLabel("CREDIT_NOTE")).toBe("Credit note");
+    expect(customerLedgerDocLabel("SALES_INVOICE")).toBe("Sales invoice");
+  });
+
+  it("says Dr when the customer owes us and Cr when we owe them", () => {
+    expect(balanceText("1250.0000", "DR")).toContain("Dr");
+    expect(balanceText("10.0000", "CR")).toContain("Cr");
+    expect(balanceText("0.0000", "NIL")).not.toMatch(/Dr|Cr/);
   });
 });

@@ -87,3 +87,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Supplier payments (ACC-02)
 - `sales.api.PaymentModeLookup` (`activeModes`, `activeMode`) reads the `payment_mode` master for the `payment` module (supplier payments use the same modes as sales).
+
+## Customer ledger feed (PTY-06, Hub BE #1328, 18-12-2026)
+`sales.api.SalesLedgerSource.postedInvoices(tenantId, customerId)` (read-only, no permission check): the customer's POSTED `sales_invoice` rows (id, number, date, branch, grand total), oldest first; drafts, cancelled invoices and walk-in bills (`party_id` null) are never returned. `SalesLedgerService` over `SalesLedgerQueries` (JDBC under RLS, tenant filtered too). The ledger itself is in `reporting`. No schema change. A future customer-receipts module gets its own feed; it does not change this one.

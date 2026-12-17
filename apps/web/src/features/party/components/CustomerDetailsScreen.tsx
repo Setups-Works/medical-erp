@@ -8,7 +8,7 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
-import { creditDaysText, customerHref, partyTypeLabel, stateText } from "../utils";
+import { creditDaysText, customerHref, customerLedgerHref, partyTypeLabel, stateText } from "../utils";
 import { PartyMergedNotice } from "./PartyMergedNotice";
 import { CustomerHealthCard } from "./CustomerHealthCard";
 import { PartyProfileCards } from "./PartyProfileCards";
@@ -59,6 +59,13 @@ export function CustomerDetailsScreen() {
         </span>
       }
       description="Profile and business details."
+      actions={
+        id && permissions.has("party.ledger.view") ? (
+          <Link href={customerLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-ledger-link">
+            Ledger
+          </Link>
+        ) : undefined
+      }
       className="mb-0"
     />
   );
