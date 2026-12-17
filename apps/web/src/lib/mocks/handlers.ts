@@ -9313,11 +9313,6 @@ const REGISTER_SCHEDULES = ["H", "H1", "NDPS"];
 const registerFlag = () => {
   try {
     return sessionStorage.getItem("meno.mock.register");
-// ---------------------------------------------------------------- restricted medicine alerts (compliance RestrictedAlertController, CMP-09)
-// Built from the mock medicines, the drug classification the person recorded and the banned list, like the API. E2E only:
-// sessionStorage "meno.mock.alerts" = "empty" (no restricted medicines), "many" (60 more, to page), or "error" (the list fails).
-const alertFlag = () => {
-    return sessionStorage.getItem("meno.mock.alerts");
   } catch {
     return null;
   }
@@ -9401,6 +9396,18 @@ const registerHandlers = [
     const items = r.rows.slice(page * size, (page + 1) * size).map(registerView);
     return HttpResponse.json({ items, page, size, totalItems: r.rows.length, totalPages: Math.ceil(r.rows.length / size), summary: { entries: items.length, lines: items.reduce((n, e) => n + e.lines.length, 0) } });
   })),
+];
+
+// ---------------------------------------------------------------- restricted medicine alerts (compliance RestrictedAlertController, CMP-09)
+// Built from the mock medicines, the drug classification the person recorded and the banned list, like the API. E2E only:
+// sessionStorage "meno.mock.alerts" = "empty" (no restricted medicines), "many" (60 more, to page), or "error" (the list fails).
+const alertFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.alerts");
+  } catch {
+    return null;
+  }
+};
 type AlertItem = { id: string; name: string; genericName?: string; dosageForm?: string; packLabel?: string; schedule?: string; rxRequired?: boolean };
 const alertItems = (): AlertItem[] => {
   const flag = alertFlag();
@@ -9409,6 +9416,7 @@ const alertItems = (): AlertItem[] => {
   if (flag !== "many") return base;
   const more: AlertItem[] = Array.from({ length: 60 }, (_, n) => ({ id: `00000000-0000-7000-8000-${String(900 + n).padStart(12, "0")}`, name: `Sample Restricted Medicine ${String(n + 1).padStart(2, "0")}`, dosageForm: "Tablet", packLabel: "strip of 10", schedule: "H", rxRequired: true }));
   return [...base, ...more];
+};
 const isRestricted = (i: AlertItem) => i.rxRequired === true || (!!i.schedule && i.schedule !== "OTC");
 const alertWarnings = (i: AlertItem) => {
   const r = i.schedule ? mockRules.get(i.schedule) : undefined;
@@ -9421,6 +9429,7 @@ const alertWarnings = (i: AlertItem) => {
     { key: "REGISTER_REQUIRED", status: reg, text: reg === "REQUIRED" ? "The sale must be entered in the register." : reg === "NOT_REQUIRED" ? "No register entry is needed." : "Not confirmed yet: whether a register entry is needed is not recorded in Drug classification." },
     { key: "RETENTION", status: ret, years: years ?? undefined, text: ret === "REQUIRED" ? `Keep the records for ${years} ${years === 1 ? "year" : "years"}.` : ret === "NOT_REQUIRED" ? "No retention period is recorded (0 years)." : "Not confirmed yet: how long to keep the records is not recorded in Drug classification." },
   ];
+};
 const alertRow = (i: AlertItem, tenantId: string) => {
   const hit = mockBanned.filter((e) => e.tenantId === tenantId && e.status === "ACTIVE" && e.itemId === i.id).sort((a, b) => b.notifiedOn.localeCompare(a.notifiedOn))[0];
   const restricted = isRestricted(i);
@@ -9438,6 +9447,7 @@ const alertRow = (i: AlertItem, tenantId: string) => {
     banned: hit ? { active: true, kind: hit.kind, title: hit.title, batchNo: hit.batchNo, referenceNo: hit.referenceNo, entryCount: 1 } : undefined,
     source: i.schedule ? mockRules.get(i.schedule)?.source : undefined,
   };
+};
 const alertHandlers = [
   http.get(`${API}/compliance/restricted-alerts/options`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
@@ -9445,12 +9455,15 @@ const alertHandlers = [
       const r = mockRules.get(code);
       const n = [r?.rxRequired, r?.registerRequired, r?.retentionYears].filter((v) => v != null).length;
       return n === 3 ? "RECORDED" : n === 0 ? "NOT_CONFIRMED" : "PARTLY_RECORDED";
+    };
     return HttpResponse.json({ schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label, status: recorded(code) })), limits: { minSearchLength: 2, defaultPageSize: 25, maxPageSize: 100 }, mode: "ADVISORY" });
+  })),
   http.get(`${API}/compliance/restricted-alerts/check`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
     const itemId = new URL(request.url).searchParams.get("itemId") ?? "";
     const item = alertItems().find((i) => i.id === itemId);
     return item ? HttpResponse.json({ itemId, mode: "ADVISORY", alert: alertRow(item, user.tenantId) }) : problem(404, "COMPLIANCE_ALERT_ITEM_NOT_FOUND", "We couldn't find that medicine.");
+  })),
   http.get(`${API}/compliance/restricted-alerts`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
     if (alertFlag() === "error") return problem(500, "HTTP_500", "Server error.");
@@ -9468,12 +9481,15 @@ const alertHandlers = [
     const rows = all
       .filter(({ i, row }) => (!schedule || i.schedule === schedule) && (!onlyBanned || row.banned) && (!q || [i.name, i.genericName].some((v) => v?.toLowerCase().includes(q))))
       .sort((a, b) => order(a.i.schedule) - order(b.i.schedule) || a.i.name.localeCompare(b.i.name));
+    return HttpResponse.json({
       items: rows.slice(page * size, (page + 1) * size).map((r) => r.row),
       page,
       size,
       totalItems: rows.length,
       totalPages: Math.ceil(rows.length / size),
       summary: { restrictedMedicines: all.length, withBannedMatch: all.filter((r) => r.row.banned).length, withUnconfirmedRules: all.filter((r) => r.row.warnings.some((w) => w.status === "NOT_CONFIRMED")).length },
+    });
+  })),
 ];
 
 // ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)

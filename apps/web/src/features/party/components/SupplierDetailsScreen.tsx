@@ -8,9 +8,8 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
-import { creditDaysText, stateText, supplierHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
 import { PartyMergedNotice } from "./PartyMergedNotice";
-import { creditDaysText, stateText, supplierLedgerHref, supplierOutstandingHref, supplierPaymentsHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
+import { creditDaysText, stateText, supplierHref, supplierLedgerHref, supplierOutstandingHref, supplierPaymentsHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SupplierBankCard } from "./SupplierBankCard";
 import { PartyTermsCard } from "./PartyTermsCard";
