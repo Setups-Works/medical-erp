@@ -13019,9 +13019,6 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        ShortcutKeysRequest: {
-            keys: string;
-        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
@@ -13054,6 +13051,9 @@ export interface components {
             itemId: string;
             note?: string;
             qty?: string;
+        };
+        ShortcutKeysRequest: {
+            keys: string;
         };
         SignupRequest: {
             acceptedTermsVersion: string;
