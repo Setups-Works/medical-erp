@@ -9776,6 +9776,161 @@ const bannedHandlers = [
   })),
 ];
 
+// ---- customer credit limit (PTY-07, /wholesale/credit): synthetic customers with a limit, days, what they owe and their oldest
+// invoice; changing the terms and overrides work in memory (a reload resets them). sessionStorage "meno.mock.credit" (comma
+// separated): "empty" (no customers), "forbidden", "error" (a 500), "conflict" (the next change answers 409: someone saved
+// first), "noaccess" (the person has no credit permissions); "sample" is the default.
+const creditMode = (name: string) => mockSwitch("meno.mock.credit", name);
+type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number };
+type MockCreditOverride = { id: string; amount: number; validUntil: string; reason: string; grantedAt: string; status: "ACTIVE" | "REVOKED" };
+type MockCreditHistory = { id: string; at: string; by: string; kind: string; summary: string; oldLimit?: string; newLimit?: string; oldDays?: number; newDays?: number; amount?: string; reason?: string };
+const creditId = (n: number) => `00000000-0000-4000-8000-0000000c${String(n).padStart(4, "0")}`;
+const CREDIT_ROWS: MockCreditRow[] = [
+  { id: creditId(1), code: "CUS-000101", name: "Alpha Medicals", type: "RETAILER", limit: 100000, days: 30, owes: 124500, overdue: 40500, age: 52, version: 0 },
+  { id: creditId(2), code: "CUS-000102", name: "Beta Pharmacy", type: "RETAILER", limit: 200000, days: 45, owes: 172000, overdue: 0, age: 21, version: 0 },
+  { id: creditId(3), code: "CUS-000103", name: "Gamma Clinic Stores", type: "RETAILER", limit: 50000, days: 30, owes: 31000, overdue: 12000, age: 38, version: 0 },
+  { id: creditId(4), code: "CUS-000104", name: "Delta Health Mart", type: "RETAILER", limit: 75000, days: 15, owes: 9000, overdue: 0, age: 6, version: 0 },
+  { id: creditId(5), code: "CUS-000105", name: "Epsilon Chemists", type: "RETAILER", limit: null, days: 30, owes: 18000, overdue: 18000, age: 70, version: 0 },
+  { id: creditId(6), code: "CUS-000106", name: "Demo Regular Customer", type: "CUSTOMER", limit: 5000, days: null, owes: 0, overdue: 0, age: null, version: 0 },
+];
+const creditOverrides: Record<string, MockCreditOverride | undefined> = {};
+const creditHistory: Record<string, MockCreditHistory[]> = {};
+const money4 = (n: number) => n.toFixed(4);
+const money2 = (n: number) => n.toFixed(2);
+const creditStatus = (r: MockCreditRow) => (r.limit == null ? "NO_LIMIT" : r.owes > r.limit ? "OVER_LIMIT" : r.overdue > 0 && r.days != null ? "OVERDUE" : r.owes > 0 && r.owes * 100 >= r.limit * 80 ? "NEAR_LIMIT" : "OK");
+const creditKey = (r: MockCreditRow) => (r.limit == null ? -1 : r.limit === 0 ? (r.owes > 0 ? 1e9 : 0) : (r.owes * 100) / r.limit);
+const liveOverride = (id: string) => {
+  const o = creditOverrides[id];
+  return o && o.status === "ACTIVE" && o.validUntil > new Date().toISOString() ? o : undefined;
+};
+const creditOverrideView = (o: MockCreditOverride) => ({ id: o.id, amount: money2(o.amount), validUntil: o.validUntil, reason: o.reason, status: o.validUntil <= new Date().toISOString() && o.status === "ACTIVE" ? "EXPIRED" : o.status, grantedBy: "Demo Owner", grantedAt: o.grantedAt });
+const creditRowView = (r: MockCreditRow) => {
+  const o = liveOverride(r.id);
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    type: r.type,
+    ...(r.limit == null ? {} : { creditLimit: money4(r.limit), availableCredit: (r.limit - r.owes).toFixed(4), ...(r.limit > 0 ? { utilisationPct: ((r.owes * 100) / r.limit).toFixed(2) } : {}) }),
+    ...(r.days == null ? {} : { creditDays: r.days }),
+    outstanding: money4(r.owes),
+    ...(r.age == null ? {} : { oldestInvoiceAgeDays: r.age }),
+    overdueAmount: money4(r.days == null ? 0 : r.overdue),
+    status: creditStatus(r),
+    version: r.version,
+    ...(o ? { override: { id: o.id, amount: money4(o.amount), validUntil: o.validUntil, reason: o.reason } } : {}),
+  };
+};
+const creditMoney = /^\d{1,12}(\.\d{1,2})?$/;
+const creditHandlers = [
+  http.get(
+    `${API}/credit/customers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || creditMode("forbidden") || creditMode("noaccess")) return denied();
+      if (creditMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      const status = (p.get("status") ?? "ALL").toUpperCase();
+      const all = creditMode("empty") ? [] : CREDIT_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q));
+      const count = (s: string) => all.filter((r) => creditStatus(r) === s).length;
+      const rows = all
+        .filter((r) => status === "ALL" || creditStatus(r) === status)
+        .sort((a, b) => creditKey(b) - creditKey(a) || a.name.localeCompare(b.name));
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        items: page.items.map(creditRowView),
+        summary: { okCount: count("OK"), nearLimitCount: count("NEAR_LIMIT"), overLimitCount: count("OVER_LIMIT"), overdueCount: count("OVERDUE"), noLimitCount: count("NO_LIMIT") },
+        limits: { maxLimit: "999999999.99", maxDays: 365, overrideMaxHours: 24, nearLimitPct: "80" },
+        asOf: today(),
+        notes: ["Receipts from customers are not recorded yet, so the outstanding is before receipts.", "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet."],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+  http.put(
+    `${API}/credit/customers/:id/terms`,
+    withAuth<{ id: string }>(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.credit.manage") || creditMode("noaccess")) return denied();
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (creditMode("conflict") || Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== r.version) return conflict();
+      const b = await body(request);
+      const limitText = typeof b.creditLimit === "string" ? b.creditLimit.trim() : "";
+      const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+      if (limitText && !creditMoney.test(limitText)) return invalid("PARTY_CREDIT_LIMIT_INVALID", "Enter a credit limit from 0 to 999999999.99, with up to 2 decimals, or leave it empty.");
+      const days = typeof b.creditDays === "number" ? b.creditDays : null;
+      if (days != null && (days < 0 || days > 365)) return invalid("PARTY_CREDIT_DAYS_INVALID", "Enter credit days from 0 to 365.");
+      if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+      const limit = limitText ? Number(limitText) : null;
+      if (limit !== r.limit || days !== r.days) {
+        (creditHistory[r.id] ??= []).unshift({ id: `${r.id}-h${r.version}`, at: new Date().toISOString(), by: user.fullName, kind: "TERMS_CHANGED", summary: `Changed the credit limit or credit days of ${r.name}`, oldLimit: r.limit == null ? undefined : money2(r.limit), newLimit: limit == null ? undefined : money2(limit), oldDays: r.days ?? undefined, newDays: days ?? undefined, reason });
+        r.limit = limit;
+        r.days = days;
+        r.version += 1;
+      }
+      return HttpResponse.json({ customerId: r.id, name: r.name, ...(r.limit == null ? {} : { creditLimit: money2(r.limit) }), ...(r.days == null ? {} : { creditDays: r.days }), version: r.version }, { headers: { ETag: `"${r.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/credit/customers/:id/history`,
+    withAuth<{ id: string }>(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || creditMode("noaccess")) return denied();
+      if (!CREDIT_ROWS.some((x) => x.id === params.id)) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (creditMode("error")) return problem(500, "HTTP_500", "Server error.");
+      return HttpResponse.json(creditHistory[params.id] ?? []);
+    }),
+  ),
+  http.get(
+    `${API}/credit/customers/:id/overrides`,
+    withAuth<{ id: string }>(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || creditMode("noaccess")) return denied();
+      if (!CREDIT_ROWS.some((x) => x.id === params.id)) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const o = creditOverrides[params.id];
+      return HttpResponse.json(o ? [creditOverrideView(o)] : []);
+    }),
+  ),
+  http.post(
+    `${API}/credit/customers/:id/overrides`,
+    withAuth<{ id: string }>(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("credit.override.grant") || creditMode("noaccess")) return denied();
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const b = await body(request);
+      const amount = typeof b.amount === "string" ? b.amount.trim() : "";
+      const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+      const until = typeof b.validUntil === "string" ? b.validUntil : "";
+      if (r.limit == null) return problem(422, "PARTY_CREDIT_NO_LIMIT", "This customer has no credit limit, so there is nothing to override.");
+      if (!creditMoney.test(amount) || Number(amount) <= 0) return invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill value you allow, above 0, with up to 2 decimals.");
+      if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+      const now = new Date();
+      if (!until || until <= now.toISOString() || Date.parse(until) > now.getTime() + 24 * 3_600_000) return invalid("PARTY_CREDIT_OVERRIDE_UNTIL_INVALID", "Choose a time in the future, at most 24 hours from now.");
+      if (liveOverride(r.id)) return problem(409, "PARTY_CREDIT_OVERRIDE_EXISTS", "This customer already has an override in force. Revoke it before granting another.");
+      const o: MockCreditOverride = { id: `${r.id}-o${Date.now()}`, amount: Number(amount), validUntil: until, reason, grantedAt: now.toISOString(), status: "ACTIVE" };
+      creditOverrides[r.id] = o;
+      (creditHistory[r.id] ??= []).unshift({ id: `${o.id}-h`, at: o.grantedAt, by: user.fullName, kind: "OVERRIDE_GRANTED", summary: `Allowed one bill above the credit limit of ${r.name}`, amount: money2(o.amount), reason });
+      return HttpResponse.json(creditOverrideView(o), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/credit/customers/:id/overrides/:overrideId/revoke`,
+    withAuth<{ id: string; overrideId: string }>(({ user, params }) => {
+      if (!permissionsOf(user).includes("credit.override.grant") || creditMode("noaccess")) return denied();
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const o = creditOverrides[r.id];
+      if (!o || o.id !== params.overrideId) return problem(404, "PARTY_CREDIT_OVERRIDE_NOT_FOUND", "This override doesn't exist.");
+      if (!liveOverride(r.id)) return problem(409, "PARTY_CREDIT_OVERRIDE_NOT_ACTIVE", "This override is already used, revoked or expired.");
+      o.status = "REVOKED";
+      (creditHistory[r.id] ??= []).unshift({ id: `${o.id}-r`, at: new Date().toISOString(), by: user.fullName, kind: "OVERRIDE_REVOKED", summary: `Took back the credit override of ${r.name}`, amount: money2(o.amount), reason: o.reason });
+      return HttpResponse.json(creditOverrideView(o));
+    }),
+  ),
+];
 export const builtHandlers = [
   ...purchaseImportHandlers,
   ...shortcutHandlers,
@@ -10275,6 +10430,7 @@ export const builtHandlers = [
   ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,
   ...customerOutstandingHandlers,
+  ...creditHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,

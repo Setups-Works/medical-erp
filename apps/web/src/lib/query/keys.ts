@@ -213,6 +213,13 @@ export const keys = {
     reconciliationRuns: (page: number) => ["inventory", "reconciliation", "runs", page] as const,
   },
 
+  // customer credit limit (party + reporting /api/v1/credit/customers, PTY-07)
+  credit: {
+    all: ["credit"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["credit", "list", filter, page] as const,
+    history: (id: string) => ["credit", "history", id] as const,
+    overrides: (id: string) => ["credit", "overrides", id] as const,
+  },
   // free-quantity schemes (pricing /api/v1/free-qty-schemes, PRC-04)
   pricing: {
     schemesAll: ["pricing", "free-qty-schemes"] as const,

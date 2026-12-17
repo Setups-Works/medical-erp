@@ -24,4 +24,10 @@ class SalesLedgerService implements SalesLedgerSource {
     public List<LedgerInvoice> postedInvoices(UUID tenantId, UUID customerId) {
         return queries.postedInvoices(tenantId, customerId);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, List<LedgerInvoice>> postedInvoicesOf(UUID tenantId, java.util.Collection<UUID> customerIds) {
+        return queries.postedInvoicesOf(tenantId, customerIds);
+    }
 }

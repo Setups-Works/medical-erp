@@ -57,3 +57,4 @@ export * from "./supplierOutstanding";
 export * from "./supplierPayment";
 export * from "./scheduleRegister";
 export * from "./restrictedAlert";
+export * from "./creditLimit";

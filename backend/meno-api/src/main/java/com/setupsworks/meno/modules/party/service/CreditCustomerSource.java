@@ -1,0 +1,46 @@
+package com.setupsworks.meno.modules.party.service;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import com.setupsworks.meno.modules.party.api.CreditCustomers;
+import com.setupsworks.meno.modules.party.repository.CreditStore;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** {@link CreditCustomers} over {@link CreditStore}. No permission check: reporting does that. */
+@Service
+class CreditCustomerSource implements CreditCustomers {
+
+    private final CreditStore store;
+    private final CreditProperties properties;
+
+    CreditCustomerSource(CreditStore store, CreditProperties properties) {
+        this.store = store;
+        this.properties = properties;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Customer> search(UUID tenantId, String search) {
+        return store.customers(tenantId, search).stream().map(c -> new Customer(c.id(), c.code(), c.name(), c.type(),
+                c.creditLimit(), c.creditDays(), c.version(), c.openingBalance(), c.openingSide())).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, LiveOverride> activeOverrides(UUID tenantId, Collection<UUID> customerIds) {
+        return store.live(tenantId, customerIds).entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+                e -> new LiveOverride(e.getValue().id(), e.getValue().amount(), e.getValue().validUntil(),
+                        e.getValue().reason(), e.getValue().grantedAt())));
+    }
+
+    @Override
+    public Limits limits() {
+        return new Limits(properties.maxLimit(), properties.maxDays(), properties.overrideMaxHours());
+    }
+}
