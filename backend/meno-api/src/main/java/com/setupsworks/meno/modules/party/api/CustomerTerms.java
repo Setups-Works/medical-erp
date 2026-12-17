@@ -10,8 +10,8 @@ public interface CustomerTerms {
     /**
      * {@code type} is CUSTOMER or RETAILER. {@code openingBalance} / {@code openingSide} (DR or CR) are both null when no
      * opening balance is recorded; DR = the customer owes the business. {@code mergedIntoId} / {@code mergedIntoName}
-     * are set when Party merge (PTY-31) retired this customer. {@code creditDays} is the customer's own credit period
-     * (null = none recorded), used for the due date of an invoice in the outstanding view.
+     * are set when Party merge (PTY-31) retired this customer. {@code creditDays} is the customer's credit period: their own, else
+     * their customer group's (null = none), used for the due date of an invoice in the outstanding view.
      */
     record Terms(String name, String gstin, String type, BigDecimal openingBalance, String openingSide,
             UUID mergedIntoId, String mergedIntoName, Integer creditDays) {

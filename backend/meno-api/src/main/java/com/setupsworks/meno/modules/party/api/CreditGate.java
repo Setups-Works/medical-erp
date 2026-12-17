@@ -18,7 +18,7 @@ import java.util.UUID;
 public interface CreditGate {
 
     /**
-     * {@code limit} is null when the customer has no limit (then {@code allowed} is true, nothing is checked).
+     * {@code limit} is the customer's own limit, else their customer group's (PTY-12); null when neither is set (then {@code allowed} is true, nothing is checked).
      * {@code overrideUsed}: the bill was over the limit and an active override covered it (now used up).
      * {@code exposure} = outstanding + unposted + this bill, 2 places.
      */

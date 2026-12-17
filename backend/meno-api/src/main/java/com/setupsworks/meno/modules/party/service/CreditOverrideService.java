@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Credit overrides (PTY-07 "override approval"): a manager lets ONE bill of up to {@code amount} rupees go above a
- * customer's credit limit until {@code validUntil}. Rules (mine, Prakalya to confirm): needs {@code
+ * customer's credit limit (own, else the customer group's) until {@code validUntil}. Rules (mine, Prakalya to confirm): needs {@code
  * credit.override.grant} (OWNER, ACCOUNTANT); the customer must have a limit; one live override per customer (revoke it
  * first to grant another); the window is at most {@code meno.credit.override-max-hours} ahead of the database clock;
  * the bill that uses it uses it up whole (single use); expiry is read off the database clock, never the browser's; it
@@ -80,7 +80,7 @@ public class CreditOverrideService implements CreditGate {
         if (customer.merged()) {
             throw PartyMergeService.merged();
         }
-        if (customer.creditLimit() == null) {
+        if (customer.effective().limit() == null) {
             throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_CREDIT_NO_LIMIT",
                     "This customer has no credit limit, so there is nothing to override.");
         }
@@ -148,7 +148,8 @@ public class CreditOverrideService implements CreditGate {
     public Decision enforce(UUID tenantId, UUID customerId, BigDecimal outstanding, BigDecimal unposted,
             BigDecimal bill, UUID documentId) {
         Optional<Customer> found = store.customer(tenantId, customerId);
-        BigDecimal limit = found.map(Customer::creditLimit).orElse(null);
+        // PTY-12: the customer's own limit, else their group's.
+        BigDecimal limit = found.map(c -> c.effective().limit()).orElse(null);
         if (limit == null) {
             return new Decision(true, false, scale(outstanding.add(unposted).add(bill)), null);
         }

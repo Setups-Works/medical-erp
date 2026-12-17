@@ -435,6 +435,120 @@ class CreditLimitIntegrationTest {
                 .hasMessageContaining("finished override cannot change");
     }
 
+    @Test
+    void aCustomerGroupsCreditTermsApplyWhereTheCustomerHasNoneOfTheirOwn() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "credgrp", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "credgrpb", "items-terms");
+        Books books = books(owner);
+        LocalDate today = LocalDate.now(IST);
+        UUID group = group(owner, "Hospitals", "1000", 30);
+        UUID viaGroup = party(owner, "CUSTOMER", "Grp Inherits", null, null);
+        UUID ownWins = party(owner, "CUSTOMER", "Grp Own Wins", "400", 5);
+        UUID ownZero = party(owner, "CUSTOMER", "Grp Own Zero", "0", null);
+        UUID noGroup = party(owner, "CUSTOMER", "Grp No Group", null, null);
+        UUID supplier = party(owner, "SUPPLIER", "Grp Supplier", null, null);
+        for (UUID id : new UUID[] {viaGroup, ownWins, ownZero}) {
+            TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                    "update party set party_group_id = ? where id = ?", group, id));
+        }
+        invoice(owner, books, viaGroup, "INV/G1", today.minusDays(40), "POSTED", "900");
+        invoice(owner, books, ownWins, "INV/G2", today.minusDays(40), "POSTED", "100");
+
+        // Credit list: the group's limit and days are the effective ones, the status uses them, the own values stay empty.
+        call(get(BASE + "?q=grp inherits"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].creditLimit").value("1000.0000"))
+                .andExpect(jsonPath("$.items[0].creditDays").value(30))
+                .andExpect(jsonPath("$.items[0].creditLimitSource").value("GROUP"))
+                .andExpect(jsonPath("$.items[0].creditDaysSource").value("GROUP"))
+                .andExpect(jsonPath("$.items[0].groupName").value("Hospitals"))
+                .andExpect(jsonPath("$.items[0].ownCreditLimit").doesNotExist())
+                .andExpect(jsonPath("$.items[0].ownCreditDays").doesNotExist())
+                .andExpect(jsonPath("$.items[0].availableCredit").value("100.0000"))
+                .andExpect(jsonPath("$.items[0].utilisationPct").value("90.00"))
+                .andExpect(jsonPath("$.items[0].overdueAmount").value("900.0000"))
+                .andExpect(jsonPath("$.items[0].status").value("OVERDUE"));
+        // Own value wins, and says so.
+        call(get(BASE + "?q=grp own wins"), owner)
+                .andExpect(jsonPath("$.items[0].creditLimit").value("400.0000"))
+                .andExpect(jsonPath("$.items[0].creditDays").value(5))
+                .andExpect(jsonPath("$.items[0].creditLimitSource").value("OWN"))
+                .andExpect(jsonPath("$.items[0].ownCreditLimit").value("400.0000"))
+                .andExpect(jsonPath("$.items[0].ownCreditDays").value(5));
+        // Own 0 means no credit: it does not fall back to the group's 1000; the days (not set) do.
+        call(get(BASE + "?q=grp own zero"), owner)
+                .andExpect(jsonPath("$.items[0].creditLimit").value("0.0000"))
+                .andExpect(jsonPath("$.items[0].creditLimitSource").value("OWN"))
+                .andExpect(jsonPath("$.items[0].creditDays").value(30))
+                .andExpect(jsonPath("$.items[0].creditDaysSource").value("GROUP"));
+        // No group, no own terms: no limit.
+        call(get(BASE + "?q=grp no group"), owner)
+                .andExpect(jsonPath("$.items[0].creditLimit").doesNotExist())
+                .andExpect(jsonPath("$.items[0].creditLimitSource").value("NONE"))
+                .andExpect(jsonPath("$.items[0].status").value("NO_LIMIT"))
+                .andExpect(jsonPath("$.items[0].groupName").doesNotExist());
+
+        // Outstanding: the due date uses the group's 30 days (invoice 40 days ago, due 10 days ago), the own 5 days win.
+        call(get("/api/v1/customers/" + viaGroup + "/outstanding"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.customer.creditDays").value(30))
+                .andExpect(jsonPath("$.invoices[0].dueDate").value(today.minusDays(10).toString()));
+        call(get("/api/v1/customers/" + ownWins + "/outstanding"), owner)
+                .andExpect(jsonPath("$.customer.creditDays").value(5))
+                .andExpect(jsonPath("$.invoices[0].dueDate").value(today.minusDays(35).toString()));
+
+        // The credit gate enforces the group's limit; the own limit wins; an own 0 refuses any credit; no limit allows.
+        assertThat(enforce(owner, viaGroup, "900", "0", "100", Uuids.v7()).allowed()).isTrue();
+        var over = enforce(owner, viaGroup, "900", "0", "200", Uuids.v7());
+        assertThat(over.allowed()).isFalse();
+        assertThat(over.limit()).isEqualByComparingTo("1000");
+        assertThat(enforce(owner, ownWins, "300", "0", "200", Uuids.v7()).allowed()).isFalse();
+        assertThat(enforce(owner, ownZero, "0", "0", "1", Uuids.v7()).allowed()).isFalse();
+        assertThat(enforce(owner, noGroup, "999999", "0", "1", Uuids.v7()).allowed()).isTrue();
+        // An override can be granted on the group's limit.
+        call(post(BASE + "/" + viaGroup + "/overrides").contentType(MediaType.APPLICATION_JSON)
+                .content(override("300", hours(2), "Hospital needs it today")), owner).andExpect(status().isCreated());
+        assertThat(enforce(owner, viaGroup, "900", "0", "200", Uuids.v7()).overrideUsed()).isTrue();
+
+        // The party terms read: stored (own) values next to the effective ones and where they come from.
+        call(get("/api/v1/parties/" + viaGroup + "/terms"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.creditLimit").doesNotExist())
+                .andExpect(jsonPath("$.effectiveCreditLimit").value("1000.00"))
+                .andExpect(jsonPath("$.effectiveCreditDays").value(30))
+                .andExpect(jsonPath("$.creditTermsSource").value("GROUP"));
+        call(get("/api/v1/parties/" + ownWins + "/terms"), owner)
+                .andExpect(jsonPath("$.creditLimit").value("400.00")).andExpect(jsonPath("$.creditDays").value(5))
+                .andExpect(jsonPath("$.effectiveCreditLimit").value("400.00"))
+                .andExpect(jsonPath("$.creditTermsSource").value("OWN"));
+        call(get("/api/v1/parties/" + noGroup + "/terms"), owner)
+                .andExpect(jsonPath("$.effectiveCreditLimit").doesNotExist())
+                .andExpect(jsonPath("$.creditTermsSource").value("NONE"));
+        call(get("/api/v1/parties/" + supplier + "/terms"), owner)
+                .andExpect(jsonPath("$.creditTermsSource").doesNotExist());
+
+        // Setting terms stores the customer's own values only; clearing them (empty limit, no days) goes back to the group's.
+        call(put(BASE + "/" + viaGroup + "/terms").contentType(MediaType.APPLICATION_JSON).header("If-Match", version(owner, viaGroup))
+                .content("{\"creditLimit\":\"250\",\"creditDays\":7,\"reason\":\"Agreed with the hospital\"}"), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.creditLimit").value("250.00"));
+        call(get(BASE + "?q=grp inherits"), owner).andExpect(jsonPath("$.items[0].creditLimit").value("250.0000"))
+                .andExpect(jsonPath("$.items[0].creditLimitSource").value("OWN"));
+        call(put(BASE + "/" + viaGroup + "/terms").contentType(MediaType.APPLICATION_JSON).header("If-Match", version(owner, viaGroup))
+                .content("{\"creditLimit\":\"\",\"reason\":\"Back to the group terms\"}"), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.creditLimit").doesNotExist());
+        call(get(BASE + "?q=grp inherits"), owner).andExpect(jsonPath("$.items[0].creditLimit").value("1000.0000"))
+                .andExpect(jsonPath("$.items[0].creditLimitSource").value("GROUP"));
+
+        // Another business sees none of it.
+        call(get(BASE + "?q=grp"), other).andExpect(jsonPath("$.totalItems").value(0));
+        call(get("/api/v1/customers/" + viaGroup + "/outstanding"), other).andExpect(status().isNotFound());
+        call(get("/api/v1/parties/" + viaGroup + "/terms"), other).andExpect(status().isNotFound());
+        UUID foreignGroup = group(other, "Hospitals", "5", 1);
+        UUID foreign = party(other, "CUSTOMER", "Grp Foreign", null, null);
+        TenantContext.callAs(other.tenantId(), other.userId(), () -> jdbc.update(
+                "update party set party_group_id = ? where id = ?", foreignGroup, foreign));
+        assertThat(enforce(owner, foreign, "100", "0", "100", Uuids.v7()).allowed()).isTrue();
+        call(get(BASE + "?q=grp foreign"), owner).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "?q=grp foreign"), other).andExpect(jsonPath("$.items[0].creditLimit").value("5.0000"));
+    }
+
     @Autowired
     org.springframework.transaction.PlatformTransactionManager txManager;
 
@@ -555,6 +669,15 @@ class CreditLimitIntegrationTest {
         TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
                 insert into party (id, tenant_id, party_type, name, is_active, credit_limit, credit_days, created_at, updated_at)
                 values (?, ?, ?, ?, true, ?::numeric, ?, ?, ?)""", id, who.tenantId(), type, name, limit, days, now, now));
+        return id;
+    }
+
+    private UUID group(SignedUp who, String name, String limit, Integer days) {
+        Timestamp now = Timestamp.from(Instant.now());
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into party_group (id, tenant_id, name, credit_limit, credit_days, is_active, created_at, updated_at)
+                values (?, ?, ?, ?::numeric, ?, true, ?, ?)""", id, who.tenantId(), name, limit, days, now, now));
         return id;
     }
 

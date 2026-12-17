@@ -77,6 +77,37 @@ test.describe("customer credit limit", () => {
     await expect(page.getByTestId("credit-history")).toHaveCount(0);
   });
 
+  test("a customer without terms of their own shows the group's, and Use group's terms goes back to them", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto(ROUTE);
+    const list = page.getByTestId("credit-list");
+    // The group's limit (40,000) and days apply; the chip says where they come from, and customers with their own terms have none.
+    await expect(page.getByTestId("credit-group-chip-CUS-000107").first()).toContainText("from group Hospitals");
+    await expect(page.getByTestId("credit-group-chip-CUS-000101")).toHaveCount(0);
+    await expect(list).toContainText("₹40,000.00");
+    await expect(list).toContainText("30 days");
+
+    // The sheet edits the customer's own terms: empty here, with the group named; an own value then goes back with the button.
+    await page.getByRole("button", { name: "Change credit terms of Sample Hospital Wing" }).click();
+    const form = page.getByTestId("credit-terms-form");
+    await expect(form.getByTestId("credit-terms-group")).toContainText("Hospitals");
+    await expect(form.getByTestId("credit-limit")).toHaveValue("");
+    await form.getByTestId("credit-limit").fill("20000");
+    await form.getByTestId("credit-reason").fill("Agreed a lower limit");
+    await form.getByTestId("credit-terms-save").click();
+    await expect(page.getByTestId("credit-terms-form")).toHaveCount(0);
+    await expect(list).toContainText("₹20,000.00");
+
+    await page.getByRole("button", { name: "Change credit terms of Sample Hospital Wing" }).click();
+    await expect(form.getByTestId("credit-limit")).toHaveValue("20000");
+    await form.getByTestId("credit-use-group").click();
+    await expect(form.getByTestId("credit-limit")).toHaveValue("");
+    await form.getByTestId("credit-reason").fill("Back to the group terms");
+    await form.getByTestId("credit-terms-save").click();
+    await expect(page.getByTestId("credit-terms-form")).toHaveCount(0);
+    await expect(list).toContainText("₹40,000.00");
+  });
+
   test("a clash with someone else's change is explained", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto(ROUTE);

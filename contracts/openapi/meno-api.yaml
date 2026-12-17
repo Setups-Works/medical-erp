@@ -24652,7 +24652,13 @@ components:
         creditDays:
           type: integer
           format: int32
+        creditDaysSource:
+          type: string
         creditLimit:
+          type: string
+        creditLimitSource:
+          type: string
+        groupName:
           type: string
         id:
           type: string
@@ -24668,6 +24674,11 @@ components:
           type: string
         override:
           $ref: "#/components/schemas/CreditListOverride"
+        ownCreditDays:
+          type: integer
+          format: int32
+        ownCreditLimit:
+          type: string
         status:
           type: string
         type:
@@ -30737,7 +30748,19 @@ components:
       properties:
         cashDiscountPct:
           type: string
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        creditTermsSource:
+          type: string
         discountPct:
+          type: string
+        effectiveCreditDays:
+          type: integer
+          format: int32
+        effectiveCreditLimit:
           type: string
         groupDiscountPct:
           type: string

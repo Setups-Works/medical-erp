@@ -45,7 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>
  * Set-based: one query for the customers, one for all their invoices and one for all their credit notes, whatever the
  * page size; the figures, the status filter and the sort are worked out in memory over the matching customers (a
- * business has hundreds to a few thousand), then one page is cut. Rules (mine, Prakalya to confirm): outstanding =
+ * business has hundreds to a few thousand), then one page is cut. The limit and credit days used are the effective ones
+ * (the customer's own, else their customer group's; PTY-12). Rules (mine, Prakalya to confirm): outstanding =
  * the ledger balance as of today, never below 0 (a customer we owe shows 0); available credit = limit - outstanding
  * (negative when over); overdue and the oldest-invoice age only count open invoices, and overdue only where the
  * customer has credit days; held and ordered (unposted) bills are not counted, because held bills work out no price or
@@ -87,11 +88,16 @@ public class CreditListService {
      * Money is a decimal string with 4 places. {@code creditLimit}, {@code availableCredit} and {@code utilisationPct}
      * are null when there is no limit (utilisation also when the limit is 0). {@code oldestInvoiceAgeDays}: days since
      * the date of the oldest invoice still open, null when none is open. {@code version} is the If-Match of the next change.
+     * {@code creditLimit} / {@code creditDays} are the EFFECTIVE terms (PTY-12): the customer's own, else their customer
+     * group's, else none; {@code creditLimitSource} / {@code creditDaysSource} say OWN, GROUP or NONE, {@code groupName}
+     * is the customer's group and {@code ownCreditLimit} / {@code ownCreditDays} are the customer's own stored values
+     * (what a change edits; null = not set).
      */
     @Schema(name = "CreditListRow")
     public record CreditRow(UUID id, String code, String name, String type, String creditLimit, Integer creditDays,
             String outstanding, String availableCredit, String utilisationPct, Long oldestInvoiceAgeDays,
-            String overdueAmount, String status, long version, ListOverride override) {
+            String overdueAmount, String status, long version, ListOverride override, String ownCreditLimit,
+            Integer ownCreditDays, String creditLimitSource, String creditDaysSource, String groupName) {
     }
 
     @Schema(name = "CreditListSummary")
@@ -197,7 +203,9 @@ public class CreditListService {
                 c.creditDays(), f.outstanding().toPlainString(), available == null ? null : available.toPlainString(),
                 pct == null ? null : pct.toPlainString(), f.oldestAge(), f.overdue().toPlainString(), f.status().name(),
                 c.version(), o == null ? null : new ListOverride(o.id(), SupplierLedgerMaths.money(o.amount()).toPlainString(),
-                        o.validUntil(), o.reason()));
+                        o.validUntil(), o.reason()),
+                c.ownCreditLimit() == null ? null : SupplierLedgerMaths.money(c.ownCreditLimit()).toPlainString(),
+                c.ownCreditDays(), c.limitSource().name(), c.daysSource().name(), c.groupName());
     }
 
     private static Status status(String text) {
@@ -217,6 +225,6 @@ public class CreditListService {
                 "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
                 "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet.",
                 "Billing does not post invoices yet, so no bill is blocked today. When it does, posting asks the credit gate: the limit above and a manager's override if one is in force.",
-                "Limits by number of open bills and by bill age, interest on overdue, reminders and group default limits are not built.");
+                "The limit and credit days are the customer's own, else their customer group's. Limits by number of open bills and by bill age, interest on overdue and reminders are not built.");
     }
 }

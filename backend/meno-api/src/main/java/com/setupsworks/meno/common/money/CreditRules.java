@@ -10,14 +10,44 @@ import java.math.RoundingMode;
  * above the limit = OVER_LIMIT; an overdue amount on a customer with credit days = OVERDUE; utilisation at or above
  * the near-limit percentage (configuration, default 80) = NEAR_LIMIT; otherwise OK. A limit of 0 means "no credit":
  * any outstanding is OVER_LIMIT.
+ * <p>
+ * Effective terms (PTY-12, mine, Prakalya to confirm): a customer's own credit limit and credit days win when set
+ * (null = not set; an own 0 IS set: for the limit it means "no credit" and does not fall back); otherwise the
+ * customer group's value is the default; otherwise none. Every reader (credit list, outstanding due dates, the credit
+ * gate, the party terms read) takes its limit and days from {@link #effective}.
  */
 public final class CreditRules {
 
     public enum Status { OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE, NO_LIMIT }
 
+    /** Where an effective value comes from. */
+    public enum Source { OWN, GROUP, NONE }
+
+    /**
+     * The limit and days that apply, each with its source. {@code source()} is one word for the pair: GROUP when
+     * either value comes from the group, else OWN when either is the customer's own, else NONE.
+     */
+    public record Effective(BigDecimal limit, Source limitSource, Integer days, Source daysSource) {
+        public Source source() {
+            if (limitSource == Source.GROUP || daysSource == Source.GROUP) {
+                return Source.GROUP;
+            }
+            return limitSource == Source.OWN || daysSource == Source.OWN ? Source.OWN : Source.NONE;
+        }
+    }
+
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private CreditRules() {
+    }
+
+    /** Own value when set (0 included), else the group's, else none; each of limit and days on its own. */
+    public static Effective effective(BigDecimal ownLimit, Integer ownDays, BigDecimal groupLimit, Integer groupDays) {
+        BigDecimal limit = ownLimit != null ? ownLimit : groupLimit;
+        Source limitSource = ownLimit != null ? Source.OWN : groupLimit != null ? Source.GROUP : Source.NONE;
+        Integer days = ownDays != null ? ownDays : groupDays;
+        Source daysSource = ownDays != null ? Source.OWN : groupDays != null ? Source.GROUP : Source.NONE;
+        return new Effective(limit, limitSource, days, daysSource);
     }
 
     /** Null when there is no limit, or the limit is 0 (a percentage of nothing). */

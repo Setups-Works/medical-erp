@@ -24,7 +24,8 @@ type Panel = { kind: "terms" | "override" | "history"; row: CreditListRow } | nu
  * over it, overdue, or no limit). With party.credit.manage a row's "Change" sets the limit and days (with a reason); with
  * credit.override.grant "Override" lets one bill go above the limit until a time; "History" shows who changed what. Billing does
  * not post invoices yet, so nothing is blocked today (the page says so). This is the value-limit page; limits by open-bill
- * count and bill age (WHS-04 / PTY-34) are a separate, later page on the same route. Keyboard: "/" focuses search, Esc
+ * count and bill age (WHS-04 / PTY-34) are a separate, later page on the same route. The limit and days shown are the
+ * customer's own, else their customer group's (a "from group" chip says so; PTY-12). Keyboard: "/" focuses search, Esc
  * clears it, Tab reaches every action, Esc closes the drawers.
  */
 export function CreditLimitScreen() {
@@ -104,6 +105,7 @@ export function CreditLimitScreen() {
         <span className="block text-right tabular-nums">
           <span className="block text-[13.5px] text-ink">{r.creditLimit == null ? <span className="text-ink-3">No limit</span> : formatMoney(r.creditLimit)}</span>
           {r.creditDays != null && <span className="block text-[12px] text-ink-3">{daysText(r.creditDays)}</span>}
+          <GroupChip row={r} />
         </span>
       ),
     },
@@ -140,6 +142,7 @@ export function CreditLimitScreen() {
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-3">
         <span>Owes <span className="tabular-nums text-ink-2">{formatMoney(r.outstanding)}</span></span>
         <span>Limit <span className="tabular-nums text-ink-2">{r.creditLimit == null ? "none" : formatMoney(r.creditLimit)}</span>{r.creditDays != null && <span>, {daysText(r.creditDays)}</span>}</span>
+        <GroupChip row={r} />
         {r.availableCredit != null && <span>Left <span className="tabular-nums text-ink-2">{formatMoney(r.availableCredit)}</span></span>}
         {r.oldestInvoiceAgeDays != null && <span>{ageText(r.oldestInvoiceAgeDays)}</span>}
       </span>
@@ -190,6 +193,16 @@ export function CreditLimitScreen() {
       <CreditOverrideDialog row={panel?.kind === "override" ? panel.row : null} limits={list.data?.limits} open={panel?.kind === "override"} onOpenChange={(o) => !o && setPanel(null)} />
       <CreditHistorySheet row={panel?.kind === "history" ? panel.row : null} open={panel?.kind === "history"} onOpenChange={(o) => !o && setPanel(null)} />
     </>
+  );
+}
+
+/** "from group Hospitals" when the limit or the days shown are the customer group's, not the customer's own (PTY-12). */
+function GroupChip({ row }: { row: CreditListRow }) {
+  if (!row.groupName || (row.creditLimitSource !== "GROUP" && row.creditDaysSource !== "GROUP")) return null;
+  return (
+    <span className="mt-0.5 block" data-testid={`credit-group-chip-${row.code ?? row.id}`}>
+      <Badge tint="slate">from group {row.groupName}</Badge>
+    </span>
   );
 }
 

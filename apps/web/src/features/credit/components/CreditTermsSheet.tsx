@@ -20,7 +20,7 @@ const CONFLICT = "Someone else changed this customer just now. The list has been
 
 /**
  * Change one customer's credit limit and credit days (PTY-07). A reason is needed for every change; an empty limit means
- * no limit (nothing is checked at billing), empty days mean none. Same rules as the API (packages/validation creditLimit.ts).
+ * own limit (the customer group's applies, else no limit: nothing is checked at billing), empty days mean none of their own. Same rules as the API (packages/validation creditLimit.ts).
  * The row's version goes as If-Match. Keyboard: Tab through the fields, Enter saves, Esc closes.
  */
 export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListRow | null; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -33,7 +33,7 @@ export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListR
   useEffect(() => {
     if (!open || !row) return;
     setFormError(null);
-    form.reset({ creditLimit: moneyInput(row.creditLimit), creditDays: row.creditDays == null ? "" : String(row.creditDays), reason: "" });
+    form.reset({ creditLimit: moneyInput(row.ownCreditLimit), creditDays: row.ownCreditDays == null ? "" : String(row.ownCreditDays), reason: "" });
   }, [open, row, form]);
 
   const onSubmit = form.handleSubmit(async (v) => {
@@ -63,10 +63,20 @@ export function CreditTermsSheet({ row, open, onOpenChange }: { row: CreditListR
             )}
             .
           </p>
-          <Field label="Credit limit" error={errors.creditLimit?.message} hint="In rupees. Leave empty for no limit." optional>
+          {row.groupName && (
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-2" data-testid="credit-terms-group">
+              <span>
+                Group <span className="font-medium text-ink">{row.groupName}</span>: empty values use the group&rsquo;s terms.
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={() => form.reset({ creditLimit: "", creditDays: "", reason: form.getValues("reason") })} data-testid="credit-use-group">
+                Use group&rsquo;s terms
+              </Button>
+            </div>
+          )}
+          <Field label="Credit limit" error={errors.creditLimit?.message} hint={row.groupName ? "In rupees. Leave empty to use the group's limit." : "In rupees. Leave empty for no limit."} optional>
             <Input inputMode="decimal" autoComplete="off" maxLength={15} className="font-mono" autoFocus {...form.register("creditLimit")} data-testid="credit-limit" />
           </Field>
-          <Field label="Credit days" error={errors.creditDays?.message} hint={`0 to ${CREDIT_DAYS_MAX}. Leave empty for none.`} optional>
+          <Field label="Credit days" error={errors.creditDays?.message} hint={`0 to ${CREDIT_DAYS_MAX}. Leave empty for ${row.groupName ? "the group's days" : "none"}.`} optional>
             <Input inputMode="numeric" autoComplete="off" maxLength={3} className="font-mono" {...form.register("creditDays")} data-testid="credit-days" />
           </Field>
           <Field label="Reason" error={errors.reason?.message} hint={`${reason?.length ?? 0} / ${CREDIT_REASON_MAX}. Kept in the history.`} required>
