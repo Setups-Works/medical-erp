@@ -279,6 +279,7 @@ export type PlatformSubscriptionRequest = S["AssignRequest"];
 export type PlatformReasonRequest = S["ReasonRequest"];
 export type FinanceDashboard = S["FinanceDashboard"];
 export type FinanceTile = S["FinanceTile"];
+export type ImportMappingRequest = S["ImportMappingRequest"];
 export type PartyDiscountsRequest = S["PartyDiscountsRequest"];
 export type PurchaseEntryRequest = S["PurchaseEntryRequest"];
 export type PurchaseEntryDetail = S["PurchaseEntryDetail"];
@@ -294,6 +295,9 @@ export type PrescriptionSummary = S["PrescriptionSummary"];
 export type PrescriptionPage = S["PrescriptionPage"];
 export type PrescriptionDetail = S["PrescriptionDetail"];
 export type PrescriptionOptions = S["PrescriptionOptions"];
+export type PrescriptionBillingView = S["PrescriptionBillingView"];
+export type PrescriptionBillingLine = S["PrescriptionBillingLine"];
+export type PrescriptionBillingInvoice = S["PrescriptionBillingInvoice"];
 export type PrescriptionAttachment = S["AttachmentSummary"];
 export type PrescriptionPolicy = S["VaultPolicy"];
 export type PrescriptionCaptureRequest = S["CaptureRequest"];
@@ -481,6 +485,12 @@ export type DoctorPage = S["DoctorPage"];
 export type DoctorOptions = S["DoctorOptions"];
 export type DoctorRequest = S["DoctorRequest"];
 
+// pharmacist master (CMP-04)
+export type Pharmacist = S["Pharmacist"];
+export type PharmacistPage = S["PharmacistPage"];
+export type PharmacistOptions = S["PharmacistOptions"];
+export type PharmacistRequest = S["PharmacistRequest"];
+
 // NPPA / DPCO ceiling prices and the advisory MRP check (CMP-12)
 export type CeilingEntry = S["CeilingEntry"];
 export type CeilingEntryPage = S["CeilingEntryPage"];
@@ -495,6 +505,13 @@ export type BannedDrugOptions = S["BannedDrugOptions"];
 export type BannedDrugCheck = S["BannedDrugCheck"];
 export type BannedDrugRequest = S["BannedDrugRequest"];
 export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
+// restricted medicine alerts (CMP-09)
+export type RestrictedAlertRow = S["RestrictedAlertRow"];
+export type RestrictedAlertPage = S["RestrictedAlertPage"];
+export type RestrictedAlertOptions = S["RestrictedAlertOptions"];
+export type RestrictedAlertCheck = S["RestrictedAlertCheck"];
+export type RestrictedAlertWarning = S["RestrictedAlertWarning"];
+export type RestrictedAlertSummary = S["RestrictedAlertSummary"];
 
 // merge purchase orders (PUR-19)
 export type PendingOrderLine = S["PendingOrderLine"];

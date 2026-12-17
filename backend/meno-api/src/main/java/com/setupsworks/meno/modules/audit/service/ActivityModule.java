@@ -30,7 +30,7 @@ public enum ActivityModule {
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE, AuditEntity.SALES_ROUTE,
             AuditEntity.CUSTOMER_SALES_SETUP)),
-    COMPLIANCE("Compliance", EnumSet.of(AuditEntity.DOCTOR, AuditEntity.BANNED_DRUG, AuditEntity.CEILING_PRICE)),
+    COMPLIANCE("Compliance", EnumSet.of(AuditEntity.DOCTOR, AuditEntity.PHARMACIST, AuditEntity.BANNED_DRUG, AuditEntity.CEILING_PRICE)),
     SALES("Sales", EnumSet.of(AuditEntity.HELD_BILL, AuditEntity.RETURN_INSPECTION, AuditEntity.SALES_RETURN)),
     PURCHASING("Purchasing", EnumSet.of(AuditEntity.GOODS_RECEIPT, AuditEntity.PURCHASE_ORDER, AuditEntity.PURCHASE_INVOICE, AuditEntity.SHORT_BOOK, AuditEntity.SUPPLIER_CLAIM,
             AuditEntity.PURCHASE_RETURN,

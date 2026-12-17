@@ -9,7 +9,7 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item_bundle, item_bundle_line (built, CAT-26), item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); `scheduleRules()`, `restrictedItems(...)`, `restrictedGroups()`, `countRestrictedAmong(ids)`, `classifiedItem(id)` (built, read side of compliance "Restricted medicine alerts" CMP-09, over `RestrictedItemQueries`; "restricted" = active medicine with a schedule other than `UNSCHEDULED_CODE` ("OTC", the platform list's no-schedule code) or `rx_required` true); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
 ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
