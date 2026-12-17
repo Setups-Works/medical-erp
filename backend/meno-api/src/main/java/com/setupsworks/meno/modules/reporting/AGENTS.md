@@ -68,3 +68,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Built: Financial dashboard (DSH-05, Hub #1280/#1281, 11-12-2026)
 - `GET /api/v1/dashboard/finance` (`finance.reports.view`: OWNER, ACCOUNTANT; V202612111000). Reads `sales::api` `SalesFinanceTotals`, `purchase::api` `PurchaseFinanceTotals`, `party::api` `OpeningBalances`; all branches, month to date, India time, before returns.
 - Cash, bank, receivables, payables, expenses and net GST payable are `NOT_AVAILABLE`: no data or no confirmed set-off rule. Never net GST on sales against GST on purchases here.
+
+## Built so far (17-12-2026, Supplier ledger, PTY-06, Hub BE #1314)
+- `GET /api/v1/suppliers/{supplierId}/ledger` (`SupplierLedgerController`, `SupplierLedgerService`, pure maths in `domain/SupplierLedgerMaths`, settings `SupplierLedgerProperties` = `meno.party.ledger.*`). It lives here because `party` cannot depend on `purchase` / `returns`. Reads through `party::api` (`SupplierLookup`, `SupplierTerms`) and `purchase::api` (`PurchaseLedgerSource`); the debit notes come from `returns.api.DebitNoteLedgerSource` (the `returns` package has no `package-info`, so it is not a declared Modulith module and cannot be listed in `allowedDependencies`; the call still goes only through its `api` package). Rules, codes and what is not built: `party/AGENTS.md` "Supplier ledger". Permission `party.ledger.view`, checked in the service.
+

@@ -169,6 +169,10 @@ export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
 export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+// supplier ledger (PTY-06)
+export type SupplierLedger = S["SupplierLedgerPage"];
+export type SupplierLedgerEntry = S["SupplierLedgerEntry"];
+export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
 export type SalesInvoiceSummary = S["SalesInvoiceSummary"];
 export type SalesInvoicePage = S["SalesInvoicePage"];
 export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
