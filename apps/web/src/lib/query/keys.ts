@@ -209,6 +209,8 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["prescriptions", "list", filter, page] as const,
     detail: (id: string, purpose: string) => ["prescriptions", "detail", id, purpose] as const,
     policy: ["prescriptions", "policy"] as const,
+    // prescription-linked billing (POS-06): one prescription as the counter needs it
+    billing: (id: string) => ["prescriptions", "billing", id] as const,
   },
 
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya

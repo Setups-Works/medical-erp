@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.compliance.service.PrescriptionService;
 import com.setupsworks.meno.modules.compliance.service.PrescriptionService.AttachmentContent;
 import com.setupsworks.meno.modules.compliance.service.PrescriptionService.PrescriptionDetail;
@@ -41,6 +42,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -83,6 +85,8 @@ class PrescriptionController {
             @NotBlank(message = "Enter the manufacturer.") @Size(max = 200, message = "The manufacturer must be 200 characters or fewer.") String manufacturer,
             @NotBlank(message = "Enter the batch number.") @Size(max = 60, message = "The batch number must be 60 characters or fewer.") String batchNo,
             @NotNull(message = "Enter the expiry date.") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate expiryDate) { }
+
+    record InvoiceLinkRequest(@NotNull(message = "Choose the sale to link.") UUID invoiceId) { }
 
     record LegalHoldRequest(@NotNull Boolean legalHold) { }
 
@@ -132,6 +136,38 @@ class PrescriptionController {
             @jakarta.validation.constraints.Pattern(regexp = "DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER",
                     message = "Choose a purpose for viewing prescription data.") String purpose) {
         return service.get(id, purpose);
+    }
+
+    @Operation(summary = "A prescription as counter billing needs it (no patient identity)",
+            description = "Opened by POS with ?rx=id. Logged like the detail read with the purpose fixed to DISPENSING. "
+                    + "ETag = the version; canLink is true when it is not linked and the caller may link.")
+    @ApiResponse(responseCode = "200", description = "Prescription summary, drug lines and the linked sale")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "COMPLIANCE_PRESCRIPTION_NOT_FOUND (also another business's)")
+    @GetMapping("/{id}/billing")
+    ResponseEntity<PrescriptionService.BillingView> billing(@PathVariable UUID id) {
+        PrescriptionService.BillingView view = service.billing(id);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(view.version())).body(view);
+    }
+
+    @Operation(summary = "Link a captured prescription to a posted sale",
+            description = "If-Match = the prescription version. The sale must be a posted sale of this business and the "
+                    + "prescription's branch. The same sale again changes nothing (200); another sale is 409. "
+                    + "Linking is not edited or removed here.")
+    @ApiResponse(responseCode = "200", description = "Linked (or already linked to that sale); ETag = the version")
+    @ApiResponse(responseCode = "400", description = "Field validation failed")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "COMPLIANCE_PRESCRIPTION_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "422", description = "COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PostMapping(path = "/{id}/invoice-link", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<PrescriptionService.BillingView> linkInvoice(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody InvoiceLinkRequest request) {
+        long version = Versions.fromIfMatch(ifMatch);
+        PrescriptionService.Linked linked = service.linkInvoice(id, request.invoiceId(), version);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(linked.view().version())).body(linked.view());
     }
 
     @Operation(summary = "Add a PDF or image attachment to an encrypted prescription record")

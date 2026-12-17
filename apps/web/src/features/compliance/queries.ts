@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionBillingView, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
 import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
@@ -167,6 +167,34 @@ export function useCreatePrescription() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.prescriptions.all }),
   });
 }
+/** One prescription as counter billing needs it (no patient identity). Each read is logged by the API, so it is not refetched on focus. */
+export function usePrescriptionBilling(id: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.prescriptions.billing(id),
+    queryFn: () => api.get("/api/v1/prescriptions/{id}/billing", { params: { id } }),
+    enabled: Boolean(id) && enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Links the prescription to a posted sale; sends the version it was read at (If-Match). The answer replaces the cached billing view. */
+export function useLinkPrescriptionInvoice(id: string) {
+  const client = useQueryClient();
+  const reload = () => client.invalidateQueries({ queryKey: keys.prescriptions.billing(id) });
+  return useMutation({
+    mutationFn: ({ invoiceId, version }: { invoiceId: string; version: number }) =>
+      api.post("/api/v1/prescriptions/{id}/invoice-link", { params: { id }, body: { invoiceId }, ifMatch: version }),
+    onSuccess: (view: PrescriptionBillingView) => {
+      client.setQueryData(keys.prescriptions.billing(id), view);
+      void client.invalidateQueries({ queryKey: ["prescriptions", "list"] });
+      void client.invalidateQueries({ queryKey: ["prescriptions", "detail", id] });
+    },
+    // Someone else changed or linked it first: show what is there now.
+    onError: (e) => (isApiError(e) && (e.code === "COMMON_VERSION_CONFLICT" || e.code === "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED") ? reload() : undefined),
+  });
+}
+
 export function useUploadPrescriptionAttachment() {
   const queryClient = useQueryClient();
   return useMutation({
