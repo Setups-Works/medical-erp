@@ -27,6 +27,7 @@ public enum AuditAction {
     CANCEL("Cancelled"),
     MERGE("Merged"),
     EXPORT("Downloaded"),
+    ACTIVATE("Activated"),
     CLEAR("Marked cleared"),
     REVERSE("Reversed"),
     DELETE("Removed");

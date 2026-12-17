@@ -82,6 +82,7 @@ public enum AuditEntity {
     RETURN_INSPECTION("Return inspection"),
     CEILING_PRICE("Ceiling price"),
     BANK_ACCOUNT("Bank account"),
+    LICENSE("License"),
     SUPPLIER_PAYMENT("Supplier payment"),
     REPORT("Report");
 

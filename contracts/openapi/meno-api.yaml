@@ -203,6 +203,9 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "The business's license: activate the key MENO sold you, and see the\
+    \ plan it gives."
+  name: License
 - description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
     \ the history and draft returns against a posted invoice exist. A draft is a record\
     \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
@@ -1149,6 +1152,7 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
+          - ACTIVATE
           - DELETE
       - in: query
         name: entityType
@@ -1231,6 +1235,7 @@ paths:
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
+          - LICENSE
           - REPORT
       - in: query
         name: module
@@ -1360,6 +1365,7 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
+          - ACTIVATE
           - DELETE
       - in: query
         name: entityType
@@ -1442,6 +1448,7 @@ paths:
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
+          - LICENSE
           - REPORT
       - in: query
         name: entityId
@@ -8800,6 +8807,88 @@ paths:
         \ form"
       tags:
       - Medicines
+  /api/v1/license:
+    get:
+      description: "activated is true once a license key is bound to the business.\
+        \ The plan, dates and limits are the business's current plan snapshot, whether\
+        \ it came from a key or from MENO staff."
+      operationId: getLicenseState
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: Current license; ETag = the plan snapshot's version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: COMMON_PERMISSION_DENIED
+      summary: The business's license and plan
+      tags:
+      - License
+  /api/v1/license/activate:
+    post:
+      description: "Owner only. The key is checked (check character included) and\
+        \ bound to the business in the token. Unknown, used, revoked, expired and\
+        \ mistyped keys all get the same 422 answer. At most 5 attempts in 15 minutes\
+        \ per business (429 with Retry-After). Every attempt is recorded. Renewal\
+        \ or a second key is not available yet (409)."
+      operationId: activateLicenseKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateLicenseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: "Activated; the business's license and plan, ETag = its version"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: COMMON_VALIDATION_FAILED (no key sent)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: SUBSCRIPTION_LICENSE_ALREADY_ACTIVE
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: SUBSCRIPTION_LICENSE_INVALID (one answer for every key problem)
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: "SUBSCRIPTION_LICENSE_RATE_LIMITED, with Retry-After"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: SUBSCRIPTION_LICENSE_NOT_CONFIGURED
+      summary: Activate a license key
+      tags:
+      - License
   /api/v1/manufacturers:
     get:
       description: "q finds names, GSTINs and contact people containing it (names\
@@ -20053,6 +20142,14 @@ components:
       - fullName
       - mobile
       - password
+    ActivateLicenseRequest:
+      type: object
+      properties:
+        licenseKey:
+          type: string
+          minLength: 1
+      required:
+      - licenseKey
     ActivityChoice:
       type: object
       properties:
@@ -26527,6 +26624,64 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LicenseLimits:
+      type: object
+      properties:
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+    LicensePlan:
+      type: object
+      properties:
+        code:
+          type: string
+        edition:
+          type: string
+        name:
+          type: string
+    LicenseState:
+      type: object
+      properties:
+        activated:
+          type: boolean
+        activatedAt:
+          type: string
+          format: date-time
+        features:
+          type: array
+          items:
+            type: string
+        graceDays:
+          type: integer
+          format: int32
+        keyLast4:
+          type: string
+        licenseStatus:
+          type: string
+        limits:
+          $ref: "#/components/schemas/LicenseLimits"
+        plan:
+          $ref: "#/components/schemas/LicensePlan"
+        trial:
+          type: boolean
+        validFrom:
+          type: string
+          format: date
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
     LineCheck:
       type: object
       properties:
