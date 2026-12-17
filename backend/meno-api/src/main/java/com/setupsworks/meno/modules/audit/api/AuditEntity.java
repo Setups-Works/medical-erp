@@ -81,6 +81,7 @@ public enum AuditEntity {
     RETURN_INSPECTION("Return inspection"),
     CEILING_PRICE("Ceiling price"),
     BANK_ACCOUNT("Bank account"),
+    LICENSE("License"),
     REPORT("Report");
 
     private final String label;

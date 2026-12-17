@@ -78,6 +78,15 @@ meno:
   sales:
     # Longest period of dates the sales invoice list accepts (POS-20). Builder's choice, Prakalya to confirm.
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
+  subscription:
+    license:
+      # Secret that keys the hash of every license key (base64 of at least 32 random bytes: openssl rand -base64 32).
+      # Empty = keys cannot be issued or activated (503 SUBSCRIPTION_LICENSE_NOT_CONFIGURED). Set once and keep it:
+      # changing it makes every key already issued unusable. Never in git.
+      key-pepper: ${MENO_LICENSE_KEY_PEPPER:}
+      # Activation tries per business in the window (LIC-03: 5 tries in 15 minutes).
+      max-attempts: ${MENO_LICENSE_MAX_ATTEMPTS:5}
+      window-minutes: ${MENO_LICENSE_WINDOW_MINUTES:15}
   payment:
     vault:
       # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault
@@ -288,6 +297,8 @@ meno:
       verify-mobile-send: { method: POST, path: /api/v1/auth/verify-mobile/send, capacity: "${MENO_RATE_LIMIT_RESEND:5}", window: PT1H }
       invitation-view: { method: GET, path: "/api/v1/invitations/*", capacity: "${MENO_RATE_LIMIT_INVITATION_VIEW:30}", window: PT10M }
       invitation-accept: { method: POST, path: "/api/v1/invitations/*/accept", capacity: "${MENO_RATE_LIMIT_INVITATION_ACCEPT:10}", window: PT10M }
+      # Per IP on top of the per-business limit in the license activation itself (generous: one office shares an IP).
+      license-activate: { method: POST, path: /api/v1/license/activate, capacity: "${MENO_RATE_LIMIT_LICENSE_ACTIVATE:30}", window: PT15M }
 
 springdoc:
   # Off unless asked for: local and staging set MENO_API_DOCS_ENABLED=true, production leaves it false.

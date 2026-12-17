@@ -252,6 +252,8 @@ ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "inventory.opening.
 for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "finance.reports.view"];
 // wholesale dashboard (DSH-03): owner only, there is no wholesale manager role yet.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.wholesale.view"];
+// license activation (LIC-03, V202612171600): the owner only.
+ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "subscription.license.activate", "subscription.license.view"];
 // business bank accounts (ADM-02, V202612092200): owner adds, accountant looks.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "payment.bank.manage", "payment.bank.view"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "payment.bank.view"];
@@ -296,6 +298,7 @@ export const PERMISSION_MODULES = [
     ],
   },
   { code: "notification", label: "Notifications", permissions: [["notification.email.manage", "Switch email notifications on or off and choose what is emailed"], ["notification.email.view", "See the email notification settings"], ["notification.rule.manage", "Switch alert rules on or off and set their thresholds"], ["notification.rule.view", "See the alert rules"]] },
+  { code: "subscription", label: "Plan and license", permissions: [["subscription.license.activate", "Activate the license key the business bought"], ["subscription.license.view", "See the business's license: plan, dates and limits"]] },
   { code: "payment", label: "Payments", permissions: [["payment.bank.manage", "Add, rename and switch off the business's bank accounts"], ["payment.bank.view", "See the business's bank accounts (last four digits only)"]] },
   { code: "finance", label: "Accounts and finance", permissions: [["finance.reports.view", "See the financial dashboard"]] },
   { code: "sales", label: "Sales", permissions: [["sales.dashboard.view", "See the retail dashboard"], ["sales.wholesale.view", "See the wholesale dashboard"], ["sales.invoice.view", "See sales invoices"], ["sales.held.manage", "Hold bills and discard held bills"], ["sales.held.view", "See suspended (held) bills"], ["sales.master.manage", "Add and change salesmen, transporters, terms, narrations and payment modes"], ["sales.master.view", "See salesmen, transporters, terms, narrations and payment modes"]] },

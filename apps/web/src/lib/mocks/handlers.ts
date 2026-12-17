@@ -505,7 +505,8 @@ const permissionsOf = (u: MockUser) => {
   // e2e: "noaccess" = no suspended-bills permission at all, "viewonly" = may look but not discard
   const noHeld = mockSwitch("meno.mock.heldbills", "noaccess");
   const heldViewOnly = mockSwitch("meno.mock.heldbills", "viewonly");
-  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage"));
+  const noLicense = mockSwitch("meno.mock.license", "noaccess"); // e2e: a person who isn't the owner
+  return all.filter((p) => !(noPractice && p.startsWith("tenancy.practice.")) && !(noHeld && p.startsWith("sales.held.")) && !(heldViewOnly && p === "sales.held.manage") && !(noLicense && p.startsWith("subscription.license.")));
 };
 const coversAll = (roles: string[]) => roles.some((c) => ALL_ROLES.find((r) => r.code === c)?.allBranches);
 const denied = () => problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
@@ -4359,6 +4360,54 @@ const bankHandlers = [
       const b = (await request.json()) as { holderName: string; active: boolean };
       Object.assign(row, { holderName: b.holderName.trim(), active: b.active, version: row.version + 1 });
       return HttpResponse.json(publicAccount(row));
+    }),
+  ),
+];
+// ---- the business's license (LIC-03). One demo key works, and it is clearly fake: MOCK_LICENSE_KEY. Any other key gets the
+// same neutral 422 the server gives for unknown, used, revoked and expired keys. 5 tries in 15 minutes per business, like
+// the server. sessionStorage "meno.mock.license" (comma separated): "activated" (the business already has a license),
+// "ratelimited" (the next try answers 429), "error" (answers 500), "noaccess" (the person isn't the owner).
+const MOCK_LICENSE_KEY = "MENODEM0M0CKKEY0TEST000S";
+type MockLicense = { planCode: string; planName: string; edition: string; validFrom: string; validUntil: string; keyLast4: string; activatedAt: string; version: number };
+const mockLicenses: Record<string, MockLicense> = {};
+const mockLicenseTries: Record<string, number[]> = {};
+const demoLicense = (): MockLicense => ({ planCode: "RETAIL_STD_1Y", planName: "Retail Standard (1 year)", edition: "RETAIL", validFrom: today(), validUntil: addDays(today(), 364), keyLast4: MOCK_LICENSE_KEY.slice(-4), activatedAt: new Date().toISOString(), version: 0 });
+const licenseState = (l: MockLicense | undefined) =>
+  l
+    ? { activated: true, licenseStatus: "ACTIVE", plan: { code: l.planCode, name: l.planName, edition: l.edition }, validFrom: l.validFrom, validUntil: l.validUntil, keyLast4: l.keyLast4, activatedAt: l.activatedAt, limits: { maxUsers: 5, maxBranches: 1, maxDevices: 2 }, features: ["OFFLINE_BILLING"], trial: false, graceDays: 15, version: l.version }
+    : { activated: false, limits: {}, features: [], trial: false, graceDays: 0, version: 0 };
+const licenseHandlers = [
+  http.get(
+    `${API}/license`,
+    withAuth(({ tenant, user }) => {
+      if (!permissionsOf(user).includes("subscription.license.view")) return denied();
+      if (mockSwitch("meno.mock.license", "error")) return problem(500, "HTTP_500", "Server error.");
+      if (mockSwitch("meno.mock.license", "activated")) mockLicenses[tenant.id] ??= demoLicense();
+      return HttpResponse.json(licenseState(mockLicenses[tenant.id]));
+    }),
+  ),
+  http.post(
+    `${API}/license/activate`,
+    withAuth(async ({ tenant, user, request }) => {
+      if (!permissionsOf(user).includes("subscription.license.activate")) return denied();
+      if (mockSwitch("meno.mock.license", "error")) return problem(500, "HTTP_500", "Server error.");
+      const raw = String((await body(request)).licenseKey ?? "");
+      if (!raw.trim()) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix. Check the highlighted fields.");
+      const tries = (mockLicenseTries[tenant.id] ??= []).filter((t) => Date.now() - t < 15 * 60_000);
+      if (mockSwitch("meno.mock.license", "ratelimited") || tries.length >= 5) {
+        const retry = tries.length >= 5 ? Math.max(1, Math.ceil(((tries[0] ?? Date.now()) + 15 * 60_000 - Date.now()) / 1000)) : 420;
+        return HttpResponse.json(
+          { type: "https://meno.app/problems/subscription-license-rate-limited", title: "Too Many Requests", status: 429, detail: "Too many attempts. Try again in a few minutes.", code: "SUBSCRIPTION_LICENSE_RATE_LIMITED", retryAfterSeconds: retry },
+          { status: 429, headers: { "Content-Type": "application/problem+json", "Retry-After": String(retry) } },
+        );
+      }
+      mockLicenseTries[tenant.id] = [...tries, Date.now()];
+      if (mockLicenses[tenant.id] || mockSwitch("meno.mock.license", "activated")) return problem(409, "SUBSCRIPTION_LICENSE_ALREADY_ACTIVE", "This business already has an active license. To renew or change it, contact MENO support.");
+      // The server reads I, L as 1 and O as 0, ignores spaces and hyphens, and compares the check character first.
+      const cleaned = raw.toUpperCase().replace(/[\s\u00a0-]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0").replace(/^MEN0/, "MENO");
+      if (cleaned !== MOCK_LICENSE_KEY) return problem(422, "SUBSCRIPTION_LICENSE_INVALID", "This license key could not be activated. Check it and try again, or contact support.");
+      const l = (mockLicenses[tenant.id] = demoLicense());
+      return HttpResponse.json(licenseState(l), { headers: { ETag: `"${l.version}"` } });
     }),
   ),
 ];
@@ -9023,6 +9072,7 @@ export const builtHandlers = [
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
+  ...licenseHandlers,
   ...choiceHandlers,
   ...wholesaleHandlers,
   ...financeHandlers,

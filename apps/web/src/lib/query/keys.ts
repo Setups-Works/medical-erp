@@ -45,6 +45,11 @@ export const keys = {
     counters: ["devices", "counters"] as const,
   },
 
+  // the business's license (subscription /api/v1/license, LIC-03) — Nitheesh
+  license: {
+    state: ["license", "state"] as const,
+  },
+
   // practice mode (tenancy /api/v1/onboarding/practice, AUT-12) — Nitheesh
   practice: {
     state: ["practice", "state"] as const,
