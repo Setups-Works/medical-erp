@@ -12,6 +12,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.party.api.MergedParty;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.sales.repository.CustomerSalesSetupStore;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -65,6 +66,9 @@ public class CustomerSalesSetupService {
         permissions.require(EDIT);
         UUID tenantId = TenantContext.requireTenantId();
         CustomerLookup.CustomerRef customer = customer(tenantId, customerId);
+        if (customer.merged()) {
+            throw MergedParty.refusal();
+        }
         CustomerSalesSetupStore.Row current = store.find(tenantId, customerId).orElse(null);
         if (!Objects.equals(current == null ? null : current.version(), version)) {
             throw conflict();

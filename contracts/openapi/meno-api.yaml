@@ -143,6 +143,8 @@ tags:
     \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
     \ posting is not built."
   name: Purchase returns
+- description: "Merge a duplicate supplier, customer or retailer into another (final)."
+  name: Party merge
 - description: "The supplier master: list and search."
   name: Suppliers
 - description: "Stock written off as damaged, per batch, against supplier breakage\
@@ -9862,6 +9864,167 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/parties/merge:
+    post:
+      description: "keepId survives, mergeId is made inactive and points at it; it\
+        \ stays readable but can't be changed. Both must be of the same kind, active\
+        \ and not merged before. Every document, payment and price record of the duplicate\
+        \ is moved to the survivor in the same transaction. If both have a GSTIN and\
+        \ they differ, confirmGstinDiffers must be true. keepVersion / mergeVersion\
+        \ are the versions you saw. Needs party.record.merge. Audited on both parties."
+      operationId: mergePartiesIntoOne
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: "Merged; the surviving party (ETag = its new version), the\
+            \ merged id and what moved"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: Field errors (ids and versions are required)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: PARTY_NOT_FOUND (also another tenant's party)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: "PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, PARTY_MERGE_ALREADY_MERGED,\
+            \ PARTY_MERGE_INACTIVE, PARTY_MERGE_GSTIN_MISMATCH, PARTY_MERGE_DOCUMENT_CLASH"
+      summary: "Merge a duplicate supplier or customer into another (final, no unmerge)"
+      tags:
+      - Party merge
+  /api/v1/parties/merge/candidates:
+    get:
+      description: "kind = SUPPLIER, CUSTOMER or RETAILER. Parties already merged\
+        \ away are not listed. q: 2+ characters over name, code, GSTIN, phone. Needs\
+        \ party.record.merge."
+      operationId: listPartyMergeCandidates
+      parameters:
+      - in: query
+        name: kind
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeCandidatePage"
+          description: One page of parties
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeCandidatePage"
+          description: "PARTY_MERGE_KIND_INVALID, PARTY_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeCandidatePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Parties of one kind to pick from
+      tags:
+      - Party merge
+  /api/v1/parties/merge/preview:
+    get:
+      description: "The two parties' fields (differing ones flagged), whether the\
+        \ GSTINs differ and how many linked records each holds (documents, payments,\
+        \ ...). Changes nothing. Needs party.record.merge."
+      operationId: previewPartyMerge
+      parameters:
+      - in: query
+        name: keepId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mergeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: The comparison
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: PARTY_NOT_FOUND (also another tenant's party)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: "PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, PARTY_MERGE_ALREADY_MERGED,\
+            \ PARTY_MERGE_INACTIVE"
+      summary: "What a merge would do, side by side"
+      tags:
+      - Party merge
   /api/v1/parties/{id}/discounts:
     put:
       description: "If-Match: the party's version."
@@ -22314,6 +22477,11 @@ components:
         id:
           type: string
           format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         phone:
@@ -27400,6 +27568,171 @@ components:
         validTo:
           type: string
           format: date
+    PartyMergeCandidate:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PartyMergeCandidatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeCandidate"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PartyMergeField:
+      type: object
+      properties:
+        differs:
+          type: boolean
+        keepValue:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        mergeValue:
+          type: string
+    PartyMergeLink:
+      type: object
+      properties:
+        keepCount:
+          type: integer
+          format: int64
+        key:
+          type: string
+        label:
+          type: string
+        mergeCount:
+          type: integer
+          format: int64
+        moves:
+          type: boolean
+    PartyMergeMovedRows:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        key:
+          type: string
+        label:
+          type: string
+    PartyMergePreview:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeField"
+        gstinDiffers:
+          type: boolean
+        keep:
+          $ref: "#/components/schemas/PartyMergeSide"
+        kind:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeLink"
+        merge:
+          $ref: "#/components/schemas/PartyMergeSide"
+    PartyMergeRequest:
+      type: object
+      properties:
+        confirmGstinDiffers:
+          type: boolean
+        keepId:
+          type: string
+          format: uuid
+        keepVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        mergeId:
+          type: string
+          format: uuid
+        mergeVersion:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - keepId
+      - keepVersion
+      - mergeId
+      - mergeVersion
+    PartyMergeResult:
+      type: object
+      properties:
+        kind:
+          type: string
+        mergedId:
+          type: string
+          format: uuid
+        moved:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeMovedRows"
+        survivor:
+          $ref: "#/components/schemas/PartyMergeSurvivor"
+    PartyMergeSide:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PartyMergeSurvivor:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyOptions:
       type: object
       properties:
@@ -31513,15 +31846,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +31912,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:
@@ -32451,6 +32784,11 @@ components:
         id:
           type: string
           format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         phone:

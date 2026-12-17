@@ -222,6 +222,9 @@ export const keys = {
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
     options: ["party", "options"] as const,
+    // party merge (PTY-31)
+    mergeCandidates: (kind: string, q: string, page: number) => ["party", "merge-candidates", kind, q, page] as const,
+    mergePreview: (keepId: string, mergeId: string) => ["party", "merge-preview", keepId, mergeId] as const,
   },
 
   // supplier purchase register (reporting /api/v1/reports/purchase, RPT-03) — Nitheesh

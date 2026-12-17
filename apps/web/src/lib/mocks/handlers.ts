@@ -2616,7 +2616,7 @@ const customerHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
       const c = customersFor(user).find((m) => m.id === id);
       if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      const detail = { ...c, stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE) };
+      const detail = { ...c, ...mergedView(c.id, c.active), stateName: c.stateCode ? MOCK_STATE_NAMES[c.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(c.id) ?? EMPTY_PROFILE) };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
     }),
   ),
@@ -4619,8 +4619,121 @@ const supplierHandlers = [
       if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid supplier id.");
       const s = MOCK_SUPPLIERS.find((m) => m.id === id);
       if (!s) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
-      const detail = { ...s, stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE) };
+      const detail = { ...s, ...mergedView(s.id, s.active), stateName: s.stateCode ? MOCK_STATE_NAMES[s.stateCode] : undefined, createdAt: "2026-11-20T09:30:00Z", updatedAt: "2026-12-01T10:00:00Z", version: 0, profile: withScans(PARTY_PROFILES.get(s.id) ?? EMPTY_PROFILE) };
       return HttpResponse.json(detail, { headers: { ETag: '"0"' } });
+    }),
+  ),
+];
+// ---- Party merge (PTY-31). Sample parties only; the merge is remembered in sessionStorage so details show "Merged into".
+// E2E only: sessionStorage "meno.mock.partyMerge" (comma separated) = "gstin" (every pair shows differing GSTINs), "mismatch"
+// (the preview answers 422 kind mismatch), "forbidden" (merge answers 403), "error" (500), "clash" (422 document clash),
+// "conflict" (409 stale version).
+const MERGED_KEY = "meno.mock.partyMerged";
+const mergedParties = (): Record<string, { intoId: string; intoName: string }> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(MERGED_KEY) ?? "{}") as Record<string, { intoId: string; intoName: string }>;
+  } catch {
+    return {};
+  }
+};
+/** The "Merged into" fields a detail answer carries, and that the party is inactive then. */
+const mergedView = (id: string, active: boolean) => {
+  const m = mergedParties()[id];
+  return m ? { active: false, mergedIntoId: m.intoId, mergedIntoName: m.intoName } : { active };
+};
+const MOCK_CITIES: Record<string, string> = { "27": "Mumbai", "29": "Bengaluru", "32": "Kochi", "33": "Chennai", "36": "Hyderabad" };
+type MergeParty = { id: string; kind: string; code?: string; name: string; gstin?: string; city?: string; phone?: string; creditDays?: number; active: boolean };
+function mergePartiesOf(user: MockUser, kind: string): MergeParty[] {
+  const merged = mergedParties();
+  const rows: MergeParty[] =
+    kind === "SUPPLIER"
+      ? MOCK_SUPPLIERS.map((s) => ({ ...s, kind, city: s.stateCode ? MOCK_CITIES[s.stateCode] : undefined }))
+      : customersFor(user).filter((c) => c.type === kind).map((c) => ({ ...c, kind, city: c.stateCode ? MOCK_CITIES[c.stateCode] : undefined }));
+  return rows.filter((r) => !merged[r.id]);
+}
+const findMergeParty = (user: MockUser, id: string): MergeParty | undefined =>
+  (["SUPPLIER", "CUSTOMER", "RETAILER"] as const).flatMap((k) => mergePartiesOf(user, k)).find((p) => p.id === id) ??
+  (mergedParties()[id] ? ({ id, kind: "", name: "", active: false } as MergeParty) : undefined);
+const mergeSide = (p: MergeParty) => ({ id: p.id, code: p.code, name: p.name, gstin: p.gstin, city: p.city, active: p.active, version: 0 });
+function mergeLinks(kind: string, dupId: string, keepId: string) {
+  const n = (id: string, base: number) => (id.charCodeAt(id.length - 1) % 4) + base;
+  const rows: [string, string, boolean, number][] =
+    kind === "SUPPLIER"
+      ? [["purchaseInvoices", "Purchase invoices", true, 3], ["payments", "Payments made", true, 2], ["supplierPrices", "Price list entries", true, 1], ["contacts", "Contacts", false, 1], ["addresses", "Addresses", false, 1], ["bankAccount", "Bank account", false, 1]]
+      : [["salesInvoices", "Sales invoices", true, 4], ["receipts", "Receipts", true, 2], ["contacts", "Contacts", false, 1], ["addresses", "Addresses", false, 1], ["healthNotes", "Health notes", false, 1]];
+  return rows.map(([key, label, moves, base]) => ({ key, label, moves, mergeCount: Math.max(1, n(dupId, base) - 1), keepCount: n(keepId, base) + 1 }));
+}
+const partyMergeHandlers = [
+  http.get(
+    `${API}/parties/merge/candidates`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.record.merge")) return denied();
+      const p = new URL(request.url).searchParams;
+      const kind = p.get("kind")?.toUpperCase() ?? "";
+      if (!["SUPPLIER", "CUSTOMER", "RETAILER"].includes(kind)) return invalid("COMMON_VALIDATION_FAILED", "Choose suppliers, customers or retailers.");
+      const q = tidyName(p.get("q") ?? "").toLowerCase();
+      if (q && q.length < 2) return invalid("PARTY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const all = mergePartiesOf(user, kind)
+        .filter((c) => !q || `${c.name} ${c.code ?? ""} ${c.gstin ?? ""} ${c.phone ?? ""}`.toLowerCase().includes(q))
+        .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
+        .map(mergeSide);
+      return HttpResponse.json(pageOf(all, p));
+    }),
+  ),
+  http.get(
+    `${API}/parties/merge/preview`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.record.merge")) return denied();
+      const p = new URL(request.url).searchParams;
+      const keep = findMergeParty(user, p.get("keepId") ?? "");
+      const dup = findMergeParty(user, p.get("mergeId") ?? "");
+      if (!keep || !dup) return problem(404, "PARTY_NOT_FOUND", "This party doesn't exist.");
+      if (keep.id === dup.id) return problem(422, "PARTY_MERGE_SAME", "Pick two different parties to merge.");
+      if (!keep.kind || !dup.kind) return problem(422, "PARTY_MERGE_ALREADY_MERGED", "A party that was already merged into another can't be merged again.");
+      if (mockSwitch("meno.mock.partyMerge", "mismatch") || keep.kind !== dup.kind) return problem(422, "PARTY_MERGE_KIND_MISMATCH", "A supplier, a customer and a retailer can only be merged with their own kind.");
+      if (!keep.active || !dup.active) return problem(422, "PARTY_MERGE_INACTIVE", "Both parties must be active to be merged.");
+      const gstinDiffers = mockSwitch("meno.mock.partyMerge", "gstin") ? true : Boolean(keep.gstin && dup.gstin && keep.gstin !== dup.gstin);
+      const field = (key: string, label: string, a: string | undefined, b: string | undefined) => ({ key, label, keepValue: a, mergeValue: b, differs: (a ?? "") !== (b ?? "") });
+      return HttpResponse.json({
+        kind: keep.kind,
+        keep: mergeSide(keep),
+        merge: mergeSide(dup),
+        fields: [
+          field("name", "Name", keep.name, dup.name),
+          field("code", "Code", keep.code, dup.code),
+          field("gstin", "GSTIN", keep.gstin, dup.gstin),
+          field("city", "City", keep.city, dup.city),
+          field("phone", "Phone", keep.phone, dup.phone),
+          field("creditDays", "Credit days", keep.creditDays?.toString(), dup.creditDays?.toString()),
+        ],
+        gstinDiffers,
+        links: mergeLinks(keep.kind, dup.id, keep.id),
+      });
+    }),
+  ),
+  http.post(
+    `${API}/parties/merge`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("party.record.merge") || mockSwitch("meno.mock.partyMerge", "forbidden")) return denied();
+      if (mockSwitch("meno.mock.partyMerge", "error")) return problem(500, "COMMON_INTERNAL_ERROR", "Something went wrong.");
+      const b = await body(request);
+      const keepId = str(b.keepId);
+      const mergeId = str(b.mergeId);
+      if (!keepId || !mergeId || typeof b.keepVersion !== "number" || typeof b.mergeVersion !== "number") return invalid("COMMON_VALIDATION_FAILED", "Choose the two parties to merge.");
+      if (keepId === mergeId) return problem(422, "PARTY_MERGE_SAME", "Pick two different parties to merge.");
+      const keep = findMergeParty(user, keepId);
+      const dup = findMergeParty(user, mergeId);
+      if (!keep || !dup) return problem(404, "PARTY_NOT_FOUND", "This party doesn't exist.");
+      if (!keep.kind || !dup.kind) return problem(422, "PARTY_MERGE_ALREADY_MERGED", "A party that was already merged into another can't be merged again.");
+      if (keep.kind !== dup.kind) return problem(422, "PARTY_MERGE_KIND_MISMATCH", "A supplier, a customer and a retailer can only be merged with their own kind.");
+      if (!keep.active || !dup.active) return problem(422, "PARTY_MERGE_INACTIVE", "Both parties must be active to be merged.");
+      if (mockSwitch("meno.mock.partyMerge", "conflict")) return conflict();
+      const differs = mockSwitch("meno.mock.partyMerge", "gstin") ? true : Boolean(keep.gstin && dup.gstin && keep.gstin !== dup.gstin);
+      if (differs && b.confirmGstinDiffers !== true) return problem(422, "PARTY_MERGE_GSTIN_MISMATCH", "The two GSTINs differ. Confirm they are the same business to merge them.");
+      if (mockSwitch("meno.mock.partyMerge", "clash")) return problem(422, "PARTY_MERGE_DOCUMENT_CLASH", "Both suppliers booked supplier invoice INV-1001 in financial year 2026-27. Correct one of them and merge again.");
+      sessionStorage.setItem(MERGED_KEY, JSON.stringify({ ...mergedParties(), [dup.id]: { intoId: keep.id, intoName: keep.name } }));
+      const moved = mergeLinks(keep.kind, dup.id, keep.id).filter((l) => l.moves).map((l) => ({ key: l.key, label: l.label, count: l.mergeCount }));
+      return HttpResponse.json({ kind: keep.kind, survivor: { id: keep.id, code: keep.code, name: keep.name, version: 1 }, mergedId: dup.id, moved }, { headers: { ETag: '"1"' } });
     }),
   ),
 ];
@@ -9032,6 +9145,7 @@ export const builtHandlers = [
   ...hsnSummaryHandlers,
   ...rateChangeHandlers, // /gst/rate-changes/preview is registered before /gst/rate-changes/:id
   ...supplierHandlers,
+  ...partyMergeHandlers,
   ...partyAddHandlers,
   ...purchaseHandlers,
   ...supplierPriceHandlers,

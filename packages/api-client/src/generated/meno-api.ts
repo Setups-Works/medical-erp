@@ -3786,6 +3786,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate supplier or customer into another (final, no unmerge)
+         * @description keepId survives, mergeId is made inactive and points at it; it stays readable but can't be changed. Both must be of the same kind, active and not merged before. Every document, payment and price record of the duplicate is moved to the survivor in the same transaction. If both have a GSTIN and they differ, confirmGstinDiffers must be true. keepVersion / mergeVersion are the versions you saw. Needs party.record.merge. Audited on both parties.
+         */
+        post: operations["mergePartiesIntoOne"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/merge/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Parties of one kind to pick from
+         * @description kind = SUPPLIER, CUSTOMER or RETAILER. Parties already merged away are not listed. q: 2+ characters over name, code, GSTIN, phone. Needs party.record.merge.
+         */
+        get: operations["listPartyMergeCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a merge would do, side by side
+         * @description The two parties' fields (differing ones flagged), whether the GSTINs differ and how many linked records each holds (documents, payments, ...). Changes nothing. Needs party.record.merge.
+         */
+        get: operations["previewPartyMerge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{id}/discounts": {
         parameters: {
             query?: never;
@@ -8438,6 +8498,9 @@ export interface components {
             gstin?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
             name?: string;
             phone?: string;
             printName?: string;
@@ -10860,6 +10923,95 @@ export interface components {
             /** Format: date */
             validTo?: string;
         };
+        PartyMergeCandidate: {
+            active?: boolean;
+            city?: string;
+            code?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PartyMergeCandidatePage: {
+            items?: components["schemas"]["PartyMergeCandidate"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PartyMergeField: {
+            differs?: boolean;
+            keepValue?: string;
+            key?: string;
+            label?: string;
+            mergeValue?: string;
+        };
+        PartyMergeLink: {
+            /** Format: int64 */
+            keepCount?: number;
+            key?: string;
+            label?: string;
+            /** Format: int64 */
+            mergeCount?: number;
+            moves?: boolean;
+        };
+        PartyMergeMovedRows: {
+            /** Format: int32 */
+            count?: number;
+            key?: string;
+            label?: string;
+        };
+        PartyMergePreview: {
+            fields?: components["schemas"]["PartyMergeField"][];
+            gstinDiffers?: boolean;
+            keep?: components["schemas"]["PartyMergeSide"];
+            kind?: string;
+            links?: components["schemas"]["PartyMergeLink"][];
+            merge?: components["schemas"]["PartyMergeSide"];
+        };
+        PartyMergeRequest: {
+            confirmGstinDiffers?: boolean;
+            /** Format: uuid */
+            keepId: string;
+            /** Format: int64 */
+            keepVersion: number;
+            /** Format: uuid */
+            mergeId: string;
+            /** Format: int64 */
+            mergeVersion: number;
+        };
+        PartyMergeResult: {
+            kind?: string;
+            /** Format: uuid */
+            mergedId?: string;
+            moved?: components["schemas"]["PartyMergeMovedRows"][];
+            survivor?: components["schemas"]["PartyMergeSurvivor"];
+        };
+        PartyMergeSide: {
+            active?: boolean;
+            city?: string;
+            code?: string;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        PartyMergeSurvivor: {
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         PartyOptions: {
             addressTypes?: components["schemas"]["LookupItem"][];
             contactTypes?: components["schemas"]["LookupItem"][];
@@ -13019,9 +13171,6 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
-        ShortcutKeysRequest: {
-            keys: string;
-        };
         ShortBook: {
             items?: components["schemas"]["ShortBookEntry"][];
         };
@@ -13054,6 +13203,9 @@ export interface components {
             itemId: string;
             note?: string;
             qty?: string;
+        };
+        ShortcutKeysRequest: {
+            keys: string;
         };
         SignupRequest: {
             acceptedTermsVersion: string;
@@ -13500,6 +13652,9 @@ export interface components {
             gstin?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
             name?: string;
             phone?: string;
             printName?: string;
@@ -24127,6 +24282,168 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Checklist"];
+                };
+            };
+        };
+    };
+    mergePartiesIntoOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Merged; the surviving party (ETag = its new version), the merged id and what moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeResult"];
+                };
+            };
+            /** @description Field errors (ids and versions are required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeResult"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeResult"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND (also another tenant's party) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeResult"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeResult"];
+                };
+            };
+            /** @description PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, PARTY_MERGE_ALREADY_MERGED, PARTY_MERGE_INACTIVE, PARTY_MERGE_GSTIN_MISMATCH, PARTY_MERGE_DOCUMENT_CLASH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeResult"];
+                };
+            };
+        };
+    };
+    listPartyMergeCandidates: {
+        parameters: {
+            query: {
+                kind: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of parties */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeCandidatePage"];
+                };
+            };
+            /** @description PARTY_MERGE_KIND_INVALID, PARTY_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeCandidatePage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergeCandidatePage"];
+                };
+            };
+        };
+    };
+    previewPartyMerge: {
+        parameters: {
+            query: {
+                keepId: string;
+                mergeId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergePreview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergePreview"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND (also another tenant's party) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergePreview"];
+                };
+            };
+            /** @description PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, PARTY_MERGE_ALREADY_MERGED, PARTY_MERGE_INACTIVE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyMergePreview"];
                 };
             };
         };

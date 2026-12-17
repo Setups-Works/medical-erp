@@ -50,6 +50,9 @@ public class LicenceScanService {
     public void upload(UUID partyId, UUID licenceId, String fileName, byte[] bytes) {
         UUID tenantId = TenantContext.requireTenantId();
         PartyLicenceStore.Scanned licence = licence(tenantId, partyId, licenceId);
+        if (licence.merged()) {
+            throw PartyMergeService.merged();
+        }
         boolean supplier = "SUPPLIER".equals(licence.partyType());
         permissions.require(supplier ? PartyAddService.SUPPLIER_CREATE : PartyAddService.CUSTOMER_CREATE);
         StoredFileInfo saved = files.put("PARTY_LICENCE", fileName, bytes,

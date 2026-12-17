@@ -69,6 +69,7 @@ public class PartyTermsService {
         permissions.require(OPENING_MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Terms before = load(tenantId, partyId);
+        requireNotMerged(before);
         String raw = amount == null ? "" : amount.trim();
         if (!raw.isEmpty() && !MONEY.matcher(raw).matches()) {
             throw CustomerGroupService.bad("PARTY_OPENING_AMOUNT_INVALID",
@@ -94,6 +95,7 @@ public class PartyTermsService {
         permissions.require(DISCOUNT_MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Terms before = load(tenantId, partyId);
+        requireNotMerged(before);
         if (!store.setDiscounts(tenantId, partyId, percent(discount), percent(cash), percent(special), version,
                 TenantContext.userId().orElse(null), clock.instant())) {
             throw CustomerGroupService.conflict();
@@ -129,6 +131,7 @@ public class PartyTermsService {
         permissions.require(CustomerGroupService.MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Terms before = load(tenantId, partyId);
+        requireNotMerged(before);
         if ("SUPPLIER".equals(before.partyType())) {
             throw CustomerGroupService.bad("PARTY_GROUP_CUSTOMERS_ONLY", "Only customers and retailers have groups.");
         }
@@ -146,6 +149,12 @@ public class PartyTermsService {
         Terms after = load(tenantId, partyId);
         record(partyId, after, "Changed the customer group", group(before), group(after));
         return view(partyId, after);
+    }
+
+    private static void requireNotMerged(Terms t) {
+        if (t.merged()) {
+            throw PartyMergeService.merged();
+        }
     }
 
     private Terms load(UUID tenantId, UUID partyId) {

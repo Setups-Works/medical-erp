@@ -19,6 +19,7 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade;
 import com.setupsworks.meno.modules.catalog.api.CatalogFacade.ItemRef;
+import com.setupsworks.meno.modules.party.api.MergedParty;
 import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.purchase.repository.SupplierRateStore;
 import com.setupsworks.meno.security.PermissionChecker;
@@ -105,7 +106,7 @@ public class SupplierPriceService {
     public SupplierPrice setAgreedRate(UUID supplierId, UUID itemId, String rateText, String ifMatch) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        supplier(tenantId, supplierId);
+        writable(tenantId, supplierId);
         BigDecimal rate = rate(rateText);
         UUID userId = TenantContext.userId().orElse(null);
         SupplierRateStore.Agreed current = store.findAgreed(tenantId, supplierId, itemId, true).orElse(null);
@@ -142,7 +143,7 @@ public class SupplierPriceService {
     public void removeAgreedRate(UUID supplierId, UUID itemId, String ifMatch) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        supplier(tenantId, supplierId);
+        writable(tenantId, supplierId);
         SupplierRateStore.Agreed current = store.findAgreed(tenantId, supplierId, itemId, true)
                 .orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "PURCHASE_PRICE_NOT_FOUND",
                         "There is no agreed rate to remove."));
@@ -157,6 +158,14 @@ public class SupplierPriceService {
 
     private SupplierPrice one(UUID tenantId, UUID supplierId, UUID itemId) {
         return view(store.one(tenantId, supplierId, itemId).orElseThrow(SupplierPriceService::itemNotFound));
+    }
+
+    /** A supplier that was merged into another keeps its history but takes no price changes (PARTY_MERGED). */
+    private void writable(UUID tenantId, UUID id) {
+        if (suppliers.find(tenantId, id).map(SupplierLookup.SupplierRef::merged).orElse(false)) {
+            throw MergedParty.refusal();
+        }
+        supplier(tenantId, id);
     }
 
     private PriceSupplier supplier(UUID tenantId, UUID id) {
