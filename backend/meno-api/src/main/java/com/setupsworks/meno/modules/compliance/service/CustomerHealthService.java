@@ -17,6 +17,7 @@ import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.compliance.domain.PatientVaultCipher;
 import com.setupsworks.meno.modules.compliance.domain.PrescriptionAccessPurpose;
 import com.setupsworks.meno.modules.compliance.repository.CustomerHealthStore;
+import com.setupsworks.meno.modules.party.api.MergedParty;
 import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
@@ -107,6 +108,9 @@ public class CustomerHealthService {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         retail(tenantId, customerId);
+        if (customers.find(tenantId, customerId).map(CustomerLookup.CustomerRef::merged).orElse(false)) {
+            throw MergedParty.refusal();
+        }
         String sex = blankToNull(gender);
         if (sex != null && store.genders().stream().noneMatch(m -> sex.equals(m.get("code")))) {
             throw bad("COMPLIANCE_GENDER_INVALID", "Choose a gender from the list.");

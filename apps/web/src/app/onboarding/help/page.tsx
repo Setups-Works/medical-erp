@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { LaterStep } from "@/features/onboarding/components/LaterStep";
+import { SetUpHelp } from "@/features/onboarding/components/SetUpHelp";
 
-export const metadata: Metadata = { title: "Help" };
+export const metadata: Metadata = { title: "Set-up help" };
 
 export default function Page() {
-  return <LaterStep code="HELP" title="Set-up help" description="Book a call or give our team time-boxed access." />;
+  return <SetUpHelp />;
 }

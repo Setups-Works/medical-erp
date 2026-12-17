@@ -31,6 +31,8 @@ export type MockTenant = {
   invitations?: MockInvitation[];
   devices?: MockDevice[];
   practice?: MockPracticeSession[];
+  /** Set-up help (AUT-14): the call request, the support access grants and the sign-up partner code. */
+  help?: MockHelp;
   printerProfiles?: MockPrinterProfile[];
   counters?: MockCounter[];
   /** The tenant's own roles (PLT-07). */
@@ -40,6 +42,15 @@ export type MockTenant = {
   live: boolean;
   goLiveDate?: string;
 };
+
+/** Set-up help state (AUT-14). `seeded` remembers which `meno.mock.help` switches were already applied. */
+export type MockHelpCall = { id: string; status: "REQUESTED" | "CANCELLED"; preferredDate: string; window: string; phone: string; language?: string; note?: string; requestedAt: string; version: number };
+export type MockHelpGrant = {
+  id: string; scope: "VIEW" | "ASSIST"; grantedToKind: "SUPPORT" | "PARTNER"; partnerCode?: string; status: "ACTIVE" | "REVOKED"; durationHours: number; note?: string;
+  grantedAt: string; grantedByName: string; expiresAt: string; revokedAt?: string; revokedByName?: string; version: number;
+};
+export type MockHelpEvent = { id: string; grantId: string; occurredAt: string; actorName: string; action: string; entityType?: string; entityId?: string; summary: string };
+export type MockHelp = { call: MockHelpCall[]; grants: MockHelpGrant[]; events: MockHelpEvent[]; partnerCode?: string; seeded: string[] };
 
 /** One practice session (AUT-12); `done` = completed tour step codes with when. Only the lifecycle is mocked, as in the API. */
 export type MockPracticeSession = { id: string; startedAt: string; startedByName: string; endedAt?: string; done: Record<string, string> };

@@ -73,4 +73,11 @@ public class CustomerHealthStore {
     private static MapSqlParameterSource key(UUID tenantId, UUID partyId) {
         return new MapSqlParameterSource("tenantId", tenantId).addValue("partyId", partyId);
     }
+
+    /** How many customer_health rows a party holds (Party merge preview, PTY-31); a merge leaves them where they are. */
+    public long countNotes(UUID tenantId, UUID partyId) {
+        Long n = jdbc.queryForObject("select count(*) from customer_health where tenant_id = :tenantId and party_id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId), Long.class);
+        return n == null ? 0 : n;
+    }
 }

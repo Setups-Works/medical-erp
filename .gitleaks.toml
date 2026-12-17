@@ -11,4 +11,7 @@ paths = [
   '''^contracts/test-vectors/''',
   '''^contracts/reference-data/''',
   '''^backend/meno-api/src/test/''',
+  '''^apps/web/tests/e2e/license-activation\.spec\.ts$''',
+  '''^packages/validation/src/licenseKey(\.test)?\.ts$''',
+  '''^packages/validation/src/.*licenseKey.*\.test\.ts$''',
 ]

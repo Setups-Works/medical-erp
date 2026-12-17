@@ -14,6 +14,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.party.api.MergedParty;
 import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.payment.domain.BankAccountCipher;
 import com.setupsworks.meno.modules.payment.repository.SupplierBankStore;
@@ -82,6 +83,9 @@ public class SupplierBankService {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         SupplierLookup.SupplierRef supplier = supplier(tenantId, supplierId);
+        if (supplier.merged()) {
+            throw MergedParty.refusal();
+        }
         String holder = name(in.holderName(), "PAYMENT_BANK_HOLDER_INVALID", "Enter the account holder's name.");
         String ifsc = in.ifsc() == null ? "" : in.ifsc().trim().toUpperCase(Locale.ROOT);
         if (!IFSC.matcher(ifsc).matches()) {

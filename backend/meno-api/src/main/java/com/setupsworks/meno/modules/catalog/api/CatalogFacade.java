@@ -1,5 +1,6 @@
 package com.setupsworks.meno.modules.catalog.api;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,6 +47,45 @@ public interface CatalogFacade {
      * is out of stock.
      */
     List<UUID> substituteIds(UUID itemId);
+
+    /**
+     * Every active schedule with what the pharmacy recorded for it (all null = not confirmed yet), in list order. The
+     * restricted-medicine alerts read their rules here.
+     */
+    List<ScheduleRule> scheduleRules();
+
+    /** The platform list's "no schedule" code: a medicine under it is restricted only when its own rx flag says so. */
+    String UNSCHEDULED_CODE = "OTC";
+
+    /**
+     * Active medicines that are restricted (a schedule other than {@link #UNSCHEDULED_CODE}, or the prescription flag
+     * on), by schedule then name. {@code q} is a lower-case text over name, generic name and code; {@code onlyItemIds}
+     * (null = no limit) keeps those medicines only.
+     */
+    RestrictedItemPage restrictedItems(String q, String scheduleCode, Collection<UUID> onlyItemIds, int offset, int limit);
+
+    /** How many restricted medicines there are for each schedule and prescription flag (whole list, no filter). */
+    List<RestrictedGroup> restrictedGroups();
+
+    /** How many of these medicines are restricted. */
+    long countRestrictedAmong(Collection<UUID> itemIds);
+
+    /** A medicine of the signed-in tenant with its classification, restricted or not; empty if unknown or another tenant's. */
+    Optional<RestrictedItem> classifiedItem(UUID itemId);
+
+    record ScheduleRule(String code, String label, Boolean rxRequired, Boolean registerRequired, Integer retentionYears,
+            String source) {
+    }
+
+    record RestrictedItem(UUID id, String name, String genericName, String dosageForm, String packLabel,
+            String scheduleCode, Boolean rxRequired, boolean restricted) {
+    }
+
+    record RestrictedItemPage(List<RestrictedItem> items, long total) {
+    }
+
+    record RestrictedGroup(String scheduleCode, Boolean rxRequired, long itemCount) {
+    }
 
     record HsnUse(String hsn, long itemCount) {
     }

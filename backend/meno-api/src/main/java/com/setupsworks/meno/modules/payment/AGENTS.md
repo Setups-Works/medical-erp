@@ -15,7 +15,7 @@ PaymentFacade, OutstandingQuery
 PaymentRecorded, PaymentReversed
 
 ## Allowed dependencies
-party::api, tenancy::api
+party::api, tenancy::api (plus, since supplier payments: audit::api, platform::api, purchase::api, sales::api; see the sections below)
 
 ## Error codes
 PAYMENT_OVER_ALLOCATED
@@ -36,3 +36,23 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Built: supplier bank account (PTY-01, Hub #185, 12-12-2026)
 - `GET|PUT /api/v1/suppliers/{id}/bank-account` (If-Match to replace), one per supplier, encrypted like `bank_account`; reads `party.api.SupplierLookup`. Needs `party.supplier.view` / `party.bank.manage` (OWNER, ACCOUNTANT; Prakalya to confirm).
 - Not built (PTY-20): several accounts, UPI ID, maker-checker approval of changes.
+- Party merge (PTY-31): a supplier's bank account is NOT moved (payment-diversion risk, sealed per supplier id); `PaymentPartyMergeListener` only counts it for the preview. Saving an account for a merged supplier is 409 `PARTY_MERGED`.
+
+## Built: supplier payments (ACC-02, `/finance/payments`, Hub BE #1318 / FE #1319, 17-12-2026, V202612171500)
+**This touches money and stock-of-debt: tech lead Nitheesh (owner of `payment`) must review it before merge.**
+- Tables `supplier_payment` (header: `doc_no` from the PAY number series per branch + financial year, `supplier_id`, `payment_date`, `amount numeric(18,4) > 0`, `mode_code` + `mode_label` snapshot, `reference`, `cheque_no/date/bank` all-or-none, `is_pdc` generated (`cheque_date > payment_date`), `status` RECORDED | CLEARED | REVERSED, cleared / reversed who + when, `reversal_reason`, `idempotency_key` + `request_hash`, audit cols, `version`) and `supplier_payment_allocation` (`payment_id`, `invoice_id`, `amount > 0`, unique per pair). RLS on both. Database guards (so the UI and service are never the only check): sum of a payment's allocations <= its amount, a bill's non-reversed allocations <= its grand total (deferred constraint triggers), allocations can't be updated or deleted, a payment can't be deleted, REVERSED is final, status moves one way only, and the money / date / party fields never change after posting.
+- Endpoints (`SupplierPaymentController`, `/api/v1/supplier-payments`): `GET /options` (modes from the `payment_mode` master via `sales.api.PaymentModeLookup`, branches, limits, today), `GET` list (supplierId, status, from, to, q, page, size; tab counts + totals ignore the status filter), `GET /{id}`, `POST` (record; **`Idempotency-Key` header required**; replay = 201 with `Idempotent-Replayed: true`, same key + different body = 422 `COMMON_IDEMPOTENCY_MISMATCH`), `POST /{id}/clear` and `POST /{id}/reverse` (both `If-Match`; reverse body `{reason}`).
+- Permissions `payment.supplier.view` / `payment.supplier.manage` (OWNER, ACCOUNTANT). Manage covers record, mark cleared and reverse (mine, Prakalya to confirm; no separate approve step).
+- Error codes: `PAYMENT_OVER_ALLOCATED`, `PAYMENT_ALLOCATION_EXCEEDS_OPEN`, `PAYMENT_INVOICE_INVALID`, `PAYMENT_INVOICE_BRANCH_MISMATCH`, `PAYMENT_DUPLICATE_INVOICE`, `PAYMENT_MODE_UNKNOWN`, `PAYMENT_CHEQUE_INVALID`, `PAYMENT_DATE_INVALID`, `PAYMENT_NO_FINANCIAL_YEAR`, `PAYMENT_SUPPLIER_NOT_FOUND`, `PAYMENT_BRANCH_NOT_FOUND`, `PAYMENT_NOT_FOUND` (404s), `PAYMENT_STATE_INVALID` (409), `PAYMENT_SEARCH_TOO_SHORT`, `PAYMENT_DATE_RANGE_INVALID`, plus `COMMON_IDEMPOTENCY_MISMATCH` (422), `COMMON_VERSION_CONFLICT` (409), `TENANCY_NUMBER_SERIES_MISSING` (409; the PAY series must be set up per branch).
+- Integration: `payment.api.SupplierPaymentLedgerSource` (counted payments with their allocations) is read by `reporting` (supplier ledger = payments are DEBIT entries; supplier outstanding subtracts them). The shared open-amount maths is `common.money.SupplierLedgerMaths` (moved out of `reporting.domain` so `payment` can use the same FIFO without a dependency cycle). `payment` reads bills through `purchase.api.PurchaseLedgerSource.invoices`, debit notes through `returns.api.DebitNoteLedgerSource` (`returns` has no `package-info`, so it is not an allowed-dependency name) and terms through `party.api`.
+- **Rules I set myself (mine, Prakalya to confirm):**
+  - A payment settles the bills it names FIRST (each up to its open amount); what is not allocated is "on account" and, like debit notes, clears the oldest bills first (FIFO by due date). A named allocation beyond a bill's FIFO-adjusted open amount spills over to credits.
+  - A named bill must be a POSTED purchase invoice of the same supplier AND the same branch as the payment; the allocation cannot exceed the bill's open amount (counting every non-reversed payment, post-dated cheques included, so the same rupee is never allocated twice).
+  - An inactive supplier can still be paid (we may owe money to a supplier we stopped buying from).
+  - Payment date can't be in the future (`meno.payment.max-future-days`, default 0); a cheque date at most `max-pdc-days` (365) after the payment date; at most `max-allocations` (200) bills per payment.
+  - Post-dated cheque: recorded with `cheque_date > payment_date`; "Pending clearance" until marked cleared. Config `meno.payment.count-pdc-before-clearance` (default true) decides whether the ledger / outstanding count it from the payment date; false counts only cleared ones (allocation validation always counts it).
+  - Cheque details are all-or-none; they are required only for modes listed in `meno.payment.cheque-mode-codes` (default empty = optional for every mode, because the payment-mode master has no cheque flag yet).
+  - Reversal needs a reason (1-200); a reversed payment stays on record, stops counting everywhere, and is final (no un-reverse). Mark cleared is only for a payment with cheque details, one way.
+- Events `PaymentRecorded` / `PaymentReversed` are **not published yet** (nothing consumes them). Nothing is posted to accounting: no vouchers, no ledger posting (ACX), no bank reconciliation.
+- Not built: accounting vouchers / journal posting, bank reconciliation, automatic cheque bounce (ACC-14), customer receipts (ACC-01), payment reminders, advance against a purchase order, TDS, printing the voucher, export, bulk payments.
+- Allowed dependencies now: `audit::api`, `platform::api`, `party::api`, `purchase::api`, `sales::api`, `tenancy::api`.

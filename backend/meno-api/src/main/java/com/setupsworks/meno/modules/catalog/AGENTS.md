@@ -9,7 +9,7 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item_bundle, item_bundle_line (built, CAT-26), item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); `scheduleRules()`, `restrictedItems(...)`, `restrictedGroups()`, `countRestrictedAmong(ids)`, `classifiedItem(id)` (built, read side of compliance "Restricted medicine alerts" CMP-09, over `RestrictedItemQueries`; "restricted" = active medicine with a schedule other than `UNSCHEDULED_CODE` ("OTC", the platform list's no-schedule code) or `rx_required` true); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
 ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
@@ -385,3 +385,4 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `POST /api/v1/items` takes an optional `defaults`: purchase / sale / maximum discount %, minimum / maximum mark-up %, commission %, lead time days, up to 5 ranked preferred suppliers (`item_preferred_supplier`); `GET /items/{id}/profile` returns `defaults`. Errors `CATALOG_{PERCENT,LEAD_TIME,PREFERRED_SUPPLIER}_INVALID`, `CATALOG_DISCOUNT_ORDER_INVALID`, `CATALOG_MARKUP_ORDER_INVALID`. `catalog` depends on `party::api`.
 - Stored only: billing and purchase apply none of them yet (PRC-13's "block below cost" is a ⚠ policy for billing). Builder's ranges, Prakalya to confirm: discounts and commission 0 to 100, mark-up 0 to 1000, lead time 0 to 365.
 - Not built: default warehouses (CAT-27, no warehouses), item images (CAT-13), openFDA (INT-10, only for CAT-21), cold-chain storage reports (INV-14; the storage condition is already chosen on the page), a bundled medicine database (CAT-10: needs a written licence, R-30 / R-46; the DrugDB search-and-fill already covers quick item creation).
+- Party merge (PTY-31): `CatalogPartyMergeListener` re-points `item_preferred_supplier` rows to the surviving supplier (an item that already lists the survivor keeps its list).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partyForm, toPartyRequest, type PartyFormInput } from "../src/party";
+import { partyForm, partyMergeForm, toPartyRequest, type PartyFormInput } from "../src/party";
 
 const rules = { REGULAR: "REQUIRED", UNREGISTERED: "NOT_ALLOWED" } as const;
 const codes = { primary: "PRIMARY", billing: "BILLING", drug: "DRUG", fssai: "FSSAI" };
@@ -64,5 +64,38 @@ describe("partyForm", () => {
     expect(firstMessage({ ...base(), licences: [{ ...l, kind: "FSSAI", form: "" }] })).toBe("FSSAI licence numbers have 14 digits.");
     expect(firstMessage({ ...base(), licences: [{ ...l, validTo: "2023-01-01" }] })).toBe("A licence can't start after it ends.");
     expect(firstMessage({ ...base(), licences: [l, l] })).toBe("This licence is listed twice.");
+  });
+});
+
+describe("partyMergeForm", () => {
+  const keepId = "0190b3a4-7c1e-7a2b-8d3f-4e5a6b7c8d9e";
+  const mergeId = "0190b3a4-7c1e-7a2b-8d3f-4e5a6b7c8d9f";
+  const ok = { keepId, mergeId, keepVersion: 0, mergeVersion: 3 };
+  const messages = (r: ReturnType<typeof partyMergeForm.safeParse>) => (r.success ? [] : r.error.issues.map((i) => i.message));
+
+  it("accepts two different ids with versions from zero up, with or without the GSTIN confirmation", () => {
+    expect(partyMergeForm.safeParse(ok).success).toBe(true);
+    expect(partyMergeForm.parse({ ...ok, confirmGstinDiffers: true }).confirmGstinDiffers).toBe(true);
+  });
+
+  it("asks for both parties in the backend's words", () => {
+    const m = messages(partyMergeForm.safeParse({ ...ok, keepId: "", mergeId: "not-an-id" }));
+    expect(m).toContain("Choose the party to keep.");
+    expect(m).toContain("Choose the party to merge.");
+  });
+
+  it("refuses the same party twice", () => {
+    const r = partyMergeForm.safeParse({ ...ok, mergeId: keepId });
+    expect(messages(r)).toEqual(["Pick two different parties to merge."]);
+  });
+
+  it("refuses a negative, fractional or missing version", () => {
+    expect(messages(partyMergeForm.safeParse({ ...ok, keepVersion: -1 }))).toContain("Reload the parties and try again.");
+    expect(partyMergeForm.safeParse({ ...ok, mergeVersion: 1.5 }).success).toBe(false);
+    expect(messages(partyMergeForm.safeParse({ ...ok, keepVersion: undefined }))).toContain("Reload the parties and try again.");
+  });
+
+  it("refuses a confirmation that is not a boolean", () => {
+    expect(partyMergeForm.safeParse({ ...ok, confirmGstinDiffers: "yes" }).success).toBe(false);
   });
 });

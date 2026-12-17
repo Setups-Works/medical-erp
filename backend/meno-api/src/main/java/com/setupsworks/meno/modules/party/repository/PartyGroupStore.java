@@ -30,7 +30,7 @@ public class PartyGroupStore {
 
     public record Terms(String partyType, UUID groupId, String groupName, BigDecimal openingBalance,
             String openingSide, long version, BigDecimal discountPct, BigDecimal cashDiscountPct,
-            BigDecimal specialDiscountPct, BigDecimal groupDiscountPct) {
+            BigDecimal specialDiscountPct, BigDecimal groupDiscountPct, boolean merged) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -73,7 +73,8 @@ public class PartyGroupStore {
     public Optional<Terms> terms(UUID tenantId, UUID partyId) {
         return jdbc.query("""
                 select p.party_type, p.party_group_id, g.name, p.opening_balance, p.opening_side, p.version,
-                       p.discount_pct, p.cash_discount_pct, p.special_discount_pct, g.discount_pct as group_discount_pct
+                       p.discount_pct, p.cash_discount_pct, p.special_discount_pct, g.discount_pct as group_discount_pct,
+                       p.merged_into_id is not null as merged
                   from party p
                   left join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
                  where p.tenant_id = :tenantId and p.id = :id""",
@@ -82,7 +83,7 @@ public class PartyGroupStore {
                         rs.getString("name"), rs.getBigDecimal("opening_balance"), rs.getString("opening_side"),
                         rs.getLong("version"), rs.getBigDecimal("discount_pct"),
                         rs.getBigDecimal("cash_discount_pct"), rs.getBigDecimal("special_discount_pct"),
-                        rs.getBigDecimal("group_discount_pct")))
+                        rs.getBigDecimal("group_discount_pct"), rs.getBoolean("merged")))
                 .stream().findFirst();
     }
 

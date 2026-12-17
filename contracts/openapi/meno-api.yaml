@@ -12,8 +12,13 @@ security:
 tags:
 - description: "Tenant-scoped, encrypted prescription records and attachments."
   name: Prescriptions
+- description: "The warnings and steps counter billing will show for restricted medicines,\
+    \ from the pharmacy's own drug classification."
+  name: Restricted medicine alerts
 - description: Kits sold as one line and made of component medicines (master only).
   name: Bundles
+- description: "Which column and which item code means what, per supplier."
+  name: Purchase import mapping
 - description: "Download smart Excel templates, dry-run validate uploads, and export\
     \ failed rows."
   name: Import templates
@@ -143,6 +148,8 @@ tags:
     \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
     \ posting is not built."
   name: Purchase returns
+- description: "Merge a duplicate supplier, customer or retailer into another (final)."
+  name: Party merge
 - description: "The supplier master: list and search."
   name: Suppliers
 - description: "Stock written off as damaged, per batch, against supplier breakage\
@@ -198,6 +205,9 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: "The business's license: activate the key MENO sold you, and see the\
+    \ plan it gives."
+  name: License
 - description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
     \ the history and draft returns against a posted invoice exist. A draft is a record\
     \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
@@ -215,6 +225,8 @@ tags:
   name: Customer health notes
 - description: The number is stored encrypted and only its last four digits come back.
   name: Supplier bank account
+- description: The registered pharmacists a pharmacy authorises (CMP-04).
+  name: Pharmacists
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
@@ -237,6 +249,9 @@ tags:
   name: Company profile
 - description: MENO staff only (ADR-0020). Tenant tokens get 403 here.
   name: Platform
+- description: "Ask for a set-up call and give or stop time-boxed support access.\
+    \ Consent record only: no support tool reads data with it yet. There is no chat."
+  name: Set-up help
 - description: "Orders placed with a supplier before the goods arrive. An order is\
     \ not a tax document: it has a quantity and an expected rate per medicine and\
     \ a subtotal, no GST. Status: DRAFT, ISSUED, CANCELLED. Money is decimal text\
@@ -1142,6 +1157,7 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
+          - ACTIVATE
           - DELETE
       - in: query
         name: entityType
@@ -1207,6 +1223,8 @@ paths:
           - PRINTER_PROFILE
           - COUNTER
           - PRACTICE_SESSION
+          - CALL_REQUEST
+          - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
           - SALESMAN
@@ -1217,12 +1235,14 @@ paths:
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
+          - PHARMACIST
           - HELD_BILL
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
+          - LICENSE
           - REPORT
       - in: query
         name: module
@@ -1352,6 +1372,7 @@ paths:
           - CANCEL
           - MERGE
           - EXPORT
+          - ACTIVATE
           - DELETE
       - in: query
         name: entityType
@@ -1417,6 +1438,8 @@ paths:
           - PRINTER_PROFILE
           - COUNTER
           - PRACTICE_SESSION
+          - CALL_REQUEST
+          - SUPPORT_ACCESS_GRANT
           - ALERT_RULE
           - EMAIL_SETTING
           - SALESMAN
@@ -1427,12 +1450,14 @@ paths:
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
+          - PHARMACIST
           - HELD_BILL
           - BANNED_DRUG
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
           - BANK_ACCOUNT
+          - LICENSE
           - REPORT
       - in: query
         name: entityId
@@ -4011,6 +4036,137 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/restricted-alerts:
+    get:
+      description: "Active medicines under a schedule other than the 'no schedule'\
+        \ one, or with the prescription flag on, by schedule then name. Each carries\
+        \ warnings (PRESCRIPTION_REQUIRED, REGISTER_REQUIRED, RETENTION; status REQUIRED,\
+        \ NOT_REQUIRED or NOT_CONFIRMED) built only from what the pharmacy recorded\
+        \ in Drug classification, and any ACTIVE banned or recalled entry. Filters\
+        \ (optional): q (2+ characters over name, generic name, code), schedule (a\
+        \ code from /options), onlyBanned. size defaults to meno.compliance.alerts.default-page-size,\
+        \ at most max-page-size. summary counts the whole list. Needs compliance.alerts.view."
+      operationId: listRestrictedAlerts
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: onlyBanned
+        required: false
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: One page of alerts and the counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: "COMPLIANCE_ALERT_SEARCH_TOO_SHORT, COMPLIANCE_ALERT_SCHEDULE_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Restricted medicines with their alerts (page envelope)
+      tags:
+      - Restricted medicine alerts
+  /api/v1/compliance/restricted-alerts/check:
+    get:
+      description: "The seam counter billing will call: the same alert as a list row\
+        \ for any medicine of the business (restricted=false and no warnings for an\
+        \ unrestricted one). mode is always ADVISORY: nothing is shown or refused\
+        \ at the sale yet. Needs compliance.alerts.view."
+      operationId: checkRestrictedMedicine
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: The alert
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMMON_VALIDATION_FAILED (itemId missing or not a UUID)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertCheck"
+          description: COMPLIANCE_ALERT_ITEM_NOT_FOUND (also another business's)
+      summary: The alert for one medicine
+      tags:
+      - Restricted medicine alerts
+  /api/v1/compliance/restricted-alerts/options:
+    get:
+      description: "The drug schedules with whether the pharmacy has recorded their\
+        \ rules (RECORDED, PARTLY_RECORDED, NOT_CONFIRMED), the limits, and mode:\
+        \ ADVISORY while billing does not show these alerts."
+      operationId: getRestrictedAlertOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestrictedAlertOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the restricted medicine alerts screen
+      tags:
+      - Restricted medicine alerts
   /api/v1/compositions:
     get:
       description: q finds compositions with a salt whose name contains it; active
@@ -8660,6 +8816,88 @@ paths:
         \ form"
       tags:
       - Medicines
+  /api/v1/license:
+    get:
+      description: "activated is true once a license key is bound to the business.\
+        \ The plan, dates and limits are the business's current plan snapshot, whether\
+        \ it came from a key or from MENO staff."
+      operationId: getLicenseState
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: Current license; ETag = the plan snapshot's version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: COMMON_PERMISSION_DENIED
+      summary: The business's license and plan
+      tags:
+      - License
+  /api/v1/license/activate:
+    post:
+      description: "Owner only. The key is checked (check character included) and\
+        \ bound to the business in the token. Unknown, used, revoked, expired and\
+        \ mistyped keys all get the same 422 answer. At most 5 attempts in 15 minutes\
+        \ per business (429 with Retry-After). Every attempt is recorded. Renewal\
+        \ or a second key is not available yet (409)."
+      operationId: activateLicenseKey
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivateLicenseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: "Activated; the business's license and plan, ETag = its version"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: COMMON_VALIDATION_FAILED (no key sent)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: SUBSCRIPTION_LICENSE_ALREADY_ACTIVE
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: SUBSCRIPTION_LICENSE_INVALID (one answer for every key problem)
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: "SUBSCRIPTION_LICENSE_RATE_LIMITED, with Retry-After"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseState"
+          description: SUBSCRIPTION_LICENSE_NOT_CONFIGURED
+      summary: Activate a license key
+      tags:
+      - License
   /api/v1/manufacturers:
     get:
       description: "q finds names, GSTINs and contact people containing it (names\
@@ -9674,6 +9912,270 @@ paths:
       summary: Go live
       tags:
       - Onboarding
+  /api/v1/onboarding/help:
+    get:
+      description: "The open call request, the grant in force (derived from the database\
+        \ clock), the grant history, the newest support activity (page one), the sign-up\
+        \ partner code (null when none) and the limits the form needs. chat.available\
+        \ is false: there is no chat yet."
+      operationId: getSetUpHelp
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Whole state
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Set-up help: call request, support access, what support did"
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/call-requests:
+    post:
+      description: One open request per business. MENO staff handling requests is
+        not built yet. Send an optional Idempotency-Key (UUID); a repeat is refused
+        with 409 while the first is open.
+      operationId: requestSetUpCall
+      parameters:
+      - description: Client-generated UUID; optional
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpCallRequestBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Requested; whole state
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "COMMON_VALIDATION_FAILED, TENANCY_HELP_CALL_DATE_INVALID,\
+            \ TENANCY_HELP_CALL_WINDOW_INVALID, TENANCY_OPTION_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_HELP_CALL_ALREADY_OPEN
+      summary: Ask for a set-up call
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/call-requests/{id}/cancel:
+    post:
+      description: "If-Match: its version."
+      operationId: cancelSetUpCall
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Cancelled; whole state
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_HELP_CALL_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "TENANCY_HELP_CALL_NOT_OPEN, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Cancel the open call request
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/support-access:
+    post:
+      description: "scope VIEW or ASSIST and grantedToKind SUPPORT or PARTNER are\
+        \ both required (nothing is chosen for the owner). hours between the configured\
+        \ minimum and maximum. The grant starts now and ends hours later by the server's\
+        \ clock; it can only be stopped, never changed. One active grant per business.\
+        \ It records consent only: nothing can read or change data with it yet. Send\
+        \ an optional Idempotency-Key (UUID); a repeat is refused with 409 while the\
+        \ first is active."
+      operationId: grantSupportAccess
+      parameters:
+      - description: Client-generated UUID; optional
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpSupportAccessBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Granted; whole state
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "COMMON_VALIDATION_FAILED, TENANCY_SUPPORT_ACCESS_HOURS_INVALID,\
+            \ TENANCY_SUPPORT_ACCESS_NO_PARTNER"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_SUPPORT_ACCESS_ALREADY_ACTIVE
+      summary: Give time-boxed support access (consent only)
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/support-access/{id}/revoke:
+    post:
+      description: "If-Match: its version. Only a grant that is active right now;\
+        \ an ended one answers 409."
+      operationId: revokeSupportAccess
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: Stopped; whole state
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: TENANCY_SUPPORT_ACCESS_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: "TENANCY_SUPPORT_ACCESS_NOT_ACTIVE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Stop support access now (final)
+      tags:
+      - Set-up help
+  /api/v1/onboarding/help/support-events:
+    get:
+      description: Written only by future MENO support tools; empty today.
+      operationId: listSupportEvents
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSupportEventPage"
+          description: One page of events
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSupportEventPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "What support did (page envelope, newest first)"
+      tags:
+      - Set-up help
   /api/v1/onboarding/licences:
     get:
       operationId: licences
@@ -9862,6 +10364,167 @@ paths:
       summary: "Skip an optional step (team, data, devices, plan, practice)"
       tags:
       - Onboarding
+  /api/v1/parties/merge:
+    post:
+      description: "keepId survives, mergeId is made inactive and points at it; it\
+        \ stays readable but can't be changed. Both must be of the same kind, active\
+        \ and not merged before. Every document, payment and price record of the duplicate\
+        \ is moved to the survivor in the same transaction. If both have a GSTIN and\
+        \ they differ, confirmGstinDiffers must be true. keepVersion / mergeVersion\
+        \ are the versions you saw. Needs party.record.merge. Audited on both parties."
+      operationId: mergePartiesIntoOne
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: "Merged; the surviving party (ETag = its new version), the\
+            \ merged id and what moved"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: Field errors (ids and versions are required)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: PARTY_NOT_FOUND (also another tenant's party)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeResult"
+          description: "PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, PARTY_MERGE_ALREADY_MERGED,\
+            \ PARTY_MERGE_INACTIVE, PARTY_MERGE_GSTIN_MISMATCH, PARTY_MERGE_DOCUMENT_CLASH"
+      summary: "Merge a duplicate supplier or customer into another (final, no unmerge)"
+      tags:
+      - Party merge
+  /api/v1/parties/merge/candidates:
+    get:
+      description: "kind = SUPPLIER, CUSTOMER or RETAILER. Parties already merged\
+        \ away are not listed. q: 2+ characters over name, code, GSTIN, phone. Needs\
+        \ party.record.merge."
+      operationId: listPartyMergeCandidates
+      parameters:
+      - in: query
+        name: kind
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeCandidatePage"
+          description: One page of parties
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeCandidatePage"
+          description: "PARTY_MERGE_KIND_INVALID, PARTY_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergeCandidatePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Parties of one kind to pick from
+      tags:
+      - Party merge
+  /api/v1/parties/merge/preview:
+    get:
+      description: "The two parties' fields (differing ones flagged), whether the\
+        \ GSTINs differ and how many linked records each holds (documents, payments,\
+        \ ...). Changes nothing. Needs party.record.merge."
+      operationId: previewPartyMerge
+      parameters:
+      - in: query
+        name: keepId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: mergeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: The comparison
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: PARTY_NOT_FOUND (also another tenant's party)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyMergePreview"
+          description: "PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, PARTY_MERGE_ALREADY_MERGED,\
+            \ PARTY_MERGE_INACTIVE"
+      summary: "What a merge would do, side by side"
+      tags:
+      - Party merge
   /api/v1/parties/{id}/discounts:
     put:
       description: "If-Match: the party's version."
@@ -10119,6 +10782,243 @@ paths:
       summary: Option lists of the supplier and customer forms
       tags:
       - Party options
+  /api/v1/pharmacists:
+    get:
+      description: "q (2+ characters) finds names and registration numbers containing\
+        \ it; status = ACTIVE (default), INACTIVE or ALL; branchId keeps that branch's\
+        \ pharmacists and those working at every branch. summary counts the searched,\
+        \ branch-filtered list whatever the status."
+      operationId: listPharmacists
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: One page of pharmacists
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: "COMPLIANCE_SEARCH_TOO_SHORT, COMPLIANCE_PHARMACIST_STATUS_INVALID,\
+            \ COMMON_VALIDATION_FAILED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Pharmacists by name (page envelope)
+      tags:
+      - Pharmacists
+    post:
+      description: "Name, registration number and state council are required; the\
+        \ registration must be free for that council. Branch (null = all branches),\
+        \ qualification, mobile, valid-until date and notes are optional. The valid-until\
+        \ date is a record only and never blocks anything."
+      operationId: createPharmacist
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PharmacistRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REQUIRED, COMPLIANCE_STATE_UNKNOWN,\
+            \ COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_PHARMACIST_DATE_INVALID"
+      summary: Add a pharmacist
+      tags:
+      - Pharmacists
+  /api/v1/pharmacists/options:
+    get:
+      description: "The states (for the council), the tenant's branches and the limits."
+      operationId: getPharmacistOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PharmacistOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the pharmacist form
+      tags:
+      - Pharmacists
+  /api/v1/pharmacists/{id}:
+    get:
+      operationId: getPharmacist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: The pharmacist; ETag = its version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_NOT_FOUND (also another tenant's)
+      summary: One pharmacist
+      tags:
+      - Pharmacists
+    put:
+      description: "If-Match: its version. Saving without changes keeps the version.\
+        \ Never deleted: make the pharmacist inactive (active = false) and reactivate\
+        \ the same way."
+      operationId: changePharmacist
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PharmacistRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMPLIANCE_PHARMACIST_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: "COMPLIANCE_PHARMACIST_REQUIRED, COMPLIANCE_STATE_UNKNOWN,\
+            \ COMPLIANCE_BRANCH_UNAVAILABLE, COMPLIANCE_PHARMACIST_DATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pharmacist"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a pharmacist (whole set of values)
+      tags:
+      - Pharmacists
   /api/v1/platform/auth/login:
     post:
       description: "Returns a platform access token (no refresh token: sign in again\
@@ -11408,6 +12308,111 @@ paths:
       summary: Download an encrypted attachment for a recorded purpose
       tags:
       - Prescriptions
+  /api/v1/prescriptions/{id}/billing:
+    get:
+      description: Opened by POS with ?rx=id. Logged like the detail read with the
+        purpose fixed to DISPENSING. ETag = the version; canLink is true when it is
+        not linked and the caller may link.
+      operationId: billing
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "Prescription summary, drug lines and the linked sale"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND (also another business's)
+      summary: A prescription as counter billing needs it (no patient identity)
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-link:
+    post:
+      description: If-Match = the prescription version. The sale must be a posted
+        sale of this business and the prescription's branch. The same sale again changes
+        nothing (200); another sale is 409. Linking is not edited or removed here.
+      operationId: linkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Linked (or already linked to that sale); ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Field validation failed
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_ALREADY_LINKED, COMMON_VERSION_CONFLICT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -11541,6 +12546,65 @@ paths:
       summary: One supplier debit note
       tags:
       - Purchase debit notes
+  /api/v1/purchase-import/mappings/{supplierId}:
+    get:
+      operationId: getImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Empty columns and items the first time
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PARTY_SUPPLIER_NOT_FOUND
+      summary: "The fields, and what this supplier's columns and item codes meant\
+        \ last time"
+      tags:
+      - Purchase import mapping
+    put:
+      operationId: saveImportMapping
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportMappingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierMapping"
+          description: PURCHASE_IMPORT_COLUMN_REQUIRED and other PURCHASE_IMPORT_
+            codes
+      summary: Remember the columns and item codes
+      tags:
+      - Purchase import mapping
   /api/v1/purchase-invoices:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
@@ -19512,6 +20576,14 @@ components:
       - fullName
       - mobile
       - password
+    ActivateLicenseRequest:
+      type: object
+      properties:
+        licenseKey:
+          type: string
+          minLength: 1
+      required:
+      - licenseKey
     ActivityChoice:
       type: object
       properties:
@@ -22314,6 +23386,11 @@ components:
         id:
           type: string
           format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         phone:
@@ -24574,6 +25651,247 @@ components:
         openCount:
           type: integer
           format: int64
+    HelpCallRequestBody:
+      type: object
+      properties:
+        language:
+          type: string
+          maxLength: 30
+          minLength: 0
+          pattern: "|[A-Z][A-Z0-9_]{0,29}"
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          minLength: 1
+          pattern: "[6-9][0-9]{9}"
+        preferredDate:
+          type: string
+          format: date
+        window:
+          type: string
+          minLength: 1
+          pattern: "[A-Z][A-Z0-9_]{0,29}"
+      required:
+      - phone
+      - preferredDate
+      - window
+    HelpCallRequestView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        note:
+          type: string
+        phone:
+          type: string
+        preferredDate:
+          type: string
+          format: date
+        requestedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        window:
+          type: string
+        windowLabel:
+          type: string
+    HelpCallWindowView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    HelpChatView:
+      type: object
+      properties:
+        available:
+          type: boolean
+    HelpLanguageView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    HelpLimitsView:
+      type: object
+      properties:
+        callWindows:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpCallWindowView"
+        defaultHours:
+          type: integer
+          format: int32
+        languages:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpLanguageView"
+        maxAdvanceDays:
+          type: integer
+          format: int32
+        maxHours:
+          type: integer
+          format: int32
+        minHours:
+          type: integer
+          format: int32
+        timeZone:
+          type: string
+    HelpPartnerView:
+      type: object
+      properties:
+        code:
+          type: string
+        linked:
+          type: boolean
+    HelpSupportAccessBody:
+      type: object
+      properties:
+        grantedToKind:
+          type: string
+          enum:
+          - SUPPORT
+          - PARTNER
+        hours:
+          type: integer
+          format: int32
+          maximum: 720
+          minimum: 1
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        scope:
+          type: string
+          enum:
+          - VIEW
+          - ASSIST
+      required:
+      - grantedToKind
+      - hours
+      - scope
+    HelpSupportEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpSupportEventView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    HelpSupportEventView:
+      type: object
+      properties:
+        action:
+          type: string
+        actorName:
+          type: string
+        entityId:
+          type: string
+        entityType:
+          type: string
+        grantId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        summary:
+          type: string
+    HelpSupportGrantView:
+      type: object
+      properties:
+        active:
+          type: boolean
+        durationHours:
+          type: integer
+          format: int32
+        expiresAt:
+          type: string
+          format: date-time
+        grantedAt:
+          type: string
+          format: date-time
+        grantedByName:
+          type: string
+        grantedToKind:
+          type: string
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        partnerCode:
+          type: string
+        revokedAt:
+          type: string
+          format: date-time
+        revokedByName:
+          type: string
+        scope:
+          type: string
+        status:
+          type: string
+        timeLeftSeconds:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+    HelpView:
+      type: object
+      properties:
+        activeGrant:
+          $ref: "#/components/schemas/HelpSupportGrantView"
+        callRequest:
+          $ref: "#/components/schemas/HelpCallRequestView"
+        chat:
+          $ref: "#/components/schemas/HelpChatView"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpSupportEventView"
+        eventsTotal:
+          type: integer
+          format: int64
+        grants:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpSupportGrantView"
+        limits:
+          $ref: "#/components/schemas/HelpLimitsView"
+        partner:
+          $ref: "#/components/schemas/HelpPartnerView"
+        serverTime:
+          type: string
+          format: date-time
     Hit:
       type: object
       properties:
@@ -24824,6 +26142,28 @@ components:
           type: string
         required:
           type: boolean
+    ImportField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+    ImportItemCodeRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        supplierCode:
+          type: string
+          maxLength: 60
+          minLength: 0
+      required:
+      - itemId
+      - supplierCode
     ImportJobPage:
       type: object
       properties:
@@ -24942,6 +26282,21 @@ components:
       - validRows
       - version
       - warnings
+    ImportMappingRequest:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportItemCodeRequest"
+          maxItems: 5000
+          minItems: 0
+      required:
+      - columns
     ImportNewMaster:
       type: object
       properties:
@@ -25203,6 +26558,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    InvoiceLinkRequest:
+      type: object
+      properties:
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - invoiceId
     IssueView:
       type: object
       properties:
@@ -25941,6 +27304,64 @@ components:
       - pharmacistCouncilState
       - pharmacistName
       - pharmacistRegNo
+    LicenseLimits:
+      type: object
+      properties:
+        maxBranches:
+          type: integer
+          format: int32
+        maxDevices:
+          type: integer
+          format: int32
+        maxInvoicesPerMonth:
+          type: integer
+          format: int32
+        maxUsers:
+          type: integer
+          format: int32
+    LicensePlan:
+      type: object
+      properties:
+        code:
+          type: string
+        edition:
+          type: string
+        name:
+          type: string
+    LicenseState:
+      type: object
+      properties:
+        activated:
+          type: boolean
+        activatedAt:
+          type: string
+          format: date-time
+        features:
+          type: array
+          items:
+            type: string
+        graceDays:
+          type: integer
+          format: int32
+        keyLast4:
+          type: string
+        licenseStatus:
+          type: string
+        limits:
+          $ref: "#/components/schemas/LicenseLimits"
+        plan:
+          $ref: "#/components/schemas/LicensePlan"
+        trial:
+          type: boolean
+        validFrom:
+          type: string
+          format: date
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
     LineCheck:
       type: object
       properties:
@@ -26206,6 +27627,18 @@ components:
       - manufacturer
       - marketer
       - name
+    MappedItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        supplierCode:
+          type: string
+        usable:
+          type: boolean
     MarkedRead:
       type: object
       properties:
@@ -27400,6 +28833,171 @@ components:
         validTo:
           type: string
           format: date
+    PartyMergeCandidate:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PartyMergeCandidatePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeCandidate"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PartyMergeField:
+      type: object
+      properties:
+        differs:
+          type: boolean
+        keepValue:
+          type: string
+        key:
+          type: string
+        label:
+          type: string
+        mergeValue:
+          type: string
+    PartyMergeLink:
+      type: object
+      properties:
+        keepCount:
+          type: integer
+          format: int64
+        key:
+          type: string
+        label:
+          type: string
+        mergeCount:
+          type: integer
+          format: int64
+        moves:
+          type: boolean
+    PartyMergeMovedRows:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        key:
+          type: string
+        label:
+          type: string
+    PartyMergePreview:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeField"
+        gstinDiffers:
+          type: boolean
+        keep:
+          $ref: "#/components/schemas/PartyMergeSide"
+        kind:
+          type: string
+        links:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeLink"
+        merge:
+          $ref: "#/components/schemas/PartyMergeSide"
+    PartyMergeRequest:
+      type: object
+      properties:
+        confirmGstinDiffers:
+          type: boolean
+        keepId:
+          type: string
+          format: uuid
+        keepVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        mergeId:
+          type: string
+          format: uuid
+        mergeVersion:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - keepId
+      - keepVersion
+      - mergeId
+      - mergeVersion
+    PartyMergeResult:
+      type: object
+      properties:
+        kind:
+          type: string
+        mergedId:
+          type: string
+          format: uuid
+        moved:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartyMergeMovedRows"
+        survivor:
+          $ref: "#/components/schemas/PartyMergeSurvivor"
+    PartyMergeSide:
+      type: object
+      properties:
+        active:
+          type: boolean
+        city:
+          type: string
+        code:
+          type: string
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PartyMergeSurvivor:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyOptions:
       type: object
       properties:
@@ -27588,6 +29186,179 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PermissionEntry"
+    Pharmacist:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        councilState:
+          type: string
+        councilStateName:
+          type: string
+        expiry:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        notes:
+          type: string
+        phone:
+          type: string
+        qualification:
+          type: string
+        regNo:
+          type: string
+        status:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    PharmacistBranch:
+      type: object
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    PharmacistLimits:
+      type: object
+      properties:
+        earliestValidUntil:
+          type: string
+          format: date
+        expiryWarningDays:
+          type: integer
+          format: int32
+        latestValidUntil:
+          type: string
+          format: date
+        minSearchLength:
+          type: integer
+          format: int32
+        nameMax:
+          type: integer
+          format: int32
+        notesMax:
+          type: integer
+          format: int32
+        qualificationMax:
+          type: integer
+          format: int32
+        regNoMax:
+          type: integer
+          format: int32
+    PharmacistOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistBranch"
+        limits:
+          $ref: "#/components/schemas/PharmacistLimits"
+        states:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistState"
+    PharmacistPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pharmacist"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/PharmacistSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PharmacistRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        councilState:
+          type: string
+          maxLength: 2
+          minLength: 0
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        phone:
+          type: string
+          pattern: "^([6-9][0-9]{9})?$"
+        qualification:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        regNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        validUntil:
+          type: string
+          format: date
+      required:
+      - councilState
+      - name
+      - regNo
+    PharmacistState:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    PharmacistSummary:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int64
+        expired:
+          type: integer
+          format: int64
+        expiring:
+          type: integer
+          format: int64
+        inactive:
+          type: integer
+          format: int64
     PickableBatch:
       type: object
       properties:
@@ -28002,6 +29773,57 @@ components:
           format: uuid
         name:
           type: string
+    PrescriptionBillingInvoice:
+      type: object
+      properties:
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    PrescriptionBillingLine:
+      type: object
+      properties:
+        drugName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        quantity:
+          type: number
+    PrescriptionBillingView:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        canLink:
+          type: boolean
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionBillingLine"
+        linkedInvoice:
+          $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        version:
+          type: integer
+          format: int64
     PrescriptionDetail:
       type: object
       properties:
@@ -29901,6 +31723,139 @@ components:
           type: object
           additionalProperties:
             type: boolean
+    RestrictedAlertBanned:
+      type: object
+      properties:
+        active:
+          type: boolean
+        batchNo:
+          type: string
+        entryCount:
+          type: integer
+          format: int32
+        kind:
+          type: string
+        referenceNo:
+          type: string
+        title:
+          type: string
+    RestrictedAlertCheck:
+      type: object
+      properties:
+        alert:
+          $ref: "#/components/schemas/RestrictedAlertRow"
+        itemId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+    RestrictedAlertLimits:
+      type: object
+      properties:
+        defaultPageSize:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        minSearchLength:
+          type: integer
+          format: int32
+    RestrictedAlertOptions:
+      type: object
+      properties:
+        limits:
+          $ref: "#/components/schemas/RestrictedAlertLimits"
+        mode:
+          type: string
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertSchedule"
+    RestrictedAlertPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/RestrictedAlertSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RestrictedAlertRow:
+      type: object
+      properties:
+        banned:
+          $ref: "#/components/schemas/RestrictedAlertBanned"
+        dosageForm:
+          type: string
+        genericName:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        packLabel:
+          type: string
+        restricted:
+          type: boolean
+        rxRequired:
+          type: boolean
+        scheduleCode:
+          type: string
+        scheduleLabel:
+          type: string
+        source:
+          type: string
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/RestrictedAlertWarning"
+    RestrictedAlertSchedule:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+    RestrictedAlertSummary:
+      type: object
+      properties:
+        restrictedMedicines:
+          type: integer
+          format: int64
+        withBannedMatch:
+          type: integer
+          format: int64
+        withUnconfirmedRules:
+          type: integer
+          format: int64
+    RestrictedAlertWarning:
+      type: object
+      properties:
+        key:
+          type: string
+        status:
+          type: string
+        text:
+          type: string
+        years:
+          type: integer
+          format: int32
     RetailDashboard:
       type: object
       properties:
@@ -31513,15 +33468,6 @@ components:
         version:
           type: integer
           format: int64
-    ShortcutKeysRequest:
-      type: object
-      properties:
-        keys:
-          type: string
-          maxLength: 30
-          minLength: 0
-      required:
-      - keys
     ShortBook:
       type: object
       properties:
@@ -31588,6 +33534,15 @@ components:
           minLength: 0
       required:
       - itemId
+    ShortcutKeysRequest:
+      type: object
+      properties:
+        keys:
+          type: string
+          maxLength: 30
+          minLength: 0
+      required:
+      - keys
     SignupRequest:
       type: object
       properties:
@@ -32451,6 +34406,11 @@ components:
         id:
           type: string
           format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
         name:
           type: string
         phone:
@@ -32511,6 +34471,24 @@ components:
           type: integer
           format: int64
         totalPages:
+          type: integer
+          format: int32
+    SupplierMapping:
+      type: object
+      properties:
+        columns:
+          type: object
+          additionalProperties:
+            type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportField"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MappedItem"
+        maxItems:
           type: integer
           format: int32
     SupplierPage:

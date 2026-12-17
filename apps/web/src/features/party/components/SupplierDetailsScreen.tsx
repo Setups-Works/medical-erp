@@ -8,7 +8,9 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";
-import { creditDaysText, stateText, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
+import { creditDaysText, stateText, supplierHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
+import { PartyMergedNotice } from "./PartyMergedNotice";
+import { creditDaysText, stateText, supplierLedgerHref, supplierOutstandingHref, supplierPaymentsHref, supplierPricesHref, supplierPurchasesHref, supplierReturnsHref } from "../utils";
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SupplierBankCard } from "./SupplierBankCard";
 import { PartyTermsCard } from "./PartyTermsCard";
@@ -68,6 +70,21 @@ export function SupplierDetailsScreen() {
             {permissions.has("reporting.purchase.view") && (
               <Link href={supplierPurchasesHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-purchases-link">
                 Purchase history
+              </Link>
+            )}
+            {permissions.has("party.ledger.view") && (
+              <Link href={supplierLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-ledger-link">
+                Ledger
+              </Link>
+            )}
+            {permissions.has("party.outstanding.view") && (
+              <Link href={supplierOutstandingHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-outstanding-link">
+                Outstanding
+              </Link>
+            )}
+            {permissions.has("payment.supplier.view") && (
+              <Link href={supplierPaymentsHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="supplier-payments-link">
+                {permissions.has("payment.supplier.manage") ? "Pay / Payments" : "Payments"}
               </Link>
             )}
             {permissions.has("returns.purchase.view") && (
@@ -137,6 +154,7 @@ export function SupplierDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="supplier-details">
       {header}
+      <PartyMergedNotice intoId={data.mergedIntoId} intoName={data.mergedIntoName} href={supplierHref} noun="supplier" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Profile supplier={data} />
         <Business supplier={data} />

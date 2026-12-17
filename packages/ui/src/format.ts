@@ -65,6 +65,15 @@ export function isoDateInZone(timeZone: string, now: Date = new Date()): string 
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** "18 Dec 2026, 6:42 pm": an instant said in a given IANA time zone (the business's), whatever the browser's zone is. */
+export function formatInstantInZone(iso: string | null | undefined, timeZone: string): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("en-IN", { timeZone, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
+    .format(new Date(iso))
+    .replace(/\bam\b/i, "am")
+    .replace(/\bpm\b/i, "pm");
+}
+
 function addOne(digits: string): string {
   const arr = digits.split("");
   let i = arr.length - 1;
