@@ -1,0 +1,65 @@
+# SEC-14: DAST. OWASP ZAP scans the running API through its OpenAPI description, weekly and on demand. Not a required
+# check (it needs a running stack and can be slow); findings go to the artifact and are recorded on /platform/security.
+name: DAST (ZAP)
+
+on:
+  schedule:
+    - cron: "30 21 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: ZAP API scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: meno
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend/meno-api
+          file: infrastructure/docker/api.Dockerfile
+          tags: meno-api:dast
+          load: true
+      - name: Roles (owner for Flyway, runtime role without DDL rights)
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d meno -v ON_ERROR_STOP=1 <<'SQL'
+          create role owner_ci login password 'owner_ci_pw';
+          create role app_ci login password 'app_ci_pw';
+          alter database meno owner to owner_ci;
+          alter schema public owner to owner_ci;
+          grant usage on schema public to app_ci;
+          alter default privileges for role owner_ci in schema public grant select, insert, update, delete on tables to app_ci;
+          alter default privileges for role owner_ci in schema public grant usage, select on sequences to app_ci;
+          SQL
+      - name: Start the API (docs on, throwaway signing key)
+        run: |
+          docker run -d --name api --network host \
+            -e MENO_DB_URL=jdbc:postgresql://localhost:5432/meno -e MENO_DB_USER=app_ci -e MENO_DB_PASSWORD=app_ci_pw \
+            -e MENO_FLYWAY_USER=owner_ci -e MENO_FLYWAY_PASSWORD=owner_ci_pw \
+            -e MENO_API_DOCS_ENABLED=true -e MENO_JWT_ALLOW_EPHEMERAL_KEY=true meno-api:dast
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/actuator/health && exit 0; sleep 5; done
+          docker logs api | tail -50
+          exit 1
+      - name: ZAP API scan
+        uses: zaproxy/action-api-scan@5158fe4d9d8fcc75ea204db81317cce7f9e5453d # v0.10.0
+        with:
+          target: http://localhost:8080/v3/api-docs
+          format: openapi
+          fail_action: false
+          allow_issue_writing: false
+      - name: Stop the API
+        if: always()
+        run: docker rm -f api

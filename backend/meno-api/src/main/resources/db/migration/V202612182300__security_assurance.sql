@@ -147,7 +147,7 @@ insert into security_control (code, area, label, status, evidence, sort_order) v
     ('abuse_alerts', 'EDGE', 'Abuse alerts', 'IN_PLACE', 'Azure alert rules in bicep; detection rules on this page', 100),
     ('threat_model', 'SDLC', 'Threat-model review per epic; abuse-case tests from THREAT_MODEL.md section 5', 'IN_PLACE', 'docs/security/THREAT_MODEL.md; AgentGuardsTest', 110),
     ('sast', 'SDLC', 'CodeQL static analysis on every pull request', 'IN_PLACE', '.github/workflows/codeql.yml', 120),
-    ('dast', 'SDLC', 'ZAP scan of the running API', 'NOT_YET', 'No ZAP job in CI yet; Trivy scans the image', 130),
+    ('dast', 'SDLC', 'ZAP scan of the running API', 'PARTIAL', 'Weekly ZAP API scan in dast.yml; not a required check', 130),
     ('secret_scan', 'SDLC', 'Secret scanning', 'IN_PLACE', 'gitleaks in ci.yml (SEC-04)', 140),
     ('iac_scan', 'SDLC', 'Infrastructure-as-code scanning', 'PARTIAL', 'Trivy config scan of infrastructure/ in ci.yml; reported, not blocking yet', 150),
     ('security_signoff', 'SDLC', 'Security sign-off for auth, money, sync and file pull requests', 'IN_PLACE', 'CODEOWNERS', 160);
