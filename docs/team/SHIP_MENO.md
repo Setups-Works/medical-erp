@@ -54,6 +54,10 @@ The Hub computes this live; **Ship MENO** shows it for the whole software, and *
 
 A feature tagged for an early phase can list a page from a later phase (for example PRC-01 is tagged P3 but its only page, `/purchase/invoices/new`, is P6). The feature stays open until that page is Completed. The **Build these pages first** list on Ship MENO ranks open pages by how many features each holds. Two ways to clear them: build that page now, or re-tag the feature to the page's phase in `docs/product/FEATURES.md`. Never tick a feature to make a number green.
 
+## One prompt per page
+
+**Hub → Pages + prompts** (`/ship/pages`) lists every page of every phase with its features and state. Each page has a **Copy prompt** button: a prompt that makes the AI audit the page, then build every open feature on it in one branch and one PR (source: `pageAllFeaturesPrompt` in `project-management/src/lib/ship.ts`). Filter by phase, search by page, route or feature id.
+
 ## The four prompts
 
 Copy them from **Hub → Ship MENO → Prompts** (source: `project-management/src/lib/ship.ts`; the full wording is also in `docs/team/AGENT_PROMPTS.md`). They work unchanged in Claude Code, Codex, Cursor and Antigravity.

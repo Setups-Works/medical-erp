@@ -1,4 +1,4 @@
-import { PHASES, type PhaseReport } from "./phase-gate";
+import { AUTONOMY, PHASES, RULES, type PhaseReport } from "./phase-gate";
 import type { MapItem, ProductMap } from "./product";
 
 /**
@@ -136,3 +136,49 @@ export const AFTER_PR = [
   "You did not merge it and did not move any card to Done. A maintainer merges; the 'Hub on merge' workflow does the ticking.",
   "You started the next free page on a fresh branch from develop (npm run agent-task -- next).",
 ] as const;
+
+/* ------------------------------------------------------- all pages view */
+
+export type PageFeature = { id: string; name: string; column: string; done: boolean };
+export type PageRow = {
+  page: MapItem;
+  phase: string;
+  owner: string;
+  status: "completed" | "partial" | "review" | "started" | "free";
+  features: PageFeature[];
+  open: PageFeature[];
+};
+
+/** Every page of every phase in PAGES.md order, with its features (name and state) resolved from the product map. */
+export function allPages(map: ProductMap): PageRow[] {
+  const names = new Map(map.features.map((f) => [f.features[0]?.id ?? "", f.name] as [string, string]));
+  return map.pages.map((page) => {
+    const features = page.features.map((f) => ({ id: f.id, name: names.get(f.id) ?? f.id, column: f.column, done: f.column === "done" }));
+    const cols = [page.tasks?.be?.column, page.tasks?.fe?.column];
+    const status: PageRow["status"] = page.checked ? "completed" : cols.includes("review") ? "review" : page.partial ? "partial" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
+    return { page, phase: String(page.meta.phase ?? ""), owner: [page.meta.backend, page.meta.frontend].filter(Boolean).join(" / ") || "No owner", status, features, open: features.filter((f) => !f.done) };
+  });
+}
+
+/**
+ * One prompt that completes EVERY feature of a page: the AI audits what exists, builds only the gap for all open
+ * features in one branch and one PR, and decides alone (no questions). Whole-page work, so it uses start-page.
+ */
+export function pageAllFeaturesPrompt(r: PageRow): string {
+  const list = r.features.map((f) => `- ${f.id} ${f.name}: ${f.done ? "already Done (verify, do not rebuild)" : "BUILD / FINISH"}`).join("\n") || "- (no feature listed: read the page row in docs/product/PAGES.md and build what it describes)";
+  const be = r.page.tasks?.be ? `BE #${r.page.tasks.be.number}` : "BE (created by start-page)";
+  const fe = r.page.tasks?.fe ? `FE #${r.page.tasks.fe.number}` : "FE (created by start-page)";
+  return [
+    `Complete the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, with EVERY feature on it. Cards: ${be}, ${fe}. Owner: ${r.owner}.`,
+    "Features of this page (all must be finished and working when you are done):",
+    list,
+    "Read AGENTS.md, docs/team/BUILD_A_PAGE.md, docs/team/AI_BUILD_PROMPT.md, the page row in docs/product/PAGES.md and every FEATURES.md row above. Read the AGENTS.md of each folder you touch.",
+    `1. cd project-management && npm run agent-task -- start-page "${r.page.route}" (takes the page; if you already hold it, continue on its branch). Then branch feature/<BE#>-<page-name> from origin/develop.`,
+    "2. Audit first: what is already built for this page and each feature on develop (code, migrations, tests, merged PRs)? Build only the gap, in order: database (new Flyway file only if the data model changes; tenant_id, RLS, audit columns; update docs/database/DATA_MODEL.md) → backend (module api/web/service/domain/repository, Bean Validation, audit, idempotency for money or stock, cross-tenant tests, regenerate OpenAPI + packages/api-client) → frontend (the page's real screen, packages/ui, TanStack Query hooks, Zod forms, tokens only, keyboard operable, 1280 and 375 wide, light and dark, real API) → tests (unit for every rule, Playwright for the page, no skips) → docs (folder AGENTS.md, CURRENT_STATE.md).",
+    "3. Verify and fix every failure: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
+    `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (add --partial only if a feature genuinely cannot be built yet, and name it). Do not wait for CI or review; stop. A maintainer merges.`,
+    "If every feature is already built and working, comment on the Hub card with the evidence and '@nitheesh this can be accepted' instead of rebuilding.",
+    RULES,
+    AUTONOMY,
+  ].join("\n");
+}
