@@ -14,6 +14,10 @@ export const useImportTypes = (enabled = true) => useQuery({ queryKey: k.types, 
 /** The programs whose exports can be read (PLT-26) and whether this business switched that on in Settings. */
 export const useImportSources = (enabled = true) => useQuery({ queryKey: k.sources, queryFn: () => api.get("/api/v1/imports/sources"), staleTime: 60_000, enabled });
 
+/** Do the opening balances of parties and ledger accounts debit as much as they credit? (needs accounting.opening.view) */
+export const useOpeningCheck = (enabled = true) =>
+  useQuery({ queryKey: k.openingCheck, queryFn: () => api.get("/api/v1/accounting/opening-balance-check"), staleTime: 15_000, enabled, retry: false });
+
 export type JobFilter = { type?: string; status?: string };
 
 /** Newest first; keeps asking while any job on the page is still being checked or imported. */

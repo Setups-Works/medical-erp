@@ -110,4 +110,19 @@ public final class CustomerLedgerMaths {
         return SupplierLedgerMaths.ageing(signedOpening, docs.stream().map(CustomerLedgerMaths::owedForm).toList(),
                 d -> due(d.date(), creditDays), asOf, bucketDays);
     }
+
+    /** As {@link #settle(BigDecimal, List, Integer)} with each document's own due date (opening bills carry theirs). */
+    public static SupplierLedgerMaths.Settlement settle(BigDecimal signedOpening, List<Doc> docs,
+            java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> dueDates) {
+        return SupplierLedgerMaths.settle(signedOpening, docs.stream().map(CustomerLedgerMaths::owedForm).toList(),
+                dueDates);
+    }
+
+    /** As {@link #ageing(BigDecimal, List, Integer, LocalDate, List)} with each document's own due date. */
+    public static SupplierLedgerMaths.Ageing ageing(BigDecimal signedOpening, List<Doc> docs,
+            java.util.function.Function<SupplierLedgerMaths.Doc, LocalDate> dueDates, LocalDate asOf,
+            List<Integer> bucketDays) {
+        return SupplierLedgerMaths.ageing(signedOpening, docs.stream().map(CustomerLedgerMaths::owedForm).toList(),
+                dueDates, asOf, bucketDays);
+    }
 }

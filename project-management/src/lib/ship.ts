@@ -103,7 +103,7 @@ export const BUILDER_PROMPT = [
   "Read AGENTS.md first.",
   "LOOP (repeat until the Hub says nothing is free):",
   "1. cd project-management && npm run agent-task -- next   (your open work, then free pages in phase order). Take the first free page whose dependencies are merged.",
-  "2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial unless a later-phase feature is genuinely out of scope.",
+  "2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial: build every feature of the page, and the prerequisites it needs, in this run.",
   "3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.",
   "4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page \"<route>\" \"what changed · PR link · how verified\".",
   "5. Do not sit idle on CI. Go to step 1 on a fresh branch from develop. Before each new page, check your open PRs (gh pr checks <n>): green and up to date → merge it (gh pr merge <n> --merge, self-merge gate below); red → fix it on its branch first; pending → leave it.",
@@ -182,6 +182,18 @@ export type PageRow = {
   open: PageFeature[];
 };
 
+/**
+ * A merged `--partial` slice moves both cards to Done and clears the partial flag, but the page stays open. Cards Done and
+ * the page not Completed therefore means "slice merged, page still open": show Partial, never Building.
+ */
+function mergedSliceOnly(page: ProductMap["pages"][number]): boolean {
+  const cards = [page.tasks?.be, page.tasks?.fe].filter(Boolean);
+  return cards.length > 0 && cards.every((t) => t?.column === "done");
+}
+
+/** Who took the page: the assignee of its Backend or Frontend card, once someone has started it. */
+export const startedBy = (r: { page: { tasks?: Record<"be" | "fe", { assignee: string | null } | null> } }): string | null => r.page.tasks?.be?.assignee || r.page.tasks?.fe?.assignee || null;
+
 /** Every page of every phase in PAGES.md order, with its features (name and state) resolved from the product map. */
 export function allPages(map: ProductMap): PageRow[] {
   const names = new Map(map.features.map((f) => [f.features[0]?.id ?? "", f.name] as [string, string]));
@@ -190,7 +202,7 @@ export function allPages(map: ProductMap): PageRow[] {
   return map.pages.map((page) => {
     const features = page.features.map((f) => ({ id: f.id, name: names.get(f.id) ?? f.id, column: f.column, done: f.column === "done", phase: phases.get(f.id) || f.phase || "" }));
     const cols = [page.tasks?.be?.column, page.tasks?.fe?.column];
-    const status: PageRow["status"] = page.checked ? "completed" : page.partial ? "partial" : cols.includes("review") ? "review" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
+    const status: PageRow["status"] = page.checked ? "completed" : page.partial || mergedSliceOnly(page) ? "partial" : cols.includes("review") ? "review" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
     return { page, phase: String(page.meta.phase ?? ""), owner: [page.meta.backend, page.meta.frontend].filter(Boolean).join(" / ") || "No owner", status, features, open: features.filter((f) => !f.done) };
   });
 }
@@ -204,7 +216,7 @@ export function pageAllFeaturesPrompt(r: PageRow): string {
   const be = r.page.tasks?.be ? `BE #${r.page.tasks.be.number}` : "BE (created by start-page)";
   const fe = r.page.tasks?.fe ? `FE #${r.page.tasks.fe.number}` : "FE (created by start-page)";
   return [
-    `Complete the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, with EVERY feature on it. Cards: ${be}, ${fe}. Owner: ${r.owner}.`,
+    `Complete the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, with EVERY feature on it. Cards: ${be}, ${fe}. Owner: ${r.owner}.${startedBy(r) ? ` Started by ${startedBy(r)}: continue their branch and cards, do not start over.` : " Nobody has started it yet."}`,
     "Features of this page (all must be finished and working when you are done):",
     list,
     "Follow docs/team/PAGE_RUNBOOK.md step by step (identity, take, audit, database, backend, frontend, tests, verify, PR, finish-page, wait for green, merge, confirm in the Hub, next page). Act as the developer whose HUB_AGENT_AS is set in project-management/.env.local; if it is missing, stop and say so.",
@@ -212,7 +224,7 @@ export function pageAllFeaturesPrompt(r: PageRow): string {
     `1. cd project-management && npm run agent-task -- start-page "${r.page.route}" (takes the page; if you already hold it, continue on its branch). Then branch feature/<BE#>-<page-name> from origin/develop.`,
     "2. Audit first: what is already built for this page and each feature on develop (code, migrations, tests, merged PRs)? Build only the gap, in order: database (new Flyway file only if the data model changes; tenant_id, RLS, audit columns; update docs/database/DATA_MODEL.md) → backend (module api/web/service/domain/repository, Bean Validation, audit, idempotency for money or stock, cross-tenant tests, regenerate OpenAPI + packages/api-client) → frontend (the page's real screen, packages/ui, TanStack Query hooks, Zod forms, tokens only, keyboard operable, 1280 and 375 wide, light and dark, real API) → tests (unit for every rule, Playwright for the page, no skips) → docs (folder AGENTS.md, CURRENT_STATE.md).",
     "3. Verify and fix every failure: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
-    `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (add --partial only if a feature genuinely cannot be built yet, and name it). Run finish-page BEFORE merging (the merge workflow only ticks cards that are In review). Start the next page while CI runs; when every check is green, merge your PR into develop yourself (self-merge gate; maintainers merge into main only).`,
+    `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (never add --partial: finish EVERY feature of the page in this run, including any prerequisite page, module or feature it needs, even from a later phase; --partial is only for a feature blocked by something outside the repo, and you must name it). Run finish-page BEFORE merging (the merge workflow only ticks cards that are In review). Start the next page while CI runs; when every check is green, merge your PR into develop yourself (self-merge gate; maintainers merge into main only).`,
     `5. About a minute after the merge run npm run agent-task -- page "${r.page.route}": a full page shows Completed with its features Done and then reads Implemented on Hub → Pages + prompts. If it does not after ~10 minutes, comment on the BE card with the PR link; never tick anything by hand.`,
     `STATE FIRST (one prompt covers the whole life of the page): run npm run agent-task -- page "${r.page.route}" and read the cards. (a) Not started or partly built → build it (steps 1 to 4). (b) Built and its PR merged but the page is not Completed yet → follow .claude/skills/accept-page/SKILL.md: check evidence per feature (real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, DONE WHEN ticked), then npm run agent-task -- complete-page "${r.page.route}" and sync-features if HUB_AGENT_AS is Nitheesh or Meyyarivu, otherwise comment on the BE card with the evidence and '@nitheesh this can be accepted'; if anything is missing or the PR was partial, do not accept and do not stop at a report: build every missing part that can be built now in this run (ship-page steps), and if a missing part needs a page, module or feature that is not built (find it with npm run agent-task -- feature <ID>), take that prerequisite page first (ship-page), then come back to this page. Only a rule awaiting @prakalya sign-off is a legitimate wait; ship it as configuration, OFF by default. Always leave the result on the BE card with npm run agent-task -- comment <BE card#> "..." (comment works on any card); if that fails, print the exact text in your reply. (c) Already Completed with every feature Done → report that nothing is left.`,
     COMPLETE_BAR,

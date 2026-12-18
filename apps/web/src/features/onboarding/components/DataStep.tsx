@@ -12,10 +12,11 @@ import { useBusiness, useChecklist, useChooseDataPath, useOnboardingOptions, use
 import { useGoNext } from "../useGoNext";
 import { nextRoute } from "../utils";
 import { DataImportRow } from "./DataImportRow";
+import { OpeningCheckCard } from "./OpeningCheckCard";
 import { StepFrame } from "./StepFrame";
 
-/** The order a pharmacy should bring things in (ONBOARDING.md step 10): masters, then stock, then balances. Unknown types come last. */
-const ORDER = ["items", "suppliers", "customers", "opening_stock", "opening_balances"];
+/** The order a pharmacy should bring things in (ONBOARDING.md step 10): masters, then stock, then outstanding bills, then balances. Unknown types come last. */
+const ORDER = ["items", "suppliers", "customers", "opening_stock", "opening_bills", "opening_balances", "ledger_openings"];
 const rank = (code: string | undefined) => (ORDER.includes(code ?? "") ? ORDER.indexOf(code ?? "") : ORDER.length);
 
 const DESCRIPTIONS: Record<string, string> = {
@@ -104,7 +105,8 @@ export function DataStep() {
                 ))}
               </ul>
             )}
-            <p className="text-[12.5px] text-ink-3">Every file is checked first and nothing is saved until you review and approve it. Outstanding bills and ledger opening balances can&rsquo;t be imported yet: there is no accounts ledger.</p>
+            <OpeningCheckCard />
+            <p className="text-[12.5px] text-ink-3">Every file is checked first and nothing is saved until you review and approve it. Debit and credit of the opening balances are compared below once you have brought some in.</p>
           </section>
         )}
       </form>

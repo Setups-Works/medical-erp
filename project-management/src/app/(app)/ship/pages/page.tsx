@@ -13,7 +13,7 @@ import { PHASES } from "@/lib/phase-gate";
 import { COLUMN_TINT, useProductMap } from "@/lib/product";
 import { buildTaskPrompt } from "@/lib/phase-gate";
 import { useReports } from "@/lib/reports";
-import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose } from "@/lib/ship";
+import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose, startedBy } from "@/lib/ship";
 
 const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Implemented", partial: "Partial", review: "In review", started: "Building", free: "To build" };
 const STATUS_TINT: Record<PageRow["status"], "green" | "amber" | "violet" | "slate"> = { completed: "green", partial: "amber", review: "violet", started: "amber", free: "slate" };
@@ -242,7 +242,7 @@ export default function AllPages() {
                         {r.page.name} <code className="ml-1 font-mono text-[11.5px] text-ink-4">{r.page.route}</code>
                       </span>
                       <span className="block text-[12px] text-ink-3">
-                        {r.phase} page · {r.page.group} · {r.owner} · {r.features.length - r.open.length}/{r.features.length} features Implemented
+                        {r.phase} page · {r.page.group} · {r.owner} · {startedBy(r) ? `Started by ${startedBy(r)}` : "Not started"} · {r.features.length - r.open.length}/{r.features.length} features Implemented
                         {phase !== "all" && r.phase !== phase && ` · holds ${r.features.filter((f) => f.phase === phase && !f.done).length} open ${phase} feature(s)`}
                       </span>
                     </span>
