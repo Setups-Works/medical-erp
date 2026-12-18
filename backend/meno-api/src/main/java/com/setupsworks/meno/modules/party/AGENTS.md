@@ -182,3 +182,4 @@ All rules here are **(mine, Prakalya to confirm)**.
 - `party.api.TransporterDirectory` is implemented by `sales` (`TransporterDirectoryService`); it is here and not in `sales.api` because `sales` depends on `party::api` (the reverse is a cycle). Allowed dependencies unchanged.
 - Web: `PartyTransportCard` on Supplier and Customer details (transporter picker from the transporters list, two selects from the API's option lists).
 - NOT built: the create supplier / customer forms and imports do not take the defaults (set them on the details page after saving); using them on GRN, delivery or e-way bill documents (none reads them yet); "used by N parties" on the Transporters page; e-way bill generation or filing; mapping the codes to the NIC numeric codes.
+- Outstanding bills (V202612181600): see imports/AGENTS.md; `party_opening_bill` + `OpeningBillStore` + `OpeningBillImportHandler`.

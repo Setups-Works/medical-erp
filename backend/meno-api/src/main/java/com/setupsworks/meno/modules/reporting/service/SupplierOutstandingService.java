@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
+import com.setupsworks.meno.modules.party.api.OpeningBills;
 import com.setupsworks.meno.modules.party.api.SupplierTerms;
 import com.setupsworks.meno.common.money.SupplierLedgerMaths;
 import com.setupsworks.meno.common.money.SupplierLedgerMaths.Ageing;
@@ -41,12 +42,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class SupplierOutstandingService {
 
     public static final String VIEW = "party.outstanding.view";
+    static final String OPENING_BILL = "Opening bill";
 
     private final SupplierBooks books;
     private final PermissionChecker permissions;
     private final SupplierLedgerProperties properties;
+    private final OpeningBills openingBills;
 
-    SupplierOutstandingService(SupplierBooks books, PermissionChecker permissions, SupplierLedgerProperties properties) {
+    SupplierOutstandingService(SupplierBooks books, PermissionChecker permissions, SupplierLedgerProperties properties,
+            OpeningBills openingBills) {
+        this.openingBills = openingBills;
         this.books = books;
         this.permissions = permissions;
         this.properties = properties;
@@ -109,7 +114,7 @@ public class SupplierOutstandingService {
                 .sorted(Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER))
                 .map(e -> new OutstandingBranch(e.getKey(), e.getValue())).toList();
 
-        List<Doc> scope = branchId == null ? all : all.stream().filter(d -> branchId.equals(d.branchId())).toList();
+        List<Doc> scope = new ArrayList<>(branchId == null ? all : all.stream().filter(d -> branchId.equals(d.branchId())).toList());
         // The opening balance belongs to the supplier, not to a branch: a branch view starts from nothing.
         BigDecimal opening = branchId == null ? SupplierLedgerMaths.signedOpening(t.openingBalance(), t.openingSide())
                 : SupplierLedgerMaths.money(BigDecimal.ZERO);
@@ -117,8 +122,24 @@ public class SupplierOutstandingService {
         Integer creditDays = t.creditDays();
         List<Integer> edges = properties.ageingBucketsDays();
 
+        // Imported opening bills carry their own dates: they are aged as bills and the opening balance (their total)
+        // is not counted again.
+        Map<UUID, LocalDate> ownDue = new java.util.HashMap<>();
+        if (branchId == null) {
+            for (OpeningBills.Bill b : openingBills.list(tenantId, supplierId)) {
+                scope.add(new Doc(SupplierLedgerMaths.DocType.PURCHASE_INVOICE, b.id(), b.billNo(), b.billDate(), null,
+                        OPENING_BILL, b.amount()));
+                ownDue.put(b.id(), b.dueDate());
+            }
+            if (!ownDue.isEmpty()) {
+                opening = SupplierLedgerMaths.money(BigDecimal.ZERO);
+                scope.sort(SupplierLedgerMaths.ORDER);
+            }
+        }
+
         List<Doc> aged = scope.stream().filter(d -> !d.date().isAfter(asOf)).toList();
-        java.util.function.Function<Doc, LocalDate> due = d -> creditDays == null ? d.date() : d.date().plusDays(creditDays);
+        java.util.function.Function<Doc, LocalDate> due = d -> ownDue.containsKey(d.id()) ? ownDue.get(d.id())
+                : creditDays == null ? d.date() : d.date().plusDays(creditDays);
         SupplierLedgerMaths.Applied applied = SupplierLedgerMaths.applied(aged, loaded.payments());
         Settlement settlement = SupplierLedgerMaths.settle(opening, aged, due, applied);
         Ageing ageing = SupplierLedgerMaths.ageing(opening, aged, due, asOf, edges, applied);
