@@ -69,6 +69,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-57 | Discount-cap composition and approval | PRC-06, discount cap, maximum discount per role, category discount, party discount | Team |
 | R-58 | Column names in exports of other pharmacy software | PLT-26, Marg, Tally, Busy, Vyapar, GoFrugal, migration importer | Business owner |
 | R-59 | Opening-balance import rules: outstanding bills and ledger openings | PLT-16, PLT-26, AUT-10, PTY-10, opening bills, ledger accounts, Dr = Cr | Accountant (CA) |
+| R-60 | Schedule H1 register: particulars shown and recording from a sale | CMP-01, RPT-09, Schedule H1 register, batch, expiry, manufacturer | Pharmacist |
 
 ## Answers
 
@@ -360,3 +361,10 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Rules as built: a supplier's bill is Cr and a customer's or retailer's is Dr; a party's opening balance is the sum of its imported bills; bills never stack on a hand-typed balance; the bill date is not in the future and the due date is not before it; a ledger account has a unique code and name and an import never changes an existing one; the groups are the `ledger_kind` option list (configuration, V202612181700); the Dr = Cr check adds party openings to ledger accounts, shows the difference and never forces it; stock value is entered as a ledger line.
 - Why they are not behind a switch: they only reject or accept rows of a file the person reviews and approves, and every file is dry-run first. The permissions (`party.opening.manage`, `accounting.opening.view` / `.manage`) are role data, so an owner can narrow them. The column names of other programs stay behind `imports.sources_enabled` (off, R-58).
 - To confirm: the group list, whether an opening Dr = Cr difference should block go-live (today it only warns), and who may import ledger openings.
+
+### R-60 Schedule H1 register: particulars and recording from a sale - confidence C (@prakalya to sign off)
+- Searched 18-12-2026. Rule 65 of the Drugs and Cosmetics Rules, 1945 (as read on a CDSCO-hosted text quoted on Indian Kanoon) has a **separate register** for Schedule H1 supplies, written at the time of supply, with the prescriber's name and address, the patient's name, the drug and the quantity supplied. The search did **not** return the retention period (3 years stays as in R-18, B) and does **not** confirm that manufacturer, batch and expiry are H1 register particulars: batch and expiry appear in the labelling sub-rule, and a state pharmacy council guideline lists batch number for the Schedule X register.
+- MENO therefore shows manufacturer, batch and expiry of each supply as **extra columns** (they are already stored on the prescription lines, as Vyapar's register has them, R-18); they are information, nothing is blocked or required by them beyond what capture already asks. Retention stays the schedule's stored years, nothing is deleted.
+- Recording from a sale: `compliance.api.ScheduleRegisterRecorder.record(...)` captures the register entry (the prescription record linked to the sale) once per sale and schedule. Counter billing is not built, so nothing calls it yet. The rule that a bill must hold a register entry (blocking a sale) stays unbuilt until the schedule's "register required" choice is confirmed in Drug classification, so the recorder is a call, not a gate.
+- Sources: https://future.indiankanoon.org/doc/196956471/ · https://cdsco.gov.in/opencms/en/Acts-and-rules/Drugs-Rules/ · https://pharmacycouncil.telangana.gov.in/pdf/Regulations/Guidelines.pdf
+- To confirm: the full H1 register particulars, whether manufacturer / batch / expiry are required, and the retention period.

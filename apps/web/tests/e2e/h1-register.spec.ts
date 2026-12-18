@@ -52,6 +52,8 @@ test.describe("Schedule H / H1 register", () => {
     await expect(first).toContainText("9 Synthetic Lane, Test Town");
     await expect(first).toContainText("Synthetic Tablet 1");
     await expect(first).toContainText("INV/26-27/000001");
+    await expect(first).toContainText("Synthetic Labs · Batch SB-001");
+    await expect(first.getByTestId("register-line")).toHaveCount(1);
     await expect(first).toContainText("15 December 2029");
     await expect(page.getByTestId("register-summary")).toContainText("3 entries match");
 

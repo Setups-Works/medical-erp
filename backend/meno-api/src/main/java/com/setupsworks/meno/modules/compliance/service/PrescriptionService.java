@@ -190,6 +190,15 @@ public class PrescriptionService {
     @Transactional
     public PrescriptionSummary create(NewPrescription command) {
         permissions.require(MANAGE);
+        return capture(command);
+    }
+
+    /**
+     * The capture itself, without the screen permission: also used by the sale-posting recorder (a billing operator may
+     * post a sale without being allowed to type prescriptions by hand). Same validation, retention copy and audit.
+     */
+    @Transactional
+    PrescriptionSummary capture(NewPrescription command) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID actor = TenantContext.userId().orElse(null);
         if (!usableBranchIds(tenantId, actor).contains(command.branchId())) {

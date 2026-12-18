@@ -78,11 +78,11 @@ public class ScheduleRegisterService {
         this.clock = clock;
     }
 
-    public record RegisterLine(String drugName, String quantity) { }
+    public record RegisterSupply(String drugName, String quantity, String manufacturer, String batchNo, LocalDate expiryDate) { }
 
     public record RegisterEntry(UUID id, String rxNumber, LocalDate rxDate, String schedule, UUID branchId,
             String branchName, String prescriberName, String prescriberAddress, String patientName,
-            String patientAddress, List<RegisterLine> lines, String saleNumber, LocalDate keepUntil) { }
+            String patientAddress, List<RegisterSupply> lines, String saleNumber, LocalDate keepUntil) { }
 
     public record RegisterSummary(long entries, long lines) { }
 
@@ -157,13 +157,14 @@ public class ScheduleRegisterService {
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ReportCsv csv = new ReportCsv(out, List.of("Date", "Rx number", "Schedule", "Branch", "Prescriber",
-                "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Sale number", "Keep until"))) {
+                "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Manufacturer", "Batch", "Expiry", "Sale number", "Keep until"))) {
             for (RegisterEntry e : all) {
-                List<RegisterLine> lines = e.lines().isEmpty() ? java.util.Collections.singletonList(null) : e.lines();
-                for (RegisterLine l : lines) {
+                List<RegisterSupply> lines = e.lines().isEmpty() ? java.util.Collections.singletonList(null) : e.lines();
+                for (RegisterSupply l : lines) {
                     csv.row(new ArrayList<>(java.util.Arrays.asList(str(e.rxDate()), e.rxNumber(), e.schedule(),
                             e.branchName(), e.prescriberName(), e.prescriberAddress(), e.patientName(),
                             e.patientAddress(), l == null ? null : l.drugName(), l == null ? null : l.quantity(),
+                            l == null ? null : l.manufacturer(), l == null ? null : l.batchNo(), l == null ? null : str(l.expiryDate()),
                             e.saleNumber(), str(e.keepUntil()))));
                 }
             }
@@ -231,8 +232,8 @@ public class ScheduleRegisterService {
                     r.wrappedDataKey(), r.wrappingKeyId()), StandardCharsets.UTF_8);
             String address = r.addressCiphertext() == null ? null : new String(cipher.open(tenantId, r.id(),
                     r.addressCiphertext(), r.addressNonce(), r.addressWrappedKey(), r.addressKeyId()), StandardCharsets.UTF_8);
-            List<RegisterLine> entryLines = lines.getOrDefault(r.id(), List.of()).stream()
-                    .map(l -> new RegisterLine(l.drugName(), ScheduleRegisterRules.quantity(l.quantity()))).toList();
+            List<RegisterSupply> entryLines = lines.getOrDefault(r.id(), List.of()).stream()
+                    .map(l -> new RegisterSupply(l.drugName(), ScheduleRegisterRules.quantity(l.quantity()), l.manufacturer(), l.batchNo(), l.expiryDate())).toList();
             out.add(new RegisterEntry(r.id(), r.rxNumber(), r.rxDate(), r.schedule(), r.branchId(),
                     branchNames.get(r.branchId()), r.doctorName(),
                     ScheduleRegisterRules.prescriberAddress(r.doctorLine1(), r.doctorLine2(), r.doctorCity(),

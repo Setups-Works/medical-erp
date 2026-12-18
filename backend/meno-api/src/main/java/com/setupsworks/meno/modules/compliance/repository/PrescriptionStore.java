@@ -132,6 +132,15 @@ public class PrescriptionStore {
                         rs.getDate("expiry_date").toLocalDate()));
     }
 
+    /** A prescription already captured for this sale and schedule: the replay check of the sale-posting recorder. */
+    public Optional<UUID> findByInvoice(UUID tenantId, UUID invoiceId, String schedule) {
+        return jdbc.query("""
+                select id from prescription where tenant_id = :tenant and invoice_id = :invoice and schedule_code = :schedule
+                 order by created_at, id limit 1
+                """, new MapSqlParameterSource("tenant", tenantId).addValue("invoice", invoiceId).addValue("schedule", schedule),
+                (rs, n) -> rs.getObject("id", UUID.class)).stream().findFirst();
+    }
+
     public boolean existsBranch(UUID tenantId, UUID branchId) {
         Boolean found = jdbc.queryForObject("select exists(select 1 from branch where tenant_id = :tenant and id = :branch)",
                 new MapSqlParameterSource("tenant", tenantId).addValue("branch", branchId), Boolean.class);

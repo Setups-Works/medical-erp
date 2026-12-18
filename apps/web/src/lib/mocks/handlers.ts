@@ -9787,11 +9787,11 @@ const registerFlag = () => {
     return null;
   }
 };
-type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string }[]; saleNumber?: string };
+type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string; manufacturer?: string; batchNo?: string; expiryDate?: string }[]; saleNumber?: string };
 const registerEntries = (tenantId: string): MockRegisterEntry[] => {
   const own: MockRegisterEntry[] = mockPrescriptions
     .filter((r) => r.tenantId === tenantId)
-    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity) })) }));
+    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity), manufacturer: l.manufacturer, batchNo: l.batchNo, expiryDate: l.expiryDate })) }));
   const flag = registerFlag();
   const count = flag === "many" ? 60 : flag === "sample" ? 3 : 0;
   const seeded: MockRegisterEntry[] = Array.from({ length: count }, (_, i) => {
@@ -9799,7 +9799,7 @@ const registerEntries = (tenantId: string): MockRegisterEntry[] => {
     return {
       id: `00000000-0000-4000-8000-0000000f${String(i).padStart(4, "0")}`, rxNumber: `RX-TEST-${String(i + 1).padStart(3, "0")}`, rxDate: day.toISOString().slice(0, 10), schedule: "H1", branchId: MOCK_HSN_BRANCHES[0]!.id,
       prescriberName: "Dr Synthetic Prescriber", prescriberAddress: i % 2 === 0 ? "12 Test Road, Test Town, 600001" : undefined, patientName: `Synthetic Patient ${i + 1}`, patientAddress: "9 Synthetic Lane, Test Town",
-      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5" }, { drugName: "Synthetic Syrup", quantity: "10" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i) }],
+      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5", manufacturer: "Synthetic Labs", batchNo: "SB-001", expiryDate: "2028-03-31" }, { drugName: "Synthetic Syrup", quantity: "10", manufacturer: "Synthetic Labs", batchNo: "SB-002", expiryDate: "2028-06-30" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i), manufacturer: "Synthetic Labs", batchNo: `SB-${String(i + 1).padStart(3, "0")}`, expiryDate: "2028-03-31" }],
       saleNumber: i % 3 === 0 ? `INV/26-27/${String(i + 1).padStart(6, "0")}` : undefined,
     };
   });
@@ -9848,11 +9848,11 @@ const registerHandlers = [
   http.get(`${API}/compliance/registers/entries/export`, withAuth(({ user, request }) => {
     const r = registerCheck(user, request);
     if (r.error) return r.error;
-    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Sale number", "Keep until"];
+    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Manufacturer", "Batch", "Expiry", "Sale number", "Keep until"];
     const lines = [header.map(registerCsvCell).join(",")];
     for (const e of r.rows.map(registerView)) {
       for (const l of e.lines.length ? e.lines : [undefined]) {
-        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
+        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, l?.manufacturer, l?.batchNo, l?.expiryDate, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
       }
     }
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");

@@ -13827,7 +13827,7 @@ export interface components {
             id?: string;
             /** Format: date */
             keepUntil?: string;
-            lines?: components["schemas"]["RegisterLine"][];
+            lines?: components["schemas"]["RegisterSupply"][];
             patientAddress?: string;
             patientName?: string;
             prescriberAddress?: string;
@@ -13893,6 +13893,14 @@ export interface components {
             entries?: number;
             /** Format: int64 */
             lines?: number;
+        };
+        RegisterSupply: {
+            batchNo?: string;
+            drugName?: string;
+            /** Format: date */
+            expiryDate?: string;
+            manufacturer?: string;
+            quantity?: string;
         };
         RegistrationChoice: {
             code?: string;
