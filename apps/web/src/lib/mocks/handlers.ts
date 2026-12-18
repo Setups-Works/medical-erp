@@ -4781,6 +4781,35 @@ const partyTermHandlers = [
       return HttpResponse.json(termsView(tenant.id, String(params.id)));
     }),
   ),
+  // Default transport (PTY-26). Options are the platform lists transport_mode / vehicle_type; "meno.mock.transport" = "off" switches the tenant setting off.
+  http.get(
+    `${API}/parties/:id/transport-defaults`,
+    withAuth(({ tenant, user, params }) => {
+      const perms = permissionsOf(user);
+      if (!perms.includes("party.supplier.view") && !perms.includes("party.customer.view")) return denied();
+      return HttpResponse.json(transportView(tenant.id, String(params.id)), { headers: { ETag: `"${transportOf(tenant.id, String(params.id)).version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/transport-defaults`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.transport.manage")) return denied();
+      const id = String(params.id);
+      const t = transportOf(tenant.id, id);
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== t.version) return conflict();
+      if (mockSwitch("meno.mock.transport", "off")) return problem(422, "PARTY_TRANSPORT_DEFAULTS_OFF", "Default transport is switched off. Turn it on in Settings first.");
+      const b = (await request.json()) as { transporterId?: string | null; transportMode?: string | null; vehicleType?: string | null };
+      if (b.transportMode && !TRANSPORT_MODES.some((o) => o.code === b.transportMode)) return problem(422, "PARTY_TRANSPORT_MODE_INVALID", "Choose a transport mode from the list.");
+      if (b.vehicleType && !VEHICLE_TYPES.some((o) => o.code === b.vehicleType)) return problem(422, "PARTY_VEHICLE_TYPE_INVALID", "Choose a vehicle type from the list.");
+      if (b.transporterId && b.transporterId !== t.transporterId) {
+        const found = mastersOf(tenant.id, "transporters").find((m) => m.id === b.transporterId);
+        if (!found?.active) return problem(422, "PARTY_TRANSPORTER_INVALID", "Choose an active transporter from your list.");
+      }
+      Object.assign(t, { transporterId: b.transporterId ?? null, transportMode: b.transportMode ?? null, vehicleType: b.vehicleType ?? null, version: t.version + 1 });
+      return HttpResponse.json(transportView(tenant.id, id), { headers: { ETag: `"${t.version}"` } });
+    }),
+  ),
   http.put(
     `${API}/parties/:id/group`,
     withAuth(async ({ tenant, user, request, params }) => {
@@ -5609,6 +5638,190 @@ const customerOutstandingHandlers = [
           "Credit notes clear the oldest invoices first, so an invoice's open amount is its amount less the credit notes applied. Credit notes settled by refund are left out.",
           "Payment reminders are not available yet: they need a messaging provider.",
         ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+// ---- customer history, "customer 360" (CRM-01): one retail customer's bills, returns, prescriptions, outstanding and refill pattern.
+// Only the sample retail customer "Demo Regular Customer" has documents (a retailer is a 404, as the API answers). sessionStorage
+// "meno.mock.customerhistory" (comma separated): "empty" (nothing to list), "many" (60 more older bills, so there is a second page),
+// "noprescriptions" (the viewer lacks the prescription view permission: the section is absent, the endpoint is 403), "merged" (the
+// customer reads as merged into Demo Regular Customer), "forbidden" (403), "error" (500), "notfound" (404); "sample" is the default.
+const customerHistoryMode = (name: string) => mockSwitch("meno.mock.customerhistory", name);
+type HistoryBill = { id: string; docNo: string; docDate: string; branchId: string; branchName: string; paise: number; paymentMode?: string };
+const hbill = (n: number, docNo: string, docDate: string, paise: number, paymentMode: string | undefined, anna = false): HistoryBill => ({
+  id: `00000000-0000-4000-8000-0000000e${String(n).padStart(4, "0")}`,
+  docNo,
+  docDate,
+  branchId: anna ? MOCK_BRANCH_ANNA : MOCK_BRANCH_MAIN,
+  branchName: anna ? "Anna Nagar shop" : "Main shop",
+  paise,
+  ...(paymentMode ? { paymentMode } : {}),
+});
+const HISTORY_BILLS: HistoryBill[] = [
+  hbill(11, "INV/26-27/000011", "2026-12-01", 12550, "Cash"),
+  hbill(12, "INV/26-27/000012", "2026-10-30", 48000, "UPI"),
+  hbill(13, "INV/26-27/000013", "2026-10-01", 31025, "Cash", true),
+  hbill(14, "INV/26-27/000014", "2026-08-31", 29500, "Cash"),
+  hbill(15, "INV/26-27/000015", "2026-08-01", 15000, undefined),
+];
+type HistoryNote = { id: string; docNo: string; docDate: string; branchId: string; branchName: string; paise: number; settleMode: string };
+const HISTORY_NOTES: HistoryNote[] = [
+  { id: "00000000-0000-4000-8000-0000000e0021", docNo: "CN/26-27/000021", docDate: "2026-11-05", branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", paise: 8000, settleMode: "ADJUST_OUTSTANDING" },
+  { id: "00000000-0000-4000-8000-0000000e0022", docNo: "CN/26-27/000022", docDate: "2026-09-10", branchId: MOCK_BRANCH_ANNA, branchName: "Anna Nagar shop", paise: 4500, settleMode: "REFUND" },
+];
+const HISTORY_DOCTORS = [
+  { doctorId: "00000000-0000-4000-8000-0000000d0001", doctorName: "Dr Sample Physician" },
+  { doctorId: "00000000-0000-4000-8000-0000000d0002", doctorName: "Dr Example Surgeon" },
+];
+const HISTORY_RX = [
+  { id: "00000000-0000-4000-8000-0000000c0003", rxDate: "2026-10-30", schedule: "H", rxNumber: "RX-1003", bill: HISTORY_BILLS[1]!, doctor: HISTORY_DOCTORS[0]! },
+  { id: "00000000-0000-4000-8000-0000000c0002", rxDate: "2026-08-31", schedule: "H", rxNumber: "RX-1002", bill: HISTORY_BILLS[3]!, doctor: HISTORY_DOCTORS[0]! },
+  { id: "00000000-0000-4000-8000-0000000c0001", rxDate: "2026-08-01", schedule: "H1", rxNumber: "RX-1001", bill: HISTORY_BILLS[4]!, doctor: HISTORY_DOCTORS[1]! },
+];
+const HISTORY_REFILL = [
+  { itemId: "00000000-0000-4000-8000-000000000c01", itemName: "Sample Paracetamol 500 mg Tablet", purchases: 4, lastPurchaseDate: "2026-10-30", typicalGapDays: 30, expectedNext: "2026-11-29" },
+  { itemId: "00000000-0000-4000-8000-000000000c02", itemName: "Sample Cough Syrup 100 ml", purchases: 2, lastPurchaseDate: "2026-10-30", typicalGapDays: 60, expectedNext: "2026-12-29" },
+];
+const historyBillsOf = (id: string): HistoryBill[] => {
+  if (id !== CUSTOMER_REGULAR || customerHistoryMode("empty") || customerHistoryMode("merged")) return [];
+  const bills = [...HISTORY_BILLS];
+  if (customerHistoryMode("many")) {
+    const start = Date.parse("2026-01-01T00:00:00Z");
+    for (let i = 0; i < 60; i++) bills.push(hbill(100 + i, `INV/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000, "Cash"));
+  }
+  return bills.sort((a, b) => b.docDate.localeCompare(a.docDate) || b.id.localeCompare(a.id));
+};
+const historyNotesOf = (id: string): HistoryNote[] => (id !== CUSTOMER_REGULAR || customerHistoryMode("empty") || customerHistoryMode("merged") ? [] : [...HISTORY_NOTES].sort((a, b) => b.docDate.localeCompare(a.docDate)));
+const historyRange = (p: URLSearchParams) => {
+  const from = p.get("from");
+  const to = p.get("to");
+  return { from, to, bad: from && to && from > to ? invalid("PARTY_HISTORY_RANGE_INVALID", "The From date must be on or before the To date.") : null };
+};
+/** The checks every history endpoint shares: permission, shape of the id, the switches, and the customer (retail customers only). */
+const historyGate = (user: MockUser, id: string, needs: string[]) => {
+  const perms = permissionsOf(user);
+  if (!perms.includes("party.customer.view") || needs.some((n) => !perms.includes(n)) || customerHistoryMode("forbidden")) return denied();
+  if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+  const customer = customersFor(user).find((m) => m.id === id && m.type === "CUSTOMER");
+  if (!customer || customerHistoryMode("notfound")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+  if (customerHistoryMode("error")) return problem(500, "HTTP_500", "Server error.");
+  return customer;
+};
+const customerHistoryHandlers = [
+  http.get(
+    `${API}/customers/:id/history/summary`,
+    withAuth(({ user, params }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, ["sales.invoice.view"]);
+      if (customer instanceof Response) return customer;
+      const perms = permissionsOf(user);
+      const merged = customerHistoryMode("merged") ? { intoId: CUSTOMER_REGULAR, intoName: "Demo Regular Customer" } : mergedParties()[id];
+      const bills = merged ? [] : historyBillsOf(id);
+      const notes = merged ? [] : historyNotesOf(id);
+      const invoiced = bills.reduce((a, b) => a + b.paise, 0);
+      const credited = notes.reduce((a, n) => a + n.paise, 0);
+      const owed = invoiced - notes.filter((n) => n.settleMode !== "REFUND").reduce((a, n) => a + n.paise, 0);
+      const oldest = bills[bills.length - 1];
+      const showOutstanding = perms.includes("party.outstanding.view") && !merged;
+      return HttpResponse.json({
+        customer: { id: customer.id, code: customer.code, name: customer.name, phone: customer.phone, groupName: "Regulars", ...(customer.creditDays == null ? {} : { creditDays: customer.creditDays }), creditLimit: "5000.0000", active: customer.active, ...(merged ? { mergedIntoId: merged.intoId, mergedIntoName: merged.intoName } : {}) },
+        figures: {
+          billCount: bills.length,
+          invoicedTotal: paise4(invoiced),
+          returnCount: notes.length,
+          creditNotesTotal: paise4(credited),
+          totalBilled: paise4(invoiced - credited),
+          averageBill: paise4(bills.length ? Math.round(invoiced / bills.length) : 0),
+          ...(oldest ? { firstPurchaseDate: oldest.docDate, lastPurchaseDate: bills[0]!.docDate } : {}),
+        },
+        ...(showOutstanding ? { outstanding: { amount: paise4(owed), side: customerSideOf(owed), overdue: paise4(owed), asOf: LEDGER_TODAY } } : {}),
+        refill: { windowFrom: "2025-12-15", windowTo: LEDGER_TODAY, windowMonths: 12, minPurchases: 2, top: 10, items: merged || customerHistoryMode("empty") || id !== CUSTOMER_REGULAR ? [] : HISTORY_REFILL },
+        access: { billsVisible: true, returnsVisible: perms.includes("returns.sales.view"), prescriptionsVisible: perms.includes("compliance.prescription.view") && !customerHistoryMode("noprescriptions"), outstandingVisible: showOutstanding, branchLimited: false },
+        notes: merged
+          ? ["This customer was merged into another one. Its bills and returns are listed under that customer."]
+          : [
+              "Bills are posted invoices made out to this customer. Drafts, cancelled invoices and walk-in bills are not counted.",
+              "Returns are posted credit notes given to this customer, including those paid back as a refund. Total billed is invoices minus credit notes.",
+              "Prescriptions belong to a customer only through the sale they were linked to.",
+            ],
+      });
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/history/bills`,
+    withAuth(({ user, params, request }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, ["sales.invoice.view"]);
+      if (customer instanceof Response) return customer;
+      const p = new URL(request.url).searchParams;
+      const range = historyRange(p);
+      if (range.bad) return range.bad;
+      const merged = customerHistoryMode("merged") ? CUSTOMER_REGULAR : mergedParties()[id]?.intoId;
+      const rows = historyBillsOf(id).filter((b) => (!range.from || b.docDate >= range.from) && (!range.to || b.docDate <= range.to));
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        customerId: id,
+        ...(merged ? { mergedIntoId: merged } : {}),
+        ...(range.from ? { from: range.from } : {}),
+        ...(range.to ? { to: range.to } : {}),
+        items: page.items.map((b) => ({ id: b.id, docNo: b.docNo, docDate: b.docDate, branchId: b.branchId, branchName: b.branchName, total: paise4(b.paise), ...(b.paymentMode ? { paymentMode: b.paymentMode } : {}) })),
+        filteredTotal: paise4(rows.reduce((a, b) => a + b.paise, 0)),
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/history/returns`,
+    withAuth(({ user, params, request }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, ["returns.sales.view"]);
+      if (customer instanceof Response) return customer;
+      const p = new URL(request.url).searchParams;
+      const range = historyRange(p);
+      if (range.bad) return range.bad;
+      const rows = historyNotesOf(id).filter((n) => (!range.from || n.docDate >= range.from) && (!range.to || n.docDate <= range.to));
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        customerId: id,
+        ...(range.from ? { from: range.from } : {}),
+        ...(range.to ? { to: range.to } : {}),
+        items: page.items.map((n) => ({ id: n.id, docNo: n.docNo, docDate: n.docDate, branchId: n.branchId, branchName: n.branchName, total: paise4(n.paise), settleMode: n.settleMode })),
+        filteredTotal: paise4(rows.reduce((a, n) => a + n.paise, 0)),
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/history/prescriptions`,
+    withAuth(({ user, params, request }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, []);
+      if (customer instanceof Response) return customer;
+      if (!permissionsOf(user).includes("compliance.prescription.view") || customerHistoryMode("noprescriptions")) return denied();
+      const bad = rxPurpose(request);
+      if (bad) return bad;
+      const p = new URL(request.url).searchParams;
+      const rows = id === CUSTOMER_REGULAR && !customerHistoryMode("empty") && !customerHistoryMode("merged") ? HISTORY_RX : [];
+      const page = pageOf(rows, p);
+      const counts = new Map<string, { doctorId: string; doctorName: string; prescriptions: number }>();
+      for (const r of rows) counts.set(r.doctor.doctorId, { ...r.doctor, prescriptions: (counts.get(r.doctor.doctorId)?.prescriptions ?? 0) + 1 });
+      return HttpResponse.json({
+        customerId: id,
+        purpose: p.get("purpose"),
+        items: page.items.map((r) => ({ id: r.id, rxDate: r.rxDate, schedule: r.schedule, rxNumber: r.rxNumber, branchId: r.bill.branchId, invoiceId: r.bill.id, invoiceNumber: r.bill.docNo, doctorId: r.doctor.doctorId, doctorName: r.doctor.doctorName })),
+        doctors: [...counts.values()].sort((a, b) => b.prescriptions - a.prescriptions || a.doctorName.localeCompare(b.doctorName)),
+        withoutDoctor: 0,
         page: page.page,
         size: page.size,
         totalItems: page.totalItems,
@@ -7150,6 +7363,39 @@ function salesSetupView(tenantId: string, id: string) {
   const set = mockSalesSetups[`${tenantId}:${id}`];
   return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
 }
+const TRANSPORT_MODES = [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }];
+const VEHICLE_TYPES = [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over dimensional cargo" }];
+const mockTransport: Record<string, { transporterId: string | null; transportMode: string | null; vehicleType: string | null; version: number }> = {};
+const transportOf = (tenantId: string, partyId: string) => (mockTransport[`${tenantId}:${partyId}`] ??= { transporterId: null, transportMode: null, vehicleType: null, version: 0 });
+function transportView(tenantId: string, partyId: string) {
+  const t = transportOf(tenantId, partyId);
+  const transporter = t.transporterId ? mastersOf(tenantId, "transporters").find((m) => m.id === t.transporterId) : undefined;
+  return {
+    partyId, enabled: !mockSwitch("meno.mock.transport", "off"), transporterId: t.transporterId ?? undefined, transporterName: transporter?.name, transporterActive: transporter?.active,
+    transportMode: t.transportMode ?? undefined, transportModeLabel: TRANSPORT_MODES.find((o) => o.code === t.transportMode)?.label,
+    vehicleType: t.vehicleType ?? undefined, vehicleTypeLabel: VEHICLE_TYPES.find((o) => o.code === t.vehicleType)?.label,
+    version: t.version, transportModes: TRANSPORT_MODES, vehicleTypes: VEHICLE_TYPES,
+  };
+}
+// E2E / dev switches, sessionStorage "meno.mock.transporters" (comma separated): "sample" (a few transporters are already there),
+// "empty" (the default), "forbidden" (no access to the lists), "error" (the list answers 500), "conflict" (the next change answers 409).
+const MOCK_SAMPLE_TRANSPORTERS: ReadonlyArray<Pick<MockMaster, "name" | "gstin" | "mobile" | "active">> = [
+  { name: "Speed Cargo", gstin: "33ABCDE1234F1Z7", mobile: "+919876543210", active: true },
+  { name: "Southern Roadways", active: true },
+  { name: "Old Carriers", mobile: "+919123456780", active: false },
+];
+const sampledTransporters = new Set<string>();
+function transporterSwitches(tenantId: string, kind: string | undefined, write: boolean): Response | null {
+  if (kind !== "transporters") return null;
+  if (mockSwitch("meno.mock.transporters", "forbidden")) return denied();
+  if (!write && mockSwitch("meno.mock.transporters", "error")) return problem(500, "HTTP_500", "Server error.");
+  if (write && mockSwitch("meno.mock.transporters", "conflict")) return conflict();
+  if (mockSwitch("meno.mock.transporters", "sample") && !sampledTransporters.has(tenantId)) {
+    sampledTransporters.add(tenantId);
+    mastersOf(tenantId, "transporters").push(...MOCK_SAMPLE_TRANSPORTERS.map((m) => ({ ...m, id: newId(), updatedAt: new Date().toISOString(), version: 0 })));
+  }
+  return null;
+}
 const documentMasterHandlers = [
   // A wholesale customer's price level, route and salesman (PTY-03).
   http.get(
@@ -7174,6 +7420,8 @@ const documentMasterHandlers = [
     withAuth(({ user, tenant, params, request }) => {
       if (!permissionsOf(user).includes("sales.master.view")) return denied();
       if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, false);
+      if (switched) return switched;
       const p = new URL(request.url).searchParams;
       const q = tidyName(p.get("q") ?? "").toLowerCase();
       const active = p.get("active");
@@ -7189,6 +7437,8 @@ const documentMasterHandlers = [
     withAuth(async ({ user, tenant, params, request }) => {
       if (!permissionsOf(user).includes("sales.master.manage")) return denied();
       if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, true);
+      if (switched) return switched;
       const next = checkMaster(params.kind!, { ...(await body(request)), active: true });
       if (next instanceof Response) return next;
       const list = mastersOf(tenant.id, params.kind!);
@@ -7205,6 +7455,8 @@ const documentMasterHandlers = [
       if (!permissionsOf(user).includes("sales.master.manage")) return denied();
       const kind = MASTER_KINDS[params.kind!];
       if (!kind) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, true);
+      if (switched) return switched;
       const list = mastersOf(tenant.id, params.kind!);
       const row = list.find((m) => m.id === params.id);
       if (!row) return problem(404, `SALES_${kind.key}_NOT_FOUND`, `This ${kind.noun} doesn't exist.`);
@@ -10431,6 +10683,7 @@ export const builtHandlers = [
   ...supplierOutstandingHandlers,
   ...customerOutstandingHandlers,
   ...creditHandlers,
+  ...customerHistoryHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,

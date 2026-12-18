@@ -206,6 +206,9 @@ tags:
   name: Manufacturers
 - description: "One batch: facts and stock, movement ledger, block / recall / release."
   name: Batches
+- description: "One retail customer on one page: bills, returns, prescriptions, outstanding\
+    \ and refill pattern."
+  name: Customer history
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -250,6 +253,9 @@ tags:
   name: Stock adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
+- description: "Default transporter, transport mode and vehicle type of one supplier\
+    \ or customer."
+  name: Party transport defaults
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
@@ -5180,6 +5186,257 @@ paths:
       summary: Read the health notes for a stated purpose (the read is logged)
       tags:
       - Customer health notes
+  /api/v1/customers/{customerId}/history/bills:
+    get:
+      description: "Posted sales invoices made out to the customer at the viewer's\
+        \ branches, newest first, optionally between two inclusive invoice dates.\
+        \ filteredTotal sums every matching bill, not only the page."
+      operationId: listCustomerHistoryBills
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: One page of bills
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: "PARTY_HISTORY_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "A customer's posted bills, newest first"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/history/prescriptions:
+    get:
+      description: "Restricted: needs compliance.prescription.view and a purpose (DISPENSING,\
+        \ CUSTOMER_REQUEST, LEGAL_INSPECTION, PHARMACY_AUDIT or OTHER), exactly like\
+        \ the prescription list. Each prescription shown gets an access event and\
+        \ an audit entry (purpose only). No patient name, address or drug is returned.\
+        \ A prescription counts as the customer's only through the sale it was linked\
+        \ to. doctors counts every matching prescription by prescriber, not only the\
+        \ page."
+      operationId: listCustomerHistoryPrescriptions
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: One page of prescription records and the prescriber counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: "COMPLIANCE_ACCESS_PURPOSE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "Prescriptions linked to a customer's bills, and their prescribers"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/history/returns:
+    get:
+      description: "Posted credit notes given to the customer at the viewer's branches,\
+        \ including those settled by refund, newest first, optionally between two\
+        \ inclusive dates. filteredTotal sums every matching note."
+      operationId: listCustomerHistoryReturns
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: One page of credit notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: "PARTY_HISTORY_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "A customer's posted returns (credit notes), newest first"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/history/summary:
+    get:
+      description: "Identity, phone, group and credit terms; number of bills, total\
+        \ billed (posted invoices minus posted credit notes), average bill, first\
+        \ and last purchase date; the closing outstanding and overdue amount as of\
+        \ today (only for people who may see outstanding and work at every branch);\
+        \ and the refill pattern: medicines bought on at least the configured number\
+        \ of different days in the configured window, with the median gap and the\
+        \ day after that gap. Figures cover only the branches the viewer works at.\
+        \ access says which sections the viewer may open (prescriptions are never\
+        \ read here). A customer merged into another answers 200 with mergedIntoId\
+        \ and empty figures. Only retail customers (not retailers). Money is a decimal\
+        \ string with 4 places."
+      operationId: getCustomerHistorySummary
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistorySummary"
+          description: The summary
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistorySummary"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistorySummary"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a retailer, supplier or doctor,\
+            \ or another tenant's customer)"
+      summary: "A customer's header figures, outstanding and refill pattern"
+      tags:
+      - Customer history
   /api/v1/customers/{customerId}/ledger:
     get:
       description: "Posted sales invoices (debit) and posted credit notes (credit),\
@@ -11371,6 +11628,78 @@ paths:
       summary: Opening balance and group
       tags:
       - Party terms
+  /api/v1/parties/{id}/transport-defaults:
+    get:
+      description: ETag = the party's version. Includes the transport mode and vehicle
+        type options.
+      operationId: getPartyTransportDefaults
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: The defaults
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: "Default transporter, transport mode and vehicle type"
+      tags:
+      - Party transport defaults
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyTransportDefaults
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyTransportDefaultsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: "PARTY_TRANSPORTER_INVALID, PARTY_TRANSPORT_MODE_INVALID, PARTY_VEHICLE_TYPE_INVALID,\
+            \ PARTY_TRANSPORT_DEFAULTS_OFF"
+      summary: Set the default transport
+      tags:
+      - Party transport defaults
   /api/v1/parties/{partyId}/licences/{licenceId}/scan:
     get:
       operationId: licenceScan
@@ -24877,6 +25206,316 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerGroup"
+    CustomerHistoryAccess:
+      type: object
+      properties:
+        billsVisible:
+          type: boolean
+        branchLimited:
+          type: boolean
+        outstandingVisible:
+          type: boolean
+        prescriptionsVisible:
+          type: boolean
+        returnsVisible:
+          type: boolean
+    CustomerHistoryBill:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        paymentMode:
+          type: string
+        total:
+          type: string
+    CustomerHistoryBillPage:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        filteredTotal:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryBill"
+        mergedIntoId:
+          type: string
+          format: uuid
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerHistoryCustomer:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        groupName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+    CustomerHistoryDoctor:
+      type: object
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        prescriptions:
+          type: integer
+          format: int64
+    CustomerHistoryFigures:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        billCount:
+          type: integer
+          format: int64
+        creditNotesTotal:
+          type: string
+        firstPurchaseDate:
+          type: string
+          format: date
+        invoicedTotal:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        returnCount:
+          type: integer
+          format: int64
+        totalBilled:
+          type: string
+    CustomerHistoryOutstanding:
+      type: object
+      properties:
+        amount:
+          type: string
+        asOf:
+          type: string
+          format: date
+        overdue:
+          type: string
+        side:
+          type: string
+    CustomerHistoryPrescription:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+    CustomerHistoryPrescriptionPage:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        doctors:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryDoctor"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryPrescription"
+        mergedIntoId:
+          type: string
+          format: uuid
+        page:
+          type: integer
+          format: int32
+        purpose:
+          type: string
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        withoutDoctor:
+          type: integer
+          format: int64
+    CustomerHistoryRefill:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryRefillItem"
+        minPurchases:
+          type: integer
+          format: int32
+        top:
+          type: integer
+          format: int32
+        windowFrom:
+          type: string
+          format: date
+        windowMonths:
+          type: integer
+          format: int32
+        windowTo:
+          type: string
+          format: date
+    CustomerHistoryRefillItem:
+      type: object
+      properties:
+        expectedNext:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        purchases:
+          type: integer
+          format: int32
+        typicalGapDays:
+          type: integer
+          format: int32
+    CustomerHistoryReturn:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        settleMode:
+          type: string
+        total:
+          type: string
+    CustomerHistoryReturnPage:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        filteredTotal:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryReturn"
+        mergedIntoId:
+          type: string
+          format: uuid
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerHistorySummary:
+      type: object
+      properties:
+        access:
+          $ref: "#/components/schemas/CustomerHistoryAccess"
+        customer:
+          $ref: "#/components/schemas/CustomerHistoryCustomer"
+        figures:
+          $ref: "#/components/schemas/CustomerHistoryFigures"
+        notes:
+          type: array
+          items:
+            type: string
+        outstanding:
+          $ref: "#/components/schemas/CustomerHistoryOutstanding"
+        refill:
+          $ref: "#/components/schemas/CustomerHistoryRefill"
     CustomerLedgerBalance:
       type: object
       properties:
@@ -30757,6 +31396,55 @@ components:
         version:
           type: integer
           format: int64
+    PartyTransportDefaults:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        transportMode:
+          type: string
+        transportModeLabel:
+          type: string
+        transportModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        transporterActive:
+          type: boolean
+        transporterId:
+          type: string
+        transporterName:
+          type: string
+        vehicleType:
+          type: string
+        vehicleTypeLabel:
+          type: string
+        vehicleTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        version:
+          type: integer
+          format: int64
+    PartyTransportDefaultsRequest:
+      type: object
+      properties:
+        transportMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]*"
+        transporterId:
+          type: string
+          format: uuid
+        vehicleType:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]*"
     PendingOrderLine:
       type: object
       properties:

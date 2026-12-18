@@ -4,6 +4,7 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -205,6 +206,57 @@ public class PrescriptionStore {
         jdbc.update("insert into prescription_access_event (id, tenant_id, prescription_id, actor_id, purpose, accessed_at) values (:id, :tenant, :prescription, :actor, :purpose, :now)",
                 new MapSqlParameterSource("id", Uuids.v7()).addValue("tenant", tenantId).addValue("prescription", prescriptionId)
                         .addValue("actor", actor).addValue("purpose", purpose).addValue("now", Timestamp.from(now)));
+    }
+
+    /** Metadata of a prescription found through its linked invoice: no patient field, no ciphertext is read. */
+    public record LinkedRow(UUID id, LocalDate rxDate, String schedule, String rxNumber, UUID branchId, UUID invoiceId,
+            String invoiceNumber, UUID doctorId, String doctorName) { }
+
+    public record DoctorTally(UUID doctorId, String doctorName, long prescriptions) { }
+
+    private static final String LINKED_WHERE = " where p.tenant_id = :tenantId and p.invoice_id in (:invoiceIds)"
+            + " and p.branch_id in (:branchIds)";
+
+    public long countLinked(UUID tenantId, Collection<UUID> invoiceIds, Collection<UUID> branchIds) {
+        Long n = jdbc.queryForObject("select count(*) from prescription p" + LINKED_WHERE,
+                linked(tenantId, invoiceIds, branchIds), Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** Newest prescription date first, ties by creation time and id so pages never overlap. */
+    public List<LinkedRow> pageLinked(UUID tenantId, Collection<UUID> invoiceIds, Collection<UUID> branchIds,
+            int offset, int size) {
+        return jdbc.query("""
+                select p.id, p.rx_date, p.schedule_code, p.rx_number, p.branch_id, p.invoice_id,
+                       p.invoice_number_snapshot, p.doctor_id, p.doctor_name_snapshot
+                  from prescription p""" + LINKED_WHERE
+                + " order by p.rx_date desc nulls last, p.created_at desc, p.id limit :size offset :offset",
+                linked(tenantId, invoiceIds, branchIds).addValue("size", size).addValue("offset", offset),
+                (rs, n) -> {
+                    Date d = rs.getDate("rx_date");
+                    return new LinkedRow(rs.getObject("id", UUID.class), d == null ? null : d.toLocalDate(),
+                            rs.getString("schedule_code"), rs.getString("rx_number"), rs.getObject("branch_id", UUID.class),
+                            rs.getObject("invoice_id", UUID.class), rs.getString("invoice_number_snapshot"),
+                            rs.getObject("doctor_id", UUID.class), rs.getString("doctor_name_snapshot"));
+                });
+    }
+
+    /** Prescribers named on the matching prescriptions, most prescriptions first. Prescriptions with no prescriber are not listed. */
+    public List<DoctorTally> doctorTallies(UUID tenantId, Collection<UUID> invoiceIds, Collection<UUID> branchIds) {
+        return jdbc.query("""
+                select p.doctor_id, max(p.doctor_name_snapshot) as doctor_name, count(*) as n
+                  from prescription p""" + LINKED_WHERE + """
+                   and p.doctor_id is not null
+                 group by p.doctor_id
+                 order by count(*) desc, max(p.doctor_name_snapshot), p.doctor_id""",
+                linked(tenantId, invoiceIds, branchIds),
+                (rs, n) -> new DoctorTally(rs.getObject("doctor_id", UUID.class), rs.getString("doctor_name"),
+                        rs.getLong("n")));
+    }
+
+    private static MapSqlParameterSource linked(UUID tenantId, Collection<UUID> invoiceIds, Collection<UUID> branchIds) {
+        return new MapSqlParameterSource("tenantId", tenantId).addValue("invoiceIds", invoiceIds)
+                .addValue("branchIds", branchIds);
     }
 
     private static String where() {
