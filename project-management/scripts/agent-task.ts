@@ -505,7 +505,7 @@ async function main() {
     }
 
     case "comment":
-      mustOwn(t, me);
+      // Comments change no state, and the accept / review flows must be able to leave findings on a card someone else owns.
       await addComment(t, me, rest.join(" "));
       console.log(`Commented on ${tag(t)}.`);
       break;
