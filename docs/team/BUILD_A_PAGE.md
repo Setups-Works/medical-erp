@@ -113,13 +113,13 @@ Push the branch and open **one PR into `develop`** with the template. It must co
 npm run agent-task -- finish-page "/masters/items/[id]" "what changed · https://github.com/<org>/<repo>/pull/<n> · how verified"
 ```
 
-It needs the PR link, ticks both cards' checklists, moves both cards to **In review**, and notifies Nitheesh. Then **stop**: don't start the next page until the developer says so.
+It needs the PR link, ticks both cards' checklists, moves both cards to **In review**, and notifies Nitheesh. Then wait for green CI, merge (self-merge gate), confirm the page reads Implemented, and take the next page: the whole sequence is in [PAGE_RUNBOOK.md](PAGE_RUNBOOK.md).
 
 **Only part of the page this phase?** If a feature on the page belongs to a later phase and isn't built, add `--partial`. On merge the cards go to Done but the page stays open; the next slice is started with `start-page` again (it reopens the cards).
 
 ## 8. After merge (automatic)
 
-Nitheesh or Meyyarivu (repository maintainers) review and merge (nobody merges their own PR). The **Hub on merge** workflow then runs `npm run agent-task -- merged <BE#> <FE#> --pr <url>` as Nitheesh, which:
+You merge your own PR into `develop` once every CI check is green and you self-reviewed it (self-merge gate, AGENTS.md §8 step 7); Nitheesh or Meyyarivu own merges into `main`. The **Hub on merge** workflow then runs `npm run agent-task -- merged <BE#> <FE#> --pr <url>` as Nitheesh, which:
 
 - ticks **BE ready + FE ready** on Hub → Pages and marks the page **Completed**;
 - moves every feature on the page whose pages are **all** Completed to **Done** (Hub → Features);

@@ -1,5 +1,7 @@
 # Ship MENO: the simple plan to finish the whole software
 
+**Step-by-step for one page (what the AI follows after a developer pastes the prompt): [PAGE_RUNBOOK.md](PAGE_RUNBOOK.md).**
+
 One page to read, one Hub page to watch (**Hub → Ship MENO**), four prompts to paste. This does not replace the detailed playbooks; it tells you which one to use and when.
 
 ## The idea
@@ -18,22 +20,28 @@ The Hub computes this live; **Ship MENO** shows it for the whole software, and *
 
 1. **Take**: paste the Builder prompt. It runs `npm run agent-task -- next` and takes the first free page, so nobody collides.
 2. **Build**: one page, end to end (SQL, backend, frontend, tests, docs), one branch. Playbook: `docs/team/BUILD_A_PAGE.md`.
-3. **Open the PR** into `develop` with `Hub tasks: #BE #FE`, run `finish-page`. **Do not wait for CI or review**; start the next page on a fresh branch.
-4. **Merge**: Nitheesh or Meyyarivu review and merge (`review-merge` skill). The merge workflow ticks BE / FE ready and moves the cards to Done.
+3. **Open the PR** into `develop` with `Hub tasks: #BE #FE`, run `finish-page`. Start the next page on a fresh branch while CI runs.
+4. **Merge**: when every CI check is green and you self-reviewed, **you merge your own PR into `develop`** (self-merge gate below). The merge workflow ticks BE / FE ready and moves the cards to Done. Nitheesh or Meyyarivu merge into `main` and run `review-merge` when a PR needs a second look.
 5. **Close**: Closer prompt (`close-phase` skill): sync features, accept full pages, build what is missing, until the gate is open.
 
 ## Who does what
 
 | Person | Prompt | Never |
 |---|---|---|
-| Every developer (with their AI) | **Builder** | merge own PR, commit to `main` / `develop`, move a card to Done |
+| Every developer (with their AI) | **Builder** | merge into `main`, merge with a red or pending check or `--admin`, commit to `main` / `develop` directly, move a card to Done |
 | Nitheesh, Meyyarivu | **Merger**, **Closer** | merge a PR that fails the checklist below |
 | Anyone | **Auditor** (read-only) | change code |
 | `@prakalya` | signs off researched rules in `docs/compliance/signoff/` | |
 
-**After you open your PR**, the checklist is: PR titled as the brief printed · `finish-page` ran · CI failing? fix it on your branch before taking new work · you did not merge it · you started the next free page. Merging stays with the two maintainers on purpose (AGENTS.md §9: nobody merges their own PR); the Hub does the ticking, so a merge is one click, not extra paperwork.
+**After you open your PR**, the checklist is: PR titled as the brief printed · `finish-page` ran · CI failing? fix it on your branch before taking new work · once CI is green you merged it into `develop` yourself · you started the next free page. See the self-merge gate below; the Hub does the ticking, so a merge is one command.
 
-## Merge checklist (maintainers)
+## Self-merge gate (owner decision, 2026-12-18)
+
+Self-merge gate (owner decision): you may merge your own PR into `develop` yourself, but only when ALL CI checks are green, the branch is up to date with `develop`, you self-reviewed the diff against AGENTS.md §4, and no review comment is unresolved. Use `gh pr merge <n> --merge`; never `--admin`, never bypass a failing or pending check, never merge into `main` (releases to `main` stay with Nitheesh or Meyyarivu). Never move a card to Done yourself: the merge workflow does it.
+
+Branch protection or required checks on GitHub still apply; if the merge is refused, fix the cause, never route around it.
+
+## Merge checklist (every developer's AI before it merges)
 
 - DONE WHEN list ticked honestly; a partial slice says what is not built and keeps its page open.
 - Module boundaries respected; tenant isolation, RLS, and a **cross-tenant test** for every new endpoint.
@@ -58,13 +66,17 @@ A feature tagged for an early phase can list a page from a later phase (for exam
 
 **Hub → Pages + prompts** (`/ship/pages`) lists every page of every phase with its features and state. Each page has a **Copy prompt** button: a prompt that makes the AI audit the page, then build every open feature on it in one branch and one PR (source: `pageAllFeaturesPrompt` in `project-management/src/lib/ship.ts`). Filter by phase, search by page, route or feature id.
 
+## One list, one definition of done
+
+**Hub → Pages + prompts** shows the same three tracks as **Build plan** (pages, features, board cards), read from one source (`src/lib/reports.ts`), so the numbers always match. It lists every page with its features and a prompt, and every open board card (foundation, decisions, QA, compliance) with a prompt. When every page, every feature and every board card is Implemented, the banner turns green: the build is complete and Build plan's phase gates are open. The release gates then decide when it is complete. A feature of phase P3 can sit on a P5 to P7 page, so a phase tab lists the pages that hold that phase's open features too.
+
 ## Finish everything
 
 Every page prompt, the Builder and the **Finisher** share one "complete means" bar (`COMPLETE_BAR` in `ship.ts`): all features working on the real API, DB + backend + frontend, four-layer validation, nothing hard-coded, tests with no skips, docs updated, unconfirmed rules built as configuration. After a page the AI takes the next free page. **The software is built when every page on Hub → Pages + prompts is Completed**; it is complete when the release gates below are also signed off. The **Finisher** prompt (Ship MENO → Prompts, or the button on Pages + prompts) runs that loop across all pages in phase order.
 
 ## Status words and ticking (Pages + prompts)
 
-Pages: **To build** (nobody started) → **Building** → **In review** (PR open) → **Implemented** (Completed); **Partial** stays open on purpose. Features: To build → Building → In review → QA → **Implemented** (Done). Only a maintainer ticks: **Accept page…** (after reviewing and merging the PR: BE + FE ready, cards Done, page Implemented, its features updated) and **Sync features** (moves every feature to Implemented whose pages are all Implemented). The AI never ticks. The banner turns green, "Software build complete", only when every page and every feature is Implemented; then the release gates decide when it is complete.
+Pages: **To build** (nobody started) → **Building** → **In review** (PR open) → **Implemented** (Completed); **Partial** stays open on purpose. Features: To build → Building → In review → QA → **Implemented** (Done). The merge ticks pages and cards automatically; a maintainer only fixes drift: **Accept page…** (after reviewing and merging the PR: BE + FE ready, cards Done, page Implemented, its features updated) and **Sync features** (moves every feature to Implemented whose pages are all Implemented). The AI never moves a card by hand. The banner turns green, "Software build complete", only when every page and every feature is Implemented; then the release gates decide when it is complete.
 
 ## The prompts
 

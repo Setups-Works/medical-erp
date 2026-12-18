@@ -47,7 +47,7 @@ Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask 
      feat(<area>): <PAGE NAME> page · BE #<n> FE #<n> · DB | no DB · <FEATURE IDs>
    with the line "Hub tasks: #<BE#> #<FE#>", the DONE WHEN list ticked, test evidence, screenshots (light and dark).
    Then: npm run agent-task -- finish-page "<ROUTE>" "what changed · PR link · how verified"   (add --partial if a later-phase feature is not built).
-   STOP. Nitheesh or Meyyarivu (repository maintainers) review and merge; the merge ticks the Hub. Never merge your own PR, never commit to main or develop, never move a card to Done yourself.
+   When every CI check is green, merge your own PR into develop (gh pr merge <n> --merge; never --admin, never a red or pending check, never into main); the merge ticks the Hub. Never commit to main or develop directly, never move a card to Done yourself.
 ````
 
 Whole-software view, all four role prompts (builder, merger, closer, auditor) and the after-PR checklist: [SHIP_MENO.md](SHIP_MENO.md) · [AGENT_PROMPTS.md](AGENT_PROMPTS.md) · Hub → Ship MENO.
@@ -59,7 +59,7 @@ The prompts copied from the Hub end with an **AUTONOMY** block. The developer pa
 ## Rules that make it safe in every tool
 
 - One page per developer at a time; the Hub refuses a page someone else holds.
-- Never push to `main` or `develop`; never merge your own PR.
+- Never push to `main` or `develop`; merge your own PR into `develop` only once all CI checks are green (self-merge gate in SHIP_MENO.md), never into `main`.
 - If CI is red after you push, read the failing job and fix it on your branch before asking for review.
 - Your Hub identity comes from `project-management/.env.local` (`HUB_AGENT_AS`); if it is missing, ask Nitheesh, do not invent one.
 

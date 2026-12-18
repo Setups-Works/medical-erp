@@ -7,36 +7,17 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/page";
 import { Badge, Button, Progress, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { useTasks } from "@/lib/client";
-import { useLookups } from "@/lib/maps";
-import { PHASES, buildReport, currentPhase } from "@/lib/phase-gate";
+import { PHASES } from "@/lib/phase-gate";
+import { useReports } from "@/lib/reports";
 import { useProductMap } from "@/lib/product";
 import { AFTER_PR, PROMPTS, RELEASE_GATES, STEPS, overall, unlockers } from "@/lib/ship";
-import type { TaskT } from "@/lib/types";
 
 const STATE_TINT = { free: "green", started: "amber", review: "violet" } as const;
 const STATE_LABEL = { free: "Free: take it", started: "In progress", review: "In review" } as const;
 
 export default function Ship() {
   const { data: map } = useProductMap();
-  const { userMap } = useLookups();
-  // One query per phase keeps each under the API's 500-card cap; hooks stay in a fixed order.
-  const t0 = useTasks("phase=P0&limit=500");
-  const t1 = useTasks("phase=P1&limit=500");
-  const t2 = useTasks("phase=P2&limit=500");
-  const t3 = useTasks("phase=P3&limit=500");
-  const t4 = useTasks("phase=P4&limit=500");
-  const t5 = useTasks("phase=P5&limit=500");
-  const t6 = useTasks("phase=P6&limit=500");
-  const t7 = useTasks("phase=P7&limit=500");
-  const loaded = [t0, t1, t2, t3, t4, t5, t6, t7].every((t) => t.data);
-  const byPhase = useMemo<Record<string, TaskT[]>>(
-    () => ({ P0: t0.data ?? [], P1: t1.data ?? [], P2: t2.data ?? [], P3: t3.data ?? [], P4: t4.data ?? [], P5: t5.data ?? [], P6: t6.data ?? [], P7: t7.data ?? [] }),
-    [t0.data, t1.data, t2.data, t3.data, t4.data, t5.data, t6.data, t7.data],
-  );
-  const names = useMemo(() => new Map([...userMap.entries()].map(([id, u]) => [id, u.name] as [string, string])), [userMap]);
-  const reports = useMemo(() => (map && loaded ? Object.fromEntries(PHASES.map((p) => [p, buildReport(map, byPhase[p], p, names)])) : null), [map, loaded, byPhase, names]);
-  const now = useMemo(() => (map && loaded ? currentPhase(map, byPhase) : null), [map, loaded, byPhase]);
+  const { reports, now } = useReports();
   const o = useMemo(() => (reports ? overall(reports) : null), [reports]);
   const un = useMemo(() => (map && reports ? unlockers(map, reports) : null), [map, reports]);
   const drift = reports ? PHASES.reduce((n, p) => n + reports[p].drift.length, 0) : 0;
@@ -215,7 +196,7 @@ export default function Ship() {
           {/* After the PR */}
           <section className="card mb-4 p-4">
             <h2 className="text-[15.5px] font-semibold">After you open your PR (everyone)</h2>
-            <p className="mb-2 mt-0.5 text-[12.5px] text-ink-3">Nobody merges their own PR: Nitheesh or Meyyarivu merge, and the merge updates the Hub by itself.</p>
+            <p className="mb-2 mt-0.5 text-[12.5px] text-ink-3">Self-merge gate: once every CI check is green and you self-reviewed, merge your own PR into develop (never --admin, never into main). The merge updates the Hub by itself.</p>
             <ul className="space-y-1.5">
               {AFTER_PR.map((x) => (
                 <li key={x} className="flex items-start gap-2 text-[13px]">
