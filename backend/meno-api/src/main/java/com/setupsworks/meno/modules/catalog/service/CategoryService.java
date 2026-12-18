@@ -1,10 +1,13 @@
 package com.setupsworks.meno.modules.catalog.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
@@ -31,6 +34,9 @@ public class CategoryService {
     public static final String KIND_CATEGORY = "CATEGORY";
     public static final String KIND_THERAPEUTIC_CLASS = "THERAPEUTIC_CLASS";
 
+    private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
     private final CategoryStore store;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
@@ -45,13 +51,13 @@ public class CategoryService {
 
     /** {@code parentId} / {@code parentName} are null for a top-level group. {@code version} is also the ETag. */
     public record Category(UUID id, String kind, UUID parentId, String parentName, String name, boolean active,
-            Instant updatedAt, long version) {
+            String maxDiscountPct, Instant updatedAt, long version) {
     }
 
-    public record NewCategory(String kind, UUID parentId, String name) {
+    public record NewCategory(String kind, UUID parentId, String name, String maxDiscountPct) {
     }
 
-    public record CategoryChange(String name, boolean active, long version) {
+    public record CategoryChange(String name, boolean active, String maxDiscountPct, long version) {
     }
 
     @Transactional(readOnly = true)
@@ -73,6 +79,7 @@ public class CategoryService {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_CATEGORY_KIND_UNKNOWN",
                     "Choose category or therapeutic class.");
         }
+        BigDecimal maxDiscountPct = maxDiscountPct(c.kind(), c.maxDiscountPct());
         if (c.parentId() != null) {
             // 404 for another tenant's group too: the lookup is tenant-scoped.
             CategoryStore.Row parent = store.find(tenantId, c.parentId(), false).orElseThrow(CategoryService::notFound);
@@ -86,12 +93,16 @@ public class CategoryService {
         }
         UUID id;
         try {
-            id = store.insert(tenantId, c.kind(), c.parentId(), c.name(), userId, clock.instant());
+            id = store.insert(tenantId, c.kind(), c.parentId(), c.name(), maxDiscountPct, userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw nameTaken(); // another save took the name between the check and the insert
         }
+        Map<String, Object> after = new java.util.LinkedHashMap<>();
+        after.put("name", c.name());
+        after.put("kind", c.kind());
+        after.put("maxDiscountPct", text(maxDiscountPct));
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ITEM_CATEGORY, id, "Added " + label(c.kind())
-                + " " + c.name()).after(Map.of("name", c.name(), "kind", c.kind())));
+                + " " + c.name()).after(after));
         return view(store.find(tenantId, id, false).orElseThrow(CategoryService::notFound));
     }
 
@@ -105,9 +116,11 @@ public class CategoryService {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
+        BigDecimal maxDiscountPct = maxDiscountPct(current.kind(), c.maxDiscountPct());
         boolean renamed = !current.name().equals(c.name());
         boolean toggled = current.active() != c.active();
-        if (!renamed && !toggled) {
+        boolean discountChanged = !same(current.maxDiscountPct(), maxDiscountPct);
+        if (!renamed && !toggled && !discountChanged) {
             return view(current); // nothing changed: no new version, no audit entry
         }
         if (renamed && store.nameTaken(tenantId, current.kind(), current.parentId(), c.name(), id)) {
@@ -123,7 +136,7 @@ public class CategoryService {
                     "Make its parent group active first.");
         }
         try {
-            store.update(tenantId, id, c.name(), c.active(), userId, clock.instant());
+            store.update(tenantId, id, c.name(), c.active(), maxDiscountPct, userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw nameTaken();
         }
@@ -137,6 +150,10 @@ public class CategoryService {
             before.put("active", current.active());
             after.put("active", c.active());
         }
+        if (discountChanged) {
+            before.put("maxDiscountPct", text(current.maxDiscountPct()));
+            after.put("maxDiscountPct", text(maxDiscountPct));
+        }
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM_CATEGORY, id,
                 "Changed " + label(current.kind()) + " " + c.name()).before(before).after(after));
         return view(store.find(tenantId, id, false).orElseThrow(CategoryService::notFound));
@@ -147,8 +164,33 @@ public class CategoryService {
     }
 
     private static Category view(CategoryStore.Row r) {
-        return new Category(r.id(), r.kind(), r.parentId(), r.parentName(), r.name(), r.active(), r.updatedAt(),
-                r.version());
+        return new Category(r.id(), r.kind(), r.parentId(), r.parentName(), r.name(), r.active(),
+                text(r.maxDiscountPct()), r.updatedAt(), r.version());
+    }
+
+    private static BigDecimal maxDiscountPct(String kind, String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty()) {
+            return null;
+        }
+        if (!KIND_CATEGORY.equals(kind)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_CATEGORY_DISCOUNT_NOT_ALLOWED",
+                    "Discount caps can only be set on medicine categories.");
+        }
+        if (!PERCENT.matcher(value).matches() || new BigDecimal(value).compareTo(HUNDRED) > 0) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "CATALOG_CATEGORY_DISCOUNT_INVALID",
+                    "Enter a maximum discount from 0 to 100, with up to 2 decimals.")
+                    .setProperty("field", "maxDiscountPct");
+        }
+        return new BigDecimal(value).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static String text(BigDecimal value) {
+        return value == null ? null : value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static boolean same(BigDecimal left, BigDecimal right) {
+        return left == null ? right == null : right != null && left.compareTo(right) == 0;
     }
 
     private static MenoException notFound() {

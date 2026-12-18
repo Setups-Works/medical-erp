@@ -14,4 +14,7 @@ import java.util.Optional;
 public interface RoleDiscountLimits {
 
     Optional<BigDecimal> maxDiscountPct(String roleCode);
+
+    /** Strictest configured cap across the signed-in user's assigned roles; empty when none is set. */
+    Optional<BigDecimal> currentUserMaxDiscountPct();
 }

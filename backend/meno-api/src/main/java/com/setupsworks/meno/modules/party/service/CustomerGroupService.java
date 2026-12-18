@@ -52,15 +52,15 @@ public class CustomerGroupService {
         this.clock = clock;
     }
 
-    public record CustomerGroup(UUID id, String name, String discountPct, String creditLimit, Integer creditDays,
-            boolean active, long customers, long version) {
+    public record CustomerGroup(UUID id, String name, String discountPct, String maxDiscountPct, String creditLimit,
+            Integer creditDays, boolean active, long customers, long version) {
     }
 
     public record CustomerGroups(List<CustomerGroup> groups) {
     }
 
-    public record GroupInput(String name, String discountPct, String creditLimit, Integer creditDays,
-            boolean active) {
+    public record GroupInput(String name, String discountPct, String maxDiscountPct, String creditLimit,
+            Integer creditDays, boolean active) {
     }
 
     @Transactional(readOnly = true)
@@ -118,12 +118,18 @@ public class CustomerGroupService {
         if (discount != null && discount.compareTo(HUNDRED) > 0) {
             throw bad("PARTY_GROUP_DISCOUNT_INVALID", "Enter a discount from 0 to 100, with up to 2 decimals.");
         }
+        BigDecimal maxDiscount = decimal(in.maxDiscountPct(), PERCENT, "PARTY_GROUP_MAX_DISCOUNT_INVALID",
+                "Enter a maximum discount from 0 to 100, with up to 2 decimals.");
+        if (maxDiscount != null && maxDiscount.compareTo(HUNDRED) > 0) {
+            throw bad("PARTY_GROUP_MAX_DISCOUNT_INVALID",
+                    "Enter a maximum discount from 0 to 100, with up to 2 decimals.");
+        }
         BigDecimal limit = decimal(in.creditLimit(), MONEY, "PARTY_GROUP_LIMIT_INVALID",
                 "Enter a credit limit in rupees, with up to 2 decimals.");
         if (in.creditDays() != null && (in.creditDays() < 0 || in.creditDays() > 365)) {
             throw bad("PARTY_GROUP_DAYS_INVALID", "Enter credit days from 0 to 365.");
         }
-        return new Group(id, name, discount, limit, in.creditDays(), in.active(), version, 0);
+        return new Group(id, name, discount, maxDiscount, limit, in.creditDays(), in.active(), version, 0);
     }
 
     private static BigDecimal decimal(String raw, Pattern pattern, String code, String message) {
@@ -142,14 +148,15 @@ public class CustomerGroupService {
     }
 
     private static CustomerGroup view(Group g) {
-        return new CustomerGroup(g.id(), g.name(), text(g.discountPct()), text(g.creditLimit()), g.creditDays(),
-                g.active(), g.members(), g.version());
+        return new CustomerGroup(g.id(), g.name(), text(g.discountPct()), text(g.maxDiscountPct()),
+                text(g.creditLimit()), g.creditDays(), g.active(), g.members(), g.version());
     }
 
     private static Map<String, Object> values(Group g) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", g.name());
         m.put("discountPct", text(g.discountPct()));
+        m.put("maxDiscountPct", text(g.maxDiscountPct()));
         m.put("creditLimit", text(g.creditLimit()));
         m.put("creditDays", g.creditDays());
         m.put("active", g.active());

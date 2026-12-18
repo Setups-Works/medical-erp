@@ -135,6 +135,11 @@ All rules here are **(mine, Prakalya to confirm)**: no business rule for PTY-31 
   - **Payments are not recorded** (no payment, voucher or journal exists), so "outstanding" is bills minus debit notes, before payments; the API's first note and the page banner say so.
 - NOT built: **payment reminders** (second half of ACC-09: they need a messaging provider and recorded payments; the page says so), supplier payments, vouchers, journals, the all-suppliers payables view (`/finance/ledgers/suppliers`), customer / retailer receivables (other pages), export, print, interest or TDS.
 
+## PRC-06 party and customer-group discount caps (Hub #200, 18-12-2026)
+- `party.max_discount_pct` and `party_group.max_discount_pct` are separate from the existing default discounts, nullable, and constrained to 0–100. Existing customer-group and party terms forms expose the caps; updates are tenant-scoped and audited.
+- `PartyDiscounts.of(tenantId, partyId)` returns the strictest party/group maximum for pricing. The minimum-cap policy remains unconfirmed and its tenant setting defaults off.
+- Codes: `PARTY_GROUP_MAX_DISCOUNT_INVALID`, `PARTY_DISCOUNT_MAX_INVALID`. These master caps are not yet applied to a posted POS bill; the pricing endpoint only returns an approval-required decision.
+
 
 ## Supplier payments (ACC-02, 17-12-2026)
 - Payments to a supplier live in the `payment` module (`/api/v1/supplier-payments`, page `/finance/payments?supplier=<id>`). The ledger and outstanding pages include them (see `reporting/AGENTS.md`); Supplier details, Ledger and Outstanding link to the Payments page ("Pay / Payments" with `payment.supplier.manage`, "Payments" with only `.view`). `SupplierLookup.names(tenantId, ids)` was added for it.

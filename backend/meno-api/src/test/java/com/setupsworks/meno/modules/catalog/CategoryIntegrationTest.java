@@ -184,6 +184,32 @@ class CategoryIntegrationTest {
     }
 
     @Test
+    void categoryDiscountCapsAreValidatedAndVersioned() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "catdisc", "items-terms");
+        String created = create(owner,
+                "{\"kind\":\"CATEGORY\",\"name\":\"Discounted\",\"maxDiscountPct\":\"12.5\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.maxDiscountPct").value("12.50"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+
+        save(owner, id, 0,
+                "{\"name\":\"Discounted\",\"active\":true,\"maxDiscountPct\":\"10\"}")
+                .andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.maxDiscountPct").value("10.00"));
+        save(owner, id, 1,
+                "{\"name\":\"Discounted\",\"active\":true,\"maxDiscountPct\":\"101\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CATALOG_CATEGORY_DISCOUNT_INVALID"));
+        create(owner,
+                "{\"kind\":\"THERAPEUTIC_CLASS\",\"name\":\"No cap\",\"maxDiscountPct\":\"5\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CATALOG_CATEGORY_DISCOUNT_NOT_ALLOWED"));
+        save(owner, id, 1,
+                "{\"name\":\"Discounted\",\"active\":true,\"maxDiscountPct\":\"\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.maxDiscountPct").doesNotExist());
+    }
+
+    @Test
     void permissionAndAnotherTenant() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "catsa", "items-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "catsb", "items-terms");

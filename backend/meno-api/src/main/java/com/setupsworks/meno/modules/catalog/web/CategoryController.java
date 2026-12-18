@@ -60,7 +60,8 @@ class CategoryController {
     }
 
     @Operation(summary = "Add a category, therapeutic class or sub-group",
-            description = "parentId makes it a sub-group of an active top-level group of the same kind.")
+            description = "parentId makes it a sub-group of an active top-level group of the same kind. "
+                    + "A maximum discount can be set on medicine categories only.")
     @ApiResponse(responseCode = "201", description = "Added; ETag = its version")
     @ApiResponse(responseCode = "400", description = "CATALOG_CATEGORY_KIND_UNKNOWN, CATALOG_CATEGORY_PARENT_INVALID, "
             + "field errors")
@@ -69,11 +70,11 @@ class CategoryController {
     @ApiResponse(responseCode = "409", description = "CATALOG_CATEGORY_NAME_TAKEN")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Category> createCategory(@Valid @RequestBody NewCategoryRequest r) {
-        Category c = service.create(new NewCategory(r.kind(), r.parentId(), r.name().trim()));
+        Category c = service.create(new NewCategory(r.kind(), r.parentId(), r.name().trim(), r.maxDiscountPct()));
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
-    @Operation(summary = "Rename a group or make it active / inactive", description = "If-Match: its version. "
+    @Operation(summary = "Change a group or its discount cap", description = "If-Match: its version. "
             + "Saving without changes keeps the version. Never deleted.")
     @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
@@ -86,7 +87,7 @@ class CategoryController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody CategoryUpdateRequest r) {
         long version = Versions.fromIfMatch(ifMatch);
-        Category c = service.update(id, new CategoryChange(r.name().trim(), r.active(), version));
+        Category c = service.update(id, new CategoryChange(r.name().trim(), r.active(), r.maxDiscountPct(), version));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -95,11 +96,12 @@ class CategoryController {
             @NotBlank @Pattern(regexp = "CATEGORY|THERAPEUTIC_CLASS", message = "Choose category or therapeutic class.")
             String kind,
             UUID parentId,
-            @NotBlank @Size(max = 100) @Pattern(regexp = NO_CONTROL) String name) {
+            @NotBlank @Size(max = 100) @Pattern(regexp = NO_CONTROL) String name,
+            @Size(max = 6) String maxDiscountPct) {
     }
 
     record CategoryUpdateRequest(
             @NotBlank @Size(max = 100) @Pattern(regexp = NO_CONTROL) String name,
-            @NotNull Boolean active) {
+            @NotNull Boolean active, @Size(max = 6) String maxDiscountPct) {
     }
 }

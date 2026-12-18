@@ -83,7 +83,8 @@ class SettingsPageIntegrationTest {
                         "stock.fefo_default", "stock.near_expiry_days", "stock.expiry_block_days", "stock.low_stock_alerts",
                         "reorder.velocity_days", "reorder.lead_time_days", "reorder.cover_days", "party.transport_defaults")))
                 .andExpect(jsonPath("$.groups[1].settings[*].key").value(contains("pricing.round_grand_total",
-                        "pricing.mrp_inclusive", "pricing.loose_sale", "pricing.max_discount_percent")))
+                        "pricing.mrp_inclusive", "pricing.loose_sale", "pricing.max_discount_percent",
+                        "pricing.discount_caps_enabled")))
                 .andExpect(jsonPath("$.groups[2].settings[*].key").value(contains("invoice.paper_size",
                         "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id",
                         "invoice.declaration")))
@@ -101,6 +102,8 @@ class SettingsPageIntegrationTest {
                 .andExpect(jsonPath("$.groups[0].settings[3].options").isEmpty())
                 .andExpect(jsonPath("$.groups[1].settings[1].type").value("BOOLEAN"))
                 .andExpect(jsonPath("$.groups[1].settings[1].value").value("true"))
+                .andExpect(jsonPath("$.groups[1].settings[4].defaultValue").value("false"))
+                .andExpect(jsonPath("$.groups[1].settings[4].value").value("false"))
                 .andExpect(jsonPath("$.groups[2].settings[0].options.length()").value(5));
 
         // If-Match is required; the body is checked against the definitions, key by key.

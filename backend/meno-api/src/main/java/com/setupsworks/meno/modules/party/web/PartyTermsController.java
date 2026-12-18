@@ -37,7 +37,7 @@ class PartyTermsController {
     }
 
     record PartyDiscountsRequest(@Size(max = 6) String discountPct, @Size(max = 6) String cashDiscountPct,
-            @Size(max = 6) String specialDiscountPct) {
+            @Size(max = 6) String specialDiscountPct, @Size(max = 6) String maxDiscountPct) {
     }
 
     private final PartyTermsService service;
@@ -83,7 +83,7 @@ class PartyTermsController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody PartyDiscountsRequest r) {
         return tagged(service.setDiscounts(id, r.discountPct(), r.cashDiscountPct(), r.specialDiscountPct(),
-                Versions.fromIfMatch(ifMatch)));
+                r.maxDiscountPct(), Versions.fromIfMatch(ifMatch)));
     }
 
     private static ResponseEntity<PartyTerms> tagged(PartyTerms t) {

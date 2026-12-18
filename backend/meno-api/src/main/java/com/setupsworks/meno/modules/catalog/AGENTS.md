@@ -386,3 +386,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Stored only: billing and purchase apply none of them yet (PRC-13's "block below cost" is a ⚠ policy for billing). Builder's ranges, Prakalya to confirm: discounts and commission 0 to 100, mark-up 0 to 1000, lead time 0 to 365.
 - Not built: default warehouses (CAT-27, no warehouses), item images (CAT-13), openFDA (INT-10, only for CAT-21), cold-chain storage reports (INV-14; the storage condition is already chosen on the page), a bundled medicine database (CAT-10: needs a written licence, R-30 / R-46; the DrugDB search-and-fill already covers quick item creation).
 - Party merge (PTY-31): `CatalogPartyMergeListener` re-points `item_preferred_supplier` rows to the surviving supplier (an item that already lists the survivor keeps its list).
+
+## PRC-06 category discount caps (Hub #200, 18-12-2026)
+- `item_category.max_discount_pct` is nullable and constrained to 0–100; only `CATEGORY` rows may set it. Existing category create/edit forms and `/api/v1/item-categories` validate, audit and return the cap. A category's child group is also considered by the pricing evaluator.
+- No cap is set on therapeutic classes. The evaluator is disabled by default pending business sign-off; sales posting does not yet consume it.

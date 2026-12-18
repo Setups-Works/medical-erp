@@ -1682,7 +1682,7 @@ const addItemHandlers = [
 ];
 
 // ---- categories, therapeutic classes and storage conditions (CAT-06), in memory for the dev session
-type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; updatedAt: string; version: number };
+type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; maxDiscountPct?: string; updatedAt: string; version: number };
 type MockStorage = { id: string; name: string; minTempC?: number; maxTempC?: number; coldChain: boolean; active: boolean; updatedAt: string; version: number };
 const mockGroups: MockGroup[] = [];
 const mockStorage: MockStorage[] = [];
@@ -1712,14 +1712,17 @@ const categoryHandlers = [
       const b = await body(request);
       const kind = String(b.kind ?? "");
       const name = str(b.name);
+      const maxRaw = str(b.maxDiscountPct);
       if (kind !== "CATEGORY" && kind !== "THERAPEUTIC_CLASS") return invalid("COMMON_VALIDATION_FAILED", "Choose category or therapeutic class.");
       if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      if (maxRaw && kind !== "CATEGORY") return problem(400, "CATALOG_CATEGORY_DISCOUNT_NOT_ALLOWED", "Discount caps can only be set on medicine categories.");
+      if (maxRaw && (!/^\d{1,3}(\.\d{1,2})?$/.test(maxRaw) || Number(maxRaw) > 100)) return problem(400, "CATALOG_CATEGORY_DISCOUNT_INVALID", "Enter a maximum discount from 0 to 100, with up to 2 decimals.", { field: "maxDiscountPct" });
       const parentId = str(b.parentId);
       const parent = parentId ? mockGroups.find((g) => g.id === parentId) : undefined;
       if (parentId && !parent) return problem(404, "CATALOG_CATEGORY_NOT_FOUND", "This group doesn't exist.");
       if (parent && (parent.kind !== kind || parent.parentId || !parent.active)) return invalid("CATALOG_CATEGORY_PARENT_INVALID", "Pick an active top-level group of the same kind as the parent.");
       if (groupNameTaken(kind, parentId, name)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
-      const group: MockGroup = { id: newId(), kind, parentId, parentName: parent?.name, name, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      const group: MockGroup = { id: newId(), kind, parentId, parentName: parent?.name, name, active: true, maxDiscountPct: maxRaw ? Number(maxRaw).toFixed(2) : undefined, updatedAt: new Date().toISOString(), version: 0 };
       mockGroups.push(group);
       return HttpResponse.json(group, { status: 201, headers: { ETag: '"0"' } });
     }),
@@ -1734,13 +1737,17 @@ const categoryHandlers = [
       if (ifMatchOf(request) !== group.version) return conflict();
       const b = await body(request);
       const name = str(b.name);
+      const maxRaw = str(b.maxDiscountPct);
       if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      if (maxRaw && group.kind !== "CATEGORY") return problem(400, "CATALOG_CATEGORY_DISCOUNT_NOT_ALLOWED", "Discount caps can only be set on medicine categories.");
+      if (maxRaw && (!/^\d{1,3}(\.\d{1,2})?$/.test(maxRaw) || Number(maxRaw) > 100)) return problem(400, "CATALOG_CATEGORY_DISCOUNT_INVALID", "Enter a maximum discount from 0 to 100, with up to 2 decimals.", { field: "maxDiscountPct" });
+      const maxDiscountPct = maxRaw ? Number(maxRaw).toFixed(2) : undefined;
       const active = b.active !== false;
-      if (name === group.name && active === group.active) return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
+      if (name === group.name && active === group.active && maxDiscountPct === group.maxDiscountPct) return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
       if (name !== group.name && groupNameTaken(group.kind, group.parentId, name, group.id)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
       if (!active && !group.parentId && mockGroups.some((g) => g.parentId === group.id && g.active)) return problem(409, "CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN", "Make its sub-groups inactive first.");
       if (active && !group.active && group.parentId && !mockGroups.find((g) => g.id === group.parentId)?.active) return problem(409, "CATALOG_CATEGORY_PARENT_INACTIVE", "Make its parent group active first.");
-      Object.assign(group, { name, active, updatedAt: new Date().toISOString(), version: group.version + 1 });
+      Object.assign(group, { name, active, maxDiscountPct, updatedAt: new Date().toISOString(), version: group.version + 1 });
       mockGroups.filter((g) => g.parentId === group.id).forEach((g) => (g.parentName = name));
       return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
     }),
@@ -4723,15 +4730,15 @@ const wholesaleHandlers = [
   ),
 ];
 // ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
-type MockCustomerGroup = { id: string; name: string; discountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; maxDiscountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
 const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
-const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
+const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; maxDiscountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
 const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
 const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
 const termsView = (tenantId: string, partyId: string) => {
   const t = termsOf(tenantId, partyId);
   const group = (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId);
-  return { partyId, ...t, groupName: group?.name ?? null, groupDiscountPct: group?.discountPct ?? null };
+  return { partyId, ...t, groupName: group?.name ?? null, groupDiscountPct: group?.discountPct ?? null, groupMaxDiscountPct: group?.maxDiscountPct ?? null };
 };
 const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
 const partyTermHandlers = [
@@ -4740,10 +4747,10 @@ const partyTermHandlers = [
     `${API}/customer-groups`,
     withAuth(async ({ tenant, user, request }) => {
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
-      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
       const rows = (mockCustomerGroups[tenant.id] ??= []);
       if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
-      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
       rows.push(row);
       return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
     }),
@@ -4754,8 +4761,8 @@ const partyTermHandlers = [
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
       const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
       if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
-      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
-      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
       return HttpResponse.json(groupView(tenant.id, row));
     }),
   ),
@@ -4775,9 +4782,9 @@ const partyTermHandlers = [
     `${API}/parties/:id/discounts`,
     withAuth(async ({ tenant, user, request, params }) => {
       if (!permissionsOf(user).includes("party.discount.manage")) return denied();
-      const b = (await request.json()) as { discountPct?: string; cashDiscountPct?: string; specialDiscountPct?: string };
+      const b = (await request.json()) as { discountPct?: string; maxDiscountPct?: string; cashDiscountPct?: string; specialDiscountPct?: string };
       const t = termsOf(tenant.id, String(params.id));
-      Object.assign(t, { discountPct: twoDp(b.discountPct), cashDiscountPct: twoDp(b.cashDiscountPct), specialDiscountPct: twoDp(b.specialDiscountPct), version: t.version + 1 });
+      Object.assign(t, { discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), cashDiscountPct: twoDp(b.cashDiscountPct), specialDiscountPct: twoDp(b.specialDiscountPct), version: t.version + 1 });
       return HttpResponse.json(termsView(tenant.id, String(params.id)));
     }),
   ),
@@ -7504,7 +7511,7 @@ const SETTING_DEFS = [
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
-  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
+  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "pricing.discount_caps_enabled", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
 ].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string; pattern?: string });
 /** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
 const settingsVersion: Record<string, number> = {};

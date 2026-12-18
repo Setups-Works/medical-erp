@@ -66,6 +66,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-54 | Place of supply of goods (intra / inter-state) | GST-01, place of supply, IGST, CGST SGST | CA |
 | R-55 | Compensation cess on a line | GST-01, cess, compensation cess | CA |
 | R-56 | E-way bill transport mode and vehicle type options | transport mode, vehicle type, PTY-26 | CA |
+| R-57 | Discount-cap composition and approval | PRC-06, discount cap, maximum discount per role, category discount, party discount | Team |
 
 ## Answers
 
@@ -332,6 +333,11 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Where a medicine's tax row carries a cess %, it is charged on the same value as GST (Compensation Cess Act s.8: for an ad valorem cess the value is determined under CGST s.15) and shown separately; it is not split into CGST and SGST. Composition taxpayers do not collect it. Which rows carry cess is data (`tax_rate.cess`). Nearly all medicines have none.
 - For an MRP that already includes GST and cess, MENO back-calculates at GST % + cess % and splits the tax in the proportion GST : cess: the builder's reading, to be confirmed by the CA, so the vectors stay `draft`.
 - Sources (searched 15-12-2026, confidence B: the Act's definition and a fragment of s.8(2) read via secondary reproductions): https://www.indiacode.nic.in/bitstream/123456789/7772/1/gst-compensation-to-states-act.pdf · https://www.gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Compensation%20Cess-050819.pdf
+
+### R-57 Discount-cap composition and approval — confidence C (business sign-off pending)
+- The official NPPA homepage currently presents IPDMS information and draft retail-price calculation updates, but does not state a rule for item/category/party discount caps, how role caps combine, or when an above-cap discount may be approved. No public source located establishes this commercial policy; this is not a legal conclusion.
+- MENO's proposed minimum-cap composition and approval-required result therefore remain ⚠ unconfirmed. Keep `pricing.discount_caps_enabled` off until Prakalya confirms the rule; the endpoint does not itself approve or post a sale.
+- Source checked 18-12-2026: https://www.nppa.gov.in/en (primary regulator source reviewed; it does not resolve this policy). Confidence C because no source addresses the composition / approval question.
 
 ### R-56 E-way bill transport mode and vehicle type options — confidence B (@prakalya to sign off)
 - The e-way bill asks for a **mode of transport** and, for road movement, a **vehicle type**. Modes: **Road, Rail, Air, Ship** (coded 1, 2, 3, 4 in the NIC e-way bill interface; some integrations also show a fifth "in transit" value, not used here). Vehicle types: **Regular** (`R`) and **Over Dimensional Cargo** (`O`, ODC: a single indivisible load above the limits of rule 93 of the Central Motor Vehicles Rules, 1989; validity is one day per 20 km instead of one day per 200 km). For rail, air and ship the transporter ID and transport document number / date replace the vehicle number.

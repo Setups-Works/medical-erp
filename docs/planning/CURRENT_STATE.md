@@ -2,7 +2,7 @@
 
 > Agents read this to know what exists. **Update it in every PR that changes what works.** Keep it factual: `live` (merged & on staging) · `building` (in progress) · `planned`.
 
-**Phase:** P0 Foundation · **Last updated:** 2026-11-30 · **By:** Nitheesh
+**Phase:** P0 Foundation · **Last updated:** 2026-12-18 · **By:** Ashok
 
 | Area | Status | Notes |
 |---|---|---|
@@ -91,6 +91,8 @@
 | Parties (GSTIN fetch) | partial | Add supplier / customer: Fetch fills name, registration type and billing address from the GST portal where empty; the server re-checks on save, refuses a cancelled GSTIN and stores Active / Suspended (PTY-15, V202612151200, Hub #1178 / #1179, 15-12-2026). **Not built:** warnings at purchase and sale entry, scheduled re-checks, the GSP provider decision (INT-17), PTY-20 to PTY-23, PTY-25, PTY-29, PTY-30. |
 | Supply-chain security | partial | Actions and base images pinned (CI guard), CycloneDX SBOMs per build, signed SLSA provenance on the deployed jar and desktop installers, verified before deploy (SEC-08, Hub #1304 / #1305, 16-12-2026, `docs/security/SUPPLY_CHAIN.md`). **Not done:** branch protection (admin must import the ruleset), image signing (no image is published). The `/platform/security` screen, PLT-44, SEC-07 and SEC-10 are not built here. |
 | Purchase import mapping | partial | `/purchase/import`: read a distributor CSV in the browser, map columns and supplier item codes to medicines, remembered per supplier (PUR-04, V202612161200, Hub #512, 16-12-2026). **Not built:** filling a purchase invoice from it, Excel, distributor templates. |
+
+| Pricing (discount caps, PRC-06) | partial | Existing category, party, customer-group and role settings feed `POST /api/v1/pricing/discount-policy/check` (V202612181400 adds nullable cap columns and `pricing.discount_caps_enabled=false`). The evaluator returns `approvalRequired`, but no POS sale-posting or approval workflow consumes it. Minimum-cap composition and approval behavior remain ⚠ pending Prakalya's sign-off (R-57). |
 
 ## Known decisions pending
 

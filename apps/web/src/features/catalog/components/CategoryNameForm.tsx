@@ -16,14 +16,21 @@ export function CategoryNameForm({ kind, parentId, group, label, onDone }: { kin
   const create = useCreateCategory();
   const update = useUpdateCategory();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<CategoryForm>({ resolver: zodResolver(categoryForm), defaultValues: { name: group?.name ?? "" } });
+  const form = useForm<CategoryForm>({
+    resolver: zodResolver(categoryForm),
+    defaultValues: { name: group?.name ?? "", maxDiscountPct: group?.maxDiscountPct ?? "" },
+  });
   const { errors, isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      if (group) await update.mutateAsync({ id: group.id ?? "", body: { name: v.name, active: group.active ?? true }, version: group.version ?? 0 });
-      else await create.mutateAsync({ kind, parentId, name: v.name });
+      if (group) await update.mutateAsync({
+        id: group.id ?? "",
+        body: { name: v.name, active: group.active ?? true, maxDiscountPct: kind === "CATEGORY" ? v.maxDiscountPct || undefined : undefined },
+        version: group.version ?? 0,
+      });
+      else await create.mutateAsync({ kind, parentId, name: v.name, maxDiscountPct: kind === "CATEGORY" ? v.maxDiscountPct || undefined : undefined });
       onDone();
     } catch (e) {
       setFormError(applyApiError(e, form.setError, NAME_ERRORS));
@@ -36,6 +43,11 @@ export function CategoryNameForm({ kind, parentId, group, label, onDone }: { kin
       <Field label={label} error={errors.name?.message} required>
         <Input autoComplete="off" autoFocus {...form.register("name")} />
       </Field>
+      {kind === "CATEGORY" && (
+        <Field label="Maximum discount (%)" error={errors.maxDiscountPct?.message} hint="Optional. Cap enforcement is off until enabled in Pricing settings.">
+          <Input inputMode="decimal" className="font-mono" {...form.register("maxDiscountPct")} />
+        </Field>
+      )}
       <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
           Cancel

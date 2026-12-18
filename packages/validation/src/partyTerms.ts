@@ -11,6 +11,7 @@ export const customerGroupForm = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(100, "Keep it under 100 characters."),
   // Number() only bounds an already pattern-checked percent; nothing is calculated with it.
   discountPct: z.string().trim().refine((v) => v === "" || (PERCENT.test(v) && Number(v) <= 100), "Enter a discount from 0 to 100, with up to 2 decimals."),
+  maxDiscountPct: z.string().trim().refine((v) => v === "" || (PERCENT.test(v) && Number(v) <= 100), "Enter a maximum discount from 0 to 100, with up to 2 decimals."),
   creditLimit: optionalMoney,
   creditDays: z.string().trim().refine((v) => v === "" || (/^\d{1,3}$/.test(v) && Number(v) <= 365), "Enter credit days from 0 to 365."),
   active: z.boolean(),
@@ -26,7 +27,12 @@ export type OpeningBalanceFormValues = z.infer<typeof openingBalanceForm>;
 /** A party's default discounts (PTY-27): blank clears; 0 to 100 with up to 2 decimals. */
 const partyPercent = z.string().trim().refine((v) => v === "" || (PERCENT.test(v) && Number(v) <= 100), "Enter a percentage from 0 to 100, with up to 2 decimals.");
 
-export const partyDiscountsForm = z.object({ discountPct: partyPercent, cashDiscountPct: partyPercent, specialDiscountPct: partyPercent });
+export const partyDiscountsForm = z.object({
+  discountPct: partyPercent,
+  cashDiscountPct: partyPercent,
+  specialDiscountPct: partyPercent,
+  maxDiscountPct: partyPercent,
+});
 
 export type PartyDiscountsFormValues = z.infer<typeof partyDiscountsForm>;
 

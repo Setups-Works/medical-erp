@@ -3111,7 +3111,7 @@ export interface paths {
         put?: never;
         /**
          * Add a category, therapeutic class or sub-group
-         * @description parentId makes it a sub-group of an active top-level group of the same kind.
+         * @description parentId makes it a sub-group of an active top-level group of the same kind. A maximum discount can be set on medicine categories only.
          */
         post: operations["createCategory"];
         delete?: never;
@@ -3129,7 +3129,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Rename a group or make it active / inactive
+         * Change a group or its discount cap
          * @description If-Match: its version. Saving without changes keeps the version. Never deleted.
          */
         put: operations["updateCategory"];
@@ -5147,6 +5147,26 @@ export interface paths {
          * @description If-Match = the prescription version. The sale must be a posted sale of this business and the prescription's branch. The same sale again changes nothing (200); another sale is 409. Linking is not edited or removed here.
          */
         post: operations["linkInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pricing/discount-policy/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a requested sale discount against configured caps
+         * @description When cap enforcement is disabled, returns allowed=true without looking up item or party caps. Over-cap discounts return approvalRequired=true; this endpoint does not create an approval.
+         */
+        post: operations["check"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8925,6 +8945,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             kind?: string;
+            maxDiscountPct?: string;
             name?: string;
             /** Format: uuid */
             parentId?: string;
@@ -8943,6 +8964,7 @@ export interface components {
         };
         CategoryUpdateRequest: {
             active: boolean;
+            maxDiscountPct?: string;
             name: string;
         };
         CeilingBatchResult: {
@@ -9444,6 +9466,7 @@ export interface components {
             discountPct?: string;
             /** Format: uuid */
             id?: string;
+            maxDiscountPct?: string;
             name?: string;
             /** Format: int64 */
             version?: number;
@@ -9454,6 +9477,7 @@ export interface components {
             creditDays?: number;
             creditLimit?: string;
             discountPct?: string;
+            maxDiscountPct?: string;
             name: string;
         };
         CustomerGroups: {
@@ -10068,6 +10092,13 @@ export interface components {
         };
         DiscountLimitRequest: {
             maxDiscountPct?: number;
+        };
+        DiscountPolicyRequest: {
+            discountPct: string;
+            /** Format: uuid */
+            itemId: string;
+            /** Format: uuid */
+            partyId?: string;
         };
         DiscountUserPage: {
             items?: components["schemas"]["DiscountUserRow"][];
@@ -11957,6 +11988,7 @@ export interface components {
         };
         NewCategoryRequest: {
             kind: string;
+            maxDiscountPct?: string;
             name: string;
             /** Format: uuid */
             parentId?: string;
@@ -12311,6 +12343,7 @@ export interface components {
         PartyDiscountsRequest: {
             cashDiscountPct?: string;
             discountPct?: string;
+            maxDiscountPct?: string;
             specialDiscountPct?: string;
         };
         PartyGroupRequest: {
@@ -12474,7 +12507,9 @@ export interface components {
             effectiveCreditLimit?: string;
             groupDiscountPct?: string;
             groupId?: string;
+            groupMaxDiscountPct?: string;
             groupName?: string;
+            maxDiscountPct?: string;
             openingBalance?: string;
             openingSide?: string;
             /** Format: uuid */
@@ -14025,6 +14060,13 @@ export interface components {
             text?: string;
             /** Format: int32 */
             years?: number;
+        };
+        Result: {
+            allowed?: boolean;
+            approvalRequired?: boolean;
+            enabled?: boolean;
+            maxDiscountPct?: string;
+            requestedDiscountPct?: string;
         };
         RetailDashboard: {
             tiles?: components["schemas"]["RetailTile"][];
@@ -29974,6 +30016,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+        };
+    };
+    check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscountPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description The cap decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description PRICING_DISCOUNT_INVALID or field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description PRICING_ITEM_NOT_FOUND, PRICING_PARTY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
                 };
             };
         };

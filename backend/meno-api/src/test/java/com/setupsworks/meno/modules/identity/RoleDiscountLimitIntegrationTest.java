@@ -221,7 +221,34 @@ class RoleDiscountLimitIntegrationTest {
                 .isZero();
     }
 
+    @Test
+    void currentUserCapIsTheStrictestAssignedRoleAndTenantScoped() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "roleusera", "discount-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "roleuserb", "discount-terms");
+        saveLimit(a, "OWNER", "12");
+        saveLimit(a, "BILLING_OPERATOR", "5");
+        saveLimit(a, "PHARMACIST", "8");
+        saveLimit(b, "OWNER", "25");
+
+        AppUser staff = TenantContext.callAs(a.tenantId(), a.userId(), () -> users.save(new AppUser(a.tenantId(),
+                UUID.randomUUID() + "@staff.test", passwordEncoder.encode("staff-pass-12345"), "Multi-role staff",
+                Set.of("BILLING_OPERATOR", "PHARMACIST"), Instant.now())));
+
+        assertThat(TenantContext.callAs(a.tenantId(), a.userId(), limits::currentUserMaxDiscountPct))
+                .contains(new BigDecimal("12.00"));
+        assertThat(TenantContext.callAs(a.tenantId(), staff.getId(), limits::currentUserMaxDiscountPct))
+                .contains(new BigDecimal("5.00"));
+        assertThat(TenantContext.callAs(b.tenantId(), b.userId(), limits::currentUserMaxDiscountPct))
+                .contains(new BigDecimal("25.00"));
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private void saveLimit(SignedUp who, String role, String pct) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into role_discount_limit (tenant_id, role, max_discount_pct, created_at, updated_at)
+                values (?, ?, ?, now(), now())""", who.tenantId(), role, new BigDecimal(pct)));
+    }
 
     private static String url(String role) {
         return "/api/v1/admin/roles/" + role + "/discount-limit";

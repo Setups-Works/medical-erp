@@ -206,6 +206,8 @@ tags:
   name: Manufacturers
 - description: "One batch: facts and stock, movement ledger, block / recall / release."
   name: Batches
+- description: Evaluate configured discount caps. Does not post or change a sale.
+  name: Discount policy
 - description: "One retail customer on one page: bills, returns, prescriptions, outstanding\
     \ and refill pattern."
   name: Customer history
@@ -8715,7 +8717,7 @@ paths:
       - Medicine categories
     post:
       description: parentId makes it a sub-group of an active top-level group of the
-        same kind.
+        same kind. A maximum discount can be set on medicine categories only.
       operationId: createCategory
       requestBody:
         content:
@@ -8813,7 +8815,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Category"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
-      summary: Rename a group or make it active / inactive
+      summary: Change a group or its discount cap
       tags:
       - Medicine categories
   /api/v1/items:
@@ -13441,6 +13443,46 @@ paths:
       summary: Link a captured prescription to a posted sale
       tags:
       - Prescriptions
+  /api/v1/pricing/discount-policy/check:
+    post:
+      description: "When cap enforcement is disabled, returns allowed=true without\
+        \ looking up item or party caps. Over-cap discounts return approvalRequired=true;\
+        \ this endpoint does not create an approval."
+      operationId: check
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscountPolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: The cap decision
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: PRICING_DISCOUNT_INVALID or field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: "PRICING_ITEM_NOT_FOUND, PRICING_PARTY_NOT_FOUND"
+      summary: Check a requested sale discount against configured caps
+      tags:
+      - Discount policy
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -24112,6 +24154,8 @@ components:
           format: uuid
         kind:
           type: string
+        maxDiscountPct:
+          type: string
         name:
           type: string
         parentId:
@@ -24141,6 +24185,10 @@ components:
       properties:
         active:
           type: boolean
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         name:
           type: string
           maxLength: 100
@@ -25182,6 +25230,8 @@ components:
         id:
           type: string
           format: uuid
+        maxDiscountPct:
+          type: string
         name:
           type: string
         version:
@@ -25202,6 +25252,10 @@ components:
         discountPct:
           type: string
           maxLength: 10
+          minLength: 0
+        maxDiscountPct:
+          type: string
+          maxLength: 6
           minLength: 0
         name:
           type: string
@@ -26299,6 +26353,23 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    DiscountPolicyRequest:
+      type: object
+      properties:
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+          pattern: "^\\d{1,3}(\\.\\d{1,2})?$"
+        itemId:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - discountPct
+      - itemId
     DiscountUserPage:
       type: object
       properties:
@@ -30238,6 +30309,10 @@ components:
           type: string
           minLength: 1
           pattern: CATEGORY|THERAPEUTIC_CLASS
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         name:
           type: string
           maxLength: 100
@@ -31073,6 +31148,10 @@ components:
           type: string
           maxLength: 6
           minLength: 0
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         specialDiscountPct:
           type: string
           maxLength: 6
@@ -31405,7 +31484,11 @@ components:
           type: string
         groupId:
           type: string
+        groupMaxDiscountPct:
+          type: string
         groupName:
+          type: string
+        maxDiscountPct:
           type: string
         openingBalance:
           type: string
@@ -34385,6 +34468,19 @@ components:
         years:
           type: integer
           format: int32
+    Result:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        approvalRequired:
+          type: boolean
+        enabled:
+          type: boolean
+        maxDiscountPct:
+          type: string
+        requestedDiscountPct:
+          type: string
     RetailDashboard:
       type: object
       properties:
