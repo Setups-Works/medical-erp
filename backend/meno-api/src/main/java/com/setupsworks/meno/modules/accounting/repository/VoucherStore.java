@@ -1,0 +1,123 @@
+package com.setupsworks.meno.modules.accounting.repository;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.persistence.Uuids;
+
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/** Vouchers and their entries, and the ledgers they post to, under the caller's RLS tenant. */
+@Repository
+public class VoucherStore {
+
+    public record Entry(UUID ledgerId, String side, BigDecimal amount) {
+    }
+
+    public record Voucher(UUID id, UUID branchId, String narration, BigDecimal total) {
+    }
+
+    private final NamedParameterJdbcTemplate jdbc;
+
+    VoucherStore(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public boolean exists(UUID tenantId, String sourceType, UUID sourceId, String voucherType) {
+        return find(tenantId, sourceType, sourceId, voucherType).isPresent();
+    }
+
+    public Optional<Voucher> find(UUID tenantId, String sourceType, UUID sourceId, String voucherType) {
+        return jdbc.query("""
+                select id, branch_id, narration, total from voucher
+                 where tenant_id = :tenantId and source_type = :st and source_id = :sid and voucher_type = :vt""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("st", sourceType).addValue("sid", sourceId)
+                        .addValue("vt", voucherType),
+                (rs, n) -> new Voucher(rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class),
+                        rs.getString("narration"), rs.getBigDecimal("total"))).stream().findFirst();
+    }
+
+    public List<Entry> entries(UUID tenantId, UUID voucherId) {
+        return jdbc.query("""
+                select ledger_id, side, amount from voucher_entry where tenant_id = :tenantId and voucher_id = :id
+                 order by line_no""", new MapSqlParameterSource("tenantId", tenantId).addValue("id", voucherId),
+                (rs, n) -> new Entry(rs.getObject("ledger_id", UUID.class), rs.getString("side"),
+                        rs.getBigDecimal("amount")));
+    }
+
+    public UUID insert(UUID tenantId, UUID branchId, String voucherType, LocalDate date, String sourceType,
+            UUID sourceId, String narration, List<Entry> entries, UUID userId, Instant now) {
+        UUID id = Uuids.v7();
+        BigDecimal total = entries.stream().filter(e -> "DR".equals(e.side())).map(Entry::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        jdbc.update("""
+                insert into voucher (id, tenant_id, branch_id, voucher_type, voucher_date, source_type, source_id,
+                    narration, total, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :branch, :vt, :date, :st, :sid, :narr, :total, :now, :by, :now, :by)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("branch", branchId, Types.OTHER)
+                        .addValue("vt", voucherType).addValue("date", Date.valueOf(date)).addValue("st", sourceType)
+                        .addValue("sid", sourceId).addValue("narr", narration, Types.VARCHAR).addValue("total", total)
+                        .addValue("now", Timestamp.from(now)).addValue("by", userId, Types.OTHER));
+        int line = 1;
+        for (Entry e : entries) {
+            jdbc.update("""
+                    insert into voucher_entry (id, tenant_id, voucher_id, line_no, ledger_id, side, amount)
+                    values (:id, :tenantId, :voucher, :line, :ledger, :side, :amount)""",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("id", Uuids.v7()).addValue("voucher", id)
+                            .addValue("line", line++).addValue("ledger", e.ledgerId()).addValue("side", e.side())
+                            .addValue("amount", e.amount()));
+        }
+        return id;
+    }
+
+    /** The tenant's ledger for a system code, made from the reference list the first time; null for an unknown code. */
+    public UUID systemLedger(UUID tenantId, String systemCode, UUID userId, Instant now) {
+        var found = jdbc.queryForList("select id from ledger_account where tenant_id = :tenantId and system_code = :c",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("c", systemCode), UUID.class);
+        if (!found.isEmpty()) {
+            return found.get(0);
+        }
+        UUID id = Uuids.v7();
+        int made = jdbc.update("""
+                insert into ledger_account (id, tenant_id, code, name, kind, system_code, created_at, created_by,
+                    updated_at, updated_by)
+                select :id, :tenantId, s.system_code, s.name, s.kind, s.system_code, :now, :by, :now, :by
+                  from system_ledger s where s.system_code = :c
+                on conflict do nothing""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("c", systemCode)
+                        .addValue("now", Timestamp.from(now)).addValue("by", userId, Types.OTHER));
+        if (made == 0 && jdbc.queryForList("select 1 from system_ledger where system_code = :c",
+                new MapSqlParameterSource("c", systemCode), Integer.class).isEmpty()) {
+            return null;
+        }
+        return jdbc.queryForObject("select id from ledger_account where tenant_id = :tenantId and system_code = :c",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("c", systemCode), UUID.class);
+    }
+
+    /** The supplier's own ledger (a liability), made the first time they are posted. */
+    public UUID partyLedger(UUID tenantId, UUID partyId, String code, String name, UUID userId, Instant now) {
+        var found = jdbc.queryForList("select id from ledger_account where tenant_id = :tenantId and party_id = :p",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("p", partyId), UUID.class);
+        if (!found.isEmpty()) {
+            return found.get(0);
+        }
+        UUID id = Uuids.v7();
+        jdbc.update("""
+                insert into ledger_account (id, tenant_id, code, name, kind, party_id, created_at, created_by,
+                    updated_at, updated_by)
+                values (:id, :tenantId, :code, :name, 'LIABILITY', :p, :now, :by, :now, :by)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("code", code)
+                        .addValue("name", name).addValue("p", partyId).addValue("now", Timestamp.from(now))
+                        .addValue("by", userId, Types.OTHER));
+        return id;
+    }
+}

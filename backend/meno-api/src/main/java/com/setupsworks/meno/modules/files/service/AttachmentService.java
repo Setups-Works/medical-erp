@@ -1,6 +1,8 @@
 package com.setupsworks.meno.modules.files.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,7 +49,7 @@ class AttachmentService implements Attachments {
     @Override
     @Transactional
     public Attached add(String ownerType, UUID ownerId, String label, String originalName, byte[] bytes,
-            Set<FileKind> allowed, long maxBytes) {
+            Set<FileKind> allowed, long maxBytes, LocalDate retainUntil) {
         UUID tenantId = TenantContext.requireTenantId();
         String tidy = label == null || label.isBlank() ? null : label.trim();
         if (tidy != null && tidy.length() > 80) {
@@ -67,11 +69,11 @@ class AttachmentService implements Attachments {
         }
         var info = files.put(PURPOSE, originalName, bytes, allowed, maxBytes);
         UUID id = Uuids.v7();
-        links.insert(tenantId, new AttachmentStore.Row(id, ownerType, ownerId, info.id(), tidy),
+        links.insert(tenantId, new AttachmentStore.Row(id, ownerType, ownerId, info.id(), tidy, retainUntil),
                 TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.FILE, id, "Attached " + info.originalName())
                 .after(Map.of("ownerType", ownerType, "ownerId", ownerId.toString(), "fileId", info.id().toString())));
-        return new Attached(id, ownerType, ownerId, tidy, info);
+        return new Attached(id, ownerType, ownerId, tidy, retainUntil, info);
     }
 
     @Override
@@ -79,7 +81,7 @@ class AttachmentService implements Attachments {
     public List<Attached> list(String ownerType, UUID ownerId) {
         UUID tenantId = TenantContext.requireTenantId();
         return links.forOwner(tenantId, ownerType, ownerId).stream().flatMap(r -> files.get(r.fileId()).stream()
-                .map(f -> new Attached(r.id(), r.ownerType(), r.ownerId(), r.label(), f.info()))).toList();
+                .map(f -> new Attached(r.id(), r.ownerType(), r.ownerId(), r.label(), r.retainUntil(), f.info()))).toList();
     }
 
     @Override
@@ -91,10 +93,19 @@ class AttachmentService implements Attachments {
 
     @Override
     @Transactional
-    public boolean remove(String ownerType, UUID ownerId, UUID attachmentId) {
+    public boolean remove(String ownerType, UUID ownerId, UUID attachmentId, boolean legalHold) {
         UUID tenantId = TenantContext.requireTenantId();
         var found = links.find(tenantId, ownerType, ownerId, attachmentId);
-        if (found.isEmpty() || !links.delete(tenantId, attachmentId)) {
+        if (found.isEmpty()) {
+            return false;
+        }
+        LocalDate today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Kolkata")));
+        if (legalHold || (found.get().retainUntil() != null && found.get().retainUntil().isAfter(today))) {
+            throw new MenoException(HttpStatus.CONFLICT, "FILES_RETENTION_ACTIVE", legalHold
+                    ? "A legal hold is on, so no attachment can be removed."
+                    : "This attachment must be kept until " + found.get().retainUntil() + ".");
+        }
+        if (!links.delete(tenantId, attachmentId)) {
             return false;
         }
         audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.FILE, attachmentId, "Removed an attachment")

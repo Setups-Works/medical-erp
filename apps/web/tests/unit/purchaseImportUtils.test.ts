@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeKey, entryExpiry, guessColumns, lineProblems, mapRows, parseCsv, toEntryLine } from "@/features/purchase/importUtils";
+import { codeKey, entryExpiry, guessColumns, lineProblems, mapRows, parseCsv, templateCsv, toEntryLine } from "@/features/purchase/importUtils";
 
 const FIELDS = ["supplierCode", "itemName", "batchNo", "expiry", "qty", "freeQty", "rate", "mrp", "discountPct"];
 
@@ -50,5 +50,11 @@ describe("entryExpiry and toEntryLine (PUR-16)", () => {
   it("turns a read line into an entry line, leaving blanks out", () => {
     const line = { rowNumber: "2", supplierCode: "A1", batchNo: " B7 ", expiry: "08/27", qty: "10", freeQty: "", rate: "12.5", mrp: "20", discountPct: "2" };
     expect(toEntryLine(line, "item-1")).toEqual({ itemId: "item-1", batchNo: "B7", expiry: "08/2027", qty: "10", freeQty: undefined, rate: "12.5", mrp: "20", discountPct: "2" });
+  });
+});
+
+describe("templateCsv (INT-04)", () => {
+  it("writes the column names as one header line, quoting what needs it", () => {
+    expect(templateCsv(["Item code", "Batch, no", 'Say "x"'])).toBe('Item code,"Batch, no","Say ""x"""\n');
   });
 });

@@ -404,6 +404,7 @@ paths:
           - PURCHASING
           - INVENTORY
           - DATA
+          - ACCOUNTS
           - DEVICES
           - OTHER
       - in: query
@@ -1269,6 +1270,7 @@ paths:
           - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
           - RATE_CONTRACT
+          - VOUCHER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -1333,6 +1335,7 @@ paths:
           - PURCHASING
           - INVENTORY
           - DATA
+          - ACCOUNTS
           - DEVICES
           - OTHER
       - in: query
@@ -1491,6 +1494,7 @@ paths:
           - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
           - RATE_CONTRACT
+          - VOUCHER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -24277,6 +24281,9 @@ components:
           format: uuid
         ownerType:
           type: string
+        retainUntil:
+          type: string
+          format: date
     AttachmentSummary:
       type: object
       properties:

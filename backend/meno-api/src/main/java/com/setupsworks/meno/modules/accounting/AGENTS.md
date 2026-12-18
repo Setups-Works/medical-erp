@@ -5,6 +5,9 @@
 ## Built so far (AUT-10 / PLT-26, V202612181700)
 `ledger_account` (opening balances only), the `ledger_openings` import and `GET /api/v1/accounting/opening-balance-check`; see `imports/AGENTS.md`. The rest below is still to build.
 
+## Vouchers (PUR-07, V202612182800)
+`PurchaseVoucherPoster` listens (synchronously, in the posting transaction) to `purchase.api.PurchasePosted` / `PurchaseReversed` and writes `voucher` + `voucher_entry` through `VoucherStore`. Ledgers are found by system code (`system_ledger` copied into `ledger_account` on first use) and by supplier (`ledger_account.party_id`). A voucher is immutable (trigger) and balanced (deferred constraint trigger); one voucher of a kind per source document. Not built: the chart's groups, voucher and ledger screens, trial balance, other documents' postings (sales, returns, payments).
+
 ## Purpose
 Chart of accounts, vouchers auto-posted from events, expenses, books, trial balance, P&L, Tally export.
 

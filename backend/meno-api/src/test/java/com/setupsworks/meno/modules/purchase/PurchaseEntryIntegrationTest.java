@@ -115,6 +115,12 @@ class PurchaseEntryIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVERSED"));
         assertThat(one(a, "select qty::text from stock_balance")).isEqualTo("0.0000");
         assertThat(one(a, "select sum(qty_change)::text from inventory_movement")).isEqualTo("0.0000");
+        // The books are reversed too: two vouchers, and every ledger nets to nothing.
+        assertThat(one(a, "select count(*)::text from voucher")).isEqualTo("2");
+        assertThat(one(a, "select coalesce(sum(case side when 'DR' then amount else -amount end), 0)::text from voucher_entry"))
+                .isEqualTo("0.0000");
+        assertThat(one(a, "select count(*)::text from (select ledger_id from voucher_entry group by ledger_id "
+                + "having sum(case side when 'DR' then amount else -amount end) <> 0) x")).isEqualTo("0");
         // A reversed invoice's number can be entered again.
         call(post(INVOICES), a.bearer(), body(supplier, "SI-1", item, "B1")).andExpect(status().isCreated());
         assertThat(branch).isNotNull();
@@ -136,6 +142,11 @@ class PurchaseEntryIntegrationTest {
         call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null)
                 .andExpect(status().isOk());
         assertThat(one(a, "select landed_cost::text from batch")).isEqualTo("91.8182");
+        // The books: Dr purchase 900, freight 110, input CGST + SGST 54 each; Cr the supplier 1118.
+        assertThat(one(a, "select string_agg(l.name || ' ' || e.side || ' ' || e.amount::text, '; ' order by e.line_no) "
+                + "from voucher_entry e join ledger_account l on l.id = e.ledger_id"))
+                .isEqualTo("Purchase DR 900.0000; Freight Inward DR 110.0000; Input CGST DR 54.0000; "
+                        + "Input SGST DR 54.0000; Local Pharma CR 1118.0000");
         call(post(INVOICES), a.bearer(), body(supplier, "SI-G", item, "B1").replace("\"lines\"",
                 "\"freight\":\"-5\",\"lines\"")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PURCHASE_CHARGE_INVALID"));
@@ -162,7 +173,7 @@ class PurchaseEntryIntegrationTest {
         // Another business sees nothing of it and cannot change it.
         call(get("/api/v1/rate-contracts?supplierId=" + supplier), b.bearer(), null).andExpect(status().isNotFound());
         call(put("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"0\""), b.bearer(),
-                contract.replace("90", "80")).andExpect(status().isNotFound());
+                contract.replace("\"agreedRate\":\"90\"", "\"agreedRate\":\"80\"")).andExpect(status().isNotFound());
         call(get("/api/v1/rate-contracts?supplierId=" + supplier), a.bearer(), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].creditDays").value(30));
 
@@ -185,7 +196,7 @@ class PurchaseEntryIntegrationTest {
                 .andExpect(jsonPath("$.deviations[2].kind").value("FREE_QTY_BELOW_CONTRACT"));
 
         call(put("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"0\""), a.bearer(),
-                contract.replace("90", "100")).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+                contract.replace("\"agreedRate\":\"90\"", "\"agreedRate\":\"100\"")).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
         call(delete("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"1\""), a.bearer(), null)
                 .andExpect(status().isNoContent());
     }
@@ -240,6 +251,14 @@ class PurchaseEntryIntegrationTest {
         call(get(url), b.bearer(), null).andExpect(status().isNotFound());
         mvc.perform(get(url + "/" + attachment).header("Authorization", b.bearer())).andExpect(status().isNotFound());
         call(delete(url + "/" + attachment), b.bearer(), null).andExpect(status().isNotFound());
+        // Kept for 8 years by default; a legal hold keeps it even when the years are 0.
+        call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FILES_RETENTION_ACTIVE"));
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'attachments.retention_years', '0', now())", a.tenantId());
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'attachments.legal_hold', 'true', now())", a.tenantId());
+        sql(a, "update document_attachment set retain_until = current_date - 1");
+        call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isConflict());
+        sql(a, "update tenant_setting set value = 'false' where key = 'attachments.legal_hold'");
         call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isNoContent());
         call(get(url), a.bearer(), null).andExpect(jsonPath("$.length()").value(0));
     }

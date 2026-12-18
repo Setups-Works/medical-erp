@@ -25,6 +25,8 @@ import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.catalog.api.TaxRateDirectory;
 import com.setupsworks.meno.modules.catalog.api.UnitConversions;
 import com.setupsworks.meno.modules.inventory.api.StockReceipts;
+import com.setupsworks.meno.modules.purchase.api.PurchasePosted;
+import com.setupsworks.meno.modules.purchase.api.PurchaseReversed;
 import com.setupsworks.meno.modules.purchase.api.PurchaseTax;
 import com.setupsworks.meno.modules.purchase.domain.LandedCost;
 import com.setupsworks.meno.modules.purchase.domain.RateContractRules;
@@ -38,6 +40,7 @@ import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -52,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
  * free packs go into stock and share the cost; landed cost = (taxable + the line's share of freight and other charges)
  * / (billed + free) per base unit (PUR-06: shares by taxable value; the charges are billed without GST and added to
  * the total); input tax is assumed claimable, so it is not part of the cost; a batch expiring before today is refused;
- * no supplier ledger is written (there are no accounts yet).
+ * the books (accounting vouchers) are written by the accounting listener from PurchasePosted / PurchaseReversed.
  */
 @Service
 public class PurchaseEntryService {
@@ -86,11 +89,12 @@ public class PurchaseEntryService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     PurchaseEntryService(PurchaseEntryStore store, RateContractStore contracts, PurchaseOrderService orders, PurchaseOrderProperties limits,
             PurchaseTax tax, TaxRateDirectory taxRates, UnitConversions conversions, StockReceipts stock,
             FinancialYearLookup years, NumberSeriesFacade numbers, SettingsFacade settings,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, ApplicationEventPublisher events) {
         this.store = store;
         this.contracts = contracts;
         this.orders = orders;
@@ -105,6 +109,7 @@ public class PurchaseEntryService {
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
     }
 
     /** One line as typed: money and quantities are decimal text, expiry is MM/YYYY. Prices are per pack. */
@@ -264,6 +269,10 @@ public class PurchaseEntryService {
         store.markPosted(tenantId, id, userId, clock.instant());
         audit.record(AuditEvent.of(AuditAction.APPROVE, AuditEntity.PURCHASE_INVOICE, id,
                 "Posted purchase invoice " + h.docNo() + " into stock"));
+        // The books follow the stock in the same transaction (PUR-07); a listener that cannot post undoes the posting.
+        events.publishEvent(new PurchasePosted(tenantId, h.branchId(), id, h.docNo(), h.docDate(), h.supplierId(),
+                h.taxable(), h.cgst(), h.sgst(), h.igst(), h.freight().add(h.otherCharges()), h.roundOff(),
+                h.grandTotal()));
         return detail(tenantId, id);
     }
 
@@ -284,6 +293,8 @@ public class PurchaseEntryService {
         store.markReversed(tenantId, id, reason, userId, clock.instant());
         audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.PURCHASE_INVOICE, id,
                 "Reversed purchase invoice " + h.docNo() + ": " + reason));
+        events.publishEvent(new PurchaseReversed(tenantId, h.branchId(), id, h.docNo(),
+                LocalDate.now(clock.withZone(BUSINESS_ZONE))));
         return detail(tenantId, id);
     }
 

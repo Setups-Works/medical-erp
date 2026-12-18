@@ -12,7 +12,9 @@ import { problemMessage } from "@/lib/problem";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useCreatePurchaseInvoice } from "../entryQueries";
 import { useImportMapping, useSaveImportMapping } from "../importQueries";
-import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, toEntryLine } from "../importUtils";
+import { readPdfTable } from "../pdfTable";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
+import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, templateCsv, toEntryLine } from "../importUtils";
 import { ImportCodeRow, type Chosen } from "./ImportCodeRow";
 import { SearchPicker } from "./SearchPicker";
 
@@ -69,8 +71,19 @@ function Wizard() {
     setTable(null);
     if (!file) return;
     setFileName(file.name);
-    if (!/\.csv$/i.test(file.name)) return setFileError("Choose a CSV file. From Excel, use Save as and pick CSV.");
-    const rows = parseCsv(await file.text());
+    let rows: string[][];
+    if (/\.pdf$/i.test(file.name)) {
+      try {
+        rows = await readPdfTable(file);
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : "";
+        return setFileError(reason === "NO_TEXT" ? "This PDF is a picture of a page (a scan), so there is no text to read. Attach it to the invoice and key the lines, or ask the distributor for a CSV or a PDF made from their software." : reason === "NO_TABLE" ? "Couldn't find the table of medicines in this PDF. Ask the distributor for a CSV, or key the lines in." : "Couldn't read this PDF.");
+      }
+    } else if (/\.csv$/i.test(file.name)) {
+      rows = parseCsv(await file.text());
+    } else {
+      return setFileError("Choose a CSV or a PDF file. From Excel, use Save as and pick CSV. A photo or a scanned PDF can't be read; attach it to the invoice instead.");
+    }
     if (rows.length < 2) return setFileError("This file has no lines under its header.");
     setTable(rows);
   };
@@ -141,14 +154,19 @@ function Wizard() {
               onPick={(id) => setSupplier({ id, name: supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "" })}
             />
           )}
-          <Field label="The bill as a CSV file" hint="The file stays on this computer: only the column names and item codes are saved.">
+          <Field label="The bill as a CSV or PDF file" hint="The file stays on this computer: only the column names and item codes are saved. A PDF must have real text (made by the distributor's software), not be a scan.">
             <div>
-              <Input ref={fileInput} type="file" accept=".csv,text/csv" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
+              <Input ref={fileInput} type="file" accept=".csv,text/csv,.pdf,application/pdf" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
               <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} data-testid="import-choose">
                 Choose file
               </Button>
             </div>
           </Field>
+          {fields.length > 0 && (
+            <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => triggerBlobDownload(new Blob([templateCsv(fields.map((f) => f.label ?? ""))], { type: "text/csv" }), "purchase-bill-template.csv")} data-testid="import-template">
+              Download a blank CSV with our columns
+            </Button>
+          )}
           {fileError && <p role="alert" className="text-[13px] text-critical" data-testid="import-file-error">{fileError}</p>}
           {table && <p className="text-[13px] text-ink-3">{`${fileName}: ${table.length - 1} lines`}</p>}
           {mapping.isError && <Callout tone="critical">{problemMessage(mapping.error, "Couldn't load what was saved for this supplier.")}</Callout>}

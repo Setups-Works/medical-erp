@@ -123,3 +123,9 @@ export function toEntryLine(line: BillLine, itemId: string) {
     discountPct: blank(line.discountPct),
   };
 }
+
+/** A blank bill file with MENO's own column names, for a distributor that can type its bill into a spreadsheet (INT-04). */
+export function templateCsv(labels: readonly string[]): string {
+  const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return `${labels.map(cell).join(",")}\n`;
+}

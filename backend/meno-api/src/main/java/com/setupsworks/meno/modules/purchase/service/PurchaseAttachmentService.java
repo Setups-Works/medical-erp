@@ -1,5 +1,8 @@
 package com.setupsworks.meno.modules.purchase.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -34,9 +37,11 @@ public class PurchaseAttachmentService {
     private final Attachments attachments;
     private final SettingsFacade settings;
     private final PermissionChecker permissions;
+    private final Clock clock;
 
     PurchaseAttachmentService(PurchaseEntryStore invoices, Attachments attachments, SettingsFacade settings,
-            PermissionChecker permissions) {
+            PermissionChecker permissions, Clock clock) {
+        this.clock = clock;
         this.invoices = invoices;
         this.attachments = attachments;
         this.settings = settings;
@@ -63,7 +68,9 @@ public class PurchaseAttachmentService {
             allowed.add(FileKind.PNG);
         }
         long max = settings.number("attachments.max_mb") * 1024L * 1024L;
-        return attachments.add(OWNER, invoiceId, label, name, bytes, allowed, max);
+        LocalDate retainUntil = LocalDate.now(clock.withZone(ZoneId.of("Asia/Kolkata")))
+                .plusYears(settings.number("attachments.retention_years"));
+        return attachments.add(OWNER, invoiceId, label, name, bytes, allowed, max, retainUntil);
     }
 
     @Transactional(readOnly = true)
@@ -77,7 +84,7 @@ public class PurchaseAttachmentService {
     public void remove(UUID invoiceId, UUID attachmentId) {
         permissions.require(PurchaseEntryService.CREATE);
         exists(invoiceId);
-        if (!attachments.remove(OWNER, invoiceId, attachmentId)) {
+        if (!attachments.remove(OWNER, invoiceId, attachmentId, settings.flag("attachments.legal_hold"))) {
             throw missing();
         }
     }
