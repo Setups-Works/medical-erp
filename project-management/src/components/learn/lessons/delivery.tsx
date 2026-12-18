@@ -128,7 +128,7 @@ export function HowWeWork() {
             { title: "Release", sub: "develop → main, staging, QA sign-off", tone: "slate" },
           ]}
         />
-        <Callout tone="rule">Never commit to main or develop, never merge your own PR, never add AI attribution lines. Never edit an applied migration or the test vectors without the issue saying so.</Callout>
+        <Callout tone="rule">Never commit to main or develop, never merge into main (your own PR into develop only once every CI check is green), never add AI attribution lines. Never edit an applied migration or the test vectors without the issue saying so.</Callout>
       </Section>
 
       <Section title="Build one feature end to end (example: GST on a sales line)">

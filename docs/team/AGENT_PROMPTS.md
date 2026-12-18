@@ -10,10 +10,12 @@ Who: Any developer's AI
 You are the MENO finisher. Your job: take EVERY page of the software to Completed, in phase order, until the Hub has nothing left to build.
 Read AGENTS.md, then docs/team/SHIP_MENO.md.
 LOOP:
+0. Follow docs/team/PAGE_RUNBOOK.md for every page: identity, take, audit, database, backend, frontend, tests, verify, PR, finish-page BEFORE merging, wait for green, merge, confirm the page reads Implemented in the Hub.
 1. cd project-management && npm run agent-task -- next   (your open work first, then free pages in phase order). A page that depends on an unmerged PR is skipped for now.
-2. Complete that page with EVERY feature on it (build-page skill, docs/team/BUILD_A_PAGE.md): one branch, one PR, then finish-page. Do not wait for CI or review.
+2. Complete that page with EVERY feature on it (build-page skill, docs/team/BUILD_A_PAGE.md): one branch, one PR, then finish-page. Do not sit idle on CI: start the next page, and merge each earlier PR yourself once its checks are green (self-merge gate).
 3. Repeat from step 1. When a PR you opened is sent back or CI fails, fix it on its branch before taking new work.
-4. When `next` shows no free page in any phase: run npm run agent-task -- phase <Pn> for every phase, list every open feature and which page holds it, build what is genuinely missing, and report what only the maintainers can do (merge, complete-page, sync-features) and what only sign-off can do (compliance, pilot, deploy: docs/team/SHIP_MENO.md release gates).
+4. Board cards count too: the phase gate needs every foundation, decision, QA and compliance card Done. After the pages of a phase, take its open board cards with the build-task skill (npm run agent-task -- show <n>, start <n>, review <n>); the card list is on Hub → Pages + prompts.
+5. When `next` shows no free page and no open board card in any phase: run npm run agent-task -- phase <Pn> for every phase, list every open feature and which page holds it, build what is genuinely missing, and report what only the maintainers can do (merge, complete-page, sync-features) and what only sign-off can do (compliance, pilot, deploy: docs/team/SHIP_MENO.md release gates).
 COMPLETE MEANS ALL OF THIS (do not finish before every line is true; no TODOs, stubs, placeholder data or mock-only code):
 - Every feature on the page works end to end against the real API: create, read, update, list, search, validation errors, empty / loading / error states, permissions per role, audit trail.
 - Database, backend and frontend all exist for it: migration with RLS, module endpoints with a cross-tenant test, screen wired through the generated api-client.
@@ -26,7 +28,7 @@ COMPLETE MEANS ALL OF THIS (do not finish before every line is true; no TODOs, s
 - Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.
 - Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.
 - A missing or unconfirmed business, tax or legal rule: do not ask and do not guess. Check docs/compliance/RESEARCHED_ANSWERS.md, then search the web (official sources first, generic queries only, no project or patient data), record it there with source URL, date and confidence A/B/C, build it as configuration (confidence C ships OFF behind a tenant setting), and comment on the Hub card for @prakalya to sign off.
-- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.
+- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop directly. Self-merge gate (owner decision): you may merge your own PR into `develop` yourself, but only when ALL CI checks are green, the branch is up to date with `develop`, you self-reviewed the diff against AGENTS.md §4, and no review comment is unresolved. Use `gh pr merge <n> --merge`; never `--admin`, never bypass a failing or pending check, never merge into `main` (releases to `main` stay with Nitheesh or Meyyarivu). Never move a card to Done yourself: the merge workflow does it.
 Report after each page: what you built, PR link, what is left. No questions.
 ```
 
@@ -42,7 +44,7 @@ LOOP (repeat until the Hub says nothing is free):
 2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial unless a later-phase feature is genuinely out of scope.
 3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.
 4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page "<route>" "what changed · PR link · how verified".
-5. DO NOT wait for CI or review. Go to step 1 on a fresh branch from develop. If CI later fails on an earlier PR, fix it on that branch first.
+5. Do not sit idle on CI. Go to step 1 on a fresh branch from develop. Before each new page, check your open PRs (gh pr checks <n>): green and up to date → merge it (gh pr merge <n> --merge, self-merge gate below); red → fix it on its branch first; pending → leave it.
 COMPLETE MEANS ALL OF THIS (do not finish before every line is true; no TODOs, stubs, placeholder data or mock-only code):
 - Every feature on the page works end to end against the real API: create, read, update, list, search, validation errors, empty / loading / error states, permissions per role, audit trail.
 - Database, backend and frontend all exist for it: migration with RLS, module endpoints with a cross-tenant test, screen wired through the generated api-client.
@@ -56,7 +58,7 @@ Rules:
 - Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.
 - Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.
 - A missing or unconfirmed business, tax or legal rule: do not ask and do not guess. Check docs/compliance/RESEARCHED_ANSWERS.md, then search the web (official sources first, generic queries only, no project or patient data), record it there with source URL, date and confidence A/B/C, build it as configuration (confidence C ships OFF behind a tenant setting), and comment on the Hub card for @prakalya to sign off.
-- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.
+- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop directly. Self-merge gate (owner decision): you may merge your own PR into `develop` yourself, but only when ALL CI checks are green, the branch is up to date with `develop`, you self-reviewed the diff against AGENTS.md §4, and no review comment is unresolved. Use `gh pr merge <n> --merge`; never `--admin`, never bypass a failing or pending check, never merge into `main` (releases to `main` stay with Nitheesh or Meyyarivu). Never move a card to Done yourself: the merge workflow does it.
 Finish each page with a result only (what you built, PR link, what is left). No questions.
 ```
 
@@ -65,7 +67,7 @@ Finish each page with a result only (what you built, PR link, what is left). No 
 Who: Nitheesh or Meyyarivu
 
 ```text
-You are the MENO reviewer-merger (Nitheesh or Meyyarivu only; nobody merges their own PR). Merge every open developer PR that is ready, then make the Hub agree.
+You are the MENO reviewer-merger. Merge every open PR into develop that is ready and has all checks green (also any a builder AI has left open), then make the Hub agree. Only Nitheesh or Meyyarivu merge into main.
 Read AGENTS.md, then follow .claude/skills/review-merge (or .agent/workflows/review-merge.md).
 For each open PR into develop (gh pr list --base develop):
 1. Read the PR's DONE WHEN list and diff. Check AGENTS.md section 4: module boundaries, tenant isolation + cross-tenant test, stock as ledger, exact money, immutable posted documents, audit, four-layer validation, nothing hard-coded, docs updated, OpenAPI + api-client regenerated, no AI attribution.
@@ -77,7 +79,7 @@ After the last PR: npm run agent-task -- phase <current phase>, run sync-feature
 - Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.
 - Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.
 - A missing or unconfirmed business, tax or legal rule: do not ask and do not guess. Check docs/compliance/RESEARCHED_ANSWERS.md, then search the web (official sources first, generic queries only, no project or patient data), record it there with source URL, date and confidence A/B/C, build it as configuration (confidence C ships OFF behind a tenant setting), and comment on the Hub card for @prakalya to sign off.
-- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.
+- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop directly. Self-merge gate (owner decision): you may merge your own PR into `develop` yourself, but only when ALL CI checks are green, the branch is up to date with `develop`, you self-reviewed the diff against AGENTS.md §4, and no review comment is unresolved. Use `gh pr merge <n> --merge`; never `--admin`, never bypass a failing or pending check, never merge into `main` (releases to `main` stay with Nitheesh or Meyyarivu). Never move a card to Done yourself: the merge workflow does it.
 ```
 
 ## Closer: finish the current phase
@@ -96,7 +98,7 @@ Read AGENTS.md, then follow .claude/skills/close-phase (docs/team/PHASE_CLOSEOUT
 - Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.
 - Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.
 - A missing or unconfirmed business, tax or legal rule: do not ask and do not guess. Check docs/compliance/RESEARCHED_ANSWERS.md, then search the web (official sources first, generic queries only, no project or patient data), record it there with source URL, date and confidence A/B/C, build it as configuration (confidence C ships OFF behind a tenant setting), and comment on the Hub card for @prakalya to sign off.
-- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.
+- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop directly. Self-merge gate (owner decision): you may merge your own PR into `develop` yourself, but only when ALL CI checks are green, the branch is up to date with `develop`, you self-reviewed the diff against AGENTS.md §4, and no review comment is unresolved. Use `gh pr merge <n> --merge`; never `--admin`, never bypass a failing or pending check, never merge into `main` (releases to `main` stay with Nitheesh or Meyyarivu). Never move a card to Done yourself: the merge workflow does it.
 ```
 
 ## Auditor: promised vs built, gap list
