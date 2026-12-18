@@ -63,6 +63,8 @@ class AgentGuardsTest {
             Map.entry("identity.service.UserShortcutService", "a person's own key preferences, not business data"),
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.SecurityAssuranceService", "MENO staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.SecurityMonitoringService", "MENO staff changes go to platform_change; its event writer is the security log itself"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
             Map.entry("notification.service.AlertEvaluationService", "raises notices and remembers which findings were delivered (alert_delivery); no business record changes"),
             Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),
@@ -77,6 +79,7 @@ class AgentGuardsTest {
             "/api/v1/platform/auth", "MENO staff realm (ADR-0020)",
             "/api/v1/platform/reference-data", "MENO staff realm (ADR-0020)",
             "/api/v1/platform/releases", "MENO staff realm (ADR-0020)",
+            "/api/v1/platform/security", "MENO staff realm (ADR-0020)",
             "/api/v1/platform/plans", "MENO staff realm (ADR-0020)",
             "/api/v1/reference", "shared reference lists (PIN codes, IFSC), the same for every tenant");
 

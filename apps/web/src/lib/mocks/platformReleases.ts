@@ -35,6 +35,8 @@ const gate = (request: Request, permission: string) => {
   if (!STAFF.permissions.includes(permission)) return problem(403, "COMMON_PERMISSION_DENIED", "You don't have permission to do this.");
   return null;
 };
+/** Every staff write lands in the one change log (platform_change); other staff pages log through this. */
+export const logPlatformChange = (action: string, subject: string, summary: string) => log(action, subject, summary);
 const log = (action: string, subject: string, summary: string) => state.changes.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), staffName: STAFF.fullName, action, subject, summary });
 const flagView = (f: Flag) => ({ ...f, overrides: state.overrides.filter((o) => o.flagCode === f.code).length });
 const etag = (v: number) => ({ ETag: `"${v}"` });

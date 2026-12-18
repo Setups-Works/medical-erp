@@ -25,8 +25,11 @@ import com.setupsworks.meno.modules.identity.api.LoginAccount;
 import com.setupsworks.meno.security.JwtTokenService;
 import com.setupsworks.meno.security.JwtTokenService.AccessToken;
 
+import com.setupsworks.meno.security.SecuritySignal;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,10 +51,13 @@ public class AuthService {
     private final AuthProperties properties;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
-            JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock) {
+            JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock,
+            ApplicationEventPublisher events) {
         this.audit = audit;
+        this.events = events;
         this.credentials = credentials;
         this.refreshTokens = refreshTokens;
         this.jwtTokenService = jwtTokenService;
@@ -62,16 +68,27 @@ public class AuthService {
     public AuthResult login(String identifier, String password, ClientInfo client) {
         LoginAccount account = switch (credentials.check(identifier, password)) {
             case CredentialCheck.Result.Ok ok -> ok.account();
-            case CredentialCheck.Result.InvalidCredentials ignored -> throw new MenoException(
-                    HttpStatus.UNAUTHORIZED, "AUTH_INVALID_CREDENTIALS", "Email, mobile or password is wrong.");
-            case CredentialCheck.Result.Locked ignored -> throw new MenoException(
-                    HttpStatus.LOCKED, "AUTH_LOCKED", "Too many failed attempts. Try again later.");
+            case CredentialCheck.Result.InvalidCredentials ignored -> {
+                signalLoginFailure(client, "Wrong credentials");
+                throw new MenoException(HttpStatus.UNAUTHORIZED, "AUTH_INVALID_CREDENTIALS",
+                        "Email, mobile or password is wrong.");
+            }
+            case CredentialCheck.Result.Locked ignored -> {
+                signalLoginFailure(client, "Account locked after failed attempts");
+                throw new MenoException(HttpStatus.LOCKED, "AUTH_LOCKED", "Too many failed attempts. Try again later.");
+            }
             case CredentialCheck.Result.Disabled ignored -> throw new MenoException(
                     HttpStatus.FORBIDDEN, "AUTH_ACCOUNT_DISABLED", "This account is disabled.");
         };
         audit.record(AuditEvent.of(AuditAction.SIGN_IN, AuditEntity.USER, account.userId(),
                 account.fullName() + " signed in").by(account.tenantId(), account.userId()));
         return issueTokens(account, Uuids.v7(), client, clock.instant());
+    }
+
+    /** Tells the security rules (SEC-07). Never carries the identifier or password the person typed. */
+    private void signalLoginFailure(ClientInfo client, String why) {
+        events.publishEvent(new SecuritySignal(SecuritySignal.LOGIN_FAILED, null, null,
+                client == null ? null : client.ip(), why));
     }
 
     /** Signs in an account that was just created and checked elsewhere (sign-up): new session family. */
@@ -88,6 +105,8 @@ public class AuthService {
             refreshTokens.revokeFamily(current.getFamilyId(), now);
             log.warn("Refresh token reuse detected for user {}; family {} revoked",
                     current.getUserId(), current.getFamilyId());
+            events.publishEvent(new SecuritySignal(SecuritySignal.TOKEN_REUSE, null, current.getUserId(),
+                    client == null ? null : client.ip(), "A rotated refresh token was presented again"));
             throw new MenoException(HttpStatus.UNAUTHORIZED, "AUTH_REFRESH_REUSED",
                     "Session expired. Please sign in again.");
         }

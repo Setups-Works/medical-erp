@@ -36,7 +36,8 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
             RateLimitProperties rateLimits, java.time.Clock clock, TenantStatusGate tenantStatus,
-            org.springframework.core.env.Environment env) throws Exception {
+            org.springframework.core.env.Environment env,
+            org.springframework.context.ApplicationEventPublisher events) throws Exception {
         // Metrics (Hub #137) are open only when they live on a separate management port, which is never published
         // (docker network / localhost). With no separate port the endpoint is not exposed or stays behind the rules below.
         boolean separateManagementPort = env.getProperty("management.server.port") != null;
@@ -47,6 +48,7 @@ class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(b -> b.disable())
+                .exceptionHandling(e -> e.accessDeniedHandler(new CrossRealmDeniedHandler(events)))
                 .formLogin(f -> f.disable())
                 .authorizeHttpRequests(auth -> { if (separateManagementPort) { auth.requestMatchers("/actuator/prometheus").permitAll(); } auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",

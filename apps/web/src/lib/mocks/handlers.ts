@@ -36,6 +36,7 @@ import { platformHandlers } from "./platform";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
+import { platformSecurityHandlers } from "./platformSecurity";
 
 const mockLicenceScans: Record<string, string> = {};
 const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
@@ -10471,6 +10472,7 @@ export const builtHandlers = [
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
   ...platformReleaseHandlers,
+  ...platformSecurityHandlers,
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {
     const b = await body(request);

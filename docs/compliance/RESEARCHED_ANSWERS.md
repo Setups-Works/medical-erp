@@ -200,6 +200,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-24 CERT-In directions — confidence B
 - Directions of 28-04-2022 (in force 27-06-2022): report specified incidents **within 6 hours** of noticing; keep logs of all ICT systems for a rolling **180 days within India**; produce them to CERT-In on request.
 - Sources: Linklaters, Khaitan & Co, Nishith Desai, KPMG notes.
+- Built (18-12-2026, `/platform/security`, PLT-44 / SEC-07, awaiting `@prakalya` sign-off): the 6 hours and 180 days are rows in `security_setting` (`certin_report_hours`, `log_retention_days`), not code. A reportable incident gets a deadline of noticed time + 6 hours and shows Due / Overdue / Reported in time / Reported late; security events are kept at least 180 days (`security_event_keep_days` can't be set lower). The page tracks and reminds; MENO does not file with CERT-In itself (the report is made by a person, whose reference is recorded). Which incident types are reportable is the person's call per incident (the checkbox), because the directions list types and we did not copy the list into code. Hosting of logs in India is a deployment fact (Azure Central India), not something the page can prove.
 
 ### R-25 SMS and WhatsApp — confidence B
 - **SMS (TRAI TCCCPR 2018)**: the sender registers as a **Principal Entity** on DLT, registers **headers** (up to 11 characters) per message category and a **content template** for each message, passes PE ID, header and template ID to the telecom provider, and for promotional messages registers a **consent template** and collects consent (Digital Consent Acquisition, short code 127xxx). Unregistered messages are blocked.
@@ -291,6 +292,7 @@ Each proposal follows common practice seen in the five products and MENO's own r
 - **Off by default.** When a shop turns it on: OTC items only, sealed and unexpired, within N days (default 7), refund at the lower of last selling price and MRP, as a credit note with manager approval; never for Schedule H / H1 / X or cold-chain items.
 
 ### R-43 Security certification timing — proposed
+- Built (18-12-2026): `security_certification` rows ISO27001, VAPT and ASVS_L2 with status, target and last dates; VAPT next-due = last + `vapt_interval_days` (365). Nothing here claims a certificate: the status is whatever staff record.
 - ISO 27001 **readiness** (policies, risk register, controls evidence) by the end of P6; **certification audit** when the first enterprise customer contract requires it; VAPT by a CERT-In empanelled auditor before the Standard tier.
 
 ### R-44 Hosting — proposed

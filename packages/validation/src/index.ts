@@ -26,6 +26,7 @@ export * from "./devices";
 export * from "./notifications";
 export * from "./party";
 export * from "./releases";
+export * from "./security";
 export * from "./unitConversions";
 export * from "./documentMasters";
 export * from "./bannedDrug";

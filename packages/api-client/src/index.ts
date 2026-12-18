@@ -599,3 +599,20 @@ export type CreditListOverride = S["CreditListOverride"];
 export type CreditOverride = S["CreditOverride"];
 export type CreditTerms = S["CreditTerms"];
 export type CreditHistoryEntry = S["CreditHistoryEntry"];
+
+// security assurance and monitoring (PLT-44, SEC-07)
+export type SecurityAlert = S["SecurityAlert"];
+export type SecurityCertificationView = S["SecurityCertificationView"];
+export type SecurityCheck = S["SecurityCheck"];
+export type SecurityChoice = S["SecurityChoice"];
+export type SecurityControl = S["SecurityControl"];
+export type SecurityFinding = S["SecurityFinding"];
+export type SecurityIncidentView = S["SecurityIncidentView"];
+export type SecurityOptions = S["SecurityOptions"];
+export type SecurityOverview = S["SecurityOverview"];
+export type SecurityRetention = S["SecurityRetention"];
+export type SecurityReviewDetail = S["SecurityReviewDetail"];
+export type SecurityReviewSummary = S["SecurityReviewSummary"];
+export type SecurityRule = S["SecurityRule"];
+export type SecuritySetting = S["SecuritySetting"];
+export type SecuritySeverity = S["SecuritySeverity"];

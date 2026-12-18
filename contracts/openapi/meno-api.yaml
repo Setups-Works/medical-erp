@@ -311,6 +311,9 @@ tags:
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "MENO staff only (ADR-0020): findings, incidents and the CERT-In clock,\
+    \ certifications, ASVS reviews per release, controls, detection rules and alerts."
+  name: Platform security
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
@@ -2029,7 +2032,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_13
+      operationId: options_14
       responses:
         "200":
           content:
@@ -3513,7 +3516,7 @@ paths:
     get:
       description: "Business types, branch counts, catalogue sizes, current software\
         \ and languages, from the platform lists."
-      operationId: options_12
+      operationId: options_13
       responses:
         "200":
           content:
@@ -7148,7 +7151,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_11
+      operationId: options_12
       responses:
         "200":
           content:
@@ -7332,7 +7335,7 @@ paths:
   /api/v1/gst/hsn-summary/options:
     get:
       description: Also the longest period in days one report covers (configuration).
-      operationId: options_10
+      operationId: options_11
       responses:
         "200":
           content:
@@ -11612,7 +11615,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -12231,7 +12234,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -13472,6 +13475,906 @@ paths:
       summary: Move a business to a release channel
       tags:
       - Platform releases
+  /api/v1/platform/security/alerts:
+    get:
+      description: "Open ones first, newest first. Filter by status OPEN, ACKNOWLEDGED\
+        \ or RESOLVED."
+      operationId: alerts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 12
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertList"
+          description: The alerts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Alerts
+      tags:
+      - Platform security
+  /api/v1/platform/security/alerts/{id}/handle:
+    post:
+      operationId: handleAlert
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: The alert
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: "Field errors, SECURITY_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: SECURITY_ALERT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: SECURITY_ALERT_CLOSED
+      summary: Acknowledge or resolve an alert
+      tags:
+      - Platform security
+  /api/v1/platform/security/certifications:
+    get:
+      description: "ISO 27001, VAPT (with the next due date) and ASVS L2."
+      operationId: certifications
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificationList"
+          description: The certifications
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificationList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Certification status
+      tags:
+      - Platform security
+  /api/v1/platform/security/certifications/{code}:
+    put:
+      description: "If-Match: its version."
+      operationId: updateCertification
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z][A-Za-z0-9_]{1,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: "Field errors, SECURITY_STATUS_INVALID, SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: SECURITY_CERTIFICATION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a certification's status
+      tags:
+      - Platform security
+  /api/v1/platform/security/controls:
+    get:
+      operationId: controls
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlList"
+          description: Each control with its status and evidence
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Supply-chain, edge and SDLC controls (SEC-08, SEC-10, SEC-14)"
+      tags:
+      - Platform security
+  /api/v1/platform/security/controls/{code}:
+    put:
+      description: "If-Match: its version."
+      operationId: updateControl
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{1,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ControlRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: "Field errors, SECURITY_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: SECURITY_CONTROL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a control's status or evidence
+      tags:
+      - Platform security
+  /api/v1/platform/security/detection-rules:
+    get:
+      description: "Brute force, token reuse, impossible travel, mass export, cross-tenant\
+        \ attempt, admin outside hours."
+      operationId: rules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleList"
+          description: The rules
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Detection rules
+      tags:
+      - Platform security
+  /api/v1/platform/security/detection-rules/{code}:
+    put:
+      description: "If-Match: the rule's version."
+      operationId: updateRule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Z][A-Z_]{1,29}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: "Field errors, SECURITY_RULE_RANGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: SECURITY_RULE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Switch a rule or change its limit and window
+      tags:
+      - Platform security
+  /api/v1/platform/security/findings:
+    get:
+      description: "Open ones first, by deadline. At most 200."
+      operationId: findings
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 13
+          minLength: 0
+      - in: query
+        name: source
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: severity
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingList"
+          description: The findings
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Findings (VAPT and scan results)
+      tags:
+      - Platform security
+    post:
+      description: The deadline is the found date plus the severity's patch days.
+      operationId: createFinding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: "Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_SOURCE_UNKNOWN,\
+            \ SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_PERMISSION_DENIED
+      summary: Record a finding
+      tags:
+      - Platform security
+  /api/v1/platform/security/findings/{id}:
+    put:
+      description: "If-Match: the finding's version. Accepting a risk needs a reason\
+        \ in the details."
+      operationId: updateFinding
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: "Field errors, SECURITY_STATUS_INVALID, SECURITY_RISK_REASON_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: SECURITY_FINDING_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a finding
+      tags:
+      - Platform security
+  /api/v1/platform/security/incidents:
+    get:
+      description: Open ones first. Each reportable one carries the CERT-In clock.
+      operationId: incidents
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentList"
+          description: The incidents
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Incident register
+      tags:
+      - Platform security
+    post:
+      description: "A reportable incident gets a CERT-In deadline = noticed time +\
+        \ the configured hours (6, R-24)."
+      operationId: createIncident
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PERMISSION_DENIED
+      summary: Open an incident
+      tags:
+      - Platform security
+  /api/v1/platform/security/incidents/{id}:
+    put:
+      description: "If-Match: the incident's version. A reportable incident can't\
+        \ be resolved before it is reported."
+      operationId: updateIncident
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "Field errors, SECURITY_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: SECURITY_INCIDENT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "SECURITY_INCIDENT_REPORT_FIRST, SECURITY_INCIDENT_ALREADY_REPORTED,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an incident
+      tags:
+      - Platform security
+  /api/v1/platform/security/incidents/{id}/certin-report:
+    post:
+      description: "If-Match: the incident's version. Late reports are kept and marked\
+        \ late."
+      operationId: reportIncident
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "Field errors, SECURITY_REPORT_BEFORE_DETECTION, SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: SECURITY_INCIDENT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "SECURITY_INCIDENT_NOT_REPORTABLE, SECURITY_INCIDENT_ALREADY_REPORTED,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Record the CERT-In report
+      tags:
+      - Platform security
+  /api/v1/platform/security/options:
+    get:
+      description: "Severities with patch days, finding sources, ASVS chapters, statuses."
+      operationId: options_8
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the page's forms
+      tags:
+      - Platform security
+  /api/v1/platform/security/overview:
+    get:
+      description: "Open and overdue findings, CERT-In reports due, open alerts, controls,\
+        \ certifications, retention."
+      operationId: overview
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOverview"
+          description: The overview
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOverview"
+          description: COMMON_PERMISSION_DENIED
+      summary: Numbers at a glance
+      tags:
+      - Platform security
+  /api/v1/platform/security/release-reviews:
+    get:
+      description: "Newest first, with how many chapters passed, failed or are pending."
+      operationId: reviews
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+          description: The reviews
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "ASVS L2 reviews, one per release"
+      tags:
+      - Platform security
+    post:
+      description: Creates one pending check per ASVS chapter.
+      operationId: createReview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: SECURITY_REVIEW_EXISTS
+      summary: Start a release's ASVS L2 review
+      tags:
+      - Platform security
+  /api/v1/platform/security/release-reviews/{id}:
+    get:
+      operationId: review
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: The review
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: SECURITY_REVIEW_NOT_FOUND
+      summary: One review with its chapter checks
+      tags:
+      - Platform security
+  /api/v1/platform/security/release-reviews/{id}/checks/{chapter}:
+    put:
+      description: A failed chapter needs a note.
+      operationId: setCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: chapter
+        required: true
+        schema:
+          type: string
+          pattern: "^V[0-9]{1,2}$"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: The review
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: "Field errors, SECURITY_STATUS_INVALID, SECURITY_CHECK_NOTE_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: "SECURITY_REVIEW_NOT_FOUND, SECURITY_CHAPTER_NOT_FOUND"
+      summary: Record a chapter's result
+      tags:
+      - Platform security
+  /api/v1/platform/security/settings/{code}:
+    put:
+      description: "If-Match: the setting's version."
+      operationId: updateSetting
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{2,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: All settings
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: "Field errors, SECURITY_SETTING_RANGE, SECURITY_RETENTION_BELOW_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: SECURITY_SETTING_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Change a limit (CERT-In hours, log retention, VAPT interval)"
+      tags:
+      - Platform security
   /api/v1/prescriptions:
     get:
       operationId: list_5
@@ -22988,6 +23891,22 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AlertList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityAlert"
+    AlertRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - status
     AlertRole:
       type: object
       properties:
@@ -24959,6 +25878,32 @@ components:
         upcomingCount:
           type: integer
           format: int64
+    CertificationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCertificationView"
+    CertificationRequest:
+      type: object
+      properties:
+        lastOn:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 500
+          minLength: 0
+        status:
+          type: string
+          maxLength: 12
+          minLength: 0
+        targetOn:
+          type: string
+          format: date
+      required:
+      - status
     ChangeList:
       type: object
       properties:
@@ -25009,6 +25954,19 @@ components:
           type: string
         passed:
           type: boolean
+    CheckRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          minLength: 0
+        result:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - result
     Checklist:
       type: object
       properties:
@@ -25419,6 +26377,26 @@ components:
             type: string
       required:
       - settings
+    ControlList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityControl"
+    ControlRequest:
+      type: object
+      properties:
+        evidence:
+          type: string
+          maxLength: 300
+          minLength: 0
+        status:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - status
     ConversionUnit:
       type: object
       properties:
@@ -27689,6 +28667,70 @@ components:
           type: string
         value:
           type: string
+    FindingList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityFinding"
+    FindingRequest:
+      type: object
+      properties:
+        detail:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        foundOn:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        source:
+          type: string
+          maxLength: 20
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - severity
+      - source
+      - title
+    FindingUpdate:
+      type: object
+      properties:
+        detail:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        status:
+          type: string
+          maxLength: 13
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - severity
+      - status
+      - title
     FirmActiveRequest:
       type: object
       properties:
@@ -29604,6 +30646,63 @@ components:
       - maxRows
       - permission
       - type
+    IncidentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityIncidentView"
+    IncidentRequest:
+      type: object
+      properties:
+        certinReportable:
+          type: boolean
+        detectedAt:
+          type: string
+          format: date-time
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        summary:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - certinReportable
+      - severity
+      - title
+    IncidentUpdate:
+      type: object
+      properties:
+        certinReportable:
+          type: boolean
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        status:
+          type: string
+          maxLength: 10
+          minLength: 0
+        summary:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - certinReportable
+      - severity
+      - status
+      - title
     InventoryDashboard:
       type: object
       properties:
@@ -35172,6 +36271,18 @@ components:
           type: boolean
         supportsSearch:
           type: boolean
+    ReportRequest:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 100
+          minLength: 0
+        reportedAt:
+          type: string
+          format: date-time
+      required:
+      - reference
     Requirement:
       type: object
       properties:
@@ -35805,6 +36916,22 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - reason
+    ReviewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityReviewSummary"
+    ReviewRequest:
+      type: object
+      properties:
+        releaseLabel:
+          type: string
+          minLength: 1
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+      required:
+      - releaseLabel
     RoleAlert:
       type: object
       properties:
@@ -35980,6 +37107,32 @@ components:
           format: int32
         value:
           type: string
+    RuleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityRule"
+    RuleRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        threshold:
+          type: integer
+          format: int32
+          maximum: 100000
+          minimum: 1
+        windowMinutes:
+          type: integer
+          format: int32
+          maximum: 10080
+          minimum: 1
+      required:
+      - enabled
+      - threshold
+      - windowMinutes
     SalesCreditNoteAction:
       type: object
       properties:
@@ -36907,6 +38060,364 @@ components:
           maxLength: 300
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    SecurityAlert:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        detail:
+          type: string
+        handledAt:
+          type: string
+          format: date-time
+        hits:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        ruleCode:
+          type: string
+        ruleLabel:
+          type: string
+        severity:
+          type: string
+        status:
+          type: string
+        subject:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SecurityCertificationView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        lastOn:
+          type: string
+          format: date
+        nextDueOn:
+          type: string
+          format: date
+        note:
+          type: string
+        overdue:
+          type: boolean
+        status:
+          type: string
+        targetOn:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SecurityCheck:
+      type: object
+      properties:
+        chapter:
+          type: string
+        chapterLabel:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        result:
+          type: string
+    SecurityChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SecurityControl:
+      type: object
+      properties:
+        area:
+          type: string
+        code:
+          type: string
+        evidence:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SecurityFinding:
+      type: object
+      properties:
+        detail:
+          type: string
+        dueOn:
+          type: string
+          format: date
+        foundOn:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        overdue:
+          type: boolean
+        reference:
+          type: string
+        resolvedOn:
+          type: string
+          format: date
+        severity:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SecurityIncidentView:
+      type: object
+      properties:
+        certinDueAt:
+          type: string
+          format: date-time
+        certinMinutesLeft:
+          type: integer
+          format: int64
+        certinReference:
+          type: string
+        certinReportable:
+          type: boolean
+        certinReportedAt:
+          type: string
+          format: date-time
+        certinState:
+          type: string
+        detectedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        resolvedAt:
+          type: string
+          format: date-time
+        severity:
+          type: string
+        status:
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SecurityOptions:
+      type: object
+      properties:
+        certificationStatuses:
+          type: array
+          items:
+            type: string
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityChoice"
+        checkResults:
+          type: array
+          items:
+            type: string
+        controlStatuses:
+          type: array
+          items:
+            type: string
+        findingStatuses:
+          type: array
+          items:
+            type: string
+        incidentStatuses:
+          type: array
+          items:
+            type: string
+        severities:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecuritySeverity"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityChoice"
+    SecurityOverview:
+      type: object
+      properties:
+        certifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCertificationView"
+        controlsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        openAlerts:
+          type: integer
+          format: int64
+        openBySeverity:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        openFindings:
+          type: integer
+          format: int64
+        openIncidents:
+          type: integer
+          format: int64
+        overdueFindings:
+          type: integer
+          format: int64
+        reportsDue:
+          type: integer
+          format: int64
+        reportsOverdue:
+          type: integer
+          format: int64
+        retention:
+          $ref: "#/components/schemas/SecurityRetention"
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecuritySetting"
+    SecurityRetention:
+      type: object
+      properties:
+        events:
+          type: integer
+          format: int64
+        keepDays:
+          type: integer
+          format: int32
+        meetsRequirement:
+          type: boolean
+        oldestEvent:
+          type: string
+          format: date-time
+        requiredDays:
+          type: integer
+          format: int32
+    SecurityReviewDetail:
+      type: object
+      properties:
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCheck"
+        summary:
+          $ref: "#/components/schemas/SecurityReviewSummary"
+        version:
+          type: integer
+          format: int64
+    SecurityReviewSummary:
+      type: object
+      properties:
+        cleared:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        failed:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        passed:
+          type: integer
+          format: int32
+        pending:
+          type: integer
+          format: int32
+        releaseLabel:
+          type: string
+    SecurityRule:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        groupBy:
+          type: string
+        label:
+          type: string
+        match:
+          type: string
+        measure:
+          type: string
+        outsideFrom:
+          type: integer
+          format: int32
+        outsideTo:
+          type: integer
+          format: int32
+        severity:
+          type: string
+        source:
+          type: string
+        threshold:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        windowMinutes:
+          type: integer
+          format: int32
+    SecuritySetting:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        unit:
+          type: string
+        value:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    SecuritySeverity:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        patchDays:
+          type: integer
+          format: int32
     SeriesBranchOption:
       type: object
       properties:
@@ -37005,6 +38516,23 @@ components:
           type: string
         value:
           type: string
+    SettingList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecuritySetting"
+    SettingRequest:
+      type: object
+      properties:
+        value:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 1
+      required:
+      - value
     SettingsPage:
       type: object
       properties:

@@ -427,6 +427,18 @@ export const keys = {
     tenants: (q: string) => ["platform", "releases", "tenants", q] as const,
     desktopReleases: ["platform", "releases", "desktop"] as const,
     changes: ["platform", "releases", "changes"] as const,
+    // security assurance PLT-44, SEC-07
+    security: ["platform", "security"] as const,
+    securityOptions: ["platform", "security", "options"] as const,
+    securityOverview: ["platform", "security", "overview"] as const,
+    findings: (f: Record<string, string>) => ["platform", "security", "findings", f] as const,
+    incidents: (status: string) => ["platform", "security", "incidents", status] as const,
+    securityReviews: ["platform", "security", "reviews"] as const,
+    securityReview: (id: string) => ["platform", "security", "reviews", id] as const,
+    certifications: ["platform", "security", "certifications"] as const,
+    controls: ["platform", "security", "controls"] as const,
+    detectionRules: ["platform", "security", "rules"] as const,
+    securityAlerts: (status: string) => ["platform", "security", "alerts", status] as const,
   },
 
   // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu

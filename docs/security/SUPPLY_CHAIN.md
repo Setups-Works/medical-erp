@@ -1,6 +1,6 @@
 # Supply-chain security (SEC-08, Hub #1304 / #1305)
 
-What is in place, what proves it, and what only a repository admin can finish.
+What is in place, what proves it, and what only a repository admin can finish. The same status (with evidence, editable by staff) is on `/platform/security` → Controls.
 
 | Control | How | Where |
 |---|---|---|
