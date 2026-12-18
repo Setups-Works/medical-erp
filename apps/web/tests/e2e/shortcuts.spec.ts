@@ -33,8 +33,8 @@ test.describe("keyboard shortcuts", () => {
     await page.keyboard.press("m");
     await expect(page).toHaveURL(/\/masters\/items\/$/);
     await page.keyboard.press("g");
-    await page.keyboard.press("p");
-    await expect(page.getByText("POS Billing isn’t available yet.")).toBeVisible();
+    await page.keyboard.press("o");
+    await expect(page.getByText("Sales Orders isn’t available yet.")).toBeVisible();
     await page.keyboard.press("n");
     await page.keyboard.press("m");
     await expect(page.getByText(/isn’t available yet\./).first()).toBeVisible();
@@ -53,7 +53,7 @@ test.describe("keyboard shortcuts", () => {
     for (const g of ["global", "goto", "create", "list", "form", "grid", "desktop"]) await expect(page.getByTestId(`shortcut-group-${g}`)).toBeVisible();
     const goto = page.getByTestId("shortcut-group-goto");
     await expect(goto.getByTestId("shortcut-row").filter({ hasText: "Home dashboard" })).toContainText("Works now");
-    await expect(goto.getByTestId("shortcut-row").filter({ hasText: "POS billing" })).toContainText("With its screen");
+    await expect(goto.getByTestId("shortcut-row").filter({ hasText: "Sales orders (wholesale)" })).toContainText("With its screen");
     await page.getByTestId("shortcut-search").fill("theme");
     await expect(page.getByTestId("shortcut-row")).toHaveCount(1);
     await expect(page.getByTestId("shortcut-row")).toContainText("Ctrl+Alt+T");
