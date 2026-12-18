@@ -87,6 +87,7 @@ public enum AuditEntity {
     BANK_ACCOUNT("Bank account"),
     LICENSE("License"),
     SUPPLIER_PAYMENT("Supplier payment"),
+    LEDGER_ACCOUNT("Ledger account"),
     REPORT("Report");
 
     private final String label;

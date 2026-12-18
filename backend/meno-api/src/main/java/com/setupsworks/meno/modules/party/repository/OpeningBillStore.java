@@ -29,6 +29,16 @@ public class OpeningBillStore {
                         .addValue("billNo", billNo), Boolean.class));
     }
 
+    public java.util.List<com.setupsworks.meno.modules.party.api.OpeningBills.Bill> list(UUID tenantId, UUID partyId) {
+        return jdbc.query("""
+                select id, bill_no, bill_date, due_date, amount from party_opening_bill
+                 where tenant_id = :tenantId and party_id = :partyId order by due_date, lower(bill_no)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("partyId", partyId),
+                (rs, n) -> new com.setupsworks.meno.modules.party.api.OpeningBills.Bill(rs.getObject("id", UUID.class),
+                        rs.getString("bill_no"), rs.getDate("bill_date").toLocalDate(),
+                        rs.getDate("due_date").toLocalDate(), rs.getBigDecimal("amount")));
+    }
+
     public boolean hasBills(UUID tenantId, UUID partyId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists (select 1 from party_opening_bill where tenant_id = :tenantId and party_id = :partyId)""",

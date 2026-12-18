@@ -7764,11 +7764,19 @@ const OPENING_BILL_IMPORT_COLUMNS = [
   { key: "dueDate", label: "Due date", required: false, help: "YYYY-MM-DD or DD/MM/YYYY. Empty: the bill date.", example: "14/04/2026" },
   { key: "amount", label: "Amount", required: true, help: "Rupees still unpaid, above 0, up to 2 decimals.", example: "12500.50" },
 ];
+const LEDGER_OPENING_IMPORT_COLUMNS = [
+  { key: "code", label: "Code", required: true, help: "Up to 20 letters, digits or . _ / -.", example: "CASH" },
+  { key: "name", label: "Name", required: true, help: "The account's name, up to 120 characters.", example: "Cash in hand" },
+  { key: "kind", label: "Group", required: true, help: "Asset, Liability, Capital and reserves, Income or Expense.", example: "Asset" },
+  { key: "amount", label: "Amount", required: true, help: "Rupees, above 0, up to 2 decimals.", example: "25000.00" },
+  { key: "side", label: "Dr or Cr", required: true, help: "Dr: debit balance. Cr: credit balance.", example: "Dr" },
+];
 const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
   items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
   suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
   customers: { label: "Customers", permission: "party.customer.create", columns: CUSTOMER_IMPORT_COLUMNS },
   "opening_stock": { label: "Opening stock", permission: "inventory.opening.manage", columns: OPENING_STOCK_IMPORT_COLUMNS },
+  "ledger_openings": { label: "Ledger opening balances", permission: "accounting.opening.manage", columns: LEDGER_OPENING_IMPORT_COLUMNS },
   "opening_bills": { label: "Outstanding bills", permission: "party.opening.manage", columns: OPENING_BILL_IMPORT_COLUMNS },
   "opening_balances": { label: "Opening balances", permission: "party.opening.manage", columns: OPENING_BALANCE_IMPORT_COLUMNS },
 };
@@ -7934,6 +7942,7 @@ const IMPORT_SOURCES = [["marg", "Marg ERP"], ["tally", "TallyPrime"], ["busy", 
 /** Header names of one source in the mock: just enough to show the feature. The server holds the real list. */
 const IMPORT_SOURCE_ALIASES: Record<string, Record<string, string>> = { marg: { "item name": "name", company: "manufacturerName", "salt name": "genericName", hsn: "hsnCode" } };
 const importHandlers = [
+  http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
     if (!canViewImports(user)) return denied();
     const on = tenant.settings["imports.sources_enabled"] === "true";

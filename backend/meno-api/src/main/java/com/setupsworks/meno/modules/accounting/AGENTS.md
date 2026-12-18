@@ -2,6 +2,9 @@
 
 **Owner:** Nitheesh · **QA:** Ashok · **Phase:** P5–P6 · **Features:** ACC-03…10
 
+## Built so far (AUT-10 / PLT-26, V202612181700)
+`ledger_account` (opening balances only), the `ledger_openings` import and `GET /api/v1/accounting/opening-balance-check`; see `imports/AGENTS.md`. The rest below is still to build.
+
 ## Purpose
 Chart of accounts, vouchers auto-posted from events, expenses, books, trial balance, P&L, Tally export.
 

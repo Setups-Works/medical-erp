@@ -181,6 +181,83 @@ class ImportOpeningDataIntegrationTest {
         UUID bal = upload(owner, "opening_balances", "Type,Code,Amount,Dr or Cr\nSupplier,SUP1,5,Cr\n");
         awaitStatus(owner, bal, "VALIDATED");
         call(get(URL + "/" + bal), owner).andExpect(jsonPath("$.validRows").value(0));
+
+        // The outstanding views age the bills by their own dates and do not count the opening balance twice.
+        UUID supplier = UUID.fromString(stored(owner, "select id::text from party where code = 'SUP1'"));
+        call(get("/api/v1/suppliers/" + supplier + "/outstanding"), owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bills.length()").value(2))
+                .andExpect(jsonPath("$.bills[0].docNo").value("B-2"))
+                .andExpect(jsonPath("$.bills[0].dueDate").value("2026-03-20"))
+                .andExpect(jsonPath("$.bills[1].docNo").value("B-1"))
+                .andExpect(jsonPath("$.bills[1].dueDate").value("2026-04-14"))
+                .andExpect(jsonPath("$.bills[1].openAmount").value("1000.5000"))
+                .andExpect(jsonPath("$.openingStillOpen").value("0.0000"))
+                .andExpect(jsonPath("$.totals.outstanding").value("1250.5000"))
+                .andExpect(jsonPath("$.totals.outstandingSide").value("CR"))
+                .andExpect(jsonPath("$.ageing.total").value("1250.5000"));
+        UUID customer = UUID.fromString(stored(owner, "select id::text from party where code = 'CUS1'"));
+        call(get("/api/v1/customers/" + customer + "/outstanding"), owner)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invoices.length()").value(1))
+                .andExpect(jsonPath("$.invoices[0].docNo").value("C-1"))
+                .andExpect(jsonPath("$.invoices[0].dueDate").value("2026-03-31"))
+                .andExpect(jsonPath("$.openingStillOpen").value("0.0000"))
+                .andExpect(jsonPath("$.totals.outstanding").value("300.0000"))
+                .andExpect(jsonPath("$.totals.outstandingSide").value("DR"));
+    }
+
+    @Test
+    void ledgerOpeningsAreImportedAndTheDrCrCheckAddsThemToTheParties() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "impledger", "opening-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "impledgerb", "opening-terms");
+        addParty(owner, "SUPPLIER", "SUP1", "Anand Pharma");
+        call(get("/api/v1/accounting/opening-balance-check"), owner).andExpect(jsonPath("$.balanced").value(true))
+                .andExpect(jsonPath("$.anyRecorded").value(false));
+        UUID bal = upload(owner, "opening_balances", "Type,Code,Amount,Dr or Cr\nSupplier,SUP1,1000,Cr\n");
+        awaitStatus(owner, bal, "VALIDATED");
+        approve(owner, bal);
+
+        String csv = String.join("\n", "Code,Name,Group,Amount,Dr or Cr",
+                "CASH,Cash in hand,Asset,400.50,Dr",           // 2 valid
+                "BANK,Bank,asset,599.50,dr",                   // 3 valid
+                "CAP,Capital,Capital and reserves,10,Cr",      // 4 valid
+                "CASH,Other,Asset,1,Dr",                       // 5 repeats a code in the file
+                "X1,Stock,Stuff,5,Dr",                         // 6 unknown group
+                "X2,Zero,Asset,0,Dr",                          // 7 zero
+                "X3,Side,Asset,5,",                            // 8 no side
+                "bad code!,Name,Asset,5,Dr");                  // 9 bad code
+        UUID job = upload(owner, "ledger_openings", csv);
+        awaitStatus(owner, job, "VALIDATED");
+        call(get(URL + "/" + job), owner).andExpect(jsonPath("$.validRows").value(3))
+                .andExpect(jsonPath("$.errorRows").value(5));
+        String rows = call(get(URL + "/" + job + "/rows?status=ERROR"), owner).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 6)].errors[*].code"))
+                .containsExactly("ACCOUNTING_LEDGER_KIND_UNKNOWN");
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 9)].errors[*].code"))
+                .containsExactly("ACCOUNTING_LEDGER_CODE_INVALID");
+        assertThat(count(owner, "select count(*) from ledger_account")).isZero();
+        approve(owner, job);
+        assertThat(count(owner, "select count(*) from ledger_account")).isEqualTo(3);
+        assertThat(count(owner, "select count(*) from audit_log where entity_type = 'LEDGER_ACCOUNT'")).isEqualTo(3);
+
+        // Dr 1000.00 (cash + bank) against Cr 1010.00 (supplier 1000 + capital 10).
+        call(get("/api/v1/accounting/opening-balance-check"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total.debit").value("1000.0000"))
+                .andExpect(jsonPath("$.total.credit").value("1010.0000"))
+                .andExpect(jsonPath("$.parties.credit").value("1000.0000"))
+                .andExpect(jsonPath("$.ledgerAccounts.debit").value("1000.0000"))
+                .andExpect(jsonPath("$.difference").value("10.0000"))
+                .andExpect(jsonPath("$.differenceSide").value("CR"))
+                .andExpect(jsonPath("$.balanced").value(false));
+
+        // Another business sees none of it, cannot see this job, and the check needs its permission.
+        call(get("/api/v1/accounting/opening-balance-check"), other).andExpect(jsonPath("$.anyRecorded").value(false));
+        call(get(URL + "/" + job), other).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/accounting/opening-balance-check").header("Authorization",
+                staffBearer(owner, "BILLING_OPERATOR"))).andExpect(status().isForbidden());
+        assertThat(count(other, "select count(*) from ledger_account")).isZero();
     }
 
     @Test
@@ -362,6 +439,12 @@ class ImportOpeningDataIntegrationTest {
 
     private ResultActions call(MockHttpServletRequestBuilder req, SignedUp who) throws Exception {
         return mvc.perform(req.header("Authorization", who.bearer()));
+    }
+
+    private void approve(SignedUp who, UUID job) throws Exception {
+        String etag = call(get(URL + "/" + job), who).andReturn().getResponse().getHeader("ETag");
+        call(post(URL + "/" + job + "/approve").header("If-Match", etag), who).andExpect(status().isAccepted());
+        awaitStatus(who, job, "COMPLETED");
     }
 
     private long count(SignedUp who, String sql) {
