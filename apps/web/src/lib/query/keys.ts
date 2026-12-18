@@ -182,6 +182,8 @@ export const keys = {
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
+    images: (itemId: string) => ["catalog", "images", itemId] as const,
+    imageBlob: (itemId: string, imageId: string) => ["catalog", "image-blob", itemId, imageId] as const,
     coldChain: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "cold-chain", filter, page] as const,
     manufacturers: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "manufacturers", filter, page] as const,
     unitConversions: ["catalog", "unit-conversions"] as const,

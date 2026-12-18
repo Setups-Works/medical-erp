@@ -1456,6 +1456,8 @@ const addItemHandlers = [
         units: mockUnitList.filter((u) => u.active).map((u) => ({ id: u.id, code: u.code, name: u.name, allowsDecimal: u.allowsDecimal })),
         taxRates: mockTaxRates.filter(isActiveToday).map((t) => ({ id: t.id, rate: t.rate, cess: t.cess, label: `${t.rate}%${Number(t.cess) > 0 ? ` + ${t.cess}% cess` : ""}` })),
         maxBarcodes: MOCK_MAX_BARCODES,
+        maxImages: MOCK_MAX_IMAGES,
+        maxImageBytes: MOCK_MAX_IMAGE_BYTES,
       });
     }),
   ),
@@ -1793,6 +1795,61 @@ const categoryHandlers = [
       if (checked instanceof Response) return checked;
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
+// ---- medicine photos (CAT-13), in memory for the dev session. Limits as in application.yml (meno.catalog.images).
+const MOCK_MAX_IMAGES = 5;
+const MOCK_MAX_IMAGE_BYTES = 1_048_576;
+type MockImage = { id: string; name: string; contentType: string; sizeBytes: number; bytes: ArrayBuffer };
+const mockImages = new Map<string, MockImage[]>();
+const imageView = (i: MockImage, n: number) => ({ id: i.id, position: n + 1, name: i.name, contentType: i.contentType, sizeBytes: i.sizeBytes });
+const imageHandlers = [
+  http.get(
+    `${API}/items/:itemId/images`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      if (!mockItems().some((i) => i.id === params.itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json({ images: (mockImages.get(String(params.itemId)) ?? []).map(imageView), maxPerItem: MOCK_MAX_IMAGES, maxBytes: MOCK_MAX_IMAGE_BYTES });
+    }),
+  ),
+  http.post(
+    `${API}/items/:itemId/images`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      if (!mockItems().some((i) => i.id === params.itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const file = (await request.formData()).get("file");
+      if (!(file instanceof File)) return invalid("COMMON_VALIDATION_FAILED", "Choose a photo.");
+      const bytes = await file.arrayBuffer();
+      const head = new Uint8Array(bytes.slice(0, 4));
+      const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+      const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      if (!isPng && !isJpeg) return problem(400, "FILES_TYPE_NOT_ALLOWED", "That file type isn't accepted.");
+      if (bytes.byteLength > MOCK_MAX_IMAGE_BYTES) return problem(400, "FILES_TOO_LARGE", "That file is too large.");
+      const list = mockImages.get(String(params.itemId)) ?? [];
+      if (list.length >= MOCK_MAX_IMAGES) return problem(422, "CATALOG_IMAGE_LIMIT", `A medicine can have up to ${MOCK_MAX_IMAGES} photos. Remove one first.`);
+      const image: MockImage = { id: newId(), name: file.name, contentType: isPng ? "image/png" : "image/jpeg", sizeBytes: bytes.byteLength, bytes };
+      mockImages.set(String(params.itemId), [...list, image]);
+      return HttpResponse.json(imageView(image, list.length), { status: 201 });
+    }),
+  ),
+  http.get(
+    `${API}/items/:itemId/images/:imageId/content`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const image = (mockImages.get(String(params.itemId)) ?? []).find((i) => i.id === params.imageId);
+      return image ? new HttpResponse(image.bytes, { headers: { "Content-Type": image.contentType } }) : problem(404, "CATALOG_IMAGE_NOT_FOUND", "This photo doesn't exist.");
+    }),
+  ),
+  http.delete(
+    `${API}/items/:itemId/images/:imageId`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const list = mockImages.get(String(params.itemId)) ?? [];
+      if (!list.some((i) => i.id === params.imageId)) return problem(404, "CATALOG_IMAGE_NOT_FOUND", "This photo doesn't exist.");
+      mockImages.set(String(params.itemId), list.filter((i) => i.id !== params.imageId));
+      return new HttpResponse(null, { status: 204 });
     }),
   ),
 ];
@@ -10868,6 +10925,7 @@ export const builtHandlers = [
   ...itemHandlers,
   ...categoryHandlers,
   ...warehouseHandlers,
+  ...imageHandlers,
   ...saltHandlers,
   ...brandHandlers,
   ...manufacturerHandlers,

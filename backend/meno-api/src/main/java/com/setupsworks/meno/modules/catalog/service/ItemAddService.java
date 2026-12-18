@@ -77,12 +77,15 @@ public class ItemAddService {
     private final SupplierLookup suppliers;
     private final ItemDefaultsStore defaultsStore;
     private final WarehouseDirectory warehouses;
+    private final ItemImageProperties imageProperties;
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
             CategoryStore categories, StorageConditionStore storage, UnitStore units, UnitConversions conversions,
             TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
-            SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses) {
+            SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses,
+            ItemImageProperties imageProperties) {
+        this.imageProperties = imageProperties;
         this.warehouses = warehouses;
         this.suppliers = suppliers;
         this.defaultsStore = defaultsStore;
@@ -108,7 +111,7 @@ public class ItemAddService {
             List<ScheduleOption> schedules, List<Option> departments, List<Option> natures,
             List<CategoryOption> categories, List<CategoryOption> therapeuticClasses,
             List<NamedOption> storageConditions, List<UnitOption> units, List<TaxRateOption> taxRates,
-            int maxBarcodes) {
+            int maxBarcodes, int maxImages, long maxImageBytes) {
     }
 
     public record NamedOption(UUID id, String name) {
@@ -159,7 +162,7 @@ public class ItemAddService {
                 taxRates.inForce(profiles.today()).stream().map(r -> new TaxRateOption(r.id(), r.rate().toPlainString(),
                         r.cess().toPlainString(), r.rate().toPlainString() + "%"
                                 + (r.cess().signum() > 0 ? " + " + r.cess().toPlainString() + "% cess" : ""))).toList(),
-                barcodeProperties.maxPerItem());
+                barcodeProperties.maxPerItem(), imageProperties.maxPerItem(), imageProperties.maxBytes());
     }
 
     /** The GST an HSN carries today, so the form shows it instead of asking for it. */

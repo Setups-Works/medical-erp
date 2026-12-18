@@ -93,7 +93,8 @@ class ItemAddIntegrationTest {
                 .andExpect(jsonPath("$.therapeuticClasses[0].name").value("Antipyretic"))
                 .andExpect(jsonPath("$.storageConditions[0].name").value("Below 25 C"))
                 .andExpect(jsonPath("$.taxRates.length()").value(2)).andExpect(jsonPath("$.taxRates[0].rate").value("12.00"))
-                .andExpect(jsonPath("$.schedules.length()").value(6)).andExpect(jsonPath("$.maxBarcodes").value(4));
+                .andExpect(jsonPath("$.schedules.length()").value(6)).andExpect(jsonPath("$.maxBarcodes").value(4))
+                .andExpect(jsonPath("$.maxImages").value(5)).andExpect(jsonPath("$.maxImageBytes").value(1048576));
 
         // The GST of an HSN is shown, not typed.
         call(get(ITEMS + "/hsn-tax?hsn=30049099"), owner).andExpect(jsonPath("$.mapped").value(true))

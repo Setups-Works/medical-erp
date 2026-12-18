@@ -57,6 +57,8 @@ tags:
   name: Inventory dashboard
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
+- description: JPEG or PNG photos of a medicine.
+  name: Medicine photos
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
 - description: Godowns and cold rooms of a branch.
@@ -9912,6 +9914,161 @@ paths:
         \ form"
       tags:
       - Medicines
+  /api/v1/items/{itemId}/images:
+    get:
+      operationId: listImages
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Images"
+          description: The photos and the limits
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Images"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Images"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's)
+      summary: "The photos of a medicine, main photo first, with the limits"
+      tags:
+      - Medicine photos
+    post:
+      description: "JPEG or PNG, found from the bytes. The size and the number of\
+        \ photos are limited by configuration."
+      operationId: addImage
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: Added at the end of the list
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: CATALOG_IMAGE_LIMIT
+      summary: Add a photo (multipart field file)
+      tags:
+      - Medicine photos
+  /api/v1/items/{itemId}/images/{imageId}:
+    delete:
+      operationId: removeImage
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: imageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "CATALOG_ITEM_NOT_FOUND, CATALOG_IMAGE_NOT_FOUND"
+      summary: Remove a photo from a medicine
+      tags:
+      - Medicine photos
+  /api/v1/items/{itemId}/images/{imageId}/content:
+    get:
+      operationId: imageContent
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: imageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: The image (image/jpeg or image/png)
+        "403":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: CATALOG_IMAGE_NOT_FOUND (also another tenant's)
+      summary: One photo's bytes
+      tags:
+      - Medicine photos
   /api/v1/license:
     get:
       description: "activated is true once a license key is bound to the business.\
@@ -22660,6 +22817,12 @@ components:
         maxBarcodes:
           type: integer
           format: int32
+        maxImageBytes:
+          type: integer
+          format: int64
+        maxImages:
+          type: integer
+          format: int32
         natures:
           type: array
           items:
@@ -29049,6 +29212,35 @@ components:
           type: string
         state:
           type: string
+    Image:
+      type: object
+      properties:
+        contentType:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        position:
+          type: integer
+          format: int32
+        sizeBytes:
+          type: integer
+          format: int64
+    Images:
+      type: object
+      properties:
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/Image"
+        maxBytes:
+          type: integer
+          format: int64
+        maxPerItem:
+          type: integer
+          format: int32
     ImportColumn:
       type: object
       properties:

@@ -9,6 +9,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistory } from "../queries";
 import { ItemDefaultsCard } from "./ItemDefaultsCard";
+import { ItemImages } from "./ItemImages";
 import { itemHistoryHref } from "../historyUtils";
 import { changeLines, editItemHref, itemHref, itemSubstitutesHref, packText, scheduleBadge } from "../utils";
 
@@ -110,6 +111,7 @@ export function MedicineDetailsScreen() {
         </div>
       )}
       <Profile item={item.data} />
+      <ItemImages id={id} />
       <ItemDefaultsCard id={id} />
       <div className="grid gap-4 lg:grid-cols-3">
         <Section title="Stock by branch" empty="Stock by branch appears here once purchases and stock are in." />
