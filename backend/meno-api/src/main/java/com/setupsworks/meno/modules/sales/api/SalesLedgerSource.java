@@ -1,0 +1,21 @@
+package com.setupsworks.meno.modules.sales.api;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Read-only feed of one customer's POSTED sales invoices for the customer ledger (PTY-06, in reporting). Drafts and
+ * cancelled invoices are never returned, and neither are walk-in bills (no customer on the bill). The caller checks
+ * permission. A later receipts module adds its own feed beside this one; nothing here changes for it.
+ */
+public interface SalesLedgerSource {
+
+    /** {@code amount} is the invoice's grand total (a snapshot on the document, never recomputed). */
+    record LedgerInvoice(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName, BigDecimal amount) {
+    }
+
+    /** Every posted invoice made out to the customer, all branches and dates, oldest first (date, then id). */
+    List<LedgerInvoice> postedInvoices(UUID tenantId, UUID customerId);
+}

@@ -87,3 +87,6 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 ## Supplier ledger feed (PTY-06, Hub BE #1314, 17-12-2026)
 `returns.api.DebitNoteLedgerSource.postedDebitNotes(tenantId, supplierId)` (read-only, no permission check): the supplier's POSTED `purchase_debit_note` rows (id, number, date, branch, grand total), oldest first; drafts and cancelled notes are never returned. `DebitNoteLedgerService` over `DebitNoteLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.
 
+
+## Customer ledger feed (PTY-06, Hub BE #1328, 18-12-2026)
+`returns.api.CreditNoteLedgerSource.postedCreditNotes(tenantId, customerId)` (read-only, no permission check): the customer's POSTED `sales_credit_note` rows with `settle_mode <> 'REFUND'` (id, number, date, branch, grand total), oldest first; drafts, cancelled notes and notes settled by refund are never returned. `CreditNoteLedgerService` over `CreditNoteLedgerQueries` (JDBC). The ledger itself is in `reporting`. No schema change.

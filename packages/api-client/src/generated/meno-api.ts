@@ -1708,6 +1708,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customerId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's ledger: entries with a running balance and totals
+         * @description Posted sales invoices (debit) and posted credit notes (credit), oldest first, with the running balance (what the customer owes the business). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from customers are not recorded yet, so the balance is before receipts. from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days apart); totals and the closing balance cover that period; the opening balance carries everything before from. branchId narrows to one branch (the customer's own opening balance is then left out). A customer merged into another answers 200 with mergedIntoId and no entries. Money is a decimal string with 4 places.
+         */
+        get: operations["getCustomerLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customerId}/sales-setup": {
         parameters: {
             query?: never;
@@ -9108,6 +9128,63 @@ export interface components {
         };
         CustomerGroups: {
             groups?: components["schemas"]["CustomerGroup"][];
+        };
+        CustomerLedgerBalance: {
+            amount?: string;
+            side?: string;
+        };
+        CustomerLedgerBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        CustomerLedgerCustomer: {
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
+            name?: string;
+            type?: string;
+        };
+        CustomerLedgerEntry: {
+            balance?: string;
+            balanceSide?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            credit?: string;
+            /** Format: date */
+            date?: string;
+            debit?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            docType?: string;
+        };
+        CustomerLedgerPage: {
+            branches?: components["schemas"]["CustomerLedgerBranch"][];
+            customer?: components["schemas"]["CustomerLedgerCustomer"];
+            entries?: components["schemas"]["CustomerLedgerEntry"][];
+            notes?: string[];
+            openingBalance?: components["schemas"]["CustomerLedgerBalance"];
+            openingRecorded?: boolean;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["CustomerLedgerTotals"];
+        };
+        CustomerLedgerTotals: {
+            creditNotes?: string;
+            invoiced?: string;
+            outstanding?: string;
+            outstandingSide?: string;
         };
         CustomerPage: {
             items?: components["schemas"]["CustomerSummary"][];
@@ -20016,6 +20093,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getCustomerLedger: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer, one page of entries and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+            /** @description PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
                 };
             };
         };

@@ -5377,6 +5377,101 @@ const supplierLedgerHandlers = [
     }),
   ),
 ];
+// ---- customer ledger (PTY-06, customer side): synthetic posted sales invoices (Dr) and credit notes (Cr) for a few of the sample
+// customers, same running balance as the API (whole paise). Receipts from customers are not recorded, so none appear.
+// E2E / dev switches, sessionStorage "meno.mock.customerledger" (comma separated): "empty" (every ledger is empty), "many" (the
+// retailer gets 120 more older invoices, so there is a second page), "forbidden" (403), "error" (500), "notfound" (404),
+// "merged" (the customer reads as merged into Demo Regular Customer, with nothing to list); "sample" is the default.
+type CustomerLedgerDoc = { type: "SALES_INVOICE" | "CREDIT_NOTE"; id: string; docNo: string; date: string; branchId: string; branchName: string; paise: number };
+const CUSTOMER_RETAILER = "00000000-0000-4000-8000-000000000b03";
+const CUSTOMER_REGULAR = "00000000-0000-4000-8000-000000000b02";
+const CUSTOMER_OPENING_ONLY = "00000000-0000-4000-8000-000000000b04";
+const customerLedgerDoc = (type: CustomerLedgerDoc["type"], n: number, docNo: string, date: string, paise: number, anna = false): CustomerLedgerDoc => ({
+  type,
+  id: `00000000-0000-4000-8000-0000000f${String(n).padStart(4, "0")}`,
+  docNo,
+  date,
+  branchId: anna ? MOCK_BRANCH_ANNA : MOCK_BRANCH_MAIN,
+  branchName: anna ? "Anna Nagar shop" : "Main shop",
+  paise,
+});
+const CUSTOMER_LEDGER_DOCS: Record<string, CustomerLedgerDoc[]> = {
+  [CUSTOMER_RETAILER]: [
+    customerLedgerDoc("SALES_INVOICE", 1, "INV/26-27/000001", "2026-04-10", 100000),
+    customerLedgerDoc("SALES_INVOICE", 2, "INV/26-27/000002", "2026-05-20", 200000),
+    customerLedgerDoc("CREDIT_NOTE", 3, "CN/26-27/000001", "2026-06-01", 30000),
+    customerLedgerDoc("SALES_INVOICE", 4, "INV/26-27/000004", "2026-11-05", 50000, true),
+    customerLedgerDoc("SALES_INVOICE", 5, "INV/26-27/000005", "2026-12-10", 25000),
+  ],
+  [CUSTOMER_REGULAR]: [customerLedgerDoc("SALES_INVOICE", 11, "INV/26-27/000011", "2026-12-01", 12550)],
+};
+const CUSTOMER_LEDGER_OPENING: Record<string, { paise: number; side: "DR" | "CR" }> = { [CUSTOMER_OPENING_ONLY]: { paise: 150000, side: "DR" } };
+const customerLedgerMode = (name: string) => mockSwitch("meno.mock.customerledger", name);
+const customerLedgerDocsOf = (id: string): CustomerLedgerDoc[] => {
+  if (customerLedgerMode("empty") || customerLedgerMode("merged")) return [];
+  const docs = [...(CUSTOMER_LEDGER_DOCS[id] ?? [])];
+  if (customerLedgerMode("many") && id === CUSTOMER_RETAILER) {
+    const start = Date.parse("2026-01-01T00:00:00Z");
+    for (let i = 0; i < 120; i++) docs.push(customerLedgerDoc("SALES_INVOICE", 100 + i, `INV/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000));
+  }
+  return docs.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.id.localeCompare(b.id) : a.type === "SALES_INVOICE" ? -1 : 1));
+};
+const customerLedgerHandlers = [
+  http.get(
+    `${API}/customers/:id/ledger`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.ledger.view") || customerLedgerMode("forbidden")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+      const customer = customersFor(user).find((m) => m.id === id);
+      if (!customer || customerLedgerMode("notfound")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (customerLedgerMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      const branchId = p.get("branchId");
+      if (from && to && from > to) return invalid("PARTY_LEDGER_RANGE_INVALID", "The From date must be on or before the To date.");
+      if (from && to && daysBetween(from, to) + 1 > 1100) return invalid("PARTY_LEDGER_RANGE_TOO_LONG", "Choose a period of at most 1100 days.");
+      const merged = customerLedgerMode("merged") ? { intoId: CUSTOMER_REGULAR, intoName: "Demo Regular Customer" } : mergedParties()[id];
+      const all = customerLedgerDocsOf(id);
+      const branches = [...new Map(all.map((d) => [d.branchId, d.branchName])).entries()].map(([bid, name]) => ({ id: bid, name })).sort((a, b) => a.name.localeCompare(b.name));
+      const scope = branchId ? all.filter((d) => d.branchId === branchId) : all;
+      const rec = (!customerLedgerMode("empty") && CUSTOMER_LEDGER_OPENING[id]) || undefined;
+      const partyOpening = branchId || !rec ? 0 : rec.side === "DR" ? rec.paise : -rec.paise;
+      const signed = (d: CustomerLedgerDoc) => (d.type === "SALES_INVOICE" ? d.paise : -d.paise);
+      const windowOpening = partyOpening + scope.filter((d) => from && d.date < from).reduce((a, d) => a + signed(d), 0);
+      const window = scope.filter((d) => (!from || d.date >= from) && (!to || d.date <= to));
+      let balance = windowOpening;
+      const rows = window.map((d) => {
+        balance += signed(d);
+        return { date: d.date, docType: d.type, docNo: d.docNo, docId: d.id, branchId: d.branchId, branchName: d.branchName, debit: paise4(d.type === "SALES_INVOICE" ? d.paise : 0), credit: paise4(d.type === "CREDIT_NOTE" ? d.paise : 0), balance: paise4(balance), balanceSide: customerSideOf(balance) };
+      });
+      const invoiced = window.filter((d) => d.type === "SALES_INVOICE").reduce((a, d) => a + d.paise, 0);
+      const credited = window.filter((d) => d.type === "CREDIT_NOTE").reduce((a, d) => a + d.paise, 0);
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        customer: { id: customer.id, name: customer.name, gstin: customer.gstin, type: customer.type, ...(merged ? { mergedIntoId: merged.intoId, mergedIntoName: merged.intoName } : {}) },
+        openingBalance: { amount: paise4(windowOpening), side: customerSideOf(windowOpening) },
+        openingRecorded: Boolean(rec),
+        entries: page.items,
+        totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance) },
+        branches,
+        notes: [
+          "Receipts from customers are not recorded yet, so the balance is before receipts.",
+          ...(rec ? [] : ["No opening balance is recorded for this customer."]),
+          ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
+          "Every posted invoice made out to this customer counts as owed; bills with no customer on them are not listed. Credit notes settled by refund are left out.",
+        ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+/** A customer's balance is what they owe us: Dr when positive, Cr when negative. */
+const customerSideOf = (p: number) => (p > 0 ? "DR" : p < 0 ? "CR" : "NIL");
 // ---- supplier outstanding (PTY-06 + ACC-09): the open bills of the same synthetic documents (debit notes clear the oldest bills
 // first, due date = bill date + credit days). sessionStorage "meno.mock.supplieroutstanding" (comma separated): "empty", "many"
 // (the first supplier gets 120 more older bills, so there is a second page), "error" (a 500); "sample" is the default.
@@ -10161,6 +10256,7 @@ export const builtHandlers = [
   ...purchaseHandlers,
   ...supplierPaymentHandlers,
   ...supplierLedgerHandlers,
+  ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
