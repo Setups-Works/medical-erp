@@ -10,7 +10,7 @@
 > # open a PR into develop on GitHub, fill the template, request review
 > ```
 >
-> This applies to every member **and every AI agent**. Branch protection blocks direct pushes, force-pushes and merging your own PR. Only Nitheesh merges `release/*` / `hotfix/*` into `main`, through a PR.
+> This applies to every member **and every AI agent**. Branch protection blocks direct pushes, force-pushes and merging your own PR. Only Nitheesh and Meyyarivu (repository maintainers) merge `release/*` / `hotfix/*` into `main`, through a PR.
 
 ## Branches
 

@@ -3,7 +3,7 @@
 How an AI agent picks up a MENO Hub task **by its number**, works it, and hands it to review. Read this together with [AI_WORKFLOW.md](AI_WORKFLOW.md) (how to prompt and review agents) and [WORKFLOW.md](WORKFLOW.md) (branches, PRs).
 
 ```
-To do ──start──▶ In progress ──review──▶ In review ──(Nitheesh merges the PR → CI "Hub on merge")──▶ Done
+To do ──start──▶ In progress ──review──▶ In review ──(a maintainer merges the PR → CI "Hub on merge")──▶ Done
  (you)            (agent works,           (agent comments summary,
                    ticks checklist,         @nitheesh is notified)
                    comments)
@@ -15,9 +15,9 @@ To do ──start──▶ In progress ──review──▶ In review ──(Ni
 | AI agent | `start` → work → `check` items → `comment` progress → `review` |
 | Nitheesh | Reviews the PR and the card, then moves it to **Done** in the hub (or back to In progress with a comment) |
 
-**Agents never move a task to Done.** The script has no `done` command on purpose. Put `Hub tasks: #<n>` in the PR description: when Nitheesh merges it, `.github/workflows/hub-on-merge.yml` moves the card (only if it is In review) to Done.
+**Agents never move a task to Done.** The script has no `done` command on purpose. Put `Hub tasks: #<n>` in the PR description: when a maintainer (Nitheesh or Meyyarivu) merges it, `.github/workflows/hub-on-merge.yml` moves the card (only if it is In review) to Done.
 
-**Building a page?** Say "build the <X> page" to your agent: it runs `npm run agent-task -- start-page "<X>"` (creates the page's BE + FE tasks for you, moves them to In progress, prints a brief) and follows [BUILD_A_PAGE.md](BUILD_A_PAGE.md): SQL + backend + frontend on one branch, one PR. Nitheesh reviews and merges.
+**Building a page?** Say "build the <X> page" to your agent: it runs `npm run agent-task -- start-page "<X>"` (creates the page's BE + FE tasks for you, moves them to In progress, prints a brief) and follows [BUILD_A_PAGE.md](BUILD_A_PAGE.md): SQL + backend + frontend on one branch, one PR. Nitheesh or Meyyarivu (repository maintainers) review and merge.
 
 ## One-time setup (each developer)
 
