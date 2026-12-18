@@ -694,7 +694,7 @@ export interface paths {
          * Options for the sign-up screen
          * @description States (GST codes), start options, the current terms version and the password minimum. The screen never hard-codes these lists.
          */
-        get: operations["options_13"];
+        get: operations["options_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1270,7 +1270,7 @@ export interface paths {
          * Choices for the profile form
          * @description Business types, branch counts, catalogue sizes, current software and languages, from the platform lists.
          */
-        get: operations["options_12"];
+        get: operations["options_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2500,7 +2500,7 @@ export interface paths {
          * What the receive screen needs
          * @description The branches the signed-in person may receive goods at, the limits (maximum lines, lengths) and the statuses. Needs purchase.grn.manage.
          */
-        get: operations["options_11"];
+        get: operations["options_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2580,7 +2580,7 @@ export interface paths {
          * Companies and branches for the HSN summary filters
          * @description Also the longest period in days one report covers (configuration).
          */
-        get: operations["options_10"];
+        get: operations["options_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4398,7 +4398,7 @@ export interface paths {
             cookie?: never;
         };
         /** Option lists, setting definitions and states for all onboarding screens */
-        get: operations["options_9"];
+        get: operations["options_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4694,7 +4694,7 @@ export interface paths {
          * Option lists of the supplier and customer forms
          * @description Needs one of party.supplier.create / .view, party.customer.create / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED) and inputCredit (null = not confirmed).
          */
-        get: operations["options_8"];
+        get: operations["options_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5203,6 +5203,389 @@ export interface paths {
         get?: never;
         /** Move a business to a release channel */
         put: operations["setChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alerts
+         * @description Open ones first, newest first. Filter by status OPEN, ACKNOWLEDGED or RESOLVED.
+         */
+        get: operations["alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/alerts/{id}/handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge or resolve an alert */
+        post: operations["handleAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/certifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Certification status
+         * @description ISO 27001, VAPT (with the next due date) and ASVS L2.
+         */
+        get: operations["certifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/certifications/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a certification's status
+         * @description If-Match: its version.
+         */
+        put: operations["updateCertification"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supply-chain, edge and SDLC controls (SEC-08, SEC-10, SEC-14) */
+        get: operations["controls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/controls/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a control's status or evidence
+         * @description If-Match: its version.
+         */
+        put: operations["updateControl"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/detection-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detection rules
+         * @description Brute force, token reuse, impossible travel, mass export, cross-tenant attempt, admin outside hours.
+         */
+        get: operations["rules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/detection-rules/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a rule or change its limit and window
+         * @description If-Match: the rule's version.
+         */
+        put: operations["updateRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Findings (VAPT and scan results)
+         * @description Open ones first, by deadline. At most 200.
+         */
+        get: operations["findings"];
+        put?: never;
+        /**
+         * Record a finding
+         * @description The deadline is the found date plus the severity's patch days.
+         */
+        post: operations["createFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a finding
+         * @description If-Match: the finding's version. Accepting a risk needs a reason in the details.
+         */
+        put: operations["updateFinding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Incident register
+         * @description Open ones first. Each reportable one carries the CERT-In clock.
+         */
+        get: operations["incidents"];
+        put?: never;
+        /**
+         * Open an incident
+         * @description A reportable incident gets a CERT-In deadline = noticed time + the configured hours (6, R-24).
+         */
+        post: operations["createIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an incident
+         * @description If-Match: the incident's version. A reportable incident can't be resolved before it is reported.
+         */
+        put: operations["updateIncident"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/incidents/{id}/certin-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the CERT-In report
+         * @description If-Match: the incident's version. Late reports are kept and marked late.
+         */
+        post: operations["reportIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for the page's forms
+         * @description Severities with patch days, finding sources, ASVS chapters, statuses.
+         */
+        get: operations["options_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Numbers at a glance
+         * @description Open and overdue findings, CERT-In reports due, open alerts, controls, certifications, retention.
+         */
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/release-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ASVS L2 reviews, one per release
+         * @description Newest first, with how many chapters passed, failed or are pending.
+         */
+        get: operations["reviews"];
+        put?: never;
+        /**
+         * Start a release's ASVS L2 review
+         * @description Creates one pending check per ASVS chapter.
+         */
+        post: operations["createReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/release-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One review with its chapter checks */
+        get: operations["review"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/release-reviews/{id}/checks/{chapter}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record a chapter's result
+         * @description A failed chapter needs a note.
+         */
+        put: operations["setCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/security/settings/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a limit (CERT-In hours, log retention, VAPT interval)
+         * @description If-Match: the setting's version.
+         */
+        put: operations["updateSetting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8322,6 +8705,12 @@ export interface components {
         AgreedRateRequest: {
             agreedRate: string;
         };
+        AlertList: {
+            items?: components["schemas"]["SecurityAlert"][];
+        };
+        AlertRequest: {
+            status: string;
+        };
         AlertRole: {
             code?: string;
             label?: string;
@@ -9337,6 +9726,17 @@ export interface components {
             /** Format: int64 */
             upcomingCount?: number;
         };
+        CertificationList: {
+            items?: components["schemas"]["SecurityCertificationView"][];
+        };
+        CertificationRequest: {
+            /** Format: date */
+            lastOn?: string;
+            note?: string;
+            status: string;
+            /** Format: date */
+            targetOn?: string;
+        };
         ChangeList: {
             items?: components["schemas"]["PlatformChange"][];
         };
@@ -9359,6 +9759,10 @@ export interface components {
             code?: string;
             message?: string;
             passed?: boolean;
+        };
+        CheckRequest: {
+            note?: string;
+            result: string;
         };
         Checklist: {
             /** Format: date */
@@ -9526,6 +9930,13 @@ export interface components {
             settings: {
                 [key: string]: string;
             };
+        };
+        ControlList: {
+            items?: components["schemas"]["SecurityControl"][];
+        };
+        ControlRequest: {
+            evidence?: string;
+            status: string;
         };
         ConversionUnit: {
             code?: string;
@@ -10701,6 +11112,25 @@ export interface components {
             status?: string;
             value?: string;
         };
+        FindingList: {
+            items?: components["schemas"]["SecurityFinding"][];
+        };
+        FindingRequest: {
+            detail?: string;
+            /** Format: date */
+            foundOn?: string;
+            reference?: string;
+            severity: string;
+            source: string;
+            title: string;
+        };
+        FindingUpdate: {
+            detail?: string;
+            reference?: string;
+            severity: string;
+            status: string;
+            title: string;
+        };
         FirmActiveRequest: {
             active: boolean;
         };
@@ -11641,6 +12071,24 @@ export interface components {
             maxRows: number;
             permission: string;
             type: string;
+        };
+        IncidentList: {
+            items?: components["schemas"]["SecurityIncidentView"][];
+        };
+        IncidentRequest: {
+            certinReportable: boolean;
+            /** Format: date-time */
+            detectedAt?: string;
+            severity: string;
+            summary?: string;
+            title: string;
+        };
+        IncidentUpdate: {
+            certinReportable: boolean;
+            severity: string;
+            status: string;
+            summary?: string;
+            title: string;
         };
         InventoryDashboard: {
             tiles?: components["schemas"]["InventoryTile"][];
@@ -14359,6 +14807,11 @@ export interface components {
             supportsDateRange?: boolean;
             supportsSearch?: boolean;
         };
+        ReportRequest: {
+            reference: string;
+            /** Format: date-time */
+            reportedAt?: string;
+        };
         Requirement: {
             /** Format: uuid */
             itemId?: string;
@@ -14707,6 +15160,12 @@ export interface components {
         ReverseSupplierPaymentRequest: {
             reason: string;
         };
+        ReviewList: {
+            items?: components["schemas"]["SecurityReviewSummary"][];
+        };
+        ReviewRequest: {
+            releaseLabel: string;
+        };
         RoleAlert: {
             code?: string;
             label?: string;
@@ -14793,6 +15252,16 @@ export interface components {
             /** Format: int32 */
             rowNumber?: number;
             value?: string;
+        };
+        RuleList: {
+            items?: components["schemas"]["SecurityRule"][];
+        };
+        RuleRequest: {
+            enabled: boolean;
+            /** Format: int32 */
+            threshold: number;
+            /** Format: int32 */
+            windowMinutes: number;
         };
         SalesCreditNoteAction: {
             available?: boolean;
@@ -15289,6 +15758,207 @@ export interface components {
             rxRequired?: boolean;
             source?: string;
         };
+        SecurityAlert: {
+            /** Format: date-time */
+            at?: string;
+            detail?: string;
+            /** Format: date-time */
+            handledAt?: string;
+            /** Format: int32 */
+            hits?: number;
+            /** Format: uuid */
+            id?: string;
+            ruleCode?: string;
+            ruleLabel?: string;
+            severity?: string;
+            status?: string;
+            subject?: string;
+            /** Format: uuid */
+            tenantId?: string;
+            tenantName?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SecurityCertificationView: {
+            code?: string;
+            label?: string;
+            /** Format: date */
+            lastOn?: string;
+            /** Format: date */
+            nextDueOn?: string;
+            note?: string;
+            overdue?: boolean;
+            status?: string;
+            /** Format: date */
+            targetOn?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SecurityCheck: {
+            chapter?: string;
+            chapterLabel?: string;
+            /** Format: date-time */
+            checkedAt?: string;
+            note?: string;
+            result?: string;
+        };
+        SecurityChoice: {
+            code?: string;
+            label?: string;
+        };
+        SecurityControl: {
+            area?: string;
+            code?: string;
+            evidence?: string;
+            label?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SecurityFinding: {
+            detail?: string;
+            /** Format: date */
+            dueOn?: string;
+            /** Format: date */
+            foundOn?: string;
+            /** Format: uuid */
+            id?: string;
+            overdue?: boolean;
+            reference?: string;
+            /** Format: date */
+            resolvedOn?: string;
+            severity?: string;
+            source?: string;
+            status?: string;
+            title?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SecurityIncidentView: {
+            /** Format: date-time */
+            certinDueAt?: string;
+            /** Format: int64 */
+            certinMinutesLeft?: number;
+            certinReference?: string;
+            certinReportable?: boolean;
+            /** Format: date-time */
+            certinReportedAt?: string;
+            certinState?: string;
+            /** Format: date-time */
+            detectedAt?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            severity?: string;
+            status?: string;
+            summary?: string;
+            title?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        SecurityOptions: {
+            certificationStatuses?: string[];
+            chapters?: components["schemas"]["SecurityChoice"][];
+            checkResults?: string[];
+            controlStatuses?: string[];
+            findingStatuses?: string[];
+            incidentStatuses?: string[];
+            severities?: components["schemas"]["SecuritySeverity"][];
+            sources?: components["schemas"]["SecurityChoice"][];
+        };
+        SecurityOverview: {
+            certifications?: components["schemas"]["SecurityCertificationView"][];
+            controlsByStatus?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            openAlerts?: number;
+            openBySeverity?: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            openFindings?: number;
+            /** Format: int64 */
+            openIncidents?: number;
+            /** Format: int64 */
+            overdueFindings?: number;
+            /** Format: int64 */
+            reportsDue?: number;
+            /** Format: int64 */
+            reportsOverdue?: number;
+            retention?: components["schemas"]["SecurityRetention"];
+            settings?: components["schemas"]["SecuritySetting"][];
+        };
+        SecurityRetention: {
+            /** Format: int64 */
+            events?: number;
+            /** Format: int32 */
+            keepDays?: number;
+            meetsRequirement?: boolean;
+            /** Format: date-time */
+            oldestEvent?: string;
+            /** Format: int32 */
+            requiredDays?: number;
+        };
+        SecurityReviewDetail: {
+            checks?: components["schemas"]["SecurityCheck"][];
+            summary?: components["schemas"]["SecurityReviewSummary"];
+            /** Format: int64 */
+            version?: number;
+        };
+        SecurityReviewSummary: {
+            cleared?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: int32 */
+            failed?: number;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            passed?: number;
+            /** Format: int32 */
+            pending?: number;
+            releaseLabel?: string;
+        };
+        SecurityRule: {
+            code?: string;
+            description?: string;
+            enabled?: boolean;
+            groupBy?: string;
+            label?: string;
+            match?: string;
+            measure?: string;
+            /** Format: int32 */
+            outsideFrom?: number;
+            /** Format: int32 */
+            outsideTo?: number;
+            severity?: string;
+            source?: string;
+            /** Format: int32 */
+            threshold?: number;
+            /** Format: int64 */
+            version?: number;
+            /** Format: int32 */
+            windowMinutes?: number;
+        };
+        SecuritySetting: {
+            code?: string;
+            label?: string;
+            unit?: string;
+            /** Format: int32 */
+            value?: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        SecuritySeverity: {
+            code?: string;
+            label?: string;
+            /** Format: int32 */
+            patchDays?: number;
+        };
         SeriesBranchOption: {
             code?: string;
             /** Format: uuid */
@@ -15342,6 +16012,13 @@ export interface components {
             pattern?: string;
             type?: string;
             value?: string;
+        };
+        SettingList: {
+            items?: components["schemas"]["SecuritySetting"][];
+        };
+        SettingRequest: {
+            /** Format: int32 */
+            value: number;
         };
         SettingsPage: {
             groups?: components["schemas"]["SettingGroup"][];
@@ -18146,7 +18823,7 @@ export interface operations {
             };
         };
     };
-    options_13: {
+    options_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -19807,7 +20484,7 @@ export interface operations {
             };
         };
     };
-    options_12: {
+    options_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -23403,7 +24080,7 @@ export interface operations {
             };
         };
     };
-    options_11: {
+    options_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -23597,7 +24274,7 @@ export interface operations {
             };
         };
     };
-    options_10: {
+    options_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -28335,7 +29012,7 @@ export interface operations {
             };
         };
     };
-    options_9: {
+    options_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -29015,7 +29692,7 @@ export interface operations {
             };
         };
     };
-    options_8: {
+    options_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -30476,6 +31153,1078 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenant"];
+                };
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertList"];
+                };
+            };
+        };
+    };
+    handleAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRequest"];
+            };
+        };
+        responses: {
+            /** @description The alert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+            /** @description Field errors, SECURITY_STATUS_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+            /** @description SECURITY_ALERT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+            /** @description SECURITY_ALERT_CLOSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlert"];
+                };
+            };
+        };
+    };
+    certifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificationList"];
+                };
+            };
+        };
+    };
+    updateCertification: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCertificationView"];
+                };
+            };
+            /** @description Field errors, SECURITY_STATUS_INVALID, SECURITY_DATE_FUTURE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCertificationView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCertificationView"];
+                };
+            };
+            /** @description SECURITY_CERTIFICATION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCertificationView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCertificationView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityCertificationView"];
+                };
+            };
+        };
+    };
+    controls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each control with its status and evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlList"];
+                };
+            };
+        };
+    };
+    updateControl: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControlRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityControl"];
+                };
+            };
+            /** @description Field errors, SECURITY_STATUS_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityControl"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityControl"];
+                };
+            };
+            /** @description SECURITY_CONTROL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityControl"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityControl"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityControl"];
+                };
+            };
+        };
+    };
+    rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleList"];
+                };
+            };
+        };
+    };
+    updateRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+            /** @description Field errors, SECURITY_RULE_RANGE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+            /** @description SECURITY_RULE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+        };
+    };
+    findings: {
+        parameters: {
+            query?: {
+                status?: string;
+                source?: string;
+                severity?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingList"];
+                };
+            };
+        };
+    };
+    createFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_SOURCE_UNKNOWN, SECURITY_DATE_FUTURE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+        };
+    };
+    updateFinding: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description Field errors, SECURITY_STATUS_INVALID, SECURITY_RISK_REASON_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description SECURITY_FINDING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+        };
+    };
+    incidents: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The incidents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentList"];
+                };
+            };
+        };
+    };
+    createIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created; ETag = version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_DATE_FUTURE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+        };
+    };
+    updateIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description Field errors, SECURITY_STATUS_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description SECURITY_INCIDENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description SECURITY_INCIDENT_REPORT_FIRST, SECURITY_INCIDENT_ALREADY_REPORTED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+        };
+    };
+    reportIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description Field errors, SECURITY_REPORT_BEFORE_DETECTION, SECURITY_DATE_FUTURE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description SECURITY_INCIDENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description SECURITY_INCIDENT_NOT_REPORTABLE, SECURITY_INCIDENT_ALREADY_REPORTED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIncidentView"];
+                };
+            };
+        };
+    };
+    options_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOptions"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOptions"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOverview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOverview"];
+                };
+            };
+        };
+    };
+    reviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+        };
+    };
+    createReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description Field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description SECURITY_REVIEW_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+        };
+    };
+    review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description SECURITY_REVIEW_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+        };
+    };
+    setCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapter: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            /** @description The review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description Field errors, SECURITY_STATUS_INVALID, SECURITY_CHECK_NOTE_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+            /** @description SECURITY_REVIEW_NOT_FOUND, SECURITY_CHAPTER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReviewDetail"];
+                };
+            };
+        };
+    };
+    updateSetting: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingRequest"];
+            };
+        };
+        responses: {
+            /** @description All settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
+            /** @description Field errors, SECURITY_SETTING_RANGE, SECURITY_RETENTION_BELOW_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
+            /** @description SECURITY_SETTING_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingList"];
                 };
             };
         };
