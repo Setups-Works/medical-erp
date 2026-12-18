@@ -379,6 +379,8 @@ export type NewHsnRateRequest = S["NewHsnRateRequest"];
 export type HsnRateEndDateRequest = S["HsnRateEndDateRequest"];
 // import centre (imports, PLT-16 / ADM-06)
 export type ImportTypeView = S["ImportTypeView"];
+export type ImportSourceView = S["ImportSourceView"];
+export type ImportSourcesView = S["ImportSourcesView"];
 export type ImportColumn = S["ImportColumn"];
 export type ImportJobView = S["ImportJobView"];
 export type ImportJobPage = S["ImportJobPage"];

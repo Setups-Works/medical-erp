@@ -24,7 +24,7 @@ public class ImportJobStore {
     public record Job(UUID id, String type, ImportStatus status, UUID fileId, String originalName, int totalRows,
             int validRows, int errorRows, int createdRows, UUID rerunOf, Instant startedAt, Instant finishedAt,
             String message, String warningsJson, Instant createdAt, UUID createdBy, Instant updatedAt, long version,
-            boolean createMissing, String newMastersJson) {
+            boolean createMissing, String newMastersJson, String source) {
     }
 
     public record Page(List<Job> rows, long total) {
@@ -36,7 +36,7 @@ public class ImportJobStore {
 
     private static final String COLUMNS = """
             id, type, status, file_id, original_name, total_rows, valid_rows, error_rows, created_rows, rerun_of,
-            started_at, finished_at, message, warnings::text as warnings, created_at, created_by, updated_at, version, create_missing, new_masters""";
+            started_at, finished_at, message, warnings::text as warnings, created_at, created_by, updated_at, version, create_missing, new_masters, source""";
 
     private static final RowMapper<Job> MAPPER = (rs, n) -> new Job(rs.getObject("id", UUID.class),
             rs.getString("type"), ImportStatus.valueOf(rs.getString("status")), rs.getObject("file_id", UUID.class),
@@ -44,7 +44,7 @@ public class ImportJobStore {
             rs.getInt("created_rows"), rs.getObject("rerun_of", UUID.class), instant(rs.getTimestamp("started_at")),
             instant(rs.getTimestamp("finished_at")), rs.getString("message"), rs.getString("warnings"),
             rs.getTimestamp("created_at").toInstant(), rs.getObject("created_by", UUID.class),
-            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"), rs.getBoolean("create_missing"), rs.getString("new_masters"));
+            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"), rs.getBoolean("create_missing"), rs.getString("new_masters"), rs.getString("source"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -53,14 +53,14 @@ public class ImportJobStore {
     }
 
     public void insert(UUID tenantId, UUID id, String type, UUID fileId, String originalName, UUID rerunOf,
-            boolean createMissing, UUID userId, Instant now) {
+            boolean createMissing, String source, UUID userId, Instant now) {
         jdbc.update("""
                 insert into import_job (id, tenant_id, type, status, file_id, original_name, rerun_of, create_missing,
-                                        created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :type, 'UPLOADED', :fileId, :name, :rerunOf, :missing, :now, :userId, :now,
-                        :userId)""",
+                                        source, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :type, 'UPLOADED', :fileId, :name, :rerunOf, :missing, :source, :now, :userId,
+                        :now, :userId)""",
                 new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("type", type)
-                        .addValue("fileId", fileId).addValue("name", originalName).addValue("rerunOf", rerunOf).addValue("missing", createMissing)
+                        .addValue("fileId", fileId).addValue("name", originalName).addValue("rerunOf", rerunOf).addValue("missing", createMissing).addValue("source", source)
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 

@@ -82,19 +82,26 @@ class ImportController {
         return csv(service.template(type));
     }
 
+    @Operation(summary = "Software whose exports can be read, and whether this business has it on (PLT-26)")
+    @ApiResponse(responseCode = "200", description = "No items while the business setting is off")
+    @GetMapping(path = "/sources")
+    ImportJobService.ImportSourcesView sources() {
+        return service.sources();
+    }
+
     @Operation(summary = "Upload a file (multipart: type + file); it is checked in the background",
             description = "Accepts CSV (UTF-8) or Excel .xlsx, found from the content. The job comes back as UPLOADED; "
                     + "poll GET /{id} until it is VALIDATED. Nothing is written to your data yet.")
     @ApiResponse(responseCode = "202", description = "The job; ETag = its version")
     @ApiResponse(responseCode = "400", description = "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED, IMPORTS_COLUMNS_MISSING, "
             + "IMPORTS_COLUMN_DUPLICATED, IMPORTS_TOO_MANY_ROWS, IMPORTS_FILE_EMPTY, IMPORTS_FILE_UNREADABLE, "
-            + "IMPORTS_TYPE_UNKNOWN, field errors")
+            + "IMPORTS_TYPE_UNKNOWN, IMPORTS_SOURCE_OFF, IMPORTS_SOURCE_UNKNOWN, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "503", description = "IMPORTS_BUSY")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ResponseEntity<ImportJobView> upload(@Valid @ModelAttribute UploadForm form) throws IOException {
         ImportJobView job = service.upload(form.type(), form.file().getOriginalFilename(), form.file().getInputStream(),
-                Boolean.TRUE.equals(form.createMissing()));
+                Boolean.TRUE.equals(form.createMissing()), form.source());
         return ResponseEntity.status(HttpStatus.ACCEPTED).header(HttpHeaders.ETAG, Versions.etag(job.version())).body(job);
     }
 
@@ -190,7 +197,8 @@ class ImportController {
     record UploadForm(
             @NotBlank @Pattern(regexp = TYPE) @Schema(description = "Import type, for example items") String type,
             @NotNull @Schema(description = "CSV (UTF-8) or Excel .xlsx file") MultipartFile file,
-            @Schema(description = "Create missing masters the type supports, after review (CAT-29)") Boolean createMissing) {
+            @Schema(description = "Create missing masters the type supports, after review (CAT-29)") Boolean createMissing,
+            @Pattern(regexp = "^[a-z][a-z0-9_]{1,19}$") @Schema(description = "The software the file was exported from, from GET /sources (PLT-26)") String source) {
     }
 
     private static ResponseEntity<byte[]> csv(Download file) {

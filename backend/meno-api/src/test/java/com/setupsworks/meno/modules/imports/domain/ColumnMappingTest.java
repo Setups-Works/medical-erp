@@ -51,4 +51,24 @@ class ColumnMappingTest {
         assertThatThrownBy(() -> ColumnMapping.of(COLUMNS, List.of("name", "Medicine name")))
                 .isInstanceOfSatisfying(MenoException.class, e -> assertThat(e.code()).isEqualTo("IMPORTS_COLUMN_DUPLICATED"));
     }
+
+    @Test
+    void anAliasMapsAnotherProgramsHeaderButOurOwnNamesWin() {
+        java.util.Map<String, String> aliases = java.util.Map.of("Item Name", "name", "Salt", "genericName",
+                "Medicine name", "genericName", "Shelf", "noSuchColumn");
+        ColumnMapping m = ColumnMapping.of(COLUMNS, List.of("ITEM-NAME", "Salt", "Shelf"), aliases);
+
+        assertThat(m.ignoredColumns()).containsExactly("Shelf");
+        assertThat(m.row(new SheetRow(2, List.of("Syrup", "Paracetamol", "A1"))).values())
+                .containsEntry("name", "Syrup").containsEntry("genericName", "Paracetamol");
+        // "Medicine name" is the column's own label: the alias that points elsewhere does not steal it.
+        assertThat(ColumnMapping.of(COLUMNS, List.of("Medicine name"), aliases).row(new SheetRow(2, List.of("X")))
+                .values()).containsEntry("name", "X").containsEntry("genericName", "");
+    }
+
+    @Test
+    void anAliasStillHonoursTheRequiredColumns() {
+        assertThatThrownBy(() -> ColumnMapping.of(COLUMNS, List.of("Salt"), java.util.Map.of("Salt", "genericName")))
+                .isInstanceOf(MenoException.class);
+    }
 }

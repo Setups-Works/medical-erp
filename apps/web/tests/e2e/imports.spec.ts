@@ -176,4 +176,24 @@ test.describe("create missing masters (CAT-29)", () => {
     await expect(list).toContainText("2 rows");
     await expect(page.getByText("Will be created when you approve")).toBeVisible();
   });
+
+  // PLT-26: files from other software are off until the business switches them on in Settings.
+  test("a file from other software is read by its own column names once the setting is on", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/imports/?type=items");
+    await expect(page.getByTestId("import-source")).toHaveCount(0);
+
+    await page.goto("/admin/");
+    await page.getByTestId("setting-imports.sources_enabled").check();
+    await page.getByTestId("save-settings").click();
+    await expect(page.getByText("Settings saved.")).toBeVisible();
+
+    await page.goto("/admin/imports/?type=items");
+    await page.getByTestId("import-source").click();
+    await page.getByRole("option", { name: "Marg ERP" }).click();
+    await upload(page, "marg.csv", "Item Name,Company,HSN\nParacetamol 650,Acme Labs,3004\n");
+    // The row is read through the Marg names (no "Medicine name" column in the file).
+    await expect(page.getByTestId("job-detail")).toBeVisible();
+    await expect(page.getByText("Paracetamol 650")).toBeVisible();
+  });
 });
