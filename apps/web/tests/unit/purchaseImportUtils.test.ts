@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeKey, guessColumns, lineProblems, mapRows, parseCsv } from "@/features/purchase/importUtils";
+import { codeKey, entryExpiry, guessColumns, lineProblems, mapRows, parseCsv, toEntryLine } from "@/features/purchase/importUtils";
 
 const FIELDS = ["supplierCode", "itemName", "batchNo", "expiry", "qty", "freeQty", "rate", "mrp", "discountPct"];
 
@@ -37,5 +37,18 @@ describe("mapRows and lineProblems", () => {
 
   it("matches codes without case or space", () => {
     expect(codeKey("  ANA-1 ")).toBe("ana-1");
+  });
+});
+
+describe("entryExpiry and toEntryLine (PUR-16)", () => {
+  it("writes the expiry as MM/YYYY", () => {
+    expect(entryExpiry("3/27")).toBe("03/2027");
+    expect(entryExpiry("12-2028")).toBe("12/2028");
+    expect(entryExpiry("06/2026")).toBe("06/2026");
+  });
+
+  it("turns a read line into an entry line, leaving blanks out", () => {
+    const line = { rowNumber: "2", supplierCode: "A1", batchNo: " B7 ", expiry: "08/27", qty: "10", freeQty: "", rate: "12.5", mrp: "20", discountPct: "2" };
+    expect(toEntryLine(line, "item-1")).toEqual({ itemId: "item-1", batchNo: "B7", expiry: "08/2027", qty: "10", freeQty: undefined, rate: "12.5", mrp: "20", discountPct: "2" });
   });
 });

@@ -356,6 +356,8 @@ export const keys = {
     all: ["purchase"] as const,
     entry: (id: string) => ["purchase", "entry", id] as const,
     medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
+    attachments: (invoiceId: string) => ["purchase", "attachments", invoiceId] as const,
+    contracts: (supplierId: string) => ["purchase", "rate-contracts", supplierId] as const,
     // reorder management (/inventory/reorder, PUR-11, MKT-01)
     reorderAll: ["purchase", "reorder"] as const,
     reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,

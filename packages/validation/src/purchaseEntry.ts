@@ -48,3 +48,24 @@ export const purchaseEntryForm = z.object({
 
 export type PurchaseEntryForm = z.infer<typeof purchaseEntryForm>;
 export type PurchaseLineForm = z.infer<typeof purchaseLineForm>;
+
+/** A distributor rate contract (PTY-14): at least one term, dates in order, a scheme as a pair. Mirrors the API. */
+const plainMoney = z.string().trim().refine((v) => v === "" || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && !/^0+(\.0+)?$/.test(v)), "Above 0, up to 4 decimals.");
+const schemeQty = z.string().trim().refine((v) => v === "" || (/^\d{1,5}(\.\d{1,3})?$/.test(v) && !/^0+(\.0+)?$/.test(v)), "Above 0.");
+export const rateContractForm = z
+  .object({
+    itemId: z.string().min(1, "Choose a medicine."),
+    itemName: z.string(),
+    agreedRate: plainMoney,
+    discountPct: percent,
+    schemeBuy: schemeQty,
+    schemeFree: schemeQty,
+    creditDays: z.string().trim().refine((v) => v === "" || (/^\d{1,3}$/.test(v) && Number(v) <= 365), "0 to 365."),
+    validFrom: z.string().min(1, "Enter the start date."),
+    validTo: z.string(),
+  })
+  .refine((v) => (v.schemeBuy === "") === (v.schemeFree === ""), { path: ["schemeFree"], message: "Enter both the quantity bought and the free quantity." })
+  .refine((v) => v.validTo === "" || v.validTo >= v.validFrom, { path: ["validTo"], message: "Not before the start." })
+  .refine((v) => v.agreedRate !== "" || (v.discountPct !== "" && Number(v.discountPct) > 0) || v.schemeBuy !== "" || v.creditDays !== "", { path: ["agreedRate"], message: "Agree at least one term." });
+
+export type RateContractForm = z.infer<typeof rateContractForm>;

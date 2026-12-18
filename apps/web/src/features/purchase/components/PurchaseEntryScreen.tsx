@@ -16,6 +16,7 @@ import { useCreatePurchaseInvoice, useMedicineSearch } from "../entryQueries";
 import { useOrderOptions, useRateLookup } from "../queries";
 import { PurchaseInvoiceView } from "./PurchaseInvoiceView";
 import { PurchaseLineRow } from "./PurchaseLineRow";
+import { RateContractsPanel } from "./RateContractsPanel";
 import { SearchPicker } from "./SearchPicker";
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
@@ -132,6 +133,7 @@ function EntryForm() {
           <Textarea rows={2} {...form.register("notes")} />
         </Field>
       </Card>
+      {form.watch("supplierId") && <RateContractsPanel supplierId={form.watch("supplierId")} />}
       <Card className="flex flex-col gap-3">
         <SearchPicker
           label="Add a medicine"

@@ -61,6 +61,8 @@ tags:
   name: Medicine photos
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
+- description: What a distributor agreed for a medicine between two dates.
+  name: Rate contracts
 - description: Godowns and cold rooms of a branch.
   name: Warehouses
 - description: "No prescription, no sale: what a bill needs before it can be posted."
@@ -337,6 +339,8 @@ tags:
 - description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
     \ licence expiry, device not synced) and how early."
   name: Alert rules
+- description: The supplier's bill scan and other papers on a purchase invoice.
+  name: Purchase attachments
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
@@ -1264,6 +1268,7 @@ paths:
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
+          - RATE_CONTRACT
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -1485,6 +1490,7 @@ paths:
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
+          - RATE_CONTRACT
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -15236,6 +15242,156 @@ paths:
       summary: Reverse a posted invoice
       tags:
       - Purchase entry
+  /api/v1/purchase-invoices/{invoiceId}/attachments:
+    get:
+      operationId: listPurchaseAttachments
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attached"
+          description: Oldest first
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attached"
+          description: PURCHASE_INVOICE_NOT_FOUND (also another business's)
+      summary: The invoice's attachments
+      tags:
+      - Purchase attachments
+    post:
+      description: Types and the size limit come from the business's attachment settings.
+      operationId: addPurchaseAttachment
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: label
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attached"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attached"
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attached"
+          description: FILES_INFECTED
+      summary: "Attach a file (PDF, JPEG or PNG)"
+      tags:
+      - Purchase attachments
+  /api/v1/purchase-invoices/{invoiceId}/attachments/{attachmentId}:
+    delete:
+      description: The audit trail keeps the record.
+      operationId: removePurchaseAttachment
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+      summary: Remove an attachment
+      tags:
+      - Purchase attachments
+    get:
+      operationId: purchaseAttachment
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: The file
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: PURCHASE_ATTACHMENT_NOT_FOUND
+      summary: Download an attachment
+      tags:
+      - Purchase attachments
   /api/v1/purchase-orders:
     get:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
@@ -16101,6 +16257,126 @@ paths:
       summary: Change a rack (whole set of values)
       tags:
       - Racks
+  /api/v1/rate-contracts:
+    get:
+      operationId: listRateContracts
+      parameters:
+      - in: query
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContractView"
+          description: "Up to 500, by medicine"
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContractView"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: A supplier's rate contracts
+      tags:
+      - Rate contracts
+    post:
+      operationId: createRateContract
+      parameters:
+      - in: query
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: Saved; ETag = the version
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: PURCHASE_CONTRACT_OVERLAP
+      summary: Add a rate contract
+      tags:
+      - Rate contracts
+  /api/v1/rate-contracts/{id}:
+    delete:
+      description: "If-Match: its version."
+      operationId: removeRateContract
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+      summary: Remove a rate contract
+      tags:
+      - Rate contracts
+    put:
+      description: "If-Match: its version. The medicine can't change."
+      operationId: changeRateContract
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_CONTRACT_OVERLAP"
+      summary: Change a rate contract
+      tags:
+      - Rate contracts
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -23986,6 +24262,21 @@ components:
           type: boolean
       required:
       - planId
+    Attached:
+      type: object
+      properties:
+        file:
+          $ref: "#/components/schemas/StoredFileInfo"
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        ownerType:
+          type: string
     AttachmentSummary:
       type: object
       properties:
@@ -26377,6 +26668,82 @@ components:
             type: string
       required:
       - settings
+    ContractRequest:
+      type: object
+      properties:
+        agreedRate:
+          type: string
+          maxLength: 14
+          minLength: 0
+        creditDays:
+          type: integer
+          format: int32
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        schemeBuy:
+          type: string
+          maxLength: 10
+          minLength: 0
+        schemeFree:
+          type: string
+          maxLength: 10
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - itemId
+      - validFrom
+    ContractView:
+      type: object
+      properties:
+        agreedRate:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        discountPct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        notes:
+          type: string
+        schemeBuy:
+          type: string
+        schemeFree:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
     ControlList:
       type: object
       properties:
@@ -27830,6 +28197,18 @@ components:
           type: string
         tradeName:
           type: string
+    Deviation:
+      type: object
+      properties:
+        actual:
+          type: string
+        expected:
+          type: string
+        kind:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
     DeviceBranchOption:
       type: object
       properties:
@@ -34535,6 +34914,10 @@ components:
           type: string
         cgst:
           type: string
+        deviations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Deviation"
         discount:
           type: string
         docDate:
@@ -34559,6 +34942,10 @@ components:
           type: string
         otherCharges:
           type: string
+        possibleDuplicates:
+          type: array
+          items:
+            type: string
         postedAt:
           type: string
           format: date-time
@@ -39021,6 +39408,29 @@ components:
       required:
       - coldChain
       - name
+    StoredFileInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - CSV
+          - XLSX
+          - PDF
+          - JPEG
+          - PNG
+        originalName:
+          type: string
+        purpose:
+          type: string
+        sha256:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
     StrengthUnit:
       type: object
       properties:

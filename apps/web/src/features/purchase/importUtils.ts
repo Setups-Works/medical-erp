@@ -100,3 +100,26 @@ export function lineProblems(line: BillLine): string[] {
   if (!MONEY.test(line.mrp ?? "")) out.push("MRP isn't a number");
   return out;
 }
+
+/** MM/YY, MM/YYYY or MM-YYYY as the entry form wants it, MM/YYYY (a two-digit year is 20YY). */
+export function entryExpiry(text: string): string {
+  const m = EXPIRY.exec(text.trim());
+  if (!m) return text.trim();
+  const year = m[2]!.length === 2 ? `20${m[2]}` : m[2]!;
+  return `${m[1]!.padStart(2, "0")}/${year}`;
+}
+
+/** One cleanly read, matched line as a purchase entry line; the review on the draft still checks it again. */
+export function toEntryLine(line: BillLine, itemId: string) {
+  const blank = (v: string | undefined) => (v && v.trim() !== "" ? v.trim() : undefined);
+  return {
+    itemId,
+    batchNo: (line.batchNo ?? "").trim(),
+    expiry: entryExpiry(line.expiry ?? ""),
+    qty: (line.qty ?? "").trim(),
+    freeQty: blank(line.freeQty),
+    rate: (line.rate ?? "").trim(),
+    mrp: (line.mrp ?? "").trim(),
+    discountPct: blank(line.discountPct),
+  };
+}

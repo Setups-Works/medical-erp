@@ -2,14 +2,17 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Callout, Card, Field, Input, PageHeader, Select, Skeleton } from "@meno/ui";
+import { useRouter } from "next/navigation";
+import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@meno/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { useCreatePurchaseInvoice } from "../entryQueries";
 import { useImportMapping, useSaveImportMapping } from "../importQueries";
-import { codeKey, guessColumns, lineProblems, mapRows, parseCsv } from "../importUtils";
+import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, toEntryLine } from "../importUtils";
 import { ImportCodeRow, type Chosen } from "./ImportCodeRow";
 import { SearchPicker } from "./SearchPicker";
 
@@ -40,6 +43,12 @@ function Wizard() {
   const [columns, setColumns] = useState<Record<string, string>>({});
   const [chosen, setChosen] = useState<Record<string, Chosen>>({});
   const fileInput = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const create = useCreatePurchaseInvoice();
+  const draftKey = useIdempotencyKey();
+  const [invoiceNo, setInvoiceNo] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState(() => isoDateInZone("Asia/Kolkata"));
+  const [draftError, setDraftError] = useState<string | null>(null);
   const mapping = useImportMapping(supplier?.id ?? "");
   const save = useSaveImportMapping(supplier?.id ?? "");
 
@@ -85,6 +94,23 @@ function Wizard() {
       setStep(3);
     } catch {
       /* shown from save.error */
+    }
+  };
+
+  const ready = lines.flatMap((l) => {
+    const medicine = chosen[codeKey(l.supplierCode ?? "")];
+    return medicine && lineProblems(l).length === 0 ? [toEntryLine(l, medicine.itemId)] : [];
+  });
+  const createDraft = async () => {
+    setDraftError(null);
+    if (!supplier || invoiceNo.trim() === "") return setDraftError("Enter the supplier's invoice number.");
+    try {
+      const saved = await create.mutateAsync({ idempotencyKey: draftKey.get(), body: { supplierId: supplier.id, supplierInvoiceNo: invoiceNo.trim(), supplierInvoiceDate: invoiceDate, lines: ready } });
+      draftKey.reset();
+      router.push(`/purchase/invoices/new/?id=${saved.id}`);
+    } catch (e) {
+      draftKey.reset();
+      setDraftError(problemMessage(e, "Couldn't create the draft."));
     }
   };
 
@@ -169,13 +195,19 @@ function Wizard() {
       {step === 3 && (
         <div className="flex flex-col gap-3" data-testid="import-review-step">
           <Callout tone="success">The columns and item codes are saved for {supplier?.name}. Their next bill matches on its own.</Callout>
-          <Callout tone="info">
-            This wizard doesn&rsquo;t fill in the purchase invoice yet. Enter the bill in{" "}
-            <Link href="/purchase/invoices/new/" className="font-medium text-ink underline" data-testid="import-enter-invoice">
-              New purchase invoice
-            </Link>
-            .
-          </Callout>
+          <Card className="flex flex-col gap-3" data-testid="import-draft">
+            <p className="text-[13px] text-ink-3">{`${ready.length} of ${lines.length} lines read cleanly and have a medicine. They become a draft you review before it goes into stock.${ready.length < lines.length ? " Fix the rest in the file or enter them on the draft." : ""}`}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Supplier invoice number">
+                <Input maxLength={40} autoComplete="off" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} data-testid="import-invoice-no" />
+              </Field>
+              <Field label="Invoice date">
+                <DatePicker value={invoiceDate} onChange={setInvoiceDate} max={isoDateInZone("Asia/Kolkata")} />
+              </Field>
+            </div>
+            {draftError && <p role="alert" className="text-[13px] text-critical" data-testid="import-draft-error">{draftError}</p>}
+            <Button className="self-start" loading={create.isPending} disabled={ready.length === 0} onClick={() => void createDraft()} data-testid="import-create-draft">Create draft purchase invoice</Button>
+          </Card>
           <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
             {lines.map((l) => {
               const medicine = chosen[codeKey(l.supplierCode ?? "")];
@@ -199,7 +231,8 @@ function Wizard() {
 /**
  * Purchase import (/purchase/import, PUR-04, Hub #512): the mapping wizard. It reads a distributor's CSV bill in the
  * browser, remembers per supplier which column and which item code means what, and shows the lines matched to
- * medicines. It does not yet fill in the purchase invoice from them.
+ * medicines, then creates a draft purchase invoice from the lines that read cleanly (PUR-16, CSV only; reading a PDF or
+ * photo needs an OCR service and is not built).
  */
 export function PurchaseImportScreen() {
   const permissions = usePermissions();

@@ -5,9 +5,15 @@ import Link from "next/link";
 import { Badge, Button, Callout, Card, Field, Input, PageHeader, Skeleton, formatDate, formatMoney } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { PurchaseAttachments } from "./PurchaseAttachments";
 import { usePostPurchaseInvoice, usePurchaseInvoice, useReversePurchaseInvoice } from "../entryQueries";
 
 const LIST = "/purchase/invoices/";
+const DEVIATION: Record<string, string> = {
+  RATE_ABOVE_CONTRACT: "rate is above the contract rate",
+  DISCOUNT_BELOW_CONTRACT: "discount % is below the contract discount",
+  FREE_QTY_BELOW_CONTRACT: "free quantity is below the contract scheme",
+};
 
 /** A saved purchase invoice on the entry page: its lines and totals, Post for a draft, Reverse for a posted one. */
 export function PurchaseInvoiceView({ id }: { id: string }) {
@@ -38,6 +44,18 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-view">
       <PageHeader eyebrow="Purchase" title={`Purchase invoice ${d.docNo}`} description={`${d.supplierName} · their invoice ${d.supplierInvoiceNo} of ${formatDate(d.supplierInvoiceDate ?? "")} · ${d.branchName}`} className="mb-0" actions={<Badge tint={d.status === "POSTED" ? "green" : d.status === "REVERSED" ? "amber" : "slate"}><span data-testid="purchase-status">{d.status}</span></Badge>} />
+      {(d.possibleDuplicates ?? []).length > 0 && (
+        <Callout tone="warning"><span data-testid="purchase-lookalike">{`This looks like a bill already entered: ${(d.possibleDuplicates ?? []).join(", ")}. Check it isn't the same one.`}</span></Callout>
+      )}
+      {(d.deviations ?? []).length > 0 && (
+        <Callout tone="warning">
+          <ul data-testid="purchase-deviations" className="flex flex-col gap-0.5">
+            {(d.deviations ?? []).map((v, i) => (
+              <li key={i}>{`Line ${v.lineNo}: ${DEVIATION[v.kind ?? ""] ?? v.kind} (contract ${v.expected}, bill ${v.actual}).`}</li>
+            ))}
+          </ul>
+        </Callout>
+      )}
       {post.isError && <Callout tone="critical">{problemMessage(post.error, "Couldn't post the invoice.")}</Callout>}
       {reverse.isError && <Callout tone="critical">{problemMessage(reverse.error, "Couldn't reverse the invoice.")}</Callout>}
       {d.status === "REVERSED" && <Callout tone="warning">Reversed: {d.reverseReason}</Callout>}
@@ -81,6 +99,7 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
           </Button>
         </form>
       )}
+      <PurchaseAttachments invoiceId={id} />
       <Link href={LIST} className="self-start text-[13px] underline underline-offset-2">Back to purchase invoices</Link>
     </div>
   );
