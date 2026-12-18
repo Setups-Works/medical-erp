@@ -23,4 +23,7 @@ public interface PurchaseTax {
 
     /** {@code intraState}: CGST + SGST, else IGST. {@code wholeRupees}: round the grand total to rupees, else paise. */
     Amounts compute(List<Line> lines, boolean intraState, boolean wholeRupees);
+
+    /** As above, with the order the scheme % and the trade discount % are taken (tenant setting, PRC-05). */
+    Amounts compute(List<Line> lines, boolean intraState, boolean wholeRupees, boolean tradeFirst);
 }

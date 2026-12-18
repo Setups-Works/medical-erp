@@ -102,6 +102,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - Section 15(3): a discount given **before or at the time of supply and recorded on the invoice** is excluded from the taxable value. So trade discount, scheme discount and a **cash discount shown on the bill** all reduce taxable value **before** GST.
 - A discount given **after** supply reduces value only if it was agreed before the supply, is linked to specific invoices and the buyer reverses the input tax credit; then it is a credit note with GST. Otherwise it is a financial credit note without GST.
 - The **order of scheme vs trade discount** is a commercial convention, not law: keep it a tenant setting, default "scheme first" (as most distributors print).
+- Built 18-12-2026 (PRC-05): `pricing.discount_order` LIST, default `SCHEME_FIRST`; `TRADE_FIRST` takes the trade discount off the gross first and the scheme % off the rest. The taxable value is identical (both are pre-supply discounts); only the printed amounts differ. Web re-check 18-12-2026 (GST Council FAQ on drugs and pharmaceuticals, valuation flyer, Circular 92/11/2019-GST) found no source that fixes the order; still ⚠ for @prakalya / the CA. Used by purchase entry only; sales billing does not read it yet.
 - Sources: GST Council valuation flyer; ClearTax on post-sale discounts; Grant Thornton note (Jan 2023). One source reports the Finance Act 2026 amended s.15(3)(b) and s.34 for post-sale discounts — **CA to confirm current text.**
 
 ### R-06 Interest and late fees — confidence A

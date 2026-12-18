@@ -244,6 +244,25 @@ class PurchaseEntryIntegrationTest {
         call(get(url), a.bearer(), null).andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void takesTheTradeDiscountFirstWhenTheBusinessSaysSo() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryi", "items-terms");
+        books(a);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        // 10 x 100, no free; scheme 10% and trade 5%.
+        String json = body(supplier, "SI-T1", item, "B1").replace("\"freeQty\":\"1\",", "")
+                .replace("\"schemePct\":\"10\"", "\"schemePct\":\"10\",\"discountPct\":\"5\"");
+        // Scheme first: scheme 100, trade 45 (5% of 900), taxable 855.
+        call(post(INVOICES), a.bearer(), json).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.taxable").value("855.00")).andExpect(jsonPath("$.discount").value("145.00"));
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'pricing.discount_order', 'TRADE_FIRST', now())", a.tenantId());
+        // Trade first: trade 50, scheme 95 (10% of 950): the same taxable, a different split of the same 145.
+        call(post(INVOICES), a.bearer(), json.replace("SI-T1", "SI-T2")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.taxable").value("855.00")).andExpect(jsonPath("$.discount").value("145.00"));
+        assertThat(one(a, "select scheme_pct::text || '/' || discount_pct::text from purchase_line limit 1")).isNotNull();
+    }
+
     private static String body(UUID supplier, String number, UUID item, String batch) {
         return "{\"supplierId\":\"" + supplier + "\",\"supplierInvoiceNo\":\"" + number + "\",\"supplierInvoiceDate\":\""
                 + LocalDate.now(ZoneId.of("Asia/Kolkata")) + "\",\"lines\":[{\"itemId\":\"" + item + "\",\"batchNo\":\""

@@ -48,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  * rate comes from the medicine's HSN on the supplier's invoice date; a supplier who may not collect GST carries none;
  * the same state as the branch means CGST + SGST, else IGST. A posted invoice is never edited.
  *
- * <p>Builder's choices, Prakalya to confirm: scheme % is taken before trade discount (the shared calculator's order);
+ * <p>Builder's choices, Prakalya to confirm: scheme % is taken before trade discount unless the tenant's pricing.discount_order is TRADE_FIRST (PRC-05, R-05);
  * free packs go into stock and share the cost; landed cost = (taxable + the line's share of freight and other charges)
  * / (billed + free) per base unit (PUR-06: shares by taxable value; the charges are billed without GST and added to
  * the total); input tax is assumed claimable, so it is not part of the cost; a batch expiring before today is refused;
@@ -195,7 +195,8 @@ public class PurchaseEntryService {
             intraState = supplierState.equals(store.branchState(tenantId, branchId));
         }
         var amounts = tax.compute(lines.stream().map(l -> new PurchaseTax.Line(l.rate(), l.qty(), l.scheme(),
-                l.discount(), l.gstRate())).toList(), intraState, settings.flag("pricing.round_grand_total"));
+                l.discount(), l.gstRate())).toList(), intraState, settings.flag("pricing.round_grand_total"),
+                "TRADE_FIRST".equals(settings.option("pricing.discount_order")));
 
         UUID id = Uuids.v7();
         String docNo = numbers.next(branchId, DOC_TYPE, fy.id(), null).number();

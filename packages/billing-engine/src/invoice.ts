@@ -16,7 +16,20 @@ export type LineInput = {
 
 export type LineResult = { gross: Dec; scheme: Dec; discount: Dec; taxable: Dec; gst: Dec; cgst: Dec; sgst: Dec; igst: Dec; total: Dec };
 
-export type CalcOptions = { splitRounding?: SplitRounding };
+/** Tenant setting `pricing.discount_order` (PRC-05): which percentage is taken off the gross first. */
+export type DiscountOrder = "SCHEME_FIRST" | "TRADE_FIRST";
+
+export type CalcOptions = { splitRounding?: SplitRounding; discountOrder?: DiscountOrder };
+
+/** The scheme and trade discount amounts, 4 dp: the first percentage on the gross, the second on what is left. */
+function discountsOf(gross: Dec, l: LineInput, order: DiscountOrder = "SCHEME_FIRST") {
+  if (order === "TRADE_FIRST") {
+    const discount = round(gross.times(l.discountPct ?? "0").div(100), 4);
+    return { scheme: round(gross.minus(discount).times(l.schemePct ?? "0").div(100), 4), discount };
+  }
+  const scheme = round(gross.times(l.schemePct ?? "0").div(100), 4);
+  return { scheme, discount: round(gross.minus(scheme).times(l.discountPct ?? "0").div(100), 4) };
+}
 
 /**
  * One line, CALCULATIONS.md §2–§4: scheme % first, then trade discount on what is left (order is a tenant
@@ -25,8 +38,7 @@ export type CalcOptions = { splitRounding?: SplitRounding };
 export function calcLine(l: LineInput, mode: PriceMode, intraState: boolean, opts: CalcOptions = {}): LineResult {
   const g = d(l.gstRate);
   const gross = round(d(l.rate).times(l.qty), 4);
-  const scheme = round(gross.times(l.schemePct ?? "0").div(100), 4);
-  const discount = round(gross.minus(scheme).times(l.discountPct ?? "0").div(100), 4);
+  const { scheme, discount } = discountsOf(gross, l, opts.discountOrder);
   const amount = gross.minus(scheme).minus(discount);
   let taxable: Dec;
   let gst: Dec;
@@ -47,11 +59,11 @@ export function calcLine(l: LineInput, mode: PriceMode, intraState: boolean, opt
   return { gross, scheme, discount, taxable, gst, cgst, sgst, igst, total: taxable.plus(gst) };
 }
 
-export type InvoiceInput = { mode: PriceMode; intraState: boolean; lines: LineInput[] };
+export type InvoiceInput = { mode: PriceMode; intraState: boolean; lines: LineInput[]; discountOrder?: DiscountOrder };
 
 /** Whole invoice: sum stored 4-dp values, then round the grand total once (tenant setting: nearest rupee). */
 export function calcInvoice(inv: InvoiceInput, opts: CalcOptions & { roundToPlaces?: number } = {}) {
-  const lines = inv.lines.map((l) => calcLine(l, inv.mode, inv.intraState, opts));
+  const lines = inv.lines.map((l) => calcLine(l, inv.mode, inv.intraState, { ...opts, discountOrder: opts.discountOrder ?? inv.discountOrder }));
   const total = sum(lines.map((l) => l.total));
   const grand = round(total, opts.roundToPlaces ?? 0);
   return {
