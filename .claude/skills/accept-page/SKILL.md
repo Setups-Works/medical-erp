@@ -1,6 +1,6 @@
 ---
 name: accept-page
-description: Verify a MENO page is really fully built (evidence per feature) and accept it in the Hub, or list what is missing. Use when asked to "accept the <X> page", "accept with AI", "is this page really done", or from Hub → Pages + prompts → Accept with AI.
+description: Verify a MENO page is really fully built (evidence per feature) and accept it in the Hub, or list what is missing. Use when asked to "accept the <X> page", "accept with AI", "is this page really done", or when the page prompt on Hub → Pages + prompts finds the page already built and merged.
 ---
 
 # Accept a page
