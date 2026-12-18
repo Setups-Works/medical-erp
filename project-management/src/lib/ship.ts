@@ -299,3 +299,24 @@ export function readyToClose(rows: PageRow[]): string[] {
   }
   return out;
 }
+
+/**
+ * Prompt that makes an AI agent do the "Accept page" check: prove the page is really built, then accept it (or say what
+ * is missing). It runs as whoever HUB_AGENT_AS names, and `complete-page` only works for Nitheesh or Meyyarivu, so an
+ * ordinary developer's AI stops after the evidence and comments for a maintainer.
+ */
+export function acceptPagePrompt(r: PageRow): string {
+  const list = r.features.map((f) => `- ${f.id} ${f.name} (${f.done ? "Done" : "open"})`).join("\n") || "- (no feature listed)";
+  return [
+    `Accept the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, only if it is REALLY fully built. Features on it:`,
+    list,
+    "Read AGENTS.md and .claude/skills/accept-page/SKILL.md (or .agent/workflows/accept-page.md), then follow it:",
+    `1. cd project-management && npm run agent-task -- page "${r.page.route}" and npm run agent-task -- show <BE card#>: PR link, merged or not, partial or not.`,
+    "2. Evidence, per feature: the screen exists in apps/web and works against the real API; endpoints and the Flyway migration exist; a cross-tenant test and a Playwright spec exist; no stub, TODO or mock-only code; nothing hard-coded (pnpm check:hardcode); the PR's DONE WHEN list is fully ticked. Merged PR required.",
+    `3. Fully built and not partial → npm run agent-task -- complete-page "${r.page.route}" (needs HUB_AGENT_AS to be Nitheesh or Meyyarivu; otherwise stop after step 2 and comment on the BE card with the evidence and '@nitheesh this can be accepted'). Then npm run agent-task -- sync-features.`,
+    "4. Anything missing or partial → do NOT accept. Comment on the card listing exactly what is missing; that missing part is the next piece of work (ship-page skill).",
+    "5. Report: page, evidence per feature, accepted or not, and why. No questions.",
+    RULES,
+    AUTONOMY,
+  ].join("\n");
+}
