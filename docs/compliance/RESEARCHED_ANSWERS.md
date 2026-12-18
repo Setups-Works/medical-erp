@@ -302,6 +302,9 @@ Each proposal follows common practice seen in the five products and MENO's own r
 ### R-46 Drug reference and medicine data — proposed
 - openFDA stays **reference only** (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, MENO ships without a bundled medicine database and relies on purchase imports.
 
+- **CAT-10 bundled seed (18-12-2026, confidence C, ships OFF / not built):** no written licence for any Indian medicine data set is on file, so MENO bundles no brand list. Item creation is sped up by the DrugDB search-and-fill (INT-12, needs the paid plan) and by the Import centre, where a pharmacy loads its own licensed or own file. Awaiting @prakalya / the lawyer (R-30) before a seed ships.
+- **INT-10 openFDA (18-12-2026):** built as a port + adapter, off by default (`MENO_OPENFDA_PROVIDER=none`); reference only, with the US-label disclaimer to be shown wherever a screen uses it (CAT-21).
+
 ### R-47 Tamil Nadu specifics — confidence C; pharmacist sign-off required
 - Reviewed the official Tamil Nadu Drugs Control Department legislation and application pages on 2026-12-18. The legislation page links to the Drugs and Cosmetics Act and Rules (amended through 2016) and the NDPS Act; the applications page lists Form 19C for Schedule X licensing. These pages do not establish Tamil Nadu-specific H1 / Schedule X / NDPS register formats, an inspection checklist, licence renewal cycle, or bill-print requirements. This limited review does not establish that no state-specific requirements exist.
 - Do not infer state-specific fields or enable NDPS retail sales from this evidence. Obtain written pharmacist / TN Drugs Control Department confirmation and store approved requirements as state configuration before enabling.

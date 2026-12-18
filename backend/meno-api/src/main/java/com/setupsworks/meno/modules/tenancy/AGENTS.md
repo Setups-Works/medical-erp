@@ -129,3 +129,7 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Built: licence expiry alert (NTF-05, 18-12-2026)
 `LicenceExpiryAlertSource` (LICENCE_EXPIRY) over `LicenceAlertStore`: the business's own `licence` rows ending within the rule's days, one warning while running out and one critical once expired; recipients `tenancy.firm.manage` (found through `notification.api.AlertRecipients`, because tenancy cannot depend on identity). Module now depends on `notification::api`. Rules: R-62.
+
+## Built: warehouses (MKT-06 list, CAT-27, Hub #1176, 18-12-2026)
+`warehouse` (V202612182000: branch-owned, `code` unique per branch upper-case, `name` unique per branch ignoring case, `cold_room`, `is_active`; RLS, audit columns, version). `GET|POST /api/v1/warehouses`, `PUT /api/v1/warehouses/{id}` (If-Match, whole set of values, the branch never changes, unchanged save keeps the version and writes no audit entry; never deleted, made inactive). Permissions `tenancy.warehouse.view` / `.manage` (OWNER, BRANCH_MANAGER, INVENTORY_MANAGER). Errors `TENANCY_WAREHOUSE_NOT_FOUND`, `TENANCY_BRANCH_NOT_FOUND` (404, also another business's), `TENANCY_WAREHOUSE_NAME_TAKEN`, `TENANCY_WAREHOUSE_CODE_TAKEN` (409). Audit entity WAREHOUSE. Other modules read through `api/WarehouseDirectory` (active list, find by id). Screen: `/inventory/warehouses`. Test: `WarehouseIntegrationTest`.
+Not built: location-level stock, transfers between warehouses, racks inside a warehouse, a default warehouse per branch (MKT-06 proper, P5).

@@ -19,3 +19,6 @@ Adapters to outside services behind ports in `integrations.api`. Other modules n
 
 ## Allowed dependencies
 — (other modules depend on `integrations::api`)
+
+## Built: openFDA drug label adapter (INT-10, Hub #1176, 18-12-2026)
+`api/DrugLabelReference` port (`search(name, limit)`, `label(setId)`, `Label`, `LabelLookupException` NOT_FOUND / RATE_LIMITED / UNAVAILABLE) and `openfda/OpenFdaAdapter` for `GET https://api.fda.gov/drug/label.json?search=…&limit=…`. Reference only: never fills billing, tax or compliance fields. One reused HTTP client, 5 s timeout, optional `api_key` from `MENO_OPENFDA_API_KEY` (never git), a label cached by `set_id` for a week (the provider updates weekly), search never cached but it fills the label cache; 404 "No matches found!" is an empty search or NOT_FOUND, 429 carries Retry-After, anything else is UNAVAILABLE. Only the cleaned typed name or a `set_id` leaves MENO. Chosen by `MENO_OPENFDA_PROVIDER` = `none` (default: every lookup UNAVAILABLE) or `openfda`. Test: `OpenFdaAdapterTest` against a local stub server. No screen uses it yet (CAT-21, P6).
