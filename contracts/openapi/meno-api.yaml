@@ -33995,7 +33995,7 @@ components:
         lines:
           type: array
           items:
-            $ref: "#/components/schemas/RegisterLine"
+            $ref: "#/components/schemas/RegisterSupply"
         patientAddress:
           type: string
         patientName:
@@ -34127,6 +34127,20 @@ components:
         lines:
           type: integer
           format: int64
+    RegisterSupply:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        drugName:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        manufacturer:
+          type: string
+        quantity:
+          type: string
     RegistrationChoice:
       type: object
       properties:

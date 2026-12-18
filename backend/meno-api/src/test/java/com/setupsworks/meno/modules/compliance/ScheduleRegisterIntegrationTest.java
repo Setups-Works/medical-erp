@@ -61,6 +61,7 @@ class ScheduleRegisterIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired AppUserRepository users;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired com.setupsworks.meno.modules.compliance.api.ScheduleRegisterRecorder recorder;
 
     @Test
     void buildsTheRegisterFromPrescriptionsAndLogsEveryOpening() throws Exception {
@@ -183,7 +184,7 @@ class ScheduleRegisterIntegrationTest {
                         "attachment; filename=\"schedule-h1-register-\\d{8}\\.csv\"")))
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         String[] lines = csv.split("\r\n");
-        assertThat(lines[0]).isEqualTo("﻿Date,Rx number,Schedule,Branch,Prescriber,Prescriber address,Patient,Patient address,Drug,Quantity,Sale number,Keep until");
+        assertThat(lines[0]).isEqualTo("﻿Date,Rx number,Schedule,Branch,Prescriber,Prescriber address,Patient,Patient address,Drug,Quantity,Manufacturer,Batch,Expiry,Sale number,Keep until");
         // One row per drug; an entry with no drug is one row; newest date first.
         assertThat(lines).hasSize(4);
         assertThat(lines[1]).startsWith("2026-12-03,RX-C-1,H1,Main shop,'=cmd|' /C calc'!A0,\"1 Test Road, Test Town, 600001\",");
@@ -246,6 +247,40 @@ class ScheduleRegisterIntegrationTest {
         call(get(BASE + "/options"), other.bearer()).andExpect(jsonPath("$.branches.length()").value(1))
                 .andExpect(jsonPath("$.branches[0].id").value(branchB.toString()));
         call(get(BASE + "/entries?" + PURPOSE), a.bearer()).andExpect(jsonPath("$.totalItems").value(1));
+    }
+
+    @Test
+    void recordsTheRegisterEntryOfASaleOnceAndShowsMakerBatchAndExpiry() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "reg-rec-a", "register-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "reg-rec-b", "register-terms");
+        UUID branch = branch(a);
+        branch(other);
+        UUID invoice = invoice(a, branch, "INV/26-27/000009");
+        var entry = new com.setupsworks.meno.modules.compliance.api.ScheduleRegisterRecorder.Entry(branch, invoice, "h1", "RX-SALE-1",
+                java.time.LocalDate.parse("2026-12-05"), "Synthetic Buyer", "3 Synthetic Lane", null, java.util.List.of(
+                        new com.setupsworks.meno.modules.compliance.api.ScheduleRegisterRecorder.Supply("Synthetic Tablet",
+                                new java.math.BigDecimal("4"), "Synthetic Maker", "B-77", java.time.LocalDate.parse("2027-10-31"))));
+        var first = TenantContext.callAs(a.tenantId(), a.userId(), () -> recorder.record(entry));
+        var again = TenantContext.callAs(a.tenantId(), a.userId(), () -> recorder.record(entry));
+        assertThat(first.created()).isTrue();
+        assertThat(again.created()).isFalse();
+        assertThat(again.id()).isEqualTo(first.id());
+
+        call(get(BASE + "/entries?" + PURPOSE), a.bearer()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(first.id().toString()))
+                .andExpect(jsonPath("$.items[0].saleNumber").value("INV/26-27/000009"))
+                .andExpect(jsonPath("$.items[0].patientName").value("Synthetic Buyer"))
+                .andExpect(jsonPath("$.items[0].lines[0].manufacturer").value("Synthetic Maker"))
+                .andExpect(jsonPath("$.items[0].lines[0].batchNo").value("B-77"))
+                .andExpect(jsonPath("$.items[0].lines[0].expiryDate").value("2027-10-31"));
+        call(get(BASE + "/entries/export?" + PURPOSE), a.bearer()).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("B-77")));
+
+        // Another pharmacy cannot record against this sale, and cannot see the entry.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> TenantContext.callAs(other.tenantId(), other.userId(), () -> recorder.record(entry)))
+                .isInstanceOf(com.setupsworks.meno.common.error.MenoException.class);
+        call(get(BASE + "/entries?" + PURPOSE), other.bearer()).andExpect(jsonPath("$.totalItems").value(0));
     }
 
     private ResultActions call(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req, String bearer) throws Exception {

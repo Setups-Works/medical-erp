@@ -6,12 +6,12 @@ import type { RegisterEntryRow } from "../queries";
 
 /**
  * The register as a plain table: one row per prescription, the drugs listed in the row. Only the particulars Rule 65(3)
- * names (prescriber, patient, drug, quantity) plus the date, Rx number, schedule filter, bill number and keep-until date.
+ * names (prescriber, patient, drug, quantity, with the manufacturer, batch and expiry of each supply) plus the date, Rx number, schedule filter, bill number and keep-until date.
  * It scrolls inside its own box on a phone; printing removes the box (globals.css).
  */
 export function RegisterTable({ rows }: { rows: readonly RegisterEntryRow[] }) {
   return (
-    <Table aria-label="Schedule register entries" data-testid="register-table" className="min-w-[960px] print:min-w-0 print:text-[11px]">
+    <Table aria-label="Schedule register entries" data-testid="register-table" className="min-w-[1100px] print:min-w-0 print:text-[11px]">
       <THead>
         <tr>
           <Th>Date</Th>
@@ -19,7 +19,7 @@ export function RegisterTable({ rows }: { rows: readonly RegisterEntryRow[] }) {
           <Th>Prescriber</Th>
           <Th>Patient</Th>
           <Th>Patient address</Th>
-          <Th>Drug and quantity</Th>
+          <Th>Drug, quantity, maker, batch, expiry</Th>
           <Th>Sale no.</Th>
           <Th>Keep until</Th>
         </tr>
@@ -45,9 +45,14 @@ export function RegisterTable({ rows }: { rows: readonly RegisterEntryRow[] }) {
               {r.lines?.length ? (
                 <ul className="flex flex-col gap-0.5">
                   {r.lines.map((l, i) => (
-                    <li key={i} className="flex flex-wrap justify-between gap-x-3">
-                      <span className="break-words">{l.drugName}</span>
-                      <span className="font-mono tabular-nums">{l.quantity}</span>
+                    <li key={i} className="flex flex-col" data-testid="register-line">
+                      <span className="flex flex-wrap justify-between gap-x-3">
+                        <span className="break-words">{l.drugName}</span>
+                        <span className="font-mono tabular-nums">{l.quantity}</span>
+                      </span>
+                      <span className="text-[12.5px] break-words text-ink-3">
+                        {[l.manufacturer, l.batchNo && `Batch ${l.batchNo}`, l.expiryDate && `Exp ${registerDate(l.expiryDate)}`].filter(Boolean).join(" · ")}
+                      </span>
                     </li>
                   ))}
                 </ul>
