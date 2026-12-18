@@ -208,6 +208,11 @@ meno:
     # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
     barcode:
       max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
+    # Medicine photos (CAT-13). ⚠ Starting values, Prakalya to confirm: photos one medicine may carry and the size of each
+    # (MASTER_FIELDS.md: jpg / png up to 1 MB).
+    images:
+      max-per-item: ${MENO_CATALOG_IMAGES_MAX_PER_ITEM:5}
+      max-bytes: ${MENO_CATALOG_IMAGES_MAX_BYTES:1048576}
     # Barcode label printing (INV-15). ⚠ Starting values, Prakalya to confirm: the sizes the print screen offers
     # (millimetres), the most labels in one job, and the fields a label can show. The screen draws what this lists.
     labels:
