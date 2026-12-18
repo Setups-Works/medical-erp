@@ -70,6 +70,10 @@ A feature tagged for an early phase can list a page from a later phase (for exam
 
 **Hub → Pages + prompts** shows the same three tracks as **Build plan** (pages, features, board cards), read from one source (`src/lib/reports.ts`), so the numbers always match. It lists every page with its features and a prompt, and every open board card (foundation, decisions, QA, compliance) with a prompt. When every page, every feature and every board card is Implemented, the banner turns green: the build is complete and Build plan's phase gates are open. The release gates then decide when it is complete. A feature of phase P3 can sit on a P5 to P7 page, so a phase tab lists the pages that hold that phase's open features too.
 
+## Accept with AI
+
+Every page that is Building or In review has **Accept with AI** next to **Accept page…**: it copies a prompt that makes an AI agent check the page is really built (screen on the real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, merged PR with DONE WHEN ticked) and then run `complete-page` and `sync-features`, or comment exactly what is missing. `complete-page` only works when the AI runs as Nitheesh or Meyyarivu (`HUB_AGENT_AS`); any other developer's AI stops after the evidence and comments `@nitheesh this can be accepted`. A partial slice is never accepted. Skill: `accept-page`.
+
 ## Realtime ticks
 
 Pages + prompts updates without a reload. The merge workflow, `finish-page`, `complete-page` and every tick write to MongoDB; the Hub watches those collections (change streams) and pushes each change to every open tab, so a page moves *Building → In review → Implemented* the moment its PR merges. The banner shows **Live** (or **Reconnecting**), a toast announces each page that becomes Implemented, the list also refreshes every 30 s as a safety net, and an admin's open tab closes any feature whose pages are all Implemented automatically (same rule as `sync-features`). Nothing is ticked by the browser except that deterministic rule.
