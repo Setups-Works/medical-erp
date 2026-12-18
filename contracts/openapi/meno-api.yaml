@@ -29845,7 +29845,7 @@ components:
           pattern: "[^\\p{Cntrl}]*"
         referenceId:
           type: string
-          pattern: "^DDID[A-Z0-9]{4,20}$"
+          pattern: "^(DDID|SEED)[A-Z0-9]{4,20}$"
         remarks:
           type: string
           maxLength: 500
