@@ -11,7 +11,7 @@ import { useTasks } from "@/lib/client";
 import { useLookups } from "@/lib/maps";
 import { PHASES, buildReport, currentPhase } from "@/lib/phase-gate";
 import { useProductMap } from "@/lib/product";
-import { AFTER_PR, PROMPTS, STEPS, overall, unlockers } from "@/lib/ship";
+import { AFTER_PR, PROMPTS, RELEASE_GATES, STEPS, overall, unlockers } from "@/lib/ship";
 import type { TaskT } from "@/lib/types";
 
 const STATE_TINT = { free: "green", started: "amber", review: "violet" } as const;
@@ -178,6 +178,35 @@ export default function Ship() {
                     </Button>
                   </div>
                   {openKey === p.key && <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 font-mono text-[12px] leading-relaxed text-ink-2">{p.text}</pre>}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Release readiness */}
+          <section className="card mb-4 p-4">
+            <h2 className="text-[15.5px] font-semibold">Release readiness: when is the software really complete?</h2>
+            <p className="mb-3 mt-0.5 text-[12.5px] text-ink-3">
+              The Hub reaching 100% means everything planned was built and merged ({o.all.percent}% now). These gates prove it works, is safe and can be run. Release only when every gate is signed off by its owner.
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {RELEASE_GATES.map((g, i) => (
+                <div key={g.title} className="rounded-ctl p-3 shadow-[inset_0_0_0_1px_var(--line)]">
+                  <p className="text-[13.5px] font-semibold">
+                    <span className="mr-1.5 font-mono text-ink-4">{i + 1}</span>
+                    {g.title}
+                  </p>
+                  <p className="mb-1.5 text-[12px] text-ink-3">
+                    Sign-off: {g.owner} · <code className="font-mono text-[11.5px]">{g.doc}</code>
+                  </p>
+                  <ul className="space-y-1">
+                    {g.checks.map((c) => (
+                      <li key={c} className="flex items-start gap-2 text-[12.5px]">
+                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-ink-4" />
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ))}
             </div>
