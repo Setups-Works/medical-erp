@@ -10033,7 +10033,7 @@ const bannedHandlers = [
 // separated): "empty" (no customers), "forbidden", "error" (a 500), "conflict" (the next change answers 409: someone saved
 // first), "noaccess" (the person has no credit permissions); "sample" is the default.
 const creditMode = (name: string) => mockSwitch("meno.mock.credit", name);
-type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number };
+type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number; group?: { name: string; limit: number | null; days: number | null } };
 type MockCreditOverride = { id: string; amount: number; validUntil: string; reason: string; grantedAt: string; status: "ACTIVE" | "REVOKED" };
 type MockCreditHistory = { id: string; at: string; by: string; kind: string; summary: string; oldLimit?: string; newLimit?: string; oldDays?: number; newDays?: number; amount?: string; reason?: string };
 const creditId = (n: number) => `00000000-0000-4000-8000-0000000c${String(n).padStart(4, "0")}`;
@@ -10044,13 +10044,28 @@ const CREDIT_ROWS: MockCreditRow[] = [
   { id: creditId(4), code: "CUS-000104", name: "Delta Health Mart", type: "RETAILER", limit: 75000, days: 15, owes: 9000, overdue: 0, age: 6, version: 0 },
   { id: creditId(5), code: "CUS-000105", name: "Epsilon Chemists", type: "RETAILER", limit: null, days: 30, owes: 18000, overdue: 18000, age: 70, version: 0 },
   { id: creditId(6), code: "CUS-000106", name: "Demo Regular Customer", type: "CUSTOMER", limit: 5000, days: null, owes: 0, overdue: 0, age: null, version: 0 },
+  // No terms of its own: the customer group's limit and days apply (PTY-12).
+  { id: creditId(7), code: "CUS-000107", name: "Sample Hospital Wing", type: "CUSTOMER", limit: null, days: null, owes: 10000, overdue: 0, age: 4, version: 0, group: { name: "Hospitals", limit: 40000, days: 30 } },
 ];
 const creditOverrides: Record<string, MockCreditOverride | undefined> = {};
 const creditHistory: Record<string, MockCreditHistory[]> = {};
 const money4 = (n: number) => n.toFixed(4);
 const money2 = (n: number) => n.toFixed(2);
-const creditStatus = (r: MockCreditRow) => (r.limit == null ? "NO_LIMIT" : r.owes > r.limit ? "OVER_LIMIT" : r.overdue > 0 && r.days != null ? "OVERDUE" : r.owes > 0 && r.owes * 100 >= r.limit * 80 ? "NEAR_LIMIT" : "OK");
-const creditKey = (r: MockCreditRow) => (r.limit == null ? -1 : r.limit === 0 ? (r.owes > 0 ? 1e9 : 0) : (r.owes * 100) / r.limit);
+// The customer's own limit and days, else the group's (an own 0 is set and does not fall back), else none.
+const creditEff = (r: MockCreditRow) => ({
+  limit: r.limit ?? r.group?.limit ?? null,
+  days: r.days ?? r.group?.days ?? null,
+  limitSource: r.limit != null ? "OWN" : r.group?.limit != null ? "GROUP" : "NONE",
+  daysSource: r.days != null ? "OWN" : r.group?.days != null ? "GROUP" : "NONE",
+});
+const creditStatus = (r: MockCreditRow) => {
+  const { limit, days } = creditEff(r);
+  return limit == null ? "NO_LIMIT" : r.owes > limit ? "OVER_LIMIT" : r.overdue > 0 && days != null ? "OVERDUE" : r.owes > 0 && r.owes * 100 >= limit * 80 ? "NEAR_LIMIT" : "OK";
+};
+const creditKey = (r: MockCreditRow) => {
+  const { limit } = creditEff(r);
+  return limit == null ? -1 : limit === 0 ? (r.owes > 0 ? 1e9 : 0) : (r.owes * 100) / limit;
+};
 const liveOverride = (id: string) => {
   const o = creditOverrides[id];
   return o && o.status === "ACTIVE" && o.validUntil > new Date().toISOString() ? o : undefined;
@@ -10058,16 +10073,22 @@ const liveOverride = (id: string) => {
 const creditOverrideView = (o: MockCreditOverride) => ({ id: o.id, amount: money2(o.amount), validUntil: o.validUntil, reason: o.reason, status: o.validUntil <= new Date().toISOString() && o.status === "ACTIVE" ? "EXPIRED" : o.status, grantedBy: "Demo Owner", grantedAt: o.grantedAt });
 const creditRowView = (r: MockCreditRow) => {
   const o = liveOverride(r.id);
+  const e = creditEff(r);
   return {
     id: r.id,
     code: r.code,
     name: r.name,
     type: r.type,
-    ...(r.limit == null ? {} : { creditLimit: money4(r.limit), availableCredit: (r.limit - r.owes).toFixed(4), ...(r.limit > 0 ? { utilisationPct: ((r.owes * 100) / r.limit).toFixed(2) } : {}) }),
-    ...(r.days == null ? {} : { creditDays: r.days }),
+    ...(e.limit == null ? {} : { creditLimit: money4(e.limit), availableCredit: (e.limit - r.owes).toFixed(4), ...(e.limit > 0 ? { utilisationPct: ((r.owes * 100) / e.limit).toFixed(2) } : {}) }),
+    ...(e.days == null ? {} : { creditDays: e.days }),
+    ...(r.limit == null ? {} : { ownCreditLimit: money4(r.limit) }),
+    ...(r.days == null ? {} : { ownCreditDays: r.days }),
+    creditLimitSource: e.limitSource,
+    creditDaysSource: e.daysSource,
+    ...(r.group ? { groupName: r.group.name } : {}),
     outstanding: money4(r.owes),
     ...(r.age == null ? {} : { oldestInvoiceAgeDays: r.age }),
-    overdueAmount: money4(r.days == null ? 0 : r.overdue),
+    overdueAmount: money4(e.days == null ? 0 : r.overdue),
     status: creditStatus(r),
     version: r.version,
     ...(o ? { override: { id: o.id, amount: money4(o.amount), validUntil: o.validUntil, reason: o.reason } } : {}),
@@ -10156,7 +10177,7 @@ const creditHandlers = [
       const amount = typeof b.amount === "string" ? b.amount.trim() : "";
       const reason = typeof b.reason === "string" ? b.reason.trim() : "";
       const until = typeof b.validUntil === "string" ? b.validUntil : "";
-      if (r.limit == null) return problem(422, "PARTY_CREDIT_NO_LIMIT", "This customer has no credit limit, so there is nothing to override.");
+      if (creditEff(r).limit == null) return problem(422, "PARTY_CREDIT_NO_LIMIT", "This customer has no credit limit, so there is nothing to override.");
       if (!creditMoney.test(amount) || Number(amount) <= 0) return invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill value you allow, above 0, with up to 2 decimals.");
       if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
       const now = new Date();

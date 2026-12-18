@@ -9334,7 +9334,10 @@ export interface components {
             code?: string;
             /** Format: int32 */
             creditDays?: number;
+            creditDaysSource?: string;
             creditLimit?: string;
+            creditLimitSource?: string;
+            groupName?: string;
             /** Format: uuid */
             id?: string;
             name?: string;
@@ -9343,6 +9346,9 @@ export interface components {
             outstanding?: string;
             overdueAmount?: string;
             override?: components["schemas"]["CreditListOverride"];
+            /** Format: int32 */
+            ownCreditDays?: number;
+            ownCreditLimit?: string;
             status?: string;
             type?: string;
             utilisationPct?: string;
@@ -12458,7 +12464,14 @@ export interface components {
         };
         PartyTerms: {
             cashDiscountPct?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            creditTermsSource?: string;
             discountPct?: string;
+            /** Format: int32 */
+            effectiveCreditDays?: number;
+            effectiveCreditLimit?: string;
             groupDiscountPct?: string;
             groupId?: string;
             groupName?: string;

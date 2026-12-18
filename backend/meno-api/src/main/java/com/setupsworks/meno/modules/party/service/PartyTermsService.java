@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.money.CreditRules;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -52,10 +53,15 @@ public class PartyTermsService {
     /**
      * {@code openingSide}: DR = they owe us, CR = we owe them. Both null when there is no opening balance. The discounts
      * are the party's own (null = not set); {@code groupDiscountPct} is what the customer group would give instead.
+     * Credit (PTY-07 / PTY-12, customers and retailers only; all null for a supplier): {@code creditLimit} /
+     * {@code creditDays} are the customer's own stored values, {@code effectiveCreditLimit} /
+     * {@code effectiveCreditDays} what applies (own, else the group's, null = none) and {@code creditTermsSource} is
+     * OWN, GROUP (either value comes from the group) or NONE.
      */
     public record PartyTerms(UUID partyId, String groupId, String groupName, String openingBalance,
             String openingSide, long version, String discountPct, String cashDiscountPct, String specialDiscountPct,
-            String groupDiscountPct) {
+            String groupDiscountPct, String creditLimit, Integer creditDays, String effectiveCreditLimit,
+            Integer effectiveCreditDays, String creditTermsSource) {
     }
 
     @Transactional(readOnly = true)
@@ -189,9 +195,14 @@ public class PartyTermsService {
     }
 
     private static PartyTerms view(UUID id, Terms t) {
+        boolean customer = !"SUPPLIER".equals(t.partyType());
+        var e = CreditRules.effective(t.creditLimit(), t.creditDays(), t.groupCreditLimit(), t.groupCreditDays());
         return new PartyTerms(id, t.groupId() == null ? null : t.groupId().toString(), t.groupName(),
                 text(t.openingBalance()), t.openingSide(), t.version(), text(t.discountPct()),
-                text(t.cashDiscountPct()), text(t.specialDiscountPct()), text(t.groupDiscountPct()));
+                text(t.cashDiscountPct()), text(t.specialDiscountPct()), text(t.groupDiscountPct()),
+                customer ? text(t.creditLimit()) : null, customer ? t.creditDays() : null,
+                customer ? text(e.limit()) : null, customer ? e.days() : null,
+                customer ? e.source().name() : null);
     }
 
     private static MenoException notFound() {

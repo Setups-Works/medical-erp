@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.setupsworks.meno.common.money.CreditRules;
 import com.setupsworks.meno.common.persistence.Uuids;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -29,7 +30,13 @@ import org.springframework.stereotype.Repository;
 public class CreditStore {
 
     public record Customer(UUID id, String type, String code, String name, BigDecimal creditLimit, Integer creditDays,
-            long version, boolean active, boolean merged, BigDecimal openingBalance, String openingSide) {
+            long version, boolean active, boolean merged, BigDecimal openingBalance, String openingSide,
+            String groupName, BigDecimal groupLimit, Integer groupDays) {
+
+        /** The customer's own limit / days, else the group's (PTY-12); {@code creditLimit} / {@code creditDays} are the own values. */
+        public CreditRules.Effective effective() {
+            return CreditRules.effective(creditLimit, creditDays, groupLimit, groupDays);
+        }
     }
 
     /** {@code status} is the stored one; {@code expired}: ACTIVE but past valid_until (so it can no longer be used). */
@@ -46,8 +53,10 @@ public class CreditStore {
     private static final String CUSTOMER = """
             select p.id, p.party_type, p.code, p.name, p.credit_limit, p.credit_days, p.version, p.is_active,
                    p.merged_into_id is not null as merged,
-                   p.opening_balance, p.opening_side
+                   p.opening_balance, p.opening_side, g.name as group_name, g.credit_limit as group_limit,
+                   g.credit_days as group_days
               from party p
+              left join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
              where p.tenant_id = :tenantId and p.party_type in ('CUSTOMER', 'RETAILER')""";
 
     private static final String OVERRIDE = """
@@ -191,7 +200,8 @@ public class CreditStore {
         return new Customer(rs.getObject("id", UUID.class), rs.getString("party_type"), rs.getString("code"),
                 rs.getString("name"), rs.getBigDecimal("credit_limit"), (Integer) rs.getObject("credit_days"),
                 rs.getLong("version"), rs.getBoolean("is_active"), rs.getBoolean("merged"),
-                rs.getBigDecimal("opening_balance"), rs.getString("opening_side"));
+                rs.getBigDecimal("opening_balance"), rs.getString("opening_side"), rs.getString("group_name"),
+                rs.getBigDecimal("group_limit"), (Integer) rs.getObject("group_days"));
     }
 
     private static OverrideRow override(ResultSet rs) throws SQLException {
