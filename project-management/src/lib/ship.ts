@@ -284,3 +284,18 @@ export function openFeaturesByPhase(rows: PageRow[]): Record<string, number> {
   for (const ph of seen.values()) out[ph] = (out[ph] ?? 0) + 1;
   return out;
 }
+
+/**
+ * Features that are not Done although every page that lists them is Implemented: the one case where a tick is owed
+ * and nobody has to decide anything (same rule as sync-features). Each one is safe to close automatically.
+ */
+export function readyToClose(rows: PageRow[]): string[] {
+  const pagesOf = new Map<string, PageRow[]>();
+  for (const r of rows) for (const f of r.features) pagesOf.set(f.id, [...(pagesOf.get(f.id) ?? []), r]);
+  const out: string[] = [];
+  for (const [id, ps] of pagesOf) {
+    const feat = ps[0].features.find((f) => f.id === id);
+    if (feat && !feat.done && ps.every((r) => r.status === "completed")) out.push(id);
+  }
+  return out;
+}
