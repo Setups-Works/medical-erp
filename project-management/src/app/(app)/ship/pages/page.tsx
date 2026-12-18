@@ -15,16 +15,16 @@ import { buildTaskPrompt } from "@/lib/phase-gate";
 import { useReports } from "@/lib/reports";
 import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose, startedBy } from "@/lib/ship";
 
-const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Implemented", partial: "Partial", review: "In review", started: "Building", free: "To build" };
+const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Complete", partial: "Partial", review: "In review", started: "In progress", free: "To build" };
 const STATUS_TINT: Record<PageRow["status"], "green" | "amber" | "violet" | "slate"> = { completed: "green", partial: "amber", review: "violet", started: "amber", free: "slate" };
 /** Feature wording: To build → Building → In review → QA → Implemented (Done only when all its pages are Completed). */
 const FEATURE_LABEL: Record<string, string> = { backlog: "To build", todo: "To build", missing: "To build", in_progress: "Building", review: "In review", qa: "QA", done: "Implemented" };
 const FILTERS = [
   { key: "all", label: "Any status" },
   { key: "free", label: "To build" },
-  { key: "started", label: "Building" },
+  { key: "started", label: "In progress" },
   { key: "review", label: "In review" },
-  { key: "completed", label: "Implemented" },
+  { key: "completed", label: "Complete" },
 ] as const;
 
 /** The page is of this phase, or it delivers a still-open feature of this phase (Build plan counts features by their own phase). */
@@ -36,7 +36,7 @@ export default function AllPages() {
   const rows = useMemo(() => (map ? allPages(map) : null), [map]);
   const [phase, setPhase] = useState<string>("all");
   const [show, setShow] = useState<"open" | "all">("open");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(() => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("q") ?? "")); // ?q=<route> is the link `agent-task` prints
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState<(typeof FILTERS)[number]["key"]>("all");
   const { data: me } = useMe();
@@ -62,7 +62,7 @@ export default function AllPages() {
     if (seen.current) {
       for (const r of rows) {
         const before = seen.current.get(r.page.id);
-        if (before && before !== r.status && r.status === "completed") toast.success(`${r.page.name} is now Implemented`);
+        if (before && before !== r.status && r.status === "completed") toast.success(`${r.page.name} is now Complete`);
         else if (before && before !== r.status && r.status === "review") toast(`${r.page.name} is in review: PR open`);
       }
     }
@@ -138,7 +138,29 @@ export default function AllPages() {
     return c;
   }, [rows, show]);
 
-  const copy = (r: PageRow) => void navigator.clipboard.writeText(pageAllFeaturesPrompt(r)).then(() => toast.success(`Copied the prompt for “${r.page.name}”. Paste it into Claude Code, Codex, Cursor or Antigravity.`));
+  // Copying the prompt is the moment a developer hands the page to their AI, so it takes the page for them: the
+  // Backend and Frontend cards are created and assigned to them, and the row reads "In progress · Started by <dev>"
+  // for everyone (live) until the merge makes it Complete. A page someone else holds is still copied (continuing
+  // their work is allowed); a page that is already Complete is never claimed.
+  async function copy(r: PageRow) {
+    try {
+      await navigator.clipboard.writeText(pageAllFeaturesPrompt(r));
+    } catch {
+      toast.error("Couldn’t copy the prompt. Open the row and copy it from the Prompt box.");
+      return;
+    }
+    if (r.status !== "free") {
+      toast.success(`Copied the prompt for “${r.page.name}”. Paste it into Claude Code, Codex, Cursor or Antigravity.`);
+      return;
+    }
+    try {
+      await api("/api/pages/task", { method: "POST", json: { group: r.page.group, name: r.page.name } });
+      refresh("/api/product-map", "/api/tasks", "/api/boards");
+      toast.success(`Copied. “${r.page.name}” is now In progress under your name; it turns Complete when its PR is merged.`);
+    } catch (e) {
+      toast.warning(`Copied, but the page was not marked In progress: ${(e as Error).message}`);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1180px]">
@@ -242,13 +264,16 @@ export default function AllPages() {
                         {r.page.name} <code className="ml-1 font-mono text-[11.5px] text-ink-4">{r.page.route}</code>
                       </span>
                       <span className="block text-[12px] text-ink-3">
-                        {r.phase} page · {r.page.group} · {r.owner} · {startedBy(r) ? `Started by ${startedBy(r)}` : "Not started"} · {r.features.length - r.open.length}/{r.features.length} features Implemented
+                        {r.phase} page · {r.page.group} · {r.owner} · {startedBy(r) ? `Started by ${startedBy(r)}` : "Not started"} · {r.features.length - r.open.length}/{r.features.length} features Complete
                         {phase !== "all" && r.phase !== phase && ` · holds ${r.features.filter((f) => f.phase === phase && !f.done).length} open ${phase} feature(s)`}
                       </span>
                     </span>
                   </button>
                   <Progress value={pct} className="hidden w-24 md:block" />
-                  <Badge tint={STATUS_TINT[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                  <Badge tint={STATUS_TINT[r.status]}>
+                    {STATUS_LABEL[r.status]}
+                    {r.status === "started" && startedBy(r) ? ` · ${startedBy(r)}` : ""}
+                  </Badge>
                   {admin && r.status !== "completed" && r.status !== "partial" && r.status !== "free" &&
                     (confirm === r.page.id ? (
                       <span className="flex items-center gap-1.5">

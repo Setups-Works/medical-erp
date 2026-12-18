@@ -274,6 +274,11 @@ async function printBrief(p: Awaited<ReturnType<typeof pageBrief>>) {
   console.log(out.join("\n"));
 }
 
+/** Hub links an agent prints so the developer can click straight to the cards and the Pages + prompts row. */
+const hubBase = () => (process.env.HUB_PUBLIC_URL || "http://localhost:4100").replace(/\/+$/, "");
+const cardLink = (t: { boardId: unknown; _id: unknown; number: number }) => `${hubBase()}/boards/${String(t.boardId)}?task=${String(t._id)}   (#${t.number})`;
+const pagesLink = (route: string) => `${hubBase()}/ship/pages?q=${encodeURIComponent(route)}`;
+
 async function startPage(query: string, me: UserLean) {
   const p = await pageBrief(query);
   const now = await phaseNow();
@@ -305,7 +310,8 @@ async function startPage(query: string, me: UserLean) {
     await addComment(t, me, `Started page ${p.name} ${p.route} (AI agent). Frontend + backend on one branch.`);
   }
   if (created.length) console.log(`Created ${created.map((s) => (s === "be" ? `BE #${be.number}` : `FE #${fe.number}`)).join(" and ")} for ${me.name}.`);
-  console.log(`BE #${be.number} and FE #${fe.number} are In progress.\n`);
+  console.log(`BE #${be.number} and FE #${fe.number} are In progress (the Hub shows the page as In progress · ${me.name}, Complete after the merge).`);
+  console.log(`  Page  ${pagesLink(p.route)}\n  BE    ${cardLink(be)}\n  FE    ${cardLink(fe)}\n`);
   await printBrief(p);
 }
 
@@ -358,7 +364,7 @@ async function finishPage(query: string, summary: string, partial: boolean, me: 
     await move(t, me, "review");
     await addComment(t, me, `@${REVIEWER} Page ${p.name} ${p.route} ready for review${partial ? " (partial: later-phase features left, the page stays open after merge)" : ""}.\n\n${summary.trim()}\n\nOn merge, CI ticks BE / FE ready${partial ? "" : ", completes the page and its finished features"} and moves both cards to Done.`);
   }
-  console.log(`BE #${tasks.be!.number} and FE #${tasks.fe!.number} → In review. ${REVIEWER} was notified.\nName the PR exactly:\n  ${prTitle(p, tasks.be!.number, tasks.fe!.number, { db: branchHasMigration(), partial })}\nThe PR description must contain this line (CI reads it on merge):\n  Hub tasks: #${tasks.be!.number} #${tasks.fe!.number}\nStop here: the merge ticks the page, its features and both cards.`);
+  console.log(`BE #${tasks.be!.number} and FE #${tasks.fe!.number} → In review. ${REVIEWER} was notified.\nPage  ${pagesLink(p.route)}\nBE    ${cardLink(tasks.be!)}\nFE    ${cardLink(tasks.fe!)}\nName the PR exactly:\n  ${prTitle(p, tasks.be!.number, tasks.fe!.number, { db: branchHasMigration(), partial })}\nThe PR description must contain this line (CI reads it on merge):\n  Hub tasks: #${tasks.be!.number} #${tasks.fe!.number}\nStop here: the merge ticks the page, its features and both cards.`);
 }
 
 /**
