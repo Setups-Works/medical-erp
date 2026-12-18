@@ -8,7 +8,7 @@ import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomer } from "../queries";
-import { creditDaysText, customerHref, customerLedgerHref, partyTypeLabel, stateText } from "../utils";
+import { creditDaysText, customerHref, customerLedgerHref, customerOutstandingHref, partyTypeLabel, stateText } from "../utils";
 import { PartyMergedNotice } from "./PartyMergedNotice";
 import { CustomerHealthCard } from "./CustomerHealthCard";
 import { PartyProfileCards } from "./PartyProfileCards";
@@ -61,10 +61,19 @@ export function CustomerDetailsScreen() {
       }
       description="Profile and business details."
       actions={
-        id && permissions.has("party.ledger.view") ? (
-          <Link href={customerLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-ledger-link">
-            Ledger
-          </Link>
+        id && (permissions.has("party.ledger.view") || permissions.has("party.outstanding.view")) ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {permissions.has("party.ledger.view") && (
+              <Link href={customerLedgerHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-ledger-link">
+                Ledger
+              </Link>
+            )}
+            {permissions.has("party.outstanding.view") && (
+              <Link href={customerOutstandingHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-outstanding-link">
+                Outstanding
+              </Link>
+            )}
+          </div>
         ) : undefined
       }
       className="mb-0"

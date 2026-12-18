@@ -35,7 +35,7 @@ class CustomerTermsService implements CustomerTerms {
                     t.map(PartyGroupStore.Terms::openingBalance).orElse(null),
                     t.map(PartyGroupStore.Terms::openingSide).orElse(null),
                     into.map(PartyMergeStore.MergedInto::id).orElse(null),
-                    into.map(PartyMergeStore.MergedInto::name).orElse(null));
+                    into.map(PartyMergeStore.MergedInto::name).orElse(null), d.row().creditDays());
         });
     }
 }

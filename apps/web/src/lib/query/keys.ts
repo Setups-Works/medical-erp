@@ -246,6 +246,7 @@ export const keys = {
     supplierLedger: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-ledger", id, filter, page] as const,
     customerLedger: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-ledger", id, filter, page] as const,
     supplierOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-outstanding", id, filter, page] as const,
+    customerOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-outstanding", id, filter, page] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
     salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,

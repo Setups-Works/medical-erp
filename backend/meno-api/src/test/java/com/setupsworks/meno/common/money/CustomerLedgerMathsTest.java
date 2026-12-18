@@ -69,4 +69,54 @@ class CustomerLedgerMathsTest {
         assertThat(CustomerLedgerMaths.signedOpening(new BigDecimal("50"), "CR").toPlainString()).isEqualTo("-50.0000");
         assertThat(CustomerLedgerMaths.signedOpening(null, null).toPlainString()).isEqualTo("0.0000");
     }
+
+    private static final List<Integer> EDGES = List.of(30, 60, 90);
+
+    @Test
+    void dueDateIsInvoiceDatePlusCreditDaysOrTheInvoiceDate() {
+        assertThat(CustomerLedgerMaths.due(LocalDate.parse("2026-05-01"), 30)).isEqualTo(LocalDate.parse("2026-05-31"));
+        assertThat(CustomerLedgerMaths.due(LocalDate.parse("2026-05-01"), 0)).isEqualTo(LocalDate.parse("2026-05-01"));
+        assertThat(CustomerLedgerMaths.due(LocalDate.parse("2026-05-01"), null)).isEqualTo(LocalDate.parse("2026-05-01"));
+    }
+
+    @Test
+    void creditNotesClearTheOldestInvoicesFirst() {
+        Doc a = invoice("2026-01-01", "100");
+        Doc b = invoice("2026-02-01", "200");
+        var settlement = CustomerLedgerMaths.settle(BigDecimal.ZERO.setScale(4), List.of(b, a, note("2026-03-01", "150")), 0);
+        assertThat(settlement.items()).extracting(i -> i.doc().id()).containsExactly(a.id(), b.id());
+        assertThat(settlement.items()).extracting(i -> i.open().toPlainString()).containsExactly("0.0000", "150.0000");
+        assertThat(settlement.items().get(1).settledByCredits().toPlainString()).isEqualTo("50.0000");
+        assertThat(settlement.unapplied().toPlainString()).isEqualTo("0.0000");
+    }
+
+    @Test
+    void drOpeningIsTheOldestAmountAndCrOpeningIsACredit() {
+        Doc a = invoice("2026-01-01", "100");
+        var dr = CustomerLedgerMaths.settle(new BigDecimal("40.0000"), List.of(a, note("2026-02-01", "60")), 0);
+        assertThat(dr.items().get(0).doc()).isNull();
+        assertThat(dr.items()).extracting(i -> i.open().toPlainString()).containsExactly("0.0000", "80.0000");
+        var cr = CustomerLedgerMaths.settle(new BigDecimal("-30.0000"), List.of(a), 0);
+        assertThat(cr.items()).extracting(i -> i.open().toPlainString()).containsExactly("70.0000");
+    }
+
+    @Test
+    void creditBeyondEverythingOwedIsUnapplied() {
+        var s = CustomerLedgerMaths.settle(BigDecimal.ZERO.setScale(4), List.of(invoice("2026-01-01", "100"), note("2026-02-01", "130")), 0);
+        assertThat(s.items().get(0).open().toPlainString()).isEqualTo("0.0000");
+        assertThat(s.unapplied().toPlainString()).isEqualTo("30.0000");
+    }
+
+    @Test
+    void ageingBucketsFollowDaysPastDueWithBoundaries() {
+        LocalDate asOf = LocalDate.parse("2026-12-15");
+        // credit days 10: due = date + 10. late days: 0, 1, 30, 31, 90, 91
+        List<Doc> docs = List.of(invoice("2026-12-05", "1"), invoice("2026-12-04", "2"), invoice("2026-11-05", "3"),
+                invoice("2026-11-04", "4"), invoice("2026-09-06", "5"), invoice("2026-09-05", "6"));
+        var ageing = CustomerLedgerMaths.ageing(BigDecimal.ZERO.setScale(4), docs, 10, asOf, EDGES);
+        assertThat(ageing.buckets()).extracting(b -> b.amount().toPlainString())
+                .containsExactly("1.0000", "5.0000", "4.0000", "5.0000", "6.0000");
+        assertThat(ageing.total().toPlainString()).isEqualTo("21.0000");
+        assertThat(ageing.buckets().get(4).label()).isEqualTo("Over 90 days");
+    }
 }

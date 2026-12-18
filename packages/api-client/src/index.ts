@@ -180,6 +180,10 @@ export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
 export type SupplierOutstanding = S["SupplierOutstandingPage"];
 export type SupplierOutstandingBill = S["SupplierOutstandingBill"];
 export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
+// customer outstanding (PTY-06 + ACC-09, customer side)
+export type CustomerOutstanding = S["CustomerOutstandingPage"];
+export type CustomerOutstandingInvoice = S["CustomerOutstandingInvoice"];
+export type CustomerOutstandingBucket = S["CustomerOutstandingBucket"];
 
 // Supplier payments (ACC-02)
 export type SupplierPaymentOptions = S["SupplierPaymentOptions"];
