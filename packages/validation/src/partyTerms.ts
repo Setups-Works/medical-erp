@@ -35,3 +35,17 @@ export const partyDiscountsForm = z.object({
 });
 
 export type PartyDiscountsFormValues = z.infer<typeof partyDiscountsForm>;
+
+/**
+ * A party's default transport (PTY-26): transporter, transport mode and vehicle type. The values are options the API
+ * serves (never listed here), so the form only checks their shape; blank clears that default. Mirrors the API's message.
+ */
+const OPTION_CODE = /^[A-Z0-9_]*$/;
+
+export const partyTransportForm = z.object({
+  transporterId: z.string().trim(),
+  transportMode: z.string().trim().refine((v) => OPTION_CODE.test(v) && v.length <= 50, "Choose a transport mode from the list."),
+  vehicleType: z.string().trim().refine((v) => OPTION_CODE.test(v) && v.length <= 50, "Choose a vehicle type from the list."),
+});
+
+export type PartyTransportFormValues = z.infer<typeof partyTransportForm>;

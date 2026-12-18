@@ -1608,6 +1608,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credit/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Customers with credit limit, outstanding and status
+         * @description Active customers and retailers (not merged), biggest share of the limit used first, then by name; a customer with no limit last. status = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches name, code or phone. The summary counts follow q, not status. Outstanding is the ledger balance as of today (never below 0), before receipts. Money is a decimal string with 4 places; availableCredit is negative when over the limit.
+         */
+        get: operations["listCustomerCredit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/customers/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who changed a customer's credit terms, and overrides
+         * @description The newest 50 entries from the audit log, newest first: limit and days changes with the reason, override granted, taken back and used.
+         */
+        get: operations["getCustomerCreditHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/customers/{id}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's overrides, newest first
+         * @description Includes used, revoked and expired ones. An override past its time shows EXPIRED.
+         */
+        get: operations["listCustomerCreditOverrides"];
+        put?: never;
+        /**
+         * Let one bill go above the credit limit
+         * @description A time-boxed permission for ONE bill of up to amount rupees. The customer must have a limit and no other override in force. validUntil is at most meno.credit.override-max-hours ahead of the server clock. It never lifts any rule but the credit limit.
+         */
+        post: operations["grantCustomerCreditOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/customers/{id}/overrides/{overrideId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back an override that is still in force */
+        post: operations["revokeCustomerCreditOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit/customers/{id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a customer's credit limit and credit days
+         * @description If-Match: the customer's version (the list row's). An empty creditLimit removes the limit. A reason is needed for every change; a save that changes nothing is a no-op. Audited.
+         */
+        put: operations["setCustomerCreditTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-groups": {
         parameters: {
             query?: never;
@@ -1702,6 +1803,126 @@ export interface paths {
         put?: never;
         /** Read the health notes for a stated purpose (the read is logged) */
         post: operations["viewCustomerHealth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's posted bills, newest first
+         * @description Posted sales invoices made out to the customer at the viewer's branches, newest first, optionally between two inclusive invoice dates. filteredTotal sums every matching bill, not only the page.
+         */
+        get: operations["listCustomerHistoryBills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/prescriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prescriptions linked to a customer's bills, and their prescribers
+         * @description Restricted: needs compliance.prescription.view and a purpose (DISPENSING, CUSTOMER_REQUEST, LEGAL_INSPECTION, PHARMACY_AUDIT or OTHER), exactly like the prescription list. Each prescription shown gets an access event and an audit entry (purpose only). No patient name, address or drug is returned. A prescription counts as the customer's only through the sale it was linked to. doctors counts every matching prescription by prescriber, not only the page.
+         */
+        get: operations["listCustomerHistoryPrescriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's posted returns (credit notes), newest first
+         * @description Posted credit notes given to the customer at the viewer's branches, including those settled by refund, newest first, optionally between two inclusive dates. filteredTotal sums every matching note.
+         */
+        get: operations["listCustomerHistoryReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/history/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's header figures, outstanding and refill pattern
+         * @description Identity, phone, group and credit terms; number of bills, total billed (posted invoices minus posted credit notes), average bill, first and last purchase date; the closing outstanding and overdue amount as of today (only for people who may see outstanding and work at every branch); and the refill pattern: medicines bought on at least the configured number of different days in the configured window, with the median gap and the day after that gap. Figures cover only the branches the viewer works at. access says which sections the viewer may open (prescriptions are never read here). A customer merged into another answers 200 with mergedIntoId and empty figures. Only retail customers (not retailers). Money is a decimal string with 4 places.
+         */
+        get: operations["getCustomerHistorySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's ledger: entries with a running balance and totals
+         * @description Posted sales invoices (debit) and posted credit notes (credit), oldest first, with the running balance (what the customer owes the business). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from customers are not recorded yet, so the balance is before receipts. from / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days apart); totals and the closing balance cover that period; the opening balance carries everything before from. branchId narrows to one branch (the customer's own opening balance is then left out). A customer merged into another answers 200 with mergedIntoId and no entries. Money is a decimal string with 4 places.
+         */
+        get: operations["getCustomerLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/outstanding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's open invoices with their age, totals and ageing
+         * @description Posted sales invoices still open after posted credit notes are applied to the oldest invoices first, ordered by due date (oldest first), then invoice number. Due date = invoice date + the customer's credit days (the invoice date when none is recorded). Drafts, cancelled documents, credit notes settled by refund and walk-in bills (no customer) are neither listed nor counted. Receipts from customers are not recorded yet, so the outstanding is before receipts. Only documents dated up to asOf (default today, India time, never in the future) count. branchId narrows to one branch (the customer's own opening balance is then left out). Totals and ageing cover every open invoice; page / size only page the invoice list. A customer merged into another answers 200 with mergedIntoId and no invoices. Money is a decimal string with 4 places, never negative: a side field says DR or CR.
+         */
+        get: operations["getCustomerOutstanding"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4196,6 +4417,30 @@ export interface paths {
          */
         get: operations["getPartyTerms"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{id}/transport-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Default transporter, transport mode and vehicle type
+         * @description ETag = the party's version. Includes the transport mode and vehicle type options.
+         */
+        get: operations["getPartyTransportDefaults"];
+        /**
+         * Set the default transport
+         * @description If-Match: the party's version.
+         */
+        put: operations["setPartyTransportDefaults"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9057,6 +9302,135 @@ export interface components {
             item?: components["schemas"]["ItemDetail"];
             profile?: components["schemas"]["ItemProfile"];
         };
+        CreditHistoryEntry: {
+            amount?: string;
+            /** Format: date-time */
+            at?: string;
+            by?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            /** Format: int32 */
+            newDays?: number;
+            newLimit?: string;
+            /** Format: int32 */
+            oldDays?: number;
+            oldLimit?: string;
+            reason?: string;
+            summary?: string;
+        };
+        CreditListLimits: {
+            /** Format: int32 */
+            maxDays?: number;
+            maxLimit?: string;
+            nearLimitPct?: string;
+            /** Format: int32 */
+            overrideMaxHours?: number;
+        };
+        CreditListOverride: {
+            amount?: string;
+            /** Format: uuid */
+            id?: string;
+            reason?: string;
+            /** Format: date-time */
+            validUntil?: string;
+        };
+        CreditListPage: {
+            /** Format: date */
+            asOf?: string;
+            items?: components["schemas"]["CreditListRow"][];
+            limits?: components["schemas"]["CreditListLimits"];
+            notes?: string[];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            summary?: components["schemas"]["CreditListSummary"];
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CreditListRow: {
+            availableCredit?: string;
+            code?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            creditDaysSource?: string;
+            creditLimit?: string;
+            creditLimitSource?: string;
+            groupName?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            oldestInvoiceAgeDays?: number;
+            outstanding?: string;
+            overdueAmount?: string;
+            override?: components["schemas"]["CreditListOverride"];
+            /** Format: int32 */
+            ownCreditDays?: number;
+            ownCreditLimit?: string;
+            status?: string;
+            type?: string;
+            utilisationPct?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        CreditListSummary: {
+            /** Format: int64 */
+            nearLimitCount?: number;
+            /** Format: int64 */
+            noLimitCount?: number;
+            /** Format: int64 */
+            okCount?: number;
+            /** Format: int64 */
+            overLimitCount?: number;
+            /** Format: int64 */
+            overdueCount?: number;
+        };
+        CreditOverride: {
+            amount?: string;
+            /** Format: date-time */
+            grantedAt?: string;
+            grantedBy?: string;
+            /** Format: uuid */
+            id?: string;
+            reason?: string;
+            /** Format: date-time */
+            revokedAt?: string;
+            revokedBy?: string;
+            status?: string;
+            usedAmount?: string;
+            /** Format: date-time */
+            usedAt?: string;
+            /** Format: uuid */
+            usedDocumentId?: string;
+            /** Format: date-time */
+            validUntil?: string;
+        };
+        CreditOverrideRequest: {
+            amount: string;
+            reason: string;
+            /** Format: date-time */
+            validUntil: string;
+        };
+        CreditTerms: {
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            /** Format: uuid */
+            customerId?: string;
+            name?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        CreditTermsRequest: {
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            reason: string;
+        };
         CustomerDetail: {
             active?: boolean;
             code?: string;
@@ -9108,6 +9482,328 @@ export interface components {
         };
         CustomerGroups: {
             groups?: components["schemas"]["CustomerGroup"][];
+        };
+        CustomerHistoryAccess: {
+            billsVisible?: boolean;
+            branchLimited?: boolean;
+            outstandingVisible?: boolean;
+            prescriptionsVisible?: boolean;
+            returnsVisible?: boolean;
+        };
+        CustomerHistoryBill: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            paymentMode?: string;
+            total?: string;
+        };
+        CustomerHistoryBillPage: {
+            /** Format: uuid */
+            customerId?: string;
+            filteredTotal?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CustomerHistoryBill"][];
+            /** Format: uuid */
+            mergedIntoId?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CustomerHistoryCustomer: {
+            active?: boolean;
+            code?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            groupName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
+            name?: string;
+            phone?: string;
+        };
+        CustomerHistoryDoctor: {
+            /** Format: uuid */
+            doctorId?: string;
+            doctorName?: string;
+            /** Format: int64 */
+            prescriptions?: number;
+        };
+        CustomerHistoryFigures: {
+            averageBill?: string;
+            /** Format: int64 */
+            billCount?: number;
+            creditNotesTotal?: string;
+            /** Format: date */
+            firstPurchaseDate?: string;
+            invoicedTotal?: string;
+            /** Format: date */
+            lastPurchaseDate?: string;
+            /** Format: int64 */
+            returnCount?: number;
+            totalBilled?: string;
+        };
+        CustomerHistoryOutstanding: {
+            amount?: string;
+            /** Format: date */
+            asOf?: string;
+            overdue?: string;
+            side?: string;
+        };
+        CustomerHistoryPrescription: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            doctorId?: string;
+            doctorName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNumber?: string;
+            /** Format: date */
+            rxDate?: string;
+            rxNumber?: string;
+            schedule?: string;
+        };
+        CustomerHistoryPrescriptionPage: {
+            /** Format: uuid */
+            customerId?: string;
+            doctors?: components["schemas"]["CustomerHistoryDoctor"][];
+            items?: components["schemas"]["CustomerHistoryPrescription"][];
+            /** Format: uuid */
+            mergedIntoId?: string;
+            /** Format: int32 */
+            page?: number;
+            purpose?: string;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            withoutDoctor?: number;
+        };
+        CustomerHistoryRefill: {
+            items?: components["schemas"]["CustomerHistoryRefillItem"][];
+            /** Format: int32 */
+            minPurchases?: number;
+            /** Format: int32 */
+            top?: number;
+            /** Format: date */
+            windowFrom?: string;
+            /** Format: int32 */
+            windowMonths?: number;
+            /** Format: date */
+            windowTo?: string;
+        };
+        CustomerHistoryRefillItem: {
+            /** Format: date */
+            expectedNext?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastPurchaseDate?: string;
+            /** Format: int32 */
+            purchases?: number;
+            /** Format: int32 */
+            typicalGapDays?: number;
+        };
+        CustomerHistoryReturn: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            settleMode?: string;
+            total?: string;
+        };
+        CustomerHistoryReturnPage: {
+            /** Format: uuid */
+            customerId?: string;
+            filteredTotal?: string;
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CustomerHistoryReturn"][];
+            /** Format: uuid */
+            mergedIntoId?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: date */
+            to?: string;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        CustomerHistorySummary: {
+            access?: components["schemas"]["CustomerHistoryAccess"];
+            customer?: components["schemas"]["CustomerHistoryCustomer"];
+            figures?: components["schemas"]["CustomerHistoryFigures"];
+            notes?: string[];
+            outstanding?: components["schemas"]["CustomerHistoryOutstanding"];
+            refill?: components["schemas"]["CustomerHistoryRefill"];
+        };
+        CustomerLedgerBalance: {
+            amount?: string;
+            side?: string;
+        };
+        CustomerLedgerBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        CustomerLedgerCustomer: {
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
+            name?: string;
+            type?: string;
+        };
+        CustomerLedgerEntry: {
+            balance?: string;
+            balanceSide?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            credit?: string;
+            /** Format: date */
+            date?: string;
+            debit?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            docType?: string;
+        };
+        CustomerLedgerPage: {
+            branches?: components["schemas"]["CustomerLedgerBranch"][];
+            customer?: components["schemas"]["CustomerLedgerCustomer"];
+            entries?: components["schemas"]["CustomerLedgerEntry"][];
+            notes?: string[];
+            openingBalance?: components["schemas"]["CustomerLedgerBalance"];
+            openingRecorded?: boolean;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["CustomerLedgerTotals"];
+        };
+        CustomerLedgerTotals: {
+            creditNotes?: string;
+            invoiced?: string;
+            outstanding?: string;
+            outstandingSide?: string;
+        };
+        CustomerOutstandingAgeing: {
+            buckets?: components["schemas"]["CustomerOutstandingBucket"][];
+            total?: string;
+        };
+        CustomerOutstandingBalance: {
+            amount?: string;
+            side?: string;
+        };
+        CustomerOutstandingBranch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
+        CustomerOutstandingBucket: {
+            amount?: string;
+            /** Format: int32 */
+            fromDays?: number;
+            label?: string;
+            /** Format: int32 */
+            toDays?: number;
+        };
+        CustomerOutstandingCustomer: {
+            /** Format: int32 */
+            creditDays?: number;
+            gstin?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            mergedIntoId?: string;
+            mergedIntoName?: string;
+            name?: string;
+            type?: string;
+        };
+        CustomerOutstandingInvoice: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            bucketLabel?: string;
+            /** Format: int64 */
+            daysOverdue?: number;
+            /** Format: date */
+            docDate?: string;
+            /** Format: uuid */
+            docId?: string;
+            docNo?: string;
+            /** Format: date */
+            dueDate?: string;
+            invoiceAmount?: string;
+            openAmount?: string;
+            settledByCreditNotes?: string;
+        };
+        CustomerOutstandingPage: {
+            ageing?: components["schemas"]["CustomerOutstandingAgeing"];
+            /** Format: date */
+            asOf?: string;
+            basis?: string;
+            branches?: components["schemas"]["CustomerOutstandingBranch"][];
+            customer?: components["schemas"]["CustomerOutstandingCustomer"];
+            invoices?: components["schemas"]["CustomerOutstandingInvoice"][];
+            notes?: string[];
+            openingBalance?: components["schemas"]["CustomerOutstandingBalance"];
+            openingRecorded?: boolean;
+            openingStillOpen?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            totals?: components["schemas"]["CustomerOutstandingTotals"];
+        };
+        CustomerOutstandingTotals: {
+            creditNotes?: string;
+            invoiced?: string;
+            notYetDue?: string;
+            outstanding?: string;
+            outstandingSide?: string;
+            overdue?: string;
+            unappliedCredit?: string;
         };
         CustomerPage: {
             items?: components["schemas"]["CustomerSummary"][];
@@ -11801,7 +12497,14 @@ export interface components {
         };
         PartyTerms: {
             cashDiscountPct?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            creditLimit?: string;
+            creditTermsSource?: string;
             discountPct?: string;
+            /** Format: int32 */
+            effectiveCreditDays?: number;
+            effectiveCreditLimit?: string;
             groupDiscountPct?: string;
             groupId?: string;
             groupMaxDiscountPct?: string;
@@ -11814,6 +12517,28 @@ export interface components {
             specialDiscountPct?: string;
             /** Format: int64 */
             version?: number;
+        };
+        PartyTransportDefaults: {
+            enabled?: boolean;
+            /** Format: uuid */
+            partyId?: string;
+            transportMode?: string;
+            transportModeLabel?: string;
+            transportModes?: components["schemas"]["LookupItem"][];
+            transporterActive?: boolean;
+            transporterId?: string;
+            transporterName?: string;
+            vehicleType?: string;
+            vehicleTypeLabel?: string;
+            vehicleTypes?: components["schemas"]["LookupItem"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        PartyTransportDefaultsRequest: {
+            transportMode?: string;
+            /** Format: uuid */
+            transporterId?: string;
+            vehicleType?: string;
         };
         PendingOrderLine: {
             /** Format: uuid */
@@ -16306,7 +17031,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "REPORT";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -16355,7 +17080,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -19665,6 +20390,314 @@ export interface operations {
             };
         };
     };
+    listCustomerCredit: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of customers, the summary and the bounds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditListPage"];
+                };
+            };
+            /** @description PARTY_CREDIT_STATUS_INVALID, PARTY_CREDIT_SEARCH_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditListPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditListPage"];
+                };
+            };
+        };
+    };
+    getCustomerCreditHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditHistoryEntry"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditHistoryEntry"][];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditHistoryEntry"][];
+                };
+            };
+        };
+    };
+    listCustomerCreditOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overrides */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"][];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"][];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"][];
+                };
+            };
+        };
+    };
+    grantCustomerCreditOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Granted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID, PARTY_CREDIT_OVERRIDE_UNTIL_INVALID, PARTY_CREDIT_REASON_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description PARTY_CREDIT_OVERRIDE_EXISTS, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description PARTY_CREDIT_NO_LIMIT */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+        };
+    };
+    revokeCustomerCreditOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                overrideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND, PARTY_CREDIT_OVERRIDE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+            /** @description PARTY_CREDIT_OVERRIDE_NOT_ACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditOverride"];
+                };
+            };
+        };
+    };
+    setCustomerCreditTerms: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditTermsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved (or nothing to change); ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+            /** @description PARTY_CREDIT_LIMIT_INVALID, PARTY_CREDIT_DAYS_INVALID, PARTY_CREDIT_REASON_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a supplier, a doctor or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditTerms"];
+                };
+            };
+        };
+    };
     listCustomerGroups: {
         parameters: {
             query?: never;
@@ -20012,6 +21045,316 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    listCustomerHistoryBills: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of bills */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+            /** @description PARTY_HISTORY_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryBillPage"];
+                };
+            };
+        };
+    };
+    listCustomerHistoryPrescriptions: {
+        parameters: {
+            query?: {
+                purpose?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of prescription records and the prescriber counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+            /** @description COMPLIANCE_ACCESS_PURPOSE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryPrescriptionPage"];
+                };
+            };
+        };
+    };
+    listCustomerHistoryReturns: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of credit notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+            /** @description PARTY_HISTORY_RANGE_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistoryReturnPage"];
+                };
+            };
+        };
+    };
+    getCustomerHistorySummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistorySummary"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistorySummary"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a retailer, supplier or doctor, or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerHistorySummary"];
+                };
+            };
+        };
+    };
+    getCustomerLedger: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer, one page of entries and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+            /** @description PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerLedgerPage"];
+                };
+            };
+        };
+    };
+    getCustomerOutstanding: {
+        parameters: {
+            query?: {
+                asOf?: string;
+                branchId?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer, one page of open invoices, totals and ageing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+            /** @description PARTY_LEDGER_ASOF_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOutstandingPage"];
                 };
             };
         };
@@ -26613,6 +27956,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+        };
+    };
+    getPartyTransportDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND (also a doctor or another tenant's party) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+        };
+    };
+    setPartyTransportDefaults: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyTransportDefaultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+            /** @description PARTY_TRANSPORTER_INVALID, PARTY_TRANSPORT_MODE_INVALID, PARTY_VEHICLE_TYPE_INVALID, PARTY_TRANSPORT_DEFAULTS_OFF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
                 };
             };
         };

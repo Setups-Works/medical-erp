@@ -213,6 +213,13 @@ export const keys = {
     reconciliationRuns: (page: number) => ["inventory", "reconciliation", "runs", page] as const,
   },
 
+  // customer credit limit (party + reporting /api/v1/credit/customers, PTY-07)
+  credit: {
+    all: ["credit"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["credit", "list", filter, page] as const,
+    history: (id: string) => ["credit", "history", id] as const,
+    overrides: (id: string) => ["credit", "overrides", id] as const,
+  },
   // free-quantity schemes (pricing /api/v1/free-qty-schemes, PRC-04)
   pricing: {
     schemesAll: ["pricing", "free-qty-schemes"] as const,
@@ -237,6 +244,14 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
     detail: (id: string) => ["payment", "detail", id] as const,
   },
+  // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
+  crm: {
+    all: ["crm"] as const,
+    historySummary: (id: string) => ["crm", "history-summary", id] as const,
+    historyBills: (id: string, filter: Record<string, string | undefined>, page: number) => ["crm", "history-bills", id, filter, page] as const,
+    historyReturns: (id: string, filter: Record<string, string | undefined>, page: number) => ["crm", "history-returns", id, filter, page] as const,
+    historyPrescriptions: (id: string, purpose: string, page: number) => ["crm", "history-prescriptions", id, purpose, page] as const,
+  },
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,
@@ -244,7 +259,9 @@ export const keys = {
     customers: (filter: Record<string, string | boolean | undefined>, page: number) => ["party", "customers", filter, page] as const,
     supplier: (id: string) => ["party", "supplier", id] as const,
     supplierLedger: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-ledger", id, filter, page] as const,
+    customerLedger: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-ledger", id, filter, page] as const,
     supplierOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-outstanding", id, filter, page] as const,
+    customerOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-outstanding", id, filter, page] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
     salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
@@ -272,6 +289,7 @@ export const keys = {
 
   customerGroups: ["customer-groups"] as const,
   partyTerms: (id: string) => ["party-terms", id] as const,
+  partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {

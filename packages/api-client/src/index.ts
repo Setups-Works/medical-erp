@@ -169,6 +169,9 @@ export type Supplier = S["SupplierSummary"];
 export type SupplierDetail = S["SupplierDetail"];
 export type PurchaseInvoiceRow = S["PurchaseInvoiceRow"];
 export type PurchaseInvoiceSummary = S["PurchaseInvoiceSummary"];
+// customer ledger (PTY-06)
+export type CustomerLedger = S["CustomerLedgerPage"];
+export type CustomerLedgerEntry = S["CustomerLedgerEntry"];
 // supplier ledger (PTY-06)
 export type SupplierLedger = S["SupplierLedgerPage"];
 export type SupplierLedgerEntry = S["SupplierLedgerEntry"];
@@ -177,6 +180,26 @@ export type SupplierLedgerBucket = S["SupplierLedgerBucket"];
 export type SupplierOutstanding = S["SupplierOutstandingPage"];
 export type SupplierOutstandingBill = S["SupplierOutstandingBill"];
 export type SupplierOutstandingBucket = S["SupplierOutstandingBucket"];
+// customer outstanding (PTY-06 + ACC-09, customer side)
+export type CustomerOutstanding = S["CustomerOutstandingPage"];
+export type CustomerOutstandingInvoice = S["CustomerOutstandingInvoice"];
+export type CustomerOutstandingBucket = S["CustomerOutstandingBucket"];
+
+// customer history, "customer 360" (CRM-01)
+export type CustomerHistorySummary = S["CustomerHistorySummary"];
+export type CustomerHistoryCustomer = S["CustomerHistoryCustomer"];
+export type CustomerHistoryFigures = S["CustomerHistoryFigures"];
+export type CustomerHistoryOutstanding = S["CustomerHistoryOutstanding"];
+export type CustomerHistoryRefill = S["CustomerHistoryRefill"];
+export type CustomerHistoryRefillItem = S["CustomerHistoryRefillItem"];
+export type CustomerHistoryAccess = S["CustomerHistoryAccess"];
+export type CustomerHistoryBill = S["CustomerHistoryBill"];
+export type CustomerHistoryBillPage = S["CustomerHistoryBillPage"];
+export type CustomerHistoryReturn = S["CustomerHistoryReturn"];
+export type CustomerHistoryReturnPage = S["CustomerHistoryReturnPage"];
+export type CustomerHistoryPrescription = S["CustomerHistoryPrescription"];
+export type CustomerHistoryDoctor = S["CustomerHistoryDoctor"];
+export type CustomerHistoryPrescriptionPage = S["CustomerHistoryPrescriptionPage"];
 
 // Supplier payments (ACC-02)
 export type SupplierPaymentOptions = S["SupplierPaymentOptions"];
@@ -296,6 +319,8 @@ export type FinanceDashboard = S["FinanceDashboard"];
 export type FinanceTile = S["FinanceTile"];
 export type ImportMappingRequest = S["ImportMappingRequest"];
 export type PartyDiscountsRequest = S["PartyDiscountsRequest"];
+export type PartyTransportDefaults = S["PartyTransportDefaults"];
+export type PartyTransportDefaultsRequest = S["PartyTransportDefaultsRequest"];
 export type PurchaseEntryRequest = S["PurchaseEntryRequest"];
 export type PurchaseEntryDetail = S["PurchaseEntryDetail"];
 export type ReorderRow = S["ReorderRow"];
@@ -556,3 +581,13 @@ export type PartyMergeResult = S["PartyMergeResult"];
 export type LicenseState = S["LicenseState"];
 export type LicenseLimits = S["LicenseLimits"];
 export type LicensePlan = S["LicensePlan"];
+
+// Customer credit limit (PTY-07)
+export type CreditListPage = S["CreditListPage"];
+export type CreditListRow = S["CreditListRow"];
+export type CreditListLimits = S["CreditListLimits"];
+export type CreditListSummary = S["CreditListSummary"];
+export type CreditListOverride = S["CreditListOverride"];
+export type CreditOverride = S["CreditOverride"];
+export type CreditTerms = S["CreditTerms"];
+export type CreditHistoryEntry = S["CreditHistoryEntry"];

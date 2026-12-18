@@ -31,7 +31,8 @@ public class PartyGroupStore {
     public record Terms(String partyType, UUID groupId, String groupName, BigDecimal openingBalance,
             String openingSide, long version, BigDecimal discountPct, BigDecimal cashDiscountPct,
             BigDecimal specialDiscountPct, BigDecimal maxDiscountPct, BigDecimal groupDiscountPct,
-            BigDecimal groupMaxDiscountPct, boolean merged) {
+            BigDecimal groupMaxDiscountPct, boolean merged, BigDecimal creditLimit, Integer creditDays,
+            BigDecimal groupCreditLimit, Integer groupCreditDays) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -76,7 +77,8 @@ public class PartyGroupStore {
                 select p.party_type, p.party_group_id, g.name, p.opening_balance, p.opening_side, p.version,
                        p.discount_pct, p.cash_discount_pct, p.special_discount_pct, p.max_discount_pct,
                        g.discount_pct as group_discount_pct, g.max_discount_pct as group_max_discount_pct,
-                       p.merged_into_id is not null as merged
+                       p.merged_into_id is not null as merged, p.credit_limit, p.credit_days,
+                       g.credit_limit as group_credit_limit, g.credit_days as group_credit_days
                   from party p
                   left join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
                  where p.tenant_id = :tenantId and p.id = :id""",
@@ -86,7 +88,10 @@ public class PartyGroupStore {
                         rs.getLong("version"), rs.getBigDecimal("discount_pct"),
                         rs.getBigDecimal("cash_discount_pct"), rs.getBigDecimal("special_discount_pct"),
                         rs.getBigDecimal("max_discount_pct"), rs.getBigDecimal("group_discount_pct"),
-                        rs.getBigDecimal("group_max_discount_pct"), rs.getBoolean("merged")))
+                        rs.getBigDecimal("group_max_discount_pct"), rs.getBoolean("merged"),
+                        rs.getBigDecimal("credit_limit"),
+                        (Integer) rs.getObject("credit_days"), rs.getBigDecimal("group_credit_limit"),
+                        (Integer) rs.getObject("group_credit_days")))
                 .stream().findFirst();
     }
 

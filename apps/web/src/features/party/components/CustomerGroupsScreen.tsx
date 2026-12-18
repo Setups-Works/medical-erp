@@ -118,7 +118,9 @@ export function CustomerGroupsScreen() {
   return (
     <div className="flex flex-col gap-4" data-testid="customer-groups">
       {header}
-      <Callout tone="info">These terms are saved for each group. Bills don&rsquo;t apply them yet, because wholesale billing isn&rsquo;t built.</Callout>
+      <Callout tone="info" data-testid="group-terms-note">
+        A group&rsquo;s credit limit and credit days apply to customers who have none of their own (see Customer credit limit). Bills don&rsquo;t apply the discount yet, because wholesale billing isn&rsquo;t built.
+      </Callout>
       <FormSheet open={editing !== null} title={editing === "new" ? "Add group" : "Edit group"} onClose={() => setEditing(null)}>
         {editing !== null && <GroupForm group={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />}
       </FormSheet>

@@ -19,3 +19,6 @@ export const supplierOutstandingFilter = z.object({
   branchId: z.string().trim(),
 });
 export type SupplierOutstandingFilterValues = z.input<typeof supplierOutstandingFilter>;
+
+/** The customer outstanding filter is the same two fields with the same rules. */
+export const customerOutstandingFilter = supplierOutstandingFilter;

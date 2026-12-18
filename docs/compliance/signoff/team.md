@@ -13,6 +13,6 @@
 | [R-45](../RESEARCHED_ANSWERS.md) | Accessibility target | decided | 1 | WCAG 2.1 AA for web and desktop (ENTERPRISE_READINESS §9). | ☐ | |
 | [R-46](../RESEARCHED_ANSWERS.md) | Drug reference and medicine data | proposed | 4 | openFDA stays reference only (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, MENO ships without a bu… | ☐ | |
 | [R-49](../RESEARCHED_ANSWERS.md) | Distributor marketplace | proposed | 2 | Post-pilot (P7), only after MKT-03 ERP-to-ERP ordering works with real distributors; needs commercial agreements, not just software. | ☐ | |
-| [R-56](../RESEARCHED_ANSWERS.md) | Discount-cap composition and approval | — | 1 |  | ☐ | |
+| [R-57](../RESEARCHED_ANSWERS.md) | Discount-cap composition and approval | — | 1 |  | ☐ | |
 
 10 answers. Expert: ____________________  Registration / membership no.: __________  Date: __________  Signature: __________
