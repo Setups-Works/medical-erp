@@ -11,6 +11,9 @@ const k = keys.imports;
 /** What can be imported, with each type's columns, limits and whether this person may use it (all from the API). */
 export const useImportTypes = (enabled = true) => useQuery({ queryKey: k.types, queryFn: () => api.get("/api/v1/imports/types"), staleTime: 60_000, enabled });
 
+/** The programs whose exports can be read (PLT-26) and whether this business switched that on in Settings. */
+export const useImportSources = (enabled = true) => useQuery({ queryKey: k.sources, queryFn: () => api.get("/api/v1/imports/sources"), staleTime: 60_000, enabled });
+
 export type JobFilter = { type?: string; status?: string };
 
 /** Newest first; keeps asking while any job on the page is still being checked or imported. */
@@ -63,11 +66,12 @@ function useJobWrites() {
 export function useUploadImport() {
   const { done } = useJobWrites();
   return useMutation({
-    mutationFn: ({ type, file, createMissing }: { type: string; file: File; createMissing?: boolean }) => {
+    mutationFn: ({ type, file, createMissing, source }: { type: string; file: File; createMissing?: boolean; source?: string }) => {
       const formData = new FormData();
       formData.append("type", type);
       formData.append("file", file);
       if (createMissing) formData.append("createMissing", "true");
+      if (source) formData.append("source", source);
       return api.post("/api/v1/imports", { formData });
     },
     onSuccess: (job) => done(job),

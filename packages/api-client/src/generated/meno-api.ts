@@ -2775,6 +2775,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Software whose exports can be read, and whether this business has it on (PLT-26) */
+        get: operations["sources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/templates": {
         parameters: {
             query?: never;
@@ -11223,6 +11240,8 @@ export interface components {
             originalName: string;
             /** Format: uuid */
             rerunOf?: string | null;
+            /** @description The software the file came from (PLT-26), when it is not our template */
+            source?: string | null;
             /** Format: date-time */
             startedAt?: string | null;
             /** @enum {string} */
@@ -11281,6 +11300,14 @@ export interface components {
             values: {
                 [key: string]: string;
             };
+        };
+        ImportSourceView: {
+            code: string;
+            label: string;
+        };
+        ImportSourcesView: {
+            enabled: boolean;
+            items: components["schemas"]["ImportSourceView"][];
         };
         ImportTypeView: {
             allowed: boolean;
@@ -16016,6 +16043,8 @@ export interface components {
              * @description CSV (UTF-8) or Excel .xlsx file
              */
             file: string;
+            /** @description The software the file was exported from, from GET /sources (PLT-26) */
+            source?: string;
             /** @description Import type, for example items */
             type: string;
         };
@@ -23704,7 +23733,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportJobView"];
                 };
             };
-            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED, IMPORTS_COLUMNS_MISSING, IMPORTS_COLUMN_DUPLICATED, IMPORTS_TOO_MANY_ROWS, IMPORTS_FILE_EMPTY, IMPORTS_FILE_UNREADABLE, IMPORTS_TYPE_UNKNOWN, field errors */
+            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED, IMPORTS_COLUMNS_MISSING, IMPORTS_COLUMN_DUPLICATED, IMPORTS_TOO_MANY_ROWS, IMPORTS_FILE_EMPTY, IMPORTS_FILE_UNREADABLE, IMPORTS_TYPE_UNKNOWN, IMPORTS_SOURCE_OFF, IMPORTS_SOURCE_UNKNOWN, field errors */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -23769,6 +23798,26 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No items while the business setting is off */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportSourcesView"];
                 };
             };
         };

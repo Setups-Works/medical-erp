@@ -31,11 +31,24 @@ public final class ColumnMapping {
     }
 
     public static ColumnMapping of(List<ImportColumn> columns, List<String> header) {
+        return of(columns, header, Map.of());
+    }
+
+    /**
+     * {@code aliases}: extra header names of another program's export, by column key (PLT-26). A name that is a column's
+     * own key or label always wins, and an alias of a column the handler does not have is ignored.
+     */
+    public static ColumnMapping of(List<ImportColumn> columns, List<String> header, Map<String, String> aliases) {
         Map<String, String> keyByName = new LinkedHashMap<>();
         for (ImportColumn c : columns) {
             keyByName.put(normalise(c.key()), c.key());
             keyByName.put(normalise(c.label()), c.key());
         }
+        aliases.forEach((alias, key) -> {
+            if (columns.stream().anyMatch(c -> c.key().equals(key))) {
+                keyByName.putIfAbsent(normalise(alias), key);
+            }
+        });
         Map<Integer, String> keyByIndex = new LinkedHashMap<>();
         Map<String, String> firstHeaderOf = new LinkedHashMap<>();
         List<String> ignored = new ArrayList<>();
@@ -82,7 +95,7 @@ public final class ColumnMapping {
         return new ImportRow(raw.rowNumber(), values);
     }
 
-    static String normalise(String s) {
+    public static String normalise(String s) {
         return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 }
