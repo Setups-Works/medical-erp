@@ -7987,6 +7987,19 @@ const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT"
 const IMPORT_SOURCES = [["marg", "Marg ERP"], ["tally", "TallyPrime"], ["busy", "BUSY"], ["vyapar", "Vyapar"], ["gofrugal", "GoFrugal"]] as const;
 /** Header names of one source in the mock: just enough to show the feature. The server holds the real list. */
 const IMPORT_SOURCE_ALIASES: Record<string, Record<string, string>> = { marg: { "item name": "name", company: "manufacturerName", "salt name": "genericName", hsn: "hsnCode" } };
+const complianceGateHandlers = [
+  http.post(`${API}/compliance/prescription-gate/check`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.prescription.link")) return denied();
+    const body = (await request.json()) as { itemIds?: string[]; prescriptionId?: string };
+    const ids = body.itemIds ?? [];
+    if (ids.length === 0) return problem(400, "HTTP_400", "Bad request.");
+    // The first medicine of the sale is the one that needs a prescription; the prescription given satisfies the check.
+    const first = { itemId: ids[0], itemName: "Synthetic Tablet", scheduleCode: "H" };
+    return HttpResponse.json({ required: true, satisfied: Boolean(body.prescriptionId), problemCode: null, problem: null, requirements: [first], unconfirmed: [], validityDays: null });
+  })),
+];
+// Outstanding bills and ledger openings are offered only when the business switched them on (R-59).
+const SWITCHED_IMPORT_TYPES = ["opening_bills", "ledger_openings"];
 const importHandlers = [
   http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
@@ -7994,7 +8007,7 @@ const importHandlers = [
     const on = tenant.settings["imports.sources_enabled"] === "true";
     return HttpResponse.json({ enabled: on, items: on ? IMPORT_SOURCES.map(([code, label]) => ({ code, label })) : [] });
   })),
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ tenant, user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).filter(([type]) => !SWITCHED_IMPORT_TYPES.includes(type) || tenant.settings["imports.opening_ledger_enabled"] === "true").map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
@@ -9833,11 +9846,11 @@ const registerFlag = () => {
     return null;
   }
 };
-type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string }[]; saleNumber?: string };
+type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string; manufacturer?: string; batchNo?: string; expiryDate?: string }[]; saleNumber?: string };
 const registerEntries = (tenantId: string): MockRegisterEntry[] => {
   const own: MockRegisterEntry[] = mockPrescriptions
     .filter((r) => r.tenantId === tenantId)
-    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity) })) }));
+    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity), manufacturer: l.manufacturer, batchNo: l.batchNo, expiryDate: l.expiryDate })) }));
   const flag = registerFlag();
   const count = flag === "many" ? 60 : flag === "sample" ? 3 : 0;
   const seeded: MockRegisterEntry[] = Array.from({ length: count }, (_, i) => {
@@ -9845,7 +9858,7 @@ const registerEntries = (tenantId: string): MockRegisterEntry[] => {
     return {
       id: `00000000-0000-4000-8000-0000000f${String(i).padStart(4, "0")}`, rxNumber: `RX-TEST-${String(i + 1).padStart(3, "0")}`, rxDate: day.toISOString().slice(0, 10), schedule: "H1", branchId: MOCK_HSN_BRANCHES[0]!.id,
       prescriberName: "Dr Synthetic Prescriber", prescriberAddress: i % 2 === 0 ? "12 Test Road, Test Town, 600001" : undefined, patientName: `Synthetic Patient ${i + 1}`, patientAddress: "9 Synthetic Lane, Test Town",
-      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5" }, { drugName: "Synthetic Syrup", quantity: "10" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i) }],
+      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5", manufacturer: "Synthetic Labs", batchNo: "SB-001", expiryDate: "2028-03-31" }, { drugName: "Synthetic Syrup", quantity: "10", manufacturer: "Synthetic Labs", batchNo: "SB-002", expiryDate: "2028-06-30" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i), manufacturer: "Synthetic Labs", batchNo: `SB-${String(i + 1).padStart(3, "0")}`, expiryDate: "2028-03-31" }],
       saleNumber: i % 3 === 0 ? `INV/26-27/${String(i + 1).padStart(6, "0")}` : undefined,
     };
   });
@@ -9894,11 +9907,11 @@ const registerHandlers = [
   http.get(`${API}/compliance/registers/entries/export`, withAuth(({ user, request }) => {
     const r = registerCheck(user, request);
     if (r.error) return r.error;
-    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Sale number", "Keep until"];
+    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Manufacturer", "Batch", "Expiry", "Sale number", "Keep until"];
     const lines = [header.map(registerCsvCell).join(",")];
     for (const e of r.rows.map(registerView)) {
       for (const l of e.lines.length ? e.lines : [undefined]) {
-        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
+        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, l?.manufacturer, l?.batchNo, l?.expiryDate, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
       }
     }
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -10771,6 +10784,7 @@ export const builtHandlers = [
   ...companyProfileHandlers,
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
+  ...complianceGateHandlers,
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,

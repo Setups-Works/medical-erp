@@ -1467,6 +1467,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/prescription-gate/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which medicines in a bill need a prescription, and is it satisfied
+         * @description A medicine needs a prescription when its own prescription flag or its drug schedule's rule says so. A medicine whose rule is not confirmed is listed in unconfirmed and never blocks. The prescription must exist in this business, belong to the billing branch and not be linked to another sale; when the business turned the validity setting on it must also be no older than validityDays.
+         */
+        post: operations["checkPrescriptionGate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compliance/registers/entries": {
         parameters: {
             query?: never;
@@ -10079,6 +10099,16 @@ export interface components {
             id?: string;
             name?: string;
         };
+        Decision: {
+            problem?: string;
+            problemCode?: string;
+            required?: boolean;
+            requirements?: components["schemas"]["Requirement"][];
+            satisfied?: boolean;
+            unconfirmed?: components["schemas"]["Requirement"][];
+            /** Format: int32 */
+            validityDays?: number;
+        };
         DesktopRelease: {
             appVersion?: string;
             channel?: string;
@@ -10675,6 +10705,15 @@ export interface components {
             validFrom: string;
             /** Format: date */
             validTo?: string;
+        };
+        GateRequest: {
+            /** Format: uuid */
+            branchId: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            itemIds: string[];
+            /** Format: uuid */
+            prescriptionId?: string;
         };
         GenderOption: {
             code?: string;
@@ -13932,7 +13971,7 @@ export interface components {
             id?: string;
             /** Format: date */
             keepUntil?: string;
-            lines?: components["schemas"]["RegisterLine"][];
+            lines?: components["schemas"]["RegisterSupply"][];
             patientAddress?: string;
             patientName?: string;
             prescriberAddress?: string;
@@ -13998,6 +14037,14 @@ export interface components {
             entries?: number;
             /** Format: int64 */
             lines?: number;
+        };
+        RegisterSupply: {
+            batchNo?: string;
+            drugName?: string;
+            /** Format: date */
+            expiryDate?: string;
+            manufacturer?: string;
+            quantity?: string;
         };
         RegistrationChoice: {
             code?: string;
@@ -14140,6 +14187,12 @@ export interface components {
             route?: string;
             supportsDateRange?: boolean;
             supportsSearch?: boolean;
+        };
+        Requirement: {
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            scheduleCode?: string;
         };
         ResetPasswordRequest: {
             password: string;
@@ -20172,6 +20225,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CeilingEntry"];
+                };
+            };
+        };
+    };
+    checkPrescriptionGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
                 };
             };
         };

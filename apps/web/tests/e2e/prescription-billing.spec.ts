@@ -76,6 +76,8 @@ test.describe("prescription-linked billing", () => {
     await search.fill("INV/26-27/2030");
     await expect(page.getByTestId("pb-result")).toHaveCount(1);
     await page.getByRole("button", { name: "Link INV/26-27/2030" }).click();
+    // The prescription gate answers before the sale is linked (the check never blocks the link itself).
+    await expect(page.getByTestId("pb-gate")).toContainText("needs a prescription".replace("needs", "need"));
     await page.getByTestId("confirm-action").click();
 
     await expect(page.getByTestId("pb-linked")).toContainText("INV/26-27/2030");

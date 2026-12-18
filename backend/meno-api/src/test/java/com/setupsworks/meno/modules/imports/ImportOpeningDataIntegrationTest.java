@@ -121,6 +121,7 @@ class ImportOpeningDataIntegrationTest {
     @Test
     void outstandingBillsAreCheckedStoredAndAddedUpIntoTheOpeningBalance() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "impbill", "opening-terms");
+        switchOn(owner);
         addParty(owner, "SUPPLIER", "SUP1", "Anand Pharma");
         addParty(owner, "CUSTOMER", "CUS1", "Ravi");
         UUID hand = addParty(owner, "CUSTOMER", "CUS2", "Hand Set");
@@ -211,6 +212,8 @@ class ImportOpeningDataIntegrationTest {
     void ledgerOpeningsAreImportedAndTheDrCrCheckAddsThemToTheParties() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "impledger", "opening-terms");
         SignedUp other = CrossTenantSupport.signUp(mvc, "impledgerb", "opening-terms");
+        switchOn(owner);
+        switchOn(other);
         addParty(owner, "SUPPLIER", "SUP1", "Anand Pharma");
         call(get("/api/v1/accounting/opening-balance-check"), owner).andExpect(jsonPath("$.balanced").value(true))
                 .andExpect(jsonPath("$.anyRecorded").value(false));
@@ -261,9 +264,28 @@ class ImportOpeningDataIntegrationTest {
     }
 
     @Test
+    void billAndLedgerImportsAreOffUntilTheBusinessSwitchesThemOn() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "impoff", "opening-terms");
+        call(get(URL + "/types"), owner).andExpect(jsonPath("$[?(@.type == 'opening_bills')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.type == 'ledger_openings')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.type == 'opening_balances')]").isNotEmpty());
+        call(get(URL + "/types/opening_bills/template"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("IMPORTS_TYPE_OFF"));
+        byte[] file = "Code,Name,Group,Amount,Dr or Cr\nCASH,Cash,Asset,5,Dr\n".getBytes(StandardCharsets.UTF_8);
+        mvc.perform(multipart(URL).file(new MockMultipartFile("file", "l.csv", "text/csv", file))
+                .param("type", "ledger_openings").header("Authorization", owner.bearer()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("IMPORTS_TYPE_OFF"));
+        switchOn(owner);
+        call(get(URL + "/types"), owner).andExpect(jsonPath("$[?(@.type == 'opening_bills')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.type == 'ledger_openings')]").isNotEmpty());
+    }
+
+    @Test
     void outstandingBillsStayInsideTheirOwnBusiness() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "impbilla", "opening-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "impbillb", "opening-terms");
+        switchOn(a);
+        switchOn(b);
         addParty(a, "SUPPLIER", "SUP1", "Anand Pharma");
         UUID job = upload(b, "opening_bills", "Type,Code,Bill number,Bill date,Amount\nSupplier,SUP1,B-1,2026-03-20,10\n");
         awaitStatus(b, job, "VALIDATED");
@@ -439,6 +461,12 @@ class ImportOpeningDataIntegrationTest {
 
     private ResultActions call(MockHttpServletRequestBuilder req, SignedUp who) throws Exception {
         return mvc.perform(req.header("Authorization", who.bearer()));
+    }
+
+    private void switchOn(SignedUp who) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'imports.opening_ledger_enabled', 'true', now())
+                on conflict (tenant_id, key) do update set value = excluded.value""", who.tenantId()));
     }
 
     private void approve(SignedUp who, UUID job) throws Exception {

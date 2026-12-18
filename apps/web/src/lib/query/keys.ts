@@ -132,6 +132,7 @@ export const keys = {
   compliance: {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
+    rxGate: (branchId: string, itemIds: readonly string[], prescriptionId: string, invoiceId: string) => ["compliance", "rx-gate", branchId, itemIds, prescriptionId, invoiceId] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
     // pharmacist master (/api/v1/pharmacists, CMP-04)
     pharmacistOptions: ["compliance", "pharmacists", "options"] as const,

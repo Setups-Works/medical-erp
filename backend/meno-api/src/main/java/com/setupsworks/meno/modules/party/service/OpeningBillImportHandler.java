@@ -78,6 +78,12 @@ class OpeningBillImportHandler implements ImportHandler {
         return "Outstanding bills";
     }
 
+    /** R-59 (confidence C): off until the owner switches it on in Settings. */
+    @Override
+    public String requiredSetting() {
+        return "imports.opening_ledger_enabled";
+    }
+
     @Override
     public String permission() {
         return PartyTermsService.OPENING_MANAGE;

@@ -185,4 +185,4 @@ All rules here are **(mine, Prakalya to confirm)**.
 - Outstanding bills (V202612181600): see imports/AGENTS.md; `party_opening_bill` + `OpeningBillStore` + `OpeningBillImportHandler`.
 
 ## Built: credit overdue alert (NTF-05, 18-12-2026)
-`CreditOverdueAlertSource` (CREDIT_OVERDUE) over `CreditAlertStore`: DR-side `party_opening_bill` rows of active customers / retailers overdue by the rule's days; weekly repeat; recipients `party.outstanding.view`. Credit-sale invoices join once receipts / allocations exist (none yet). Rules: R-60. The supplier / customer licence reminders (PTY-19) are unchanged.
+`CreditOverdueAlertSource` (CREDIT_OVERDUE) over `CreditAlertStore`: DR-side `party_opening_bill` rows of active customers / retailers overdue by the rule's days; weekly repeat; recipients `party.outstanding.view`. Credit-sale invoices join once receipts / allocations exist (none yet). Rules: R-62. The supplier / customer licence reminders (PTY-19) are unchanged.

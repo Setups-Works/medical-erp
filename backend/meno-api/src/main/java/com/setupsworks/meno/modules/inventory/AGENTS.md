@@ -112,4 +112,4 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Tests: `BatchCategoryRulesTest`, `BatchCategoryServiceTest`, `BatchCategoryIntegrationTest` (rules, idempotency, If-Match, counts, audit, DB constraints, permissions, cross-tenant).
 
 ## Built: alert sources (NTF-05, 18-12-2026)
-`LowStockAlertSource` (LOW_STOCK) and `NearExpiryAlertSource` (NEAR_EXPIRY) implement `notification.api.AlertSource` over `StockAlertStore` (read only). Low stock counts ACTIVE batches only, unlike the Low stock page. Recipients come through `AlertRecipients` (`inventory.lowstock.view`, `inventory.stock.view`). Module now depends on `notification::api`. Details and rules: notification AGENTS.md, R-60.
+`LowStockAlertSource` (LOW_STOCK) and `NearExpiryAlertSource` (NEAR_EXPIRY) implement `notification.api.AlertSource` over `StockAlertStore` (read only). Low stock counts ACTIVE batches only, unlike the Low stock page. Recipients come through `AlertRecipients` (`inventory.lowstock.view`, `inventory.stock.view`). Module now depends on `notification::api`. Details and rules: notification AGENTS.md, R-62.
