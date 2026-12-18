@@ -94,6 +94,12 @@ public class EmailSettingService {
         return view(store.find(TenantContext.requireTenantId()).orElse(null));
     }
 
+    /** True when {@link #allows} and MENO has a mail server, so the message really goes out (not just a log line). */
+    @Transactional(readOnly = true)
+    public boolean canSend(Kind kind) {
+        return smtpConfigured && allows(kind);
+    }
+
     /** True when this business has switched email on and allows this kind. Read by the senders, no permission check. */
     @Transactional(readOnly = true)
     public boolean allows(Kind kind) {

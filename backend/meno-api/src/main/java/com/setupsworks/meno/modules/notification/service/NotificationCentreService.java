@@ -31,11 +31,14 @@ public class NotificationCentreService implements InAppNotifier {
 
     private final NotificationStore store;
     private final NotificationChoiceService choices;
+    private final NotificationChannelService channels;
     private final Clock clock;
 
-    NotificationCentreService(NotificationStore store, NotificationChoiceService choices, Clock clock) {
+    NotificationCentreService(NotificationStore store, NotificationChoiceService choices,
+            NotificationChannelService channels, Clock clock) {
         this.store = store;
         this.choices = choices;
+        this.channels = channels;
         this.clock = clock;
     }
 
@@ -107,6 +110,7 @@ public class NotificationCentreService implements InAppNotifier {
         UUID id = Uuids.v7();
         store.insert(id, tenantId, userId, notice.kind(), notice.severity().name(), notice.title(), notice.body(),
                 notice.link(), TenantContext.userId().orElse(null), clock.instant());
+        channels.fanOut(tenantId, userId, notice);
         return id;
     }
 

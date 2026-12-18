@@ -4,5 +4,5 @@
  * Stock adjustment (INV-07), Low stock with reorder levels (INV-06), Stock valuation (INV-10) and Stock
  * reconciliation (INV-12, with its nightly job).
  */
-@org.springframework.modulith.ApplicationModule(id = "inventory", allowedDependencies = { "audit::api", "catalog::api", "imports::api", "tenancy::api" })
+@org.springframework.modulith.ApplicationModule(id = "inventory", allowedDependencies = { "audit::api", "catalog::api", "imports::api", "notification::api", "tenancy::api" })
 package com.setupsworks.meno.modules.inventory;

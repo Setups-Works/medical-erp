@@ -3708,6 +3708,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The channels and whether each can send now */
+        get: operations["getChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My own channel choices */
+        get: operations["getMyChannelChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/mine/{code}/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a channel on or off for one of my alerts */
+        put: operations["setMyChannelChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which channels each role gets each alert on */
+        get: operations["getRoleChannelChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/roles/{role}/{code}/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a channel on or off for an alert and a role */
+        put: operations["setRoleChannelChoice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notification-choices/mine": {
         parameters: {
             query?: never;
@@ -9138,6 +9223,18 @@ export interface components {
         ChannelRequest: {
             channel: string;
         };
+        ChannelState: {
+            available?: boolean;
+            code?: string;
+            label?: string;
+            unavailableReason?: string;
+        };
+        ChannelStates: {
+            channels?: components["schemas"]["ChannelState"][];
+        };
+        ChannelSwitchRequest: {
+            enabled: boolean;
+        };
         Check: {
             code?: string;
             message?: string;
@@ -12028,8 +12125,16 @@ export interface components {
             label?: string;
             offForMyRoles?: boolean;
         };
+        MyAlertChannels: {
+            channels?: string[];
+            code?: string;
+            label?: string;
+        };
         MyAlerts: {
             alerts?: components["schemas"]["MyAlert"][];
+        };
+        MyChannelChoices: {
+            alerts?: components["schemas"]["MyAlertChannels"][];
         };
         Named: {
             /** Format: uuid */
@@ -14436,9 +14541,21 @@ export interface components {
             label?: string;
             offRoles?: string[];
         };
+        RoleAlertChannels: {
+            code?: string;
+            label?: string;
+            roles?: components["schemas"]["RoleChannelSelection"][];
+        };
         RoleAlerts: {
             alerts?: components["schemas"]["RoleAlert"][];
             roles?: components["schemas"]["AlertRole"][];
+        };
+        RoleChannelChoices: {
+            alerts?: components["schemas"]["RoleAlertChannels"][];
+        };
+        RoleChannelSelection: {
+            channels?: string[];
+            role?: string;
         };
         RoleColumn: {
             code?: string;
@@ -26479,6 +26596,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+        };
+    };
+    getChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email, SMS and WhatsApp with availability and the reason when not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelStates"];
+                };
+            };
+        };
+    };
+    getMyChannelChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every alert with the channels I get it on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChannelChoices"];
+                };
+            };
+        };
+    };
+    setMyChannelChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description My choices after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChannelChoices"];
+                };
+            };
+            /** @description NOTIFICATION_RULE_UNKNOWN, NOTIFICATION_CHANNEL_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChannelChoices"];
+                };
+            };
+            /** @description NOTIFICATION_CHANNEL_DISABLED: the channel can't send yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChannelChoices"];
+                };
+            };
+        };
+    };
+    getRoleChannelChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per alert and role, the channels switched on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChannelChoices"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChannelChoices"];
+                };
+            };
+        };
+    };
+    setRoleChannelChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+                code: string;
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelSwitchRequest"];
+            };
+        };
+        responses: {
+            /** @description The choices after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChannelChoices"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChannelChoices"];
+                };
+            };
+            /** @description NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN, NOTIFICATION_CHANNEL_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChannelChoices"];
+                };
+            };
+            /** @description NOTIFICATION_CHANNEL_DISABLED: the channel can't send yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleChannelChoices"];
                 };
             };
         };

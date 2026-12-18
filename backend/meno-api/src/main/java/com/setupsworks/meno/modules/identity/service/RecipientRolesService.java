@@ -38,4 +38,11 @@ public class RecipientRolesService implements RecipientRoles {
         return users.findByIdAndTenantId(userId, TenantContext.requireTenantId()).map(AppUser::getRoles)
                 .orElse(Set.of());
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Contact contactOf(UUID userId) {
+        return users.findByIdAndTenantId(userId, TenantContext.requireTenantId()).filter(AppUser::isActive)
+                .map(u -> new Contact(u.getEmail(), u.getMobile())).orElse(null);
+    }
 }

@@ -18,4 +18,11 @@ public interface RecipientRoles {
 
     /** The role codes one person of this business holds; empty for an unknown person. */
     Set<String> rolesOf(UUID userId);
+
+    /** Where one person can be reached; either may be null. Never logged. */
+    record Contact(String email, String mobile) {
+    }
+
+    /** The email and mobile of an active person of this business; null for an unknown or inactive one. */
+    Contact contactOf(UUID userId);
 }

@@ -26,6 +26,9 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
     myChoices: ["notifications", "rules", "mine"] as const,
     roleChoices: ["notifications", "rules", "roles"] as const,
+    channels: ["notifications", "rules", "channels"] as const,
+    myChannels: ["notifications", "rules", "channels", "mine"] as const,
+    roleChannels: ["notifications", "rules", "channels", "roles"] as const,
   },
 
   // email notification settings (notification /api/v1/email-settings, NTF-02)

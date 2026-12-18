@@ -69,3 +69,30 @@ export function useSetRoleAlert() {
     onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: k.roleChoices }), qc.invalidateQueries({ queryKey: k.myChoices })]),
   });
 }
+
+/** Email, SMS and WhatsApp with whether each can send now (ADM-04). Any signed-in person. */
+export const useChannels = () => useQuery({ queryKey: k.channels, queryFn: () => api.get("/api/v1/notification-channels") });
+
+/** The extra channels I get each alert on. */
+export const useMyChannels = () => useQuery({ queryKey: k.myChannels, queryFn: () => api.get("/api/v1/notification-channels/mine") });
+
+/** The extra channels per role. Needs notification.rule.view; the API checks it. */
+export const useRoleChannels = (enabled: boolean) => useQuery({ queryKey: k.roleChannels, queryFn: () => api.get("/api/v1/notification-channels/roles"), enabled });
+
+export function useSetMyChannel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, channel, enabled }: { code: string; channel: string; enabled: boolean }) =>
+      api.put("/api/v1/notification-channels/mine/{code}/{channel}", { params: { code, channel }, body: { enabled } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: k.channels }),
+  });
+}
+
+export function useSetRoleChannel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ role, code, channel, enabled }: { role: string; code: string; channel: string; enabled: boolean }) =>
+      api.put("/api/v1/notification-channels/roles/{role}/{code}/{channel}", { params: { role, code, channel }, body: { enabled } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: k.channels }),
+  });
+}

@@ -4598,6 +4598,52 @@ const choiceHandlers = [
     }),
   ),
 ];
+// ---- extra channels for alerts (ADM-04). A key in the set means "on" (opt-in). Local dev has a log-only SMS provider,
+// no mail server and no WhatsApp provider, so only SMS can be switched on here, like the API with application-local.yml.
+const mockChannelOn = new Set<string>();
+const MOCK_CHANNELS = [
+  { code: "EMAIL", label: "Email", available: false, unavailableReason: "Switch on alert emails in Email settings. MENO also needs a mail server." },
+  { code: "SMS", label: "SMS", available: true },
+  { code: "WHATSAPP", label: "WhatsApp", available: false, unavailableReason: "No WhatsApp provider is connected yet." },
+] as const;
+const myChannelList = (tenantId: string, userId: string) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({ code, label, channels: MOCK_CHANNELS.map((c) => c.code).filter((c) => mockChannelOn.has(`${tenantId}:user:${userId}:${code}:${c}`)) })),
+});
+const roleChannelList = (tenantId: string) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({
+    code,
+    label,
+    roles: MOCK_ALERT_ROLES.map(([role]) => ({ role, channels: MOCK_CHANNELS.map((c) => c.code).filter((c) => mockChannelOn.has(`${tenantId}:role:${role}:${code}:${c}`)) })),
+  })),
+});
+const setChannel = (key: string, channel: string, enabled: boolean) => {
+  const known = MOCK_CHANNELS.find((c) => c.code === channel);
+  if (!known) return HttpResponse.json({ code: "NOTIFICATION_CHANNEL_UNKNOWN", message: "This channel doesn't exist." }, { status: 404 });
+  if (enabled && !known.available) return HttpResponse.json({ code: "NOTIFICATION_CHANNEL_DISABLED", message: `This channel can't send yet. ${"unavailableReason" in known ? known.unavailableReason : ""}` }, { status: 409 });
+  if (enabled) mockChannelOn.add(`${key}:${channel}`);
+  else mockChannelOn.delete(`${key}:${channel}`);
+  return null;
+};
+const channelHandlers = [
+  http.get(`${API}/notification-channels`, withAuth(() => HttpResponse.json({ channels: MOCK_CHANNELS }))),
+  http.get(`${API}/notification-channels/mine`, withAuth(({ tenant, user }) => HttpResponse.json(myChannelList(tenant.id, user.id)))),
+  http.put(
+    `${API}/notification-channels/mine/:code/:channel`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      const failed = setChannel(`${tenant.id}:user:${user.id}:${params.code}`, String(params.channel), ((await request.json()) as { enabled: boolean }).enabled);
+      return failed ?? HttpResponse.json(myChannelList(tenant.id, user.id));
+    }),
+  ),
+  http.get(`${API}/notification-channels/roles`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("notification.rule.view") ? HttpResponse.json(roleChannelList(tenant.id)) : denied()))),
+  http.put(
+    `${API}/notification-channels/roles/:role/:code/:channel`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      const failed = setChannel(`${tenant.id}:role:${params.role}:${params.code}`, String(params.channel), ((await request.json()) as { enabled: boolean }).enabled);
+      return failed ?? HttpResponse.json(roleChannelList(tenant.id));
+    }),
+  ),
+];
 // ---- financial dashboard (DSH-05). Zero figures: the mocks keep no month of bills.
 const financeHandlers = [
   http.get(
@@ -10744,6 +10790,7 @@ export const builtHandlers = [
   ...bankHandlers,
   ...licenseHandlers,
   ...choiceHandlers,
+  ...channelHandlers,
   ...wholesaleHandlers,
   ...financeHandlers,
   ...partyTermHandlers,

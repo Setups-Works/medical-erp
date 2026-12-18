@@ -38,3 +38,6 @@ SYNC_DEVICE_BRANCH_INVALID (400), SYNC_DEVICE_NAME_TAKEN (409), SYNC_DEVICE_NOT_
 2. Idempotent by document UUID; accept-and-flag conflict policy; never overwrite silently.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Built: device not synced alert (NTF-05, 18-12-2026)
+`DeviceNotSyncedAlertSource` (DEVICE_NOT_SYNCED) over `DeviceAlertStore`: ACTIVE devices with `coalesce(last_sync_at, created_at)` older than the rule's hours; weekly repeat; recipients `sync.device.manage`. Module now depends on `notification::api`. Rules: R-62.
