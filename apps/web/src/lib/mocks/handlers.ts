@@ -7502,7 +7502,7 @@ const labelTaken = (t: MockTenant, label: string, except = "") => tenantRoles(t)
 
 // ---- Settings home (PLT-13): business settings and the discount limit per role. Labels and help are the same data the
 // real API serves from setting_definition; values live on the tenant (shared with onboarding's configuration step).
-const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"]] as const;
+const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"], ["IMPORTS", "Data import"]] as const;
 const SETTING_DEFS = [
   { key: "stock.negative_policy", group: "STOCK", label: "Negative stock", help: "What happens when a sale needs more than the stock on hand." },
   { key: "stock.fefo_default", group: "STOCK", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another." },
@@ -7510,6 +7510,7 @@ const SETTING_DEFS = [
   { key: "stock.expiry_block_days", group: "STOCK", label: "Stop selling this many days before expiry", help: "Billing refuses a batch this many days before it expires. 0 blocks only stock that has already expired.", type: "INTEGER", defaultValue: "0", min: 0, max: 365 },
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
+  { key: "imports.sources_enabled", group: "IMPORTS", label: "Import files from other pharmacy software", help: "Lets the Import centre read column names used by Marg, Tally, Busy, Vyapar and GoFrugal exports. The names are not confirmed against real exports yet: check the dry run before approving.", type: "BOOLEAN", defaultValue: "false" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
   ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "pricing.discount_caps_enabled", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
 ].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string; pattern?: string });
@@ -7703,7 +7704,7 @@ const roleHandlers = [
 type MockImportRow = { rowNumber: number; values: Record<string, string>; errors: { field: string; code: string; message: string }[] };
 type MockImportJob = {
   id: string; type?: string; originalName: string; rows: MockImportRow[]; warnings: string[]; createdAtMs: number; approvedAtMs?: number; discarded?: boolean;
-  rerunOf?: string; version: number; userId: string; tenantId: string; createMissing?: boolean;
+  rerunOf?: string; version: number; userId: string; tenantId: string; createMissing?: boolean; source?: string;
 };
 /** CAT-29 in the mock: manufacturer names (lower case) the business already has. */
 const knownMakers = () => new Set(allMakers().map((m) => m.name.toLowerCase()));
@@ -7866,7 +7867,7 @@ function validateImportRow(type: string, values: Record<string, string>, seen: S
   return errors;
 }
 /** Reads a file into rows, or the Problem answer for a file that can never work. */
-async function readImportFile(type: string, file: File): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
+async function readImportFile(type: string, file: File, source?: string): Promise<{ rows: MockImportRow[]; warnings: string[] } | Response> {
   if (file.size === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
   if (file.size > IMPORT_MAX_BYTES) return problem(400, "FILES_TOO_LARGE", "This file is too large.");
   if (!/\.csv$/i.test(file.name)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "Upload a CSV file.");
@@ -7874,7 +7875,8 @@ async function readImportFile(type: string, file: File): Promise<{ rows: MockImp
   const [head, ...body] = grid;
   if (!head) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
   const columns = IMPORT_TYPES[type]?.columns ?? ITEM_IMPORT_COLUMNS;
-  const map = head.map((h) => columns.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key);
+  const aliases = (source && IMPORT_SOURCE_ALIASES[source]) || {};
+  const map = head.map((h) => columns.find((c) => normKey(c.key) === normKey(h) || normKey(c.label) === normKey(h))?.key ?? Object.entries(aliases).find(([a, key]) => normKey(a) === normKey(h) && columns.some((c) => c.key === key))?.[1]);
   const missing = columns.filter((c) => c.required && !map.includes(c.key));
   if (missing.length > 0) return problem(400, "IMPORTS_COLUMNS_MISSING", `The file is missing the column ${missing.map((c) => c.label).join(", ")}.`);
   if (body.length === 0) return problem(400, "IMPORTS_FILE_EMPTY", "This file has no rows to import.");
@@ -7899,6 +7901,7 @@ function importJobView(job: MockImportJob) {
     id: job.id, type: jobType(job), typeLabel: IMPORT_TYPES[jobType(job)]?.label ?? "Import", status, originalName: job.originalName,
     totalRows: job.rows.length, validRows: known ? valid : 0, errorRows: known ? job.rows.length - valid : 0, createdRows: status === "COMPLETED" ? valid : 0,
     createMissing: job.createMissing ?? false,
+    source: job.source ?? null,
     newMasters: known && job.createMissing ? Object.values(job.rows.filter((r) => r.errors.length === 0 && r.values.manufacturerName && !knownMakers().has(r.values.manufacturerName.toLowerCase())).reduce<Record<string, { kind: string; name: string; rows: number }>>((all, r) => {
       const name = r.values.manufacturerName!;
       const entry = (all[name.toLowerCase()] ??= { kind: "MANUFACTURER", name, rows: 0 });
@@ -7918,7 +7921,15 @@ const importRowView = (r: MockImportRow, status: "VALID" | "ERROR" | "CREATED") 
 const findJob = (id: string, user: MockUser) => jobsOf().find((j) => j.id === id && j.tenantId === user.tenantId);
 const jobNotFound = () => problem(404, "IMPORTS_JOB_NOT_FOUND", "We couldn't find this import.");
 const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT", message);
+const IMPORT_SOURCES = [["marg", "Marg ERP"], ["tally", "TallyPrime"], ["busy", "BUSY"], ["vyapar", "Vyapar"], ["gofrugal", "GoFrugal"]] as const;
+/** Header names of one source in the mock: just enough to show the feature. The server holds the real list. */
+const IMPORT_SOURCE_ALIASES: Record<string, Record<string, string>> = { marg: { "item name": "name", company: "manufacturerName", "salt name": "genericName", hsn: "hsnCode" } };
 const importHandlers = [
+  http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
+    if (!canViewImports(user)) return denied();
+    const on = tenant.settings["imports.sources_enabled"] === "true";
+    return HttpResponse.json({ enabled: on, items: on ? IMPORT_SOURCES.map(([code, label]) => ({ code, label })) : [] });
+  })),
   http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
@@ -7941,14 +7952,17 @@ const importHandlers = [
   ),
   http.post(
     `${API}/imports`,
-    withAuth(async ({ user, request }) => {
+    withAuth(async ({ user, tenant, request }) => {
       const form = await request.formData();
       const file = form.get("file");
       const type = String(form.get("type") ?? "");
       if (!IMPORT_TYPES[type]) return problem(400, "IMPORTS_TYPE_UNKNOWN", "We don't know this kind of import.");
       if (!canManageImports(user, type)) return denied();
       if (!(file instanceof File)) return problem(400, "IMPORTS_FILE_EMPTY", "Choose a file to upload.");
-      const read = await readImportFile(type, file);
+      const source = String(form.get("source") ?? "");
+      if (source && tenant.settings["imports.sources_enabled"] !== "true") return problem(400, "IMPORTS_SOURCE_OFF", "Importing files from other software is not switched on for this business.");
+      if (source && !IMPORT_SOURCES.some(([code]) => code === source)) return problem(400, "IMPORTS_SOURCE_UNKNOWN", "We can't read files from this software.");
+      const read = await readImportFile(type, file, source || undefined);
       if (read instanceof Response) return read;
       const createMissing = type === "items" && form.get("createMissing") === "true";
       if (type === "items" && !createMissing) {
@@ -7958,7 +7972,7 @@ const importHandlers = [
           if (maker && !makers.has(maker.toLowerCase())) r.errors.push({ field: "manufacturerName", code: "CATALOG_MANUFACTURER_UNKNOWN", message: `There is no manufacturer named "${maker}".` });
         }
       }
-      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, createMissing };
+      const job: MockImportJob = { id: newId(), type, originalName: file.name, ...read, createdAtMs: Date.now(), version: 0, userId: user.id, tenantId: user.tenantId, createMissing, source: source || undefined };
       jobsOf().push(job);
       saveJobs();
       const view = importJobView(job);

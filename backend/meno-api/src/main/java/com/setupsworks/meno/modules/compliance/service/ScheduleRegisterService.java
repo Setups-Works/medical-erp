@@ -39,9 +39,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The Schedule H / H1 register view (CMP-01, RPT-09), built from captured prescriptions: prescriber, patient, drugs and
- * quantity, date, Rx number, bill number when linked. Counter billing does not exist yet, so nothing is written from
- * sales. Read only: the register is corrected by correcting the prescription, never here.
+ * The configured schedule register view (CMP-01, RPT-09), built from captured prescriptions: prescriber, patient, drugs
+ * and quantity, date, Rx number, bill number when linked. Counter billing does not exist yet, so nothing is written
+ * from sales. Read only: the register is corrected by correcting the prescription, never here.
  *
  * <p>Patient names and addresses are decrypted here, so every request needs a closed access-purpose code (the same
  * list as the prescription screens), appends one immutable access event per prescription opened, and writes one audit

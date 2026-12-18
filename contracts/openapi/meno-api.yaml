@@ -74,6 +74,9 @@ tags:
   name: Notifications
 - description: Which features MENO has switched on for this business.
   name: Feature flags
+- description: Configured schedule register view from captured prescriptions; every
+    read is purpose-logged.
+  name: Schedule registers
 - description: Forgot and reset password with a single-use emailed link.
   name: Password
 - description: "MENO's default roles and your own: names, permissions, reset, archive."
@@ -206,11 +209,11 @@ tags:
   name: Manufacturers
 - description: "One batch: facts and stock, movement ledger, block / recall / release."
   name: Batches
-- description: Evaluate configured discount caps. Does not post or change a sale.
-  name: Discount policy
 - description: "One retail customer on one page: bills, returns, prescriptions, outstanding\
     \ and refill pattern."
   name: Customer history
+- description: Evaluate configured discount caps. Does not post or change a sale.
+  name: Discount policy
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -308,9 +311,6 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
-- description: Schedule H / H1 register view from captured prescriptions; every read
-    is purpose-logged.
-  name: Schedule registers
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
@@ -7844,7 +7844,8 @@ paths:
                 $ref: "#/components/schemas/ImportJobView"
           description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED, IMPORTS_COLUMNS_MISSING,\
             \ IMPORTS_COLUMN_DUPLICATED, IMPORTS_TOO_MANY_ROWS, IMPORTS_FILE_EMPTY,\
-            \ IMPORTS_FILE_UNREADABLE, IMPORTS_TYPE_UNKNOWN, field errors"
+            \ IMPORTS_FILE_UNREADABLE, IMPORTS_TYPE_UNKNOWN, IMPORTS_SOURCE_OFF, IMPORTS_SOURCE_UNKNOWN,\
+            \ field errors"
         "403":
           content:
             application/json:
@@ -7896,6 +7897,20 @@ paths:
         from a validation job
       tags:
       - Import templates
+  /api/v1/imports/sources:
+    get:
+      operationId: sources
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportSourcesView"
+          description: No items while the business setting is off
+      summary: "Software whose exports can be read, and whether this business has\
+        \ it on (PLT-26)"
+      tags:
+      - Data import
   /api/v1/imports/templates:
     get:
       operationId: listTemplates
@@ -28617,6 +28632,12 @@ components:
           - string
           - "null"
           format: uuid
+        source:
+          type:
+          - string
+          - "null"
+          description: "The software the file came from (PLT-26), when it is not our\
+            \ template"
         startedAt:
           type:
           - string
@@ -28778,6 +28799,28 @@ components:
       - rowNumber
       - status
       - values
+    ImportSourceView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+      required:
+      - code
+      - label
+    ImportSourcesView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportSourceView"
+      required:
+      - enabled
+      - items
     ImportTypeView:
       type: object
       properties:
@@ -38144,6 +38187,11 @@ components:
           type: string
           format: binary
           description: CSV (UTF-8) or Excel .xlsx file
+        source:
+          type: string
+          description: "The software the file was exported from, from GET /sources\
+            \ (PLT-26)"
+          pattern: "^[a-z][a-z0-9_]{1,19}$"
         type:
           type: string
           description: "Import type, for example items"

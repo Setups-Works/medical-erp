@@ -4,5 +4,5 @@
  * {@code imports.api.ImportHandler} for its type. Depends on {@code files::api} (the uploaded file) and
  * {@code audit::api}; the modules that offer a type depend on {@code imports::api}, never the other way round.
  */
-@org.springframework.modulith.ApplicationModule(id = "imports", allowedDependencies = { "audit::api", "files::api" })
+@org.springframework.modulith.ApplicationModule(id = "imports", allowedDependencies = { "audit::api", "files::api", "tenancy::api" })
 package com.setupsworks.meno.modules.imports;

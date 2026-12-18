@@ -35,6 +35,7 @@ import com.setupsworks.meno.modules.imports.domain.TabularReader;
 import com.setupsworks.meno.modules.imports.repository.ImportJobStore;
 import com.setupsworks.meno.modules.imports.repository.ImportJobStore.Job;
 import com.setupsworks.meno.modules.imports.repository.ImportRowStore;
+import com.setupsworks.meno.modules.imports.repository.ImportSourceStore;
 import com.setupsworks.meno.security.TenantContext;
 
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -72,9 +73,11 @@ public class ImportWorker {
     private final JsonMapper json;
     private final Clock clock;
     private final DataSource dataSource;
+    private final ImportSourceStore sources;
 
     ImportWorker(ImportJobStore jobs, ImportRowStore rows, ImportHandlers handlers, ImportProperties properties,
-            FileStore files, AuditRecorder audit, JsonMapper json, Clock clock, DataSource dataSource) {
+            FileStore files, AuditRecorder audit, JsonMapper json, Clock clock, DataSource dataSource,
+            ImportSourceStore sources) {
         this.jobs = jobs;
         this.rows = rows;
         this.handlers = handlers;
@@ -84,6 +87,7 @@ public class ImportWorker {
         this.json = json;
         this.clock = clock;
         this.dataSource = dataSource;
+        this.sources = sources;
     }
 
     /** UPLOADED to VALIDATING in its own short transaction, so the screen shows "checking". False: not ours to run. */
@@ -106,7 +110,8 @@ public class ImportWorker {
                 () -> new IllegalStateException("No import handler for type " + job.type()));
         StoredFileContent file = files.get(job.fileId()).orElseThrow();
         TabularReader.Table table = TabularReader.read(file.bytes(), file.info().kind(), properties.maxRows());
-        ColumnMapping mapping = ColumnMapping.of(handler.columns(), table.header());
+        ColumnMapping mapping = ColumnMapping.of(handler.columns(), table.header(),
+                job.source() == null ? Map.of() : sources.aliases(job.source(), job.type()));
 
         List<String> warnings = new ArrayList<>();
         if (!mapping.ignoredColumns().isEmpty()) {

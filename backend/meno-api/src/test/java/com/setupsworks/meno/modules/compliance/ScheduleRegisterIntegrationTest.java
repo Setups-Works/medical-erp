@@ -76,10 +76,12 @@ class ScheduleRegisterIntegrationTest {
                 line("=SUM(1)+Synthetic Tablet", "2.5000") + "," + line("Synthetic Syrup", "10"));
         UUID h1Id = UUID.fromString(JsonPath.read(h1, "$.id"));
         rx(owner, branch, "H", "RX-H-1", "2026-11-15", null, null, null, line("Synthetic Capsule", "30"));
+        String x = rx(owner, branch, "X", "RX-X-1", "2026-12-02", null, null, null, line("Synthetic X Tablet", "1"));
+        UUID xId = UUID.fromString(JsonPath.read(x, "$.id"));
 
         // Options: configured schedules that the platform list has, the H1 default, the branch and the limits.
         call(get(BASE + "/options"), b).andExpect(status().isOk())
-                .andExpect(jsonPath("$.schedules[*].code").value(org.hamcrest.Matchers.containsInAnyOrder("H", "H1", "NDPS")))
+                .andExpect(jsonPath("$.schedules[*].code").value(org.hamcrest.Matchers.containsInAnyOrder("H", "H1", "X", "NDPS")))
                 .andExpect(jsonPath("$.defaultSchedule").value("H1"))
                 .andExpect(jsonPath("$.branches.length()").value(1))
                 .andExpect(jsonPath("$.defaultPurpose").value("PHARMACY_AUDIT"))
@@ -111,6 +113,11 @@ class ScheduleRegisterIntegrationTest {
                 .andExpect(jsonPath("$.items[0].prescriberName").doesNotExist())
                 .andExpect(jsonPath("$.items[0].prescriberAddress").doesNotExist())
                 .andExpect(jsonPath("$.items[0].patientAddress").doesNotExist());
+        // Schedule X uses the captured-prescription view; the separate statutory format and duplicate-copy rule remain unconfirmed.
+        call(get(BASE + "/entries?schedule=X&" + PURPOSE), b).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(xId.toString()))
+                .andExpect(jsonPath("$.items[0].schedule").value("X"));
 
         // Every opening stores access events (purpose, actor) and one audit entry without any patient field.
         TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {

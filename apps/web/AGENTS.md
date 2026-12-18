@@ -4,6 +4,8 @@ Next.js (App Router) built as a **static SPA** (`output: 'export'`). It is a cli
 
 Owners: Meyyarivu (foundation + transactional features), Nitheesh (admin, finance, licensing), Ashok (masters, parties, returns, compliance), Gokul (pricing, GST, dashboards, reports, CRM, delivery, channels). Split: `docs/team/OWNERSHIP_MATRIX.md`. Read `docs/design/DESIGN_LANGUAGE.md` before any UI work.
 
+`/compliance/registers` and `/compliance/registers/h1` reuse `ScheduleRegisterScreen` and the purpose-logged compliance register API. Configured Schedule X prescriptions can be filtered on the existing statutory-register route and have encrypted attachments in the prescription vault, but duplicate-copy enforcement is not built. The view reads captured prescriptions, not posted sales; state-specific narcotic formats remain unconfirmed.
+
 ## Layout
 
 ```
@@ -259,3 +261,6 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 `/onboarding/data` (`features/onboarding` `DataStep` + `DataImportRow`): `ChoiceCards` for the path (options from `GET /onboarding/options` list `onboarding_data_path`, never hard-coded), saved with `POST /api/v1/onboarding/data`; for files or current software, the Import centre's types (`useImportTypes`) in the order items, suppliers, customers, opening stock, opening balances, each with its CSV template, an Import link to `/admin/imports?type=` and the last job's status. Direct importers for other software are not built, and the page says so. Mock: `onboarding_data_path`, the two new import types, `POST /onboarding/data`. E2E `onboarding-data.spec.ts`.
 ## Purchase import mapping wizard (Hub #512)
 `/purchase/import` (`PurchaseImportScreen`, `ImportCodeRow`, `importUtils.ts`, `importQueries.ts`): File, Columns, Medicines, Review. The CSV is read in the browser and never uploaded; only column names and item codes are saved per supplier. Needs `purchase.import.manage`. Pure parsing and line checks are unit tested (`purchaseImportUtils.test.ts`); E2E `purchase-import.spec.ts`.
+
+## Files from other software (PLT-26, Hub #1287)
+`UploadCard` (Import centre) shows a "This file is from" `Select` (Our template + the sources from `GET /imports/sources`, `useImportSources`) only when the business turned on "Import files from other pharmacy software" under Settings → Data import (off by default; the server refuses a `source` while it is off). `DataStep` (/onboarding/data) says so for "Move from my current software". E2E: `imports.spec.ts` (other software).

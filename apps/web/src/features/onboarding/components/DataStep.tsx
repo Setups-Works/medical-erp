@@ -85,7 +85,7 @@ export function DataStep() {
         </Field>
         {path === "MIGRATE" && (
           <Callout tone="info">
-            {software && software !== "Paper / none" ? `You told us you use ${software}. ` : ""}Direct importers for other software are not built yet: export your data to Excel or CSV from it and use the templates below.
+            {software && software !== "Paper / none" ? `You told us you use ${software}. ` : ""}Export your data to Excel or CSV from it. If Settings has "Import files from other pharmacy software" on, the Import page can read the column names your software uses; if not, use our templates below.
           </Callout>
         )}
         {(path === "TEMPLATES" || path === "MIGRATE") && (

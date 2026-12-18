@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react";
 import type { ImportJobView, ImportTypeView } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Icon, Input, cn, formatCount, formatFileSize } from "@meno/ui";
-import { fetchTemplate, useUploadImport } from "../queries";
+import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Select, cn, formatCount, formatFileSize } from "@meno/ui";
+import { fetchTemplate, useImportSources, useUploadImport } from "../queries";
 import { ACCEPT, fileProblem, firstFile, importMessage } from "../utils";
 import { DownloadButton } from "./DownloadButton";
+
+const OURS = "ours";
 
 /** Why upload is off, in words, or null when this person may import this type. */
 function lockedReason(type: ImportTypeView, canManage: boolean): string | null {
@@ -24,6 +26,9 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [createMissing, setCreateMissing] = useState(false);
+  const [source, setSource] = useState(OURS);
+  const sources = useImportSources();
+  const fromOther = sources.data?.enabled ? (sources.data.items ?? []) : [];
   const locked = lockedReason(type, canManage);
   const problem = file ? fileProblem(file, type) : null;
 
@@ -34,7 +39,7 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
   const send = async () => {
     if (!file || problem || locked) return;
     try {
-      onUploaded(await upload.mutateAsync({ type: type.type, file, createMissing: type.canCreateMasters && createMissing }));
+      onUploaded(await upload.mutateAsync({ type: type.type, file, createMissing: type.canCreateMasters && createMissing, source: source === OURS ? undefined : source }));
     } catch {
       /* shown from upload.error */
     }
@@ -111,6 +116,11 @@ export function UploadCard({ type, canManage, onUploaded }: { type: ImportTypeVi
             <p role="alert" className="text-[13px] text-critical" data-testid="import-file-problem">
               {problem}
             </p>
+          )}
+          {fromOther.length > 0 && (
+            <Field label="This file is from" hint="Our template, or an export from your old software. The columns are read by the names that software uses; check the review before you approve.">
+              <Select value={source} onValueChange={setSource} options={[{ value: OURS, label: "Our template" }, ...fromOther.map((s) => ({ value: s.code ?? "", label: s.label ?? "" }))]} data-testid="import-source" />
+            </Field>
           )}
           {type.canCreateMasters && (
             <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">

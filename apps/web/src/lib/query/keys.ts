@@ -391,6 +391,7 @@ export const keys = {
     all: ["imports"] as const,
     templates: ["imports", "templates"] as const,
     types: ["imports", "types"] as const,
+    sources: ["imports", "sources"] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["imports", "list", filter, page] as const,
     job: (id: string) => ["imports", "job", id] as const,
     // the job's status is part of the key: rows are re-read when a check or an import finishes

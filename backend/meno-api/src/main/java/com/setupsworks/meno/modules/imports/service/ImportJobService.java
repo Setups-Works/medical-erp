@@ -24,6 +24,8 @@ import com.setupsworks.meno.modules.files.api.StoredFileInfo;
 import com.setupsworks.meno.modules.imports.api.ImportColumn;
 import com.setupsworks.meno.modules.imports.api.ImportHandler;
 import com.setupsworks.meno.modules.imports.domain.ColumnMapping;
+import com.setupsworks.meno.modules.imports.repository.ImportSourceStore;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.imports.domain.ErrorCsv;
 import com.setupsworks.meno.modules.imports.domain.ImportStatus;
 import com.setupsworks.meno.modules.imports.domain.RowStatus;
@@ -56,6 +58,8 @@ public class ImportJobService {
 
     public static final String VIEW = "imports.job.view";
     public static final String MANAGE = "imports.job.manage";
+    /** The business setting that switches on files from other software (PLT-26). */
+    static final String SOURCES_SETTING = "imports.sources_enabled";
     /** What an import file may be (found from the bytes, not the name). */
     private static final EnumSet<FileKind> ACCEPTED = EnumSet.of(FileKind.CSV, FileKind.XLSX);
     private static final TypeReference<List<ImportNewMaster>> NEW_MASTERS = new TypeReference<>() { };
@@ -65,6 +69,8 @@ public class ImportJobService {
 
     private final ImportHandlers handlers;
     private final ImportJobStore jobs;
+    private final ImportSourceStore sources;
+    private final SettingsFacade settings;
     private final ImportRowStore rows;
     private final ImportDispatcher dispatcher;
     private final ImportProperties properties;
@@ -74,11 +80,13 @@ public class ImportJobService {
     private final JsonMapper json;
     private final Clock clock;
 
-    ImportJobService(ImportHandlers handlers, ImportJobStore jobs, ImportRowStore rows, ImportDispatcher dispatcher,
-            ImportProperties properties, FileStore files, PermissionChecker permissions, AuditRecorder audit,
+    ImportJobService(ImportHandlers handlers, ImportJobStore jobs, ImportSourceStore sources, SettingsFacade settings,
+            ImportRowStore rows, ImportDispatcher dispatcher, ImportProperties properties, FileStore files, PermissionChecker permissions, AuditRecorder audit,
             JsonMapper json, Clock clock) {
         this.handlers = handlers;
         this.jobs = jobs;
+        this.sources = sources;
+        this.settings = settings;
         this.rows = rows;
         this.dispatcher = dispatcher;
         this.properties = properties;
@@ -128,7 +136,20 @@ public class ImportJobService {
             @Schema(requiredMode = RequiredMode.REQUIRED) Instant updatedAt,
             @Schema(requiredMode = RequiredMode.REQUIRED) long version,
             @Schema(requiredMode = RequiredMode.REQUIRED) boolean createMissing,
-            @Schema(requiredMode = RequiredMode.REQUIRED) List<ImportNewMaster> newMasters) {
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<ImportNewMaster> newMasters,
+            @Schema(nullable = true, description = "The software the file came from (PLT-26), when it is not our template") String source) {
+    }
+
+    /** A program whose exported column names are understood (PLT-26). */
+    public record ImportSourceView(
+            @Schema(requiredMode = RequiredMode.REQUIRED) String code,
+            @Schema(requiredMode = RequiredMode.REQUIRED) String label) {
+    }
+
+    /** {@code enabled} is the business's setting; {@code items} is empty while it is off. */
+    public record ImportSourcesView(
+            @Schema(requiredMode = RequiredMode.REQUIRED) boolean enabled,
+            @Schema(requiredMode = RequiredMode.REQUIRED) List<ImportSourceView> items) {
     }
 
     /** A master the approval will create (or did), and how many rows asked for it (CAT-29). */
@@ -253,11 +274,13 @@ public class ImportJobService {
      * 400, with nothing kept) and creates the job; the rows are checked afterwards on a worker.
      */
     @Transactional
-    public ImportJobView upload(String type, String fileName, InputStream content, boolean createMissing) {
+    public ImportJobView upload(String type, String fileName, InputStream content, boolean createMissing,
+            String source) {
         permissions.require(MANAGE);
         ImportHandler handler = handlers.find(type).orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST,
                 "IMPORTS_TYPE_UNKNOWN", "We can't import this kind of data."));
         permissions.require(handler.permission());
+        String from = requireSource(source);
         dispatcher.requireCapacity();
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
@@ -273,13 +296,38 @@ public class ImportJobService {
         StoredFileInfo file = files.put("IMPORT", fileName, bytes, ACCEPTED, properties.maxFileBytes());
         // Structure only (header, columns, row count). The row rules run on the worker.
         TabularReader.Table table = TabularReader.read(bytes, file.kind(), properties.maxRows());
-        ColumnMapping.of(handler.columns(), table.header());
+        ColumnMapping.of(handler.columns(), table.header(), from == null ? Map.of() : sources.aliases(from, type));
         if (table.rows().isEmpty()) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "IMPORTS_FILE_EMPTY",
                     "This file has a header but no data rows.");
         }
         return start(tenantId, userId, handler, file.id(), file.originalName(), null,
-                createMissing && handler.canCreateMasters());
+                createMissing && handler.canCreateMasters(), from);
+    }
+
+    /** The software a file may come from, and whether this business has the feature on (PLT-26). */
+    @Transactional(readOnly = true)
+    public ImportSourcesView sources() {
+        permissions.require(VIEW);
+        boolean on = settings.flag(SOURCES_SETTING);
+        return new ImportSourcesView(on, on ? sources.all().stream().map(s -> new ImportSourceView(s.code(), s.label()))
+                .toList() : List.of());
+    }
+
+    /** {@code null} for our own template; otherwise a known source, and only while the business setting is on. */
+    private String requireSource(String source) {
+        if (source == null || source.isBlank()) {
+            return null;
+        }
+        if (!settings.flag(SOURCES_SETTING)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "IMPORTS_SOURCE_OFF",
+                    "Importing files from other software is not switched on for this business.");
+        }
+        if (!sources.exists(source)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "IMPORTS_SOURCE_UNKNOWN",
+                    "We can't read files from this software.");
+        }
+        return source;
     }
 
     /** A new job from the stored file of {@code id}, checked again (use after fixing what the errors pointed at). */
@@ -295,7 +343,7 @@ public class ImportJobService {
         }
         dispatcher.requireCapacity();
         return start(tenantId, TenantContext.userId().orElse(null), handler, old.fileId(), old.originalName(), old.id(),
-                old.createMissing());
+                old.createMissing(), old.source());
     }
 
     /**
@@ -353,13 +401,17 @@ public class ImportJobService {
     // ------------------------------------------------------------------ helpers
 
     private ImportJobView start(UUID tenantId, UUID userId, ImportHandler handler, UUID fileId, String fileName,
-            UUID rerunOf, boolean createMissing) {
+            UUID rerunOf, boolean createMissing, String source) {
         UUID id = Uuids.v7();
-        jobs.insert(tenantId, id, handler.type(), fileId, fileName, rerunOf, createMissing, userId, clock.instant());
+        jobs.insert(tenantId, id, handler.type(), fileId, fileName, rerunOf, createMissing, source, userId,
+                clock.instant());
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("type", handler.type());
         after.put("file", fileName);
         after.put("status", ImportStatus.UPLOADED.name());
+        if (source != null) {
+            after.put("source", source);
+        }
         if (rerunOf != null) {
             after.put("rerunOf", rerunOf.toString());
         }
@@ -398,7 +450,7 @@ public class ImportJobService {
         return new ImportJobView(j.id(), j.type(), label, j.status().name(), j.originalName(), j.totalRows(),
                 j.validRows(), j.errorRows(), j.createdRows(), j.rerunOf(), j.startedAt(), j.finishedAt(), j.message(),
                 json.readValue(j.warningsJson(), STRINGS), j.createdAt(), j.createdBy(), j.updatedAt(), j.version(),
-                j.createMissing(), json.readValue(j.newMastersJson(), NEW_MASTERS));
+                j.createMissing(), json.readValue(j.newMastersJson(), NEW_MASTERS), j.source());
     }
 
     private ImportRowView rowView(ImportRowStore.Row r) {
