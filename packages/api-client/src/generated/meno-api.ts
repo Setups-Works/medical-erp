@@ -14063,6 +14063,14 @@ export interface components {
             referenceNo?: string;
             title?: string;
         };
+        RestrictedAlertCeiling: {
+            ceilingPrice?: string;
+            notificationNo?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+        };
         RestrictedAlertCheck: {
             alert?: components["schemas"]["RestrictedAlertRow"];
             /** Format: uuid */
@@ -14096,6 +14104,7 @@ export interface components {
         };
         RestrictedAlertRow: {
             banned?: components["schemas"]["RestrictedAlertBanned"];
+            ceiling?: components["schemas"]["RestrictedAlertCeiling"];
             dosageForm?: string;
             genericName?: string;
             /** Format: uuid */

@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.compliance.api.RestrictedSaleAlerts;
 import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
 import com.setupsworks.meno.modules.notification.api.EmailSender;
@@ -65,6 +66,9 @@ class RestrictedAlertIntegrationTest {
 
     @Autowired
     PasswordEncoder passwordEncoder;
+
+    @Autowired
+    RestrictedSaleAlerts saleAlerts;
 
     @MockitoBean
     EmailSender emailSender;
@@ -206,6 +210,47 @@ class RestrictedAlertIntegrationTest {
     }
 
     @Test
+    void ceilingPriceInForceAndTheBillingFacade() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "alertceil", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "alertceilb", "items-terms");
+        UUID capped = item(a, "Test Capped Tablet", "H", null, true);
+        UUID later = item(a, "Test Later Tablet", "H", null, true);
+        UUID ended = item(a, "Test Ended Tablet", "H", null, true);
+        UUID plain = item(a, "Test Plain Tonic", "OTC", null, true);
+        ceiling(a, capped, "12.5", TODAY.minusDays(10), null, "S.O. 1 (E) TEST");
+        ceiling(a, later, "9", TODAY.plusDays(5), null, "S.O. 2 (E) TEST");
+        ceiling(a, ended, "7", TODAY.minusDays(30), TODAY.minusDays(1), "S.O. 3 (E) TEST");
+        ceiling(a, plain, "3", TODAY.minusDays(3), null, "S.O. 4 (E) TEST");
+
+        // Only the entry in force today shows; one not started or already ended does not.
+        call(get(URL + "?q=capped"), a).andExpect(jsonPath("$.items[0].ceiling.ceilingPrice").value("12.5000"))
+                .andExpect(jsonPath("$.items[0].ceiling.notificationNo").value("S.O. 1 (E) TEST"))
+                .andExpect(jsonPath("$.items[0].ceiling.validFrom").value(TODAY.minusDays(10).toString()));
+        call(get(URL + "?q=later"), a).andExpect(jsonPath("$.items[0].ceiling").isEmpty());
+        call(get(URL + "?q=ended"), a).andExpect(jsonPath("$.items[0].ceiling").isEmpty());
+        call(get(URL + "/check?itemId=" + capped), a).andExpect(jsonPath("$.alert.ceiling.ceilingPrice").value("12.5000"));
+        // Another business never sees it, even by id.
+        call(get(URL + "/check?itemId=" + capped), b).andExpect(status().isNotFound());
+
+        // The billing facade: no permission of its own, the token's tenant only, steps / ceiling / banned in one call.
+        var alerts = TenantContext.callAs(a.tenantId(), a.userId(),
+                () -> saleAlerts.forItems(java.util.List.of(capped, plain, capped, UUID.randomUUID())));
+        org.assertj.core.api.Assertions.assertThat(alerts).hasSize(2);
+        org.assertj.core.api.Assertions.assertThat(alerts.get(0).itemId()).isEqualTo(capped);
+        org.assertj.core.api.Assertions.assertThat(alerts.get(0).restricted()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(alerts.get(0).steps()).hasSize(3);
+        org.assertj.core.api.Assertions.assertThat(alerts.get(0).steps().get(0).status())
+                .isEqualTo(RestrictedSaleAlerts.Status.NOT_CONFIRMED);
+        org.assertj.core.api.Assertions.assertThat(alerts.get(0).ceiling().ceilingPrice()).isEqualTo("12.5000");
+        org.assertj.core.api.Assertions.assertThat(alerts.get(1).restricted()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(alerts.get(1).steps()).isEmpty();
+        var other = TenantContext.callAs(b.tenantId(), b.userId(), () -> saleAlerts.forItems(java.util.List.of(capped)));
+        org.assertj.core.api.Assertions.assertThat(other).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(TenantContext.callAs(a.tenantId(), a.userId(),
+                () -> saleAlerts.forItems(java.util.List.of()))).isEmpty();
+    }
+
+    @Test
     void validationErrors() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "alertvalid", "items-terms");
         call(get(URL + "?q=a"), owner).andExpect(status().isBadRequest())
@@ -265,6 +310,15 @@ class RestrictedAlertIntegrationTest {
     private static String entry(String kind, String title, UUID itemId, String batchNo, String ref, LocalDate notified) {
         return "{\"kind\":\"%s\",\"title\":\"%s\",\"itemId\":\"%s\",%s\"referenceNo\":\"%s\",\"notifiedOn\":\"%s\"}"
                 .formatted(kind, title, itemId, batchNo == null ? "" : "\"batchNo\":\"" + batchNo + "\",", ref, notified);
+    }
+
+    private void ceiling(SignedUp who, UUID itemId, String price, LocalDate from, LocalDate to, String notificationNo) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into compliance_ceiling_price (id, tenant_id, item_id, ceiling_price, valid_from, valid_to,
+                                                      notification_no, notification_date, created_at, updated_at)
+                values (?, ?, ?, ?::numeric, ?, ?, ?, ?, now(), now())""", Uuids.v7(), who.tenantId(), itemId, price,
+                java.sql.Date.valueOf(from), to == null ? null : java.sql.Date.valueOf(to), notificationNo,
+                java.sql.Date.valueOf(from.minusDays(1))));
     }
 
     private UUID item(SignedUp who, String name, String schedule, Boolean rx, boolean active) {

@@ -34454,6 +34454,19 @@ components:
           type: string
         title:
           type: string
+    RestrictedAlertCeiling:
+      type: object
+      properties:
+        ceilingPrice:
+          type: string
+        notificationNo:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
     RestrictedAlertCheck:
       type: object
       properties:
@@ -34513,6 +34526,8 @@ components:
       properties:
         banned:
           $ref: "#/components/schemas/RestrictedAlertBanned"
+        ceiling:
+          $ref: "#/components/schemas/RestrictedAlertCeiling"
         dosageForm:
           type: string
         genericName:
