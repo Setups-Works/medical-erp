@@ -182,6 +182,15 @@ export type PageRow = {
   open: PageFeature[];
 };
 
+/**
+ * A merged `--partial` slice moves both cards to Done and clears the partial flag, but the page stays open. Cards Done and
+ * the page not Completed therefore means "slice merged, page still open": show Partial, never Building.
+ */
+function mergedSliceOnly(page: ProductMap["pages"][number]): boolean {
+  const cards = [page.tasks?.be, page.tasks?.fe].filter(Boolean);
+  return cards.length > 0 && cards.every((t) => t?.column === "done");
+}
+
 /** Every page of every phase in PAGES.md order, with its features (name and state) resolved from the product map. */
 export function allPages(map: ProductMap): PageRow[] {
   const names = new Map(map.features.map((f) => [f.features[0]?.id ?? "", f.name] as [string, string]));
@@ -190,7 +199,7 @@ export function allPages(map: ProductMap): PageRow[] {
   return map.pages.map((page) => {
     const features = page.features.map((f) => ({ id: f.id, name: names.get(f.id) ?? f.id, column: f.column, done: f.column === "done", phase: phases.get(f.id) || f.phase || "" }));
     const cols = [page.tasks?.be?.column, page.tasks?.fe?.column];
-    const status: PageRow["status"] = page.checked ? "completed" : page.partial ? "partial" : cols.includes("review") ? "review" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
+    const status: PageRow["status"] = page.checked ? "completed" : page.partial || mergedSliceOnly(page) ? "partial" : cols.includes("review") ? "review" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
     return { page, phase: String(page.meta.phase ?? ""), owner: [page.meta.backend, page.meta.frontend].filter(Boolean).join(" / ") || "No owner", status, features, open: features.filter((f) => !f.done) };
   });
 }
