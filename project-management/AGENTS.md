@@ -5,11 +5,11 @@ Internal team tool, **not part of the MENO product**. Owner: Nitheesh. Read `REA
 ## Layout
 
 ```
-src/app/(app)/        Signed-in pages: home, boards, boards/[id], my-tasks, team, activity, settings
+src/app/(app)/        Signed-in pages: home, ship (whole-software view, release gates, prompts), ship/pages (every page + its features + one copyable prompt, Accept page / Sync features), boards, boards/[id], my-tasks, team, activity, settings
 src/app/login/        Sign-in page; forgot-password/ + reset-password/ (email link)
 src/app/api/          Route handlers: auth, users, boards, tasks, comments, activity, notifications, stats, events (SSE)
 src/components/       Shell, kanban, task-card, task-dialog, comments, feeds, date-picker, ui (primitives)
-src/lib/              db (Mongo connection), models (Mongoose), session (jose), api (route wrapper), events (live bus), mail (SMTP),
+src/lib/              ship (all-pages view, prompts, completeness bar, release gates), db (Mongo connection), models (Mongoose), session (jose), api (route wrapper), events (live bus), mail (SMTP),
                       actions (activity/notify/mentions), seed-runner (imports ../docs), client (SWR hooks), types
 scripts/seed.ts       npm run seed: re-import the plan
 scripts/agent-task.ts npm run agent-task: AI agents start/tick/comment/review a task by number (docs/team/AGENT_TASK_WORKFLOW.md)
@@ -22,3 +22,4 @@ scripts/agent-task.ts npm run agent-task: AI agents start/tick/comment/review a 
 3. Every mutation must call `logActivity`, `publish(...)` (live update) and `notify` where a person is affected.
 4. Never put real emails, passwords or connection strings in code. They belong in `.env.local` (`HUB_TEAM_EMAILS`, `SEED_DEFAULT_PASSWORD`, `MONGODB_URI`, `HUB_SMTP_*`).
 5. Branch + PR like the rest of the repo. Never push to `main`.
+6. Prompts live in `src/lib/ship.ts` (`COMPLETE_BAR`, `pageAllFeaturesPrompt`, `PROMPTS`). Change them there, then regenerate `docs/team/AGENT_PROMPTS.md`. A prompt must make the AI finish every feature of a page and must never tell it to tick, accept or merge.

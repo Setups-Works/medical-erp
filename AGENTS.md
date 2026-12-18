@@ -123,6 +123,19 @@ A missing business / tax / legal rule → do not stop and do not ask: research i
 
 **What to build next (board-wise):** `npm run agent-task -- next` (from `project-management/`) lists the developer's open work, pages and other tasks in the current phase; `phase <Pn>` and `feature <ID>` show progress. A non-page task (a shared master, an adapter, a fix, a decision) follows `.claude/skills/build-task` / `.agent/workflows/build-task.md`; pick-and-start is `build-next`. Shared foundations several pages need are their own task, built first.
 
+### Finish everything: when you start a page, you complete it (Ship MENO)
+
+Starting a page means finishing **all of it**: every feature on the page, database + backend + frontend, in one branch and one PR. Do not stop at a slice unless a later-phase feature genuinely cannot be built yet (then `finish-page --partial` and name it). The bar (the Hub prompts carry it too; `build-page` work must meet it):
+
+- Every feature works end to end against the real API (create, read, update, list, search, validation errors, empty / loading / error states, permissions, audit). No stubs, TODOs, placeholder data or mock-only code.
+- Migration with RLS, endpoints with a cross-tenant test, screen wired through the generated `api-client`; OpenAPI regenerated.
+- Four-layer validation; **nothing hard-coded** (`pnpm check:hardcode` and `check:hygiene` green); money exact, stock ledger-based, posted documents immutable; counter billing works offline with client UUIDs and idempotency keys.
+- Unit tests for every rule, an integration test per endpoint, a Playwright spec per page, none skipped; keyboard operable, 1280 and 375 wide, light and dark.
+- Docs updated (folder `AGENTS.md`, `CURRENT_STATE.md`, `DATA_MODEL.md`); DONE WHEN ticked honestly.
+- A rule you cannot confirm: research the web, record in `RESEARCHED_ANSWERS.md`, build it as configuration (confidence C ships OFF), flag `@prakalya`. Never stop to ask.
+
+When the PR is open and `finish-page` has run, take the next free page (`npm run agent-task -- next`) and repeat until none is left. You never tick, accept or merge: **Nitheesh or Meyyarivu merge and accept pages (Hub → Ship MENO → Pages + prompts: Accept page, Sync features)**; the Hub shows "Software build complete" only when every page and feature is Implemented. After that, the release gates (QA, security, compliance, offline sync, data, deploy, pilot) are signed off by their owners. Plan, prompts and gates: `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md`; Hub pages `/ship` and `/ship/pages` (one copyable prompt per page, plus a finish-everything prompt).
+
 ### Keep MENO Hub (PMS) updated — automatically
 
 When the developer gives you a **Hub task number** (`#512`, "task 512"), you keep its card up to date yourself, without being asked again. Run these from `project-management/` (full rules: `docs/team/AGENT_TASK_WORKFLOW.md`):
@@ -171,6 +184,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | Every page, its route, phase and owners | `docs/product/PAGES.md` |
 | **Finish a phase (pages + features + board all Done)** · **Nitheesh: review and merge PRs** | `docs/team/PHASE_CLOSEOUT.md` (Hub → Build plan, `close-phase` and `review-merge` skills) |
 | **Build a page end to end (SQL + backend + frontend, one PR)** | `docs/team/BUILD_A_PAGE.md` (`npm run agent-task -- start-page "<page>"`) |
+| **Finish the whole software: every page, the "complete" bar, per-page prompts, release gates** | `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md` (Hub → Ship MENO, Pages + prompts) |
 | Roles and their dashboards | `docs/product/ROLES_AND_DASHBOARDS.md` |
 | Who owns which module / screen | `docs/team/OWNERSHIP_MATRIX.md` |
 | App sidebar | `docs/design/NAVIGATION.md` |
