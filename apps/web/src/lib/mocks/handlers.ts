@@ -9901,6 +9901,9 @@ const alertWarnings = (i: AlertItem) => {
   ];
 };
 const alertRow = (i: AlertItem, tenantId: string) => {
+  seedCeilings(tenantId);
+  const today = new Date().toISOString().slice(0, 10);
+  const cap = mockCeilings.find((c) => c.tenantId === tenantId && c.itemId === i.id && c.validFrom <= today && (c.validTo ?? "9999-12-31") >= today);
   const hit = mockBanned.filter((e) => e.tenantId === tenantId && e.status === "ACTIVE" && e.itemId === i.id).sort((a, b) => b.notifiedOn.localeCompare(a.notifiedOn))[0];
   const restricted = isRestricted(i);
   return {
@@ -9915,6 +9918,7 @@ const alertRow = (i: AlertItem, tenantId: string) => {
     rxRequired: i.rxRequired,
     warnings: restricted ? alertWarnings(i) : [],
     banned: hit ? { active: true, kind: hit.kind, title: hit.title, batchNo: hit.batchNo, referenceNo: hit.referenceNo, entryCount: 1 } : undefined,
+    ceiling: cap ? { ceilingPrice: cap.ceilingPrice, validFrom: cap.validFrom, validTo: cap.validTo, notificationNo: cap.notificationNo } : undefined,
     source: i.schedule ? mockRules.get(i.schedule)?.source : undefined,
   };
 };
