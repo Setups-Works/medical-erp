@@ -34,8 +34,8 @@ public class MedicineReferenceService {
     public static final int QUERY_MAX = 80;
     public static final int LIMIT_DEFAULT = 8;
     public static final int LIMIT_MAX = 20;
-    /** The provider's own id shape (DDID + letters / digits), checked before it is put in a URL. */
-    public static final Pattern PRODUCT_ID = Pattern.compile("^DDID[A-Z0-9]{4,20}$");
+    /** The provider's own id shape (DrugDB: DDID…, the bundled list: SEED…), checked before it is used. */
+    public static final Pattern PRODUCT_ID = Pattern.compile("^(DDID|SEED)[A-Z0-9]{4,20}$");
 
     private record Window(long startMillis, int count) {
     }
