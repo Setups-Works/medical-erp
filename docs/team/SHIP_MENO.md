@@ -54,10 +54,36 @@ The Hub computes this live; **Ship MENO** shows it for the whole software, and *
 
 A feature tagged for an early phase can list a page from a later phase (for example PRC-01 is tagged P3 but its only page, `/purchase/invoices/new`, is P6). The feature stays open until that page is Completed. The **Build these pages first** list on Ship MENO ranks open pages by how many features each holds. Two ways to clear them: build that page now, or re-tag the feature to the page's phase in `docs/product/FEATURES.md`. Never tick a feature to make a number green.
 
-## The four prompts
+## One prompt per page
+
+**Hub → Pages + prompts** (`/ship/pages`) lists every page of every phase with its features and state. Each page has a **Copy prompt** button: a prompt that makes the AI audit the page, then build every open feature on it in one branch and one PR (source: `pageAllFeaturesPrompt` in `project-management/src/lib/ship.ts`). Filter by phase, search by page, route or feature id.
+
+## Finish everything
+
+Every page prompt, the Builder and the **Finisher** share one "complete means" bar (`COMPLETE_BAR` in `ship.ts`): all features working on the real API, DB + backend + frontend, four-layer validation, nothing hard-coded, tests with no skips, docs updated, unconfirmed rules built as configuration. After a page the AI takes the next free page. **The software is built when every page on Hub → Pages + prompts is Completed**; it is complete when the release gates below are also signed off. The **Finisher** prompt (Ship MENO → Prompts, or the button on Pages + prompts) runs that loop across all pages in phase order.
+
+## Status words and ticking (Pages + prompts)
+
+Pages: **To build** (nobody started) → **Building** → **In review** (PR open) → **Implemented** (Completed); **Partial** stays open on purpose. Features: To build → Building → In review → QA → **Implemented** (Done). Only a maintainer ticks: **Accept page…** (after reviewing and merging the PR: BE + FE ready, cards Done, page Implemented, its features updated) and **Sync features** (moves every feature to Implemented whose pages are all Implemented). The AI never ticks. The banner turns green, "Software build complete", only when every page and every feature is Implemented; then the release gates decide when it is complete.
+
+## The prompts
 
 Copy them from **Hub → Ship MENO → Prompts** (source: `project-management/src/lib/ship.ts`; the full wording is also in `docs/team/AGENT_PROMPTS.md`). They work unchanged in Claude Code, Codex, Cursor and Antigravity.
 
 ## Audit cadence
 
 Run the **Auditor** prompt at the start of every phase and before every release. It writes `docs/planning/AUDIT_<date>.md` (promised vs built, gap, owner, size) and lists the pages to build next.
+
+## Release readiness: when the software is really complete
+
+The Hub at 100% means everything planned was built and merged. It does not prove the software works, is safe or can be run. Release only when every gate below is signed off by its owner (the same list is on **Hub → Ship MENO**; source `RELEASE_GATES` in `project-management/src/lib/ship.ts`).
+
+| # | Gate | Sign-off | Defined in |
+|---|---|---|---|
+| 1 | Real flows tested end to end: scenario tests tie out stock and money, golden vectors pass in Java and TS, Playwright green with no skips | QA | `docs/testing/TEST_STRATEGY.md` |
+| 2 | Security and tenant isolation: cross-tenant test on every endpoint, RLS on every tenant table, scans clean, no secrets in git | Tech lead | `docs/security/SECURITY.md` |
+| 3 | Compliance: every ⚠ rule confirmed or shipped OFF; researched answers signed off; no claim of direct GST filing | `@prakalya` | `docs/compliance/RULES_TO_CONFIRM.md` |
+| 4 | Offline billing and sync: no duplicate or lost document after reconnect, printers and scanners work, auto-update tested | Desktop owner | `docs/architecture/OFFLINE_SYNC.md` |
+| 5 | Data and no hard-coding: `check:hardcode` and `check:hygiene` green, a real pharmacy's data imports and reconciles, backup restore tested | Backend + QA | `docs/architecture/VALIDATION_AND_BUSINESS_RULES.md` |
+| 6 | Deploy and operate: staging mirrors production, rollback works, monitoring and nightly stock reconciliation live, load tested | DevOps | `docs/deployment/AZURE_DEPLOYMENT.md` |
+| 7 | Pilot: one real shop bills for a week, issues triaged, Hub gates P0 to P7 Done, release notes written | Nitheesh | `docs/planning/PHASES.md` |

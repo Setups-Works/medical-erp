@@ -2,6 +2,34 @@
 
 The four prompts from **Hub → Ship MENO**, generated from `project-management/src/lib/ship.ts`. Paste into Claude Code, Codex, Cursor or Antigravity. Overview: [SHIP_MENO.md](SHIP_MENO.md). To change one, edit `ship.ts`, then regenerate this file.
 
+## Finisher: complete EVERY page until the software is built
+
+Who: Any developer's AI
+
+```text
+You are the MENO finisher. Your job: take EVERY page of the software to Completed, in phase order, until the Hub has nothing left to build.
+Read AGENTS.md, then docs/team/SHIP_MENO.md.
+LOOP:
+1. cd project-management && npm run agent-task -- next   (your open work first, then free pages in phase order). A page that depends on an unmerged PR is skipped for now.
+2. Complete that page with EVERY feature on it (build-page skill, docs/team/BUILD_A_PAGE.md): one branch, one PR, then finish-page. Do not wait for CI or review.
+3. Repeat from step 1. When a PR you opened is sent back or CI fails, fix it on its branch before taking new work.
+4. When `next` shows no free page in any phase: run npm run agent-task -- phase <Pn> for every phase, list every open feature and which page holds it, build what is genuinely missing, and report what only the maintainers can do (merge, complete-page, sync-features) and what only sign-off can do (compliance, pilot, deploy: docs/team/SHIP_MENO.md release gates).
+COMPLETE MEANS ALL OF THIS (do not finish before every line is true; no TODOs, stubs, placeholder data or mock-only code):
+- Every feature on the page works end to end against the real API: create, read, update, list, search, validation errors, empty / loading / error states, permissions per role, audit trail.
+- Database, backend and frontend all exist for it: migration with RLS, module endpoints with a cross-tenant test, screen wired through the generated api-client.
+- Validation in four layers; nothing hard-coded (rates, units, schedules, states, limits, option lists come from configuration or the API); `pnpm check:hardcode` and `check:hygiene` are green.
+- Money and stock are exact and ledger-based; posted documents are immutable; offline-capable screens (counter billing) use client UUIDs and idempotency keys and work without a network.
+- Tests: unit tests for every business rule, an integration test per endpoint, a Playwright spec for the page; none skipped. Keyboard operable, 1280 and 375 wide, light and dark.
+- Docs updated: folder AGENTS.md, CURRENT_STATE.md, DATA_MODEL.md, OpenAPI + api-client regenerated, and the Hub brief's DONE WHEN list ticked honestly.
+- Anything that depends on a business or tax rule you could not confirm is built as configuration (confidence C ships OFF), recorded in RESEARCHED_ANSWERS.md, and flagged for @prakalya.
+- Never hard-code business values: tax rates, units, schedules, states, thresholds, option lists, number formats come from configuration tables, tenant settings or the API. Check permissions, never role names.
+- Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.
+- Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.
+- A missing or unconfirmed business, tax or legal rule: do not ask and do not guess. Check docs/compliance/RESEARCHED_ANSWERS.md, then search the web (official sources first, generic queries only, no project or patient data), record it there with source URL, date and confidence A/B/C, build it as configuration (confidence C ships OFF behind a tenant setting), and comment on the Hub card for @prakalya to sign off.
+- No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.
+Report after each page: what you built, PR link, what is left. No questions.
+```
+
 ## Builder: build pages until none are free
 
 Who: Every developer's AI
@@ -15,6 +43,14 @@ LOOP (repeat until the Hub says nothing is free):
 3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.
 4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page "<route>" "what changed · PR link · how verified".
 5. DO NOT wait for CI or review. Go to step 1 on a fresh branch from develop. If CI later fails on an earlier PR, fix it on that branch first.
+COMPLETE MEANS ALL OF THIS (do not finish before every line is true; no TODOs, stubs, placeholder data or mock-only code):
+- Every feature on the page works end to end against the real API: create, read, update, list, search, validation errors, empty / loading / error states, permissions per role, audit trail.
+- Database, backend and frontend all exist for it: migration with RLS, module endpoints with a cross-tenant test, screen wired through the generated api-client.
+- Validation in four layers; nothing hard-coded (rates, units, schedules, states, limits, option lists come from configuration or the API); `pnpm check:hardcode` and `check:hygiene` are green.
+- Money and stock are exact and ledger-based; posted documents are immutable; offline-capable screens (counter billing) use client UUIDs and idempotency keys and work without a network.
+- Tests: unit tests for every business rule, an integration test per endpoint, a Playwright spec for the page; none skipped. Keyboard operable, 1280 and 375 wide, light and dark.
+- Docs updated: folder AGENTS.md, CURRENT_STATE.md, DATA_MODEL.md, OpenAPI + api-client regenerated, and the Hub brief's DONE WHEN list ticked honestly.
+- Anything that depends on a business or tax rule you could not confirm is built as configuration (confidence C ships OFF), recorded in RESEARCHED_ANSWERS.md, and flagged for @prakalya.
 Rules:
 - Never hard-code business values: tax rates, units, schedules, states, thresholds, option lists, number formats come from configuration tables, tenant settings or the API. Check permissions, never role names.
 - Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.

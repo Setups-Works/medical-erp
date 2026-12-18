@@ -1,4 +1,4 @@
-import { PHASES, type PhaseReport } from "./phase-gate";
+import { AUTONOMY, PHASES, RULES, type PhaseReport } from "./phase-gate";
 import type { MapItem, ProductMap } from "./product";
 
 /**
@@ -67,6 +67,35 @@ const SHARED_RULES = [
   "No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.",
 ].map((x) => `- ${x}`).join("\n");
 
+
+/**
+ * The "complete" bar every page must meet. It is the page-level form of the release gates, so when every page meets it
+ * the software only needs the cross-cutting sign-offs (pilot, compliance, deploy) to be complete.
+ */
+export const COMPLETE_BAR = [
+  "COMPLETE MEANS ALL OF THIS (do not finish before every line is true; no TODOs, stubs, placeholder data or mock-only code):",
+  "- Every feature on the page works end to end against the real API: create, read, update, list, search, validation errors, empty / loading / error states, permissions per role, audit trail.",
+  "- Database, backend and frontend all exist for it: migration with RLS, module endpoints with a cross-tenant test, screen wired through the generated api-client.",
+  "- Validation in four layers; nothing hard-coded (rates, units, schedules, states, limits, option lists come from configuration or the API); `pnpm check:hardcode` and `check:hygiene` are green.",
+  "- Money and stock are exact and ledger-based; posted documents are immutable; offline-capable screens (counter billing) use client UUIDs and idempotency keys and work without a network.",
+  "- Tests: unit tests for every business rule, an integration test per endpoint, a Playwright spec for the page; none skipped. Keyboard operable, 1280 and 375 wide, light and dark.",
+  "- Docs updated: folder AGENTS.md, CURRENT_STATE.md, DATA_MODEL.md, OpenAPI + api-client regenerated, and the Hub brief's DONE WHEN list ticked honestly.",
+  "- Anything that depends on a business or tax rule you could not confirm is built as configuration (confidence C ships OFF), recorded in RESEARCHED_ANSWERS.md, and flagged for @prakalya.",
+].join("\n");
+
+export const FINISH_ALL_PROMPT = [
+  "You are the MENO finisher. Your job: take EVERY page of the software to Completed, in phase order, until the Hub has nothing left to build.",
+  "Read AGENTS.md, then docs/team/SHIP_MENO.md.",
+  "LOOP:",
+  "1. cd project-management && npm run agent-task -- next   (your open work first, then free pages in phase order). A page that depends on an unmerged PR is skipped for now.",
+  "2. Complete that page with EVERY feature on it (build-page skill, docs/team/BUILD_A_PAGE.md): one branch, one PR, then finish-page. Do not wait for CI or review.",
+  "3. Repeat from step 1. When a PR you opened is sent back or CI fails, fix it on its branch before taking new work.",
+  "4. When `next` shows no free page in any phase: run npm run agent-task -- phase <Pn> for every phase, list every open feature and which page holds it, build what is genuinely missing, and report what only the maintainers can do (merge, complete-page, sync-features) and what only sign-off can do (compliance, pilot, deploy: docs/team/SHIP_MENO.md release gates).",
+  COMPLETE_BAR,
+  SHARED_RULES,
+  "Report after each page: what you built, PR link, what is left. No questions.",
+].join("\n");
+
 export const BUILDER_PROMPT = [
   "You are a MENO builder. Your job: take the next free page and ship it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request, then keep going with the next one.",
   "Read AGENTS.md first.",
@@ -76,6 +105,7 @@ export const BUILDER_PROMPT = [
   "3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.",
   "4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page \"<route>\" \"what changed · PR link · how verified\".",
   "5. DO NOT wait for CI or review. Go to step 1 on a fresh branch from develop. If CI later fails on an earlier PR, fix it on that branch first.",
+  COMPLETE_BAR,
   "Rules:",
   SHARED_RULES,
   "Finish each page with a result only (what you built, PR link, what is left). No questions.",
@@ -115,6 +145,7 @@ export const AUDIT_PROMPT = [
 ].join("\n");
 
 export const PROMPTS = [
+  { key: "finish", title: "Finisher: complete EVERY page until the software is built", who: "Any developer's AI", text: FINISH_ALL_PROMPT },
   { key: "builder", title: "Builder: build pages until none are free", who: "Every developer's AI", text: BUILDER_PROMPT },
   { key: "merger", title: "Merger: review and merge ready PRs", who: "Nitheesh or Meyyarivu", text: MERGER_PROMPT },
   { key: "closer", title: "Closer: finish the current phase", who: "Nitheesh or Meyyarivu", text: CLOSER_PROMPT },
@@ -135,4 +166,103 @@ export const AFTER_PR = [
   "CI is running: if it fails, fix it on your branch before taking new work; if it is green, leave it for the maintainers.",
   "You did not merge it and did not move any card to Done. A maintainer merges; the 'Hub on merge' workflow does the ticking.",
   "You started the next free page on a fresh branch from develop (npm run agent-task -- next).",
+] as const;
+
+/* ------------------------------------------------------- all pages view */
+
+export type PageFeature = { id: string; name: string; column: string; done: boolean };
+export type PageRow = {
+  page: MapItem;
+  phase: string;
+  owner: string;
+  status: "completed" | "partial" | "review" | "started" | "free";
+  features: PageFeature[];
+  open: PageFeature[];
+};
+
+/** Every page of every phase in PAGES.md order, with its features (name and state) resolved from the product map. */
+export function allPages(map: ProductMap): PageRow[] {
+  const names = new Map(map.features.map((f) => [f.features[0]?.id ?? "", f.name] as [string, string]));
+  return map.pages.map((page) => {
+    const features = page.features.map((f) => ({ id: f.id, name: names.get(f.id) ?? f.id, column: f.column, done: f.column === "done" }));
+    const cols = [page.tasks?.be?.column, page.tasks?.fe?.column];
+    const status: PageRow["status"] = page.checked ? "completed" : cols.includes("review") ? "review" : page.partial ? "partial" : page.tasks?.be || page.tasks?.fe ? "started" : "free";
+    return { page, phase: String(page.meta.phase ?? ""), owner: [page.meta.backend, page.meta.frontend].filter(Boolean).join(" / ") || "No owner", status, features, open: features.filter((f) => !f.done) };
+  });
+}
+
+/**
+ * One prompt that completes EVERY feature of a page: the AI audits what exists, builds only the gap for all open
+ * features in one branch and one PR, and decides alone (no questions). Whole-page work, so it uses start-page.
+ */
+export function pageAllFeaturesPrompt(r: PageRow): string {
+  const list = r.features.map((f) => `- ${f.id} ${f.name}: ${f.done ? "already Done (verify, do not rebuild)" : "BUILD / FINISH"}`).join("\n") || "- (no feature listed: read the page row in docs/product/PAGES.md and build what it describes)";
+  const be = r.page.tasks?.be ? `BE #${r.page.tasks.be.number}` : "BE (created by start-page)";
+  const fe = r.page.tasks?.fe ? `FE #${r.page.tasks.fe.number}` : "FE (created by start-page)";
+  return [
+    `Complete the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, with EVERY feature on it. Cards: ${be}, ${fe}. Owner: ${r.owner}.`,
+    "Features of this page (all must be finished and working when you are done):",
+    list,
+    "Read AGENTS.md, docs/team/BUILD_A_PAGE.md, docs/team/AI_BUILD_PROMPT.md, the page row in docs/product/PAGES.md and every FEATURES.md row above. Read the AGENTS.md of each folder you touch.",
+    `1. cd project-management && npm run agent-task -- start-page "${r.page.route}" (takes the page; if you already hold it, continue on its branch). Then branch feature/<BE#>-<page-name> from origin/develop.`,
+    "2. Audit first: what is already built for this page and each feature on develop (code, migrations, tests, merged PRs)? Build only the gap, in order: database (new Flyway file only if the data model changes; tenant_id, RLS, audit columns; update docs/database/DATA_MODEL.md) → backend (module api/web/service/domain/repository, Bean Validation, audit, idempotency for money or stock, cross-tenant tests, regenerate OpenAPI + packages/api-client) → frontend (the page's real screen, packages/ui, TanStack Query hooks, Zod forms, tokens only, keyboard operable, 1280 and 375 wide, light and dark, real API) → tests (unit for every rule, Playwright for the page, no skips) → docs (folder AGENTS.md, CURRENT_STATE.md).",
+    "3. Verify and fix every failure: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
+    `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (add --partial only if a feature genuinely cannot be built yet, and name it). Do not wait for CI or review; stop. A maintainer merges.`,
+    "If every feature is already built and working, comment on the Hub card with the evidence and '@nitheesh this can be accepted' instead of rebuilding.",
+    COMPLETE_BAR,
+    "When this page is done and its PR is open, do not stop: run npm run agent-task -- next and take the next free page the same way, until none is left.",
+    RULES,
+    AUTONOMY,
+  ].join("\n");
+}
+
+/* ------------------------------------------------- release readiness */
+
+/**
+ * What "software complete" needs beyond the Hub reaching 100%. The Hub tracks what was built and merged; these gates
+ * prove it works, is safe and can be run. Each item names who signs it off and the doc that defines it.
+ */
+export const RELEASE_GATES = [
+  {
+    title: "Real flows tested end to end",
+    owner: "QA (Ashok, Prakalya)",
+    doc: "docs/testing/TEST_STRATEGY.md",
+    checks: ["Scenario tests for purchase, sale, return, transfer and adjustment pass: stock and money tie out exactly", "Golden test vectors pass in both Java and the TypeScript billing engine", "Playwright suite green on every page; no skipped or disabled tests"],
+  },
+  {
+    title: "Security and tenant isolation",
+    owner: "Tech lead",
+    doc: "docs/security/SECURITY.md",
+    checks: ["Every tenant endpoint has a passing cross-tenant test; RLS verified on every tenant table", "Threat model reviewed; dependency and image scans clean", "No secrets in git; roles checked by permission, never by name"],
+  },
+  {
+    title: "Compliance sign-off",
+    owner: "@prakalya",
+    doc: "docs/compliance/RULES_TO_CONFIRM.md",
+    checks: ["Every ⚠ rule confirmed or shipped OFF behind a tenant setting", "Researched answers in RESEARCHED_ANSWERS.md signed off (sheets in docs/compliance/signoff/)", "GST features prepare, validate and export only; no claim of direct filing"],
+  },
+  {
+    title: "Offline billing and sync (desktop)",
+    owner: "Desktop owner",
+    doc: "docs/architecture/OFFLINE_SYNC.md",
+    checks: ["Bill offline, reconnect, sync: no duplicate or lost document (idempotency keys)", "Conflicts resolve as documented; printers and barcode scanners work on a counter PC", "Auto-update tested from the previous version"],
+  },
+  {
+    title: "Data and no hard-coding",
+    owner: "Backend + QA",
+    doc: "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md",
+    checks: ["pnpm check:hardcode and check:hygiene green on develop", "A real pharmacy's items, parties, opening stock and balances import and reconcile", "Backups restore into a clean database (tested, not assumed)"],
+  },
+  {
+    title: "Deploy and operate",
+    owner: "DevOps",
+    doc: "docs/deployment/AZURE_DEPLOYMENT.md",
+    checks: ["Staging mirrors production; release deploys and rolls back cleanly", "Monitoring, alerts and error tracking live; nightly stock reconciliation runs", "Load test at expected counter and wholesale volume"],
+  },
+  {
+    title: "Pilot",
+    owner: "Nitheesh + one pharmacy",
+    doc: "docs/planning/PHASES.md",
+    checks: ["One real shop bills for a week on the release candidate; every issue triaged", "Hub gate cards for P0 to P7 Done and the three tracks full", "Release notes written; support path agreed"],
+  },
 ] as const;
