@@ -39,7 +39,11 @@ import { platformReleaseHandlers } from "./platformReleases";
 import { platformSecurityHandlers } from "./platformSecurity";
 
 const mockLicenceScans: Record<string, string> = {};
-const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
+const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; birthDate?: string; allergies?: string; chronicConditions?: string; regularDoctor?: string; abhaNumber?: string; consentAt?: string; consentVersion?: string; version: number }> = {};
+const mockInterest: Record<string, { ratePct?: string; basis?: string; version: number }> = {};
+const mockRoleLinks: { id: string; tenantId: string; supplierId: string; supplierName: string; customerId: string; customerName: string }[] = [];
+const INTEREST_BASES = [{ code: "SIMPLE_365", label: "Simple interest, 365-day year" }, { code: "SIMPLE_360", label: "Simple interest, 360-day year" }, { code: "COMPOUND_MONTHLY", label: "Compound interest, monthly" }];
+const CONSENT_TEXT = "I agree that this pharmacy may record my health details to dispense medicines safely.";
 const mockSupplierBank: Record<string, { holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; updatedAt: string; version: number }> = {};
 
 const API = "*/api/v1";
@@ -2890,7 +2894,8 @@ const customerHandlers = [
     withAuth(({ tenant, user, params }) => {
       if (!permissionsOf(user).includes("compliance.patient.read")) return denied();
       const genders = [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }];
-      return HttpResponse.json({ recorded: Boolean(mockCustomerHealth[`${tenant.id}:${String(params.id)}`]), genders });
+      const h = mockCustomerHealth[`${tenant.id}:${String(params.id)}`];
+      return HttpResponse.json({ recorded: Boolean(h), consentRecorded: Boolean(h?.consentAt), consentAt: h?.consentAt, consentVersion: h?.consentVersion, consentText: CONSENT_TEXT, currentConsentVersion: "V1", genders });
     }),
   ),
   http.post(
@@ -2909,12 +2914,63 @@ const customerHandlers = [
       const current = mockCustomerHealth[key];
       const shown = request.headers.get("If-Match")?.replaceAll('"', "");
       if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
-      const b = (await request.json()) as { gender?: string; birthYear?: number; allergies?: string };
+      const b = (await request.json()) as { gender?: string; birthYear?: number; birthDate?: string; allergies?: string; chronicConditions?: string; regularDoctor?: string; abhaNumber?: string; consent?: boolean };
+      if (!current?.consentAt && !b.consent) return problem(422, "COMPLIANCE_CONSENT_REQUIRED", "Ask the customer to agree before their health details are kept.");
+      if (b.abhaNumber && !/^\d{14}$/.test(b.abhaNumber.replace(/[\s-]/g, ""))) return invalid("COMPLIANCE_ABHA_INVALID", "An ABHA number has 14 digits.");
       const version = current ? current.version + 1 : 0;
-      mockCustomerHealth[key] = { ...b, version };
+      const { consent: _consent, ...rest } = b;
+      mockCustomerHealth[key] = { ...rest, abhaNumber: b.abhaNumber?.replace(/[\s-]/g, ""), birthYear: b.birthDate ? Number(b.birthDate.slice(0, 4)) : b.birthYear, consentAt: current?.consentAt ?? "2026-12-19T10:00:00Z", consentVersion: current?.consentVersion ?? "V1", version };
       return HttpResponse.json({ version });
     }),
   ),
+  http.delete(
+    `${API}/customers/:id/health`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("compliance.patient.manage")) return denied();
+      const key = `${tenant.id}:${String(params.id)}`;
+      if (!mockCustomerHealth[key]) return problem(404, "COMPLIANCE_HEALTH_NOT_FOUND", "Nothing is recorded for this customer.");
+      delete mockCustomerHealth[key];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  // Interest on overdue (PTY-29), one party in both roles (PTY-25). Both settings are on in the mock.
+  http.get(`${API}/parties/:id/interest`, withAuth(({ tenant, params }) => {
+    const m = mockInterest[`${tenant.id}:${String(params.id)}`] ?? { version: 0 };
+    return HttpResponse.json({ partyId: params.id, enabled: true, ratePct: m.ratePct, basis: m.basis, basisLabel: INTEREST_BASES.find((b) => b.code === m.basis)?.label, version: m.version, bases: INTEREST_BASES }, { headers: { ETag: `"${m.version}"` } });
+  })),
+  http.put(`${API}/parties/:id/interest`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("party.interest.manage")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    const m = mockInterest[key] ?? { version: 0 };
+    if (request.headers.get("If-Match")?.replaceAll('"', "") !== String(m.version)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+    const b = (await request.json()) as { ratePct?: string; basis?: string };
+    if (Boolean(b.ratePct) !== Boolean(b.basis)) return problem(422, "PARTY_INTEREST_INCOMPLETE", "Enter both the rate and the basis, or neither.");
+    mockInterest[key] = { ratePct: b.ratePct, basis: b.basis, version: m.version + 1 };
+    return HttpResponse.json({ partyId: params.id, enabled: true, ratePct: b.ratePct, basis: b.basis, basisLabel: INTEREST_BASES.find((x) => x.code === b.basis)?.label, version: m.version + 1, bases: INTEREST_BASES });
+  })),
+  http.get(`${API}/customers/:id/interest`, withAuth(({ tenant, params }) => {
+    const m = mockInterest[`${tenant.id}:${String(params.id)}`];
+    if (!m?.ratePct) return problem(422, "REPORTING_INTEREST_NOT_SET", "No interest rate is set for this customer.");
+    return HttpResponse.json({ customerId: params.id, customerName: "Sample customer", asOf: "2026-12-19", ratePct: m.ratePct, basis: m.basis, totalOverdue: "400.00", totalInterest: "18.02", notes: ["Interest is worked out before GST."], lines: [{ docId: "00000000-0000-4000-8000-0000000000f1", docNo: "INV/1", dueDate: "2026-07-31", openAmount: "400.00", daysOverdue: 137, interest: "18.02" }] });
+  })),
+  http.get(`${API}/parties/:id/role-link`, withAuth(({ tenant, params }) => {
+    const l = mockRoleLinks.find((x) => x.tenantId === tenant.id && (x.supplierId === params.id || x.customerId === params.id));
+    return l ? HttpResponse.json(l) : problem(404, "PARTY_ROLE_LINK_NOT_FOUND", "This party is not linked.");
+  })),
+  http.post(`${API}/party-role-links`, withAuth(async ({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("party.rolelink.manage")) return denied();
+    const b = (await request.json()) as { supplierId: string; customerId: string };
+    if (mockRoleLinks.some((x) => x.tenantId === tenant.id && (x.supplierId === b.supplierId || x.customerId === b.customerId))) return problem(409, "PARTY_ROLE_LINK_EXISTS", "One of them is already linked to another record.");
+    const row = { id: crypto.randomUUID(), tenantId: tenant.id, supplierId: b.supplierId, supplierName: "Linked supplier", customerId: b.customerId, customerName: "Linked customer" };
+    mockRoleLinks.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/party-role-links/:id`, withAuth(({ params }) => {
+    const at = mockRoleLinks.findIndex((x) => x.id === params.id);
+    if (at >= 0) mockRoleLinks.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra entry; nothing is posted." }))),
   http.get(
     `${API}/customers/:id`,
     withAuth(({ user, params }) => {

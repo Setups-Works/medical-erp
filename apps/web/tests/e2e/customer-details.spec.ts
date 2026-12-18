@@ -82,11 +82,68 @@ test.describe("customer details", () => {
     await page.getByTestId("health-edit").click();
     await page.getByTestId("health-birth-year").fill("1980");
     await page.getByTestId("health-allergies").fill("Synthetic allergy note");
+    // Nothing is kept until the customer agrees.
+    await page.getByTestId("health-save").click();
+    await expect(page.getByTestId("health-consent")).toContainText("Ask the customer to agree");
+    await page.getByTestId("health-consent-box").check();
     await page.getByTestId("health-save").click();
 
     await expect(page.getByTestId("health-values")).toHaveCount(0);
     await page.getByTestId("health-view").click();
     await expect(page.getByTestId("health-values")).toContainText("Synthetic allergy note");
+  });
+
+  test("the full patient profile is kept with consent and erased when consent is withdrawn", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+    await page.getByTestId("health-record").click();
+    await page.getByTestId("health-conditions").fill("Synthetic asthma");
+    await page.getByTestId("health-doctor").fill("Dr Synthetic Example");
+    await page.getByTestId("health-abha").fill("1234");
+    await page.getByTestId("health-consent-box").check();
+    await page.getByTestId("health-save").click();
+    await expect(page.getByText("An ABHA number has 14 digits.")).toBeVisible();
+    await page.getByTestId("health-abha").fill("12-3456-7890-1234");
+    await page.getByTestId("health-save").click();
+
+    await page.getByTestId("customer-health").getByRole("combobox").click();
+    await page.getByRole("option", { name: "Dispensing" }).click();
+    await page.getByTestId("health-view").click();
+    await expect(page.getByTestId("health-values")).toContainText("12-3456-7890-1234");
+    await expect(page.getByTestId("health-values")).toContainText("Dr Synthetic Example");
+    await page.getByTestId("health-withdraw").click();
+    await expect(page.getByTestId("health-values")).toHaveCount(0);
+    await expect(page.getByTestId("customer-health")).toContainText("Nothing recorded yet");
+  });
+
+  test("interest on overdue is set on the customer and worked out on what is late", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+    const card = page.getByTestId("party-interest");
+    await card.getByTestId("interest-edit").click();
+    await card.getByTestId("interest-rate").fill("12");
+    await card.getByTestId("interest-save").click();
+    await expect(card.getByText("Enter both the rate and the basis, or neither.")).toBeVisible();
+    await card.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Simple interest, 365-day year" }).click();
+    await card.getByTestId("interest-save").click();
+    await expect(card.getByTestId("interest-terms")).toContainText("12% a year");
+    await expect(card.getByTestId("interest-total")).toContainText("18.02");
+  });
+
+  test("a customer who is also a supplier is linked and the two sides are netted", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+    const card = page.getByTestId("role-link");
+    await card.getByTestId("role-link-picker-search").fill("sam");
+    await card.getByTestId("role-link-picker-results").getByRole("button").first().click();
+    await expect(card.getByTestId("role-link-name")).toBeVisible();
+    await expect(card.getByTestId("net-position")).toContainText("they owe you");
+    await card.getByTestId("role-unlink").click();
+    await expect(card.getByTestId("role-link-picker-search")).toBeVisible();
   });
 
   test("owner sets a retailer's price level", async ({ page }) => {

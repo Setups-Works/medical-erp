@@ -34,6 +34,9 @@ tags:
   name: Audit
 - description: "How sales went: item-wise first."
   name: Sales reports
+- description: Interest on overdue and the netted position of a customer who is also
+    a supplier.
+  name: Party interest and net position
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
@@ -332,6 +335,8 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: Link a supplier and a customer that are the same business.
+  name: Party role links
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
@@ -356,6 +361,8 @@ tags:
   name: Email notifications
 - description: "Fast search by name, composition, code or barcode."
   name: Medicine search
+- description: Interest rate and basis on overdue payments.
+  name: Party interest
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
 paths:
@@ -5323,6 +5330,23 @@ paths:
       tags:
       - Customers
   /api/v1/customers/{customerId}/health:
+    delete:
+      operationId: withdrawCustomerHealthConsent
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Erased
+        "404":
+          description: COMPLIANCE_HEALTH_NOT_FOUND
+      summary: "The customer withdraws consent: the health notes are erased"
+      tags:
+      - Customer health notes
     get:
       operationId: customerHealthStatus
       parameters:
@@ -5355,7 +5379,8 @@ paths:
       tags:
       - Customer health notes
     put:
-      description: If-Match once something is recorded.
+      description: If-Match once something is recorded. The first save needs consent
+        = true.
       operationId: saveCustomerHealth
       parameters:
       - in: path
@@ -5387,7 +5412,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthSaved"
-          description: "COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID"
+          description: "COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID,\
+            \ COMPLIANCE_BIRTH_DATE_INVALID, COMPLIANCE_ABHA_INVALID"
         "403":
           content:
             application/json:
@@ -5400,6 +5426,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthSaved"
           description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMPLIANCE_CONSENT_REQUIRED
         "503":
           content:
             application/json:
@@ -5698,6 +5730,40 @@ paths:
       summary: "A customer's header figures, outstanding and refill pattern"
       tags:
       - Customer history
+  /api/v1/customers/{customerId}/interest:
+    get:
+      description: Needs the interest setting on and a rate on the customer. Before
+        GST; nothing is posted.
+      operationId: getCustomerInterest
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerInterestReport"
+          description: One line per overdue invoice and the total
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerInterestReport"
+          description: "REPORTING_INTEREST_OFF, REPORTING_INTEREST_NOT_SET"
+      summary: Interest on a customer's overdue invoices
+      tags:
+      - Party interest and net position
   /api/v1/customers/{customerId}/ledger:
     get:
       description: "Posted sales invoices (debit) and posted credit notes (credit),\
@@ -12135,6 +12201,117 @@ paths:
       summary: "Put a customer in a group, or take them out"
       tags:
       - Party terms
+  /api/v1/parties/{id}/interest:
+    get:
+      description: ETag = the party's version.
+      operationId: getPartyInterest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: The interest and the basis options; enabled says whether the
+            tenant setting is on
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: Interest on overdue
+      tags:
+      - Party interest
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyInterest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyInterestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: "PARTY_INTEREST_OFF, PARTY_INTEREST_INCOMPLETE, PARTY_INTEREST_RATE_INVALID,\
+            \ PARTY_INTEREST_BASIS_INVALID"
+      summary: Set the interest on overdue
+      tags:
+      - Party interest
+  /api/v1/parties/{id}/net-position:
+    get:
+      description: "Either record of the pair. Shown, never posted."
+      operationId: getPartyNetPosition
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyNetPosition"
+          description: "Receivable, payable and the net"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyNetPosition"
+          description: REPORTING_ROLE_LINK_NOT_FOUND
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyNetPosition"
+          description: REPORTING_NET_OFF
+      summary: "What a customer who is also a supplier owes and is owed, netted"
+      tags:
+      - Party interest and net position
   /api/v1/parties/{id}/opening-balance:
     put:
       description: "If-Match: the party's version."
@@ -12173,6 +12350,33 @@ paths:
       summary: Set or clear the opening balance
       tags:
       - Party terms
+  /api/v1/parties/{id}/role-link:
+    get:
+      operationId: getPartyRoleLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: The link
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: "PARTY_NOT_FOUND, or PARTY_ROLE_LINK_NOT_FOUND when it has\
+            \ none"
+      summary: The link a supplier or customer is in
+      tags:
+      - Party role links
   /api/v1/parties/{id}/terms:
     get:
       description: ETag = the party's version.
@@ -12382,6 +12586,53 @@ paths:
       summary: Option lists of the supplier and customer forms
       tags:
       - Party options
+  /api/v1/party-role-links:
+    post:
+      operationId: createPartyRoleLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyRoleLinkRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: Linked
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: "PARTY_ROLE_LINK_EXISTS, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: "PARTY_ROLE_LINK_INACTIVE, PARTY_ROLE_LINK_GSTIN_DIFFERS"
+      summary: Link a supplier and a customer that are the same business
+      tags:
+      - Party role links
+  /api/v1/party-role-links/{id}:
+    delete:
+      operationId: removePartyRoleLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+      summary: Remove a link
+      tags:
+      - Party role links
   /api/v1/pharmacists:
     get:
       description: "q (2+ characters) finds names and registration numbers containing\
@@ -27754,6 +28005,51 @@ components:
           $ref: "#/components/schemas/CustomerHistoryOutstanding"
         refill:
           $ref: "#/components/schemas/CustomerHistoryRefill"
+    CustomerInterestLine:
+      type: object
+      properties:
+        daysOverdue:
+          type: integer
+          format: int64
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        interest:
+          type: string
+        openAmount:
+          type: string
+    CustomerInterestReport:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerInterestLine"
+        notes:
+          type: array
+          items:
+            type: string
+        ratePct:
+          type: string
+        totalInterest:
+          type: string
+        totalOverdue:
+          type: string
     CustomerLedgerBalance:
       type: object
       properties:
@@ -30062,12 +30358,26 @@ components:
     Health:
       type: object
       properties:
+        abhaNumber:
+          type: string
         allergies:
           type: string
+        birthDate:
+          type: string
+          format: date
         birthYear:
           type: integer
           format: int32
+        chronicConditions:
+          type: string
+        consentAt:
+          type: string
+          format: date-time
+        consentVersion:
+          type: string
         gender:
+          type: string
+        regularDoctor:
           type: string
         version:
           type: integer
@@ -30075,16 +30385,33 @@ components:
     HealthRequest:
       type: object
       properties:
+        abhaNumber:
+          type: string
+          maxLength: 20
+          minLength: 0
         allergies:
           type: string
           maxLength: 500
           minLength: 0
+        birthDate:
+          type: string
+          format: date
         birthYear:
           type: integer
           format: int32
+        chronicConditions:
+          type: string
+          maxLength: 500
+          minLength: 0
+        consent:
+          type: boolean
         gender:
           type: string
           maxLength: 50
+          minLength: 0
+        regularDoctor:
+          type: string
+          maxLength: 120
           minLength: 0
     HealthSaved:
       type: object
@@ -30095,6 +30422,17 @@ components:
     HealthStatus:
       type: object
       properties:
+        consentAt:
+          type: string
+          format: date-time
+        consentRecorded:
+          type: boolean
+        consentText:
+          type: string
+        consentVersion:
+          type: string
+        currentConsentVersion:
+          type: string
         genders:
           type: array
           items:
@@ -33723,6 +34061,38 @@ components:
         groupId:
           type: string
           format: uuid
+    PartyInterestRequest:
+      type: object
+      properties:
+        basis:
+          type: string
+          maxLength: 50
+          minLength: 0
+        ratePct:
+          type: string
+          maxLength: 9
+          minLength: 0
+    PartyInterestTermsView:
+      type: object
+      properties:
+        bases:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        basis:
+          type: string
+        basisLabel:
+          type: string
+        enabled:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        ratePct:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyIssue:
       type: object
       properties:
@@ -33953,6 +34323,32 @@ components:
         version:
           type: integer
           format: int64
+    PartyNetPosition:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        net:
+          type: string
+        netSide:
+          type: string
+        note:
+          type: string
+        payable:
+          type: string
+        receivable:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
     PartyOptions:
       type: object
       properties:
@@ -34022,6 +34418,37 @@ components:
           type: string
         registrationType:
           type: string
+    PartyRoleLinkRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - customerId
+      - supplierId
+    PartyRoleLinkView:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyTerms:
       type: object
       properties:
@@ -35196,6 +35623,8 @@ components:
         sgst:
           type: string
         status:
+          type: string
+        supplierGstWarning:
           type: string
         supplierId:
           type: string

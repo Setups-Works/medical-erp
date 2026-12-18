@@ -44,6 +44,7 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-view">
       <PageHeader eyebrow="Purchase" title={`Purchase invoice ${d.docNo}`} description={`${d.supplierName} · their invoice ${d.supplierInvoiceNo} of ${formatDate(d.supplierInvoiceDate ?? "")} · ${d.branchName}`} className="mb-0" actions={<Badge tint={d.status === "POSTED" ? "green" : d.status === "REVERSED" ? "amber" : "slate"}><span data-testid="purchase-status">{d.status}</span></Badge>} />
+      {d.supplierGstWarning && <Callout tone="warning"><span data-testid="purchase-gst-warning">{d.supplierGstWarning}</span></Callout>}
       {(d.possibleDuplicates ?? []).length > 0 && (
         <Callout tone="warning"><span data-testid="purchase-lookalike">{`This looks like a bill already entered: ${(d.possibleDuplicates ?? []).join(", ")}. Check it isn't the same one.`}</span></Callout>
       )}

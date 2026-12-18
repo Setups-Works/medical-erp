@@ -13,6 +13,8 @@ import { creditDaysText, stateText, supplierHref, supplierLedgerHref, supplierOu
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SupplierBankCard } from "./SupplierBankCard";
 import { PartyTermsCard } from "./PartyTermsCard";
+import { PartyInterestCard } from "./PartyInterestCard";
+import { PartyRoleLinkCard } from "./PartyRoleLinkCard";
 import { PartyTransportCard } from "./PartyTransportCard";
 
 const LIST = "/masters/suppliers/";
@@ -163,6 +165,8 @@ export function SupplierDetailsScreen() {
       <SupplierBankCard supplierId={id} />
       <PartyTermsCard id={id} customer={false} />
       <PartyTransportCard id={id} />
+      <PartyInterestCard id={id} customer={false} />
+      <PartyRoleLinkCard id={id} customer={false} />
       <NotBuilt />
     </div>
   );

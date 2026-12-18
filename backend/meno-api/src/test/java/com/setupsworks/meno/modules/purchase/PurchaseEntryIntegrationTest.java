@@ -189,6 +189,12 @@ class PurchaseEntryIntegrationTest {
         // The same bill typed another way is allowed, with a warning that names the first.
         call(post(INVOICES), a.bearer(), blankFree.replace("SI-0007", "SI/7")).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.possibleDuplicates[0]").value(firstDoc));
+        // A supplier whose GSTIN the portal showed as cancelled is flagged on the bill (PTY-15).
+        assertThat(JsonPath.<String>read(first, "$.supplierGstWarning")).isNull();
+        sql(a, "update party set gst_status = 'CANCELLED', gst_checked_at = now() where id = ?", supplier);
+        call(get(INVOICES + "/" + JsonPath.read(first, "$.id")), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.supplierGstWarning").value(org.hamcrest.Matchers.containsString("cancelled")));
+        sql(a, "update party set gst_status = null, gst_checked_at = null where id = ?", supplier);
         // A typed free quantity is kept, even below the scheme (and then flagged).
         call(post(INVOICES), a.bearer(), blankFree.replace("SI-0007", "SI-X").replace("\"qty\":\"10\",",
                 "\"qty\":\"10\",\"freeQty\":\"0\",")).andExpect(status().isCreated())

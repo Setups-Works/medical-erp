@@ -378,6 +378,12 @@ function PartyForm({ mode, options }: { mode: Mode; options: PartyOptions }) {
           </Field>
         </div>
       </Card>
+
+      {mode === "customer" && (
+        <Callout tone="info" title="After you save">
+          <span data-testid="customer-after-save">On the customer&rsquo;s page you can record the patient profile (age, allergies, long-term conditions, regular doctor, ABHA number) with the customer&rsquo;s agreement, set interest on overdue payments, and link the same business as a supplier. These are asked there so each is done with the customer in front of you.</span>
+        </Callout>
+      )}
     </FormPage>
   );
 }
