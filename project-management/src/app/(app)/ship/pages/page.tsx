@@ -2,17 +2,18 @@
 
 import { Check, ChevronDown, Copy, PartyPopper, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page";
 import { Badge, Button, Input, Progress, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { api, refresh, useMe } from "@/lib/client";
+import { useLive } from "@/components/live";
 import { PHASES } from "@/lib/phase-gate";
 import { COLUMN_TINT, useProductMap } from "@/lib/product";
 import { buildTaskPrompt } from "@/lib/phase-gate";
 import { useReports } from "@/lib/reports";
-import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt } from "@/lib/ship";
+import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose } from "@/lib/ship";
 
 const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Implemented", partial: "Partial", review: "In review", started: "Building", free: "To build" };
 const STATUS_TINT: Record<PageRow["status"], "green" | "amber" | "violet" | "slate"> = { completed: "green", partial: "amber", review: "violet", started: "amber", free: "slate" };
@@ -42,6 +43,44 @@ export default function AllPages() {
   const admin = me?.role === "admin";
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+
+  const { connected } = useLive();
+
+  // Realtime. The Hub already pushes every change (merge workflow, finish-page, ticks) to open tabs; this adds a
+  // 30 s refresh as a safety net when the stream drops, a toast when a page becomes Implemented, and an automatic
+  // feature sync for admins so a feature closes the moment its last page does.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") refresh("/api/product-map", "/api/tasks");
+    }, 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const seen = useRef<Map<string, PageRow["status"]> | null>(null);
+  useEffect(() => {
+    if (!rows) return;
+    const now = new Map(rows.map((r) => [r.page.id, r.status] as [string, PageRow["status"]]));
+    if (seen.current) {
+      for (const r of rows) {
+        const before = seen.current.get(r.page.id);
+        if (before && before !== r.status && r.status === "completed") toast.success(`${r.page.name} is now Implemented`);
+        else if (before && before !== r.status && r.status === "review") toast(`${r.page.name} is in review: PR open`);
+      }
+    }
+    seen.current = now;
+  }, [rows]);
+  const owed = useMemo(() => readyToClose(rows ?? []), [rows]);
+  const syncing = useRef(false);
+  useEffect(() => {
+    if (!admin || owed.length === 0 || syncing.current) return;
+    syncing.current = true;
+    api<{ moved: { number: number }[] }>("/api/phase-gate/sync", { method: "POST" })
+      .then((res) => {
+        refresh("/api/product-map", "/api/tasks");
+        if (res.moved.length) toast.success(`${res.moved.length} feature${res.moved.length === 1 ? "" : "s"} closed automatically: all their pages are Implemented`);
+      })
+      .catch(() => {})
+      .finally(() => setTimeout(() => (syncing.current = false), 60_000));
+  }, [admin, owed.length]);
 
   const featOpen = useMemo(() => openFeaturesByPhase(rows ?? []), [rows]);
 
@@ -117,7 +156,12 @@ export default function AllPages() {
           <div className="flex flex-wrap items-center gap-3">
             {built ? <PartyPopper className="size-5 text-success" /> : null}
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold">{built ? "Software build complete: pages, features and board are all Implemented" : "Software build in progress"}</p>
+              <p className="flex items-center gap-2 text-[15px] font-semibold">
+                <span className={cn("inline-flex items-center gap-1 rounded-xs px-1.5 py-px text-[11px] font-medium", connected ? "at-green tint" : "at-amber tint")} title={connected ? "Updates arrive live: merges, ticks and new PRs appear without reloading" : "Live stream reconnecting; refreshing every 30 s"}>
+                  <span className={cn("size-1.5 rounded-full", connected ? "bg-success" : "bg-warning")} /> {connected ? "Live" : "Reconnecting"}
+                </span>
+                {built ? "Software build complete: pages, features and board are all Implemented" : "Software build in progress"}
+              </p>
               <p className="text-[12.5px] text-ink-3">
                 Pages {o.pages.done}/{o.pages.total} · Features {o.features.done}/{o.features.total} · Board cards {o.board.done}/{o.board.total}: the same three tracks as{" "}
                 <Link href="/build" className="underline">Build plan</Link>, so finishing this list finishes that one.{" "}

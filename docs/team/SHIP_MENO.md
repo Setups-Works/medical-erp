@@ -70,6 +70,10 @@ A feature tagged for an early phase can list a page from a later phase (for exam
 
 **Hub → Pages + prompts** shows the same three tracks as **Build plan** (pages, features, board cards), read from one source (`src/lib/reports.ts`), so the numbers always match. It lists every page with its features and a prompt, and every open board card (foundation, decisions, QA, compliance) with a prompt. When every page, every feature and every board card is Implemented, the banner turns green: the build is complete and Build plan's phase gates are open. The release gates then decide when it is complete. A feature of phase P3 can sit on a P5 to P7 page, so a phase tab lists the pages that hold that phase's open features too.
 
+## Realtime ticks
+
+Pages + prompts updates without a reload. The merge workflow, `finish-page`, `complete-page` and every tick write to MongoDB; the Hub watches those collections (change streams) and pushes each change to every open tab, so a page moves *Building → In review → Implemented* the moment its PR merges. The banner shows **Live** (or **Reconnecting**), a toast announces each page that becomes Implemented, the list also refreshes every 30 s as a safety net, and an admin's open tab closes any feature whose pages are all Implemented automatically (same rule as `sync-features`). Nothing is ticked by the browser except that deterministic rule.
+
 ## Finish everything
 
 Every page prompt, the Builder and the **Finisher** share one "complete means" bar (`COMPLETE_BAR` in `ship.ts`): all features working on the real API, DB + backend + frontend, four-layer validation, nothing hard-coded, tests with no skips, docs updated, unconfirmed rules built as configuration. After a page the AI takes the next free page. **The software is built when every page on Hub → Pages + prompts is Completed**; it is complete when the release gates below are also signed off. The **Finisher** prompt (Ship MENO → Prompts, or the button on Pages + prompts) runs that loop across all pages in phase order.
