@@ -114,6 +114,21 @@ public class CeilingPriceStore {
                 ROW).stream().findFirst();
     }
 
+    /** The entry in force on {@code date} for each of the medicines (those with none are absent); one query. */
+    public java.util.Map<UUID, Row> effectiveForItems(UUID tenantId, java.util.Collection<UUID> itemIds, LocalDate date) {
+        if (itemIds.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<UUID, Row> byItem = new java.util.HashMap<>();
+        for (Row r : jdbc.query(SELECT + " and c.item_id in (:itemIds) and c.valid_from <= :date"
+                + " and (c.valid_to is null or c.valid_to >= :date)",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("itemIds", itemIds).addValue("date", date),
+                ROW)) {
+            byItem.put(r.itemId(), r);
+        }
+        return byItem;
+    }
+
     /** True when another entry of the medicine overlaps the period ({@code to} null = open-ended). */
     public boolean overlaps(UUID tenantId, UUID itemId, LocalDate from, LocalDate to, UUID exceptId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
