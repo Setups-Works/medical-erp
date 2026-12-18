@@ -150,7 +150,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | PR merged | Automatic: put `Hub tasks: #<n>` in the PR; `hub-on-merge.yml` moves the cards to Done (by hand, Nitheesh or Meyyarivu: `merged <n> --pr <url>`) |
 
 - Never move a task to **Done** yourself: the merge of its PR does.
-- Only tasks assigned to the developer (`HUB_AGENT_AS` in `project-management/.env.local`). If `.env.local` is missing, tell the developer to set it up; don't create one with guessed values.
+- Start, check and review only tasks assigned to the developer (`HUB_AGENT_AS` in `project-management/.env.local`); `comment` works on any card, so findings from an accept or review always land on the card. If `.env.local` is missing, tell the developer to set it up; don't create one with guessed values.
 - No secrets, connection strings or patient/customer data in comments.
 - After `review`, do not wait for CI or review: continue with the next task (`npm run agent-task -- next`, then `build-next`), unless it depends on an unmerged PR.
 
