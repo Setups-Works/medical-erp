@@ -47,7 +47,7 @@ test.describe("purchase import mapping wizard", () => {
     await signUpThroughForm(page);
     await page.goto("/purchase/import/");
     await chooseSupplierAndFile(page, "x", "bill.xlsx");
-    await expect(page.getByTestId("import-file-error")).toContainText("Choose a CSV or a PDF file");
+    await expect(page.getByTestId("import-file-error")).toContainText("Choose a CSV, a PDF or a photo");
     await page.getByTestId("purchase-import-centre-link").click();
     await expect(page).toHaveURL(/\/admin\/imports\/$/);
   });
@@ -61,6 +61,31 @@ test.describe("purchase import mapping wizard", () => {
     await page.goto("/purchase/import/");
     await chooseSupplierAndFile(page, pdf, "bill.pdf");
     await expect(page.getByText("bill.pdf: 1 lines")).toBeVisible();
+    await page.getByTestId("import-next").click();
+    await expect(page.getByTestId("import-columns-step")).toContainText("Batch");
+  });
+
+  test("reads a photo of a bill with the text recognition engine", async ({ page }) => {
+    test.setTimeout(120_000);
+    await signUpThroughForm(page);
+    await page.goto("/purchase/import/");
+    await page.getByTestId("import-supplier-picker-results").getByRole("button").first().click();
+    // Draw a bill with big plain text on a canvas in the page, then hand it over as a PNG file.
+    const png = await page.evaluate(() => {
+      const c = document.createElement("canvas");
+      c.width = 1400;
+      c.height = 360;
+      const g = c.getContext("2d")!;
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#000";
+      g.font = "40px Arial";
+      const rows = [["Product", "Batch", "Qty", "Rate", "MRP"], ["Paracetamol", "B101", "10", "20.50", "30.00"], ["Cetirizine", "B202", "5", "8.00", "14.00"]];
+      rows.forEach((r, y) => r.forEach((t, x) => g.fillText(t, 40 + x * 270, 80 + y * 90)));
+      return c.toDataURL("image/png").split(",")[1];
+    });
+    await page.getByTestId("import-file").setInputFiles({ name: "bill.png", mimeType: "image/png", buffer: Buffer.from(png!, "base64") });
+    await expect(page.getByText("bill.png: 2 lines")).toBeVisible({ timeout: 100_000 });
     await page.getByTestId("import-next").click();
     await expect(page.getByTestId("import-columns-step")).toContainText("Batch");
   });

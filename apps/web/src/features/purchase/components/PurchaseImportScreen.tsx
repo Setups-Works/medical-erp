@@ -12,6 +12,7 @@ import { problemMessage } from "@/lib/problem";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useCreatePurchaseInvoice } from "../entryQueries";
 import { useImportMapping, useSaveImportMapping } from "../importQueries";
+import { readImagesTable, readScannedPdfTable } from "../ocrTable";
 import { readPdfTable } from "../pdfTable";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, templateCsv, toEntryLine } from "../importUtils";
@@ -51,6 +52,7 @@ function Wizard() {
   const [invoiceNo, setInvoiceNo] = useState("");
   const [invoiceDate, setInvoiceDate] = useState(() => isoDateInZone("Asia/Kolkata"));
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const mapping = useImportMapping(supplier?.id ?? "");
   const save = useSaveImportMapping(supplier?.id ?? "");
 
@@ -72,17 +74,38 @@ function Wizard() {
     if (!file) return;
     setFileName(file.name);
     let rows: string[][];
+    const explain = (e: unknown, what: string) => {
+      const reason = e instanceof Error ? e.message : "";
+      return reason === "NO_TEXT" ? `No text could be read from this ${what}. Attach it to the invoice and key the lines, or ask the distributor for a CSV.` : reason === "NO_TABLE" ? `Couldn't find the table of medicines in this ${what}. Ask the distributor for a CSV, or key the lines in.` : `Couldn't read this ${what}.`;
+    };
     if (/\.pdf$/i.test(file.name)) {
       try {
         rows = await readPdfTable(file);
       } catch (e) {
-        const reason = e instanceof Error ? e.message : "";
-        return setFileError(reason === "NO_TEXT" ? "This PDF is a picture of a page (a scan), so there is no text to read. Attach it to the invoice and key the lines, or ask the distributor for a CSV or a PDF made from their software." : reason === "NO_TABLE" ? "Couldn't find the table of medicines in this PDF. Ask the distributor for a CSV, or key the lines in." : "Couldn't read this PDF.");
+        if (!(e instanceof Error) || e.message !== "NO_TEXT") return setFileError(explain(e, "PDF"));
+        // A PDF that is only a picture of a page: read it like a photo.
+        setReading(true);
+        try {
+          rows = await readScannedPdfTable(file);
+        } catch (e2) {
+          return setFileError(explain(e2, "PDF"));
+        } finally {
+          setReading(false);
+        }
+      }
+    } else if (/\.(png|jpe?g)$/i.test(file.name)) {
+      setReading(true);
+      try {
+        rows = await readImagesTable([file]);
+      } catch (e) {
+        return setFileError(explain(e, "photo"));
+      } finally {
+        setReading(false);
       }
     } else if (/\.csv$/i.test(file.name)) {
       rows = parseCsv(await file.text());
     } else {
-      return setFileError("Choose a CSV or a PDF file. From Excel, use Save as and pick CSV. A photo or a scanned PDF can't be read; attach it to the invoice instead.");
+      return setFileError("Choose a CSV, a PDF or a photo (JPEG or PNG). From Excel, use Save as and pick CSV.");
     }
     if (rows.length < 2) return setFileError("This file has no lines under its header.");
     setTable(rows);
@@ -154,9 +177,9 @@ function Wizard() {
               onPick={(id) => setSupplier({ id, name: supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "" })}
             />
           )}
-          <Field label="The bill as a CSV or PDF file" hint="The file stays on this computer: only the column names and item codes are saved. A PDF must have real text (made by the distributor's software), not be a scan.">
+          <Field label="The bill as a CSV, PDF or photo" hint="The file stays on this computer: only the column names and item codes are saved. A photo or a scanned PDF is read by text recognition, which takes up to a minute and can misread, so check every column.">
             <div>
-              <Input ref={fileInput} type="file" accept=".csv,text/csv,.pdf,application/pdf" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
+              <Input ref={fileInput} type="file" accept=".csv,text/csv,.pdf,application/pdf,image/png,image/jpeg" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
               <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} data-testid="import-choose">
                 Choose file
               </Button>
@@ -168,6 +191,7 @@ function Wizard() {
             </Button>
           )}
           {fileError && <p role="alert" className="text-[13px] text-critical" data-testid="import-file-error">{fileError}</p>}
+          {reading && <p className="text-[13px] text-ink-3" role="status" data-testid="import-reading">Reading the picture. This can take a minute.</p>}
           {table && <p className="text-[13px] text-ink-3">{`${fileName}: ${table.length - 1} lines`}</p>}
           {mapping.isError && <Callout tone="critical">{problemMessage(mapping.error, "Couldn't load what was saved for this supplier.")}</Callout>}
           <Button className="self-start" disabled={!supplier || !table || !mapping.data} onClick={toColumns} data-testid="import-next">

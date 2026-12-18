@@ -6250,6 +6250,39 @@ const mockEntries: MockEntry[] = [];
 const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
 const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
+// ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
+const mockLedgers: Record<string, unknown>[] = [
+  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c3", code: "SUP-S1", name: "Sample Distributors", kind: "LIABILITY", system: false, supplier: true, balance: { amount: "1008.00", side: "CR" } },
+];
+const booksHandlers = [
+  http.get(`${API}/accounting/ledgers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    return HttpResponse.json({ asOn: "2026-12-18", kinds: ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"], items: mockLedgers.filter((l) => !q || String(l.name).toLowerCase().includes(q)) });
+  })),
+  http.post(`${API}/accounting/ledgers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { name: string; kind: string; code?: string };
+    if (mockLedgers.some((l) => String(l.name).toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already a ledger with this name.");
+    const row = { id: crypto.randomUUID(), code: b.code || `L${String(mockLedgers.length + 1).padStart(4, "0")}`, name: b.name.trim(), kind: b.kind, system: false, supplier: false, balance: { amount: "0.00", side: null } };
+    mockLedgers.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.get(`${API}/accounting/ledgers/:id/entries`, withAuth(({ params }) => {
+    const l = mockLedgers.find((x) => x.id === params.id);
+    if (!l) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "This ledger doesn't exist.");
+    const cr = l.name === "Sample Distributors";
+    return HttpResponse.json({ id: l.id, code: l.code, name: l.name, kind: l.kind, from: "2026-12-01", to: "2026-12-18", opening: { amount: "0.00", side: null }, truncated: false, closing: l.balance,
+      entries: [{ date: "2026-12-18", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", debit: cr ? null : (l.balance as { amount: string }).amount, credit: cr ? "1008.00" : null, running: l.balance }] });
+  })),
+  http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    return HttpResponse.json({ asOn: "2026-12-18", balanced: true, totalDebit: "954.00", totalCredit: "954.00",
+      rows: mockLedgers.map((l) => ({ id: l.id, code: l.code, name: l.name, kind: l.kind, debit: (l.balance as { side: string }).side === "DR" ? (l.balance as { amount: string }).amount : null, credit: (l.balance as { side: string }).side === "CR" ? "954.00" : null })) });
+  })),
+];
 const purchaseEntryHandlers = [
   http.get(
     `${API}/items/search`,
@@ -10495,6 +10528,7 @@ export const builtHandlers = [
   ...shortcutHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,
+  ...booksHandlers,
   ...reorderHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,

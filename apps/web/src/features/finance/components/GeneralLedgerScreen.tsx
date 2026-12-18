@@ -1,0 +1,56 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { Callout, Card, DataTable, DatePicker, Field, PageHeader, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
+import type { LedgerBook } from "@meno/api-client";
+import { problemMessage } from "@/lib/problem";
+import { useLedgerBook, useLedgers } from "../booksQueries";
+import { BooksGate, showBalance } from "./BooksGate";
+
+type Entry = NonNullable<LedgerBook["entries"]>[number];
+const firstOfMonth = () => `${isoDateInZone("Asia/Kolkata").slice(0, 8)}01`;
+
+/** /finance/ledger?id=… (ACC-06): one ledger's entries between two dates with the opening, a running balance and the closing. */
+export function GeneralLedgerScreen() {
+  const router = useRouter();
+  const id = useSearchParams().get("id") ?? "";
+  const [from, setFrom] = useState(firstOfMonth);
+  const [to, setTo] = useState(() => isoDateInZone("Asia/Kolkata"));
+  const ledgers = useLedgers("", "", "");
+  const book = useLedgerBook(id, from, to);
+  const d = book.data;
+  const columns: TableColumn<Entry>[] = [
+    { key: "date", header: "Date", cell: (r) => formatDate(r.date ?? "") },
+    { key: "what", header: "Entry", cell: (r) => r.narration ?? r.voucherType },
+    { key: "dr", header: "Debit", numeric: true, cell: (r) => (r.debit ? formatMoney(r.debit) : "") },
+    { key: "cr", header: "Credit", numeric: true, cell: (r) => (r.credit ? formatMoney(r.credit) : "") },
+    { key: "bal", header: "Balance", numeric: true, cell: (r) => showBalance(r.running) },
+  ];
+  return (
+    <div className="flex flex-col gap-4" data-testid="general-ledger">
+      <PageHeader eyebrow="Finance" title="General ledger" description="One ledger at a time: what was posted to it, and what it stood at after each entry." className="mb-0" />
+      <BooksGate>
+        <Card className="flex flex-wrap items-end gap-4">
+          <Field label="Ledger" className="min-w-56">
+            <Select value={id} onValueChange={(v) => router.replace(`/finance/ledger/?id=${v}`)} options={(ledgers.data?.items ?? []).map((l) => ({ value: l.id ?? "", label: l.name ?? "" }))} placeholder="Choose a ledger" />
+          </Field>
+          <Field label="From"><DatePicker value={from} onChange={setFrom} /></Field>
+          <Field label="To"><DatePicker value={to} onChange={setTo} /></Field>
+        </Card>
+        {id === "" ? (
+          <p className="text-[13px] text-ink-3">Choose a ledger, or open one from the <Link href="/finance/accounts/" className="underline">chart of accounts</Link>.</p>
+        ) : book.isError ? (
+          <Callout tone="critical">{problemMessage(book.error, "Couldn't load this ledger.")}</Callout>
+        ) : (
+          <>
+            {d && <p className="text-[13.5px] text-ink-2" data-testid="ledger-opening">{`${d.name} · opening ${showBalance(d.opening)} · closing ${showBalance(d.closing)}`}</p>}
+            {d?.truncated && <Callout tone="warning">Only the first 2,000 entries are shown. Choose a shorter period.</Callout>}
+            <DataTable label="Ledger entries" rows={d?.entries ?? []} getKey={(r) => `${r.voucherId}-${r.debit ?? ""}-${r.credit ?? ""}`} columns={columns} loading={book.isPending} emptyTitle="Nothing was posted to this ledger in this period." data-testid="entries-table" />
+          </>
+        )}
+      </BooksGate>
+    </div>
+  );
+}

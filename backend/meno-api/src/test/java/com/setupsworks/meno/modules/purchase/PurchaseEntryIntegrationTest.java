@@ -282,6 +282,49 @@ class PurchaseEntryIntegrationTest {
         assertThat(one(a, "select scheme_pct::text || '/' || discount_pct::text from purchase_line limit 1")).isNotNull();
     }
 
+    @Test
+    void theBooksShowPostedPurchasesAndStayWithTheirBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryj", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentryk", "items-terms");
+        books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String made = call(post(INVOICES), a.bearer(), body(supplier, "SI-B1", item, "B1")).andReturn().getResponse()
+                .getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null).andExpect(status().isOk());
+
+        String books = "/api/v1/accounting";
+        // Trial balance: Dr purchase 900 + input tax 108; Cr the supplier 1008.
+        call(get(books + "/trial-balance"), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.balanced").value(true)).andExpect(jsonPath("$.totalDebit").value("1008.00"))
+                .andExpect(jsonPath("$.totalCredit").value("1008.00")).andExpect(jsonPath("$.rows.length()").value(4));
+        String list = call(get(books + "/ledgers?q=local"), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].balance.amount").value("1008.00"))
+                .andExpect(jsonPath("$.items[0].balance.side").value("CR")).andReturn().getResponse().getContentAsString();
+        String ledger = JsonPath.read(list, "$.items[0].id");
+        call(get(books + "/ledgers/" + ledger + "/entries"), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries.length()").value(1)).andExpect(jsonPath("$.entries[0].credit").value("1008.00"))
+                .andExpect(jsonPath("$.closing.side").value("CR"));
+        // A day before the posting there is nothing.
+        call(get(books + "/trial-balance?asOn=2020-01-01"), a.bearer(), null).andExpect(jsonPath("$.rows.length()").value(0));
+
+        // Another business sees none of it.
+        call(get(books + "/ledgers/" + ledger + "/entries"), b.bearer(), null).andExpect(status().isNotFound());
+        call(get(books + "/ledgers?q=local"), b.bearer(), null).andExpect(jsonPath("$.items.length()").value(0));
+        call(get(books + "/trial-balance"), b.bearer(), null).andExpect(jsonPath("$.rows.length()").value(0));
+
+        // A ledger of your own: a name is needed and cannot repeat; a blank code is made.
+        call(post(books + "/ledgers"), a.bearer(), "{\"name\":\"Shop Rent\",\"kind\":\"EXPENSE\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.startsWith("L")));
+        call(post(books + "/ledgers"), a.bearer(), "{\"name\":\"shop  rent\",\"kind\":\"EXPENSE\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNTING_LEDGER_NAME_TAKEN"));
+        call(post(books + "/ledgers"), a.bearer(), "{\"name\":\"X\",\"kind\":\"NOPE\"}").andExpect(status().isBadRequest());
+        String pharmacist = staffBearer(a, "CASHIER");
+        call(get(books + "/trial-balance"), pharmacist, null).andExpect(status().isForbidden());
+    }
+
     private static String body(UUID supplier, String number, UUID item, String batch) {
         return "{\"supplierId\":\"" + supplier + "\",\"supplierInvoiceNo\":\"" + number + "\",\"supplierInvoiceDate\":\""
                 + LocalDate.now(ZoneId.of("Asia/Kolkata")) + "\",\"lines\":[{\"itemId\":\"" + item + "\",\"batchNo\":\""

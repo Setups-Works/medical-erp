@@ -51,11 +51,32 @@ export function tableFromRows(rows: readonly string[][]): string[][] | null {
   return [named, ...body.map((r) => [...r, ...Array.from({ length: Math.max(0, head.length - r.length) }, () => "")])];
 }
 
-/** Reads a PDF's text layer in the browser. Throws a message for a PDF with no text (a scan) or no recognisable table. */
-export async function readPdfTable(file: File): Promise<string[][]> {
+async function openPdf(file: File) {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+}
+
+/** Each page of a PDF drawn to a picture (twice the page size, for the OCR), for a PDF that is only a scan. */
+export async function renderPdfPages(file: File): Promise<Blob[]> {
+  const doc = await openPdf(file);
+  const pages: Blob[] = [];
+  for (let n = 1; n <= doc.numPages; n += 1) {
+    const page = await doc.getPage(n);
+    const viewport = page.getViewport({ scale: 2 });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvas, viewport }).promise;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (blob) pages.push(blob);
+  }
+  return pages;
+}
+
+/** Reads a PDF's text layer in the browser. Throws a message for a PDF with no text (a scan) or no recognisable table. */
+export async function readPdfTable(file: File): Promise<string[][]> {
+  const doc = await openPdf(file);
   const rows: string[][] = [];
   for (let n = 1; n <= doc.numPages; n += 1) {
     const content = await (await doc.getPage(n)).getTextContent();

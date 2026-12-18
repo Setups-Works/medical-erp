@@ -105,6 +105,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Chart of accounts, general ledger and trial balance."
+  name: Books
 - description: "Which invoices of one customer are still open, and how old they are."
   name: Customer outstanding
 - description: "What each role may do, permission by permission."
@@ -357,6 +359,102 @@ tags:
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
 paths:
+  /api/v1/accounting/ledgers:
+    get:
+      operationId: listLedgers
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: asOn
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerList"
+          description: Up to 1000 ledgers; balances are an amount and Dr or Cr
+      summary: The chart of accounts with each ledger's balance on a day
+      tags:
+      - Books
+    post:
+      description: A blank code is made for you.
+      operationId: addLedger
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerView"
+          description: "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_CODE_TAKEN"
+      summary: Add a ledger of your own
+      tags:
+      - Books
+  /api/v1/accounting/ledgers/{id}/entries:
+    get:
+      operationId: ledgerBook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBook"
+          description: "Entries oldest first, up to 2000"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBook"
+          description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
+      summary: "One ledger's entries between two dates, with the opening, a running\
+        \ balance and the closing"
+      tags:
+      - Books
   /api/v1/accounting/opening-balance-check:
     get:
       description: "Adds the opening balances of suppliers, customers and retailers\
@@ -374,6 +472,27 @@ paths:
       summary: "Total opening debits and credits, and their difference"
       tags:
       - Opening balances
+  /api/v1/accounting/trial-balance:
+    get:
+      operationId: trialBalance
+      parameters:
+      - in: query
+        name: asOn
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialBalance"
+          description: "Ledgers the books have touched, Dr or Cr, and whether the\
+            \ sides agree"
+      summary: Trial balance on a day
+      tags:
+      - Books
   /api/v1/activity:
     get:
       description: "Filter by person, area of the product and period (from inclusive,\
@@ -1271,6 +1390,7 @@ paths:
           - SUPPLIER_PRICE
           - RATE_CONTRACT
           - VOUCHER
+          - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -1495,6 +1615,7 @@ paths:
           - SUPPLIER_PRICE
           - RATE_CONTRACT
           - VOUCHER
+          - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -24482,6 +24603,13 @@ components:
           format: int32
         url:
           type: string
+    Balance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
     BankAccount:
       type: object
       properties:
@@ -28860,6 +28988,30 @@ components:
           format: date
       required:
       - validTo
+    EntryView:
+      type: object
+      properties:
+        credit:
+          type: string
+        date:
+          type: string
+          format: date
+        debit:
+          type: string
+        narration:
+          type: string
+        running:
+          $ref: "#/components/schemas/Balance"
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+        voucherId:
+          type: string
+          format: uuid
+        voucherType:
+          type: string
     ExpiryAction:
       type: object
       properties:
@@ -31878,6 +32030,84 @@ components:
           type: string
         widthMm:
           type: string
+    LedgerBook:
+      type: object
+      properties:
+        closing:
+          $ref: "#/components/schemas/Balance"
+        code:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryView"
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        opening:
+          $ref: "#/components/schemas/Balance"
+        to:
+          type: string
+          format: date
+        truncated:
+          type: boolean
+    LedgerList:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerView"
+        kinds:
+          type: array
+          items:
+            type: string
+    LedgerRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          minLength: 0
+        kind:
+          type: string
+          maxLength: 20
+          minLength: 0
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - kind
+      - name
+    LedgerView:
+      type: object
+      properties:
+        balance:
+          $ref: "#/components/schemas/Balance"
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        supplier:
+          type: boolean
+        system:
+          type: boolean
     LegalHoldRequest:
       type: object
       properties:
@@ -40856,6 +41086,38 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/UserView"
+    TrialBalance:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        balanced:
+          type: boolean
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrialRow"
+        totalCredit:
+          type: string
+        totalDebit:
+          type: string
+    TrialRow:
+      type: object
+      properties:
+        code:
+          type: string
+        credit:
+          type: string
+        debit:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
     Unit:
       type: object
       properties:

@@ -66,8 +66,7 @@ class PurchaseVoucherPoster {
         add(entries, store.systemLedger(e.tenantId(), "INPUT_IGST", userId, now), "DR", e.igst());
         UUID roundOff = store.systemLedger(e.tenantId(), "ROUND_OFF", userId, now);
         add(entries, roundOff, e.roundOff().signum() >= 0 ? "DR" : "CR", e.roundOff().abs());
-        UUID party = store.partyLedger(e.tenantId(), supplier.id(), "SUP-" + supplier.code(), supplier.name(), userId,
-                now);
+        UUID party = store.partyLedger(e.tenantId(), supplier.id(), supplierCode(supplier), supplier.name(), userId, now);
         add(entries, party, "CR", e.grandTotal());
         post(e.tenantId(), e.branchId(), POSTED, e.docDate(), e.invoiceId(), "Purchase " + e.docNo(), entries, userId,
                 now);
@@ -86,6 +85,12 @@ class PurchaseVoucherPoster {
                 .map(x -> new Entry(x.ledgerId(), "DR".equals(x.side()) ? "CR" : "DR", x.amount())).toList();
         post(e.tenantId(), e.branchId(), REVERSAL, e.on(), e.invoiceId(), "Reversal of purchase " + e.docNo(), flipped,
                 TenantContext.userId().orElse(null), clock.instant());
+    }
+
+    /** The ledger code of a supplier: their own code, or the start of their id when they have none. */
+    static String supplierCode(SupplierLookup.SupplierRef s) {
+        String own = s.code() == null ? "" : s.code().replaceAll("[^A-Za-z0-9._/-]", "");
+        return "SUP-" + (own.isEmpty() ? s.id().toString().substring(0, 8) : own);
     }
 
     private void post(UUID tenantId, UUID branchId, String type, java.time.LocalDate date, UUID invoiceId,

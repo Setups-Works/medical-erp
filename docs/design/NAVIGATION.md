@@ -61,7 +61,7 @@ Rules:
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` | `compliance.doctor.view` |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |
-| Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` |  |
+| Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` | `accounting.books.view` |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  |  |
 | Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  |  |
 | Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  |  |
@@ -75,7 +75,8 @@ Rules:
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  |  |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  |  |
-| Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  |  |
+| Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  | `accounting.books.view` |
+| Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` |  |
 | Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  |  |
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |

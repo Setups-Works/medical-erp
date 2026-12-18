@@ -321,6 +321,13 @@ export const keys = {
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
 
+  // the books (accounting /api/v1/accounting, ACC-03, ACC-06, ACC-08)
+  books: {
+    all: ["books"] as const,
+    ledgers: (kind: string, q: string, asOn: string) => ["books", "ledgers", kind, q, asOn] as const,
+    book: (id: string, from: string, to: string) => ["books", "book", id, from, to] as const,
+    trial: (asOn: string) => ["books", "trial", asOn] as const,
+  },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
   // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)

@@ -103,6 +103,13 @@ public class VoucherStore {
                 new MapSqlParameterSource("tenantId", tenantId).addValue("c", systemCode), UUID.class);
     }
 
+    /** The system code of the cash or bank ledger a payment mode settles to; null for an unknown mode. */
+    public String modeLedger(UUID tenantId, String modeCode) {
+        return jdbc.queryForList("select ledger_system_code from payment_mode where tenant_id = :tenantId and code = :c",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("c", modeCode), String.class).stream().findFirst()
+                .orElse(null);
+    }
+
     /** The supplier's own ledger (a liability), made the first time they are posted. */
     public UUID partyLedger(UUID tenantId, UUID partyId, String code, String name, UUID userId, Instant now) {
         var found = jdbc.queryForList("select id from ledger_account where tenant_id = :tenantId and party_id = :p",

@@ -337,6 +337,12 @@ class SupplierPaymentIntegrationTest {
 
     // ------------------------------------------------------------------ reversal
 
+    private String voucher(SignedUp owner) {
+        return TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.queryForObject(
+                "select string_agg(l.name || ' ' || e.side || ' ' || e.amount::text, '; ' order by e.line_no) "
+                        + "from voucher_entry e join ledger_account l on l.id = e.ledger_id", String.class));
+    }
+
     @Test
     void reversalIsFinalAndRestoresTheBill() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "payrev", "items-terms");
@@ -348,6 +354,8 @@ class SupplierPaymentIntegrationTest {
         UUID id = UUID.fromString(JsonPath.read(recordOk(owner, body(supplier, books.branch(), TODAY, "1000", "BANK",
                 "[" + alloc(bill, "1000") + "]", null)), "$.id"));
         outstanding(owner, supplier).andExpect(jsonPath("$.bills.length()").value(0));
+        // The books: Dr the supplier, Cr bank (the mode is not CASH).
+        assertThat(voucher(owner)).isEqualTo("Reverse Supplier DR 1000.0000; Bank Account CR 1000.0000");
 
         act(owner, id, "reverse", "0", "{\"reason\":\"\"}").andExpect(status().isBadRequest());
         act(owner, id, "reverse", "0", "{\"reason\":\"Wrong supplier\"}").andExpect(status().isOk())
@@ -356,6 +364,12 @@ class SupplierPaymentIntegrationTest {
                 .andExpect(jsonPath("$.bills[0].openAmount").value("1000.0000"))
                 .andExpect(jsonPath("$.totals.payments").value("0.0000"));
         ledger(owner, supplier).andExpect(jsonPath("$.entries.length()").value(1));
+        // The books mirror it: two vouchers and every ledger back to nothing.
+        assertThat(TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.queryForObject(
+                "select count(*) from voucher", Integer.class))).isEqualTo(2);
+        assertThat(TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.queryForObject(
+                "select coalesce(sum(case side when 'DR' then amount else -amount end), 0) from voucher_entry",
+                java.math.BigDecimal.class))).isEqualByComparingTo("0");
         // Final: not reversible twice, not clearable, and the bill can be paid again.
         act(owner, id, "reverse", "1", "{\"reason\":\"Again\"}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PAYMENT_STATE_INVALID"));
