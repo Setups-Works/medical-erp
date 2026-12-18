@@ -2,7 +2,9 @@ package com.setupsworks.meno.modules.returns.api;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -19,4 +21,7 @@ public interface CreditNoteLedgerSource {
 
     /** Every posted, not-refunded credit note given to the customer, all branches and dates, oldest first (date, then id). */
     List<LedgerCreditNote> postedCreditNotes(UUID tenantId, UUID customerId);
+
+    /** The same notes for many customers in one query (the credit limit list), keyed by customer id, oldest first. */
+    Map<UUID, List<LedgerCreditNote>> postedCreditNotesOf(UUID tenantId, Collection<UUID> customerIds);
 }

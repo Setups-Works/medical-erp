@@ -25,6 +25,11 @@ tags:
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
+- description: "Customers with their credit limit, what they owe and how much credit\
+    \ is left."
+  name: Credit limit list
+- description: "A customer's credit limit, credit days and overrides."
+  name: Credit limit
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
@@ -1220,6 +1225,7 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - CUSTOMER_GROUP
+          - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
@@ -1438,6 +1444,7 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - CUSTOMER_GROUP
+          - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
@@ -4549,6 +4556,311 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/credit/customers:
+    get:
+      description: "Active customers and retailers (not merged), biggest share of\
+        \ the limit used first, then by name; a customer with no limit last. status\
+        \ = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches\
+        \ name, code or phone. The summary counts follow q, not status. Outstanding\
+        \ is the ledger balance as of today (never below 0), before receipts. Money\
+        \ is a decimal string with 4 places; availableCredit is negative when over\
+        \ the limit."
+      operationId: listCustomerCredit
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListPage"
+          description: "One page of customers, the summary and the bounds"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListPage"
+          description: "PARTY_CREDIT_STATUS_INVALID, PARTY_CREDIT_SEARCH_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Customers with credit limit, outstanding and status"
+      tags:
+      - Credit limit list
+  /api/v1/credit/customers/{id}/history:
+    get:
+      description: "The newest 50 entries from the audit log, newest first: limit\
+        \ and days changes with the reason, override granted, taken back and used."
+      operationId: getCustomerCreditHistory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditHistoryEntry"
+          description: The entries
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditHistoryEntry"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditHistoryEntry"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "Who changed a customer's credit terms, and overrides"
+      tags:
+      - Credit limit
+  /api/v1/credit/customers/{id}/overrides:
+    get:
+      description: "Includes used, revoked and expired ones. An override past its\
+        \ time shows EXPIRED."
+      operationId: listCustomerCreditOverrides
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditOverride"
+          description: The overrides
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditOverride"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "A customer's overrides, newest first"
+      tags:
+      - Credit limit
+    post:
+      description: A time-boxed permission for ONE bill of up to amount rupees. The
+        customer must have a limit and no other override in force. validUntil is at
+        most meno.credit.override-max-hours ahead of the server clock. It never lifts
+        any rule but the credit limit.
+      operationId: grantCustomerCreditOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditOverrideRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: Granted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: "PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID, PARTY_CREDIT_OVERRIDE_UNTIL_INVALID,\
+            \ PARTY_CREDIT_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CUSTOMER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: "PARTY_CREDIT_OVERRIDE_EXISTS, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CREDIT_NO_LIMIT
+      summary: Let one bill go above the credit limit
+      tags:
+      - Credit limit
+  /api/v1/credit/customers/{id}/overrides/{overrideId}/revoke:
+    post:
+      operationId: revokeCustomerCreditOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: overrideId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: Revoked
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: "PARTY_CUSTOMER_NOT_FOUND, PARTY_CREDIT_OVERRIDE_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CREDIT_OVERRIDE_NOT_ACTIVE
+      summary: Take back an override that is still in force
+      tags:
+      - Credit limit
+  /api/v1/credit/customers/{id}/terms:
+    put:
+      description: "If-Match: the customer's version (the list row's). An empty creditLimit\
+        \ removes the limit. A reason is needed for every change; a save that changes\
+        \ nothing is a no-op. Audited."
+      operationId: setCustomerCreditTerms
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditTermsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: Saved (or nothing to change); ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: "PARTY_CREDIT_LIMIT_INVALID, PARTY_CREDIT_DAYS_INVALID, PARTY_CREDIT_REASON_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier, a doctor or another\
+            \ tenant's customer)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+      summary: Set a customer's credit limit and credit days
+      tags:
+      - Credit limit
   /api/v1/customer-groups:
     get:
       operationId: listCustomerGroups
@@ -24574,6 +24886,230 @@ components:
           $ref: "#/components/schemas/ItemDetail"
         profile:
           $ref: "#/components/schemas/ItemProfile"
+    CreditHistoryEntry:
+      type: object
+      properties:
+        amount:
+          type: string
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        newDays:
+          type: integer
+          format: int32
+        newLimit:
+          type: string
+        oldDays:
+          type: integer
+          format: int32
+        oldLimit:
+          type: string
+        reason:
+          type: string
+        summary:
+          type: string
+    CreditListLimits:
+      type: object
+      properties:
+        maxDays:
+          type: integer
+          format: int32
+        maxLimit:
+          type: string
+        nearLimitPct:
+          type: string
+        overrideMaxHours:
+          type: integer
+          format: int32
+    CreditListOverride:
+      type: object
+      properties:
+        amount:
+          type: string
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        validUntil:
+          type: string
+          format: date-time
+    CreditListPage:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditListRow"
+        limits:
+          $ref: "#/components/schemas/CreditListLimits"
+        notes:
+          type: array
+          items:
+            type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/CreditListSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CreditListRow:
+      type: object
+      properties:
+        availableCredit:
+          type: string
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        oldestInvoiceAgeDays:
+          type: integer
+          format: int64
+        outstanding:
+          type: string
+        overdueAmount:
+          type: string
+        override:
+          $ref: "#/components/schemas/CreditListOverride"
+        status:
+          type: string
+        type:
+          type: string
+        utilisationPct:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CreditListSummary:
+      type: object
+      properties:
+        nearLimitCount:
+          type: integer
+          format: int64
+        noLimitCount:
+          type: integer
+          format: int64
+        okCount:
+          type: integer
+          format: int64
+        overLimitCount:
+          type: integer
+          format: int64
+        overdueCount:
+          type: integer
+          format: int64
+    CreditOverride:
+      type: object
+      properties:
+        amount:
+          type: string
+        grantedAt:
+          type: string
+          format: date-time
+        grantedBy:
+          type: string
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        revokedAt:
+          type: string
+          format: date-time
+        revokedBy:
+          type: string
+        status:
+          type: string
+        usedAmount:
+          type: string
+        usedAt:
+          type: string
+          format: date-time
+        usedDocumentId:
+          type: string
+          format: uuid
+        validUntil:
+          type: string
+          format: date-time
+    CreditOverrideRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "^\\d{1,12}(\\.\\d{1,2})?$"
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+        validUntil:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - reason
+      - validUntil
+    CreditTerms:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CreditTermsRequest:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+          minimum: 0
+        creditLimit:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "^$|^\\d{1,12}(\\.\\d{1,2})?$"
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - reason
     CustomerDetail:
       type: object
       properties:

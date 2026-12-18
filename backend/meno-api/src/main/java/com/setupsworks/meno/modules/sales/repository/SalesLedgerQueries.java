@@ -20,6 +20,28 @@ public class SalesLedgerQueries {
         this.jdbc = jdbc;
     }
 
+    /** One query for many customers; the rows are grouped by customer, oldest first. */
+    public java.util.Map<UUID, List<LedgerInvoice>> postedInvoicesOf(UUID tenantId, java.util.Collection<UUID> customerIds) {
+        java.util.Map<UUID, List<LedgerInvoice>> byCustomer = new java.util.LinkedHashMap<>();
+        if (customerIds.isEmpty()) {
+            return byCustomer;
+        }
+        jdbc.query("""
+                select i.party_id, i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.grand_total
+                  from sales_invoice i
+                  join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
+                 where i.tenant_id = :tenantId and i.party_id in (:ids) and i.status = 'POSTED'
+                 order by i.doc_date, i.id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", customerIds),
+                rs -> {
+                    byCustomer.computeIfAbsent(rs.getObject("party_id", UUID.class), k -> new java.util.ArrayList<>())
+                            .add(new LedgerInvoice(rs.getObject("id", UUID.class), rs.getString("doc_no"),
+                                    rs.getObject("doc_date", LocalDate.class), rs.getObject("branch_id", UUID.class),
+                                    rs.getString("branch_name"), rs.getBigDecimal("grand_total")));
+                });
+        return byCustomer;
+    }
+
     public List<LedgerInvoice> postedInvoices(UUID tenantId, UUID customerId) {
         return jdbc.query("""
                 select i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.grand_total

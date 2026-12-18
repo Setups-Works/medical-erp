@@ -24,4 +24,11 @@ class CreditNoteLedgerService implements CreditNoteLedgerSource {
     public List<LedgerCreditNote> postedCreditNotes(UUID tenantId, UUID customerId) {
         return queries.postedCreditNotes(tenantId, customerId);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, List<LedgerCreditNote>> postedCreditNotesOf(UUID tenantId,
+            java.util.Collection<UUID> customerIds) {
+        return queries.postedCreditNotesOf(tenantId, customerIds);
+    }
 }

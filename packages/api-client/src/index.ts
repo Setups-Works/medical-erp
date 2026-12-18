@@ -581,3 +581,13 @@ export type PartyMergeResult = S["PartyMergeResult"];
 export type LicenseState = S["LicenseState"];
 export type LicenseLimits = S["LicenseLimits"];
 export type LicensePlan = S["LicensePlan"];
+
+// Customer credit limit (PTY-07)
+export type CreditListPage = S["CreditListPage"];
+export type CreditListRow = S["CreditListRow"];
+export type CreditListLimits = S["CreditListLimits"];
+export type CreditListSummary = S["CreditListSummary"];
+export type CreditListOverride = S["CreditListOverride"];
+export type CreditOverride = S["CreditOverride"];
+export type CreditTerms = S["CreditTerms"];
+export type CreditHistoryEntry = S["CreditHistoryEntry"];

@@ -2,7 +2,9 @@ package com.setupsworks.meno.modules.sales.api;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -18,4 +20,10 @@ public interface SalesLedgerSource {
 
     /** Every posted invoice made out to the customer, all branches and dates, oldest first (date, then id). */
     List<LedgerInvoice> postedInvoices(UUID tenantId, UUID customerId);
+
+    /**
+     * The same documents for many customers in one query (the credit limit list): each customer's invoices oldest
+     * first, keyed by customer id. A customer with no invoice has no entry.
+     */
+    Map<UUID, List<LedgerInvoice>> postedInvoicesOf(UUID tenantId, Collection<UUID> customerIds);
 }
