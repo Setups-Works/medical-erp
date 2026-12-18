@@ -289,13 +289,19 @@ meno:
       api-key: ${MENO_GSTIN_API_KEY:}
       timeout: ${MENO_GSTIN_TIMEOUT:PT8S}
     medicine:
-      # Indian medicine data (INT-11 / INT-12): none (default; fill by hand) | drugdb. The key is for the paid plan;
+      # Indian medicine data (INT-11 / INT-12): none (default; fill by hand) | drugdb | seed (CAT-10). The key is for the paid plan;
       # keyless access is for evaluation only, and the provider decision is still open (Hub #758) ⚠.
       provider: ${MENO_MEDICINE_PROVIDER:none}
       base-url: ${MENO_MEDICINE_BASE_URL:https://drugdb.in}
       api-key: ${MENO_MEDICINE_API_KEY:}
       timeout: ${MENO_MEDICINE_TIMEOUT:PT5S}
       product-cache-ttl: ${MENO_MEDICINE_PRODUCT_CACHE_TTL:PT1H}
+      # Bundled list (CAT-10): provider "seed" reads a CSV the operator may use (MENO ships no data: no written licence yet,
+      # R-30 / R-46 ⚠). Loaded once at start-up when the table is empty; data-source names where the file came from.
+      seed:
+        file: ${MENO_MEDICINE_SEED_FILE:}
+        data-source: ${MENO_MEDICINE_SEED_DATA_SOURCE:unspecified}
+        batch-size: ${MENO_MEDICINE_SEED_BATCH_SIZE:1000}
     openfda:
       # Drug label reference (INT-10, reference only): none (default) | openfda. The key is optional (it only raises the
       # rate limit) and comes from the environment. Labels change weekly, so a copy is kept for a week. Builder's choice.
