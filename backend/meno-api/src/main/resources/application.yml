@@ -296,6 +296,13 @@ meno:
       provider: ${MENO_PINCODE_PROVIDER:postalpincode}
       base-url: ${MENO_PINCODE_BASE_URL:https://api.postalpincode.in}
       timeout: ${MENO_PINCODE_TIMEOUT:PT5S}
+  crm:
+    # Customer history (CRM-01): how far back the refill pattern looks, how many purchase days a medicine needs before it
+    # is listed (at least 2: one purchase has no gap) and how many medicines are listed. Builder's choice, to confirm.
+    history:
+      refill-window-months: ${MENO_CRM_HISTORY_REFILL_WINDOW_MONTHS:12}
+      refill-min-purchases: ${MENO_CRM_HISTORY_REFILL_MIN_PURCHASES:2}
+      refill-top: ${MENO_CRM_HISTORY_REFILL_TOP:10}
   party:
     # Supplier ledger (PTY-06): upper edges, in days past due, of the ageing buckets (30,60,90 = Not yet due, 1 to 30,
     # 31 to 60, 61 to 90, over 90) and the longest From-To period one request may ask for. Builder's choice, to confirm.

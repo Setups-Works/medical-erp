@@ -117,6 +117,21 @@ export function useSupplierLedger(supplierId: string, filter: LedgerFilter, page
   });
 }
 
+// ---------------------------------------------------------------- customer ledger (reporting read, PTY-06 customer side)
+
+/**
+ * One page of a customer's ledger: entries with a running balance, totals, the branch choices and the API's notes (the first
+ * note says receipts are not recorded, which the screen shows as its banner). The previous page stays while the next loads.
+ */
+export function useCustomerLedger(customerId: string, filter: LedgerFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.customerLedger(customerId, filter, page),
+    queryFn: () => api.get("/api/v1/customers/{customerId}/ledger", { params: { customerId }, query: { ...filter, page, size: LEDGER_PAGE_SIZE } }),
+    enabled: Boolean(customerId),
+    placeholderData: keepPreviousData,
+  });
+}
+
 // ---------------------------------------------------------------- supplier outstanding (reporting read, PTY-06 + ACC-09)
 
 export const OUTSTANDING_PAGE_SIZE = 50;
@@ -134,6 +149,22 @@ export function useSupplierOutstanding(supplierId: string, filter: OutstandingFi
     queryKey: keys.party.supplierOutstanding(supplierId, filter, page),
     queryFn: () => api.get("/api/v1/suppliers/{supplierId}/outstanding", { params: { supplierId }, query: { ...filter, page, size: OUTSTANDING_PAGE_SIZE } }),
     enabled: Boolean(supplierId),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// ---------------------------------------------------------------- customer outstanding (reporting read, PTY-06 + ACC-09)
+
+/**
+ * One page of a customer's open invoices with their age, plus totals and ageing over every open invoice, the branch choices and
+ * the API's notes (the first note says receipts are not recorded, which the screen shows as its banner). The previous page stays
+ * while the next loads.
+ */
+export function useCustomerOutstanding(customerId: string, filter: OutstandingFilter, page: number) {
+  return useQuery({
+    queryKey: keys.party.customerOutstanding(customerId, filter, page),
+    queryFn: () => api.get("/api/v1/customers/{customerId}/outstanding", { params: { customerId }, query: { ...filter, page, size: OUTSTANDING_PAGE_SIZE } }),
+    enabled: Boolean(customerId),
     placeholderData: keepPreviousData,
   });
 }

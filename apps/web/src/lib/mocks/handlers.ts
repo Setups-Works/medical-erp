@@ -1682,7 +1682,7 @@ const addItemHandlers = [
 ];
 
 // ---- categories, therapeutic classes and storage conditions (CAT-06), in memory for the dev session
-type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; updatedAt: string; version: number };
+type MockGroup = { id: string; kind: string; parentId?: string; parentName?: string; name: string; active: boolean; maxDiscountPct?: string; updatedAt: string; version: number };
 type MockStorage = { id: string; name: string; minTempC?: number; maxTempC?: number; coldChain: boolean; active: boolean; updatedAt: string; version: number };
 const mockGroups: MockGroup[] = [];
 const mockStorage: MockStorage[] = [];
@@ -1712,14 +1712,17 @@ const categoryHandlers = [
       const b = await body(request);
       const kind = String(b.kind ?? "");
       const name = str(b.name);
+      const maxRaw = str(b.maxDiscountPct);
       if (kind !== "CATEGORY" && kind !== "THERAPEUTIC_CLASS") return invalid("COMMON_VALIDATION_FAILED", "Choose category or therapeutic class.");
       if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      if (maxRaw && kind !== "CATEGORY") return problem(400, "CATALOG_CATEGORY_DISCOUNT_NOT_ALLOWED", "Discount caps can only be set on medicine categories.");
+      if (maxRaw && (!/^\d{1,3}(\.\d{1,2})?$/.test(maxRaw) || Number(maxRaw) > 100)) return problem(400, "CATALOG_CATEGORY_DISCOUNT_INVALID", "Enter a maximum discount from 0 to 100, with up to 2 decimals.", { field: "maxDiscountPct" });
       const parentId = str(b.parentId);
       const parent = parentId ? mockGroups.find((g) => g.id === parentId) : undefined;
       if (parentId && !parent) return problem(404, "CATALOG_CATEGORY_NOT_FOUND", "This group doesn't exist.");
       if (parent && (parent.kind !== kind || parent.parentId || !parent.active)) return invalid("CATALOG_CATEGORY_PARENT_INVALID", "Pick an active top-level group of the same kind as the parent.");
       if (groupNameTaken(kind, parentId, name)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
-      const group: MockGroup = { id: newId(), kind, parentId, parentName: parent?.name, name, active: true, updatedAt: new Date().toISOString(), version: 0 };
+      const group: MockGroup = { id: newId(), kind, parentId, parentName: parent?.name, name, active: true, maxDiscountPct: maxRaw ? Number(maxRaw).toFixed(2) : undefined, updatedAt: new Date().toISOString(), version: 0 };
       mockGroups.push(group);
       return HttpResponse.json(group, { status: 201, headers: { ETag: '"0"' } });
     }),
@@ -1734,13 +1737,17 @@ const categoryHandlers = [
       if (ifMatchOf(request) !== group.version) return conflict();
       const b = await body(request);
       const name = str(b.name);
+      const maxRaw = str(b.maxDiscountPct);
       if (!name) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+      if (maxRaw && group.kind !== "CATEGORY") return problem(400, "CATALOG_CATEGORY_DISCOUNT_NOT_ALLOWED", "Discount caps can only be set on medicine categories.");
+      if (maxRaw && (!/^\d{1,3}(\.\d{1,2})?$/.test(maxRaw) || Number(maxRaw) > 100)) return problem(400, "CATALOG_CATEGORY_DISCOUNT_INVALID", "Enter a maximum discount from 0 to 100, with up to 2 decimals.", { field: "maxDiscountPct" });
+      const maxDiscountPct = maxRaw ? Number(maxRaw).toFixed(2) : undefined;
       const active = b.active !== false;
-      if (name === group.name && active === group.active) return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
+      if (name === group.name && active === group.active && maxDiscountPct === group.maxDiscountPct) return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
       if (name !== group.name && groupNameTaken(group.kind, group.parentId, name, group.id)) return problem(409, "CATALOG_CATEGORY_NAME_TAKEN", "This name is already used here.");
       if (!active && !group.parentId && mockGroups.some((g) => g.parentId === group.id && g.active)) return problem(409, "CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN", "Make its sub-groups inactive first.");
       if (active && !group.active && group.parentId && !mockGroups.find((g) => g.id === group.parentId)?.active) return problem(409, "CATALOG_CATEGORY_PARENT_INACTIVE", "Make its parent group active first.");
-      Object.assign(group, { name, active, updatedAt: new Date().toISOString(), version: group.version + 1 });
+      Object.assign(group, { name, active, maxDiscountPct, updatedAt: new Date().toISOString(), version: group.version + 1 });
       mockGroups.filter((g) => g.parentId === group.id).forEach((g) => (g.parentName = name));
       return HttpResponse.json(group, { headers: { ETag: `"${group.version}"` } });
     }),
@@ -4723,15 +4730,15 @@ const wholesaleHandlers = [
   ),
 ];
 // ---- customer groups and opening balances (PTY-12, PTY-10). Terms are kept per business and party id in memory.
-type MockCustomerGroup = { id: string; name: string; discountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
+type MockCustomerGroup = { id: string; name: string; discountPct: string | null; maxDiscountPct: string | null; creditLimit: string | null; creditDays: number | null; active: boolean; version: number };
 const mockCustomerGroups: Record<string, MockCustomerGroup[]> = {};
-const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
+const mockTerms: Record<string, { groupId: string | null; openingBalance: string | null; openingSide: string | null; version: number; discountPct?: string | null; maxDiscountPct?: string | null; cashDiscountPct?: string | null; specialDiscountPct?: string | null }> = {};
 const termsOf = (tenantId: string, partyId: string) => (mockTerms[`${tenantId}:${partyId}`] ??= { groupId: null, openingBalance: null, openingSide: null, version: 0 });
 const groupView = (tenantId: string, g: MockCustomerGroup) => ({ ...g, customers: Object.entries(mockTerms).filter(([k, t]) => k.startsWith(`${tenantId}:`) && t.groupId === g.id).length });
 const termsView = (tenantId: string, partyId: string) => {
   const t = termsOf(tenantId, partyId);
   const group = (mockCustomerGroups[tenantId] ?? []).find((g) => g.id === t.groupId);
-  return { partyId, ...t, groupName: group?.name ?? null, groupDiscountPct: group?.discountPct ?? null };
+  return { partyId, ...t, groupName: group?.name ?? null, groupDiscountPct: group?.discountPct ?? null, groupMaxDiscountPct: group?.maxDiscountPct ?? null };
 };
 const twoDp = (v?: string) => (v ? (v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : `${v}.00`) : null);
 const partyTermHandlers = [
@@ -4740,10 +4747,10 @@ const partyTermHandlers = [
     `${API}/customer-groups`,
     withAuth(async ({ tenant, user, request }) => {
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
-      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
       const rows = (mockCustomerGroups[tenant.id] ??= []);
       if (rows.some((g) => g.name.toLowerCase() === b.name.toLowerCase())) return problem(409, "PARTY_GROUP_NAME_TAKEN", "You already have a group with this name.");
-      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
+      const row: MockCustomerGroup = { id: crypto.randomUUID(), name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: 0 };
       rows.push(row);
       return HttpResponse.json(groupView(tenant.id, row), { status: 201 });
     }),
@@ -4754,8 +4761,8 @@ const partyTermHandlers = [
       if (!permissionsOf(user).includes("party.group.manage")) return denied();
       const row = (mockCustomerGroups[tenant.id] ?? []).find((g) => g.id === params.id);
       if (!row) return problem(404, "PARTY_GROUP_NOT_FOUND", "This customer group doesn't exist.");
-      const b = (await request.json()) as { name: string; discountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
-      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
+      const b = (await request.json()) as { name: string; discountPct?: string; maxDiscountPct?: string; creditLimit?: string; creditDays?: number; active: boolean };
+      Object.assign(row, { name: b.name, discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), creditLimit: twoDp(b.creditLimit), creditDays: b.creditDays ?? null, active: b.active, version: row.version + 1 });
       return HttpResponse.json(groupView(tenant.id, row));
     }),
   ),
@@ -4775,10 +4782,39 @@ const partyTermHandlers = [
     `${API}/parties/:id/discounts`,
     withAuth(async ({ tenant, user, request, params }) => {
       if (!permissionsOf(user).includes("party.discount.manage")) return denied();
-      const b = (await request.json()) as { discountPct?: string; cashDiscountPct?: string; specialDiscountPct?: string };
+      const b = (await request.json()) as { discountPct?: string; maxDiscountPct?: string; cashDiscountPct?: string; specialDiscountPct?: string };
       const t = termsOf(tenant.id, String(params.id));
-      Object.assign(t, { discountPct: twoDp(b.discountPct), cashDiscountPct: twoDp(b.cashDiscountPct), specialDiscountPct: twoDp(b.specialDiscountPct), version: t.version + 1 });
+      Object.assign(t, { discountPct: twoDp(b.discountPct), maxDiscountPct: twoDp(b.maxDiscountPct), cashDiscountPct: twoDp(b.cashDiscountPct), specialDiscountPct: twoDp(b.specialDiscountPct), version: t.version + 1 });
       return HttpResponse.json(termsView(tenant.id, String(params.id)));
+    }),
+  ),
+  // Default transport (PTY-26). Options are the platform lists transport_mode / vehicle_type; "meno.mock.transport" = "off" switches the tenant setting off.
+  http.get(
+    `${API}/parties/:id/transport-defaults`,
+    withAuth(({ tenant, user, params }) => {
+      const perms = permissionsOf(user);
+      if (!perms.includes("party.supplier.view") && !perms.includes("party.customer.view")) return denied();
+      return HttpResponse.json(transportView(tenant.id, String(params.id)), { headers: { ETag: `"${transportOf(tenant.id, String(params.id)).version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/transport-defaults`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.transport.manage")) return denied();
+      const id = String(params.id);
+      const t = transportOf(tenant.id, id);
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== t.version) return conflict();
+      if (mockSwitch("meno.mock.transport", "off")) return problem(422, "PARTY_TRANSPORT_DEFAULTS_OFF", "Default transport is switched off. Turn it on in Settings first.");
+      const b = (await request.json()) as { transporterId?: string | null; transportMode?: string | null; vehicleType?: string | null };
+      if (b.transportMode && !TRANSPORT_MODES.some((o) => o.code === b.transportMode)) return problem(422, "PARTY_TRANSPORT_MODE_INVALID", "Choose a transport mode from the list.");
+      if (b.vehicleType && !VEHICLE_TYPES.some((o) => o.code === b.vehicleType)) return problem(422, "PARTY_VEHICLE_TYPE_INVALID", "Choose a vehicle type from the list.");
+      if (b.transporterId && b.transporterId !== t.transporterId) {
+        const found = mastersOf(tenant.id, "transporters").find((m) => m.id === b.transporterId);
+        if (!found?.active) return problem(422, "PARTY_TRANSPORTER_INVALID", "Choose an active transporter from your list.");
+      }
+      Object.assign(t, { transporterId: b.transporterId ?? null, transportMode: b.transportMode ?? null, vehicleType: b.vehicleType ?? null, version: t.version + 1 });
+      return HttpResponse.json(transportView(tenant.id, id), { headers: { ETag: `"${t.version}"` } });
     }),
   ),
   http.put(
@@ -5348,6 +5384,102 @@ const supplierLedgerHandlers = [
     }),
   ),
 ];
+// ---- customer ledger (PTY-06, customer side): synthetic posted sales invoices (Dr) and credit notes (Cr) for a few of the sample
+// customers, same running balance as the API (whole paise). Receipts from customers are not recorded, so none appear.
+// E2E / dev switches, sessionStorage "meno.mock.customerledger" (comma separated): "empty" (every ledger is empty), "many" (the
+// retailer gets 120 more older invoices, so there is a second page), "forbidden" (403), "error" (500), "notfound" (404),
+// "merged" (the customer reads as merged into Demo Regular Customer, with nothing to list); "sample" is the default.
+type CustomerLedgerDoc = { type: "SALES_INVOICE" | "CREDIT_NOTE"; id: string; docNo: string; date: string; branchId: string; branchName: string; paise: number };
+const CUSTOMER_RETAILER = "00000000-0000-4000-8000-000000000b03";
+const CUSTOMER_REGULAR = "00000000-0000-4000-8000-000000000b02";
+const CUSTOMER_OPENING_ONLY = "00000000-0000-4000-8000-000000000b04";
+const customerLedgerDoc = (type: CustomerLedgerDoc["type"], n: number, docNo: string, date: string, paise: number, anna = false): CustomerLedgerDoc => ({
+  type,
+  id: `00000000-0000-4000-8000-0000000f${String(n).padStart(4, "0")}`,
+  docNo,
+  date,
+  branchId: anna ? MOCK_BRANCH_ANNA : MOCK_BRANCH_MAIN,
+  branchName: anna ? "Anna Nagar shop" : "Main shop",
+  paise,
+});
+const CUSTOMER_LEDGER_DOCS: Record<string, CustomerLedgerDoc[]> = {
+  [CUSTOMER_RETAILER]: [
+    customerLedgerDoc("SALES_INVOICE", 1, "INV/26-27/000001", "2026-04-10", 100000),
+    customerLedgerDoc("SALES_INVOICE", 2, "INV/26-27/000002", "2026-05-20", 200000),
+    customerLedgerDoc("CREDIT_NOTE", 3, "CN/26-27/000001", "2026-06-01", 30000),
+    customerLedgerDoc("SALES_INVOICE", 4, "INV/26-27/000004", "2026-11-05", 50000, true),
+    customerLedgerDoc("SALES_INVOICE", 5, "INV/26-27/000005", "2026-12-10", 25000),
+  ],
+  [CUSTOMER_REGULAR]: [customerLedgerDoc("SALES_INVOICE", 11, "INV/26-27/000011", "2026-12-01", 12550)],
+};
+const CUSTOMER_LEDGER_OPENING: Record<string, { paise: number; side: "DR" | "CR" }> = { [CUSTOMER_OPENING_ONLY]: { paise: 150000, side: "DR" } };
+const customerLedgerMode = (name: string) => mockSwitch("meno.mock.customerledger", name);
+const customerDocsFor = (id: string, none: boolean, many: boolean): CustomerLedgerDoc[] => {
+  if (none) return [];
+  const docs = [...(CUSTOMER_LEDGER_DOCS[id] ?? [])];
+  if (many && id === CUSTOMER_RETAILER) {
+    const start = Date.parse("2026-01-01T00:00:00Z");
+    for (let i = 0; i < 120; i++) docs.push(customerLedgerDoc("SALES_INVOICE", 100 + i, `INV/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000));
+  }
+  return docs.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.id.localeCompare(b.id) : a.type === "SALES_INVOICE" ? -1 : 1));
+};
+const customerLedgerDocsOf = (id: string): CustomerLedgerDoc[] => customerDocsFor(id, customerLedgerMode("empty") || customerLedgerMode("merged"), customerLedgerMode("many"));
+const customerLedgerHandlers = [
+  http.get(
+    `${API}/customers/:id/ledger`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.ledger.view") || customerLedgerMode("forbidden")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+      const customer = customersFor(user).find((m) => m.id === id);
+      if (!customer || customerLedgerMode("notfound")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (customerLedgerMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const from = p.get("from");
+      const to = p.get("to");
+      const branchId = p.get("branchId");
+      if (from && to && from > to) return invalid("PARTY_LEDGER_RANGE_INVALID", "The From date must be on or before the To date.");
+      if (from && to && daysBetween(from, to) + 1 > 1100) return invalid("PARTY_LEDGER_RANGE_TOO_LONG", "Choose a period of at most 1100 days.");
+      const merged = customerLedgerMode("merged") ? { intoId: CUSTOMER_REGULAR, intoName: "Demo Regular Customer" } : mergedParties()[id];
+      const all = customerLedgerDocsOf(id);
+      const branches = [...new Map(all.map((d) => [d.branchId, d.branchName])).entries()].map(([bid, name]) => ({ id: bid, name })).sort((a, b) => a.name.localeCompare(b.name));
+      const scope = branchId ? all.filter((d) => d.branchId === branchId) : all;
+      const rec = (!customerLedgerMode("empty") && CUSTOMER_LEDGER_OPENING[id]) || undefined;
+      const partyOpening = branchId || !rec ? 0 : rec.side === "DR" ? rec.paise : -rec.paise;
+      const signed = (d: CustomerLedgerDoc) => (d.type === "SALES_INVOICE" ? d.paise : -d.paise);
+      const windowOpening = partyOpening + scope.filter((d) => from && d.date < from).reduce((a, d) => a + signed(d), 0);
+      const window = scope.filter((d) => (!from || d.date >= from) && (!to || d.date <= to));
+      let balance = windowOpening;
+      const rows = window.map((d) => {
+        balance += signed(d);
+        return { date: d.date, docType: d.type, docNo: d.docNo, docId: d.id, branchId: d.branchId, branchName: d.branchName, debit: paise4(d.type === "SALES_INVOICE" ? d.paise : 0), credit: paise4(d.type === "CREDIT_NOTE" ? d.paise : 0), balance: paise4(balance), balanceSide: customerSideOf(balance) };
+      });
+      const invoiced = window.filter((d) => d.type === "SALES_INVOICE").reduce((a, d) => a + d.paise, 0);
+      const credited = window.filter((d) => d.type === "CREDIT_NOTE").reduce((a, d) => a + d.paise, 0);
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        customer: { id: customer.id, name: customer.name, gstin: customer.gstin, type: customer.type, ...(merged ? { mergedIntoId: merged.intoId, mergedIntoName: merged.intoName } : {}) },
+        openingBalance: { amount: paise4(windowOpening), side: customerSideOf(windowOpening) },
+        openingRecorded: Boolean(rec),
+        entries: page.items,
+        totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance) },
+        branches,
+        notes: [
+          "Receipts from customers are not recorded yet, so the balance is before receipts.",
+          ...(rec ? [] : ["No opening balance is recorded for this customer."]),
+          ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
+          "Every posted invoice made out to this customer counts as owed; bills with no customer on them are not listed. Credit notes settled by refund are left out.",
+        ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+/** A customer's balance is what they owe us: Dr when positive, Cr when negative. */
+const customerSideOf = (p: number) => (p > 0 ? "DR" : p < 0 ? "CR" : "NIL");
 // ---- supplier outstanding (PTY-06 + ACC-09): the open bills of the same synthetic documents (debit notes clear the oldest bills
 // first, due date = bill date + credit days). sessionStorage "meno.mock.supplieroutstanding" (comma separated): "empty", "many"
 // (the first supplier gets 120 more older bills, so there is a second page), "error" (a 500); "sample" is the default.
@@ -5430,6 +5562,273 @@ const supplierOutstandingHandlers = [
           "A payment settles the bills it names first; debit notes and what stays on account are applied to the oldest bills first, so a bill's open amount is its amount less what they cleared.",
           "Payment reminders are not available yet: they need a messaging provider.",
         ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+// ---- customer outstanding (PTY-06 + ACC-09, customer side): the open invoices of the same synthetic documents (credit notes and a
+// Cr opening balance clear the oldest invoices first, a Dr opening balance is the oldest amount; due date = invoice date + the
+// customer's credit days). sessionStorage "meno.mock.customeroutstanding" (comma separated): "empty", "many" (the first retailer
+// gets 120 more older invoices, so there is a second page), "merged", "forbidden", "notfound", "error"; "sample" is the default.
+const customerOutstandingMode = (name: string) => mockSwitch("meno.mock.customeroutstanding", name);
+const customerOutstandingHandlers = [
+  http.get(
+    `${API}/customers/:id/outstanding`,
+    withAuth(({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || customerOutstandingMode("forbidden")) return denied();
+      const id = String(params.id);
+      if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+      const customer = customersFor(user).find((m) => m.id === id);
+      if (!customer || customerOutstandingMode("notfound")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (customerOutstandingMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const branchId = p.get("branchId");
+      const asOf = p.get("asOf") ?? LEDGER_TODAY;
+      if (asOf > LEDGER_TODAY) return invalid("PARTY_LEDGER_ASOF_INVALID", "The as-of date can't be in the future.");
+      const merged = customerOutstandingMode("merged") ? { intoId: CUSTOMER_REGULAR, intoName: "Demo Regular Customer" } : mergedParties()[id];
+      const all = customerDocsFor(id, customerOutstandingMode("empty") || customerOutstandingMode("merged"), customerOutstandingMode("many"));
+      const branches = [...new Map(all.map((d) => [d.branchId, d.branchName])).entries()].map(([bid, name]) => ({ id: bid, name })).sort((a, b) => a.name.localeCompare(b.name));
+      const scope = branchId ? all.filter((d) => d.branchId === branchId) : all;
+      const rec = (!customerOutstandingMode("empty") && CUSTOMER_LEDGER_OPENING[id]) || undefined;
+      const opening = branchId || !rec ? 0 : rec.side === "DR" ? rec.paise : -rec.paise;
+      const aged = scope.filter((d) => d.date <= asOf);
+      const creditDays = customer.creditDays;
+      type Owed = { doc: CustomerLedgerDoc | null; due: string | null; paise: number; open: number };
+      const owed: Owed[] = [
+        ...(opening > 0 ? [{ doc: null, due: null, paise: opening, open: opening }] : []),
+        ...aged.filter((d) => d.type === "SALES_INVOICE").map((d) => ({ doc: d, due: addDays(d.date, creditDays ?? 0) as string | null, paise: d.paise, open: d.paise })).sort((a, b) => (a.due ?? "").localeCompare(b.due ?? "") || a.doc!.date.localeCompare(b.doc!.date) || a.doc!.id.localeCompare(b.doc!.id)),
+      ];
+      let credit = aged.filter((d) => d.type === "CREDIT_NOTE").reduce((a, d) => a + d.paise, 0) + (opening < 0 ? -opening : 0);
+      for (const o of owed) {
+        const take = Math.min(credit, o.open);
+        credit -= take;
+        o.open -= take;
+      }
+      const lateOf = (due: string | null) => (due == null ? null : daysBetween(due, asOf));
+      const sums = [0, 0, 0, 0, 0];
+      for (const o of owed) if (o.open > 0) {
+        const late = lateOf(o.due);
+        const at = late == null || late > 90 ? 4 : late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : 3;
+        sums[at] = (sums[at] ?? 0) + o.open;
+      }
+      const invoices = owed
+        .filter((o) => o.doc && o.open > 0)
+        .map((o) => ({ docId: o.doc!.id, docNo: o.doc!.docNo, docDate: o.doc!.date, dueDate: o.due!, branchId: o.doc!.branchId, branchName: o.doc!.branchName, invoiceAmount: paise4(o.paise), settledByCreditNotes: paise4(o.paise - o.open), openAmount: paise4(o.open), daysOverdue: Math.max(0, lateOf(o.due)!), bucketLabel: outstandingLabel(lateOf(o.due)) }))
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.docNo.localeCompare(b.docNo));
+      const invoiced = aged.filter((d) => d.type === "SALES_INVOICE").reduce((a, d) => a + d.paise, 0);
+      const credited = aged.filter((d) => d.type === "CREDIT_NOTE").reduce((a, d) => a + d.paise, 0);
+      const balance = opening + invoiced - credited;
+      const ageTotal = sums.reduce((a, b) => a + b, 0);
+      const labels = [["Not yet due", null, 0], ["1 to 30 days", 1, 30], ["31 to 60 days", 31, 60], ["61 to 90 days", 61, 90], ["Over 90 days", 91, null]] as const;
+      const openingOpen = owed.find((o) => !o.doc)?.open ?? 0;
+      const page = pageOf(invoices, p);
+      return HttpResponse.json({
+        customer: { id: customer.id, name: customer.name, gstin: customer.gstin, type: customer.type, ...(creditDays == null ? {} : { creditDays }), ...(merged ? { mergedIntoId: merged.intoId, mergedIntoName: merged.intoName } : {}) },
+        asOf,
+        basis: creditDays == null ? "INVOICE_DATE" : "INVOICE_DATE_PLUS_CREDIT_DAYS",
+        openingBalance: { amount: paise4(opening), side: customerSideOf(opening) },
+        openingRecorded: Boolean(rec),
+        openingStillOpen: paise4(openingOpen),
+        invoices: page.items,
+        totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
+        ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
+        branches,
+        notes: [
+          "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
+          ...(rec ? [] : ["No opening balance is recorded for this customer."]),
+          ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
+          ...(openingOpen > 0 ? ["The customer's opening balance has no date, so it counts as the oldest amount: it is not an invoice, and sits in the oldest age bucket until it is cleared."] : []),
+          "Credit notes clear the oldest invoices first, so an invoice's open amount is its amount less the credit notes applied. Credit notes settled by refund are left out.",
+          "Payment reminders are not available yet: they need a messaging provider.",
+        ],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+];
+// ---- customer history, "customer 360" (CRM-01): one retail customer's bills, returns, prescriptions, outstanding and refill pattern.
+// Only the sample retail customer "Demo Regular Customer" has documents (a retailer is a 404, as the API answers). sessionStorage
+// "meno.mock.customerhistory" (comma separated): "empty" (nothing to list), "many" (60 more older bills, so there is a second page),
+// "noprescriptions" (the viewer lacks the prescription view permission: the section is absent, the endpoint is 403), "merged" (the
+// customer reads as merged into Demo Regular Customer), "forbidden" (403), "error" (500), "notfound" (404); "sample" is the default.
+const customerHistoryMode = (name: string) => mockSwitch("meno.mock.customerhistory", name);
+type HistoryBill = { id: string; docNo: string; docDate: string; branchId: string; branchName: string; paise: number; paymentMode?: string };
+const hbill = (n: number, docNo: string, docDate: string, paise: number, paymentMode: string | undefined, anna = false): HistoryBill => ({
+  id: `00000000-0000-4000-8000-0000000e${String(n).padStart(4, "0")}`,
+  docNo,
+  docDate,
+  branchId: anna ? MOCK_BRANCH_ANNA : MOCK_BRANCH_MAIN,
+  branchName: anna ? "Anna Nagar shop" : "Main shop",
+  paise,
+  ...(paymentMode ? { paymentMode } : {}),
+});
+const HISTORY_BILLS: HistoryBill[] = [
+  hbill(11, "INV/26-27/000011", "2026-12-01", 12550, "Cash"),
+  hbill(12, "INV/26-27/000012", "2026-10-30", 48000, "UPI"),
+  hbill(13, "INV/26-27/000013", "2026-10-01", 31025, "Cash", true),
+  hbill(14, "INV/26-27/000014", "2026-08-31", 29500, "Cash"),
+  hbill(15, "INV/26-27/000015", "2026-08-01", 15000, undefined),
+];
+type HistoryNote = { id: string; docNo: string; docDate: string; branchId: string; branchName: string; paise: number; settleMode: string };
+const HISTORY_NOTES: HistoryNote[] = [
+  { id: "00000000-0000-4000-8000-0000000e0021", docNo: "CN/26-27/000021", docDate: "2026-11-05", branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", paise: 8000, settleMode: "ADJUST_OUTSTANDING" },
+  { id: "00000000-0000-4000-8000-0000000e0022", docNo: "CN/26-27/000022", docDate: "2026-09-10", branchId: MOCK_BRANCH_ANNA, branchName: "Anna Nagar shop", paise: 4500, settleMode: "REFUND" },
+];
+const HISTORY_DOCTORS = [
+  { doctorId: "00000000-0000-4000-8000-0000000d0001", doctorName: "Dr Sample Physician" },
+  { doctorId: "00000000-0000-4000-8000-0000000d0002", doctorName: "Dr Example Surgeon" },
+];
+const HISTORY_RX = [
+  { id: "00000000-0000-4000-8000-0000000c0003", rxDate: "2026-10-30", schedule: "H", rxNumber: "RX-1003", bill: HISTORY_BILLS[1]!, doctor: HISTORY_DOCTORS[0]! },
+  { id: "00000000-0000-4000-8000-0000000c0002", rxDate: "2026-08-31", schedule: "H", rxNumber: "RX-1002", bill: HISTORY_BILLS[3]!, doctor: HISTORY_DOCTORS[0]! },
+  { id: "00000000-0000-4000-8000-0000000c0001", rxDate: "2026-08-01", schedule: "H1", rxNumber: "RX-1001", bill: HISTORY_BILLS[4]!, doctor: HISTORY_DOCTORS[1]! },
+];
+const HISTORY_REFILL = [
+  { itemId: "00000000-0000-4000-8000-000000000c01", itemName: "Sample Paracetamol 500 mg Tablet", purchases: 4, lastPurchaseDate: "2026-10-30", typicalGapDays: 30, expectedNext: "2026-11-29" },
+  { itemId: "00000000-0000-4000-8000-000000000c02", itemName: "Sample Cough Syrup 100 ml", purchases: 2, lastPurchaseDate: "2026-10-30", typicalGapDays: 60, expectedNext: "2026-12-29" },
+];
+const historyBillsOf = (id: string): HistoryBill[] => {
+  if (id !== CUSTOMER_REGULAR || customerHistoryMode("empty") || customerHistoryMode("merged")) return [];
+  const bills = [...HISTORY_BILLS];
+  if (customerHistoryMode("many")) {
+    const start = Date.parse("2026-01-01T00:00:00Z");
+    for (let i = 0; i < 60; i++) bills.push(hbill(100 + i, `INV/26-27/${String(900 + i).padStart(6, "0")}`, new Date(start + i * 864e5).toISOString().slice(0, 10), 1000, "Cash"));
+  }
+  return bills.sort((a, b) => b.docDate.localeCompare(a.docDate) || b.id.localeCompare(a.id));
+};
+const historyNotesOf = (id: string): HistoryNote[] => (id !== CUSTOMER_REGULAR || customerHistoryMode("empty") || customerHistoryMode("merged") ? [] : [...HISTORY_NOTES].sort((a, b) => b.docDate.localeCompare(a.docDate)));
+const historyRange = (p: URLSearchParams) => {
+  const from = p.get("from");
+  const to = p.get("to");
+  return { from, to, bad: from && to && from > to ? invalid("PARTY_HISTORY_RANGE_INVALID", "The From date must be on or before the To date.") : null };
+};
+/** The checks every history endpoint shares: permission, shape of the id, the switches, and the customer (retail customers only). */
+const historyGate = (user: MockUser, id: string, needs: string[]) => {
+  const perms = permissionsOf(user);
+  if (!perms.includes("party.customer.view") || needs.some((n) => !perms.includes(n)) || customerHistoryMode("forbidden")) return denied();
+  if (!UUID_SHAPE.test(id)) return invalid("COMMON_VALIDATION_FAILED", "This isn't a valid customer id.");
+  const customer = customersFor(user).find((m) => m.id === id && m.type === "CUSTOMER");
+  if (!customer || customerHistoryMode("notfound")) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+  if (customerHistoryMode("error")) return problem(500, "HTTP_500", "Server error.");
+  return customer;
+};
+const customerHistoryHandlers = [
+  http.get(
+    `${API}/customers/:id/history/summary`,
+    withAuth(({ user, params }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, ["sales.invoice.view"]);
+      if (customer instanceof Response) return customer;
+      const perms = permissionsOf(user);
+      const merged = customerHistoryMode("merged") ? { intoId: CUSTOMER_REGULAR, intoName: "Demo Regular Customer" } : mergedParties()[id];
+      const bills = merged ? [] : historyBillsOf(id);
+      const notes = merged ? [] : historyNotesOf(id);
+      const invoiced = bills.reduce((a, b) => a + b.paise, 0);
+      const credited = notes.reduce((a, n) => a + n.paise, 0);
+      const owed = invoiced - notes.filter((n) => n.settleMode !== "REFUND").reduce((a, n) => a + n.paise, 0);
+      const oldest = bills[bills.length - 1];
+      const showOutstanding = perms.includes("party.outstanding.view") && !merged;
+      return HttpResponse.json({
+        customer: { id: customer.id, code: customer.code, name: customer.name, phone: customer.phone, groupName: "Regulars", ...(customer.creditDays == null ? {} : { creditDays: customer.creditDays }), creditLimit: "5000.0000", active: customer.active, ...(merged ? { mergedIntoId: merged.intoId, mergedIntoName: merged.intoName } : {}) },
+        figures: {
+          billCount: bills.length,
+          invoicedTotal: paise4(invoiced),
+          returnCount: notes.length,
+          creditNotesTotal: paise4(credited),
+          totalBilled: paise4(invoiced - credited),
+          averageBill: paise4(bills.length ? Math.round(invoiced / bills.length) : 0),
+          ...(oldest ? { firstPurchaseDate: oldest.docDate, lastPurchaseDate: bills[0]!.docDate } : {}),
+        },
+        ...(showOutstanding ? { outstanding: { amount: paise4(owed), side: customerSideOf(owed), overdue: paise4(owed), asOf: LEDGER_TODAY } } : {}),
+        refill: { windowFrom: "2025-12-15", windowTo: LEDGER_TODAY, windowMonths: 12, minPurchases: 2, top: 10, items: merged || customerHistoryMode("empty") || id !== CUSTOMER_REGULAR ? [] : HISTORY_REFILL },
+        access: { billsVisible: true, returnsVisible: perms.includes("returns.sales.view"), prescriptionsVisible: perms.includes("compliance.prescription.view") && !customerHistoryMode("noprescriptions"), outstandingVisible: showOutstanding, branchLimited: false },
+        notes: merged
+          ? ["This customer was merged into another one. Its bills and returns are listed under that customer."]
+          : [
+              "Bills are posted invoices made out to this customer. Drafts, cancelled invoices and walk-in bills are not counted.",
+              "Returns are posted credit notes given to this customer, including those paid back as a refund. Total billed is invoices minus credit notes.",
+              "Prescriptions belong to a customer only through the sale they were linked to.",
+            ],
+      });
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/history/bills`,
+    withAuth(({ user, params, request }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, ["sales.invoice.view"]);
+      if (customer instanceof Response) return customer;
+      const p = new URL(request.url).searchParams;
+      const range = historyRange(p);
+      if (range.bad) return range.bad;
+      const merged = customerHistoryMode("merged") ? CUSTOMER_REGULAR : mergedParties()[id]?.intoId;
+      const rows = historyBillsOf(id).filter((b) => (!range.from || b.docDate >= range.from) && (!range.to || b.docDate <= range.to));
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        customerId: id,
+        ...(merged ? { mergedIntoId: merged } : {}),
+        ...(range.from ? { from: range.from } : {}),
+        ...(range.to ? { to: range.to } : {}),
+        items: page.items.map((b) => ({ id: b.id, docNo: b.docNo, docDate: b.docDate, branchId: b.branchId, branchName: b.branchName, total: paise4(b.paise), ...(b.paymentMode ? { paymentMode: b.paymentMode } : {}) })),
+        filteredTotal: paise4(rows.reduce((a, b) => a + b.paise, 0)),
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/history/returns`,
+    withAuth(({ user, params, request }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, ["returns.sales.view"]);
+      if (customer instanceof Response) return customer;
+      const p = new URL(request.url).searchParams;
+      const range = historyRange(p);
+      if (range.bad) return range.bad;
+      const rows = historyNotesOf(id).filter((n) => (!range.from || n.docDate >= range.from) && (!range.to || n.docDate <= range.to));
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        customerId: id,
+        ...(range.from ? { from: range.from } : {}),
+        ...(range.to ? { to: range.to } : {}),
+        items: page.items.map((n) => ({ id: n.id, docNo: n.docNo, docDate: n.docDate, branchId: n.branchId, branchName: n.branchName, total: paise4(n.paise), settleMode: n.settleMode })),
+        filteredTotal: paise4(rows.reduce((a, n) => a + n.paise, 0)),
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+  http.get(
+    `${API}/customers/:id/history/prescriptions`,
+    withAuth(({ user, params, request }) => {
+      const id = String(params.id);
+      const customer = historyGate(user, id, []);
+      if (customer instanceof Response) return customer;
+      if (!permissionsOf(user).includes("compliance.prescription.view") || customerHistoryMode("noprescriptions")) return denied();
+      const bad = rxPurpose(request);
+      if (bad) return bad;
+      const p = new URL(request.url).searchParams;
+      const rows = id === CUSTOMER_REGULAR && !customerHistoryMode("empty") && !customerHistoryMode("merged") ? HISTORY_RX : [];
+      const page = pageOf(rows, p);
+      const counts = new Map<string, { doctorId: string; doctorName: string; prescriptions: number }>();
+      for (const r of rows) counts.set(r.doctor.doctorId, { ...r.doctor, prescriptions: (counts.get(r.doctor.doctorId)?.prescriptions ?? 0) + 1 });
+      return HttpResponse.json({
+        customerId: id,
+        purpose: p.get("purpose"),
+        items: page.items.map((r) => ({ id: r.id, rxDate: r.rxDate, schedule: r.schedule, rxNumber: r.rxNumber, branchId: r.bill.branchId, invoiceId: r.bill.id, invoiceNumber: r.bill.docNo, doctorId: r.doctor.doctorId, doctorName: r.doctor.doctorName })),
+        doctors: [...counts.values()].sort((a, b) => b.prescriptions - a.prescriptions || a.doctorName.localeCompare(b.doctorName)),
+        withoutDoctor: 0,
         page: page.page,
         size: page.size,
         totalItems: page.totalItems,
@@ -6971,6 +7370,39 @@ function salesSetupView(tenantId: string, id: string) {
   const set = mockSalesSetups[`${tenantId}:${id}`];
   return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
 }
+const TRANSPORT_MODES = [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }];
+const VEHICLE_TYPES = [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over dimensional cargo" }];
+const mockTransport: Record<string, { transporterId: string | null; transportMode: string | null; vehicleType: string | null; version: number }> = {};
+const transportOf = (tenantId: string, partyId: string) => (mockTransport[`${tenantId}:${partyId}`] ??= { transporterId: null, transportMode: null, vehicleType: null, version: 0 });
+function transportView(tenantId: string, partyId: string) {
+  const t = transportOf(tenantId, partyId);
+  const transporter = t.transporterId ? mastersOf(tenantId, "transporters").find((m) => m.id === t.transporterId) : undefined;
+  return {
+    partyId, enabled: !mockSwitch("meno.mock.transport", "off"), transporterId: t.transporterId ?? undefined, transporterName: transporter?.name, transporterActive: transporter?.active,
+    transportMode: t.transportMode ?? undefined, transportModeLabel: TRANSPORT_MODES.find((o) => o.code === t.transportMode)?.label,
+    vehicleType: t.vehicleType ?? undefined, vehicleTypeLabel: VEHICLE_TYPES.find((o) => o.code === t.vehicleType)?.label,
+    version: t.version, transportModes: TRANSPORT_MODES, vehicleTypes: VEHICLE_TYPES,
+  };
+}
+// E2E / dev switches, sessionStorage "meno.mock.transporters" (comma separated): "sample" (a few transporters are already there),
+// "empty" (the default), "forbidden" (no access to the lists), "error" (the list answers 500), "conflict" (the next change answers 409).
+const MOCK_SAMPLE_TRANSPORTERS: ReadonlyArray<Pick<MockMaster, "name" | "gstin" | "mobile" | "active">> = [
+  { name: "Speed Cargo", gstin: "33ABCDE1234F1Z7", mobile: "+919876543210", active: true },
+  { name: "Southern Roadways", active: true },
+  { name: "Old Carriers", mobile: "+919123456780", active: false },
+];
+const sampledTransporters = new Set<string>();
+function transporterSwitches(tenantId: string, kind: string | undefined, write: boolean): Response | null {
+  if (kind !== "transporters") return null;
+  if (mockSwitch("meno.mock.transporters", "forbidden")) return denied();
+  if (!write && mockSwitch("meno.mock.transporters", "error")) return problem(500, "HTTP_500", "Server error.");
+  if (write && mockSwitch("meno.mock.transporters", "conflict")) return conflict();
+  if (mockSwitch("meno.mock.transporters", "sample") && !sampledTransporters.has(tenantId)) {
+    sampledTransporters.add(tenantId);
+    mastersOf(tenantId, "transporters").push(...MOCK_SAMPLE_TRANSPORTERS.map((m) => ({ ...m, id: newId(), updatedAt: new Date().toISOString(), version: 0 })));
+  }
+  return null;
+}
 const documentMasterHandlers = [
   // A wholesale customer's price level, route and salesman (PTY-03).
   http.get(
@@ -6995,6 +7427,8 @@ const documentMasterHandlers = [
     withAuth(({ user, tenant, params, request }) => {
       if (!permissionsOf(user).includes("sales.master.view")) return denied();
       if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, false);
+      if (switched) return switched;
       const p = new URL(request.url).searchParams;
       const q = tidyName(p.get("q") ?? "").toLowerCase();
       const active = p.get("active");
@@ -7010,6 +7444,8 @@ const documentMasterHandlers = [
     withAuth(async ({ user, tenant, params, request }) => {
       if (!permissionsOf(user).includes("sales.master.manage")) return denied();
       if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, true);
+      if (switched) return switched;
       const next = checkMaster(params.kind!, { ...(await body(request)), active: true });
       if (next instanceof Response) return next;
       const list = mastersOf(tenant.id, params.kind!);
@@ -7026,6 +7462,8 @@ const documentMasterHandlers = [
       if (!permissionsOf(user).includes("sales.master.manage")) return denied();
       const kind = MASTER_KINDS[params.kind!];
       if (!kind) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, true);
+      if (switched) return switched;
       const list = mastersOf(tenant.id, params.kind!);
       const row = list.find((m) => m.id === params.id);
       if (!row) return problem(404, `SALES_${kind.key}_NOT_FOUND`, `This ${kind.noun} doesn't exist.`);
@@ -7073,7 +7511,7 @@ const SETTING_DEFS = [
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
-  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
+  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "pricing.discount_caps_enabled", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
 ].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string; pattern?: string });
 /** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
 const settingsVersion: Record<string, number> = {};
@@ -9313,11 +9751,6 @@ const REGISTER_SCHEDULES = ["H", "H1", "NDPS"];
 const registerFlag = () => {
   try {
     return sessionStorage.getItem("meno.mock.register");
-// ---------------------------------------------------------------- restricted medicine alerts (compliance RestrictedAlertController, CMP-09)
-// Built from the mock medicines, the drug classification the person recorded and the banned list, like the API. E2E only:
-// sessionStorage "meno.mock.alerts" = "empty" (no restricted medicines), "many" (60 more, to page), or "error" (the list fails).
-const alertFlag = () => {
-    return sessionStorage.getItem("meno.mock.alerts");
   } catch {
     return null;
   }
@@ -9401,6 +9834,18 @@ const registerHandlers = [
     const items = r.rows.slice(page * size, (page + 1) * size).map(registerView);
     return HttpResponse.json({ items, page, size, totalItems: r.rows.length, totalPages: Math.ceil(r.rows.length / size), summary: { entries: items.length, lines: items.reduce((n, e) => n + e.lines.length, 0) } });
   })),
+];
+
+// ---------------------------------------------------------------- restricted medicine alerts (compliance RestrictedAlertController, CMP-09)
+// Built from the mock medicines, the drug classification the person recorded and the banned list, like the API. E2E only:
+// sessionStorage "meno.mock.alerts" = "empty" (no restricted medicines), "many" (60 more, to page), or "error" (the list fails).
+const alertFlag = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.alerts");
+  } catch {
+    return null;
+  }
+};
 type AlertItem = { id: string; name: string; genericName?: string; dosageForm?: string; packLabel?: string; schedule?: string; rxRequired?: boolean };
 const alertItems = (): AlertItem[] => {
   const flag = alertFlag();
@@ -9409,6 +9854,7 @@ const alertItems = (): AlertItem[] => {
   if (flag !== "many") return base;
   const more: AlertItem[] = Array.from({ length: 60 }, (_, n) => ({ id: `00000000-0000-7000-8000-${String(900 + n).padStart(12, "0")}`, name: `Sample Restricted Medicine ${String(n + 1).padStart(2, "0")}`, dosageForm: "Tablet", packLabel: "strip of 10", schedule: "H", rxRequired: true }));
   return [...base, ...more];
+};
 const isRestricted = (i: AlertItem) => i.rxRequired === true || (!!i.schedule && i.schedule !== "OTC");
 const alertWarnings = (i: AlertItem) => {
   const r = i.schedule ? mockRules.get(i.schedule) : undefined;
@@ -9421,6 +9867,7 @@ const alertWarnings = (i: AlertItem) => {
     { key: "REGISTER_REQUIRED", status: reg, text: reg === "REQUIRED" ? "The sale must be entered in the register." : reg === "NOT_REQUIRED" ? "No register entry is needed." : "Not confirmed yet: whether a register entry is needed is not recorded in Drug classification." },
     { key: "RETENTION", status: ret, years: years ?? undefined, text: ret === "REQUIRED" ? `Keep the records for ${years} ${years === 1 ? "year" : "years"}.` : ret === "NOT_REQUIRED" ? "No retention period is recorded (0 years)." : "Not confirmed yet: how long to keep the records is not recorded in Drug classification." },
   ];
+};
 const alertRow = (i: AlertItem, tenantId: string) => {
   const hit = mockBanned.filter((e) => e.tenantId === tenantId && e.status === "ACTIVE" && e.itemId === i.id).sort((a, b) => b.notifiedOn.localeCompare(a.notifiedOn))[0];
   const restricted = isRestricted(i);
@@ -9438,6 +9885,7 @@ const alertRow = (i: AlertItem, tenantId: string) => {
     banned: hit ? { active: true, kind: hit.kind, title: hit.title, batchNo: hit.batchNo, referenceNo: hit.referenceNo, entryCount: 1 } : undefined,
     source: i.schedule ? mockRules.get(i.schedule)?.source : undefined,
   };
+};
 const alertHandlers = [
   http.get(`${API}/compliance/restricted-alerts/options`, withAuth(({ user }) => {
     if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
@@ -9445,12 +9893,15 @@ const alertHandlers = [
       const r = mockRules.get(code);
       const n = [r?.rxRequired, r?.registerRequired, r?.retentionYears].filter((v) => v != null).length;
       return n === 3 ? "RECORDED" : n === 0 ? "NOT_CONFIRMED" : "PARTLY_RECORDED";
+    };
     return HttpResponse.json({ schedules: MOCK_SCHEDULES.map(([code, label]) => ({ code, label, status: recorded(code) })), limits: { minSearchLength: 2, defaultPageSize: 25, maxPageSize: 100 }, mode: "ADVISORY" });
+  })),
   http.get(`${API}/compliance/restricted-alerts/check`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
     const itemId = new URL(request.url).searchParams.get("itemId") ?? "";
     const item = alertItems().find((i) => i.id === itemId);
     return item ? HttpResponse.json({ itemId, mode: "ADVISORY", alert: alertRow(item, user.tenantId) }) : problem(404, "COMPLIANCE_ALERT_ITEM_NOT_FOUND", "We couldn't find that medicine.");
+  })),
   http.get(`${API}/compliance/restricted-alerts`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("compliance.alerts.view")) return denied();
     if (alertFlag() === "error") return problem(500, "HTTP_500", "Server error.");
@@ -9468,12 +9919,15 @@ const alertHandlers = [
     const rows = all
       .filter(({ i, row }) => (!schedule || i.schedule === schedule) && (!onlyBanned || row.banned) && (!q || [i.name, i.genericName].some((v) => v?.toLowerCase().includes(q))))
       .sort((a, b) => order(a.i.schedule) - order(b.i.schedule) || a.i.name.localeCompare(b.i.name));
+    return HttpResponse.json({
       items: rows.slice(page * size, (page + 1) * size).map((r) => r.row),
       page,
       size,
       totalItems: rows.length,
       totalPages: Math.ceil(rows.length / size),
       summary: { restrictedMedicines: all.length, withBannedMatch: all.filter((r) => r.row.banned).length, withUnconfirmedRules: all.filter((r) => r.row.warnings.some((w) => w.status === "NOT_CONFIRMED")).length },
+    });
+  })),
 ];
 
 // ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)
@@ -9581,6 +10035,182 @@ const bannedHandlers = [
   })),
 ];
 
+// ---- customer credit limit (PTY-07, /wholesale/credit): synthetic customers with a limit, days, what they owe and their oldest
+// invoice; changing the terms and overrides work in memory (a reload resets them). sessionStorage "meno.mock.credit" (comma
+// separated): "empty" (no customers), "forbidden", "error" (a 500), "conflict" (the next change answers 409: someone saved
+// first), "noaccess" (the person has no credit permissions); "sample" is the default.
+const creditMode = (name: string) => mockSwitch("meno.mock.credit", name);
+type MockCreditRow = { id: string; code: string; name: string; type: "CUSTOMER" | "RETAILER"; limit: number | null; days: number | null; owes: number; overdue: number; age: number | null; version: number; group?: { name: string; limit: number | null; days: number | null } };
+type MockCreditOverride = { id: string; amount: number; validUntil: string; reason: string; grantedAt: string; status: "ACTIVE" | "REVOKED" };
+type MockCreditHistory = { id: string; at: string; by: string; kind: string; summary: string; oldLimit?: string; newLimit?: string; oldDays?: number; newDays?: number; amount?: string; reason?: string };
+const creditId = (n: number) => `00000000-0000-4000-8000-0000000c${String(n).padStart(4, "0")}`;
+const CREDIT_ROWS: MockCreditRow[] = [
+  { id: creditId(1), code: "CUS-000101", name: "Alpha Medicals", type: "RETAILER", limit: 100000, days: 30, owes: 124500, overdue: 40500, age: 52, version: 0 },
+  { id: creditId(2), code: "CUS-000102", name: "Beta Pharmacy", type: "RETAILER", limit: 200000, days: 45, owes: 172000, overdue: 0, age: 21, version: 0 },
+  { id: creditId(3), code: "CUS-000103", name: "Gamma Clinic Stores", type: "RETAILER", limit: 50000, days: 30, owes: 31000, overdue: 12000, age: 38, version: 0 },
+  { id: creditId(4), code: "CUS-000104", name: "Delta Health Mart", type: "RETAILER", limit: 75000, days: 15, owes: 9000, overdue: 0, age: 6, version: 0 },
+  { id: creditId(5), code: "CUS-000105", name: "Epsilon Chemists", type: "RETAILER", limit: null, days: 30, owes: 18000, overdue: 18000, age: 70, version: 0 },
+  { id: creditId(6), code: "CUS-000106", name: "Demo Regular Customer", type: "CUSTOMER", limit: 5000, days: null, owes: 0, overdue: 0, age: null, version: 0 },
+  // No terms of its own: the customer group's limit and days apply (PTY-12).
+  { id: creditId(7), code: "CUS-000107", name: "Sample Hospital Wing", type: "CUSTOMER", limit: null, days: null, owes: 10000, overdue: 0, age: 4, version: 0, group: { name: "Hospitals", limit: 40000, days: 30 } },
+];
+const creditOverrides: Record<string, MockCreditOverride | undefined> = {};
+const creditHistory: Record<string, MockCreditHistory[]> = {};
+const money4 = (n: number) => n.toFixed(4);
+const money2 = (n: number) => n.toFixed(2);
+// The customer's own limit and days, else the group's (an own 0 is set and does not fall back), else none.
+const creditEff = (r: MockCreditRow) => ({
+  limit: r.limit ?? r.group?.limit ?? null,
+  days: r.days ?? r.group?.days ?? null,
+  limitSource: r.limit != null ? "OWN" : r.group?.limit != null ? "GROUP" : "NONE",
+  daysSource: r.days != null ? "OWN" : r.group?.days != null ? "GROUP" : "NONE",
+});
+const creditStatus = (r: MockCreditRow) => {
+  const { limit, days } = creditEff(r);
+  return limit == null ? "NO_LIMIT" : r.owes > limit ? "OVER_LIMIT" : r.overdue > 0 && days != null ? "OVERDUE" : r.owes > 0 && r.owes * 100 >= limit * 80 ? "NEAR_LIMIT" : "OK";
+};
+const creditKey = (r: MockCreditRow) => {
+  const { limit } = creditEff(r);
+  return limit == null ? -1 : limit === 0 ? (r.owes > 0 ? 1e9 : 0) : (r.owes * 100) / limit;
+};
+const liveOverride = (id: string) => {
+  const o = creditOverrides[id];
+  return o && o.status === "ACTIVE" && o.validUntil > new Date().toISOString() ? o : undefined;
+};
+const creditOverrideView = (o: MockCreditOverride) => ({ id: o.id, amount: money2(o.amount), validUntil: o.validUntil, reason: o.reason, status: o.validUntil <= new Date().toISOString() && o.status === "ACTIVE" ? "EXPIRED" : o.status, grantedBy: "Demo Owner", grantedAt: o.grantedAt });
+const creditRowView = (r: MockCreditRow) => {
+  const o = liveOverride(r.id);
+  const e = creditEff(r);
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    type: r.type,
+    ...(e.limit == null ? {} : { creditLimit: money4(e.limit), availableCredit: (e.limit - r.owes).toFixed(4), ...(e.limit > 0 ? { utilisationPct: ((r.owes * 100) / e.limit).toFixed(2) } : {}) }),
+    ...(e.days == null ? {} : { creditDays: e.days }),
+    ...(r.limit == null ? {} : { ownCreditLimit: money4(r.limit) }),
+    ...(r.days == null ? {} : { ownCreditDays: r.days }),
+    creditLimitSource: e.limitSource,
+    creditDaysSource: e.daysSource,
+    ...(r.group ? { groupName: r.group.name } : {}),
+    outstanding: money4(r.owes),
+    ...(r.age == null ? {} : { oldestInvoiceAgeDays: r.age }),
+    overdueAmount: money4(e.days == null ? 0 : r.overdue),
+    status: creditStatus(r),
+    version: r.version,
+    ...(o ? { override: { id: o.id, amount: money4(o.amount), validUntil: o.validUntil, reason: o.reason } } : {}),
+  };
+};
+const creditMoney = /^\d{1,12}(\.\d{1,2})?$/;
+const creditHandlers = [
+  http.get(
+    `${API}/credit/customers`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || creditMode("forbidden") || creditMode("noaccess")) return denied();
+      if (creditMode("error")) return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      const status = (p.get("status") ?? "ALL").toUpperCase();
+      const all = creditMode("empty") ? [] : CREDIT_ROWS.filter((r) => !q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q));
+      const count = (s: string) => all.filter((r) => creditStatus(r) === s).length;
+      const rows = all
+        .filter((r) => status === "ALL" || creditStatus(r) === status)
+        .sort((a, b) => creditKey(b) - creditKey(a) || a.name.localeCompare(b.name));
+      const page = pageOf(rows, p);
+      return HttpResponse.json({
+        items: page.items.map(creditRowView),
+        summary: { okCount: count("OK"), nearLimitCount: count("NEAR_LIMIT"), overLimitCount: count("OVER_LIMIT"), overdueCount: count("OVERDUE"), noLimitCount: count("NO_LIMIT") },
+        limits: { maxLimit: "999999999.99", maxDays: 365, overrideMaxHours: 24, nearLimitPct: "80" },
+        asOf: today(),
+        notes: ["Receipts from customers are not recorded yet, so the outstanding is before receipts.", "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet."],
+        page: page.page,
+        size: page.size,
+        totalItems: page.totalItems,
+        totalPages: page.totalPages,
+      });
+    }),
+  ),
+  http.put(
+    `${API}/credit/customers/:id/terms`,
+    withAuth<{ id: string }>(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("party.credit.manage") || creditMode("noaccess")) return denied();
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const ifMatch = request.headers.get("If-Match");
+      if (!ifMatch) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (creditMode("conflict") || Number(ifMatch.replace(/^W\//, "").replace(/"/g, "")) !== r.version) return conflict();
+      const b = await body(request);
+      const limitText = typeof b.creditLimit === "string" ? b.creditLimit.trim() : "";
+      const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+      if (limitText && !creditMoney.test(limitText)) return invalid("PARTY_CREDIT_LIMIT_INVALID", "Enter a credit limit from 0 to 999999999.99, with up to 2 decimals, or leave it empty.");
+      const days = typeof b.creditDays === "number" ? b.creditDays : null;
+      if (days != null && (days < 0 || days > 365)) return invalid("PARTY_CREDIT_DAYS_INVALID", "Enter credit days from 0 to 365.");
+      if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+      const limit = limitText ? Number(limitText) : null;
+      if (limit !== r.limit || days !== r.days) {
+        (creditHistory[r.id] ??= []).unshift({ id: `${r.id}-h${r.version}`, at: new Date().toISOString(), by: user.fullName, kind: "TERMS_CHANGED", summary: `Changed the credit limit or credit days of ${r.name}`, oldLimit: r.limit == null ? undefined : money2(r.limit), newLimit: limit == null ? undefined : money2(limit), oldDays: r.days ?? undefined, newDays: days ?? undefined, reason });
+        r.limit = limit;
+        r.days = days;
+        r.version += 1;
+      }
+      return HttpResponse.json({ customerId: r.id, name: r.name, ...(r.limit == null ? {} : { creditLimit: money2(r.limit) }), ...(r.days == null ? {} : { creditDays: r.days }), version: r.version }, { headers: { ETag: `"${r.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/credit/customers/:id/history`,
+    withAuth<{ id: string }>(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || creditMode("noaccess")) return denied();
+      if (!CREDIT_ROWS.some((x) => x.id === params.id)) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      if (creditMode("error")) return problem(500, "HTTP_500", "Server error.");
+      return HttpResponse.json(creditHistory[params.id] ?? []);
+    }),
+  ),
+  http.get(
+    `${API}/credit/customers/:id/overrides`,
+    withAuth<{ id: string }>(({ user, params }) => {
+      if (!permissionsOf(user).includes("party.outstanding.view") || creditMode("noaccess")) return denied();
+      if (!CREDIT_ROWS.some((x) => x.id === params.id)) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const o = creditOverrides[params.id];
+      return HttpResponse.json(o ? [creditOverrideView(o)] : []);
+    }),
+  ),
+  http.post(
+    `${API}/credit/customers/:id/overrides`,
+    withAuth<{ id: string }>(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("credit.override.grant") || creditMode("noaccess")) return denied();
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const b = await body(request);
+      const amount = typeof b.amount === "string" ? b.amount.trim() : "";
+      const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+      const until = typeof b.validUntil === "string" ? b.validUntil : "";
+      if (creditEff(r).limit == null) return problem(422, "PARTY_CREDIT_NO_LIMIT", "This customer has no credit limit, so there is nothing to override.");
+      if (!creditMoney.test(amount) || Number(amount) <= 0) return invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill value you allow, above 0, with up to 2 decimals.");
+      if (reason.length < 3 || reason.length > 200) return invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+      const now = new Date();
+      if (!until || until <= now.toISOString() || Date.parse(until) > now.getTime() + 24 * 3_600_000) return invalid("PARTY_CREDIT_OVERRIDE_UNTIL_INVALID", "Choose a time in the future, at most 24 hours from now.");
+      if (liveOverride(r.id)) return problem(409, "PARTY_CREDIT_OVERRIDE_EXISTS", "This customer already has an override in force. Revoke it before granting another.");
+      const o: MockCreditOverride = { id: `${r.id}-o${Date.now()}`, amount: Number(amount), validUntil: until, reason, grantedAt: now.toISOString(), status: "ACTIVE" };
+      creditOverrides[r.id] = o;
+      (creditHistory[r.id] ??= []).unshift({ id: `${o.id}-h`, at: o.grantedAt, by: user.fullName, kind: "OVERRIDE_GRANTED", summary: `Allowed one bill above the credit limit of ${r.name}`, amount: money2(o.amount), reason });
+      return HttpResponse.json(creditOverrideView(o), { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/credit/customers/:id/overrides/:overrideId/revoke`,
+    withAuth<{ id: string; overrideId: string }>(({ user, params }) => {
+      if (!permissionsOf(user).includes("credit.override.grant") || creditMode("noaccess")) return denied();
+      const r = CREDIT_ROWS.find((x) => x.id === params.id);
+      if (!r) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+      const o = creditOverrides[r.id];
+      if (!o || o.id !== params.overrideId) return problem(404, "PARTY_CREDIT_OVERRIDE_NOT_FOUND", "This override doesn't exist.");
+      if (!liveOverride(r.id)) return problem(409, "PARTY_CREDIT_OVERRIDE_NOT_ACTIVE", "This override is already used, revoked or expired.");
+      o.status = "REVOKED";
+      (creditHistory[r.id] ??= []).unshift({ id: `${o.id}-r`, at: new Date().toISOString(), by: user.fullName, kind: "OVERRIDE_REVOKED", summary: `Took back the credit override of ${r.name}`, amount: money2(o.amount), reason: o.reason });
+      return HttpResponse.json(creditOverrideView(o));
+    }),
+  ),
+];
 export const builtHandlers = [
   ...purchaseImportHandlers,
   ...shortcutHandlers,
@@ -10077,7 +10707,11 @@ export const builtHandlers = [
   ...purchaseHandlers,
   ...supplierPaymentHandlers,
   ...supplierLedgerHandlers,
+  ...customerLedgerHandlers,
   ...supplierOutstandingHandlers,
+  ...customerOutstandingHandlers,
+  ...creditHandlers,
+  ...customerHistoryHandlers,
   ...supplierPriceHandlers,
   ...purchaseOrderHandlers,
   ...purchaseInvoiceHandlers,

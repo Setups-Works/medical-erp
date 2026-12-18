@@ -1,8 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PharmacistRequest, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
-import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PrescriptionCaptureRequest, type PrescriptionBillingView, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PharmacistRequest, type PrescriptionBillingView, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
 import type { PrescriptionCapture } from "@meno/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
@@ -298,14 +297,22 @@ export function useRegisterCsv() {
   });
 }
 // ---------------------------------------------------------------- restricted medicine alerts (CMP-09)
+
 export type AlertFilter = { q?: string; schedule?: string; onlyBanned?: boolean };
+
 /** Read only. The summary in the answer counts every restricted medicine whatever the filter. */
 export function useRestrictedAlerts(filter: AlertFilter, page: number, enabled: boolean) {
+  return useQuery({
     queryKey: keys.compliance.alerts(filter, page),
     queryFn: () => api.get("/api/v1/compliance/restricted-alerts", { query: { ...filter, page, size: ALERT_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
     // The rules come from Drug classification, saved on another page: always read them fresh when this page opens.
     staleTime: 0,
     refetchOnMount: "always",
+    enabled,
+  });
+}
+
 /** The schedules with whether the pharmacy recorded their rules, the limits and the mode (ADVISORY). */
 export const useRestrictedAlertOptions = (enabled: boolean) =>
   useQuery({ queryKey: keys.compliance.alertOptions, queryFn: () => api.get("/api/v1/compliance/restricted-alerts/options"), staleTime: 0, refetchOnMount: "always", enabled });

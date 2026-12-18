@@ -1,0 +1,230 @@
+package com.setupsworks.meno.modules.reporting.service;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.money.CreditRules;
+import com.setupsworks.meno.common.money.CreditRules.Status;
+import com.setupsworks.meno.common.money.CustomerLedgerMaths;
+import com.setupsworks.meno.common.money.CustomerLedgerMaths.Doc;
+import com.setupsworks.meno.common.money.CustomerLedgerMaths.DocType;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths;
+import com.setupsworks.meno.common.money.SupplierLedgerMaths.OpenItem;
+import com.setupsworks.meno.modules.party.api.CreditCustomers;
+import com.setupsworks.meno.modules.party.api.CreditCustomers.LiveOverride;
+import com.setupsworks.meno.modules.returns.api.CreditNoteLedgerSource;
+import com.setupsworks.meno.modules.returns.api.CreditNoteLedgerSource.LedgerCreditNote;
+import com.setupsworks.meno.modules.sales.api.SalesLedgerSource;
+import com.setupsworks.meno.modules.sales.api.SalesLedgerSource.LedgerInvoice;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Customer credit limit list (PTY-07, /wholesale/credit): every active customer and retailer with their credit limit,
+ * credit days, what they owe now, the credit left, how much of the limit is used, how old their oldest open invoice is
+ * and what is overdue, with a status. Needs {@code party.outstanding.view}. Reads the same posted documents as the
+ * customer ledger and outstanding pages and settles them the same way (credit notes and a Cr opening balance clear the
+ * oldest invoices first), so the outstanding here equals the ledger's closing balance of today.
+ * <p>
+ * Set-based: one query for the customers, one for all their invoices and one for all their credit notes, whatever the
+ * page size; the figures, the status filter and the sort are worked out in memory over the matching customers (a
+ * business has hundreds to a few thousand), then one page is cut. The limit and credit days used are the effective ones
+ * (the customer's own, else their customer group's; PTY-12). Rules (mine, Prakalya to confirm): outstanding =
+ * the ledger balance as of today, never below 0 (a customer we owe shows 0); available credit = limit - outstanding
+ * (negative when over); overdue and the oldest-invoice age only count open invoices, and overdue only where the
+ * customer has credit days; held and ordered (unposted) bills are not counted, because held bills work out no price or
+ * tax and there are no orders yet; merged and inactive customers are not listed; receipts are not recorded yet, so
+ * outstanding is before receipts.
+ */
+@Service
+public class CreditListService {
+
+    public static final String VIEW = SupplierOutstandingService.VIEW;
+    private static final int MAX_SEARCH = 100;
+
+    private final CreditCustomers customers;
+    private final SalesLedgerSource invoices;
+    private final CreditNoteLedgerSource creditNotes;
+    private final PermissionChecker permissions;
+    private final SupplierLedgerProperties ledger;
+    private final CreditListProperties properties;
+    private final Clock clock;
+
+    CreditListService(CreditCustomers customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
+            PermissionChecker permissions, SupplierLedgerProperties ledger, CreditListProperties properties,
+            Clock clock) {
+        this.customers = customers;
+        this.invoices = invoices;
+        this.creditNotes = creditNotes;
+        this.permissions = permissions;
+        this.ledger = ledger;
+        this.properties = properties;
+        this.clock = clock;
+    }
+
+    /** The live override of a customer, if any. */
+    @Schema(name = "CreditListOverride")
+    public record ListOverride(UUID id, String amount, Instant validUntil, String reason) {
+    }
+
+    /**
+     * Money is a decimal string with 4 places. {@code creditLimit}, {@code availableCredit} and {@code utilisationPct}
+     * are null when there is no limit (utilisation also when the limit is 0). {@code oldestInvoiceAgeDays}: days since
+     * the date of the oldest invoice still open, null when none is open. {@code version} is the If-Match of the next change.
+     * {@code creditLimit} / {@code creditDays} are the EFFECTIVE terms (PTY-12): the customer's own, else their customer
+     * group's, else none; {@code creditLimitSource} / {@code creditDaysSource} say OWN, GROUP or NONE, {@code groupName}
+     * is the customer's group and {@code ownCreditLimit} / {@code ownCreditDays} are the customer's own stored values
+     * (what a change edits; null = not set).
+     */
+    @Schema(name = "CreditListRow")
+    public record CreditRow(UUID id, String code, String name, String type, String creditLimit, Integer creditDays,
+            String outstanding, String availableCredit, String utilisationPct, Long oldestInvoiceAgeDays,
+            String overdueAmount, String status, long version, ListOverride override, String ownCreditLimit,
+            Integer ownCreditDays, String creditLimitSource, String creditDaysSource, String groupName) {
+    }
+
+    @Schema(name = "CreditListSummary")
+    public record Summary(long okCount, long nearLimitCount, long overLimitCount, long overdueCount, long noLimitCount) {
+    }
+
+    @Schema(name = "CreditListLimits")
+    public record Limits(String maxLimit, int maxDays, int overrideMaxHours, String nearLimitPct) {
+    }
+
+    @Schema(name = "CreditListPage")
+    public record CreditList(List<CreditRow> items, Summary summary, Limits limits, LocalDate asOf, List<String> notes,
+            int page, int size, long totalItems, int totalPages) {
+    }
+
+    private record Figures(CreditCustomers.Customer customer, BigDecimal outstanding, BigDecimal overdue,
+            Long oldestAge, Status status, BigDecimal sortKey) {
+    }
+
+    @Transactional(readOnly = true)
+    public CreditList list(String q, String statusText, int page, int size) {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        String search = q == null || q.isBlank() ? null : q.trim();
+        if (search != null && search.length() > MAX_SEARCH) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "PARTY_CREDIT_SEARCH_INVALID",
+                    "Search for up to " + MAX_SEARCH + " characters.");
+        }
+        Status filter = status(statusText);
+        LocalDate asOf = SupplierBooks.resolveAsOf(null, clock);
+
+        List<CreditCustomers.Customer> found = customers.search(tenantId, search);
+        List<UUID> ids = found.stream().map(CreditCustomers.Customer::id).toList();
+        Map<UUID, List<LedgerInvoice>> bills = invoices.postedInvoicesOf(tenantId, ids);
+        Map<UUID, List<LedgerCreditNote>> notes = creditNotes.postedCreditNotesOf(tenantId, ids);
+
+        List<Figures> all = new ArrayList<>(found.size());
+        for (CreditCustomers.Customer c : found) {
+            all.add(figures(c, bills.getOrDefault(c.id(), List.of()), notes.getOrDefault(c.id(), List.of()), asOf));
+        }
+        Map<Status, Long> counts = new EnumMap<>(Status.class);
+        all.forEach(f -> counts.merge(f.status(), 1L, Long::sum));
+        Summary summary = new Summary(counts.getOrDefault(Status.OK, 0L), counts.getOrDefault(Status.NEAR_LIMIT, 0L),
+                counts.getOrDefault(Status.OVER_LIMIT, 0L), counts.getOrDefault(Status.OVERDUE, 0L),
+                counts.getOrDefault(Status.NO_LIMIT, 0L));
+
+        List<Figures> filtered = new ArrayList<>(all.stream().filter(f -> filter == null || f.status() == filter).toList());
+        filtered.sort(Comparator.comparing(Figures::sortKey).reversed()
+                .thenComparing(f -> f.customer().name().toLowerCase(Locale.ROOT)).thenComparing(f -> f.customer().id()));
+
+        long total = filtered.size();
+        long offset = (long) page * size;
+        List<Figures> pageRows = offset >= total ? List.of()
+                : filtered.subList((int) offset, (int) Math.min(total, offset + size));
+        Map<UUID, LiveOverride> live = customers.activeOverrides(tenantId, pageRows.stream().map(f -> f.customer().id()).toList());
+        List<CreditRow> items = pageRows.stream().map(f -> row(f, live.get(f.customer().id()))).toList();
+
+        CreditCustomers.Limits limits = customers.limits();
+        return new CreditList(items, summary, new Limits(limits.maxLimit().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
+                limits.maxDays(), limits.overrideMaxHours(), properties.nearLimitPct().stripTrailingZeros().toPlainString()),
+                asOf, notes(), page, size, total, (int) ((total + size - 1) / size));
+    }
+
+    private Figures figures(CreditCustomers.Customer c, List<LedgerInvoice> bills, List<LedgerCreditNote> credits,
+            LocalDate asOf) {
+        List<Doc> docs = new ArrayList<>(bills.size() + credits.size());
+        bills.forEach(i -> docs.add(new Doc(DocType.SALES_INVOICE, i.id(), i.docNo(), i.docDate(), i.branchId(),
+                i.branchName(), i.amount())));
+        credits.forEach(n -> docs.add(new Doc(DocType.CREDIT_NOTE, n.id(), n.docNo(), n.docDate(), n.branchId(),
+                n.branchName(), n.amount())));
+        docs.sort(CustomerLedgerMaths.ORDER);
+        List<Doc> aged = docs.stream().filter(d -> !d.date().isAfter(asOf)).toList();
+        BigDecimal opening = CustomerLedgerMaths.signedOpening(c.openingBalance(), c.openingSide());
+        BigDecimal balance = opening.add(CustomerLedgerMaths.net(aged));
+        BigDecimal outstanding = SupplierLedgerMaths.money(balance.signum() > 0 ? balance : BigDecimal.ZERO);
+
+        BigDecimal overdue = SupplierLedgerMaths.money(BigDecimal.ZERO);
+        Long oldestAge = null;
+        if (!aged.isEmpty() || opening.signum() != 0) {
+            var settlement = CustomerLedgerMaths.settle(opening, aged, c.creditDays());
+            LocalDate oldest = null;
+            for (OpenItem i : settlement.items()) {
+                if (i.doc() != null && i.open().signum() > 0 && (oldest == null || i.doc().date().isBefore(oldest))) {
+                    oldest = i.doc().date();
+                }
+            }
+            oldestAge = oldest == null ? null : ChronoUnit.DAYS.between(oldest, asOf);
+            if (c.creditDays() != null) {
+                var ageing = CustomerLedgerMaths.ageing(opening, aged, c.creditDays(), asOf, ledger.ageingBucketsDays());
+                overdue = ageing.total().subtract(ageing.buckets().get(0).amount());
+            }
+        }
+        Status status = CreditRules.status(c.creditLimit(), outstanding, overdue, properties.nearLimitPct());
+        return new Figures(c, outstanding, overdue, oldestAge, status, CreditRules.sortKey(c.creditLimit(), outstanding));
+    }
+
+    private static CreditRow row(Figures f, LiveOverride o) {
+        CreditCustomers.Customer c = f.customer();
+        BigDecimal pct = CreditRules.utilisationPct(c.creditLimit(), f.outstanding());
+        BigDecimal available = CreditRules.available(c.creditLimit(), f.outstanding());
+        return new CreditRow(c.id(), c.code(), c.name(), c.type(),
+                c.creditLimit() == null ? null : SupplierLedgerMaths.money(c.creditLimit()).toPlainString(),
+                c.creditDays(), f.outstanding().toPlainString(), available == null ? null : available.toPlainString(),
+                pct == null ? null : pct.toPlainString(), f.oldestAge(), f.overdue().toPlainString(), f.status().name(),
+                c.version(), o == null ? null : new ListOverride(o.id(), SupplierLedgerMaths.money(o.amount()).toPlainString(),
+                        o.validUntil(), o.reason()),
+                c.ownCreditLimit() == null ? null : SupplierLedgerMaths.money(c.ownCreditLimit()).toPlainString(),
+                c.ownCreditDays(), c.limitSource().name(), c.daysSource().name(), c.groupName());
+    }
+
+    private static Status status(String text) {
+        if (text == null || text.isBlank() || "ALL".equalsIgnoreCase(text.trim())) {
+            return null;
+        }
+        try {
+            return Status.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "PARTY_CREDIT_STATUS_INVALID",
+                    "Choose ALL, OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT.");
+        }
+    }
+
+    private static List<String> notes() {
+        return List.of(
+                "Receipts from customers are not recorded yet, so the outstanding is before receipts.",
+                "Held bills and orders are not counted: a held bill has no price or tax yet and orders do not exist yet.",
+                "Billing does not post invoices yet, so no bill is blocked today. When it does, posting asks the credit gate: the limit above and a manager's override if one is in force.",
+                "The limit and credit days are the customer's own, else their customer group's. Limits by number of open bills and by bill age, interest on overdue and reminders are not built.");
+    }
+}

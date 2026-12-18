@@ -50,7 +50,7 @@ class PartyGroupAndOpeningIntegrationTest {
 
     private static final String GROUPS = "/api/v1/customer-groups";
     private static final String PARTY = "/api/v1/parties/{id}";
-    private static final String HOSPITALS = "{\"name\":\"Hospitals\",\"discountPct\":\"5\","
+    private static final String HOSPITALS = "{\"name\":\"Hospitals\",\"discountPct\":\"5\",\"maxDiscountPct\":\"8\","
             + "\"creditLimit\":\"50000\",\"creditDays\":30,\"active\":true}";
 
     @Test
@@ -58,11 +58,13 @@ class PartyGroupAndOpeningIntegrationTest {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "grpown", "items-terms");
         String made = call(post(GROUPS), owner.bearer(), HOSPITALS).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.discountPct").value("5.00"))
+                .andExpect(jsonPath("$.maxDiscountPct").value("8.00"))
                 .andExpect(jsonPath("$.creditLimit").value("50000.00")).andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(made, "$.id");
         call(post(GROUPS), owner.bearer(), "{\"name\":\"hospitals\",\"active\":true}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PARTY_GROUP_NAME_TAKEN"));
         for (String bad : new String[] { "{\"name\":\"X\",\"discountPct\":\"101\",\"active\":true}",
+                "{\"name\":\"X\",\"maxDiscountPct\":\"101\",\"active\":true}",
                 "{\"name\":\"X\",\"creditLimit\":\"-1\",\"active\":true}",
                 "{\"name\":\"X\",\"creditDays\":366,\"active\":true}", "{\"name\":\"\",\"active\":true}" }) {
             call(post(GROUPS), owner.bearer(), bad).andExpect(status().isBadRequest());
@@ -134,6 +136,7 @@ class PartyGroupAndOpeningIntegrationTest {
                 .andExpect(jsonPath("$.groupDiscountPct").value("5.00"));
         var from = TenantContext.callAs(a.tenantId(), a.userId(), () -> discounts.of(a.tenantId(), customer));
         assertThat(from.orElseThrow().discountPct()).isEqualByComparingTo("5");
+        assertThat(from.orElseThrow().maxDiscountPct()).isEqualByComparingTo("8");
 
         String url = path(customer, "/discounts");
         for (String bad : new String[] { "101", "-1", "1.234", "ten" }) {
@@ -141,14 +144,16 @@ class PartyGroupAndOpeningIntegrationTest {
                     .andExpect(status().isBadRequest());
         }
         call(put(url).header("If-Match", "\"1\""), a.bearer(),
-                "{\"discountPct\":\"12.5\",\"cashDiscountPct\":\"2\",\"specialDiscountPct\":\"0\"}")
+                "{\"discountPct\":\"12.5\",\"cashDiscountPct\":\"2\",\"specialDiscountPct\":\"0\",\"maxDiscountPct\":\"6\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.discountPct").value("12.50"))
+                .andExpect(jsonPath("$.maxDiscountPct").value("6.00"))
                 .andExpect(jsonPath("$.cashDiscountPct").value("2.00"))
                 .andExpect(jsonPath("$.specialDiscountPct").value("0.00"));
         call(put(url).header("If-Match", "\"1\""), a.bearer(), "{}").andExpect(status().isConflict());
         var own = TenantContext.callAs(a.tenantId(), a.userId(), () -> discounts.of(a.tenantId(), customer));
         assertThat(own.orElseThrow().discountPct()).isEqualByComparingTo("12.5");
         assertThat(own.orElseThrow().cashDiscountPct()).isEqualByComparingTo("2");
+        assertThat(own.orElseThrow().maxDiscountPct()).isEqualByComparingTo("6");
 
         // Another business can neither change nor copy it; a billing operator cannot change it.
         call(put(url).header("If-Match", "\"2\""), b.bearer(), "{\"discountPct\":\"1\"}").andExpect(status().isNotFound());

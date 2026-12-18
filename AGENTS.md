@@ -117,7 +117,7 @@ We deliver **one page at a time, end to end: one developer builds its SQL (if ne
 4. Build everything on DONE WHEN: every feature on the page, validation in Zod + Bean Validation + service + DB constraint, SQL (if needed) → backend (cross-tenant tests, OpenAPI + api-client regenerated) → frontend (real API) → docs.
 5. `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav`.
 6. One PR into `develop` with the line `Hub tasks: #<BE#> #<FE#>`; then `npm run agent-task -- finish-page "<route>" "…PR link…"` (both cards → In review).
-7. **Do not wait for CI (it takes ~40 min) or for review: move on.** Once the PR is open and `finish-page` has run, immediately run `npm run agent-task -- next` and start the next page (`build-next`) on a fresh branch from `develop`. Skip a page that depends on a PR that is not merged yet; pick the next free one. If CI later fails on an earlier PR, the developer will say so: fix it on that branch, then go back. **Nitheesh reviews and merges** (nobody merges their own PR). The merge runs `.github/workflows/hub-on-merge.yml`: BE / FE ready ticked, page Completed, its finished features and both cards → Done. QA ticks QA passed.
+7. **Do not wait for CI (it takes ~40 min) or for review: move on.** Once the PR is open and `finish-page` has run, immediately run `npm run agent-task -- next` and start the next page (`build-next`) on a fresh branch from `develop`. Skip a page that depends on a PR that is not merged yet; pick the next free one. If CI later fails on an earlier PR, the developer will say so: fix it on that branch, then go back. **Nitheesh or Meyyarivu (repository maintainers) review and merge** (nobody merges their own PR). The merge runs `.github/workflows/hub-on-merge.yml`: BE / FE ready ticked, page Completed, its finished features and both cards → Done. QA ticks QA passed.
 
 A missing business / tax / legal rule → do not stop and do not ask: research it on the web (official sources first), record it in `docs/compliance/RESEARCHED_ANSWERS.md` with source, date and confidence, build it as configuration, and comment on the task for `@prakalya` to sign off (§9).
 
@@ -134,7 +134,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | A checklist item is really finished (code + tests + docs) | `npm run agent-task -- check <n> <item…>` |
 | Plan agreed, blocker hit, PR opened | `npm run agent-task -- comment <n> "short, factual"` |
 | PR open and checks green | `npm run agent-task -- review <n> "what changed · PR link · how verified · open points"` (a page: `finish-page`) |
-| PR merged | Automatic: put `Hub tasks: #<n>` in the PR; `hub-on-merge.yml` moves the cards to Done (by hand, Nitheesh only: `merged <n> --pr <url>`) |
+| PR merged | Automatic: put `Hub tasks: #<n>` in the PR; `hub-on-merge.yml` moves the cards to Done (by hand, Nitheesh or Meyyarivu: `merged <n> --pr <url>`) |
 
 - Never move a task to **Done** yourself: the merge of its PR does.
 - Only tasks assigned to the developer (`HUB_AGENT_AS` in `project-management/.env.local`). If `.env.local` is missing, tell the developer to set it up; don't create one with guessed values.

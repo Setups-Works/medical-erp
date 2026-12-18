@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.money.CreditRules;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
@@ -52,10 +53,15 @@ public class PartyTermsService {
     /**
      * {@code openingSide}: DR = they owe us, CR = we owe them. Both null when there is no opening balance. The discounts
      * are the party's own (null = not set); {@code groupDiscountPct} is what the customer group would give instead.
+     * Credit (PTY-07 / PTY-12, customers and retailers only; all null for a supplier): {@code creditLimit} /
+     * {@code creditDays} are the customer's own stored values, {@code effectiveCreditLimit} /
+     * {@code effectiveCreditDays} what applies (own, else the group's, null = none) and {@code creditTermsSource} is
+     * OWN, GROUP (either value comes from the group) or NONE.
      */
     public record PartyTerms(UUID partyId, String groupId, String groupName, String openingBalance,
             String openingSide, long version, String discountPct, String cashDiscountPct, String specialDiscountPct,
-            String groupDiscountPct) {
+            String maxDiscountPct, String groupDiscountPct, String groupMaxDiscountPct, String creditLimit,
+            Integer creditDays, String effectiveCreditLimit, Integer effectiveCreditDays, String creditTermsSource) {
     }
 
     @Transactional(readOnly = true)
@@ -91,13 +97,16 @@ public class PartyTermsService {
 
     /** A blank percentage clears that default. */
     @Transactional
-    public PartyTerms setDiscounts(UUID partyId, String discount, String cash, String special, long version) {
+    public PartyTerms setDiscounts(UUID partyId, String discount, String cash, String special, String maxDiscount,
+            long version) {
         permissions.require(DISCOUNT_MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Terms before = load(tenantId, partyId);
         requireNotMerged(before);
-        if (!store.setDiscounts(tenantId, partyId, percent(discount), percent(cash), percent(special), version,
-                TenantContext.userId().orElse(null), clock.instant())) {
+        if (!store.setDiscounts(tenantId, partyId, percent(discount), percent(cash), percent(special),
+                percent(maxDiscount, "PARTY_DISCOUNT_MAX_INVALID",
+                        "Enter a maximum discount from 0 to 100, with up to 2 decimals."),
+                version, TenantContext.userId().orElse(null), clock.instant())) {
             throw CustomerGroupService.conflict();
         }
         Terms after = load(tenantId, partyId);
@@ -106,13 +115,17 @@ public class PartyTermsService {
     }
 
     private static BigDecimal percent(String text) {
+        return percent(text, "PARTY_DISCOUNT_INVALID",
+                "Enter a percentage from 0 to 100, with up to 2 decimals.");
+    }
+
+    private static BigDecimal percent(String text, String code, String message) {
         String s = text == null ? "" : text.trim();
         if (s.isEmpty()) {
             return null;
         }
         if (!PERCENT.matcher(s).matches() || new BigDecimal(s).compareTo(new BigDecimal("100")) > 0) {
-            throw CustomerGroupService.bad("PARTY_DISCOUNT_INVALID",
-                    "Enter a percentage from 0 to 100, with up to 2 decimals.");
+            throw CustomerGroupService.bad(code, message);
         }
         return new BigDecimal(s);
     }
@@ -122,6 +135,7 @@ public class PartyTermsService {
         m.put("discountPct", text(t.discountPct()));
         m.put("cashDiscountPct", text(t.cashDiscountPct()));
         m.put("specialDiscountPct", text(t.specialDiscountPct()));
+        m.put("maxDiscountPct", text(t.maxDiscountPct()));
         return m;
     }
 
@@ -189,9 +203,15 @@ public class PartyTermsService {
     }
 
     private static PartyTerms view(UUID id, Terms t) {
+        boolean customer = !"SUPPLIER".equals(t.partyType());
+        var e = CreditRules.effective(t.creditLimit(), t.creditDays(), t.groupCreditLimit(), t.groupCreditDays());
         return new PartyTerms(id, t.groupId() == null ? null : t.groupId().toString(), t.groupName(),
                 text(t.openingBalance()), t.openingSide(), t.version(), text(t.discountPct()),
-                text(t.cashDiscountPct()), text(t.specialDiscountPct()), text(t.groupDiscountPct()));
+                text(t.cashDiscountPct()), text(t.specialDiscountPct()), text(t.maxDiscountPct()),
+                text(t.groupDiscountPct()), text(t.groupMaxDiscountPct()),
+                customer ? text(t.creditLimit()) : null, customer ? t.creditDays() : null,
+                customer ? text(e.limit()) : null, customer ? e.days() : null,
+                customer ? e.source().name() : null);
     }
 
     private static MenoException notFound() {

@@ -18,6 +18,7 @@ const API_FIELDS = {
   PARTY_GROUP_NAME_INVALID: "name",
   PARTY_GROUP_NAME_TAKEN: "name",
   PARTY_GROUP_DISCOUNT_INVALID: "discountPct",
+  PARTY_GROUP_MAX_DISCOUNT_INVALID: "maxDiscountPct",
   PARTY_GROUP_LIMIT_INVALID: "creditLimit",
   PARTY_GROUP_DAYS_INVALID: "creditDays",
 } as const;
@@ -30,6 +31,7 @@ function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => voi
     defaultValues: {
       name: group?.name ?? "",
       discountPct: group?.discountPct ?? "",
+      maxDiscountPct: group?.maxDiscountPct ?? "",
       creditLimit: group?.creditLimit ?? "",
       creditDays: group?.creditDays == null ? "" : String(group.creditDays),
       active: group?.active ?? true,
@@ -42,7 +44,7 @@ function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => voi
       await save.mutateAsync({
         id: group?.id,
         version: group?.version ?? 0,
-        body: { name: v.name, discountPct: v.discountPct || undefined, creditLimit: v.creditLimit || undefined, creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), active: v.active },
+        body: { name: v.name, discountPct: v.discountPct || undefined, maxDiscountPct: v.maxDiscountPct || undefined, creditLimit: v.creditLimit || undefined, creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), active: v.active },
       });
       onDone();
     } catch (e) {
@@ -58,6 +60,9 @@ function GroupForm({ group, onDone }: { group?: CustomerGroup; onDone: () => voi
       </Field>
       <Field label="Discount %" error={errors.discountPct?.message} hint="Optional.">
         <Input inputMode="decimal" className="font-mono" data-testid="group-discount" {...form.register("discountPct")} />
+      </Field>
+      <Field label="Maximum discount (%)" error={errors.maxDiscountPct?.message} hint="Optional cap for this customer group.">
+        <Input inputMode="decimal" className="font-mono" data-testid="group-max-discount" {...form.register("maxDiscountPct")} />
       </Field>
       <Field label="Credit limit (₹)" error={errors.creditLimit?.message} hint="Optional.">
         <Input inputMode="decimal" className="font-mono" data-testid="group-limit" {...form.register("creditLimit")} />
@@ -113,7 +118,9 @@ export function CustomerGroupsScreen() {
   return (
     <div className="flex flex-col gap-4" data-testid="customer-groups">
       {header}
-      <Callout tone="info">These terms are saved for each group. Bills don&rsquo;t apply them yet, because wholesale billing isn&rsquo;t built.</Callout>
+      <Callout tone="info" data-testid="group-terms-note">
+        A group&rsquo;s credit limit and credit days apply to customers who have none of their own (see Customer credit limit). Bills don&rsquo;t apply the discount yet, because wholesale billing isn&rsquo;t built.
+      </Callout>
       <FormSheet open={editing !== null} title={editing === "new" ? "Add group" : "Edit group"} onClose={() => setEditing(null)}>
         {editing !== null && <GroupForm group={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />}
       </FormSheet>
@@ -132,7 +139,7 @@ export function CustomerGroupsScreen() {
               <span className={g.active ? "min-w-0 flex-1 text-ink" : "min-w-0 flex-1 text-ink-3"}>
                 <span className="block truncate font-medium">{g.name}</span>
                 <span className="block text-[12.5px] text-ink-3">
-                  {[g.discountPct && `${g.discountPct}% discount`, g.creditLimit && `limit ${formatMoney(g.creditLimit)}`, g.creditDays != null && `${g.creditDays} days`, `${g.customers} customer${g.customers === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+                  {[g.discountPct && `${g.discountPct}% discount`, g.maxDiscountPct && `${g.maxDiscountPct}% max`, g.creditLimit && `limit ${formatMoney(g.creditLimit)}`, g.creditDays != null && `${g.creditDays} days`, `${g.customers} customer${g.customers === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
                 </span>
               </span>
               {!g.active && <Badge tint="amber">Switched off</Badge>}

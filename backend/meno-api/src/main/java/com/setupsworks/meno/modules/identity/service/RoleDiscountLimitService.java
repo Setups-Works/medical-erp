@@ -104,6 +104,14 @@ public class RoleDiscountLimitService implements RoleDiscountLimits {
         return store.find(tenantId, roleCode).map(Limit::maxDiscountPct);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> currentUserMaxDiscountPct() {
+        UUID userId = TenantContext.userId()
+                .orElseThrow(() -> new IllegalStateException("Discount policy requires an authenticated user."));
+        return store.maxForUser(TenantContext.requireTenantId(), userId);
+    }
+
     /** 0 to 100 with at most 2 decimals (the column is numeric(5,2)); anything else is refused, never rounded. */
     static BigDecimal normalise(BigDecimal pct) {
         if (pct == null) {

@@ -20,7 +20,11 @@ export function CategoryGroups({ kind, title, rows, loading, status, canManage, 
   const toggle = async (g: Category) => {
     setError(null);
     try {
-      await update.mutateAsync({ id: g.id ?? "", body: { name: g.name ?? "", active: !g.active }, version: g.version ?? 0 });
+      await update.mutateAsync({
+        id: g.id ?? "",
+        body: { name: g.name ?? "", active: !g.active, maxDiscountPct: g.maxDiscountPct ?? undefined },
+        version: g.version ?? 0,
+      });
     } catch (e) {
       setError(isApiError(e) && e.code === "COMMON_VERSION_CONFLICT" ? "Someone else changed this group. The list has been refreshed; try again." : problemMessage(e, "Couldn't save the change."));
     }
@@ -61,6 +65,7 @@ function GroupRow({ group, canManage, onRename, onToggle, onAddChild }: { group:
   return (
     <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
       <span className={group.active ? "text-[13.5px] text-ink" : "text-[13.5px] text-ink-3"}>{group.name}</span>
+      {group.maxDiscountPct && <Badge tint="blue">Max discount {group.maxDiscountPct}%</Badge>}
       {!group.active && <Badge tint="slate">Inactive</Badge>}
       {canManage && (
         <span className="ml-auto flex items-center gap-1">
@@ -69,8 +74,8 @@ function GroupRow({ group, canManage, onRename, onToggle, onAddChild }: { group:
               Add sub-group
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={onRename} aria-label={`Rename ${group.name}`}>
-            Rename
+          <Button variant="ghost" size="sm" onClick={onRename} aria-label={`${group.kind === "CATEGORY" ? "Edit" : "Rename"} ${group.name}`}>
+            {group.kind === "CATEGORY" ? "Edit" : "Rename"}
           </Button>
           <Button variant="ghost" size="sm" onClick={onToggle}>
             {group.active ? "Make inactive" : "Make active"}

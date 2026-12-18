@@ -47,8 +47,10 @@ Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask 
      feat(<area>): <PAGE NAME> page · BE #<n> FE #<n> · DB | no DB · <FEATURE IDs>
    with the line "Hub tasks: #<BE#> #<FE#>", the DONE WHEN list ticked, test evidence, screenshots (light and dark).
    Then: npm run agent-task -- finish-page "<ROUTE>" "what changed · PR link · how verified"   (add --partial if a later-phase feature is not built).
-   STOP. Nitheesh reviews and merges; the merge ticks the Hub. Never merge your own PR, never commit to main or develop, never move a card to Done yourself.
+   STOP. Nitheesh or Meyyarivu (repository maintainers) review and merge; the merge ticks the Hub. Never merge your own PR, never commit to main or develop, never move a card to Done yourself.
 ````
+
+Whole-software view, all four role prompts (builder, merger, closer, auditor) and the after-PR checklist: [SHIP_MENO.md](SHIP_MENO.md) · [AGENT_PROMPTS.md](AGENT_PROMPTS.md) · Hub → Ship MENO.
 
 ## No questions: the AI decides
 

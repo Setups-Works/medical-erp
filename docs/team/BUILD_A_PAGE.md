@@ -1,6 +1,6 @@
 # Build a page (page-wise development)
 
-MENO is built **one page at a time, end to end, by one developer with their AI agent**: every feature on the page, its validation, SQL (if needed), backend and frontend, on one branch, in one PR. Nitheesh reviews and merges, and **the merge ticks everything on MENO Hub by itself**. The page list is [`docs/product/PAGES.md`](../product/PAGES.md), tracked on MENO Hub → **Pages**.
+MENO is built **one page at a time, end to end, by one developer with their AI agent**: every feature on the page, its validation, SQL (if needed), backend and frontend, on one branch, in one PR. Nitheesh or Meyyarivu (repository maintainers) review and merge, and **the merge ticks everything on MENO Hub by itself**. The page list is [`docs/product/PAGES.md`](../product/PAGES.md), tracked on MENO Hub → **Pages**.
 
 This playbook is the same for every agent (Claude Code, Antigravity, Codex, Cursor…). The developer only has to say one of:
 
@@ -21,7 +21,7 @@ developer: "build <page>"  (or "what's next?" → the agent picks the NEXT → p
   └─ 5. verify       → all checks green
   └─ 6. PR           → one PR into develop with "Hub tasks: #n #m" and the DONE WHEN list ticked
   └─ 7. finish-page  → both checklists ticked, both cards In review, Nitheesh notified.  STOP.
-Nitheesh reviews and merges
+Nitheesh or Meyyarivu (repository maintainers) review and merge
   └─ 8. CI (Hub on merge) → BE ready ✓ · FE ready ✓ · page Completed · its features Done · both cards Done
 QA ticks "QA passed" on Hub → Pages by hand.
 ```
@@ -119,7 +119,7 @@ It needs the PR link, ticks both cards' checklists, moves both cards to **In rev
 
 ## 8. After merge (automatic)
 
-Nitheesh reviews and merges (nobody merges their own PR). The **Hub on merge** workflow then runs `npm run agent-task -- merged <BE#> <FE#> --pr <url>` as Nitheesh, which:
+Nitheesh or Meyyarivu (repository maintainers) review and merge (nobody merges their own PR). The **Hub on merge** workflow then runs `npm run agent-task -- merged <BE#> <FE#> --pr <url>` as Nitheesh, which:
 
 - ticks **BE ready + FE ready** on Hub → Pages and marks the page **Completed**;
 - moves every feature on the page whose pages are **all** Completed to **Done** (Hub → Features);
@@ -129,4 +129,4 @@ It only touches cards that are In review, so a wrong number in the PR can't clos
 
 If the PR comes back instead, read the comments (`npm run agent-task -- show <n>`), fix on the same branch, push, and run `finish-page` again.
 
-By hand (if the workflow couldn't run): `npm run agent-task -- merged <BE#> <FE#> --pr <url>` or `complete-page "<page>"` (Nitheesh only). `sync-features` re-checks every feature (safe to re-run).
+By hand (if the workflow couldn't run): `npm run agent-task -- merged <BE#> <FE#> --pr <url>` or `complete-page "<page>"` (Nitheesh or Meyyarivu). `sync-features` re-checks every feature (safe to re-run).

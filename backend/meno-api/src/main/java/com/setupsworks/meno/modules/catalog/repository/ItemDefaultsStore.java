@@ -22,6 +22,9 @@ public class ItemDefaultsStore {
             List<UUID> preferredSupplierIds) {
     }
 
+    public record DiscountCaps(BigDecimal maxDiscountPct) {
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
 
     ItemDefaultsStore(NamedParameterJdbcTemplate jdbc) {
@@ -67,5 +70,18 @@ public class ItemDefaultsStore {
                         rs.getBigDecimal(4), rs.getBigDecimal(5), rs.getBigDecimal(6),
                         rs.getObject(7, Integer.class), suppliers))
                 .stream().findFirst();
+    }
+
+    /** The strictest item, category and parent-category cap; an existing item may have no cap. */
+    public Optional<DiscountCaps> discountCaps(UUID tenantId, UUID itemId) {
+        return jdbc.query("""
+                select least(i.max_discount_pct, c.max_discount_pct, parent.max_discount_pct)
+                  from item i
+                  left join item_category c on c.id = i.category_id and c.tenant_id = i.tenant_id
+                                             and c.kind = 'CATEGORY'
+                  left join item_category parent on parent.id = c.parent_id and parent.tenant_id = c.tenant_id
+                 where i.tenant_id = :tenantId and i.id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", itemId),
+                (rs, n) -> new DiscountCaps(rs.getBigDecimal(1))).stream().findFirst();
     }
 }

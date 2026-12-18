@@ -1,49 +1,49 @@
 # Real handles: @nitheeshdr, @kamesh77-git, @Meyyarivu, @gokulb24. Still placeholders (replace when they join the repo): @prakalya-gh, @ashok-gh, @jeeva-gh.
-# Nitheesh (@nitheeshdr) manages everything: default owner + second reviewer on every path.
+# Nitheesh (@nitheeshdr) and Meyyarivu (@Meyyarivu, repository maintainer) manage everything: default owners + second reviewers on every path.
 # Later rules win, so specific paths are listed after the default.
 
-*                                   @nitheeshdr
+*                                   @nitheeshdr @Meyyarivu
 
 # Docs
-/docs/product/                      @prakalya-gh @nitheeshdr
-/docs/business-requirements/        @prakalya-gh @nitheeshdr
-/docs/workflows/                    @prakalya-gh @nitheeshdr
-/docs/compliance/                   @prakalya-gh @nitheeshdr
+/docs/product/                      @prakalya-gh @nitheeshdr @Meyyarivu
+/docs/business-requirements/        @prakalya-gh @nitheeshdr @Meyyarivu
+/docs/workflows/                    @prakalya-gh @nitheeshdr @Meyyarivu
+/docs/compliance/                   @prakalya-gh @nitheeshdr @Meyyarivu
 /docs/design/                       @Meyyarivu @nitheeshdr
-/docs/database/                     @kamesh77-git @nitheeshdr
-/docs/api/                          @kamesh77-git @nitheeshdr
-/docs/testing/                      @ashok-gh @nitheeshdr
-/docs/deployment/                   @jeeva-gh @nitheeshdr
-/docs/runbooks/                     @jeeva-gh @nitheeshdr
+/docs/database/                     @kamesh77-git @nitheeshdr @Meyyarivu
+/docs/api/                          @kamesh77-git @nitheeshdr @Meyyarivu
+/docs/testing/                      @ashok-gh @nitheeshdr @Meyyarivu
+/docs/deployment/                   @jeeva-gh @nitheeshdr @Meyyarivu
+/docs/runbooks/                     @jeeva-gh @nitheeshdr @Meyyarivu
 
 # Generated from docs/team/OWNERSHIP_MATRIX.md: change that file first.
 
 # Backend modules
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/catalog/         @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/party/           @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/pricing/         @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/purchase/        @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/inventory/       @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/sales/           @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/returns/         @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/compliance/      @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/taxation/        @kamesh77-git @nitheeshdr
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/auth/            @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/tenancy/         @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/identity/        @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/subscription/    @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/audit/           @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/files/           @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/sync/            @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/notification/    @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/payment/         @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/accounting/      @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/delivery/        @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/channels/        @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/reporting/       @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/assistant/       @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/fieldsales/      @nitheeshdr @kamesh77-git
-/backend/meno-api/src/main/resources/db/migration/                            @kamesh77-git @nitheeshdr
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/catalog/         @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/party/           @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/pricing/         @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/purchase/        @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/inventory/       @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/sales/           @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/returns/         @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/compliance/      @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/taxation/        @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/auth/            @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/tenancy/         @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/identity/        @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/subscription/    @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/audit/           @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/files/           @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/sync/            @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/notification/    @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/payment/         @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/accounting/      @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/delivery/        @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/channels/        @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/reporting/       @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/assistant/       @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/java/com/setupsworks/meno/modules/fieldsales/      @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/meno-api/src/main/resources/db/migration/                            @kamesh77-git @nitheeshdr @Meyyarivu
 /backend/meno-api/src/test/java/com/setupsworks/meno/scenarios/               @ashok-gh @kamesh77-git
 
 # Frontend (Meyyarivu: shell + transactional screens)
@@ -81,21 +81,21 @@
 /apps/web/src/features/assistant/       @gokulb24 @Meyyarivu @nitheeshdr
 
 # Desktop
-/apps/desktop/                      @nitheeshdr @jeeva-gh
+/apps/desktop/                      @nitheeshdr @jeeva-gh @Meyyarivu
 
 # Shared contracts (lead approval always)
-/contracts/                         @nitheeshdr
-/contracts/test-vectors/            @nitheeshdr @prakalya-gh @ashok-gh
-/packages/billing-engine/           @nitheeshdr
-/packages/api-client/               @nitheeshdr
-/packages/types/                    @nitheeshdr
+/contracts/                         @nitheeshdr @Meyyarivu
+/contracts/test-vectors/            @nitheeshdr @prakalya-gh @ashok-gh @Meyyarivu
+/packages/billing-engine/           @nitheeshdr @Meyyarivu
+/packages/api-client/               @nitheeshdr @Meyyarivu
+/packages/types/                    @nitheeshdr @Meyyarivu
 
 # Infrastructure
-/infrastructure/                    @jeeva-gh @nitheeshdr
-/.github/workflows/                 @jeeva-gh @nitheeshdr
-/docker-compose.yml                 @jeeva-gh @nitheeshdr
+/infrastructure/                    @jeeva-gh @nitheeshdr @Meyyarivu
+/.github/workflows/                 @jeeva-gh @nitheeshdr @Meyyarivu
+/docker-compose.yml                 @jeeva-gh @nitheeshdr @Meyyarivu
 
 # Rules for agents and owners
-/AGENTS.md                          @nitheeshdr
-/.github/CODEOWNERS                 @nitheeshdr
-/.claude/                           @nitheeshdr
+/AGENTS.md                          @nitheeshdr @Meyyarivu
+/.github/CODEOWNERS                 @nitheeshdr @Meyyarivu
+/.claude/                           @nitheeshdr @Meyyarivu

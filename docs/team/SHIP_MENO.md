@@ -1,0 +1,63 @@
+# Ship MENO: the simple plan to finish the whole software
+
+One page to read, one Hub page to watch (**Hub → Ship MENO**), four prompts to paste. This does not replace the detailed playbooks; it tells you which one to use and when.
+
+## The idea
+
+MENO is finished when three tracks are full for every phase P0 to P7:
+
+| Track | Done when |
+|---|---|
+| Pages | every page in `docs/product/PAGES.md` is **Completed** (BE ready, FE ready, QA passed) |
+| Features | every feature card is **Done** (a feature is Done only when **all** its pages are Completed) |
+| Board | every other card (foundation, decisions, QA, compliance) is **Done** |
+
+The Hub computes this live; **Ship MENO** shows it for the whole software, and **Build plan** shows it per phase.
+
+## The loop (5 steps, repeat)
+
+1. **Take**: paste the Builder prompt. It runs `npm run agent-task -- next` and takes the first free page, so nobody collides.
+2. **Build**: one page, end to end (SQL, backend, frontend, tests, docs), one branch. Playbook: `docs/team/BUILD_A_PAGE.md`.
+3. **Open the PR** into `develop` with `Hub tasks: #BE #FE`, run `finish-page`. **Do not wait for CI or review**; start the next page on a fresh branch.
+4. **Merge**: Nitheesh or Meyyarivu review and merge (`review-merge` skill). The merge workflow ticks BE / FE ready and moves the cards to Done.
+5. **Close**: Closer prompt (`close-phase` skill): sync features, accept full pages, build what is missing, until the gate is open.
+
+## Who does what
+
+| Person | Prompt | Never |
+|---|---|---|
+| Every developer (with their AI) | **Builder** | merge own PR, commit to `main` / `develop`, move a card to Done |
+| Nitheesh, Meyyarivu | **Merger**, **Closer** | merge a PR that fails the checklist below |
+| Anyone | **Auditor** (read-only) | change code |
+| `@prakalya` | signs off researched rules in `docs/compliance/signoff/` | |
+
+**After you open your PR**, the checklist is: PR titled as the brief printed · `finish-page` ran · CI failing? fix it on your branch before taking new work · you did not merge it · you started the next free page. Merging stays with the two maintainers on purpose (AGENTS.md §9: nobody merges their own PR); the Hub does the ticking, so a merge is one click, not extra paperwork.
+
+## Merge checklist (maintainers)
+
+- DONE WHEN list ticked honestly; a partial slice says what is not built and keeps its page open.
+- Module boundaries respected; tenant isolation, RLS, and a **cross-tenant test** for every new endpoint.
+- Stock changes only as ledger rows; money is exact; posted documents immutable; every write audited.
+- Four-layer validation; **nothing hard-coded** (`pnpm check:hardcode` green); permissions, never role names.
+- OpenAPI and `packages/api-client` regenerated; `DATA_MODEL.md` and folder `AGENTS.md` updated.
+- CI green, branch up to date with `develop`, no AI attribution in commits or PR.
+
+## Questions and missing rules: the agent does not stop
+
+1. Look in `docs/compliance/RESEARCHED_ANSWERS.md` and `RULES_TO_CONFIRM.md`.
+2. Not there: search the web, official sources first (GST portal / CBIC, CDSCO and state drug control, gazette, Income Tax department). Generic queries only; never project, customer or patient data.
+3. Record the answer in `RESEARCHED_ANSWERS.md` with URL, date and confidence (A primary source read · B several consistent secondary · C single or conflicting).
+4. Build it as **configuration** (effective-dated table or tenant setting), never a constant. Confidence C ships OFF by default.
+5. Comment on the Hub card for `@prakalya` to sign off. The PR says "researched, awaiting sign-off".
+
+## Why features stay open after their pages are built (P3 example)
+
+A feature tagged for an early phase can list a page from a later phase (for example PRC-01 is tagged P3 but its only page, `/purchase/invoices/new`, is P6). The feature stays open until that page is Completed. The **Build these pages first** list on Ship MENO ranks open pages by how many features each holds. Two ways to clear them: build that page now, or re-tag the feature to the page's phase in `docs/product/FEATURES.md`. Never tick a feature to make a number green.
+
+## The four prompts
+
+Copy them from **Hub → Ship MENO → Prompts** (source: `project-management/src/lib/ship.ts`; the full wording is also in `docs/team/AGENT_PROMPTS.md`). They work unchanged in Claude Code, Codex, Cursor and Antigravity.
+
+## Audit cadence
+
+Run the **Auditor** prompt at the start of every phase and before every release. It writes `docs/planning/AUDIT_<date>.md` (promised vs built, gap, owner, size) and lists the pages to build next.

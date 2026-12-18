@@ -44,6 +44,10 @@ IDENTITY_VERIFICATION_INVALID / IDENTITY_VERIFICATION_EXPIRED (400), IDENTITY_VE
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
+## PRC-06 role-cap lookup (Hub #200, 18-12-2026)
+- `identity.api.RoleDiscountLimits` also exposes `currentUserMaxDiscountPct()`: a tenant-scoped read that returns the minimum non-null cap across every role assigned to the signed-in user. It never branches on role names.
+- The pricing evaluator consumes this facade; the existing role-cap settings endpoint and storage are unchanged. Effective-cap composition remains pending Prakalya's sign-off and is disabled by default.
+
 ## My keyboard shortcuts (MKT-08, Hub #1184 / #1185, 15-12-2026, V202612151100)
 - `GET /api/v1/me/shortcuts` (only the keys the person changed), `PUT /api/v1/me/shortcuts/{shortcutId}` `{keys}`, `DELETE /{shortcutId}` and `DELETE` (reset one / all). Needs a sign-in only: each person reads and writes their own rows (`user_shortcut`, key `(tenant_id, user_id, shortcut_id)`, RLS). `UserShortcutService`, JDBC.
 - Keys are a single combination: a function key F1 to F12, or Ctrl / Alt (not Shift alone) with a letter, digit, function key or one of Esc Del Enter Tab Space ← ↑ → ↓ and a few punctuation marks. Checked in Zod, the service and a CHECK constraint. One person cannot give two actions the same keys (unique, 409 `IDENTITY_SHORTCUT_KEYS_TAKEN`). Errors `IDENTITY_SHORTCUT_KEYS_INVALID`, `_ID_INVALID`, `_TOO_MANY` (`meno.identity.shortcuts.max-per-user`, 200).

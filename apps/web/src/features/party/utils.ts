@@ -38,10 +38,35 @@ export const supplierPurchasesHref = (id: string) => `/masters/suppliers/purchas
 /** Where to open a supplier's ledger (same static-export reason as the details page; PAGES.md route /masters/suppliers/[id]/ledger). */
 export const supplierLedgerHref = (id: string) => `/masters/suppliers/ledger/?id=${encodeURIComponent(id)}`;
 
+/** Where to open a customer's ledger (same static-export reason as the details page; PAGES.md route /masters/customers/[id]/ledger). */
+export const customerLedgerHref = (id: string) => `/masters/customers/ledger/?id=${encodeURIComponent(id)}`;
+
+/** The customer ledger's document kinds in words. */
+export function customerLedgerDocLabel(docType: string | undefined): string {
+  return docType === "CREDIT_NOTE" ? "Credit note" : "Sales invoice";
+}
+
+/** What the customer ledger says about receipts: said in plain words, always, even before the data loads. */
+export const RECEIPTS_NOT_RECORDED = "Receipts from customers are not recorded yet, so the balance is before receipts.";
+
 /** Where to open a supplier's outstanding bills (PAGES.md route /masters/suppliers/[id]/outstanding). */
 export const supplierOutstandingHref = (id: string) => `/masters/suppliers/outstanding/?id=${encodeURIComponent(id)}`;
 
-/** "₹1,250.00 Cr" (we owe the supplier) or "Dr" (the supplier owes us); a zero balance has no side. */
+/** Where to open a customer's outstanding invoices (PAGES.md route /masters/customers/[id]/outstanding). */
+export const customerOutstandingHref = (id: string) => `/masters/customers/outstanding/?id=${encodeURIComponent(id)}`;
+
+/** What the customer outstanding says about receipts: said in plain words, always, even before the data loads. */
+export const RECEIPTS_NOT_RECORDED_OUTSTANDING = "Receipts from customers are not recorded yet, so the outstanding is before receipts.";
+
+/** One sentence on how the ageing counts days for a customer, from the API's basis code (the invoice has no due date column yet). */
+export function customerAgeingBasisText(basis: string | undefined, creditDays: number | null | undefined): string {
+  if (basis === "INVOICE_DATE_PLUS_CREDIT_DAYS" && creditDays != null) {
+    return `Age is counted from each invoice's due date: the invoice date plus this customer's ${creditDays === 1 ? "1 day" : `${creditDays} days`} of credit.`;
+  }
+  return "This customer has no credit days recorded, so age is counted from the invoice date.";
+}
+
+/** "₹1,250.00 Cr" or "Dr"; a zero balance has no side. Suppliers: Cr = we owe them. Customers: Dr = they owe us. */
 export function balanceText(amount: string | undefined, side: string | undefined): string {
   const money = formatMoney(amount);
   if (side === "CR") return `${money} Cr`;

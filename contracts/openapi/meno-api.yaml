@@ -25,6 +25,11 @@ tags:
 - description: "Upload a CSV or Excel file, check it without writing anything, review\
     \ the errors, approve, and see every import as a job."
   name: Data import
+- description: "Customers with their credit limit, what they owe and how much credit\
+    \ is left."
+  name: Credit limit list
+- description: "A customer's credit limit, credit days and overrides."
+  name: Credit limit
 - description: "Who changed what and when: the append-only audit trail."
   name: Audit
 - description: "How sales went: item-wise first."
@@ -87,6 +92,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Which invoices of one customer are still open, and how old they are."
+  name: Customer outstanding
 - description: "What each role may do, permission by permission."
   name: Permissions
 - description: "The report catalogue for the signed-in person, their favourites, recently\
@@ -117,6 +124,8 @@ tags:
   name: Medicines
 - description: Open a staff invitation link and join the business.
   name: Invitations
+- description: "What is owed to one supplier: posted purchase invoices and debit notes."
+  name: Supplier ledger
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -135,6 +144,8 @@ tags:
   name: Printer profiles
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
+- description: "Which bills of one supplier are still open, and how old they are."
+  name: Supplier outstanding
 - description: "Purchases across all suppliers, by invoice and by item."
   name: Purchase history
 - description: "The units stock is counted and sold in (tablet, strip, ml)."
@@ -167,6 +178,8 @@ tags:
   name: Retail dashboard
 - description: "Current stock per medicine, its batches and its movement history."
   name: Stock
+- description: "What is owed by one customer: posted sales invoices and credit notes."
+  name: Customer ledger
 - description: Keys the signed-in person changed from the defaults.
   name: My shortcuts
 - description: "How many of a smaller unit one larger unit holds (box, strip, tablet)."
@@ -193,6 +206,11 @@ tags:
   name: Manufacturers
 - description: "One batch: facts and stock, movement ledger, block / recall / release."
   name: Batches
+- description: Evaluate configured discount caps. Does not post or change a sale.
+  name: Discount policy
+- description: "One retail customer on one page: bills, returns, prescriptions, outstanding\
+    \ and refill pattern."
+  name: Customer history
 - description: "Change the GST rate of several HSN codes from one date, with an impact\
     \ report."
   name: GST rate changes
@@ -237,6 +255,12 @@ tags:
   name: Stock adjustments
 - description: Register a computer or counter to a branch; rename or retire it.
   name: Devices
+- description: "Default transporter, transport mode and vehicle type of one supplier\
+    \ or customer."
+  name: Party transport defaults
+- description: "Record payments to suppliers, allocate them to bills, track cheques\
+    \ and reverse a wrong payment."
+  name: Supplier payments
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "What to order in a branch, and the short book."
@@ -284,6 +308,9 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: Schedule H / H1 register view from captured prescriptions; every read
+    is purpose-logged.
+  name: Schedule registers
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
@@ -1158,6 +1185,8 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - CLEAR
+          - REVERSE
           - DELETE
       - in: query
         name: entityType
@@ -1198,6 +1227,7 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - CUSTOMER_GROUP
+          - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
@@ -1243,6 +1273,7 @@ paths:
           - CEILING_PRICE
           - BANK_ACCOUNT
           - LICENSE
+          - SUPPLIER_PAYMENT
           - REPORT
       - in: query
         name: module
@@ -1373,6 +1404,8 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - CLEAR
+          - REVERSE
           - DELETE
       - in: query
         name: entityType
@@ -1413,6 +1446,7 @@ paths:
           - SUPPLIER
           - CUSTOMER
           - CUSTOMER_GROUP
+          - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
           - GOODS_RECEIPT
           - PURCHASE_ORDER
@@ -1458,6 +1492,7 @@ paths:
           - CEILING_PRICE
           - BANK_ACCOUNT
           - LICENSE
+          - SUPPLIER_PAYMENT
           - REPORT
       - in: query
         name: entityId
@@ -4036,6 +4071,208 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/registers/entries:
+    get:
+      description: "Needs compliance.register.view and a closed access purpose. Patient\
+        \ name and address are decrypted, one access event is stored per prescription\
+        \ shown, and one audit entry (counts, no patient data) is written."
+      operationId: listScheduleRegisterEntries
+      parameters:
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: "Page of register entries, newest prescription date first"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: "COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_REGISTER_SCHEDULE_INVALID,\
+            \ COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_REGISTER_RANGE_TOO_LONG, COMPLIANCE_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterPage"
+          description: COMPLIANCE_BRANCH_UNAVAILABLE
+      summary: Schedule register entries with patient and prescriber details
+      tags:
+      - Schedule registers
+  /api/v1/compliance/registers/entries/export:
+    get:
+      description: "The same filters and access rules as the entries endpoint, without\
+        \ paging; one row per drug. At most meno.compliance.register.export-max-rows\
+        \ entries."
+      operationId: downloadScheduleRegisterCsv
+      parameters:
+      - in: query
+        name: purpose
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          pattern: DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER
+      - in: query
+        name: schedule
+        required: false
+        schema:
+          type: string
+          maxLength: 50
+          minLength: 0
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: "The file, filename schedule-h1-register-yyyyMMdd.csv"
+        "400":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: "COMPLIANCE_ACCESS_PURPOSE_INVALID, COMPLIANCE_REGISTER_SCHEDULE_INVALID,\
+            \ COMPLIANCE_DATE_RANGE_INVALID, COMPLIANCE_REGISTER_RANGE_TOO_LONG, COMPLIANCE_SEARCH_TOO_SHORT"
+        "403":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: "COMPLIANCE_REGISTER_EXPORT_TOO_LARGE, COMPLIANCE_BRANCH_UNAVAILABLE"
+      summary: Download the filtered register as a CSV file
+      tags:
+      - Schedule registers
+  /api/v1/compliance/registers/options:
+    get:
+      operationId: scheduleRegisterOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterOptions"
+          description: Choices and limits
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Schedules, branches and limits for the register page"
+      tags:
+      - Schedule registers
   /api/v1/compliance/restricted-alerts:
     get:
       description: "Active medicines under a schedule other than the 'no schedule'\
@@ -4321,6 +4558,311 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/credit/customers:
+    get:
+      description: "Active customers and retailers (not merged), biggest share of\
+        \ the limit used first, then by name; a customer with no limit last. status\
+        \ = ALL (default), OK, NEAR_LIMIT, OVER_LIMIT, OVERDUE or NO_LIMIT; q matches\
+        \ name, code or phone. The summary counts follow q, not status. Outstanding\
+        \ is the ledger balance as of today (never below 0), before receipts. Money\
+        \ is a decimal string with 4 places; availableCredit is negative when over\
+        \ the limit."
+      operationId: listCustomerCredit
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListPage"
+          description: "One page of customers, the summary and the bounds"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListPage"
+          description: "PARTY_CREDIT_STATUS_INVALID, PARTY_CREDIT_SEARCH_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditListPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Customers with credit limit, outstanding and status"
+      tags:
+      - Credit limit list
+  /api/v1/credit/customers/{id}/history:
+    get:
+      description: "The newest 50 entries from the audit log, newest first: limit\
+        \ and days changes with the reason, override granted, taken back and used."
+      operationId: getCustomerCreditHistory
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditHistoryEntry"
+          description: The entries
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditHistoryEntry"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditHistoryEntry"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "Who changed a customer's credit terms, and overrides"
+      tags:
+      - Credit limit
+  /api/v1/credit/customers/{id}/overrides:
+    get:
+      description: "Includes used, revoked and expired ones. An override past its\
+        \ time shows EXPIRED."
+      operationId: listCustomerCreditOverrides
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditOverride"
+          description: The overrides
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditOverride"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "A customer's overrides, newest first"
+      tags:
+      - Credit limit
+    post:
+      description: A time-boxed permission for ONE bill of up to amount rupees. The
+        customer must have a limit and no other override in force. validUntil is at
+        most meno.credit.override-max-hours ahead of the server clock. It never lifts
+        any rule but the credit limit.
+      operationId: grantCustomerCreditOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditOverrideRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: Granted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: "PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID, PARTY_CREDIT_OVERRIDE_UNTIL_INVALID,\
+            \ PARTY_CREDIT_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CUSTOMER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: "PARTY_CREDIT_OVERRIDE_EXISTS, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CREDIT_NO_LIMIT
+      summary: Let one bill go above the credit limit
+      tags:
+      - Credit limit
+  /api/v1/credit/customers/{id}/overrides/{overrideId}/revoke:
+    post:
+      operationId: revokeCustomerCreditOverride
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: overrideId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: Revoked
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: "PARTY_CUSTOMER_NOT_FOUND, PARTY_CREDIT_OVERRIDE_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditOverride"
+          description: PARTY_CREDIT_OVERRIDE_NOT_ACTIVE
+      summary: Take back an override that is still in force
+      tags:
+      - Credit limit
+  /api/v1/credit/customers/{id}/terms:
+    put:
+      description: "If-Match: the customer's version (the list row's). An empty creditLimit\
+        \ removes the limit. A reason is needed for every change; a save that changes\
+        \ nothing is a no-op. Audited."
+      operationId: setCustomerCreditTerms
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditTermsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: Saved (or nothing to change); ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: "PARTY_CREDIT_LIMIT_INVALID, PARTY_CREDIT_DAYS_INVALID, PARTY_CREDIT_REASON_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier, a doctor or another\
+            \ tenant's customer)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditTerms"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+      summary: Set a customer's credit limit and credit days
+      tags:
+      - Credit limit
   /api/v1/customer-groups:
     get:
       operationId: listCustomerGroups
@@ -4646,6 +5188,422 @@ paths:
       summary: Read the health notes for a stated purpose (the read is logged)
       tags:
       - Customer health notes
+  /api/v1/customers/{customerId}/history/bills:
+    get:
+      description: "Posted sales invoices made out to the customer at the viewer's\
+        \ branches, newest first, optionally between two inclusive invoice dates.\
+        \ filteredTotal sums every matching bill, not only the page."
+      operationId: listCustomerHistoryBills
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: One page of bills
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: "PARTY_HISTORY_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryBillPage"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "A customer's posted bills, newest first"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/history/prescriptions:
+    get:
+      description: "Restricted: needs compliance.prescription.view and a purpose (DISPENSING,\
+        \ CUSTOMER_REQUEST, LEGAL_INSPECTION, PHARMACY_AUDIT or OTHER), exactly like\
+        \ the prescription list. Each prescription shown gets an access event and\
+        \ an audit entry (purpose only). No patient name, address or drug is returned.\
+        \ A prescription counts as the customer's only through the sale it was linked\
+        \ to. doctors counts every matching prescription by prescriber, not only the\
+        \ page."
+      operationId: listCustomerHistoryPrescriptions
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: purpose
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: One page of prescription records and the prescriber counts
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: "COMPLIANCE_ACCESS_PURPOSE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryPrescriptionPage"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "Prescriptions linked to a customer's bills, and their prescribers"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/history/returns:
+    get:
+      description: "Posted credit notes given to the customer at the viewer's branches,\
+        \ including those settled by refund, newest first, optionally between two\
+        \ inclusive dates. filteredTotal sums every matching note."
+      operationId: listCustomerHistoryReturns
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: One page of credit notes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: "PARTY_HISTORY_RANGE_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistoryReturnPage"
+          description: PARTY_CUSTOMER_NOT_FOUND
+      summary: "A customer's posted returns (credit notes), newest first"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/history/summary:
+    get:
+      description: "Identity, phone, group and credit terms; number of bills, total\
+        \ billed (posted invoices minus posted credit notes), average bill, first\
+        \ and last purchase date; the closing outstanding and overdue amount as of\
+        \ today (only for people who may see outstanding and work at every branch);\
+        \ and the refill pattern: medicines bought on at least the configured number\
+        \ of different days in the configured window, with the median gap and the\
+        \ day after that gap. Figures cover only the branches the viewer works at.\
+        \ access says which sections the viewer may open (prescriptions are never\
+        \ read here). A customer merged into another answers 200 with mergedIntoId\
+        \ and empty figures. Only retail customers (not retailers). Money is a decimal\
+        \ string with 4 places."
+      operationId: getCustomerHistorySummary
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistorySummary"
+          description: The summary
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistorySummary"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerHistorySummary"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a retailer, supplier or doctor,\
+            \ or another tenant's customer)"
+      summary: "A customer's header figures, outstanding and refill pattern"
+      tags:
+      - Customer history
+  /api/v1/customers/{customerId}/ledger:
+    get:
+      description: "Posted sales invoices (debit) and posted credit notes (credit),\
+        \ oldest first, with the running balance (what the customer owes the business).\
+        \ Drafts, cancelled documents, credit notes settled by refund and walk-in\
+        \ bills (no customer) are neither listed nor counted. Receipts from customers\
+        \ are not recorded yet, so the balance is before receipts. from / to are inclusive\
+        \ dates on the document date (at most meno.party.ledger.max-range-days apart);\
+        \ totals and the closing balance cover that period; the opening balance carries\
+        \ everything before from. branchId narrows to one branch (the customer's own\
+        \ opening balance is then left out). A customer merged into another answers\
+        \ 200 with mergedIntoId and no entries. Money is a decimal string with 4 places."
+      operationId: getCustomerLedger
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerLedgerPage"
+          description: "The customer, one page of entries and totals"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerLedgerPage"
+          description: "PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, field\
+            \ errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerLedgerPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerLedgerPage"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
+            \ tenant's customer)"
+      summary: "A customer's ledger: entries with a running balance and totals"
+      tags:
+      - Customer ledger
+  /api/v1/customers/{customerId}/outstanding:
+    get:
+      description: "Posted sales invoices still open after posted credit notes are\
+        \ applied to the oldest invoices first, ordered by due date (oldest first),\
+        \ then invoice number. Due date = invoice date + the customer's credit days\
+        \ (the invoice date when none is recorded). Drafts, cancelled documents, credit\
+        \ notes settled by refund and walk-in bills (no customer) are neither listed\
+        \ nor counted. Receipts from customers are not recorded yet, so the outstanding\
+        \ is before receipts. Only documents dated up to asOf (default today, India\
+        \ time, never in the future) count. branchId narrows to one branch (the customer's\
+        \ own opening balance is then left out). Totals and ageing cover every open\
+        \ invoice; page / size only page the invoice list. A customer merged into\
+        \ another answers 200 with mergedIntoId and no invoices. Money is a decimal\
+        \ string with 4 places, never negative: a side field says DR or CR."
+      operationId: getCustomerOutstanding
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: "The customer, one page of open invoices, totals and ageing"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: "PARTY_LEDGER_ASOF_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOutstandingPage"
+          description: "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or another\
+            \ tenant's customer)"
+      summary: "A customer's open invoices with their age, totals and ageing"
+      tags:
+      - Customer outstanding
   /api/v1/customers/{customerId}/sales-setup:
     get:
       operationId: customerSalesSetup
@@ -7759,7 +8717,7 @@ paths:
       - Medicine categories
     post:
       description: parentId makes it a sub-group of an active top-level group of the
-        same kind.
+        same kind. A maximum discount can be set on medicine categories only.
       operationId: createCategory
       requestBody:
         content:
@@ -7857,7 +8815,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Category"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
-      summary: Rename a group or make it active / inactive
+      summary: Change a group or its discount cap
       tags:
       - Medicine categories
   /api/v1/items:
@@ -10672,6 +11630,78 @@ paths:
       summary: Opening balance and group
       tags:
       - Party terms
+  /api/v1/parties/{id}/transport-defaults:
+    get:
+      description: ETag = the party's version. Includes the transport mode and vehicle
+        type options.
+      operationId: getPartyTransportDefaults
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: The defaults
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: "Default transporter, transport mode and vehicle type"
+      tags:
+      - Party transport defaults
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyTransportDefaults
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyTransportDefaultsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTransportDefaults"
+          description: "PARTY_TRANSPORTER_INVALID, PARTY_TRANSPORT_MODE_INVALID, PARTY_VEHICLE_TYPE_INVALID,\
+            \ PARTY_TRANSPORT_DEFAULTS_OFF"
+      summary: Set the default transport
+      tags:
+      - Party transport defaults
   /api/v1/parties/{partyId}/licences/{licenceId}/scan:
     get:
       operationId: licenceScan
@@ -12413,6 +13443,46 @@ paths:
       summary: Link a captured prescription to a posted sale
       tags:
       - Prescriptions
+  /api/v1/pricing/discount-policy/check:
+    post:
+      description: "When cap enforcement is disabled, returns allowed=true without\
+        \ looking up item or party caps. Over-cap discounts return approvalRequired=true;\
+        \ this endpoint does not create an approval."
+      operationId: check
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiscountPolicyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: The cap decision
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: PRICING_DISCOUNT_INVALID or field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result"
+          description: "PRICING_ITEM_NOT_FOUND, PRICING_PARTY_NOT_FOUND"
+      summary: Check a requested sale discount against configured caps
+      tags:
+      - Discount policy
   /api/v1/purchase-debit-notes:
     get:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
@@ -19026,6 +20096,329 @@ paths:
       summary: Mark a claim as sent to the supplier
       tags:
       - Supplier claims
+  /api/v1/supplier-payments:
+    get:
+      description: "Newest payment date first. status is RECORDED, CLEARED or REVERSED;\
+        \ q searches the number, the reference and the cheque number (2+ characters);\
+        \ from / to (yyyy-MM-dd, inclusive) filter on the payment date. totals count\
+        \ the filter WITHOUT its status, so the tabs always show every status; paid\
+        \ and onAccount leave reversed payments out. Money is text with 4 decimals."
+      operationId: listSupplierPayments
+      parameters:
+      - in: query
+        name: supplierId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentPage"
+          description: One page of payments
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentPage"
+          description: "PAYMENT_SEARCH_TOO_SHORT, PAYMENT_DATE_RANGE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Supplier payments (page envelope with totals)
+      tags:
+      - Supplier payments
+    post:
+      description: "Needs payment.supplier.manage. Idempotency-Key (8-64 of letters,\
+        \ digits . _ : -) is required: a retry with the same key and content returns\
+        \ the original payment (201 with Idempotent-Replayed: true); the same key\
+        \ with different content is 422 COMMON_IDEMPOTENCY_MISMATCH. amount and each\
+        \ allocation are text with up to 4 decimals above 0; the allocations add up\
+        \ to at most the amount, the rest stays on account. Each allocation must be\
+        \ a POSTED bill of this supplier and branch with at least that much still\
+        \ open (the same maths as the Supplier outstanding page). A recorded payment\
+        \ cannot be edited: reverse it. The number comes from the branch's PAY series.\
+        \ RULES (builder's, Prakalya to confirm)."
+      operationId: recordSupplierPayment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordSupplierPaymentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "Recorded; ETag = its version, Location = the payment"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_VALIDATION_FAILED (field errors)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BRANCH_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: TENANCY_NUMBER_SERIES_MISSING / _INACTIVE / _EXHAUSTED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "PAYMENT_OVER_ALLOCATED, PAYMENT_ALLOCATION_EXCEEDS_OPEN, PAYMENT_INVOICE_INVALID,\
+            \ PAYMENT_INVOICE_BRANCH_MISMATCH, PAYMENT_DUPLICATE_INVOICE, PAYMENT_MODE_UNKNOWN,\
+            \ PAYMENT_CHEQUE_INVALID, PAYMENT_DATE_INVALID, PAYMENT_NO_FINANCIAL_YEAR,\
+            \ COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Record a payment to a supplier
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/options:
+    get:
+      description: "The tenant's active payment modes (from the document masters,\
+        \ never a fixed list), its branches, the limits and whether the master marks\
+        \ cheque modes. Needs payment.supplier.view or .manage."
+      operationId: supplierPaymentOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentOptions"
+          description: Options
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: What the Record payment form offers
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/{id}:
+    get:
+      description: ETag = its version (send it back in If-Match to mark it cleared
+        or reverse it).
+      operationId: getSupplierPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: The payment
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: PAYMENT_NOT_FOUND (also another tenant's)
+      summary: One supplier payment with its allocations
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/{id}/clear:
+    post:
+      description: "Needs payment.supplier.manage. If-Match: its version. Only a RECORDED\
+        \ payment that has cheque details; a post-dated cheque stops being pending\
+        \ clearance."
+      operationId: clearSupplierPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: Cleared; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: PAYMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "COMMON_VERSION_CONFLICT, PAYMENT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Mark a recorded cheque as cleared
+      tags:
+      - Supplier payments
+  /api/v1/supplier-payments/{id}/reverse:
+    post:
+      description: "Needs payment.supplier.manage. If-Match: its version. reason (1-200)\
+        \ is required. A RECORDED or CLEARED payment becomes REVERSED and stops counting\
+        \ on the supplier ledger and outstanding pages; it cannot be un-reversed (record\
+        \ a new payment instead)."
+      operationId: reverseSupplierPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReverseSupplierPaymentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: Reversed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_VALIDATION_FAILED
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: PAYMENT_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: "COMMON_VERSION_CONFLICT, PAYMENT_STATE_INVALID"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPaymentDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Reverse a payment (final)
+      tags:
+      - Supplier payments
   /api/v1/suppliers:
     get:
       description: "q searches name, code, GSTIN and phone (2+ characters; names starting\
@@ -19265,6 +20658,173 @@ paths:
       summary: Add or replace the supplier's bank account
       tags:
       - Supplier bank account
+  /api/v1/suppliers/{supplierId}/ledger:
+    get:
+      description: "Posted purchase invoices (credit) and posted debit notes (debit),\
+        \ oldest first, with the running balance (what is owed to the supplier). Drafts,\
+        \ reversed invoices and cancelled debit notes are neither listed nor counted.\
+        \ Payments are not recorded yet, so the outstanding is before payments. from\
+        \ / to are inclusive dates on the document date (at most meno.party.ledger.max-range-days\
+        \ apart); totals and the closing balance cover that period; the opening balance\
+        \ carries everything before from. branchId narrows to one branch (the supplier's\
+        \ own opening balance is then left out). Ageing covers everything up to asOf\
+        \ (default today, India time), whatever from / to say. Money is a decimal\
+        \ string with 4 places."
+      operationId: getSupplierLedger
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: "The supplier, one page of entries, totals and ageing"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: "PARTY_LEDGER_RANGE_INVALID, PARTY_LEDGER_RANGE_TOO_LONG, PARTY_LEDGER_ASOF_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierLedgerPage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: "A supplier's ledger: entries with a running balance, totals and ageing"
+      tags:
+      - Supplier ledger
+  /api/v1/suppliers/{supplierId}/outstanding:
+    get:
+      description: "Posted purchase invoices still open after posted debit notes are\
+        \ applied to the oldest bills first, ordered by due date (oldest first), then\
+        \ bill number. Due date = bill date + the supplier's credit days (the bill\
+        \ date when none is recorded). Drafts, reversed invoices and cancelled debit\
+        \ notes are neither listed nor counted. Payments are not recorded yet, so\
+        \ the outstanding is before payments. Only documents dated up to asOf (default\
+        \ today, India time, never in the future) count. branchId narrows to one branch\
+        \ (the supplier's own opening balance is then left out). Totals and ageing\
+        \ cover every open bill; page / size only page the bill list. Money is a decimal\
+        \ string with 4 places, never negative: a side field says CR or DR."
+      operationId: getSupplierOutstanding
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: "The supplier, one page of open bills, totals and ageing"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: "PARTY_LEDGER_ASOF_INVALID, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierOutstandingPage"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: "A supplier's open bills with their age, totals and ageing"
+      tags:
+      - Supplier outstanding
   /api/v1/suppliers/{supplierId}/prices:
     get:
       description: "Medicines that have an agreed rate with the supplier or were bought\
@@ -22594,6 +24154,8 @@ components:
           format: uuid
         kind:
           type: string
+        maxDiscountPct:
+          type: string
         name:
           type: string
         parentId:
@@ -22623,6 +24185,10 @@ components:
       properties:
         active:
           type: boolean
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         name:
           type: string
           maxLength: 100
@@ -23368,6 +24934,241 @@ components:
           $ref: "#/components/schemas/ItemDetail"
         profile:
           $ref: "#/components/schemas/ItemProfile"
+    CreditHistoryEntry:
+      type: object
+      properties:
+        amount:
+          type: string
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        newDays:
+          type: integer
+          format: int32
+        newLimit:
+          type: string
+        oldDays:
+          type: integer
+          format: int32
+        oldLimit:
+          type: string
+        reason:
+          type: string
+        summary:
+          type: string
+    CreditListLimits:
+      type: object
+      properties:
+        maxDays:
+          type: integer
+          format: int32
+        maxLimit:
+          type: string
+        nearLimitPct:
+          type: string
+        overrideMaxHours:
+          type: integer
+          format: int32
+    CreditListOverride:
+      type: object
+      properties:
+        amount:
+          type: string
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        validUntil:
+          type: string
+          format: date-time
+    CreditListPage:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditListRow"
+        limits:
+          $ref: "#/components/schemas/CreditListLimits"
+        notes:
+          type: array
+          items:
+            type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/CreditListSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CreditListRow:
+      type: object
+      properties:
+        availableCredit:
+          type: string
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        creditDaysSource:
+          type: string
+        creditLimit:
+          type: string
+        creditLimitSource:
+          type: string
+        groupName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        oldestInvoiceAgeDays:
+          type: integer
+          format: int64
+        outstanding:
+          type: string
+        overdueAmount:
+          type: string
+        override:
+          $ref: "#/components/schemas/CreditListOverride"
+        ownCreditDays:
+          type: integer
+          format: int32
+        ownCreditLimit:
+          type: string
+        status:
+          type: string
+        type:
+          type: string
+        utilisationPct:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CreditListSummary:
+      type: object
+      properties:
+        nearLimitCount:
+          type: integer
+          format: int64
+        noLimitCount:
+          type: integer
+          format: int64
+        okCount:
+          type: integer
+          format: int64
+        overLimitCount:
+          type: integer
+          format: int64
+        overdueCount:
+          type: integer
+          format: int64
+    CreditOverride:
+      type: object
+      properties:
+        amount:
+          type: string
+        grantedAt:
+          type: string
+          format: date-time
+        grantedBy:
+          type: string
+        id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+        revokedAt:
+          type: string
+          format: date-time
+        revokedBy:
+          type: string
+        status:
+          type: string
+        usedAmount:
+          type: string
+        usedAt:
+          type: string
+          format: date-time
+        usedDocumentId:
+          type: string
+          format: uuid
+        validUntil:
+          type: string
+          format: date-time
+    CreditOverrideRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "^\\d{1,12}(\\.\\d{1,2})?$"
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+        validUntil:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - reason
+      - validUntil
+    CreditTerms:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CreditTermsRequest:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+          minimum: 0
+        creditLimit:
+          type: string
+          maxLength: 20
+          minLength: 0
+          pattern: "^$|^\\d{1,12}(\\.\\d{1,2})?$"
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - reason
     CustomerDetail:
       type: object
       properties:
@@ -23429,6 +25230,8 @@ components:
         id:
           type: string
           format: uuid
+        maxDiscountPct:
+          type: string
         name:
           type: string
         version:
@@ -23450,6 +25253,10 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         name:
           type: string
           maxLength: 100
@@ -23464,6 +25271,568 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerGroup"
+    CustomerHistoryAccess:
+      type: object
+      properties:
+        billsVisible:
+          type: boolean
+        branchLimited:
+          type: boolean
+        outstandingVisible:
+          type: boolean
+        prescriptionsVisible:
+          type: boolean
+        returnsVisible:
+          type: boolean
+    CustomerHistoryBill:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        paymentMode:
+          type: string
+        total:
+          type: string
+    CustomerHistoryBillPage:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        filteredTotal:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryBill"
+        mergedIntoId:
+          type: string
+          format: uuid
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerHistoryCustomer:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        groupName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+    CustomerHistoryDoctor:
+      type: object
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        prescriptions:
+          type: integer
+          format: int64
+    CustomerHistoryFigures:
+      type: object
+      properties:
+        averageBill:
+          type: string
+        billCount:
+          type: integer
+          format: int64
+        creditNotesTotal:
+          type: string
+        firstPurchaseDate:
+          type: string
+          format: date
+        invoicedTotal:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        returnCount:
+          type: integer
+          format: int64
+        totalBilled:
+          type: string
+    CustomerHistoryOutstanding:
+      type: object
+      properties:
+        amount:
+          type: string
+        asOf:
+          type: string
+          format: date
+        overdue:
+          type: string
+        side:
+          type: string
+    CustomerHistoryPrescription:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        doctorId:
+          type: string
+          format: uuid
+        doctorName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        schedule:
+          type: string
+    CustomerHistoryPrescriptionPage:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        doctors:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryDoctor"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryPrescription"
+        mergedIntoId:
+          type: string
+          format: uuid
+        page:
+          type: integer
+          format: int32
+        purpose:
+          type: string
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        withoutDoctor:
+          type: integer
+          format: int64
+    CustomerHistoryRefill:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryRefillItem"
+        minPurchases:
+          type: integer
+          format: int32
+        top:
+          type: integer
+          format: int32
+        windowFrom:
+          type: string
+          format: date
+        windowMonths:
+          type: integer
+          format: int32
+        windowTo:
+          type: string
+          format: date
+    CustomerHistoryRefillItem:
+      type: object
+      properties:
+        expectedNext:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastPurchaseDate:
+          type: string
+          format: date
+        purchases:
+          type: integer
+          format: int32
+        typicalGapDays:
+          type: integer
+          format: int32
+    CustomerHistoryReturn:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        settleMode:
+          type: string
+        total:
+          type: string
+    CustomerHistoryReturnPage:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        filteredTotal:
+          type: string
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerHistoryReturn"
+        mergedIntoId:
+          type: string
+          format: uuid
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    CustomerHistorySummary:
+      type: object
+      properties:
+        access:
+          $ref: "#/components/schemas/CustomerHistoryAccess"
+        customer:
+          $ref: "#/components/schemas/CustomerHistoryCustomer"
+        figures:
+          $ref: "#/components/schemas/CustomerHistoryFigures"
+        notes:
+          type: array
+          items:
+            type: string
+        outstanding:
+          $ref: "#/components/schemas/CustomerHistoryOutstanding"
+        refill:
+          $ref: "#/components/schemas/CustomerHistoryRefill"
+    CustomerLedgerBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    CustomerLedgerBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerLedgerCustomer:
+      type: object
+      properties:
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+    CustomerLedgerEntry:
+      type: object
+      properties:
+        balance:
+          type: string
+        balanceSide:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        credit:
+          type: string
+        date:
+          type: string
+          format: date
+        debit:
+          type: string
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        docType:
+          type: string
+    CustomerLedgerPage:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerLedgerBranch"
+        customer:
+          $ref: "#/components/schemas/CustomerLedgerCustomer"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerLedgerEntry"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/CustomerLedgerBalance"
+        openingRecorded:
+          type: boolean
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/CustomerLedgerTotals"
+    CustomerLedgerTotals:
+      type: object
+      properties:
+        creditNotes:
+          type: string
+        invoiced:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
+    CustomerOutstandingAgeing:
+      type: object
+      properties:
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOutstandingBucket"
+        total:
+          type: string
+    CustomerOutstandingBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    CustomerOutstandingBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CustomerOutstandingBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    CustomerOutstandingCustomer:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        mergedIntoId:
+          type: string
+          format: uuid
+        mergedIntoName:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+    CustomerOutstandingInvoice:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        bucketLabel:
+          type: string
+        daysOverdue:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        invoiceAmount:
+          type: string
+        openAmount:
+          type: string
+        settledByCreditNotes:
+          type: string
+    CustomerOutstandingPage:
+      type: object
+      properties:
+        ageing:
+          $ref: "#/components/schemas/CustomerOutstandingAgeing"
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOutstandingBranch"
+        customer:
+          $ref: "#/components/schemas/CustomerOutstandingCustomer"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerOutstandingInvoice"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/CustomerOutstandingBalance"
+        openingRecorded:
+          type: boolean
+        openingStillOpen:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/CustomerOutstandingTotals"
+    CustomerOutstandingTotals:
+      type: object
+      properties:
+        creditNotes:
+          type: string
+        invoiced:
+          type: string
+        notYetDue:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
+        overdue:
+          type: string
+        unappliedCredit:
+          type: string
     CustomerPage:
       type: object
       properties:
@@ -23984,6 +26353,23 @@ components:
           type: number
           maximum: 100
           minimum: 0
+    DiscountPolicyRequest:
+      type: object
+      properties:
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+          pattern: "^\\d{1,3}(\\.\\d{1,2})?$"
+        itemId:
+          type: string
+          format: uuid
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - discountPct
+      - itemId
     DiscountUserPage:
       type: object
       properties:
@@ -27923,6 +30309,10 @@ components:
           type: string
           minLength: 1
           pattern: CATEGORY|THERAPEUTIC_CLASS
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         name:
           type: string
           maxLength: 100
@@ -28758,6 +31148,10 @@ components:
           type: string
           maxLength: 6
           minLength: 0
+        maxDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
         specialDiscountPct:
           type: string
           maxLength: 6
@@ -29072,13 +31466,29 @@ components:
       properties:
         cashDiscountPct:
           type: string
+        creditDays:
+          type: integer
+          format: int32
+        creditLimit:
+          type: string
+        creditTermsSource:
+          type: string
         discountPct:
+          type: string
+        effectiveCreditDays:
+          type: integer
+          format: int32
+        effectiveCreditLimit:
           type: string
         groupDiscountPct:
           type: string
         groupId:
           type: string
+        groupMaxDiscountPct:
+          type: string
         groupName:
+          type: string
+        maxDiscountPct:
           type: string
         openingBalance:
           type: string
@@ -29092,6 +31502,55 @@ components:
         version:
           type: integer
           format: int64
+    PartyTransportDefaults:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        transportMode:
+          type: string
+        transportModeLabel:
+          type: string
+        transportModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        transporterActive:
+          type: boolean
+        transporterId:
+          type: string
+        transporterName:
+          type: string
+        vehicleType:
+          type: string
+        vehicleTypeLabel:
+          type: string
+        vehicleTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        version:
+          type: integer
+          format: int64
+    PartyTransportDefaultsRequest:
+      type: object
+      properties:
+        transportMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]*"
+        transporterId:
+          type: string
+          format: uuid
+        vehicleType:
+          type: string
+          maxLength: 50
+          minLength: 0
+          pattern: "[A-Z0-9_]*"
     PendingOrderLine:
       type: object
       properties:
@@ -31185,6 +33644,55 @@ components:
           format: date-time
         lastRunStatus:
           type: string
+    RecordSupplierPaymentRequest:
+      type: object
+      properties:
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentAllocationRequest"
+          maxItems: 1000
+          minItems: 0
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        branchId:
+          type: string
+          format: uuid
+        chequeBank:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+          maxLength: 40
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        modeCode:
+          type: string
+          minLength: 1
+          pattern: "[A-Z0-9]{1,10}"
+        paymentDate:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - branchId
+      - modeCode
+      - paymentDate
+      - supplierId
     ReferenceDataset:
       type: object
       properties:
@@ -31381,6 +33889,59 @@ components:
         total:
           type: integer
           format: int32
+    RegisterEntry:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        keepUntil:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegisterLine"
+        patientAddress:
+          type: string
+        patientName:
+          type: string
+        prescriberAddress:
+          type: string
+        prescriberName:
+          type: string
+        rxDate:
+          type: string
+          format: date
+        rxNumber:
+          type: string
+        saleNumber:
+          type: string
+        schedule:
+          type: string
+    RegisterLimits:
+      type: object
+      properties:
+        defaultPageSize:
+          type: integer
+          format: int32
+        exportMaxRows:
+          type: integer
+          format: int32
+        maxPageSize:
+          type: integer
+          format: int32
+        maxRangeDays:
+          type: integer
+          format: int32
+        searchMinChars:
+          type: integer
+          format: int32
     RegisterLine:
       type: object
       properties:
@@ -31426,6 +33987,57 @@ components:
       - expiryDate
       - manufacturer
       - quantity
+    RegisterOptions:
+      type: object
+      properties:
+        accessPurposes:
+          type: array
+          items:
+            type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+        defaultPurpose:
+          type: string
+        defaultSchedule:
+          type: string
+        limits:
+          $ref: "#/components/schemas/RegisterLimits"
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleOption"
+    RegisterPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegisterEntry"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        summary:
+          $ref: "#/components/schemas/RegisterSummary"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RegisterSummary:
+      type: object
+      properties:
+        entries:
+          type: integer
+          format: int64
+        lines:
+          type: integer
+          format: int64
     RegistrationChoice:
       type: object
       properties:
@@ -31856,6 +34468,19 @@ components:
         years:
           type: integer
           format: int32
+    Result:
+      type: object
+      properties:
+        allowed:
+          type: boolean
+        approvalRequired:
+          type: boolean
+        enabled:
+          type: boolean
+        maxDiscountPct:
+          type: string
+        requestedDiscountPct:
+          type: string
     RetailDashboard:
       type: object
       properties:
@@ -32285,6 +34910,16 @@ components:
         limit:
           type: integer
           format: int32
+    ReverseSupplierPaymentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - reason
     RoleAlert:
       type: object
       properties:
@@ -34473,6 +37108,139 @@ components:
         totalPages:
           type: integer
           format: int32
+    SupplierLedgerAgeing:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierLedgerBucket"
+        creditDays:
+          type: integer
+          format: int32
+        total:
+          type: string
+        unappliedCredit:
+          type: string
+    SupplierLedgerBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    SupplierLedgerBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierLedgerBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    SupplierLedgerEntry:
+      type: object
+      properties:
+        balance:
+          type: string
+        balanceSide:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        credit:
+          type: string
+        date:
+          type: string
+          format: date
+        debit:
+          type: string
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        docType:
+          type: string
+    SupplierLedgerPage:
+      type: object
+      properties:
+        ageing:
+          $ref: "#/components/schemas/SupplierLedgerAgeing"
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierLedgerBranch"
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierLedgerEntry"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/SupplierLedgerBalance"
+        openingRecorded:
+          type: boolean
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/SupplierLedgerSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SupplierLedgerTotals"
+    SupplierLedgerSupplier:
+      type: object
+      properties:
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierLedgerTotals:
+      type: object
+      properties:
+        billed:
+          type: string
+        debitNotes:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
+        payments:
+          type: string
     SupplierMapping:
       type: object
       properties:
@@ -34491,6 +37259,151 @@ components:
         maxItems:
           type: integer
           format: int32
+    SupplierOutstandingAgeing:
+      type: object
+      properties:
+        buckets:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOutstandingBucket"
+        total:
+          type: string
+    SupplierOutstandingBalance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
+          type: string
+    SupplierOutstandingBill:
+      type: object
+      properties:
+        billAmount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        bucketLabel:
+          type: string
+        daysOverdue:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        openAmount:
+          type: string
+        paidByPayments:
+          type: string
+        settledByDebitNotes:
+          type: string
+    SupplierOutstandingBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierOutstandingBucket:
+      type: object
+      properties:
+        amount:
+          type: string
+        fromDays:
+          type: integer
+          format: int32
+        label:
+          type: string
+        toDays:
+          type: integer
+          format: int32
+    SupplierOutstandingPage:
+      type: object
+      properties:
+        ageing:
+          $ref: "#/components/schemas/SupplierOutstandingAgeing"
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOutstandingBill"
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierOutstandingBranch"
+        notes:
+          type: array
+          items:
+            type: string
+        openingBalance:
+          $ref: "#/components/schemas/SupplierOutstandingBalance"
+        openingRecorded:
+          type: boolean
+        openingStillOpen:
+          type: string
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/SupplierOutstandingSupplier"
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SupplierOutstandingTotals"
+    SupplierOutstandingSupplier:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        gstin:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierOutstandingTotals:
+      type: object
+      properties:
+        billed:
+          type: string
+        debitNotes:
+          type: string
+        notYetDue:
+          type: string
+        outstanding:
+          type: string
+        outstandingSide:
+          type: string
+        overdue:
+          type: string
+        payments:
+          type: string
+        unappliedCredit:
+          type: string
     SupplierPage:
       type: object
       properties:
@@ -34510,6 +37423,279 @@ components:
         totalPages:
           type: integer
           format: int32
+    SupplierPaymentAllocationRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        invoiceId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - invoiceId
+    SupplierPaymentAllocationRow:
+      type: object
+      properties:
+        amount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        invoiceId:
+          type: string
+          format: uuid
+    SupplierPaymentBranch:
+      type: object
+      properties:
+        headOffice:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SupplierPaymentDetail:
+      type: object
+      properties:
+        allocated:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentAllocationRow"
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        createdBy:
+          type: string
+          format: uuid
+        createdByName:
+          type: string
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        paymentDate:
+          type: string
+          format: date
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SupplierPaymentLimits:
+      type: object
+      properties:
+        chequeBankMax:
+          type: integer
+          format: int32
+        chequeNoMax:
+          type: integer
+          format: int32
+        maxAllocations:
+          type: integer
+          format: int32
+        maxFutureDays:
+          type: integer
+          format: int32
+        maxPdcDays:
+          type: integer
+          format: int32
+        reasonMax:
+          type: integer
+          format: int32
+        referenceMax:
+          type: integer
+          format: int32
+    SupplierPaymentMode:
+      type: object
+      properties:
+        cheque:
+          type: boolean
+        code:
+          type: string
+        name:
+          type: string
+    SupplierPaymentOptions:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentBranch"
+        chequeModesConfigured:
+          type: boolean
+        countPdcBeforeClearance:
+          type: boolean
+        limits:
+          $ref: "#/components/schemas/SupplierPaymentLimits"
+        modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentMode"
+        today:
+          type: string
+          format: date
+    SupplierPaymentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SupplierPaymentSummaryRow"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/SupplierPaymentTotals"
+    SupplierPaymentSummaryRow:
+      type: object
+      properties:
+        allocated:
+          type: string
+        amount:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        chequeBank:
+          type: string
+        chequeDate:
+          type: string
+          format: date
+        chequeNo:
+          type: string
+        clearedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        modeCode:
+          type: string
+        modeLabel:
+          type: string
+        onAccount:
+          type: string
+        paymentDate:
+          type: string
+          format: date
+        pdc:
+          type: boolean
+        pendingClearance:
+          type: boolean
+        reference:
+          type: string
+        reversalReason:
+          type: string
+        reversedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - RECORDED
+          - CLEARED
+          - REVERSED
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SupplierPaymentTotals:
+      type: object
+      properties:
+        all:
+          type: integer
+          format: int64
+        cleared:
+          type: integer
+          format: int64
+        onAccount:
+          type: string
+        paid:
+          type: string
+        pendingClearanceAmount:
+          type: string
+        pendingClearanceCount:
+          type: integer
+          format: int64
+        recorded:
+          type: integer
+          format: int64
+        reversed:
+          type: integer
+          format: int64
     SupplierPrice:
       type: object
       properties:

@@ -10,11 +10,15 @@ test.describe("customer groups", () => {
     await page.getByTestId("group-add").click();
     await page.getByTestId("group-name").fill("Hospitals");
     await page.getByTestId("group-discount").fill("101");
+    await page.getByTestId("group-max-discount").fill("101");
     await page.getByTestId("group-save").click();
     await expect(page.getByText("Enter a discount from 0 to 100, with up to 2 decimals.")).toBeVisible();
+    await expect(page.getByText("Enter a maximum discount from 0 to 100, with up to 2 decimals.")).toBeVisible();
     await page.getByTestId("group-discount").fill("5");
+    await page.getByTestId("group-max-discount").fill("8.5");
     await page.getByTestId("group-save").click();
     await expect(page.getByTestId("group-row")).toContainText("5.00% discount");
+    await expect(page.getByTestId("group-row")).toContainText("8.50% max");
 
     await page.getByTestId("group-add").click();
     await page.getByTestId("group-name").fill("hospitals");
@@ -28,13 +32,16 @@ test.describe("customer groups", () => {
     await page.getByRole("link", { name: "Example Medicals" }).click();
     const terms = page.getByTestId("party-terms");
     await terms.getByTestId("discount-discountPct").fill("101");
+    await terms.getByTestId("discount-maxDiscountPct").fill("101");
     await terms.getByTestId("discounts-save").click();
-    await expect(terms.getByText("Enter a percentage from 0 to 100, with up to 2 decimals.")).toBeVisible();
+    await expect(terms.getByText("Enter a percentage from 0 to 100, with up to 2 decimals.")).toHaveCount(2);
     await terms.getByTestId("discount-discountPct").fill("12.5");
     await terms.getByTestId("discount-cashDiscountPct").fill("2");
+    await terms.getByTestId("discount-maxDiscountPct").fill("9.5");
     await terms.getByTestId("discounts-save").click();
     await expect(terms.getByTestId("discount-discountPct")).toHaveValue("12.50");
     await expect(terms.getByTestId("discount-cashDiscountPct")).toHaveValue("2.00");
+    await expect(terms.getByTestId("discount-maxDiscountPct")).toHaveValue("9.50");
   });
 
   test("owner sets a customer's opening balance and must choose a side", async ({ page }) => {
