@@ -63,6 +63,7 @@ class AgentGuardsTest {
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "MENO staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PlatformBootstrap", "start-up bootstrap of the first platform admin"),
+            Map.entry("notification.service.AlertEvaluationService", "raises notices and remembers which findings were delivered (alert_delivery); no business record changes"),
             Map.entry("notification.service.NotificationCentreService", "personal inbox state (read marks) and system notices, no business data"),
             Map.entry("reporting.service.ReportCentreService", "a person's own favourites, recent reports and saved filters, not business data"));
 

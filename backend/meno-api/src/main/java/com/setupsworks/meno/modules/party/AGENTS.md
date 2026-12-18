@@ -183,3 +183,6 @@ All rules here are **(mine, Prakalya to confirm)**.
 - Web: `PartyTransportCard` on Supplier and Customer details (transporter picker from the transporters list, two selects from the API's option lists).
 - NOT built: the create supplier / customer forms and imports do not take the defaults (set them on the details page after saving); using them on GRN, delivery or e-way bill documents (none reads them yet); "used by N parties" on the Transporters page; e-way bill generation or filing; mapping the codes to the NIC numeric codes.
 - Outstanding bills (V202612181600): see imports/AGENTS.md; `party_opening_bill` + `OpeningBillStore` + `OpeningBillImportHandler`.
+
+## Built: credit overdue alert (NTF-05, 18-12-2026)
+`CreditOverdueAlertSource` (CREDIT_OVERDUE) over `CreditAlertStore`: DR-side `party_opening_bill` rows of active customers / retailers overdue by the rule's days; weekly repeat; recipients `party.outstanding.view`. Credit-sale invoices join once receipts / allocations exist (none yet). Rules: R-60. The supplier / customer licence reminders (PTY-19) are unchanged.
