@@ -1,6 +1,6 @@
 # ADR-0023: GSTIN verification provider (PTY-15, INT-17)
 
-- Status: Proposed (drafted for Nitheesh; becomes Accepted when he changes this line)
+- Status: Accepted (Nitheesh, 2026-12-18). The vendor is still open: it is chosen with the e-invoice GSP in #380.
 - Date: 2026-12-13
 - Deciders: Nitheesh (Jeeva's comparison)
 

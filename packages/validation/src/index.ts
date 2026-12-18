@@ -52,6 +52,7 @@ export * from "./onboardingData";
 export * from "./help";
 export * from "./licenseKey";
 export * from "./customerLedger";
+export * from "./customerHistory";
 export * from "./supplierLedger";
 export * from "./supplierOutstanding";
 export * from "./supplierPayment";

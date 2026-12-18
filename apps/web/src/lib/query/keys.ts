@@ -244,6 +244,14 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["payment", "list", filter, page] as const,
     detail: (id: string) => ["payment", "detail", id] as const,
   },
+  // customer history, "customer 360" (reporting /api/v1/customers/{id}/history, CRM-01)
+  crm: {
+    all: ["crm"] as const,
+    historySummary: (id: string) => ["crm", "history-summary", id] as const,
+    historyBills: (id: string, filter: Record<string, string | undefined>, page: number) => ["crm", "history-bills", id, filter, page] as const,
+    historyReturns: (id: string, filter: Record<string, string | undefined>, page: number) => ["crm", "history-returns", id, filter, page] as const,
+    historyPrescriptions: (id: string, purpose: string, page: number) => ["crm", "history-prescriptions", id, purpose, page] as const,
+  },
   // party masters (party /api/v1/suppliers, PTY-01) — Prakalya
   party: {
     all: ["party"] as const,
@@ -281,6 +289,7 @@ export const keys = {
 
   customerGroups: ["customer-groups"] as const,
   partyTerms: (id: string) => ["party-terms", id] as const,
+  partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {
