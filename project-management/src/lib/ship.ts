@@ -60,6 +60,7 @@ export function unlockers(map: ProductMap, reports: Record<string, PhaseReport>)
 /* ---------------------------------------------------------------- prompts */
 
 const SHARED_RULES = [
+  "NEVER ASK, NEVER STOP: do not end with a question, an offer (\"say if you want me to carry on\") or a list of options, and do not stop before the page is fully done. Anything you do not know (a rule, a format, a limit, how another product works, a library, an official notification): search the web yourself, official sources first, generic queries only, and decide. Taking a page someone else started is allowed: continue their work and keep the cards. A confidence-C rule always ships OFF behind a tenant setting; you never decide to ship it ON. Report only the result.",
   "Never hard-code business values: tax rates, units, schedules, states, thresholds, option lists, number formats come from configuration tables, tenant settings or the API. Check permissions, never role names.",
   "Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.",
   "Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.",

@@ -160,6 +160,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 - Never edit an applied migration, a posted-document rule, or `contracts/test-vectors` without the issue explicitly saying so.
 - Never disable a failing test, lower coverage gates, or add `@Disabled`/`.skip` to get green.
 - Never touch production data or Azure resources. Infra changes go through PRs to `infrastructure/`.
+- Never end a run with a question or an offer to continue, and never stop before the page is fully done: anything you do not know, search the web yourself (official sources first), decide, and say what you decided in the PR. A confidence-C rule ships OFF; that choice is never yours to flip.
 - Never invent pharmacy or tax rules **without a source**. If a rule isn't in `docs/` or the issue, research it yourself: check `docs/compliance/RESEARCHED_ANSWERS.md`, then the web (official sources first: GST portal / CBIC, CDSCO and state drug control, gazette; generic queries only, never project or patient data). Record the answer there with source URL, date and confidence (A primary source read · B several consistent secondary sources · C single or conflicting), build it as **configuration** (never a constant in code; confidence C or conflicting sources ship OFF by default behind a tenant setting), keep the ⚠ on its source row, and comment on the task for `@prakalya` to sign off. The PR says "researched, awaiting sign-off".
 - Never put real customer, patient or prescription data in fixtures, tests, prompts or screenshots.
 
