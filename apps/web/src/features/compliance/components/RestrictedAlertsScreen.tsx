@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { RestrictedAlertRow } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, Field, Pagination, ReportPage, SearchInput, Select, formatCount, type DataColumn } from "@meno/ui";
+import { Badge, Button, Callout, Checkbox, DataList, Field, Pagination, ReportPage, SearchInput, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -99,7 +99,7 @@ export function RestrictedAlertsScreen() {
           <Link href="/masters/schedules/" className="underline underline-offset-2 hover:text-ink" data-testid="alert-classification-link">
             Drug classification
           </Link>
-          . &ldquo;Not confirmed yet&rdquo; means nobody has recorded that choice. Not built: alerts at the sale, blocking a sale, rules per batch or per customer, and acknowledging an alert.
+          . &ldquo;Not confirmed yet&rdquo; means nobody has recorded that choice. The NPPA ceiling price is the one your pharmacy recorded under Ceiling prices. Not built: blocking a sale, rules per customer, and acknowledging an alert.
         </Callout>
       </div>
       {options.isError && <Callout tone="critical">{problemMessage(options.error, "Couldn't load the schedules for the filter.")}</Callout>}
@@ -160,6 +160,19 @@ function BannedFlag({ row }: { row: RestrictedAlertRow }) {
   );
 }
 
+function CeilingCell({ row }: { row: RestrictedAlertRow }) {
+  if (!row.ceiling) return <span className="text-ink-3">None recorded</span>;
+  return (
+    <span className="flex min-w-0 flex-col" data-testid="alert-ceiling">
+      <span className="font-medium text-ink tabular-nums">{formatMoney(row.ceiling.ceilingPrice)}</span>
+      <span className="text-[12.5px] break-words text-ink-3">
+        {row.ceiling.notificationNo}
+        {row.ceiling.validFrom ? ` · from ${formatDate(row.ceiling.validFrom)}` : ""}
+      </span>
+    </span>
+  );
+}
+
 const COLUMNS: DataColumn<RestrictedAlertRow>[] = [
   {
     id: "medicine",
@@ -174,6 +187,7 @@ const COLUMNS: DataColumn<RestrictedAlertRow>[] = [
   },
   { id: "schedule", header: "Schedule", track: "minmax(0,1fr)", cell: (r) => <Badge tint="slate">{scheduleText(r)}</Badge> },
   { id: "steps", header: "At billing", track: "minmax(0,2.4fr)", cell: (r) => <Chips row={r} /> },
+  { id: "ceiling", header: "NPPA ceiling price", track: "minmax(0,1.3fr)", cell: (r) => <CeilingCell row={r} /> },
   { id: "banned", header: "Banned or recalled", track: "minmax(0,1.6fr)", cell: (r) => <BannedFlag row={r} /> },
 ];
 
@@ -185,6 +199,11 @@ const stacked = (r: RestrictedAlertRow) => (
     </span>
     {medicineDetail(r) && <span className="text-[12.5px] break-words text-ink-3">{medicineDetail(r)}</span>}
     <Chips row={r} />
+    {r.ceiling && (
+      <span className="text-[12.5px] text-ink-2">
+        NPPA ceiling price <CeilingCell row={r} />
+      </span>
+    )}
     {r.banned && <BannedFlag row={r} />}
   </span>
 );

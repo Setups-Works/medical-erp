@@ -1,7 +1,7 @@
--- Two switches for rules whose source is not confirmed (R-59, R-60; confidence C): both ship OFF.
+-- Two switches for rules whose source is not confirmed (R-59, R-61; confidence C): both ship OFF.
 --  * imports.opening_ledger_enabled: the outstanding-bills and ledger-opening-balance imports (R-59).
 --  * compliance.rx_validity_enabled / compliance.rx_validity_days: how old a prescription may be for the prescription
---    gate (R-60). No validity period was found in the Drugs Rules, 1945, so no number is assumed as law: the owner
+--    gate (R-61). No validity period was found in the Drugs Rules, 1945, so no number is assumed as law: the owner
 --    turns it on and sets the days.
 -- ⚠ Prakalya to confirm all three.
 

@@ -69,7 +69,8 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 | R-57 | Discount-cap composition and approval | PRC-06, discount cap, maximum discount per role, category discount, party discount | Team |
 | R-58 | Column names in exports of other pharmacy software | PLT-26, Marg, Tally, Busy, Vyapar, GoFrugal, migration importer | Business owner |
 | R-59 | Opening-balance import rules: outstanding bills and ledger openings | PLT-16, PLT-26, AUT-10, PTY-10, opening bills, ledger accounts, Dr = Cr | Accountant (CA) |
-| R-60 | How old a prescription may be at the counter (validity period) | POS-06, CMP-03, prescription gate, Schedule H, H1, X | Pharmacist, legal adviser |
+| R-60 | Schedule H1 register: particulars shown and recording from a sale | CMP-01, RPT-09, Schedule H1 register, batch, expiry, manufacturer | Pharmacist |
+| R-61 | How old a prescription may be at the counter (validity period) | POS-06, CMP-03, prescription gate, Schedule H, H1, X | Pharmacist, legal adviser |
 
 ## Answers
 
@@ -362,7 +363,14 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Ships **off**: the tenant setting `imports.opening_ledger_enabled` (group "Data import", default false, V202612181800) must be on before the Outstanding bills and Ledger opening balances imports are offered, uploaded or re-run (400 `IMPORTS_TYPE_OFF` otherwise). The permissions (`party.opening.manage`, `accounting.opening.view` / `.manage`) are role data. The column names of other programs stay behind `imports.sources_enabled` (off, R-58).
 - To confirm: the group list, whether an opening Dr = Cr difference should block go-live (today it only warns), and who may import ledger openings.
 
-### R-60 Validity period of a prescription — confidence C (@prakalya to sign off)
+### R-60 Schedule H1 register: particulars and recording from a sale - confidence C (@prakalya to sign off)
+- Searched 18-12-2026. Rule 65 of the Drugs and Cosmetics Rules, 1945 (as read on a CDSCO-hosted text quoted on Indian Kanoon) has a **separate register** for Schedule H1 supplies, written at the time of supply, with the prescriber's name and address, the patient's name, the drug and the quantity supplied. The search did **not** return the retention period (3 years stays as in R-18, B) and does **not** confirm that manufacturer, batch and expiry are H1 register particulars: batch and expiry appear in the labelling sub-rule, and a state pharmacy council guideline lists batch number for the Schedule X register.
+- MENO therefore shows manufacturer, batch and expiry of each supply as **extra columns** (they are already stored on the prescription lines, as Vyapar's register has them, R-18); they are information, nothing is blocked or required by them beyond what capture already asks. Retention stays the schedule's stored years, nothing is deleted.
+- Recording from a sale: `compliance.api.ScheduleRegisterRecorder.record(...)` captures the register entry (the prescription record linked to the sale) once per sale and schedule. Counter billing is not built, so nothing calls it yet. The rule that a bill must hold a register entry (blocking a sale) stays unbuilt until the schedule's "register required" choice is confirmed in Drug classification, so the recorder is a call, not a gate.
+- Sources: https://future.indiankanoon.org/doc/196956471/ · https://cdsco.gov.in/opencms/en/Acts-and-rules/Drugs-Rules/ · https://pharmacycouncil.telangana.gov.in/pdf/Regulations/Guidelines.pdf
+- To confirm: the full H1 register particulars, whether manufacturer / batch / expiry are required, and the retention period.
+
+### R-61 Validity period of a prescription — confidence C (@prakalya to sign off)
 - Searched 18-12-2026 (two searches, Drugs and Cosmetics Rules, 1945, Rule 65): **no period after which a prescription for Schedule H, H1 or X stops being valid was found.** Rule 65 says what a valid prescription is (written, signed with the usual signature and dated by the prescriber, 65(10)), that it is not dispensed more than once unless the prescriber states it may be (65(11)), that Schedule X needs a duplicate of which the licensee keeps one copy for two years (65(9)), and, from a secondary source, that Schedule H1 sale records are kept three years. None of these is an expiry. Some states or professional bodies may set one; none was found.
 - So no number is law in the code. The prescription gate checks age only while the tenant setting `compliance.rx_validity_enabled` is on (default **off**) and uses `compliance.rx_validity_days` (default 180, 1 to 3650: a starting value, not a legal figure) counted from the date written on the prescription. A prescription with no date is refused while the check is on (`COMPLIANCE_PRESCRIPTION_DATE_MISSING`).
 - The other gate rules are not about time: a prescription is required only where the pharmacy recorded `rx_required` on the medicine or its schedule (Drug classification page), never where it is unconfirmed; one prescription is linked to one sale; it must belong to the billing branch. Those follow Rule 65 and the existing register rules.

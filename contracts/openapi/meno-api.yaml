@@ -34066,7 +34066,7 @@ components:
         lines:
           type: array
           items:
-            $ref: "#/components/schemas/RegisterLine"
+            $ref: "#/components/schemas/RegisterSupply"
         patientAddress:
           type: string
         patientName:
@@ -34198,6 +34198,20 @@ components:
         lines:
           type: integer
           format: int64
+    RegisterSupply:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        drugName:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        manufacturer:
+          type: string
+        quantity:
+          type: string
     RegistrationChoice:
       type: object
       properties:
@@ -34521,6 +34535,19 @@ components:
           type: string
         title:
           type: string
+    RestrictedAlertCeiling:
+      type: object
+      properties:
+        ceilingPrice:
+          type: string
+        notificationNo:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
     RestrictedAlertCheck:
       type: object
       properties:
@@ -34580,6 +34607,8 @@ components:
       properties:
         banned:
           $ref: "#/components/schemas/RestrictedAlertBanned"
+        ceiling:
+          $ref: "#/components/schemas/RestrictedAlertCeiling"
         dosageForm:
           type: string
         genericName:

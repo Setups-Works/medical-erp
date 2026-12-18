@@ -33,7 +33,7 @@ public class ScheduleRegisterStore {
             byte[] patientNonce, byte[] wrappedDataKey, String wrappingKeyId, byte[] addressCiphertext,
             byte[] addressNonce, byte[] addressWrappedKey, String addressKeyId) { }
 
-    public record LineRow(String drugName, BigDecimal quantity) { }
+    public record LineRow(String drugName, BigDecimal quantity, String manufacturer, String batchNo, LocalDate expiryDate) { }
 
     private static final String SELECT = """
             select p.id, p.branch_id, p.schedule_code, p.rx_number, p.rx_date, p.invoice_number_snapshot,
@@ -85,11 +85,12 @@ public class ScheduleRegisterStore {
             return byId;
         }
         jdbc.query("""
-                select prescription_id, drug_name, quantity from prescription_line
+                select prescription_id, drug_name, quantity, manufacturer, batch_no, expiry_date from prescription_line
                  where tenant_id = :tenantId and prescription_id in (:ids) order by prescription_id, line_no
                 """, new MapSqlParameterSource("tenantId", tenantId).addValue("ids", prescriptionIds), rs -> {
                     byId.computeIfAbsent(rs.getObject("prescription_id", UUID.class), k -> new ArrayList<>())
-                            .add(new LineRow(rs.getString("drug_name"), rs.getBigDecimal("quantity")));
+                            .add(new LineRow(rs.getString("drug_name"), rs.getBigDecimal("quantity"), rs.getString("manufacturer"),
+                                    rs.getString("batch_no"), rs.getDate("expiry_date").toLocalDate()));
                 });
         return byId;
     }

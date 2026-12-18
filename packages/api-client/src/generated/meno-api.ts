@@ -13866,7 +13866,7 @@ export interface components {
             id?: string;
             /** Format: date */
             keepUntil?: string;
-            lines?: components["schemas"]["RegisterLine"][];
+            lines?: components["schemas"]["RegisterSupply"][];
             patientAddress?: string;
             patientName?: string;
             prescriberAddress?: string;
@@ -13932,6 +13932,14 @@ export interface components {
             entries?: number;
             /** Format: int64 */
             lines?: number;
+        };
+        RegisterSupply: {
+            batchNo?: string;
+            drugName?: string;
+            /** Format: date */
+            expiryDate?: string;
+            manufacturer?: string;
+            quantity?: string;
         };
         RegistrationChoice: {
             code?: string;
@@ -14100,6 +14108,14 @@ export interface components {
             referenceNo?: string;
             title?: string;
         };
+        RestrictedAlertCeiling: {
+            ceilingPrice?: string;
+            notificationNo?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+        };
         RestrictedAlertCheck: {
             alert?: components["schemas"]["RestrictedAlertRow"];
             /** Format: uuid */
@@ -14133,6 +14149,7 @@ export interface components {
         };
         RestrictedAlertRow: {
             banned?: components["schemas"]["RestrictedAlertBanned"];
+            ceiling?: components["schemas"]["RestrictedAlertCeiling"];
             dosageForm?: string;
             genericName?: string;
             /** Format: uuid */

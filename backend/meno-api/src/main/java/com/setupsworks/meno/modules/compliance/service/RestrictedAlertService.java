@@ -1,5 +1,7 @@
 package com.setupsworks.meno.modules.compliance.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +18,7 @@ import com.setupsworks.meno.modules.compliance.domain.RestrictedAlertRules.Recor
 import com.setupsworks.meno.modules.compliance.domain.RestrictedAlertRules.Warning;
 import com.setupsworks.meno.modules.compliance.repository.BannedDrugStore;
 import com.setupsworks.meno.modules.compliance.repository.BannedDrugStore.Row;
+import com.setupsworks.meno.modules.compliance.repository.CeilingPriceStore;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -38,13 +41,17 @@ public class RestrictedAlertService {
 
     private final CatalogFacade catalog;
     private final BannedDrugStore banned;
+    private final CeilingPriceStore ceilings;
     private final RestrictedAlertProperties props;
     private final PermissionChecker permissions;
+    private final Clock clock;
 
-    RestrictedAlertService(CatalogFacade catalog, BannedDrugStore banned, RestrictedAlertProperties props,
-            PermissionChecker permissions) {
+    RestrictedAlertService(CatalogFacade catalog, BannedDrugStore banned, CeilingPriceStore ceilings,
+            RestrictedAlertProperties props, PermissionChecker permissions, Clock clock) {
         this.catalog = catalog;
         this.banned = banned;
+        this.ceilings = ceilings;
+        this.clock = clock;
         this.props = props;
         this.permissions = permissions;
     }
@@ -57,9 +64,15 @@ public class RestrictedAlertService {
             int entryCount) {
     }
 
+    /** The NPPA ceiling price in force today for the medicine, as the pharmacy recorded it (4 decimals as text). */
+    public record RestrictedAlertCeiling(String ceilingPrice, LocalDate validFrom, LocalDate validTo,
+            String notificationNo) {
+    }
+
     public record RestrictedAlertRow(UUID itemId, String name, String genericName, String dosageForm, String packLabel,
             String scheduleCode, String scheduleLabel, boolean restricted, Boolean rxRequired,
-            List<RestrictedAlertWarning> warnings, RestrictedAlertBanned banned, String source) {
+            List<RestrictedAlertWarning> warnings, RestrictedAlertBanned banned, RestrictedAlertCeiling ceiling,
+            String source) {
     }
 
     public record RestrictedAlertSummary(long restrictedMedicines, long withBannedMatch, long withUnconfirmedRules) {
@@ -115,8 +128,10 @@ public class RestrictedAlertService {
                 (int) Math.min(offset, Integer.MAX_VALUE), pageSize);
         Map<String, ScheduleRule> byCode = rules.stream().collect(Collectors.toMap(ScheduleRule::code, r -> r));
         Map<UUID, List<Row>> matches = bannedFor(tenantId, rows.items().stream().map(RestrictedItem::id).toList());
+        Map<UUID, CeilingPriceStore.Row> caps = ceilings.effectiveForItems(tenantId,
+                rows.items().stream().map(RestrictedItem::id).toList(), today());
         List<RestrictedAlertRow> items = rows.items().stream()
-                .map(i -> alert(i, byCode.get(i.scheduleCode()), matches.get(i.id()))).toList();
+                .map(i -> alert(i, byCode.get(i.scheduleCode()), matches.get(i.id()), caps.get(i.id()))).toList();
         int totalPages = (int) ((rows.total() + pageSize - 1) / pageSize);
         return new RestrictedAlertPage(items, pageNo, pageSize, rows.total(), totalPages, summary(byCode, bannedIds));
     }
@@ -141,7 +156,34 @@ public class RestrictedAlertService {
         ScheduleRule rule = item.scheduleCode() == null ? null : catalog.scheduleRules().stream()
                 .filter(r -> r.code().equals(item.scheduleCode())).findFirst().orElse(null);
         List<Row> match = bannedFor(tenantId, List.of(item.id())).get(item.id());
-        return new RestrictedAlertCheck(item.id(), MODE_ADVISORY, alert(item, rule, match));
+        return new RestrictedAlertCheck(item.id(), MODE_ADVISORY,
+                alert(item, rule, match, ceilings.effectiveForItems(tenantId, List.of(item.id()), today()).get(item.id())));
+    }
+
+    /**
+     * The same alert for many medicines at once, for the facade counter billing calls: no permission of its own (a
+     * cashier does not hold the alerts permission), the tenant is the token's, unknown or other-tenant medicines are
+     * left out. One batch of reads, not one per medicine.
+     */
+    @Transactional(readOnly = true)
+    public List<RestrictedAlertRow> alertsFor(java.util.Collection<UUID> itemIds) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Map<String, ScheduleRule> byCode = catalog.scheduleRules().stream()
+                .collect(Collectors.toMap(ScheduleRule::code, r -> r));
+        List<UUID> ids = itemIds.stream().distinct().toList();
+        Map<UUID, List<Row>> matches = bannedFor(tenantId, ids);
+        Map<UUID, CeilingPriceStore.Row> caps = ceilings.effectiveForItems(tenantId, ids, today());
+        List<RestrictedAlertRow> out = new java.util.ArrayList<>();
+        for (UUID id : ids) {
+            catalog.classifiedItem(id).ifPresent(i -> out
+                    .add(alert(i, i.scheduleCode() == null ? null : byCode.get(i.scheduleCode()), matches.get(i.id()),
+                            caps.get(i.id()))));
+        }
+        return out;
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock);
     }
 
     private RestrictedAlertSummary summary(Map<String, ScheduleRule> byCode, List<UUID> bannedIds) {
@@ -165,7 +207,8 @@ public class RestrictedAlertService {
         return byItem;
     }
 
-    private static RestrictedAlertRow alert(RestrictedItem i, ScheduleRule rule, List<Row> matches) {
+    private static RestrictedAlertRow alert(RestrictedItem i, ScheduleRule rule, List<Row> matches,
+            CeilingPriceStore.Row cap) {
         List<Warning> w = i.restricted() ? RestrictedAlertRules.warnings(i.rxRequired(), recorded(rule)) : List.of();
         RestrictedAlertBanned b = null;
         if (matches != null && !matches.isEmpty()) {
@@ -173,11 +216,14 @@ public class RestrictedAlertService {
             b = new RestrictedAlertBanned(true, first.kind(), first.title(), first.batchNo(), first.referenceNo(),
                     matches.size());
         }
+        RestrictedAlertCeiling c = cap == null ? null : new RestrictedAlertCeiling(
+                cap.ceilingPrice().setScale(4, java.math.RoundingMode.UNNECESSARY).toPlainString(), cap.validFrom(),
+                cap.validTo(), cap.notificationNo());
         return new RestrictedAlertRow(i.id(), i.name(), i.genericName(), i.dosageForm(), i.packLabel(),
                 i.scheduleCode(), rule == null ? i.scheduleCode() : rule.label(), i.restricted(), i.rxRequired(),
                 w.stream().map(x -> new RestrictedAlertWarning(x.key(), x.status().name(), x.years(), x.text()))
                         .toList(),
-                b, rule == null ? null : rule.source());
+                b, c, rule == null ? null : rule.source());
     }
 
     private static Recorded recorded(ScheduleRule r) {
