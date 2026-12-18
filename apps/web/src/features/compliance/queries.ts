@@ -213,6 +213,19 @@ export function usePrescriptionBilling(id: string, enabled = true) {
   });
 }
 
+/**
+ * Does this sale's bill need a prescription, and does this one satisfy it (POS-06, the prescription gate)? Read-only; asked
+ * once the sale's medicines are known.
+ */
+export function usePrescriptionGate(args: { branchId: string; itemIds: string[]; prescriptionId: string; invoiceId: string }, enabled = true) {
+  return useQuery({
+    queryKey: keys.compliance.rxGate(args.branchId, args.itemIds, args.prescriptionId, args.invoiceId),
+    queryFn: () => api.post("/api/v1/compliance/prescription-gate/check", { body: args }),
+    enabled: enabled && args.itemIds.length > 0,
+    retry: false,
+  });
+}
+
 /** Links the prescription to a posted sale; sends the version it was read at (If-Match). The answer replaces the cached billing view. */
 export function useLinkPrescriptionInvoice(id: string) {
   const client = useQueryClient();

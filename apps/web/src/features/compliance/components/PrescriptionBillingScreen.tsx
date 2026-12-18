@@ -6,12 +6,12 @@ import { useState } from "react";
 import type { PrescriptionBillingView, SalesInvoiceSummary } from "@meno/api-client";
 import { prescriptionInvoiceLink } from "@meno/validation";
 import { Badge, Button, Callout, ConfirmDialog, EmptyState, ReportPage, SearchInput, Skeleton, formatDate, formatDateLong, formatMoney } from "@meno/ui";
-import { useSalesInvoices } from "@/features/sales/queries";
+import { useSalesInvoice, useSalesInvoices } from "@/features/sales/queries";
 import { salesInvoiceHref } from "@/features/sales/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
-import { BILLING_INVOICE_VIEW, BILLING_LINK, BILLING_MIN_SEARCH, BILLING_NOT_BUILT, BILLING_NOT_BUILT_BANNER, BILLING_VIEW, billingErrorMessage, isBillingDenied, isBillingNotFound } from "../billing";
-import { useLinkPrescriptionInvoice, usePrescriptionBilling } from "../queries";
+import { BILLING_INVOICE_VIEW, GATE_SETTINGS_HINT, BILLING_LINK, BILLING_MIN_SEARCH, BILLING_NOT_BUILT, BILLING_NOT_BUILT_BANNER, BILLING_VIEW, billingErrorMessage, isBillingDenied, isBillingNotFound } from "../billing";
+import { useLinkPrescriptionInvoice, usePrescriptionBilling, usePrescriptionGate } from "../queries";
 
 const HEADER = {
   eyebrow: "Sales / Counter",
@@ -188,12 +188,37 @@ function LinkPanel({ rx, id }: { rx: PrescriptionBillingView; id: string }) {
         open={picked !== null}
         onOpenChange={(o) => !o && setPicked(null)}
         title={`Link ${picked?.docNo ?? "this sale"} to this prescription?`}
-        description="The sale's number is stored on the prescription record. A link can't be removed or changed here."
+        description={
+          <span className="flex flex-col gap-2">
+            <span>The sale&rsquo;s number is stored on the prescription record. A link can&rsquo;t be removed or changed here.</span>
+            {picked?.id && <GateCheck rx={rx} id={id} invoiceId={picked.id} />}
+          </span>
+        }
         confirmLabel="Link sale"
         pending={link.isPending}
         onConfirm={() => void linkNow()}
       />
     </section>
+  );
+}
+
+/** What the prescription gate says about the chosen sale (POS-06): which medicines need a prescription and whether this one satisfies it. */
+function GateCheck({ rx, id, invoiceId }: { rx: PrescriptionBillingView; id: string; invoiceId: string }) {
+  const sale = useSalesInvoice(invoiceId);
+  const itemIds = Array.from(new Set((sale.data?.lines ?? []).map((l) => l.itemId).filter((x): x is string => Boolean(x))));
+  const gate = usePrescriptionGate({ branchId: rx.branchId ?? "", itemIds, prescriptionId: id, invoiceId }, Boolean(sale.data && rx.branchId));
+  if (sale.isPending || (itemIds.length > 0 && gate.isPending)) return <span data-testid="pb-gate-loading"><Skeleton className="h-10" /></span>;
+  if (sale.isError || gate.isError) return <span data-testid="pb-gate-error"><Callout tone="warning">Couldn&rsquo;t check this sale against the prescription rules. You can still link it.</Callout></span>;
+  const d = gate.data;
+  if (!d) return <span data-testid="pb-gate"><Callout tone="info">This sale has no medicines to check.</Callout></span>;
+  const names = (d.requirements ?? []).map((r) => r.itemName).join(", ");
+  return (
+    <span data-testid="pb-gate" className="flex flex-col gap-2">
+      {!d.required ? <Callout tone="success">No medicine on this sale needs a prescription.</Callout>
+        : d.satisfied ? <Callout tone="success">{`This sale has medicines that need a prescription (${names}). This prescription satisfies the check.`}</Callout>
+        : <Callout tone="warning">{`${d.problem ?? "This prescription does not satisfy the check."} Medicines that need one: ${names}.`}</Callout>}
+      {(d.unconfirmed ?? []).length > 0 && <Callout tone="info">{`${(d.unconfirmed ?? []).map((r) => r.itemName).join(", ")}: the prescription rule is not confirmed, so nothing is blocked. ${GATE_SETTINGS_HINT}`}</Callout>}
+    </span>
   );
 }
 

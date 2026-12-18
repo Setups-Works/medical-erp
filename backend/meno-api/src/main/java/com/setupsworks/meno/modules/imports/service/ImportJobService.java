@@ -208,7 +208,7 @@ public class ImportJobService {
     @Transactional(readOnly = true)
     public List<ImportTypeView> types() {
         permissions.require(VIEW);
-        return handlers.all().stream().map(h -> new ImportTypeView(h.type(), h.label(), h.columns(),
+        return handlers.all().stream().filter(this::switchedOn).map(h -> new ImportTypeView(h.type(), h.label(), h.columns(),
                 properties.maxFileBytes(), properties.maxRows(), h.permission(), permissions.has(h.permission()),
                 h.canCreateMasters())).toList();
     }
@@ -217,7 +217,7 @@ public class ImportJobService {
     @Transactional(readOnly = true)
     public Download template(String type) {
         permissions.require(VIEW);
-        ImportHandler handler = handler(type);
+        ImportHandler handler = usableHandler(type);
         List<ImportColumn> columns = handler.columns();
         StringBuilder out = new StringBuilder();
         out.append(csvLine(columns.stream().map(ImportColumn::label).toList()));
@@ -279,6 +279,7 @@ public class ImportJobService {
         permissions.require(MANAGE);
         ImportHandler handler = handlers.find(type).orElseThrow(() -> new MenoException(HttpStatus.BAD_REQUEST,
                 "IMPORTS_TYPE_UNKNOWN", "We can't import this kind of data."));
+        requireSwitchedOn(handler);
         permissions.require(handler.permission());
         String from = requireSource(source);
         dispatcher.requireCapacity();
@@ -337,6 +338,7 @@ public class ImportJobService {
         UUID tenantId = TenantContext.requireTenantId();
         Job old = find(id, true);
         ImportHandler handler = handler(old.type());
+        requireSwitchedOn(handler);
         permissions.require(handler.permission());
         if (!old.status().canRerun()) {
             throw stateConflict(old.status(), "run it again");
@@ -425,6 +427,23 @@ public class ImportJobService {
     private Job find(UUID id, boolean forUpdate) {
         return jobs.find(TenantContext.requireTenantId(), id, forUpdate).orElseThrow(
                 () -> new MenoException(HttpStatus.NOT_FOUND, "IMPORTS_JOB_NOT_FOUND", "This import doesn't exist."));
+    }
+
+    private boolean switchedOn(ImportHandler h) {
+        return h.requiredSetting() == null || settings.flag(h.requiredSetting());
+    }
+
+    private void requireSwitchedOn(ImportHandler h) {
+        if (!switchedOn(h)) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "IMPORTS_TYPE_OFF",
+                    "This kind of import is not switched on for this business. Turn it on in Settings first.");
+        }
+    }
+
+    private ImportHandler usableHandler(String type) {
+        ImportHandler h = handler(type);
+        requireSwitchedOn(h);
+        return h;
     }
 
     private ImportHandler handler(String type) {

@@ -7941,6 +7941,19 @@ const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT"
 const IMPORT_SOURCES = [["marg", "Marg ERP"], ["tally", "TallyPrime"], ["busy", "BUSY"], ["vyapar", "Vyapar"], ["gofrugal", "GoFrugal"]] as const;
 /** Header names of one source in the mock: just enough to show the feature. The server holds the real list. */
 const IMPORT_SOURCE_ALIASES: Record<string, Record<string, string>> = { marg: { "item name": "name", company: "manufacturerName", "salt name": "genericName", hsn: "hsnCode" } };
+const complianceGateHandlers = [
+  http.post(`${API}/compliance/prescription-gate/check`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.prescription.link")) return denied();
+    const body = (await request.json()) as { itemIds?: string[]; prescriptionId?: string };
+    const ids = body.itemIds ?? [];
+    if (ids.length === 0) return problem(400, "HTTP_400", "Bad request.");
+    // The first medicine of the sale is the one that needs a prescription; the prescription given satisfies the check.
+    const first = { itemId: ids[0], itemName: "Synthetic Tablet", scheduleCode: "H" };
+    return HttpResponse.json({ required: true, satisfied: Boolean(body.prescriptionId), problemCode: null, problem: null, requirements: [first], unconfirmed: [], validityDays: null });
+  })),
+];
+// Outstanding bills and ledger openings are offered only when the business switched them on (R-59).
+const SWITCHED_IMPORT_TYPES = ["opening_bills", "ledger_openings"];
 const importHandlers = [
   http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
@@ -7948,7 +7961,7 @@ const importHandlers = [
     const on = tenant.settings["imports.sources_enabled"] === "true";
     return HttpResponse.json({ enabled: on, items: on ? IMPORT_SOURCES.map(([code, label]) => ({ code, label })) : [] });
   })),
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ tenant, user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).filter(([type]) => !SWITCHED_IMPORT_TYPES.includes(type) || tenant.settings["imports.opening_ledger_enabled"] === "true").map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
@@ -10721,6 +10734,7 @@ export const builtHandlers = [
   ...companyProfileHandlers,
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
+  ...complianceGateHandlers,
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
