@@ -10,4 +10,4 @@ Same playbook as `.claude/skills/build-next/SKILL.md` (every AI agent follows th
 4. A page → follow `.agent/workflows/build-page.md`; a task → follow `.agent/workflows/build-task.md`.
 5. Status questions: `npm run agent-task -- feature <ID>` · `npm run agent-task -- phase <Pn>` (read-only).
 
-Never move a task to Done, never merge, no AI attribution: the merge ticks the Hub.
+Never move a task to Done, never merge into `main` (merge your own PR into `develop` only once every CI check is green: self-merge gate in AGENTS.md §8), no AI attribution: the merge ticks the Hub.

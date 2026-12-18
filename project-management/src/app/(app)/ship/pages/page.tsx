@@ -10,7 +10,9 @@ import { cn } from "@/lib/cn";
 import { api, refresh, useMe } from "@/lib/client";
 import { PHASES } from "@/lib/phase-gate";
 import { COLUMN_TINT, useProductMap } from "@/lib/product";
-import { FINISH_ALL_PROMPT, type PageRow, allPages, pageAllFeaturesPrompt } from "@/lib/ship";
+import { buildTaskPrompt } from "@/lib/phase-gate";
+import { useReports } from "@/lib/reports";
+import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt } from "@/lib/ship";
 
 const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Implemented", partial: "Partial", review: "In review", started: "Building", free: "To build" };
 const STATUS_TINT: Record<PageRow["status"], "green" | "amber" | "violet" | "slate"> = { completed: "green", partial: "amber", review: "violet", started: "amber", free: "slate" };
@@ -24,8 +26,12 @@ const FILTERS = [
   { key: "completed", label: "Implemented" },
 ] as const;
 
+/** The page is of this phase, or it delivers a still-open feature of this phase (Build plan counts features by their own phase). */
+const holds = (r: PageRow, phase: string) => r.phase === phase || r.features.some((f) => f.phase === phase && !f.done);
+
 export default function AllPages() {
   const { data: map } = useProductMap();
+  const { reports } = useReports();
   const rows = useMemo(() => (map ? allPages(map) : null), [map]);
   const [phase, setPhase] = useState<string>("all");
   const [show, setShow] = useState<"open" | "all">("open");
@@ -37,14 +43,12 @@ export default function AllPages() {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
 
-  const total = useMemo(() => {
-    const feats = new Map<string, boolean>();
-    for (const r of rows ?? []) for (const f of r.features) feats.set(f.id, (feats.get(f.id) ?? true) && f.done);
-    const pages = rows?.length ?? 0;
-    const pagesDone = (rows ?? []).filter((r) => r.status === "completed").length;
-    const featDone = [...feats.values()].filter(Boolean).length;
-    return { pages, pagesDone, features: feats.size, featDone, built: pages > 0 && pagesDone === pages && featDone === feats.size };
-  }, [rows]);
+  const featOpen = useMemo(() => openFeaturesByPhase(rows ?? []), [rows]);
+
+  // Same numbers as Build plan: pages, features and board cards of every phase.
+  const o = useMemo(() => (reports ? overall(reports) : null), [reports]);
+  const built = !!o && o.pages.done === o.pages.total && o.features.done === o.features.total && o.board.done === o.board.total && o.all.total > 0;
+  const boardOpen = useMemo(() => PHASES.flatMap((ph) => (reports?.[ph].board.open ?? []).map((t) => ({ t, ph }))), [reports]);
 
   async function accept(r: PageRow) {
     setBusy(r.page.id);
@@ -77,7 +81,7 @@ export default function AllPages() {
     const needle = q.trim().toLowerCase();
     return (rows ?? []).filter(
       (r) =>
-        (phase === "all" || r.phase === phase) &&
+        (phase === "all" || holds(r, phase)) &&
         (status === "all" || r.status === status || (status === "started" && r.status === "partial")) &&
         (show === "all" || r.status !== "completed" || r.open.length > 0) &&
         (!needle || `${r.page.name} ${r.page.route} ${r.features.map((f) => `${f.id} ${f.name}`).join(" ")}`.toLowerCase().includes(needle)),
@@ -89,7 +93,7 @@ export default function AllPages() {
     for (const r of rows ?? []) {
       if (show === "all" || r.status !== "completed" || r.open.length) {
         c.all++;
-        c[r.phase] = (c[r.phase] ?? 0) + 1;
+        for (const ph of PHASES) if (holds(r, ph)) c[ph] = (c[ph] ?? 0) + 1;
       }
     }
     return c;
@@ -108,20 +112,21 @@ export default function AllPages() {
         }
       />
 
-      {rows && (
-        <section className={cn("card mb-3 p-4", total.built && "shadow-[inset_0_0_0_2px_var(--success)]")}>
+      {rows && o && (
+        <section className={cn("card mb-3 p-4", built && "shadow-[inset_0_0_0_2px_var(--success)]")}>
           <div className="flex flex-wrap items-center gap-3">
-            {total.built ? <PartyPopper className="size-5 text-success" /> : null}
+            {built ? <PartyPopper className="size-5 text-success" /> : null}
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold">{total.built ? "Software build complete: every page is Implemented" : "Software build in progress"}</p>
+              <p className="text-[15px] font-semibold">{built ? "Software build complete: pages, features and board are all Implemented" : "Software build in progress"}</p>
               <p className="text-[12.5px] text-ink-3">
-                Pages Implemented {total.pagesDone}/{total.pages} · Features Implemented {total.featDone}/{total.features}.{" "}
-                {total.built ? (
+                Pages {o.pages.done}/{o.pages.total} · Features {o.features.done}/{o.features.total} · Board cards {o.board.done}/{o.board.total}: the same three tracks as{" "}
+                <Link href="/build" className="underline">Build plan</Link>, so finishing this list finishes that one.{" "}
+                {built ? (
                   <>
-                    Now sign off the <Link href="/ship" className="underline">release gates</Link> (QA, security, compliance, offline sync, data, deploy, pilot) to call it complete.
+                    Now sign off the <Link href="/ship" className="underline">release gates</Link> to call it complete.
                   </>
                 ) : (
-                  "It is complete when every page is Implemented and every feature is Implemented, then the release gates are signed off."
+                  "Complete means all three tracks full, then the release gates signed off."
                 )}
               </p>
             </div>
@@ -131,7 +136,7 @@ export default function AllPages() {
               </Button>
             )}
           </div>
-          <Progress value={total.pages ? (total.pagesDone / total.pages) * 100 : 0} className="mt-3" />
+          <Progress value={o.all.percent} className="mt-3" />
         </section>
       )}
 
@@ -168,6 +173,12 @@ export default function AllPages() {
         </Button>
       </div>
 
+      {rows && phase !== "all" && (
+        <p className="mb-3 text-[12.5px] text-ink-3">
+          <b className="text-ink-2">{phase}: {featOpen[phase] ?? 0} open feature{(featOpen[phase] ?? 0) === 1 ? "" : "s"}</b> (the same number as Build plan). They sit on the pages below; a page of a later phase can hold {phase} features, so it is listed here too and tagged with its own phase.
+        </p>
+      )}
+
       {!rows ? (
         <Skeleton className="h-96" />
       ) : list.length === 0 ? (
@@ -187,7 +198,8 @@ export default function AllPages() {
                         {r.page.name} <code className="ml-1 font-mono text-[11.5px] text-ink-4">{r.page.route}</code>
                       </span>
                       <span className="block text-[12px] text-ink-3">
-                        {r.phase} · {r.page.group} · {r.owner} · {r.features.length - r.open.length}/{r.features.length} features Implemented
+                        {r.phase} page · {r.page.group} · {r.owner} · {r.features.length - r.open.length}/{r.features.length} features Implemented
+                        {phase !== "all" && r.phase !== phase && ` · holds ${r.features.filter((f) => f.phase === phase && !f.done).length} open ${phase} feature(s)`}
                       </span>
                     </span>
                   </button>
@@ -224,6 +236,7 @@ export default function AllPages() {
                           {r.features.map((f) => (
                             <li key={f.id} className="flex items-center gap-2 text-[12.5px]">
                               <code className="font-mono text-[11.5px] text-ink-3">{f.id}</code>
+                              <span className="font-mono text-[10.5px] text-ink-4">{f.phase}</span>
                               <span className="min-w-0 flex-1 truncate" title={f.name}>
                                 {f.name}
                               </span>
@@ -243,6 +256,36 @@ export default function AllPages() {
             );
           })}
         </ul>
+      )}
+
+      {/* Board cards: foundation, decisions, QA, compliance. Part of the same three tracks. */}
+      {reports && (
+        <section className="mt-6">
+          <h2 className="mb-1 text-[15.5px] font-semibold">
+            Board cards ({boardOpen.filter(({ ph }) => phase === "all" || ph === phase).length} open)
+          </h2>
+          <p className="mb-2 text-[12.5px] text-ink-3">Foundation, decisions, QA and compliance cards. They count toward the phase gate in Build plan, so the AI does them too (build-task playbook).</p>
+          <ul className="card divide-y divide-line">
+            {boardOpen
+              .filter(({ ph, t }) => (phase === "all" || ph === phase) && (!q.trim() || `${t.number} ${t.title}`.toLowerCase().includes(q.trim().toLowerCase())))
+              .map(({ t, ph }) => {
+                const active = ["in_progress", "review", "qa"].includes(t.column);
+                return (
+                  <li key={t.id} className="flex items-center gap-3 px-4 py-2 text-[12.5px]">
+                    <code className="font-mono text-[11.5px] text-ink-3">#{t.number}</code>
+                    <Link href={`/boards/${t.boardId}?task=${t.id}`} className="min-w-0 flex-1 truncate hover:underline" title={t.title}>
+                      {t.title}
+                    </Link>
+                    <span className="font-mono text-[11px] text-ink-4">{ph}</span>
+                    <Badge tint={COLUMN_TINT[t.column] ?? "slate"}>{FEATURE_LABEL[t.column] ?? t.column}</Badge>
+                    <Button size="icon" variant="ghost" disabled={active} aria-label={`Copy prompt for #${t.number}`} title={active ? "Someone is already working on this card" : "Copy prompt for this card"} onClick={() => void navigator.clipboard.writeText(buildTaskPrompt(t, ph)).then(() => toast.success(`Copied the prompt for #${t.number}.`))}>
+                      <Copy className="size-3.5" />
+                    </Button>
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
       )}
     </div>
   );

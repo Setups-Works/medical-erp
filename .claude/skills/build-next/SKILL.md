@@ -18,4 +18,4 @@ Playbook: `docs/team/BUILD_A_PAGE.md` § "Pick by board". In short:
    - a **task** (#n) → follow the `build-task` skill with its number.
 5. For questions like "where does CAT-02 stand?" use `npm run agent-task -- feature CAT-02`; for "how far is P2?" use `npm run agent-task -- phase P2`. Both are read-only.
 
-Never move a task to Done, never merge, no AI attribution: the merge ticks the Hub (`finish-page` hands it over). A page whose features span later phases: build the current phase's slice and finish it with `--partial`.
+Never move a task to Done, never merge into `main` (merge your own PR into `develop` only once every CI check is green: self-merge gate in AGENTS.md §8), no AI attribution: the merge ticks the Hub (`finish-page` hands it over). A page whose features span later phases: build the current phase's slice and finish it with `--partial`.

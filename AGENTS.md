@@ -4,7 +4,7 @@ You are working on **MENO**, a multi-tenant Pharmacy ERP (retail + wholesale) bu
 
 > **Source of truth:** GitHub Issues → _what to build and who owns it_ · `docs/` → _how to build it_ · the code → _what exists today_ · `docs/planning/CURRENT_STATE.md` → _what is done_. If they disagree, say so in your PR instead of guessing.
 
-> **🚫 Git rule #1: never commit or push to `main` or `develop`.** Also: **no AI attribution** in commits or PRs: no `Co-Authored-By: Claude` / AI co-author lines, no "Generated with …" footers. The developer who opens the PR is the author. Always create a branch (`feature/<issue#>-name`, `bugfix/…`), push the branch, and open a Pull Request. Nobody merges their own PR.
+> **🚫 Git rule #1: never commit or push to `main` or `develop`.** Also: **no AI attribution** in commits or PRs: no `Co-Authored-By: Claude` / AI co-author lines, no "Generated with …" footers. The developer who opens the PR is the author. Always create a branch (`feature/<issue#>-name`, `bugfix/…`), push the branch, and open a Pull Request. Merging into `develop` is allowed only through the self-merge gate (§8 step 7); `main` is merged by Nitheesh or Meyyarivu only.
 
 > **Project status: FOUNDATION.** Folders and documentation only. No application code exists yet. Do not generate code until the issue you are working on says so and Sprint 0 is approved (`docs/planning/PHASES.md`).
 
@@ -117,7 +117,7 @@ We deliver **one page at a time, end to end: one developer builds its SQL (if ne
 4. Build everything on DONE WHEN: every feature on the page, validation in Zod + Bean Validation + service + DB constraint, SQL (if needed) → backend (cross-tenant tests, OpenAPI + api-client regenerated) → frontend (real API) → docs.
 5. `./mvnw verify` and `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav`.
 6. One PR into `develop` with the line `Hub tasks: #<BE#> #<FE#>`; then `npm run agent-task -- finish-page "<route>" "…PR link…"` (both cards → In review).
-7. **Do not wait for CI (it takes ~40 min) or for review: move on.** Once the PR is open and `finish-page` has run, immediately run `npm run agent-task -- next` and start the next page (`build-next`) on a fresh branch from `develop`. Skip a page that depends on a PR that is not merged yet; pick the next free one. If CI later fails on an earlier PR, the developer will say so: fix it on that branch, then go back. **Nitheesh or Meyyarivu (repository maintainers) review and merge** (nobody merges their own PR). The merge runs `.github/workflows/hub-on-merge.yml`: BE / FE ready ticked, page Completed, its finished features and both cards → Done. QA ticks QA passed.
+7. **Do not sit idle on CI (it takes ~40 min): move on, then merge when it is green.** Once the PR is open and `finish-page` has run, immediately run `npm run agent-task -- next` and start the next page (`build-next`) on a fresh branch from `develop`. Skip a page that depends on a PR that is not merged yet; pick the next free one. If CI later fails on an earlier PR, the developer will say so: fix it on that branch, then go back. **Self-merge gate: you may merge your own PR into `develop` yourself, but only when ALL CI checks are green, the branch is up to date with `develop`, you self-reviewed the diff against AGENTS.md §4, and no review comment is unresolved. Use `gh pr merge <n> --merge`; never `--admin`, never bypass a failing or pending check, never merge into `main` (releases to `main` stay with Nitheesh or Meyyarivu). Never move a card to Done yourself: the merge workflow does it.** Maintainers (Nitheesh, Meyyarivu) still review on request and own every merge into `main`. The merge runs `.github/workflows/hub-on-merge.yml`: BE / FE ready ticked, page Completed, its finished features and both cards → Done. QA ticks QA passed.
 
 A missing business / tax / legal rule → do not stop and do not ask: research it on the web (official sources first), record it in `docs/compliance/RESEARCHED_ANSWERS.md` with source, date and confidence, build it as configuration, and comment on the task for `@prakalya` to sign off (§9).
 
@@ -134,7 +134,7 @@ Starting a page means finishing **all of it**: every feature on the page, databa
 - Docs updated (folder `AGENTS.md`, `CURRENT_STATE.md`, `DATA_MODEL.md`); DONE WHEN ticked honestly.
 - A rule you cannot confirm: research the web, record in `RESEARCHED_ANSWERS.md`, build it as configuration (confidence C ships OFF), flag `@prakalya`. Never stop to ask.
 
-When the PR is open and `finish-page` has run, take the next free page (`npm run agent-task -- next`) and repeat until none is left. You never tick, accept or merge: **Nitheesh or Meyyarivu merge and accept pages (Hub → Ship MENO → Pages + prompts: Accept page, Sync features)**; the Hub shows "Software build complete" only when every page and feature is Implemented. After that, the release gates (QA, security, compliance, offline sync, data, deploy, pilot) are signed off by their owners. Plan, prompts and gates: `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md`; Hub pages `/ship` and `/ship/pages` (one copyable prompt per page, plus a finish-everything prompt).
+When the PR is open and `finish-page` has run, take the next free page (`npm run agent-task -- next`) and repeat until none is left. You merge your own PR into `develop` once CI is green (self-merge gate, §8 step 7); the merge workflow ticks the Hub, and you never move a card to Done by hand. Maintainers use Hub → Pages + prompts (Accept page, Sync features) only to fix drift, and they own merges into `main`; the Hub shows "Software build complete" only when every page and feature is Implemented. After that, the release gates (QA, security, compliance, offline sync, data, deploy, pilot) are signed off by their owners. Step-by-step runbook for one page: `docs/team/PAGE_RUNBOOK.md`. Plan, prompts and gates: `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md`; Hub pages `/ship` and `/ship/pages` (one copyable prompt per page, plus a finish-everything prompt).
 
 ### Keep MENO Hub (PMS) updated — automatically
 
@@ -156,7 +156,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 
 ## 9. Agents: what you must never do
 
-- Never commit to `main` or `develop` directly, force-push shared branches, or merge your own PR.
+- Never commit to `main` or `develop` directly, force-push shared branches, or merge into `main` (merging your own PR into `develop` only through the self-merge gate, §8 step 7).
 - Never edit an applied migration, a posted-document rule, or `contracts/test-vectors` without the issue explicitly saying so.
 - Never disable a failing test, lower coverage gates, or add `@Disabled`/`.skip` to get green.
 - Never touch production data or Azure resources. Infra changes go through PRs to `infrastructure/`.
