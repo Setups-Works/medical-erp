@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.setupsworks.meno.modules.sync.domain.Counter;
 import com.setupsworks.meno.modules.sync.domain.Device;
+import com.setupsworks.meno.modules.sync.domain.PosLineColumn;
 import com.setupsworks.meno.modules.sync.domain.PrinterProfile;
 
 import org.junit.jupiter.api.Test;
@@ -41,11 +42,30 @@ class DeviceCounterTest {
         assertThat(profile.getPaperSize()).isEqualTo("A5");
         assertThat(profile.isActive()).isFalse();
 
-        Counter counter = new Counter(tenant, branch, "Counter 1", profile.getId(), true, null, now);
+        Counter counter = new Counter(tenant, branch, "Counter 1", profile.getId(), true,
+                PosLineColumn.allMask(), null, now);
         assertThat(counter.isActive()).isTrue();
         assertThat(counter.getPrinterProfileId()).isEqualTo(profile.getId());
-        counter.change("Counter 1", null, false, true, null, now);
+        assertThat(PosLineColumn.fromMask(counter.getVisibleLineColumns()))
+                .containsExactly(PosLineColumn.values());
+        counter.change("Counter 1", null, false, 0, true, null, now);
         assertThat(counter.getPrinterProfileId()).isNull();
         assertThat(counter.isHasCashDrawer()).isFalse();
+        assertThat(counter.getVisibleLineColumns()).isZero();
+    }
+
+    @Test
+    void optionalColumnsRoundTripThroughTheCounterMask() {
+        assertThat(PosLineColumn.fromMask(PosLineColumn.mask(
+                java.util.List.of(PosLineColumn.MRP, PosLineColumn.GST))))
+                        .containsExactly(PosLineColumn.MRP, PosLineColumn.GST);
+        assertThat(PosLineColumn.mask(null)).isEqualTo(PosLineColumn.allMask());
+    }
+
+    @Test
+    void duplicateOptionalColumnsAreRejected() {
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
+                .isThrownBy(() -> PosLineColumn.mask(java.util.List.of(PosLineColumn.MRP, PosLineColumn.MRP)))
+                .withMessage("Choose each optional POS column at most once.");
     }
 }

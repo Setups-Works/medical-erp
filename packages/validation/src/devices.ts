@@ -55,6 +55,21 @@ export type PrinterProfileFormInput = z.input<ReturnType<typeof printerProfileFo
 /** "No printer profile" in the counter form's select (a select can't hold an empty value). */
 export const NO_PRINTER_PROFILE = "none";
 
+export const POS_LINE_COLUMNS = [
+  "MANUFACTURER",
+  "HSN",
+  "SCHEDULE",
+  "MRP",
+  "DISCOUNT",
+  "TAXABLE",
+  "GST",
+] as const;
+export type PosLineColumn = (typeof POS_LINE_COLUMNS)[number];
+const posLineColumns = z
+  .array(z.enum(POS_LINE_COLUMNS))
+  .max(POS_LINE_COLUMNS.length)
+  .refine((columns) => new Set(columns).size === columns.length, "Choose each optional POS column at most once.");
+
 export const counterForm = z.object({
   branchId: optionValue("Choose a branch."),
   name: z
@@ -67,6 +82,7 @@ export const counterForm = z.object({
   /** A profile id, or NO_PRINTER_PROFILE. */
   printerProfileId: z.string(),
   hasCashDrawer: z.boolean(),
+  visibleLineColumns: posLineColumns,
   active: z.boolean(),
 });
 export type CounterFormValues = z.infer<typeof counterForm>;

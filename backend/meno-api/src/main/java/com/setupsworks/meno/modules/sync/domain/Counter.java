@@ -34,6 +34,9 @@ public class Counter {
     @Column(name = "has_cash_drawer", nullable = false)
     private boolean hasCashDrawer;
 
+    @Column(name = "visible_line_columns", nullable = false)
+    private int visibleLineColumns;
+
     @Column(nullable = false)
     private boolean active;
 
@@ -55,14 +58,15 @@ public class Counter {
     protected Counter() {
     }
 
-    public Counter(UUID tenantId, UUID branchId, String name, UUID printerProfileId, boolean hasCashDrawer, UUID by,
-            Instant now) {
+    public Counter(UUID tenantId, UUID branchId, String name, UUID printerProfileId, boolean hasCashDrawer,
+            int visibleLineColumns, UUID by, Instant now) {
         this.id = Uuids.v7();
         this.tenantId = tenantId;
         this.branchId = branchId;
         this.name = name;
         this.printerProfileId = printerProfileId;
         this.hasCashDrawer = hasCashDrawer;
+        this.visibleLineColumns = visibleLineColumns;
         this.active = true;
         this.createdAt = now;
         this.createdBy = by;
@@ -70,11 +74,12 @@ public class Counter {
         this.updatedBy = by;
     }
 
-    public void change(String newName, UUID newPrinterProfileId, boolean newHasCashDrawer, boolean newActive, UUID by,
-            Instant now) {
+    public void change(String newName, UUID newPrinterProfileId, boolean newHasCashDrawer, int newVisibleLineColumns,
+            boolean newActive, UUID by, Instant now) {
         this.name = newName;
         this.printerProfileId = newPrinterProfileId;
         this.hasCashDrawer = newHasCashDrawer;
+        this.visibleLineColumns = newVisibleLineColumns;
         this.active = newActive;
         this.updatedAt = now;
         this.updatedBy = by;
@@ -98,6 +103,10 @@ public class Counter {
 
     public boolean isHasCashDrawer() {
         return hasCashDrawer;
+    }
+
+    public int getVisibleLineColumns() {
+        return visibleLineColumns;
     }
 
     public boolean isActive() {

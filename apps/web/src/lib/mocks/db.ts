@@ -57,7 +57,7 @@ export type MockPracticeSession = { id: string; startedAt: string; startedByName
 
 export type MockDevice = { id: string; branchId: string; name: string; active: boolean; counterId?: string; lastSyncAt?: string; registeredAt: string; version: number };
 export type MockPrinterProfile = { id: string; branchId: string; name: string; paperSize: string; copies: number; autoCut: boolean; active: boolean; createdAt: string; version: number };
-export type MockCounter = { id: string; branchId: string; name: string; printerProfileId?: string; hasCashDrawer: boolean; active: boolean; createdAt: string; version: number };
+export type MockCounter = { id: string; branchId: string; name: string; printerProfileId?: string; hasCashDrawer: boolean; visibleLineColumns?: string[]; active: boolean; createdAt: string; version: number };
 
 export type MockInvitation = {
   id: string;

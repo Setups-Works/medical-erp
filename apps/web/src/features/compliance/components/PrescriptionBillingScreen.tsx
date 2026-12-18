@@ -10,6 +10,7 @@ import { useSalesInvoice, useSalesInvoices } from "@/features/sales/queries";
 import { salesInvoiceHref } from "@/features/sales/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
+import { PosBillingScreen } from "@/features/pos/components/PosBillingScreen";
 import { BILLING_INVOICE_VIEW, GATE_SETTINGS_HINT, BILLING_LINK, BILLING_MIN_SEARCH, BILLING_NOT_BUILT, BILLING_NOT_BUILT_BANNER, BILLING_VIEW, billingErrorMessage, isBillingDenied, isBillingNotFound } from "../billing";
 import { useLinkPrescriptionInvoice, usePrescriptionBilling, usePrescriptionGate } from "../queries";
 
@@ -34,15 +35,7 @@ export function PrescriptionBillingScreen() {
   const banner = <Callout tone="info"><span data-testid="pb-banner">{BILLING_NOT_BUILT_BANNER}</span></Callout>;
 
   if (!id) {
-    return (
-      <ReportPage {...HEADER}>
-        {banner}
-        <Callout tone="warning">
-          Choose a prescription first: open this page from a prescription (<code>/sales/pos?rx=…</code>). Bills set aside at the counter are on{" "}
-          <Link className="font-medium underline underline-offset-2" href="/sales/pos/held/">Suspended bills</Link>.
-        </Callout>
-      </ReportPage>
-    );
+    return <PosBillingScreen />;
   }
   if ((settled && !canOpen) || (billing.isError && isBillingDenied(billing.error))) {
     return <ReportPage {...HEADER}>{banner}<div data-testid="pb-denied"><Callout tone="warning">You don&rsquo;t have permission to open prescriptions for billing. Ask the business owner if you need it.</Callout></div></ReportPage>;

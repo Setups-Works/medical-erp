@@ -49,12 +49,35 @@ async function capturedPrescription(page: Page): Promise<string> {
 }
 
 test.describe("prescription-linked billing", () => {
-  test("without a prescription it explains itself and points to suspended bills", async ({ page }) => {
+  test("shows the POS columns on the existing route and keeps optional columns off narrow screens", async ({ page }) => {
     await signUpThroughForm(page);
+    await page.evaluate(() => {
+      const key = "meno.mock-db.v1";
+      const state = JSON.parse(sessionStorage.getItem(key) ?? "{}");
+      const owner = state.users[0];
+      state.tenants[owner.tenantId].counters = [{
+        id: "counter-pos-test",
+        branchId: "branch-pos-test",
+        name: "Counter 1",
+        hasCashDrawer: false,
+        visibleLineColumns: ["MRP", "DISCOUNT", "GST"],
+        active: true,
+        createdAt: new Date().toISOString(),
+        version: 0,
+      }];
+      sessionStorage.setItem(key, JSON.stringify(state));
+    });
     await page.goto("/sales/pos/");
-    await expect(page.getByRole("heading", { level: 1, name: "Prescription-linked billing" })).toBeVisible();
-    await expect(page.getByTestId("pb-banner")).toContainText("Counter billing is not built yet, so a sale is not stopped when a prescription is missing.");
-    await expect(page.getByRole("link", { name: "Suspended bills" })).toHaveAttribute("href", "/sales/pos/held/");
+    await expect(page.getByRole("heading", { level: 1, name: "POS billing" })).toBeVisible();
+    await expect(page.getByTestId("pos-lines")).toBeVisible();
+    await expect(page.getByTestId("pos-lines")).toContainText("Batch · expiry");
+    await expect(page.getByTestId("pos-lines")).toContainText("Amount");
+    await expect(page.getByTestId("pos-lines")).toContainText("No items in this bill yet.");
+    await expect(page.getByTestId("pos-lines")).toContainText("MRP");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByTestId("pos-lines").getByRole("columnheader", { name: "MRP" })).toBeHidden();
+    await expect(page.getByTestId("pos-lines").getByRole("columnheader", { name: "Amount" })).toBeVisible();
+    await expect(page.getByTestId("pos-lines-unavailable")).toContainText("No item or tax values are fabricated");
   });
 
   test("shows the prescription without the patient and links a posted sale once", async ({ page }) => {

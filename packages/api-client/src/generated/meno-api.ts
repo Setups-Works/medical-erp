@@ -9551,6 +9551,7 @@ export interface components {
             name: string;
             /** Format: uuid */
             printerProfileId?: string;
+            visibleLineColumns?: ("MANUFACTURER" | "HSN" | "SCHEDULE" | "MRP" | "DISCOUNT" | "TAXABLE" | "GST")[];
         };
         CounterUpdateRequest: {
             active: boolean;
@@ -9558,6 +9559,7 @@ export interface components {
             name: string;
             /** Format: uuid */
             printerProfileId?: string;
+            visibleLineColumns?: ("MANUFACTURER" | "HSN" | "SCHEDULE" | "MRP" | "DISCOUNT" | "TAXABLE" | "GST")[];
         };
         CounterView: {
             active?: boolean;
@@ -9575,6 +9577,7 @@ export interface components {
             printerProfileName?: string;
             /** Format: int64 */
             version?: number;
+            visibleLineColumns?: ("MANUFACTURER" | "HSN" | "SCHEDULE" | "MRP" | "DISCOUNT" | "TAXABLE" | "GST")[];
         };
         CreateFlagRequest: {
             code: string;

@@ -294,7 +294,8 @@ function checkVersion(request: Request, version: number) {
 }
 const branchNameOf = (t: MockTenant, branchId: string) => teamBranches(t).find((b) => b.id === branchId)?.name ?? "";
 const profileView = (t: MockTenant, p: MockPrinterProfile) => ({ ...p, branchName: branchNameOf(t, p.branchId), paperSizeLabel: LISTS.paper_size.find((o) => o.code === p.paperSize)?.label ?? p.paperSize });
-const counterView = (t: MockTenant, c: MockCounter) => ({ ...c, branchName: branchNameOf(t, c.branchId), printerProfileName: (t.printerProfiles ?? []).find((p) => p.id === c.printerProfileId)?.name });
+const DEFAULT_POS_LINE_COLUMNS = ["MANUFACTURER", "HSN", "SCHEDULE", "MRP", "DISCOUNT", "TAXABLE", "GST"];
+const counterView = (t: MockTenant, c: MockCounter) => ({ ...c, visibleLineColumns: c.visibleLineColumns ?? DEFAULT_POS_LINE_COLUMNS, branchName: branchNameOf(t, c.branchId), printerProfileName: (t.printerProfiles ?? []).find((p) => p.id === c.printerProfileId)?.name });
 const page = <T,>(items: T[]) => ({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const PROFILE_TAKEN = () => problem(409, "SYNC_PRINTER_PROFILE_NAME_TAKEN", "This branch already has an active printer profile with that name. Choose another name.", { field: "name" });
@@ -363,7 +364,7 @@ const printerHandlers = [
   http.get(
     `${API}/sync/counters`,
     withAuth(({ tenant, user, request }) => {
-      if (!canDevices(user, "view")) return denied();
+      if (!canDevices(user, "view") && !permissionsOf(user).includes("sales.invoice.view")) return denied();
       if (devicesSwitch() === "fail") return problem(500, "HTTP_500", "Something went wrong on our side.");
       const url = new URL(request.url);
       const branchId = url.searchParams.get("branchId");
@@ -387,7 +388,8 @@ const printerHandlers = [
         if (!p.active) return problem(409, "SYNC_COUNTER_PRINTER_INACTIVE", "That printer profile is inactive. Choose an active one or make it active first.", { field: "printerProfileId" });
       }
       if ((tenant.counters ?? []).some((c) => c.active && c.branchId === branchId && sameName(c.name, name))) return COUNTER_TAKEN();
-      const row: MockCounter = { id: newId(), branchId, name, printerProfileId, hasCashDrawer: b.hasCashDrawer === true, active: true, createdAt: new Date().toISOString(), version: 0 };
+      const visibleLineColumns = Array.isArray(b.visibleLineColumns) ? b.visibleLineColumns.map(String) : DEFAULT_POS_LINE_COLUMNS;
+      const row: MockCounter = { id: newId(), branchId, name, printerProfileId, hasCashDrawer: b.hasCashDrawer === true, visibleLineColumns, active: true, createdAt: new Date().toISOString(), version: 0 };
       (tenant.counters ??= []).push(row);
       db.save();
       return HttpResponse.json(counterView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
@@ -406,7 +408,9 @@ const printerHandlers = [
       const active = b.active === true;
       const printerProfileId = typeof b.printerProfileId === "string" ? b.printerProfileId : undefined;
       const hasCashDrawer = b.hasCashDrawer === true;
-      const changed = x.name !== name || x.printerProfileId !== printerProfileId || x.hasCashDrawer !== hasCashDrawer || x.active !== active;
+      const currentColumns = x.visibleLineColumns ?? DEFAULT_POS_LINE_COLUMNS;
+      const visibleLineColumns = Array.isArray(b.visibleLineColumns) ? b.visibleLineColumns.map(String) : currentColumns;
+      const changed = x.name !== name || x.printerProfileId !== printerProfileId || x.hasCashDrawer !== hasCashDrawer || x.active !== active || JSON.stringify(currentColumns) !== JSON.stringify(visibleLineColumns);
       if (changed) {
         if (printerProfileId && (printerProfileId !== x.printerProfileId || (active && !x.active))) {
           const p = (tenant.printerProfiles ?? []).find((q) => q.id === printerProfileId);
@@ -415,7 +419,7 @@ const printerHandlers = [
         }
         if (active && (tenant.counters ?? []).some((c) => c.id !== x.id && c.active && c.branchId === x.branchId && sameName(c.name, name))) return COUNTER_TAKEN();
         if (x.active && !active && (tenant.devices ?? []).some((d) => d.active && d.counterId === x.id)) return problem(409, "SYNC_COUNTER_IN_USE", "An active device is assigned to this counter. Move or retire that device first.");
-        Object.assign(x, { name, printerProfileId, hasCashDrawer, active, version: x.version + 1 });
+        Object.assign(x, { name, printerProfileId, hasCashDrawer, visibleLineColumns, active, version: x.version + 1 });
       }
       db.save();
       return HttpResponse.json(counterView(tenant, x), { headers: { ETag: `"${x.version}"` } });

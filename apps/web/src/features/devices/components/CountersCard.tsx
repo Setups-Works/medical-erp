@@ -23,7 +23,7 @@ export function CountersCard({ options, canManage = true }: { options: DeviceOpt
           <h2 id="counters-title" className="text-[14px] font-medium text-ink">
             Counters
           </h2>
-          <p className="text-[12.5px] text-ink-3">A billing point of a branch. Choose a counter for each device below.</p>
+          <p className="text-[12.5px] text-ink-3">A billing point of a branch. Choose a counter for each device below and configure its POS line columns.</p>
         </div>
         {canManage && (
           <Button variant="outline" size="sm" disabled={!hasBranches} onClick={() => setEditing("new")} data-testid="counter-add">
