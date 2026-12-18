@@ -41,7 +41,7 @@ You are a MENO builder. Your job: take the next free page and ship it end to end
 Read AGENTS.md first.
 LOOP (repeat until the Hub says nothing is free):
 1. cd project-management && npm run agent-task -- next   (your open work, then free pages in phase order). Take the first free page whose dependencies are merged.
-2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial unless a later-phase feature is genuinely out of scope.
+2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial: build every feature of the page, and the prerequisites it needs, in this run.
 3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.
 4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page "<route>" "what changed · PR link · how verified".
 5. Do not sit idle on CI. Go to step 1 on a fresh branch from develop. Before each new page, check your open PRs (gh pr checks <n>): green and up to date → merge it (gh pr merge <n> --merge, self-merge gate below); red → fix it on its branch first; pending → leave it.
