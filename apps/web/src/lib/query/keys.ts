@@ -274,6 +274,7 @@ export const keys = {
 
   customerGroups: ["customer-groups"] as const,
   partyTerms: (id: string) => ["party-terms", id] as const,
+  partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {

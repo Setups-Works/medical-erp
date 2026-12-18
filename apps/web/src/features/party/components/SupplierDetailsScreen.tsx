@@ -13,6 +13,7 @@ import { creditDaysText, stateText, supplierHref, supplierLedgerHref, supplierOu
 import { PartyProfileCards } from "./PartyProfileCards";
 import { SupplierBankCard } from "./SupplierBankCard";
 import { PartyTermsCard } from "./PartyTermsCard";
+import { PartyTransportCard } from "./PartyTransportCard";
 
 const LIST = "/masters/suppliers/";
 
@@ -161,6 +162,7 @@ export function SupplierDetailsScreen() {
       <PartyProfileCards partyId={id} createPermission="party.supplier.create" profile={data.profile} />
       <SupplierBankCard supplierId={id} />
       <PartyTermsCard id={id} customer={false} />
+      <PartyTransportCard id={id} />
       <NotBuilt />
     </div>
   );

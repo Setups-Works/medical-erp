@@ -4781,6 +4781,35 @@ const partyTermHandlers = [
       return HttpResponse.json(termsView(tenant.id, String(params.id)));
     }),
   ),
+  // Default transport (PTY-26). Options are the platform lists transport_mode / vehicle_type; "meno.mock.transport" = "off" switches the tenant setting off.
+  http.get(
+    `${API}/parties/:id/transport-defaults`,
+    withAuth(({ tenant, user, params }) => {
+      const perms = permissionsOf(user);
+      if (!perms.includes("party.supplier.view") && !perms.includes("party.customer.view")) return denied();
+      return HttpResponse.json(transportView(tenant.id, String(params.id)), { headers: { ETag: `"${transportOf(tenant.id, String(params.id)).version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/parties/:id/transport-defaults`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("party.transport.manage")) return denied();
+      const id = String(params.id);
+      const t = transportOf(tenant.id, id);
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== t.version) return conflict();
+      if (mockSwitch("meno.mock.transport", "off")) return problem(422, "PARTY_TRANSPORT_DEFAULTS_OFF", "Default transport is switched off. Turn it on in Settings first.");
+      const b = (await request.json()) as { transporterId?: string | null; transportMode?: string | null; vehicleType?: string | null };
+      if (b.transportMode && !TRANSPORT_MODES.some((o) => o.code === b.transportMode)) return problem(422, "PARTY_TRANSPORT_MODE_INVALID", "Choose a transport mode from the list.");
+      if (b.vehicleType && !VEHICLE_TYPES.some((o) => o.code === b.vehicleType)) return problem(422, "PARTY_VEHICLE_TYPE_INVALID", "Choose a vehicle type from the list.");
+      if (b.transporterId && b.transporterId !== t.transporterId) {
+        const found = mastersOf(tenant.id, "transporters").find((m) => m.id === b.transporterId);
+        if (!found?.active) return problem(422, "PARTY_TRANSPORTER_INVALID", "Choose an active transporter from your list.");
+      }
+      Object.assign(t, { transporterId: b.transporterId ?? null, transportMode: b.transportMode ?? null, vehicleType: b.vehicleType ?? null, version: t.version + 1 });
+      return HttpResponse.json(transportView(tenant.id, id), { headers: { ETag: `"${t.version}"` } });
+    }),
+  ),
   http.put(
     `${API}/parties/:id/group`,
     withAuth(async ({ tenant, user, request, params }) => {
@@ -7150,6 +7179,39 @@ function salesSetupView(tenantId: string, id: string) {
   const set = mockSalesSetups[`${tenantId}:${id}`];
   return { ...set, rateLevels: ["A", "B", "C"].map((code) => ({ code, label: `Level ${code}` })), routes: choices("routes", set?.routeId), salesmen: choices("salesmen", set?.salesmanId) };
 }
+const TRANSPORT_MODES = [{ code: "ROAD", label: "Road" }, { code: "RAIL", label: "Rail" }, { code: "AIR", label: "Air" }, { code: "SHIP", label: "Ship" }];
+const VEHICLE_TYPES = [{ code: "REGULAR", label: "Regular" }, { code: "ODC", label: "Over dimensional cargo" }];
+const mockTransport: Record<string, { transporterId: string | null; transportMode: string | null; vehicleType: string | null; version: number }> = {};
+const transportOf = (tenantId: string, partyId: string) => (mockTransport[`${tenantId}:${partyId}`] ??= { transporterId: null, transportMode: null, vehicleType: null, version: 0 });
+function transportView(tenantId: string, partyId: string) {
+  const t = transportOf(tenantId, partyId);
+  const transporter = t.transporterId ? mastersOf(tenantId, "transporters").find((m) => m.id === t.transporterId) : undefined;
+  return {
+    partyId, enabled: !mockSwitch("meno.mock.transport", "off"), transporterId: t.transporterId ?? undefined, transporterName: transporter?.name, transporterActive: transporter?.active,
+    transportMode: t.transportMode ?? undefined, transportModeLabel: TRANSPORT_MODES.find((o) => o.code === t.transportMode)?.label,
+    vehicleType: t.vehicleType ?? undefined, vehicleTypeLabel: VEHICLE_TYPES.find((o) => o.code === t.vehicleType)?.label,
+    version: t.version, transportModes: TRANSPORT_MODES, vehicleTypes: VEHICLE_TYPES,
+  };
+}
+// E2E / dev switches, sessionStorage "meno.mock.transporters" (comma separated): "sample" (a few transporters are already there),
+// "empty" (the default), "forbidden" (no access to the lists), "error" (the list answers 500), "conflict" (the next change answers 409).
+const MOCK_SAMPLE_TRANSPORTERS: ReadonlyArray<Pick<MockMaster, "name" | "gstin" | "mobile" | "active">> = [
+  { name: "Speed Cargo", gstin: "33ABCDE1234F1Z7", mobile: "+919876543210", active: true },
+  { name: "Southern Roadways", active: true },
+  { name: "Old Carriers", mobile: "+919123456780", active: false },
+];
+const sampledTransporters = new Set<string>();
+function transporterSwitches(tenantId: string, kind: string | undefined, write: boolean): Response | null {
+  if (kind !== "transporters") return null;
+  if (mockSwitch("meno.mock.transporters", "forbidden")) return denied();
+  if (!write && mockSwitch("meno.mock.transporters", "error")) return problem(500, "HTTP_500", "Server error.");
+  if (write && mockSwitch("meno.mock.transporters", "conflict")) return conflict();
+  if (mockSwitch("meno.mock.transporters", "sample") && !sampledTransporters.has(tenantId)) {
+    sampledTransporters.add(tenantId);
+    mastersOf(tenantId, "transporters").push(...MOCK_SAMPLE_TRANSPORTERS.map((m) => ({ ...m, id: newId(), updatedAt: new Date().toISOString(), version: 0 })));
+  }
+  return null;
+}
 const documentMasterHandlers = [
   // A wholesale customer's price level, route and salesman (PTY-03).
   http.get(
@@ -7174,6 +7236,8 @@ const documentMasterHandlers = [
     withAuth(({ user, tenant, params, request }) => {
       if (!permissionsOf(user).includes("sales.master.view")) return denied();
       if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, false);
+      if (switched) return switched;
       const p = new URL(request.url).searchParams;
       const q = tidyName(p.get("q") ?? "").toLowerCase();
       const active = p.get("active");
@@ -7189,6 +7253,8 @@ const documentMasterHandlers = [
     withAuth(async ({ user, tenant, params, request }) => {
       if (!permissionsOf(user).includes("sales.master.manage")) return denied();
       if (!MASTER_KINDS[params.kind!]) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, true);
+      if (switched) return switched;
       const next = checkMaster(params.kind!, { ...(await body(request)), active: true });
       if (next instanceof Response) return next;
       const list = mastersOf(tenant.id, params.kind!);
@@ -7205,6 +7271,8 @@ const documentMasterHandlers = [
       if (!permissionsOf(user).includes("sales.master.manage")) return denied();
       const kind = MASTER_KINDS[params.kind!];
       if (!kind) return unknownKind();
+      const switched = transporterSwitches(tenant.id, params.kind, true);
+      if (switched) return switched;
       const list = mastersOf(tenant.id, params.kind!);
       const row = list.find((m) => m.id === params.id);
       if (!row) return problem(404, `SALES_${kind.key}_NOT_FOUND`, `This ${kind.noun} doesn't exist.`);
