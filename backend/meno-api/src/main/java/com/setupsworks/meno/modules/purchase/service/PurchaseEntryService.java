@@ -26,6 +26,7 @@ import com.setupsworks.meno.modules.catalog.api.TaxRateDirectory;
 import com.setupsworks.meno.modules.catalog.api.UnitConversions;
 import com.setupsworks.meno.modules.inventory.api.StockReceipts;
 import com.setupsworks.meno.modules.purchase.api.PurchaseTax;
+import com.setupsworks.meno.modules.purchase.domain.LandedCost;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseEntryStore;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseEntryStore.Header;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseEntryStore.ItemFacts;
@@ -46,9 +47,10 @@ import org.springframework.transaction.annotation.Transactional;
  * the same state as the branch means CGST + SGST, else IGST. A posted invoice is never edited.
  *
  * <p>Builder's choices, Prakalya to confirm: scheme % is taken before trade discount (the shared calculator's order);
- * free packs go into stock and share the cost; landed cost = taxable / (billed + free) per base unit, with no freight
- * or other charges (PUR-06 is not built); input tax is assumed claimable, so it is not part of the cost; a batch
- * expiring before today is refused; no supplier ledger is written (there are no accounts yet).
+ * free packs go into stock and share the cost; landed cost = (taxable + the line's share of freight and other charges)
+ * / (billed + free) per base unit (PUR-06: shares by taxable value; the charges are billed without GST and added to
+ * the total); input tax is assumed claimable, so it is not part of the cost; a batch expiring before today is refused;
+ * no supplier ledger is written (there are no accounts yet).
  */
 @Service
 public class PurchaseEntryService {
@@ -62,6 +64,7 @@ public class PurchaseEntryService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
     private static final Pattern QTY = Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
     private static final Pattern MONEY = Pattern.compile("^\\d{1,9}(\\.\\d{1,4})?$");
+    private static final Pattern CHARGE = Pattern.compile("^\\d{1,9}(\\.\\d{1,2})?$");
     private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
     private static final Pattern MONTH_YEAR = Pattern.compile("^(\\d{1,2})/(\\d{4})$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
@@ -107,7 +110,8 @@ public class PurchaseEntryService {
     }
 
     public record PurchaseEntry(UUID supplierId, UUID branchId, String supplierInvoiceNo,
-            LocalDate supplierInvoiceDate, String notes, List<PurchaseLineInput> lines) {
+            LocalDate supplierInvoiceDate, String notes, String freight, String otherCharges,
+            List<PurchaseLineInput> lines) {
     }
 
     public record PurchaseEntryLine(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo,
@@ -119,7 +123,7 @@ public class PurchaseEntryService {
     public record PurchaseEntryDetail(UUID id, UUID branchId, String branchName, String docNo, LocalDate docDate,
             UUID supplierId, String supplierName, String supplierInvoiceNo, LocalDate supplierInvoiceDate,
             String status, String notes, String taxable, String cgst, String sgst, String igst, String discount,
-            String roundOff, String grandTotal, Instant postedAt, Instant reversedAt, String reverseReason,
+            String freight, String otherCharges, String roundOff, String grandTotal, Instant postedAt, Instant reversedAt, String reverseReason,
             long version, List<PurchaseEntryLine> lines) {
     }
 
@@ -167,6 +171,8 @@ public class PurchaseEntryService {
         if (notes != null && notes.length() > 500) {
             throw bad("PURCHASE_NOTES_TOO_LONG", "Keep the notes under 500 characters.", "notes");
         }
+        BigDecimal freight = charge(in.freight(), "freight");
+        BigDecimal other = charge(in.otherCharges(), "otherCharges");
         List<Checked> lines = check(tenantId, in.lines(), date, today, supplier.chargesTax());
 
         var fy = years.forBranchOn(branchId, today).orElseThrow(() -> new MenoException(
@@ -200,7 +206,8 @@ public class PurchaseEntryService {
         }
         Header header = new Header(id, branchId, null, fy.id(), docNo, today, supplier.id(), supplier.name(), number,
                 date, "DRAFT", notes, amounts.taxable(), amounts.cgst(), amounts.sgst(), amounts.igst(),
-                discountTotal, amounts.roundOff(), amounts.grandTotal(), null, null, null, 0);
+                discountTotal, freight, other, amounts.roundOff(), amounts.grandTotal().add(freight).add(other), null, null,
+                null, 0);
         try {
             store.insert(tenantId, header, rows, idempotencyKey, userId, clock.instant());
         } catch (DuplicateKeyException e) {
@@ -225,14 +232,22 @@ public class PurchaseEntryService {
         List<PurchaseEntryStore.Line> lines = store.lines(tenantId, id);
         var items = store.items(tenantId, lines.stream().map(PurchaseEntryStore.Line::itemId).distinct().toList());
         List<StockReceipts.ReceiptLine> receipt = new ArrayList<>();
+        List<BigDecimal> unitsOf = new ArrayList<>();
         for (var l : lines) {
             if (l.expiry().isBefore(today)) {
                 throw bad("PURCHASE_BATCH_EXPIRED", "Batch " + l.batchNo() + " has expired.", null);
             }
             BigDecimal perPack = unitsPerPack(items.get(l.itemId()));
             BigDecimal packs = l.qty().add(l.freeQty());
-            BigDecimal units = packs.multiply(perPack).setScale(4, RoundingMode.HALF_UP);
-            BigDecimal landed = l.taxable().divide(units, 4, RoundingMode.HALF_UP);
+            unitsOf.add(packs.multiply(perPack).setScale(4, RoundingMode.HALF_UP));
+        }
+        var shares = LandedCost.allocate(h.freight().add(h.otherCharges()), java.util.stream.IntStream
+                .range(0, lines.size()).mapToObj(i -> new LandedCost.Basis(lines.get(i).taxable(), unitsOf.get(i)))
+                .toList());
+        for (int i = 0; i < lines.size(); i++) {
+            var l = lines.get(i);
+            BigDecimal units = unitsOf.get(i);
+            BigDecimal landed = l.taxable().add(shares.get(i)).divide(units, 4, RoundingMode.HALF_UP);
             receipt.add(new StockReceipts.ReceiptLine(l.id(), l.itemId(), l.batchNo(), l.expiry(), l.mrp(), l.ptr(),
                     l.pts(), l.sellingRate(), l.rate(), landed, units));
         }
@@ -349,6 +364,18 @@ public class PurchaseEntryService {
         return out;
     }
 
+    /** Freight and other charges: blank is nothing; otherwise rupees to 2 dp. */
+    private static BigDecimal charge(String text, String field) {
+        String s = text == null ? "" : text.trim();
+        if (s.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        if (!CHARGE.matcher(s).matches()) {
+            throw bad("PURCHASE_CHARGE_INVALID", "Enter the charge in rupees, up to 2 decimals.", field);
+        }
+        return new BigDecimal(s);
+    }
+
     private BigDecimal gstRate(ItemFacts item, LocalDate on, String at, int i) {
         var rate = (item.hsn() == null ? java.util.Optional.<TaxRateDirectory.Rate>empty()
                 : taxRates.forHsn(item.hsn(), on))
@@ -406,7 +433,7 @@ public class PurchaseEntryService {
         return new PurchaseEntryDetail(h.id(), h.branchId(), h.branchName(), h.docNo(), h.docDate(), h.supplierId(),
                 h.supplierName(), h.supplierInvoiceNo(), h.supplierInvoiceDate(), h.status(), h.notes(),
                 money(h.taxable()), money(h.cgst()), money(h.sgst()), money(h.igst()), money(h.discount()),
-                money(h.roundOff()), money(h.grandTotal()), h.postedAt(), h.reversedAt(), h.reverseReason(),
+                money(h.freight()), money(h.otherCharges()), money(h.roundOff()), money(h.grandTotal()), h.postedAt(), h.reversedAt(), h.reverseReason(),
                 h.version(), lines);
     }
 

@@ -7,6 +7,7 @@ const quantity = /^\d{1,9}(\.\d{1,3})?$/;
 const positive = (v: string) => !/^0+(\.0+)?$/.test(v);
 // Number() only bounds pattern-checked values; nothing is calculated with it.
 const percent = z.string().trim().refine((v) => v === "" || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), "0 to 100.");
+const charge = z.string().trim().refine((v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Rupees, up to 2 decimals.");
 const optionalMoney = z.string().trim().refine((v) => v === "" || money.test(v), "Check the amount.");
 
 /** Last day of the printed expiry month, as yyyy-mm; null when not MM/YYYY. */
@@ -40,6 +41,8 @@ export const purchaseEntryForm = z.object({
   supplierInvoiceNo: z.string().trim().min(1, "Enter the supplier's invoice number.").max(40, "Up to 40 characters."),
   supplierInvoiceDate: z.string().min(1, "Enter the invoice date."),
   notes: z.string().trim().max(500, "Keep the notes under 500 characters."),
+  freight: charge,
+  otherCharges: charge,
   lines: z.array(purchaseLineForm).min(1, "Add at least one medicine."),
 });
 

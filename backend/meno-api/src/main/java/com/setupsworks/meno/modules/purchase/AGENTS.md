@@ -104,3 +104,5 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `GET|PUT /api/v1/purchase-import/mappings/{supplierId}` (`purchase.import.manage`: OWNER, INVENTORY_MANAGER). Per supplier: which file column is which field (`supplier_import_mapping`) and which supplier item code is which medicine (`supplier_item_map`, code lower-cased and trimmed). A save replaces the columns and adds or changes the given codes; others stay. Audited on the supplier. Errors `PURCHASE_IMPORT_*`; `meno.purchase.import.max-items` (1000).
 - The fields (supplierCode, batchNo, expiry, qty, rate, mrp required; itemName, freeQty, discountPct optional) come from the API.
 - Not built: creating the draft purchase invoice from the mapped lines (purchase entry, `POST /api/v1/purchase-invoices`, exists to build on), Excel files, per-distributor CSV templates (INT-04), PDF / photo bills (PUR-16).
+
+- Purchase entry: freight and other charges (PUR-06) are spread by taxable value in `domain/LandedCost`, never by hand; a posted invoice keeps the charges it was posted with.

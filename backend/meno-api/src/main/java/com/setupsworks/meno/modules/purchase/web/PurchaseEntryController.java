@@ -57,7 +57,7 @@ class PurchaseEntryController {
     record PurchaseEntryRequest(@NotNull(message = "Choose a supplier.") UUID supplierId, UUID branchId,
             @NotBlank(message = "Enter the supplier's invoice number.") @Size(max = 40) String supplierInvoiceNo,
             @NotNull(message = "Enter the invoice date.") LocalDate supplierInvoiceDate,
-            @Size(max = 500) String notes,
+            @Size(max = 500) String notes, @Size(max = 12) String freight, @Size(max = 12) String otherCharges,
             @NotEmpty(message = "Add at least one line.") @Size(max = 500) List<@Valid PurchaseEntryLineRequest> lines) {
     }
 
@@ -79,7 +79,7 @@ class PurchaseEntryController {
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
             @Valid @RequestBody PurchaseEntryRequest r) {
         var saved = service.create(new PurchaseEntry(r.supplierId(), r.branchId(), r.supplierInvoiceNo(),
-                r.supplierInvoiceDate(), r.notes(), r.lines().stream().map(PurchaseEntryLineRequest::input).toList()),
+                r.supplierInvoiceDate(), r.notes(), r.freight(), r.otherCharges(), r.lines().stream().map(PurchaseEntryLineRequest::input).toList()),
                 idempotencyKey);
         var builder = saved.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/purchase-invoices/" + saved.invoice().id()));

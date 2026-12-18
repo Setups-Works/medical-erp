@@ -34542,6 +34542,8 @@ components:
           format: date
         docNo:
           type: string
+        freight:
+          type: string
         grandTotal:
           type: string
         id:
@@ -34554,6 +34556,8 @@ components:
           items:
             $ref: "#/components/schemas/PurchaseEntryLine"
         notes:
+          type: string
+        otherCharges:
           type: string
         postedAt:
           type: string
@@ -34694,6 +34698,10 @@ components:
         branchId:
           type: string
           format: uuid
+        freight:
+          type: string
+          maxLength: 12
+          minLength: 0
         lines:
           type: array
           items:
@@ -34703,6 +34711,10 @@ components:
         notes:
           type: string
           maxLength: 500
+          minLength: 0
+        otherCharges:
+          type: string
+          maxLength: 12
           minLength: 0
         supplierId:
           type: string

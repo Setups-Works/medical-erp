@@ -117,6 +117,27 @@ class PurchaseEntryIntegrationTest {
         assertThat(branch).isNotNull();
     }
 
+    @Test
+    void spreadsFreightAndOtherChargesIntoTheBatchCost() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryc", "items-terms");
+        books(a);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String withCharges = body(supplier, "SI-F", item, "B1").replace("\"lines\"",
+                "\"freight\":\"60.50\",\"otherCharges\":\"49.50\",\"lines\"");
+        // Taxable 900 + GST 108 + charges 110; the batch cost is (900 + 110) / 11 packs.
+        String made = call(post(INVOICES), a.bearer(), withCharges).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.freight").value("60.50")).andExpect(jsonPath("$.otherCharges").value("49.50"))
+                .andExpect(jsonPath("$.grandTotal").value("1118.00")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null)
+                .andExpect(status().isOk());
+        assertThat(one(a, "select landed_cost::text from batch")).isEqualTo("91.8182");
+        call(post(INVOICES), a.bearer(), body(supplier, "SI-G", item, "B1").replace("\"lines\"",
+                "\"freight\":\"-5\",\"lines\"")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PURCHASE_CHARGE_INVALID"));
+    }
+
     private static String body(UUID supplier, String number, UUID item, String batch) {
         return "{\"supplierId\":\"" + supplier + "\",\"supplierInvoiceNo\":\"" + number + "\",\"supplierInvoiceDate\":\""
                 + LocalDate.now(ZoneId.of("Asia/Kolkata")) + "\",\"lines\":[{\"itemId\":\"" + item + "\",\"batchNo\":\""

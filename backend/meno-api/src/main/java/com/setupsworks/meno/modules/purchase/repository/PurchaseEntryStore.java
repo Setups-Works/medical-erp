@@ -34,7 +34,8 @@ public class PurchaseEntryStore {
     public record Header(UUID id, UUID branchId, String branchName, UUID fyId, String docNo, LocalDate docDate,
             UUID supplierId, String supplierName, String supplierInvoiceNo, LocalDate supplierInvoiceDate,
             String status, String notes, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
-            BigDecimal discount, BigDecimal roundOff, BigDecimal grandTotal, Instant postedAt, Instant reversedAt,
+            BigDecimal discount, BigDecimal freight, BigDecimal otherCharges, BigDecimal roundOff, BigDecimal grandTotal,
+            Instant postedAt, Instant reversedAt,
             String reverseReason, long version) {
     }
 
@@ -109,16 +110,17 @@ public class PurchaseEntryStore {
                 .addValue("sno", h.supplierInvoiceNo()).addValue("sdate", Date.valueOf(h.supplierInvoiceDate()))
                 .addValue("notes", h.notes(), Types.VARCHAR).addValue("taxable", h.taxable())
                 .addValue("cgst", h.cgst()).addValue("sgst", h.sgst()).addValue("igst", h.igst())
-                .addValue("discount", h.discount()).addValue("round", h.roundOff()).addValue("grand", h.grandTotal())
+                .addValue("discount", h.discount()).addValue("freight", h.freight()).addValue("other", h.otherCharges())
+                .addValue("round", h.roundOff()).addValue("grand", h.grandTotal())
                 .addValue("key", key, Types.OTHER).addValue("now", Timestamp.from(now))
                 .addValue("by", userId, Types.OTHER);
         jdbc.update("""
                 insert into purchase_invoice (id, tenant_id, branch_id, fy_id, doc_no, doc_date, party_id,
                     supplier_invoice_no, supplier_invoice_date, notes, taxable_total, cgst_total, sgst_total,
-                    igst_total, discount_total, round_off, grand_total, idempotency_key, created_at, created_by,
+                    igst_total, discount_total, freight_charge, other_charges, round_off, grand_total, idempotency_key, created_at, created_by,
                     updated_at, updated_by)
                 values (:id, :tenantId, :branch, :fy, :doc, :docDate, :party, :sno, :sdate, :notes, :taxable, :cgst,
-                    :sgst, :igst, :discount, :round, :grand, :key, :now, :by, :now, :by)""", p);
+                    :sgst, :igst, :discount, :freight, :other, :round, :grand, :key, :now, :by, :now, :by)""", p);
         for (Line l : lines) {
             jdbc.update("""
                     insert into purchase_line (id, tenant_id, invoice_id, line_no, item_id, batch_no, expiry_date, qty,
@@ -142,7 +144,7 @@ public class PurchaseEntryStore {
     private static final String HEADER = """
             select i.id, i.branch_id, b.name as branch_name, i.fy_id, i.doc_no, i.doc_date, i.party_id,
                    p.name as supplier_name, i.supplier_invoice_no, i.supplier_invoice_date, i.status, i.notes,
-                   i.taxable_total, i.cgst_total, i.sgst_total, i.igst_total, i.discount_total, i.round_off,
+                   i.taxable_total, i.cgst_total, i.sgst_total, i.igst_total, i.discount_total, i.freight_charge, i.other_charges, i.round_off,
                    i.grand_total, i.posted_at, i.reversed_at, i.reverse_reason, i.version
               from purchase_invoice i
               join branch b on b.tenant_id = i.tenant_id and b.id = i.branch_id
@@ -210,7 +212,8 @@ public class PurchaseEntryStore {
                 rs.getString("supplier_name"), rs.getString("supplier_invoice_no"),
                 rs.getObject("supplier_invoice_date", LocalDate.class), rs.getString("status"), rs.getString("notes"),
                 rs.getBigDecimal("taxable_total"), rs.getBigDecimal("cgst_total"), rs.getBigDecimal("sgst_total"),
-                rs.getBigDecimal("igst_total"), rs.getBigDecimal("discount_total"), rs.getBigDecimal("round_off"),
+                rs.getBigDecimal("igst_total"), rs.getBigDecimal("discount_total"), rs.getBigDecimal("freight_charge"),
+                rs.getBigDecimal("other_charges"), rs.getBigDecimal("round_off"),
                 rs.getBigDecimal("grand_total"), posted == null ? null : posted.toInstant(),
                 reversed == null ? null : reversed.toInstant(), rs.getString("reverse_reason"),
                 rs.getLong("version"));

@@ -29,6 +29,8 @@ export function PurchaseInvoiceView({ id }: { id: string }) {
     ["CGST", d.cgst],
     ["SGST", d.sgst],
     ["IGST", d.igst],
+    ["Freight", d.freight],
+    ["Other charges", d.otherCharges],
     ["Round off", d.roundOff],
     ["Total", d.grandTotal],
   ] as const;

@@ -13912,12 +13912,14 @@ export interface components {
             /** Format: date */
             docDate?: string;
             docNo?: string;
+            freight?: string;
             grandTotal?: string;
             /** Format: uuid */
             id?: string;
             igst?: string;
             lines?: components["schemas"]["PurchaseEntryLine"][];
             notes?: string;
+            otherCharges?: string;
             /** Format: date-time */
             postedAt?: string;
             reverseReason?: string;
@@ -13979,8 +13981,10 @@ export interface components {
         PurchaseEntryRequest: {
             /** Format: uuid */
             branchId?: string;
+            freight?: string;
             lines: components["schemas"]["PurchaseEntryLineRequest"][];
             notes?: string;
+            otherCharges?: string;
             /** Format: uuid */
             supplierId: string;
             /** Format: date */
