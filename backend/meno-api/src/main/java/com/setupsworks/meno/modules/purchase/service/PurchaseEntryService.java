@@ -27,6 +27,8 @@ import com.setupsworks.meno.modules.catalog.api.UnitConversions;
 import com.setupsworks.meno.modules.inventory.api.StockReceipts;
 import com.setupsworks.meno.modules.purchase.api.PurchaseTax;
 import com.setupsworks.meno.modules.purchase.domain.LandedCost;
+import com.setupsworks.meno.modules.purchase.domain.RateContractRules;
+import com.setupsworks.meno.modules.purchase.repository.RateContractStore;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseEntryStore;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseEntryStore.Header;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseEntryStore.ItemFacts;
@@ -71,6 +73,7 @@ public class PurchaseEntryService {
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private final PurchaseEntryStore store;
+    private final RateContractStore contracts;
     private final PurchaseOrderService orders;
     private final PurchaseOrderProperties limits;
     private final PurchaseTax tax;
@@ -84,11 +87,12 @@ public class PurchaseEntryService {
     private final AuditRecorder audit;
     private final Clock clock;
 
-    PurchaseEntryService(PurchaseEntryStore store, PurchaseOrderService orders, PurchaseOrderProperties limits,
+    PurchaseEntryService(PurchaseEntryStore store, RateContractStore contracts, PurchaseOrderService orders, PurchaseOrderProperties limits,
             PurchaseTax tax, TaxRateDirectory taxRates, UnitConversions conversions, StockReceipts stock,
             FinancialYearLookup years, NumberSeriesFacade numbers, SettingsFacade settings,
             PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.store = store;
+        this.contracts = contracts;
         this.orders = orders;
         this.limits = limits;
         this.tax = tax;
@@ -124,7 +128,8 @@ public class PurchaseEntryService {
             UUID supplierId, String supplierName, String supplierInvoiceNo, LocalDate supplierInvoiceDate,
             String status, String notes, String taxable, String cgst, String sgst, String igst, String discount,
             String freight, String otherCharges, String roundOff, String grandTotal, Instant postedAt, Instant reversedAt, String reverseReason,
-            long version, List<PurchaseEntryLine> lines) {
+            long version, List<PurchaseEntryLine> lines, List<RateContractRules.Deviation> deviations,
+            List<String> possibleDuplicates) {
     }
 
     public record PurchaseSaved(PurchaseEntryDetail invoice, boolean replayed) {
@@ -173,7 +178,7 @@ public class PurchaseEntryService {
         }
         BigDecimal freight = charge(in.freight(), "freight");
         BigDecimal other = charge(in.otherCharges(), "otherCharges");
-        List<Checked> lines = check(tenantId, in.lines(), date, today, supplier.chargesTax());
+        List<Checked> lines = check(tenantId, supplier.id(), in.lines(), date, today, supplier.chargesTax());
 
         var fy = years.forBranchOn(branchId, today).orElseThrow(() -> new MenoException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_NO_FINANCIAL_YEAR",
@@ -312,7 +317,7 @@ public class PurchaseEntryService {
                 "Set how many loose units are in a pack of " + item.name() + " under Unit conversion.", null));
     }
 
-    private List<Checked> check(UUID tenantId, List<PurchaseLineInput> in, LocalDate invoiceDate, LocalDate today,
+    private List<Checked> check(UUID tenantId, UUID supplierId, List<PurchaseLineInput> in, LocalDate invoiceDate, LocalDate today,
             boolean chargesTax) {
         if (in == null || in.isEmpty() || in.size() > limits.maxLines()) {
             throw bad("PURCHASE_LINES_INVALID", "Add from 1 to " + limits.maxLines() + " lines.", "lines");
@@ -321,6 +326,7 @@ public class PurchaseEntryService {
                 .filter(java.util.Objects::nonNull).distinct().toList().isEmpty() ? List.of(new UUID(0, 0))
                         : in.stream().map(PurchaseLineInput::itemId).filter(java.util.Objects::nonNull).distinct()
                                 .toList());
+        var schemes = schemes(tenantId, supplierId, items.keySet(), invoiceDate);
         List<Checked> out = new ArrayList<>();
         for (int i = 0; i < in.size(); i++) {
             PurchaseLineInput l = in.get(i);
@@ -345,6 +351,11 @@ public class PurchaseEntryService {
                 throw line(at + "enter a quantity above 0.", i, "qty");
             }
             BigDecimal free = number(l.freeQty(), QTY, at + "check the free quantity.", i, "freeQty", false);
+            var slab = schemes.get(l.itemId());
+            if ((l.freeQty() == null || l.freeQty().isBlank()) && slab != null) {
+                // Nothing typed: the scheme in force gives the free packs (whole slabs only, PRC-04).
+                free = RateContractRules.freeFor(slab[0], slab[1], qty);
+            }
             BigDecimal rate = number(l.rate(), MONEY, at + "enter the rate.", i, "rate", true);
             BigDecimal mrp = number(l.mrp(), MONEY, at + "enter the MRP.", i, "mrp", true);
             if (mrp.signum() == 0) {
@@ -374,6 +385,18 @@ public class PurchaseEntryService {
             throw bad("PURCHASE_CHARGE_INVALID", "Enter the charge in rupees, up to 2 decimals.", field);
         }
         return new BigDecimal(s);
+    }
+
+    /** Free-quantity scheme per medicine on {@code on}: the supplier's contract first, else the tenant's scheme. */
+    private Map<UUID, BigDecimal[]> schemes(UUID tenantId, UUID supplierId, java.util.Collection<UUID> itemIds,
+            LocalDate on) {
+        Map<UUID, BigDecimal[]> out = new java.util.HashMap<>(store.freeQtySchemes(tenantId, itemIds, on));
+        for (var c : contracts.valid(tenantId, supplierId, itemIds, on)) {
+            if (c.schemeBuy() != null) {
+                out.put(c.itemId(), new BigDecimal[] {c.schemeBuy(), c.schemeFree()});
+            }
+        }
+        return out;
     }
 
     private BigDecimal gstRate(ItemFacts item, LocalDate on, String at, int i) {
@@ -424,7 +447,8 @@ public class PurchaseEntryService {
 
     private PurchaseEntryDetail detail(UUID tenantId, UUID id) {
         Header h = store.find(tenantId, id, false).orElseThrow(PurchaseEntryService::notFound);
-        List<PurchaseEntryLine> lines = store.lines(tenantId, id).stream().map(l -> new PurchaseEntryLine(l.lineNo(),
+        var rows = store.lines(tenantId, id);
+        List<PurchaseEntryLine> lines = rows.stream().map(l -> new PurchaseEntryLine(l.lineNo(),
                 l.itemId(), l.itemCode(), l.itemName(), l.batchNo(),
                 l.expiry() == null ? null : String.format("%02d/%d", l.expiry().getMonthValue(), l.expiry().getYear()),
                 plain(l.qty()), plain(l.freeQty()), plain(l.rate()), plain(l.mrp()), plain(l.ptr()), plain(l.pts()),
@@ -434,7 +458,22 @@ public class PurchaseEntryService {
                 h.supplierName(), h.supplierInvoiceNo(), h.supplierInvoiceDate(), h.status(), h.notes(),
                 money(h.taxable()), money(h.cgst()), money(h.sgst()), money(h.igst()), money(h.discount()),
                 money(h.freight()), money(h.otherCharges()), money(h.roundOff()), money(h.grandTotal()), h.postedAt(), h.reversedAt(), h.reverseReason(),
-                h.version(), lines);
+                h.version(), lines, deviations(tenantId, h, rows),
+                store.lookAlikes(tenantId, h.supplierId(), h.id(), h.supplierInvoiceNo(), h.supplierInvoiceDate(),
+                        h.grandTotal()));
+    }
+
+    /** Lines that break the supplier's rate contract on the invoice date (PTY-14): flagged, never blocked. */
+    private List<RateContractRules.Deviation> deviations(UUID tenantId, Header h, List<PurchaseEntryStore.Line> rows) {
+        var valid = contracts.valid(tenantId, h.supplierId(),
+                rows.stream().map(PurchaseEntryStore.Line::itemId).distinct().toList(), h.supplierInvoiceDate());
+        List<RateContractRules.Deviation> out = new ArrayList<>();
+        for (var l : rows) {
+            valid.stream().filter(c -> c.itemId().equals(l.itemId())).findFirst().ifPresent(c -> out.addAll(
+                    RateContractRules.check(l.lineNo(), new RateContractRules.Terms(c.agreedRate(), c.discountPct(),
+                            c.schemeBuy(), c.schemeFree()), l.rate(), l.discountPct(), l.qty(), l.freeQty())));
+        }
+        return out;
     }
 
     private static Map<String, Object> snapshot(PurchaseEntryDetail d) {

@@ -86,6 +86,42 @@ public class PurchaseEntryStore {
         return out;
     }
 
+    /** The purchase free-quantity scheme in force on {@code on} for each medicine that has one (PRC-04). */
+    public Map<UUID, BigDecimal[]> freeQtySchemes(UUID tenantId, Collection<UUID> itemIds, LocalDate on) {
+        Map<UUID, BigDecimal[]> out = new HashMap<>();
+        if (itemIds.isEmpty()) {
+            return out;
+        }
+        jdbc.query("""
+                select item_id, buy_qty, free_qty from free_qty_scheme
+                 where tenant_id = :tenantId and item_id in (:ids) and active and applies_to in ('PURCHASE', 'BOTH')
+                   and valid_from <= :on and (valid_to is null or valid_to >= :on)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", itemIds).addValue("on", Date.valueOf(on)),
+                rs -> {
+                    out.put(rs.getObject("item_id", UUID.class),
+                            new BigDecimal[] {rs.getBigDecimal("buy_qty"), rs.getBigDecimal("free_qty")});
+                });
+        return out;
+    }
+
+    /**
+     * Other live invoices of this supplier that look like the same bill (PUR-05): the same number once spaces, dashes,
+     * slashes and leading zeros are ignored (any year), or the same invoice date and total under another number.
+     */
+    public List<String> lookAlikes(UUID tenantId, UUID supplierId, UUID exceptId, String number, LocalDate date,
+            BigDecimal grandTotal) {
+        return jdbc.queryForList("""
+                select doc_no from purchase_invoice
+                 where tenant_id = :tenantId and party_id = :party and id <> :except and status <> 'REVERSED'
+                   and (regexp_replace(regexp_replace(lower(supplier_invoice_no), '[^a-z0-9]', '', 'g'), '^0+', '')
+                            = regexp_replace(regexp_replace(lower(:no), '[^a-z0-9]', '', 'g'), '^0+', '')
+                        or (supplier_invoice_date = :date and grand_total = :grand))
+                 order by doc_date desc, doc_no limit 5""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("party", supplierId)
+                        .addValue("except", exceptId).addValue("no", number).addValue("date", Date.valueOf(date))
+                        .addValue("grand", grandTotal), String.class);
+    }
+
     public Optional<UUID> findByKey(UUID tenantId, UUID userId, UUID key) {
         return jdbc.queryForList("""
                 select id from purchase_invoice

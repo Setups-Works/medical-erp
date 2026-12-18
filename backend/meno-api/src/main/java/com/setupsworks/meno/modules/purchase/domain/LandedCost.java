@@ -3,16 +3,19 @@ package com.setupsworks.meno.modules.purchase.domain;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
- * Spreads an invoice's freight and other charges over its lines (PUR-06). Each line takes a share in proportion to its
- * taxable value; when every line is free of charge (taxable 0) the charges are shared by base units instead. Shares are
- * rounded to 4 dp and the last line takes the remainder, so the shares always add up to exactly the charges.
+ * Spreads an invoice's freight and other charges over its lines (PUR-06, CALCULATIONS.md section 9): each line takes a
+ * share in proportion to its taxable value, floored to the paisa, and the left-over paise go to the largest fractions
+ * (earlier line first), so the shares add up to the charges exactly. When every line is free of charge the charges are
+ * shared by base units instead. This is the same rule as {@code pricing.api.Allocation.largestRemainder}; purchase
+ * cannot call pricing without a module cycle (pricing -> taxation -> purchase), so the few lines are repeated here.
  */
 public final class LandedCost {
 
-    private static final int SCALE = 4;
+    private static final BigDecimal PAISA = new BigDecimal("0.01");
 
     private LandedCost() {
     }
@@ -22,28 +25,31 @@ public final class LandedCost {
     }
 
     public static List<BigDecimal> allocate(BigDecimal charges, List<Basis> lines) {
-        List<BigDecimal> shares = new ArrayList<>();
-        if (lines.isEmpty()) {
-            return shares;
-        }
         BigDecimal totalTaxable = lines.stream().map(Basis::taxable).reduce(BigDecimal.ZERO, BigDecimal::add);
         boolean byValue = totalTaxable.signum() > 0;
-        BigDecimal total = byValue ? totalTaxable
-                : lines.stream().map(Basis::units).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal given = BigDecimal.ZERO;
-        for (int i = 0; i < lines.size(); i++) {
-            BigDecimal share;
-            if (i == lines.size() - 1) {
-                share = charges.subtract(given);
-            } else if (total.signum() == 0) {
-                share = BigDecimal.ZERO;
-            } else {
-                BigDecimal weight = byValue ? lines.get(i).taxable() : lines.get(i).units();
-                share = charges.multiply(weight).divide(total, SCALE, RoundingMode.HALF_UP);
-            }
-            shares.add(share);
-            given = given.add(share);
+        List<BigDecimal> weights = lines.stream().map(l -> byValue ? l.taxable() : l.units()).toList();
+        BigDecimal total = weights.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (charges.signum() == 0 || total.signum() == 0) {
+            return lines.stream().map(l -> BigDecimal.ZERO).toList();
         }
-        return shares;
+        List<BigDecimal> raw = weights.stream()
+                .map(w -> charges.multiply(w).divide(total, 8, RoundingMode.HALF_UP)).toList();
+        List<BigDecimal> base = new ArrayList<>(raw.stream().map(r -> r.setScale(2, RoundingMode.DOWN)).toList());
+        int left = charges.subtract(base.stream().reduce(BigDecimal.ZERO, BigDecimal::add)).movePointRight(2)
+                .intValueExact();
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < raw.size(); i++) {
+            order.add(i);
+        }
+        order.sort(Comparator.<Integer, BigDecimal>comparing(i -> raw.get(i).subtract(base.get(i))).reversed()
+                .thenComparing(Comparator.naturalOrder()));
+        for (int i : order) {
+            if (left <= 0) {
+                break;
+            }
+            base.set(i, base.get(i).add(PAISA));
+            left--;
+        }
+        return base;
     }
 }

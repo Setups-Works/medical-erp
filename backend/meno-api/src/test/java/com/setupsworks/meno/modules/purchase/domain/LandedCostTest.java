@@ -31,6 +31,8 @@ class LandedCostTest {
         var shares = LandedCost.allocate(new BigDecimal("10.00"),
                 List.of(basis("1", "1"), basis("1", "1"), basis("1", "1")));
         assertThat(sum(shares)).isEqualByComparingTo("10.00");
+        assertThat(shares.get(0)).isEqualByComparingTo("3.34");
+        assertThat(shares.get(1)).isEqualByComparingTo("3.33");
     }
 
     @Test

@@ -41,6 +41,7 @@ public enum AuditEntity {
     CUSTOMER_GROUP("Customer group"),
     CUSTOMER_CREDIT("Customer credit"),
     SUPPLIER_PRICE("Supplier price"),
+    RATE_CONTRACT("Rate contract"),
     GOODS_RECEIPT("Goods received note"),
     PURCHASE_ORDER("Purchase order"),
     PURCHASE_INVOICE("Purchase invoice"),

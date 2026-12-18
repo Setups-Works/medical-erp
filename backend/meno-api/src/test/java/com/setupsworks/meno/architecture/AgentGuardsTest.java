@@ -44,6 +44,7 @@ class AgentGuardsTest {
     /** Services that write but have nothing a tenant would audit, with why. */
     private static final Map<String, String> NOT_AUDITED = Map.ofEntries(
             Map.entry("audit.service.AuditRecorderService", "it is the audit trail"),
+            Map.entry("purchase.service.PurchaseAttachmentService", "only delegates to files Attachments, which audits every attach and removal"),
             Map.entry("compliance.service.ScheduleRegisterRecorderService", "only delegates to PrescriptionService.capture, which audits the prescription it creates"),
             Map.entry("identity.service.CredentialService", "failed-attempt counters on sign-in; the sign-in itself is audited in auth"),
             Map.entry("identity.service.SignupService", "creates the tenant; there is no tenant to audit into until it commits (follow-up)"),

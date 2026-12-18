@@ -1,8 +1,10 @@
 package com.setupsworks.meno.modules.purchase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,6 +54,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class PurchaseEntryIntegrationTest {
 
     private static final String INVOICES = "/api/v1/purchase-invoices";
+    private static final String ATTACHMENTS = "/api/v1/purchase-invoices/{invoiceId}/attachments";
 
     @Test
     void entersPostsIntoStockAndReverses() throws Exception {
@@ -136,6 +139,109 @@ class PurchaseEntryIntegrationTest {
         call(post(INVOICES), a.bearer(), body(supplier, "SI-G", item, "B1").replace("\"lines\"",
                 "\"freight\":\"-5\",\"lines\"")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PURCHASE_CHARGE_INVALID"));
+    }
+
+    @Test
+    void flagsRateContractDeviationsFillsSchemeFreeAndSpotsLookAlikes() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryd", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentrye", "items-terms");
+        books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String contract = "{\"itemId\":\"" + item + "\",\"agreedRate\":\"90\",\"discountPct\":\"5\","
+                + "\"schemeBuy\":\"10\",\"schemeFree\":\"1\",\"creditDays\":30,\"validFrom\":\"2020-01-01\"}";
+        String url = "/api/v1/rate-contracts?supplierId=" + supplier;
+        String made = call(post(url), a.bearer(), contract).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agreedRate").value("90")).andReturn().getResponse().getContentAsString();
+        String contractId = JsonPath.read(made, "$.id");
+        call(post(url), a.bearer(), contract).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PURCHASE_CONTRACT_OVERLAP"));
+        call(post(url), a.bearer(), contract.replace("\"agreedRate\":\"90\",", "\"agreedRate\":\"0\","))
+                .andExpect(status().isBadRequest());
+        // Another business sees nothing of it and cannot change it.
+        call(get("/api/v1/rate-contracts?supplierId=" + supplier), b.bearer(), null).andExpect(status().isNotFound());
+        call(put("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"0\""), b.bearer(),
+                contract.replace("90", "80")).andExpect(status().isNotFound());
+        call(get("/api/v1/rate-contracts?supplierId=" + supplier), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].creditDays").value(30));
+
+        // 10 packs at 100 with no discount and no free typed: the contract scheme gives 1 free; rate and discount deviate.
+        String blankFree = body(supplier, "SI-0007", item, "B1").replace("\"freeQty\":\"1\",", "")
+                .replace(",\"schemePct\":\"10\"", "");
+        String first = call(post(INVOICES), a.bearer(), blankFree).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].freeQty").value("1"))
+                .andExpect(jsonPath("$.deviations[0].kind").value("RATE_ABOVE_CONTRACT"))
+                .andExpect(jsonPath("$.deviations[1].kind").value("DISCOUNT_BELOW_CONTRACT"))
+                .andExpect(jsonPath("$.deviations.length()").value(2)).andReturn().getResponse().getContentAsString();
+        String firstDoc = JsonPath.read(first, "$.docNo");
+        // The same bill typed another way is allowed, with a warning that names the first.
+        call(post(INVOICES), a.bearer(), blankFree.replace("SI-0007", "SI/7")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.possibleDuplicates[0]").value(firstDoc));
+        // A typed free quantity is kept, even below the scheme (and then flagged).
+        call(post(INVOICES), a.bearer(), blankFree.replace("SI-0007", "SI-X").replace("\"qty\":\"10\",",
+                "\"qty\":\"10\",\"freeQty\":\"0\",")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].freeQty").value("0"))
+                .andExpect(jsonPath("$.deviations[2].kind").value("FREE_QTY_BELOW_CONTRACT"));
+
+        call(put("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"0\""), a.bearer(),
+                contract.replace("90", "100")).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        call(delete("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"1\""), a.bearer(), null)
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void fillsFreeQuantityFromTheTenantsPurchaseScheme() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryf", "items-terms");
+        books(a);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        sql(a, """
+                insert into free_qty_scheme (id, tenant_id, item_id, applies_to, buy_qty, free_qty, valid_from,
+                    created_at, updated_at) values (?, ?, ?, 'BOTH', 4, 1, '2020-01-01', now(), now())""",
+                Uuids.v7(), a.tenantId(), item);
+        // 10 bought on a 4 + 1 scheme: two whole slabs, so 2 free; the cost spreads over 12 packs.
+        call(post(INVOICES), a.bearer(), body(supplier, "SI-S", item, "B1").replace("\"freeQty\":\"1\",", ""))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.lines[0].freeQty").value("2"));
+    }
+
+    @Test
+    void attachesTheSuppliersBillUnderTheBusinessesRules() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryg", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentryh", "items-terms");
+        books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String made = call(post(INVOICES), a.bearer(), body(supplier, "SI-A", item, "B1")).andReturn().getResponse()
+                .getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        String url = ATTACHMENTS.replace("{invoiceId}", id);
+        byte[] pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF".getBytes();
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "bill.pdf", "application/pdf", pdf);
+        String saved = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url)
+                .file(file).param("label", "Supplier bill").header("Authorization", a.bearer()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.file.kind").value("PDF"))
+                .andReturn().getResponse().getContentAsString();
+        String attachment = JsonPath.read(saved, "$.id");
+        call(get(url), a.bearer(), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].label").value("Supplier bill"));
+        assertThat(mvc.perform(get(url + "/" + attachment).header("Authorization", a.bearer())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).isEqualTo(pdf);
+        // An .exe renamed .pdf is refused; so is a PDF once the business turns PDFs off.
+        var fake = new org.springframework.mock.web.MockMultipartFile("file", "bill.pdf", "application/pdf",
+                "MZ not a pdf".getBytes());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url).file(fake)
+                .header("Authorization", a.bearer())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("FILES_TYPE_NOT_ALLOWED"));
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'attachments.allow_pdf', 'false', now())", a.tenantId());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url).file(file)
+                .header("Authorization", a.bearer())).andExpect(status().isBadRequest());
+        // Another business sees nothing.
+        call(get(url), b.bearer(), null).andExpect(status().isNotFound());
+        mvc.perform(get(url + "/" + attachment).header("Authorization", b.bearer())).andExpect(status().isNotFound());
+        call(delete(url + "/" + attachment), b.bearer(), null).andExpect(status().isNotFound());
+        call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isNoContent());
+        call(get(url), a.bearer(), null).andExpect(jsonPath("$.length()").value(0));
     }
 
     private static String body(UUID supplier, String number, UUID item, String batch) {
