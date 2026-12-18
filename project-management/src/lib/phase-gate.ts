@@ -155,14 +155,14 @@ export function currentPhase(map: ProductMap, tasksByPhase: Record<string, TaskT
 /** The line a developer pastes into Claude Code, Codex, Cursor or Antigravity to build one page. */
 export const buildPrompt = (p: Pick<MapItem, "name" | "route">) => `build the ${p.name} page (${p.route})`;
 
-const RULES =
+export const RULES =
   "Rules: never hard-code business values (tax rates, units, schedules, states, option lists, limits, number formats come from configuration tables, tenant settings or the API; check permissions, never role names). Money is BigDecimal / decimal.js, never double. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS and every endpoint a cross-tenant test. Search the code first and reuse existing endpoints, tables and components; do not duplicate them. No AI attribution in commits or the PR.";
 
 /**
  * Appended to every prompt. The AI decides by itself and keeps going: the developer pastes the prompt and walks away,
  * so "what should I do next?" is never an acceptable answer. The only stop is a missing business or tax rule.
  */
-const AUTONOMY = [
+export const AUTONOMY = [
   "AUTONOMY (important): I will not answer questions. Never end with a question or a list of options. Decide with these rules and keep going until the work is done.",
   "- First check what already exists on develop (git log, the page's code, tests, merged PRs) and compare it with the FEATURES.md row and the page's DONE WHEN. Something already merged is not a reason to stop: it tells you what is left.",
   "- If part is missing, build exactly that part on the existing page (database → backend → frontend → tests → docs) in one branch and one PR.",
