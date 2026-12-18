@@ -19,7 +19,7 @@ import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
 
 /**
- * Read side of the Schedule H / H1 register: captured prescriptions with their supplies and the prescriber's address
+ * Read side of the configured schedule register: captured prescriptions with their supplies and the prescriber's address
  * from the doctor master. Reads only; patient fields stay ciphertext here and are opened by the service.
  */
 @Repository

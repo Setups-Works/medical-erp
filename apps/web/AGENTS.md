@@ -4,6 +4,8 @@ Next.js (App Router) built as a **static SPA** (`output: 'export'`). It is a cli
 
 Owners: Meyyarivu (foundation + transactional features), Nitheesh (admin, finance, licensing), Ashok (masters, parties, returns, compliance), Gokul (pricing, GST, dashboards, reports, CRM, delivery, channels). Split: `docs/team/OWNERSHIP_MATRIX.md`. Read `docs/design/DESIGN_LANGUAGE.md` before any UI work.
 
+`/compliance/registers` and `/compliance/registers/h1` reuse `ScheduleRegisterScreen` and the purpose-logged compliance register API. Configured Schedule X prescriptions can be filtered on the existing statutory-register route and have encrypted attachments in the prescription vault, but duplicate-copy enforcement is not built. The view reads captured prescriptions, not posted sales; state-specific narcotic formats remain unconfirmed.
+
 ## Layout
 
 ```

@@ -91,7 +91,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"GST & Compliance","label":"GSTR Preparation","route":"/gst/gstr-1","edition":"B","features":["GST-03","GST-04","GST-11"],"also":["/gst/gstr-3b","/gst/validation"],"live":false},
   {"group":"GST & Compliance","label":"E-invoice & E-way Bill","route":"/gst/e-invoices","edition":"W","features":["WHS-06","WHS-07","GST-06"],"also":["/gst/eway-bills"],"live":false},
   {"group":"GST & Compliance","label":"Input Tax Credit","route":"/gst/itc","edition":"B","features":["GST-10","GST-05"],"also":["/gst/reconciliation"],"live":false},
-  {"group":"GST & Compliance","label":"Statutory Registers","route":"/compliance/registers","edition":"R","features":["CMP-01","CMP-02","CMP-10"],"shortcut":"G Z","also":["/compliance/controlled-stock"],"live":false},
+  {"group":"GST & Compliance","label":"Statutory Registers","route":"/compliance/registers","edition":"R","features":["CMP-01","CMP-02","CMP-10"],"shortcut":"G Z","permission":"compliance.register.view","also":["/compliance/controlled-stock"],"live":true},
   {"group":"GST & Compliance","label":"Drug Licences","route":"/compliance/licences","edition":"B","features":["CMP-05","PTY-04"],"live":false},
   {"group":"GST & Compliance","label":"Regulatory Audit","route":"/compliance/audit","edition":"B","features":["CMP-11"],"live":false},
   {"group":"GST & Compliance","label":"GST Configuration","route":"/gst/settings","edition":"B","features":["GST-09"],"permission":"taxation.settings.manage","live":true},

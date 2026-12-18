@@ -30,10 +30,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Schedule H / H1 register view and CSV download, built from captured prescriptions (CMP-01, RPT-09). Read only. */
+/** Configured Schedule H / H1 / X register view and CSV download, built from captured prescriptions. Read only. */
 @RestController
 @RequestMapping(path = "/api/v1/compliance/registers", produces = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Schedule registers", description = "Schedule H / H1 register view from captured prescriptions; every read is purpose-logged.")
+@Tag(name = "Schedule registers", description = "Configured schedule register view from captured prescriptions; every read is purpose-logged.")
 class ScheduleRegisterController {
 
     private static final String PURPOSES = "DISPENSING|CUSTOMER_REQUEST|LEGAL_INSPECTION|PHARMACY_AUDIT|OTHER";

@@ -15,13 +15,19 @@ const VIEW = "compliance.register.view";
 const ALL = "ALL";
 
 /**
- * Schedule H / H1 register (/compliance/registers/h1, CMP-01, RPT-09): the statutory register read from the prescriptions
- * captured in /compliance/prescriptions, printable and downloadable as CSV. Counter billing does not exist yet, so nothing
- * here comes from sales, and no state or narcotic (NDPS) format is confirmed: both are said on the page. Read only: a wrong
- * entry is corrected on its prescription. The schedules, branches, limits and access purposes come from the API. Patient
- * names are shown, so every read is logged with a purpose; the page says so. Keyboard: "/" focuses search.
+ * Configured schedule register (/compliance/registers and /compliance/registers/h1): a read-only view of captured
+ * prescriptions, printable and downloadable as CSV. Counter billing does not exist yet, so nothing here comes from sales.
+ * Schedule X shares this captured-prescription view; duplicate-copy enforcement and state-specific NDPS formats are not
+ * confirmed. The schedules, branches, limits and access purposes come from the API. Patient names are shown, so every
+ * read is logged with a purpose; the page says so. Keyboard: "/" focuses search.
  */
-export function ScheduleRegisterScreen() {
+export function ScheduleRegisterScreen({
+  title = "Schedule H / H1 register",
+  description = "The register of Schedule H and H1 supplies, read from your captured prescriptions.",
+}: {
+  title?: string;
+  description?: string;
+} = {}) {
   const permissions = usePermissions();
   const allowed = permissions.has(VIEW);
   const denied = !permissions.isPending && !permissions.isError && !allowed;
@@ -55,7 +61,7 @@ export function ScheduleRegisterScreen() {
   const pageSize = Math.min(size, limits?.maxPageSize ?? size);
   const entries = useRegisterEntries(filter ?? { purpose, schedule }, page, pageSize, allowed && Boolean(options.data) && filter !== null && !typing);
 
-  const header = { eyebrow: "Compliance", title: "Schedule H / H1 register", description: "The register of Schedule H and H1 supplies, read from your captured prescriptions." };
+  const header = { eyebrow: "Compliance", title, description };
   if (denied) {
     return (
       <ReportPage {...header}>
@@ -172,6 +178,7 @@ export function ScheduleRegisterScreen() {
     >
       <div className="flex flex-col gap-2" data-testid="register-notes">
         <Callout tone="warning">Counter billing is not built yet, so entries come from captured prescriptions, not from sales. State and narcotic register formats are not confirmed.</Callout>
+        {schedule === "X" && <Callout tone="warning" data-testid="register-x-limits">Schedule X uses the captured-prescription view; duplicate-copy retention and its statutory register format are not verified.</Callout>}
         <Callout tone="info">Opening this register shows patient names and addresses, so every page you view and every download is logged with your name and the purpose you chose.</Callout>
       </div>
       {options.isError && <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void options.refetch()}>Try again</Button>}>{problemMessage(options.error, "Couldn't load the register choices.")}</Callout>}

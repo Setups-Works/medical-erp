@@ -297,8 +297,10 @@ Each proposal follows common practice seen in the five products and MENO's own r
 ### R-46 Drug reference and medicine data — proposed
 - openFDA stays **reference only** (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, MENO ships without a bundled medicine database and relies on purchase imports.
 
-### R-47 Tamil Nadu specifics — to collect (pharmacist)
-- Pilot state is Tamil Nadu: ask the pharmacist / TN Drugs Control Department for the state's inspection checklist, register formats (H1, NDPS), licence renewal cycle and any state-specific bill print requirements; record them as a state profile in configuration.
+### R-47 Tamil Nadu specifics — confidence C; pharmacist sign-off required
+- Reviewed the official Tamil Nadu Drugs Control Department legislation and application pages on 2026-12-18. The legislation page links to the Drugs and Cosmetics Act and Rules (amended through 2016) and the NDPS Act; the applications page lists Form 19C for Schedule X licensing. These pages do not establish Tamil Nadu-specific H1 / Schedule X / NDPS register formats, an inspection checklist, licence renewal cycle, or bill-print requirements. This limited review does not establish that no state-specific requirements exist.
+- Do not infer state-specific fields or enable NDPS retail sales from this evidence. Obtain written pharmacist / TN Drugs Control Department confirmation and store approved requirements as state configuration before enabling.
+- Sources: [TN Drugs Control Department — Legislation](https://drugscontrol.tn.gov.in/legislations.html); [TN Drugs Control Department — Applications](https://drugscontrol.tn.gov.in/download_application.html); [India Code — Drugs and Cosmetics Act and Rules](https://www.indiacode.nic.in/handle/123456789/2409?view_type=browse&sam_handle=123456789/1362).
 
 ### R-48 Drug inspection pack — proposed (pharmacist to confirm)
 - One export (CMP-11): drug licences and expiry, pharmacist registration, H1 / X registers for the period, purchase bills of scheduled drugs, stock statement of scheduled drugs, expired-stock segregation and destruction records, chain-verification report (SEC-01).
