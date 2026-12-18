@@ -70,9 +70,9 @@ A feature tagged for an early phase can list a page from a later phase (for exam
 
 **Hub → Pages + prompts** shows the same three tracks as **Build plan** (pages, features, board cards), read from one source (`src/lib/reports.ts`), so the numbers always match. It lists every page with its features and a prompt, and every open board card (foundation, decisions, QA, compliance) with a prompt. When every page, every feature and every board card is Implemented, the banner turns green: the build is complete and Build plan's phase gates are open. The release gates then decide when it is complete. A feature of phase P3 can sit on a P5 to P7 page, so a phase tab lists the pages that hold that phase's open features too.
 
-## Accept with AI
+## One prompt per page (build and accept)
 
-Every page that is Building or In review has **Accept with AI** next to **Accept page…**: it copies a prompt that makes an AI agent check the page is really built (screen on the real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, merged PR with DONE WHEN ticked) and then run `complete-page` and `sync-features`, or comment exactly what is missing. `complete-page` only works when the AI runs as Nitheesh or Meyyarivu (`HUB_AGENT_AS`); any other developer's AI stops after the evidence and comments `@nitheesh this can be accepted`. A partial slice is never accepted. Skill: `accept-page`.
+Every page has a single **Copy prompt** button, because we build with AI only. The prompt checks the page's state first: not built or partly built → it builds the rest; built and merged but not yet Completed → it verifies the page (screen on the real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, DONE WHEN ticked) and runs `complete-page` and `sync-features`, or comments exactly what is missing; already Completed → nothing to do. `complete-page` only works when the AI runs as Nitheesh or Meyyarivu (`HUB_AGENT_AS`); any other developer's AI comments `@nitheesh this can be accepted` after the evidence. A partial slice is never accepted. Skill: `accept-page`. Admins keep a manual **Accept page…** button as a fallback.
 
 ## Realtime ticks
 

@@ -214,7 +214,7 @@ export function pageAllFeaturesPrompt(r: PageRow): string {
     "3. Verify and fix every failure: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
     `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (add --partial only if a feature genuinely cannot be built yet, and name it). Run finish-page BEFORE merging (the merge workflow only ticks cards that are In review). Start the next page while CI runs; when every check is green, merge your PR into develop yourself (self-merge gate; maintainers merge into main only).`,
     `5. About a minute after the merge run npm run agent-task -- page "${r.page.route}": a full page shows Completed with its features Done and then reads Implemented on Hub → Pages + prompts. If it does not after ~10 minutes, comment on the BE card with the PR link; never tick anything by hand.`,
-    "If every feature is already built and working, comment on the Hub card with the evidence and '@nitheesh this can be accepted' instead of rebuilding.",
+    `STATE FIRST (one prompt covers the whole life of the page): run npm run agent-task -- page "${r.page.route}" and read the cards. (a) Not started or partly built → build it (steps 1 to 4). (b) Built and its PR merged but the page is not Completed yet → follow .claude/skills/accept-page/SKILL.md: check evidence per feature (real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, DONE WHEN ticked), then npm run agent-task -- complete-page "${r.page.route}" and sync-features if HUB_AGENT_AS is Nitheesh or Meyyarivu, otherwise comment on the BE card with the evidence and '@nitheesh this can be accepted'; if anything is missing or the PR was partial, do not accept: build the missing part. (c) Already Completed with every feature Done → report that nothing is left.`,
     COMPLETE_BAR,
     "When this page is done and its PR is open, do not stop: run npm run agent-task -- next and take the next free page the same way, until none is left.",
     RULES,
@@ -298,25 +298,4 @@ export function readyToClose(rows: PageRow[]): string[] {
     if (feat && !feat.done && ps.every((r) => r.status === "completed")) out.push(id);
   }
   return out;
-}
-
-/**
- * Prompt that makes an AI agent do the "Accept page" check: prove the page is really built, then accept it (or say what
- * is missing). It runs as whoever HUB_AGENT_AS names, and `complete-page` only works for Nitheesh or Meyyarivu, so an
- * ordinary developer's AI stops after the evidence and comments for a maintainer.
- */
-export function acceptPagePrompt(r: PageRow): string {
-  const list = r.features.map((f) => `- ${f.id} ${f.name} (${f.done ? "Done" : "open"})`).join("\n") || "- (no feature listed)";
-  return [
-    `Accept the page "${r.page.name}" (${r.page.route}), phase ${r.phase}, only if it is REALLY fully built. Features on it:`,
-    list,
-    "Read AGENTS.md and .claude/skills/accept-page/SKILL.md (or .agent/workflows/accept-page.md), then follow it:",
-    `1. cd project-management && npm run agent-task -- page "${r.page.route}" and npm run agent-task -- show <BE card#>: PR link, merged or not, partial or not.`,
-    "2. Evidence, per feature: the screen exists in apps/web and works against the real API; endpoints and the Flyway migration exist; a cross-tenant test and a Playwright spec exist; no stub, TODO or mock-only code; nothing hard-coded (pnpm check:hardcode); the PR's DONE WHEN list is fully ticked. Merged PR required.",
-    `3. Fully built and not partial → npm run agent-task -- complete-page "${r.page.route}" (needs HUB_AGENT_AS to be Nitheesh or Meyyarivu; otherwise stop after step 2 and comment on the BE card with the evidence and '@nitheesh this can be accepted'). Then npm run agent-task -- sync-features.`,
-    "4. Anything missing or partial → do NOT accept. Comment on the card listing exactly what is missing; that missing part is the next piece of work (ship-page skill).",
-    "5. Report: page, evidence per feature, accepted or not, and why. No questions.",
-    RULES,
-    AUTONOMY,
-  ].join("\n");
 }
