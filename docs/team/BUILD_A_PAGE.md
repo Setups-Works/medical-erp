@@ -129,4 +129,4 @@ It only touches cards that are In review, so a wrong number in the PR can't clos
 
 If the PR comes back instead, read the comments (`npm run agent-task -- show <n>`), fix on the same branch, push, and run `finish-page` again.
 
-By hand (if the workflow couldn't run): `npm run agent-task -- merged <BE#> <FE#> --pr <url>` or `complete-page "<page>"` (Nitheesh only). `sync-features` re-checks every feature (safe to re-run).
+By hand (if the workflow couldn't run): `npm run agent-task -- merged <BE#> <FE#> --pr <url>` or `complete-page "<page>"` (Nitheesh or Meyyarivu). `sync-features` re-checks every feature (safe to re-run).

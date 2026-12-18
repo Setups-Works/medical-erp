@@ -47,9 +47,9 @@ Run from `project-management/`. `<n>` is the task number shown on the card (`449
 | `npm run agent-task -- feature <ID>` | Where a feature lives: its card, the pages that list it, and which are left before it ticks. Read-only. |
 | `npm run agent-task -- review <n> "summary"` | Moves **In progress → In review** and posts the summary with `@nitheesh`. Refuses while checklist items are open unless you add `--allow-open`. |
 | `npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]` | Page built and PR open: ticks both checklists, both page cards → In review, Nitheesh notified. |
-| `npm run agent-task -- merged <n…> --pr <url>` | **Run by CI on merge** (Nitheesh only by hand). Page cards: BE + FE ready, page Completed, finished features → Done, cards → Done (`--partial` pages stay open). Other tasks → Done. Only cards In review. |
-| `npm run agent-task -- complete-page "<page>"` | **Nitheesh only, by hand.** BE + FE ready, both page cards → Done, page Completed, then its features whose pages are all Completed → Done. |
-| `npm run agent-task -- sync-features` | **Nitheesh only.** Every feature whose pages are all Completed → Done (Hub → Features). Safe to re-run. |
+| `npm run agent-task -- merged <n…> --pr <url>` | **Run by CI on merge** (Nitheesh or Meyyarivu, by hand). Page cards: BE + FE ready, page Completed, finished features → Done, cards → Done (`--partial` pages stay open). Other tasks → Done. Only cards In review. |
+| `npm run agent-task -- complete-page "<page>"` | **Nitheesh or Meyyarivu, by hand.** BE + FE ready, both page cards → Done, page Completed, then its features whose pages are all Completed → Done. |
+| `npm run agent-task -- sync-features` | **Nitheesh or Meyyarivu.** Every feature whose pages are all Completed → Done (Hub → Features). Safe to re-run. |
 
 ## Steps for the agent
 

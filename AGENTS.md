@@ -134,7 +134,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | A checklist item is really finished (code + tests + docs) | `npm run agent-task -- check <n> <item…>` |
 | Plan agreed, blocker hit, PR opened | `npm run agent-task -- comment <n> "short, factual"` |
 | PR open and checks green | `npm run agent-task -- review <n> "what changed · PR link · how verified · open points"` (a page: `finish-page`) |
-| PR merged | Automatic: put `Hub tasks: #<n>` in the PR; `hub-on-merge.yml` moves the cards to Done (by hand, Nitheesh only: `merged <n> --pr <url>`) |
+| PR merged | Automatic: put `Hub tasks: #<n>` in the PR; `hub-on-merge.yml` moves the cards to Done (by hand, Nitheesh or Meyyarivu: `merged <n> --pr <url>`) |
 
 - Never move a task to **Done** yourself: the merge of its PR does.
 - Only tasks assigned to the developer (`HUB_AGENT_AS` in `project-management/.env.local`). If `.env.local` is missing, tell the developer to set it up; don't create one with guessed values.

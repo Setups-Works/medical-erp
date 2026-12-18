@@ -13,8 +13,8 @@
  *                                       (page built: tick both checklists, both cards → In review, Nitheesh notified)
  *   npm run agent-task -- merged <task#…> --pr <url>  (run by CI when a PR is merged, as Nitheesh: a page card →
  *                                       BE + FE ready, cards Done, page Completed, features → Done; any other task → Done)
- *   npm run agent-task -- complete-page "<page name or route>" (Nitheesh only, by hand: same as `merged` for a page)
- *   npm run agent-task -- sync-features                       (Nitheesh only: every feature whose pages are all
+ *   npm run agent-task -- complete-page "<page name or route>" (Nitheesh or Meyyarivu, by hand: same as `merged` for a page)
+ *   npm run agent-task -- sync-features                       (Nitheesh or Meyyarivu: every feature whose pages are all
  *                                                               Completed → Done; safe to re-run)
  *   npm run agent-task -- next [Pn]          (board-wise: my open work, my pages and my other tasks in the phase)
  *   npm run agent-task -- phase [Pn]         (phase progress: exit criteria, features, pages, what is still open)
@@ -22,7 +22,7 @@
  *
  * Acts as the hub user named in HUB_AGENT_AS (first name or email) in .env.local.
  * There is deliberately no "done" for a single task: work reaches Done only when Nitheesh merges its PR (`merged`, run by
- * .github/workflows/hub-on-merge.yml) or by his own hand. merged, complete-page and sync-features refuse anyone else.
+ * .github/workflows/hub-on-merge.yml) or by a maintainer (Nitheesh or Meyyarivu) by hand. merged, complete-page and sync-features refuse anyone else.
  * Writes go straight to MongoDB; open hub tabs update live through the change stream (src/lib/realtime.ts).
  */
 import { execSync } from "node:child_process";
@@ -43,7 +43,9 @@ for (const f of [".env.local", ".env"]) {
   }
 }
 
-const REVIEWER = "nitheesh"; // first name of the person who moves reviewed tasks to Done
+const REVIEWER = "nitheesh"; // first name of the person who is @-mentioned when work is ready for review
+// First names of the maintainers who may complete pages and features (repository admins on GitHub).
+const MAINTAINERS = ["nitheesh", "meyyarivu"];
 const STARTABLE = ["backlog", "todo", "in_progress"];
 
 class Stop extends Error {}
@@ -397,7 +399,7 @@ async function merged(n: string | undefined, prUrl: string, me: UserLean) {
 }
 
 function mustReview(me: UserLean) {
-  if (me.name.split(" ")[0].toLowerCase() !== REVIEWER) stop(`Only ${REVIEWER} completes pages and features (after the PR is merged).`);
+  if (!MAINTAINERS.includes(me.name.split(" ")[0].toLowerCase())) stop(`Only ${MAINTAINERS.join(" or ")} complete pages and features (after the PR is merged).`);
 }
 
 function printMoved(moved: { number: number; featureId: string }[]) {
