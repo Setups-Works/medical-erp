@@ -59,6 +59,8 @@ tags:
   name: Salts
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
+- description: Godowns and cold rooms of a branch.
+  name: Warehouses
 - description: "No prescription, no sale: what a bill needs before it can be posted."
   name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
@@ -76,6 +78,8 @@ tags:
   name: Notifications
 - description: Which features MENO has switched on for this business.
   name: Feature flags
+- description: "Medicines that must be stored cold, with their temperature range."
+  name: Cold-chain medicines
 - description: Configured schedule register view from captured prescriptions; every
     read is purpose-logged.
   name: Schedule registers
@@ -1236,6 +1240,7 @@ paths:
           - MANUFACTURER
           - ITEM_CATEGORY
           - STORAGE_CONDITION
+          - WAREHOUSE
           - SALT
           - COMPOSITION
           - BRAND
@@ -1456,6 +1461,7 @@ paths:
           - MANUFACTURER
           - ITEM_CATEGORY
           - STORAGE_CONDITION
+          - WAREHOUSE
           - SALT
           - COMPOSITION
           - BRAND
@@ -3353,6 +3359,71 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/cold-chain-items:
+    get:
+      description: By storage condition then name. q searches name and code; storageConditionId
+        narrows to one condition; inactive medicines are left out unless includeInactive
+        = true.
+      operationId: listColdChainItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: storageConditionId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeInactive
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColdChainPage"
+          description: The page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColdChainPage"
+          description: Bad page or size
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColdChainPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines whose storage condition is cold chain (page envelope)
+      tags:
+      - Cold-chain medicines
   /api/v1/company-profile:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
@@ -22322,6 +22393,148 @@ paths:
       summary: Change a unit (whole set of values)
       tags:
       - Units
+  /api/v1/warehouses:
+    get:
+      description: branchId and active = true / false filter the list.
+      operationId: listWarehouses
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+          description: The warehouses
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PERMISSION_DENIED
+      summary: Warehouses by branch then name
+      tags:
+      - Warehouses
+    post:
+      operationId: createWarehouse
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: TENANCY_BRANCH_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: "TENANCY_WAREHOUSE_NAME_TAKEN, TENANCY_WAREHOUSE_CODE_TAKEN"
+      summary: Add a warehouse to a branch
+      tags:
+      - Warehouses
+  /api/v1/warehouses/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. Saving without\
+        \ changes keeps the version. Never deleted: make it inactive."
+      operationId: updateWarehouse
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: TENANCY_WAREHOUSE_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: "TENANCY_WAREHOUSE_NAME_TAKEN, TENANCY_WAREHOUSE_CODE_TAKEN,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a warehouse (whole set of values)
+      tags:
+      - Warehouses
 components:
   schemas:
     AcceptInvitationRequest:
@@ -24657,6 +24870,50 @@ components:
           format: uuid
         name:
           type: string
+    ColdChainItem:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        dosageForm:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        maxTempC:
+          type: number
+        minTempC:
+          type: number
+        name:
+          type: string
+        storageConditionId:
+          type: string
+          format: uuid
+        storageName:
+          type: string
+    ColdChainPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColdChainItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     ColumnView:
       type: object
       properties:
@@ -29438,6 +29695,12 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+        defaultInWarehouseId:
+          type: string
+          format: uuid
+        defaultOutWarehouseId:
+          type: string
+          format: uuid
         leadTimeDays:
           type: integer
           format: int32
@@ -29475,6 +29738,10 @@ components:
       properties:
         commissionPct:
           type: string
+        defaultInWarehouse:
+          $ref: "#/components/schemas/Named"
+        defaultOutWarehouse:
+          $ref: "#/components/schemas/Named"
         leadTimeDays:
           type: integer
           format: int32
@@ -38765,6 +39032,54 @@ components:
           minLength: 0
       required:
       - token
+    Warehouse:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        code:
+          type: string
+        coldRoom:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    WarehouseRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          pattern: "^[A-Za-z0-9/_-]{1,30}$"
+        coldRoom:
+          type: boolean
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - branchId
+      - code
+      - name
     WholesaleCustomer:
       type: object
       properties:

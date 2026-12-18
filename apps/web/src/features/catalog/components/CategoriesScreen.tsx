@@ -12,6 +12,7 @@ import { CategoryGroups } from "./CategoryGroups";
 import { CategoryNameForm } from "./CategoryNameForm";
 import { StorageForm } from "./StorageForm";
 import { StorageConditions } from "./StorageConditions";
+import { ColdChainItems } from "./ColdChainItems";
 
 /**
  * Medicine categories (/masters/categories, CAT-06): categories and therapeutic classes (two levels each) and storage
@@ -105,6 +106,7 @@ export function CategoriesScreen() {
         ))}
       </div>
       <StorageConditions rows={storage.data} loading={storage.isPending} status={status} onEdit={(condition) => setDrawer({ kind: "storage", condition })} />
+      <ColdChainItems />
       <FormSheet
         open={drawer?.kind === "group"}
         title={drawer?.kind === "group" ? (drawer.group ? `Rename ${NOUN[drawer.groupKind]}` : drawer.parent ? "Add sub-group" : `Add ${NOUN[drawer.groupKind]}`) : ""}

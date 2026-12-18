@@ -17,6 +17,8 @@ export function ItemDefaultsCard({ id }: { id: string }) {
         ["Maximum mark-up", pct(d.maxMarkupPct)],
         ["Commission", pct(d.commissionPct)],
         ["Lead time", d.leadTimeDays == null ? null : `${d.leadTimeDays} days`],
+        ["Receives into", d.defaultInWarehouse?.name ?? null],
+        ["Issues from", d.defaultOutWarehouse?.name ?? null],
         ["Preferred suppliers", (d.preferredSuppliers ?? []).map((s, i) => `${i + 1}. ${s.name}`).join(", ") || null],
       ] as const).filter(([, value]) => value)
     : [];

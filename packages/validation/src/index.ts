@@ -7,6 +7,7 @@ export * from "./users";
 export * from "./roles";
 export * from "./platform";
 export * from "./catalog";
+export * from "./warehouse";
 export * from "./itemAdd";
 export * from "./numbering";
 export * from "./companyProfile";
