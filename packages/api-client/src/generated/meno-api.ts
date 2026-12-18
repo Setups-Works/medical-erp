@@ -4203,6 +4203,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{id}/transport-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Default transporter, transport mode and vehicle type
+         * @description ETag = the party's version. Includes the transport mode and vehicle type options.
+         */
+        get: operations["getPartyTransportDefaults"];
+        /**
+         * Set the default transport
+         * @description If-Match: the party's version.
+         */
+        put: operations["setPartyTransportDefaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{partyId}/licences/{licenceId}/scan": {
         parameters: {
             query?: never;
@@ -11779,6 +11803,28 @@ export interface components {
             specialDiscountPct?: string;
             /** Format: int64 */
             version?: number;
+        };
+        PartyTransportDefaults: {
+            enabled?: boolean;
+            /** Format: uuid */
+            partyId?: string;
+            transportMode?: string;
+            transportModeLabel?: string;
+            transportModes?: components["schemas"]["LookupItem"][];
+            transporterActive?: boolean;
+            transporterId?: string;
+            transporterName?: string;
+            vehicleType?: string;
+            vehicleTypeLabel?: string;
+            vehicleTypes?: components["schemas"]["LookupItem"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        PartyTransportDefaultsRequest: {
+            transportMode?: string;
+            /** Format: uuid */
+            transporterId?: string;
+            vehicleType?: string;
         };
         PendingOrderLine: {
             /** Format: uuid */
@@ -26571,6 +26617,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyTerms"];
+                };
+            };
+        };
+    };
+    getPartyTransportDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND (also a doctor or another tenant's party) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+        };
+    };
+    setPartyTransportDefaults: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyTransportDefaultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, PARTY_MERGED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
+                };
+            };
+            /** @description PARTY_TRANSPORTER_INVALID, PARTY_TRANSPORT_MODE_INVALID, PARTY_VEHICLE_TYPE_INVALID, PARTY_TRANSPORT_DEFAULTS_OFF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyTransportDefaults"];
                 };
             };
         };

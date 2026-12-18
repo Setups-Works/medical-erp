@@ -87,3 +87,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Supplier payments (ACC-02)
 - `sales.api.PaymentModeLookup` (`activeModes`, `activeMode`) reads the `payment_mode` master for the `payment` module (supplier payments use the same modes as sales).
+
+## Built: Transporters page (PTY-26, `/masters/transporters`, Hub BE #1326 / FE #1327, 18-12-2026, V202612181000)
+- Screen: `TransportersScreen` shows the existing `transporters` list (`DocumentMasterList`, same API `/api/v1/document-masters/transporters`; name, GSTIN optional, mobile, active; nothing new added to the table: MASTER_FIELDS and the FRS list no more transporter fields, so no contact person / city / transporter ID). The Transporters tab on `/masters/salesmen` stays. Permissions unchanged (`sales.master.view` / `.manage`); the migration also gives INVENTORY_MANAGER `sales.master.view` (the page lists OW IM WM; there is no wholesale-manager role yet).
+- `TransporterDirectoryService` implements `party.api.TransporterDirectory` (`find(tenantId, id)`: name and active, any state; empty for another tenant's). The interface is in `party.api`, not `sales.api`, because `sales` already depends on `party::api` and the reverse would be a module cycle.
+- The party half of PTY-26 (default transporter, mode and vehicle type) is in `party`; see its AGENTS.md. `transporter` gained `unique (id, tenant_id)` for the party's composite foreign key.
+- NOT built: "used as default by N parties" on the list, using the defaults on GRN / delivery / e-way bill documents (those pages pre-fill later), e-way bill generation or filing, no sidebar row (Nitheesh's call).
