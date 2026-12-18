@@ -6,6 +6,8 @@ import com.setupsworks.meno.modules.integrations.api.MedicineReference;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.web.client.RestClient;
 
 /** Picks the medicine data adapter from configuration (meno.integrations.medicine.provider). */
@@ -13,12 +15,14 @@ import org.springframework.web.client.RestClient;
 class MedicineReferenceConfig {
 
     @Bean
-    MedicineReference medicineReference(MedicineProviderProperties properties, Clock clock) {
+    MedicineReference medicineReference(MedicineProviderProperties properties, Clock clock, JdbcTemplate jdbc) {
         return switch (properties.provider()) {
             case "drugdb" -> new DrugDbAdapter(properties, clock, RestClient.builder());
+            case "seed" -> new com.setupsworks.meno.modules.integrations.seed.SeedMedicineReference(
+                    new NamedParameterJdbcTemplate(jdbc), clock);
             case "none" -> new NoMedicineReference();
             default -> throw new IllegalStateException("Unknown MENO_MEDICINE_PROVIDER: " + properties.provider()
-                    + " (use none or drugdb)");
+                    + " (use none, drugdb or seed)");
         };
     }
 

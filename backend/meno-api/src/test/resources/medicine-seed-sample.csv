@@ -1,0 +1,6 @@
+name,composition,dosage_form,manufacturer,pack_type,pack_quantity,packaging,mrp
+Samplecillin 500 Capsule,Samplecillin (500mg),Capsule,Example Labs Ltd,Strip,10,strip of 10 capsules,85.50
+Samplecillin 250 Capsule,Samplecillin (250mg),Capsule,Example Labs Ltd,Strip,10,strip of 10 capsules,52.00
+Demo Syrup 100 ml,Demomycin (125mg/5ml),Syrup,Demo Pharma,Bottle,1,bottle of 100 ml,64.25
+,Nameless (1mg),Tablet,Nobody,Strip,10,strip of 10,10
+Negative Price Tablet,Negamycin (1mg),Tablet,Nobody,Strip,10,strip of 10,-5

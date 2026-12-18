@@ -165,6 +165,11 @@ public class ItemAddService {
                 barcodeProperties.maxPerItem(), imageProperties.maxPerItem(), imageProperties.maxBytes());
     }
 
+    /** Where a filled value came from: the id's prefix says which list (DrugDB ids start DDID, the bundled list SEED). */
+    private static String referenceSource(String referenceId) {
+        return referenceId.startsWith("SEED") ? "SEED" : "DRUGDB";
+    }
+
     /** The GST an HSN carries today, so the form shows it instead of asking for it. */
     @Transactional(readOnly = true)
     public HsnTax hsnTax(String hsn) {
@@ -243,12 +248,12 @@ public class ItemAddService {
         }
         if (n.referenceId() != null) {
             // Filled from the medicine reference (CAT-24): remember where the values came from (INT-11).
-            store.markReference(tenantId, id, "DRUGDB", n.referenceId(), now);
+            store.markReference(tenantId, id, referenceSource(n.referenceId()), n.referenceId(), now);
         }
         Map<String, Object> after = ItemEditService.auditValues(values, manufacturerName);
         after.putAll(extraAudit(tenantId, extras));
         if (n.referenceId() != null) {
-            after.put("source", "DRUGDB");
+            after.put("source", referenceSource(n.referenceId()));
             after.put("sourceId", n.referenceId());
         }
         if (defaults != null) {

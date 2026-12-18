@@ -255,7 +255,7 @@ class ItemController {
             @Size(max = 20, message = "Add up to 20 barcodes.") List<@NotBlank(message = BarcodeRules.REQUIRED_MESSAGE) @Size(max = 60)
                     @Pattern(regexp = BarcodeRules.CODE, message = BarcodeRules.CODE_MESSAGE) String> barcodes,
             Boolean generateBarcode,
-            @Pattern(regexp = "^DDID[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId,
+            @Pattern(regexp = "^(DDID|SEED)[A-Z0-9]{4,20}$", message = "That isn't a medicine reference id.") String referenceId,
             @Valid ItemDefaultsRequest defaults) {
     }
 
