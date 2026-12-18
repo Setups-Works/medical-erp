@@ -7755,11 +7755,21 @@ const OPENING_BALANCE_IMPORT_COLUMNS = [
   { key: "amount", label: "Amount", required: true, help: "Rupees, above 0, up to 2 decimals.", example: "12500.50" },
   { key: "side", label: "Dr or Cr", required: true, help: "Dr: they owe you. Cr: you owe them.", example: "Cr" },
 ];
+const OPENING_BILL_IMPORT_COLUMNS = [
+  { key: "partyType", label: "Type", required: true, help: "Supplier, Customer or Retailer.", example: "Supplier" },
+  { key: "code", label: "Code", required: false, help: "The party's code. Use this or the name.", example: "SUP001" },
+  { key: "name", label: "Name", required: false, help: "The party's exact name, if there is no code.", example: "Example Distributors" },
+  { key: "billNo", label: "Bill number", required: true, help: "Up to 40 characters, as on the bill.", example: "INV/24-25/0123" },
+  { key: "billDate", label: "Bill date", required: true, help: "YYYY-MM-DD or DD/MM/YYYY, not in the future.", example: "15/03/2026" },
+  { key: "dueDate", label: "Due date", required: false, help: "YYYY-MM-DD or DD/MM/YYYY. Empty: the bill date.", example: "14/04/2026" },
+  { key: "amount", label: "Amount", required: true, help: "Rupees still unpaid, above 0, up to 2 decimals.", example: "12500.50" },
+];
 const IMPORT_TYPES: Record<string, { label: string; permission: string; columns: typeof ITEM_IMPORT_COLUMNS }> = {
   items: { label: "Medicines", permission: "catalog.item.manage", columns: ITEM_IMPORT_COLUMNS },
   suppliers: { label: "Suppliers", permission: "party.supplier.create", columns: SUPPLIER_IMPORT_COLUMNS },
   customers: { label: "Customers", permission: "party.customer.create", columns: CUSTOMER_IMPORT_COLUMNS },
   "opening_stock": { label: "Opening stock", permission: "inventory.opening.manage", columns: OPENING_STOCK_IMPORT_COLUMNS },
+  "opening_bills": { label: "Outstanding bills", permission: "party.opening.manage", columns: OPENING_BILL_IMPORT_COLUMNS },
   "opening_balances": { label: "Opening balances", permission: "party.opening.manage", columns: OPENING_BALANCE_IMPORT_COLUMNS },
 };
 const jobType = (job: { type?: string }) => job.type ?? "items";

@@ -14,8 +14,8 @@ import { nextRoute } from "../utils";
 import { DataImportRow } from "./DataImportRow";
 import { StepFrame } from "./StepFrame";
 
-/** The order a pharmacy should bring things in (ONBOARDING.md step 10): masters, then stock, then balances. Unknown types come last. */
-const ORDER = ["items", "suppliers", "customers", "opening_stock", "opening_balances"];
+/** The order a pharmacy should bring things in (ONBOARDING.md step 10): masters, then stock, then outstanding bills, then balances. Unknown types come last. */
+const ORDER = ["items", "suppliers", "customers", "opening_stock", "opening_bills", "opening_balances"];
 const rank = (code: string | undefined) => (ORDER.includes(code ?? "") ? ORDER.indexOf(code ?? "") : ORDER.length);
 
 const DESCRIPTIONS: Record<string, string> = {

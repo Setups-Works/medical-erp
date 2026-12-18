@@ -119,6 +119,89 @@ class ImportOpeningDataIntegrationTest {
     }
 
     @Test
+    void outstandingBillsAreCheckedStoredAndAddedUpIntoTheOpeningBalance() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "impbill", "opening-terms");
+        addParty(owner, "SUPPLIER", "SUP1", "Anand Pharma");
+        addParty(owner, "CUSTOMER", "CUS1", "Ravi");
+        UUID hand = addParty(owner, "CUSTOMER", "CUS2", "Hand Set");
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "update party set opening_balance = 5, opening_side = 'DR' where id = ?", hand));
+
+        String csv = String.join("\n", "Type,Code,Name,Bill number,Bill date,Due date,Amount",
+                "Supplier,SUP1,,B-1,2026-03-15,2026-04-14,1000.50",   // 2 valid
+                "supplier,,anand pharma,B-2,20/03/2026,,250",          // 3 valid: by name, Indian date, due = bill date
+                "Customer,CUS1,,C-1,2026-03-01,2026-03-31,300",        // 4 valid
+                "Supplier,SUP1,,b-1,2026-03-16,,10",                   // 5 same bill number again in the file
+                "Customer,CUS2,,C-9,2026-03-01,,10",                   // 6 balance not made of bills
+                "Customer,CUS1,,C-2,2999-01-01,,10",                   // 7 future date
+                "Customer,CUS1,,C-3,2026-03-10,2026-03-01,10",         // 8 due before bill
+                "Customer,CUS1,,C-4,31/02/2026,,10",                   // 9 not a date
+                "Customer,CUS1,,C-5,2026-03-10,,0",                    // 10 zero
+                "Customer,NOPE,,C-6,2026-03-10,,10");                  // 11 unknown party
+        UUID job = upload(owner, "opening_bills", csv);
+        awaitStatus(owner, job, "VALIDATED");
+        call(get(URL + "/" + job), owner).andExpect(jsonPath("$.validRows").value(3))
+                .andExpect(jsonPath("$.errorRows").value(7));
+        String rows = call(get(URL + "/" + job + "/rows?status=ERROR"), owner).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 6)].errors[*].code"))
+                .containsExactly("PARTY_OPENING_EXISTS_NO_BILLS");
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 7)].errors[*].code"))
+                .containsExactly("PARTY_OPENING_BILL_DATE_FUTURE");
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 8)].errors[*].code"))
+                .containsExactly("PARTY_OPENING_DUE_BEFORE_BILL");
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 9)].errors[*].code"))
+                .containsExactly("PARTY_OPENING_BILL_DATE_INVALID");
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 10)].errors[*].code"))
+                .containsExactly("PARTY_OPENING_AMOUNT_INVALID");
+        assertThat(JsonPath.<java.util.List<String>>read(rows, "$.items[?(@.rowNumber == 11)].errors[*].code"))
+                .containsExactly("PARTY_OPENING_PARTY_UNKNOWN");
+        assertThat(count(owner, "select count(*) from party_opening_bill")).isZero();
+
+        String etag = call(get(URL + "/" + job), owner).andReturn().getResponse().getHeader("ETag");
+        call(post(URL + "/" + job + "/approve").header("If-Match", etag), owner).andExpect(status().isAccepted());
+        awaitStatus(owner, job, "COMPLETED");
+        assertThat(count(owner, "select count(*) from party_opening_bill")).isEqualTo(3);
+        assertThat(stored(owner, "select opening_balance || ' ' || opening_side from party where code = 'SUP1'"))
+                .isEqualTo("1250.5000 CR");
+        assertThat(stored(owner, "select opening_balance || ' ' || opening_side from party where code = 'CUS1'"))
+                .isEqualTo("300.0000 DR");
+        assertThat(stored(owner, "select due_date::text from party_opening_bill where bill_no = 'B-2'"))
+                .isEqualTo("2026-03-20");
+        assertThat(count(owner, "select count(*) from audit_log where summary like 'Added an outstanding bill%'"))
+                .isEqualTo(3);
+
+        // A second file adds to the same balance; repeating a bill number or a hand-typed balance is refused.
+        UUID again = upload(owner, "opening_bills", "Type,Code,Bill number,Bill date,Amount\n"
+                + "Supplier,SUP1,B-3,2026-03-20,100\nSupplier,SUP1,B-1,2026-03-20,100\n");
+        awaitStatus(owner, again, "VALIDATED");
+        call(get(URL + "/" + again), owner).andExpect(jsonPath("$.validRows").value(1))
+                .andExpect(jsonPath("$.errorRows").value(1));
+        // The opening-balances import no longer overwrites a balance made of bills.
+        UUID bal = upload(owner, "opening_balances", "Type,Code,Amount,Dr or Cr\nSupplier,SUP1,5,Cr\n");
+        awaitStatus(owner, bal, "VALIDATED");
+        call(get(URL + "/" + bal), owner).andExpect(jsonPath("$.validRows").value(0));
+    }
+
+    @Test
+    void outstandingBillsStayInsideTheirOwnBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "impbilla", "opening-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "impbillb", "opening-terms");
+        addParty(a, "SUPPLIER", "SUP1", "Anand Pharma");
+        UUID job = upload(b, "opening_bills", "Type,Code,Bill number,Bill date,Amount\nSupplier,SUP1,B-1,2026-03-20,10\n");
+        awaitStatus(b, job, "VALIDATED");
+        call(get(URL + "/" + job), b).andExpect(jsonPath("$.validRows").value(0));
+        call(get(URL + "/" + job), a).andExpect(status().isNotFound());
+        byte[] file = "Type,Code,Bill number,Bill date,Amount\nSupplier,SUP1,B-1,2026-03-20,10\n"
+                .getBytes(StandardCharsets.UTF_8);
+        mvc.perform(multipart(URL).file(new MockMultipartFile("file", "b.csv", "text/csv", file))
+                .param("type", "opening_bills").header("Authorization", staffBearer(a, "BILLING_OPERATOR")))
+                .andExpect(status().isForbidden());
+        assertThat(count(a, "select count(*) from party_opening_bill")).isZero();
+        assertThat(count(b, "select count(*) from party_opening_bill")).isZero();
+    }
+
+    @Test
     void openingStockBecomesBatchesAndLedgerMovements() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "impstock", "opening-terms");
         addBranches(owner, "MAIN", "SEC");
