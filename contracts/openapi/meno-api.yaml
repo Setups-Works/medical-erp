@@ -267,6 +267,9 @@ tags:
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
+- description: "Email, SMS and WhatsApp as extra channels for alerts, per role or\
+    \ per person."
+  name: Notification channels
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "What to order in a branch, and the short book."
@@ -10229,6 +10232,147 @@ paths:
       summary: "Search the medicine reference by brand, salt or pack"
       tags:
       - Medicine reference
+  /api/v1/notification-channels:
+    get:
+      operationId: getChannels
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelStates"
+          description: "Email, SMS and WhatsApp with availability and the reason when\
+            \ not"
+      summary: The channels and whether each can send now
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/mine:
+    get:
+      operationId: getMyChannelChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: Every alert with the channels I get it on
+      summary: My own channel choices
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/mine/{code}/{channel}:
+    put:
+      operationId: setMyChannelChoice
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: channel
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: My choices after the change
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: "NOTIFICATION_RULE_UNKNOWN, NOTIFICATION_CHANNEL_UNKNOWN"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: "NOTIFICATION_CHANNEL_DISABLED: the channel can't send yet"
+      summary: Switch a channel on or off for one of my alerts
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/roles:
+    get:
+      operationId: getRoleChannelChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: "Per alert and role, the channels switched on"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: COMMON_PERMISSION_DENIED
+      summary: Which channels each role gets each alert on
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/roles/{role}/{code}/{channel}:
+    put:
+      operationId: setRoleChannelChoice
+      parameters:
+      - in: path
+        name: role
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: channel
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: The choices after the change
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: "NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN, NOTIFICATION_CHANNEL_UNKNOWN"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: "NOTIFICATION_CHANNEL_DISABLED: the channel can't send yet"
+      summary: Switch a channel on or off for an alert and a role
+      tags:
+      - Notification channels
   /api/v1/notification-choices/mine:
     get:
       operationId: getMyAlertChoices
@@ -24428,6 +24572,31 @@ components:
           minLength: 0
       required:
       - channel
+    ChannelState:
+      type: object
+      properties:
+        available:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
+        unavailableReason:
+          type: string
+    ChannelStates:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelState"
+    ChannelSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     Check:
       type: object
       properties:
@@ -30237,6 +30406,17 @@ components:
           type: string
         offForMyRoles:
           type: boolean
+    MyAlertChannels:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+        code:
+          type: string
+        label:
+          type: string
     MyAlerts:
       type: object
       properties:
@@ -30244,6 +30424,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MyAlert"
+    MyChannelChoices:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyAlertChannels"
     Named:
       type: object
       properties:
@@ -35035,6 +35222,17 @@ components:
           type: array
           items:
             type: string
+    RoleAlertChannels:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleChannelSelection"
     RoleAlerts:
       type: object
       properties:
@@ -35046,6 +35244,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AlertRole"
+    RoleChannelChoices:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleAlertChannels"
+    RoleChannelSelection:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+        role:
+          type: string
     RoleColumn:
       type: object
       properties:

@@ -17,6 +17,20 @@ test.describe("notification settings", () => {
     const pharmacist = page.getByTestId("role-alert-NEAR_EXPIRY-PHARMACIST");
     await pharmacist.click();
     await expect(pharmacist).not.toBeChecked();
+
+    // Channels: SMS can be switched on (local log provider); WhatsApp has no provider and stays off with its reason.
+    await expect(page.getByTestId("channel-status-WHATSAPP")).toContainText("No WhatsApp provider");
+    await expect(page.getByTestId("my-channel-LOW_STOCK-WHATSAPP")).toBeDisabled();
+    const sms = page.getByTestId("my-channel-LOW_STOCK-SMS");
+    await expect(sms).not.toBeChecked();
+    await sms.click();
+    await expect(sms).toBeChecked();
+    const roleSms = page.getByTestId("role-channel-NEAR_EXPIRY-PHARMACIST-SMS");
+    await roleSms.click();
+    await expect(roleSms).toBeChecked();
+    await roleSms.click();
+    await expect(roleSms).not.toBeChecked();
+
     await page.getByTestId("email-settings-link").click();
     await expect(page).toHaveURL(/\/admin\/notifications\/email\/$/);
   });
