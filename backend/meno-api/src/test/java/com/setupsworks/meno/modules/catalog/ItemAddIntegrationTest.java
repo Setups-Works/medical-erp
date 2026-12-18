@@ -385,6 +385,66 @@ class ItemAddIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    @Test
+    void defaultWarehousesAreCheckedStoredAndKeptToTheBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "whda", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "whdb", "items-terms");
+        UUID in = warehouse(a, "RCV", "Receiving godown", true);
+        UUID out = warehouse(a, "DSP", "Dispatch room", true);
+        UUID closed = warehouse(a, "OLD", "Closed godown", false);
+        UUID theirs = warehouse(b, "OTH", "Other godown", true);
+
+        String made = addItem(a, ("{\"name\":\"Warehouse Tablet\",\"defaults\":{\"defaultInWarehouseId\":\"%s\","
+                + "\"defaultOutWarehouseId\":\"%s\"}}").formatted(in, out)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(made, "$.item.id");
+        call(get(ITEMS + "/" + id + "/profile"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.defaults.defaultInWarehouse.name").value("Receiving godown"))
+                .andExpect(jsonPath("$.defaults.defaultOutWarehouse.name").value("Dispatch room"));
+
+        // A closed warehouse, another business's warehouse and an unknown id are all refused, and nothing is saved.
+        for (UUID bad : new UUID[] { closed, theirs, UUID.randomUUID() }) {
+            addItem(a, "{\"name\":\"Refused\",\"defaults\":{\"defaultInWarehouseId\":\"" + bad + "\"}}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("CATALOG_DEFAULT_WAREHOUSE_INVALID"));
+        }
+        assertThat(count(a, "select count(*) from item")).isEqualTo(1);
+        // The database holds it too: a warehouse of another business can't be pointed at, even by a direct update.
+        assertThatThrownBy(() -> TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.update(
+                "update item set default_in_warehouse_id = ? where id = ?", theirs, UUID.fromString(id))))
+                .isInstanceOf(Exception.class);
+    }
+
+    /** A signed-up business has no branch yet: the first call adds a company and a head office, later calls reuse them. */
+    private UUID warehouse(SignedUp who, String code, String name, boolean active) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            java.util.List<UUID> branches = jdbc.queryForList("select id from branch", UUID.class);
+            UUID branch;
+            if (branches.isEmpty()) {
+                UUID company = Uuids.v7();
+                branch = Uuids.v7();
+                jdbc.update("""
+                        insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
+                                             state_code, created_at, updated_at)
+                        values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
+                                '33', now(), now())""", company, who.tenantId());
+                jdbc.update("""
+                        insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin,
+                                            city, state_code, created_at, updated_at)
+                        values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', now(), now())""",
+                        branch, who.tenantId(), company);
+            } else {
+                branch = branches.get(0);
+            }
+            jdbc.update("""
+                    insert into warehouse (id, tenant_id, branch_id, code, name, is_active, created_at, updated_at)
+                    values (?, ?, ?, ?, ?, ?, now(), now())""", id, who.tenantId(), branch, code, name, active);
+            return null;
+        });
+        return id;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** Units with a strip-to-tablet conversion, a category, a class, a storage condition and two GST rates (one mapped to an HSN). */

@@ -19,7 +19,7 @@ public class ItemDefaultsStore {
     /** Percentages and lead time are null when not set; suppliers are in rank order. */
     public record Defaults(BigDecimal purchaseDiscountPct, BigDecimal saleDiscountPct, BigDecimal maxDiscountPct,
             BigDecimal minMarkupPct, BigDecimal maxMarkupPct, BigDecimal commissionPct, Integer leadTimeDays,
-            List<UUID> preferredSupplierIds) {
+            List<UUID> preferredSupplierIds, UUID defaultInWarehouseId, UUID defaultOutWarehouseId) {
     }
 
     public record DiscountCaps(BigDecimal maxDiscountPct) {
@@ -36,7 +36,8 @@ public class ItemDefaultsStore {
         jdbc.update("""
                 update item set purchase_discount_pct = :purchase, sale_discount_pct = :sale,
                        max_discount_pct = :max, min_markup_pct = :minMarkup, max_markup_pct = :maxMarkup,
-                       commission_pct = :commission, lead_time_days = :lead
+                       commission_pct = :commission, lead_time_days = :lead,
+                       default_in_warehouse_id = :inWarehouse, default_out_warehouse_id = :outWarehouse
                  where tenant_id = :tenantId and id = :id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", itemId)
                         .addValue("purchase", d.purchaseDiscountPct(), Types.NUMERIC)
@@ -45,7 +46,9 @@ public class ItemDefaultsStore {
                         .addValue("minMarkup", d.minMarkupPct(), Types.NUMERIC)
                         .addValue("maxMarkup", d.maxMarkupPct(), Types.NUMERIC)
                         .addValue("commission", d.commissionPct(), Types.NUMERIC)
-                        .addValue("lead", d.leadTimeDays(), Types.INTEGER));
+                        .addValue("lead", d.leadTimeDays(), Types.INTEGER)
+                        .addValue("inWarehouse", d.defaultInWarehouseId(), Types.OTHER)
+                        .addValue("outWarehouse", d.defaultOutWarehouseId(), Types.OTHER));
         int rank = 1;
         for (UUID supplier : d.preferredSupplierIds()) {
             jdbc.update("""
@@ -65,10 +68,11 @@ public class ItemDefaultsStore {
                 p, UUID.class);
         return jdbc.query("""
                 select purchase_discount_pct, sale_discount_pct, max_discount_pct, min_markup_pct, max_markup_pct,
-                       commission_pct, lead_time_days from item where tenant_id = :tenantId and id = :id""", p,
+                       commission_pct, lead_time_days, default_in_warehouse_id, default_out_warehouse_id
+                  from item where tenant_id = :tenantId and id = :id""", p,
                 (rs, n) -> new Defaults(rs.getBigDecimal(1), rs.getBigDecimal(2), rs.getBigDecimal(3),
                         rs.getBigDecimal(4), rs.getBigDecimal(5), rs.getBigDecimal(6),
-                        rs.getObject(7, Integer.class), suppliers))
+                        rs.getObject(7, Integer.class), suppliers, rs.getObject(8, UUID.class), rs.getObject(9, UUID.class)))
                 .stream().findFirst();
     }
 

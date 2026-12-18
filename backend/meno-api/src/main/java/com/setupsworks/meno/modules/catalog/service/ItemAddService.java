@@ -27,6 +27,7 @@ import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemDefaultsStore;
+import com.setupsworks.meno.modules.tenancy.api.WarehouseDirectory;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.modules.catalog.repository.StorageConditionStore;
 import com.setupsworks.meno.modules.catalog.repository.UnitStore;
@@ -75,12 +76,14 @@ public class ItemAddService {
     private final Clock clock;
     private final SupplierLookup suppliers;
     private final ItemDefaultsStore defaultsStore;
+    private final WarehouseDirectory warehouses;
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
             CategoryStore categories, StorageConditionStore storage, UnitStore units, UnitConversions conversions,
             TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
-            SupplierLookup suppliers, ItemDefaultsStore defaultsStore) {
+            SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses) {
+        this.warehouses = warehouses;
         this.suppliers = suppliers;
         this.defaultsStore = defaultsStore;
         this.store = store;
@@ -199,6 +202,12 @@ public class ItemAddService {
                     throw bad("CATALOG_PREFERRED_SUPPLIER_INVALID", "Choose one of your active suppliers.");
                 }
             }
+            for (UUID warehouse : java.util.stream.Stream.of(defaults.defaultInWarehouseId(), defaults.defaultOutWarehouseId())
+                    .filter(Objects::nonNull).toList()) {
+                if (warehouses.find(tenantId, warehouse).filter(w -> w.active()).isEmpty()) {
+                    throw bad("CATALOG_DEFAULT_WAREHOUSE_INVALID", "Choose one of your active warehouses.");
+                }
+            }
         }
 
         if (n.code() != null && store.codeTaken(tenantId, n.code(), new UUID(0, 0))) {
@@ -249,6 +258,8 @@ public class ItemAddService {
             after.put("commissionPct", defaults.commissionPct());
             after.put("leadTimeDays", defaults.leadTimeDays());
             after.put("preferredSuppliers", defaults.preferredSupplierIds().size());
+            after.put("defaultInWarehouseId", defaults.defaultInWarehouseId());
+            after.put("defaultOutWarehouseId", defaults.defaultOutWarehouseId());
         }
         after.values().removeIf(Objects::isNull);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ITEM, id, "Added medicine " + n.name()).after(after));

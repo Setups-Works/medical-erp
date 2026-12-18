@@ -14,6 +14,7 @@ import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Profile;
 import com.setupsworks.meno.modules.catalog.repository.ItemDefaultsStore;
+import com.setupsworks.meno.modules.tenancy.api.WarehouseDirectory;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.catalog.service.BarcodeService.BarcodeView;
@@ -45,10 +46,12 @@ public class ItemProfileService {
     private final Clock clock;
     private final ItemDefaultsStore defaultsStore;
     private final SupplierLookup suppliers;
+    private final WarehouseDirectory warehouses;
 
     ItemProfileService(ItemStore items, ItemProfileQueries queries, BarcodeStore barcodes, TaxRateDirectory taxRates,
             BarcodeProperties barcodeProperties, PermissionChecker permissions, Clock clock,
-            ItemDefaultsStore defaultsStore, SupplierLookup suppliers) {
+            ItemDefaultsStore defaultsStore, SupplierLookup suppliers, WarehouseDirectory warehouses) {
+        this.warehouses = warehouses;
         this.defaultsStore = defaultsStore;
         this.suppliers = suppliers;
         this.items = items;
@@ -83,7 +86,7 @@ public class ItemProfileService {
     /** Price and stock defaults as decimal text; a null is not set. Suppliers are in rank order, names by the screen. */
     public record ItemDefaultsView(String purchaseDiscountPct, String saleDiscountPct, String maxDiscountPct,
             String minMarkupPct, String maxMarkupPct, String commissionPct, Integer leadTimeDays,
-            List<PreferredSupplier> preferredSuppliers) {
+            List<PreferredSupplier> preferredSuppliers, Named defaultInWarehouse, Named defaultOutWarehouse) {
     }
 
     public record PreferredSupplier(UUID id, String name) {
@@ -119,8 +122,13 @@ public class ItemProfileService {
                 text(d.saleDiscountPct()), text(d.maxDiscountPct()), text(d.minMarkupPct()), text(d.maxMarkupPct()),
                 text(d.commissionPct()), d.leadTimeDays(), d.preferredSupplierIds().stream()
                         .map(s -> suppliers.find(tenantId, s).map(r -> new PreferredSupplier(s, r.name())).orElse(null))
-                        .filter(java.util.Objects::nonNull).toList()))
+                        .filter(java.util.Objects::nonNull).toList(),
+                warehouse(tenantId, d.defaultInWarehouseId()), warehouse(tenantId, d.defaultOutWarehouseId())))
                 .orElse(null);
+    }
+
+    private Named warehouse(UUID tenantId, UUID id) {
+        return id == null ? null : warehouses.find(tenantId, id).map(w -> new Named(w.id(), w.name())).orElse(null);
     }
 
     private static String text(java.math.BigDecimal v) {

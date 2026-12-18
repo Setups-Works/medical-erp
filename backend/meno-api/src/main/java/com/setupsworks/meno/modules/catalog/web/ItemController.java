@@ -265,11 +265,13 @@ class ItemController {
             @Size(max = 10) String maxMarkupPct, @Size(max = 10) String commissionPct,
             @Min(value = 0, message = "Enter a lead time from 0 to 365 days.")
             @Max(value = 365, message = "Enter a lead time from 0 to 365 days.") Integer leadTimeDays,
-            @Size(max = 5, message = "Choose up to 5 different suppliers.") List<@NotNull UUID> preferredSupplierIds) {
+            @Size(max = 5, message = "Choose up to 5 different suppliers.") List<@NotNull UUID> preferredSupplierIds,
+            UUID defaultInWarehouseId, UUID defaultOutWarehouseId) {
 
         ItemDefaultsRules.Typed typed() {
             return new ItemDefaultsRules.Typed(purchaseDiscountPct, saleDiscountPct, maxDiscountPct, minMarkupPct,
-                    maxMarkupPct, commissionPct, leadTimeDays, preferredSupplierIds);
+                    maxMarkupPct, commissionPct, leadTimeDays, preferredSupplierIds, defaultInWarehouseId,
+                    defaultOutWarehouseId);
         }
     }
 
