@@ -88,7 +88,9 @@ test.describe("restricted medicine alerts", () => {
     const list = page.getByTestId("alert-list");
     await expect(list).toContainText("Paracetamol 650 Tablet");
     await expect(list.getByTestId("alert-ceiling")).toHaveCount(0);
-    await expect(list.getByText("None recorded").first()).toBeVisible();
+    // The counter table says "None recorded"; the phone card leaves the ceiling line out when there is none.
+    if (test.info().project.name === "phone") await expect(list.getByText("NPPA ceiling price")).toHaveCount(0);
+    else await expect(list.getByText("None recorded").first()).toBeVisible();
     await page.evaluate(() => sessionStorage.setItem("meno.mock.ceiling", "sample"));
     await page.reload();
     await expect(list.getByTestId("alert-ceiling").first()).toContainText("100.00");
