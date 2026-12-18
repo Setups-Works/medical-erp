@@ -49,3 +49,6 @@ FILES_TOO_LARGE (400), FILES_TYPE_NOT_ALLOWED (400)
 4. Not built: virus scan (P5, SEC-17), a download endpoint for database-stored files, retention / clean-up of files whose job was discarded, other kinds (PDF, images).
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
+
+## Used by medicine photos (CAT-13, 18-12-2026)
+`catalog` stores photos with `purpose` ITEM_IMAGE and the kinds JPEG / PNG (the sniffer already told these apart); it keeps its own `item_image` rows pointing at `stored_file`.

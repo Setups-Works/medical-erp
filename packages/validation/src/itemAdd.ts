@@ -123,6 +123,8 @@ export const itemAddForm = z
     supplier1: z.string(),
     supplier2: z.string(),
     supplier3: z.string(),
+    defaultInWarehouseId: z.string(),
+    defaultOutWarehouseId: z.string(),
   })
   .superRefine((v, ctx) => {
     if (v.department === "PHARMA" && !v.batchEnabled) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["batchEnabled"], message: "Pharma medicines are always tracked by batch." });

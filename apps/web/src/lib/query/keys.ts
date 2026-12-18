@@ -152,6 +152,12 @@ export const keys = {
     alerts: (filter: Record<string, string | boolean | undefined>, page: number) => ["compliance", "restricted-alerts", "list", filter, page] as const,
   },
 
+  // warehouses of a branch (tenancy /api/v1/warehouses, MKT-06)
+  warehouses: {
+    all: ["warehouses"] as const,
+    list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
+  },
+
   // medicine master (catalog /api/v1/items, CAT-01)
   catalog: {
     search: (q: string) => ["catalog", "search", q] as const,
@@ -176,6 +182,9 @@ export const keys = {
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
+    images: (itemId: string) => ["catalog", "images", itemId] as const,
+    imageBlob: (itemId: string, imageId: string) => ["catalog", "image-blob", itemId, imageId] as const,
+    coldChain: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "cold-chain", filter, page] as const,
     manufacturers: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "manufacturers", filter, page] as const,
     unitConversions: ["catalog", "unit-conversions"] as const,
     unitChoices: ["catalog", "units", "choices"] as const,

@@ -27,6 +27,7 @@ import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.meno.modules.catalog.repository.ItemQueries;
 import com.setupsworks.meno.modules.catalog.repository.ItemDefaultsStore;
+import com.setupsworks.meno.modules.tenancy.api.WarehouseDirectory;
 import com.setupsworks.meno.modules.catalog.repository.ItemStore;
 import com.setupsworks.meno.modules.catalog.repository.StorageConditionStore;
 import com.setupsworks.meno.modules.catalog.repository.UnitStore;
@@ -75,12 +76,17 @@ public class ItemAddService {
     private final Clock clock;
     private final SupplierLookup suppliers;
     private final ItemDefaultsStore defaultsStore;
+    private final WarehouseDirectory warehouses;
+    private final ItemImageProperties imageProperties;
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
             CategoryStore categories, StorageConditionStore storage, UnitStore units, UnitConversions conversions,
             TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
-            SupplierLookup suppliers, ItemDefaultsStore defaultsStore) {
+            SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses,
+            ItemImageProperties imageProperties) {
+        this.imageProperties = imageProperties;
+        this.warehouses = warehouses;
         this.suppliers = suppliers;
         this.defaultsStore = defaultsStore;
         this.store = store;
@@ -105,7 +111,7 @@ public class ItemAddService {
             List<ScheduleOption> schedules, List<Option> departments, List<Option> natures,
             List<CategoryOption> categories, List<CategoryOption> therapeuticClasses,
             List<NamedOption> storageConditions, List<UnitOption> units, List<TaxRateOption> taxRates,
-            int maxBarcodes) {
+            int maxBarcodes, int maxImages, long maxImageBytes) {
     }
 
     public record NamedOption(UUID id, String name) {
@@ -156,7 +162,7 @@ public class ItemAddService {
                 taxRates.inForce(profiles.today()).stream().map(r -> new TaxRateOption(r.id(), r.rate().toPlainString(),
                         r.cess().toPlainString(), r.rate().toPlainString() + "%"
                                 + (r.cess().signum() > 0 ? " + " + r.cess().toPlainString() + "% cess" : ""))).toList(),
-                barcodeProperties.maxPerItem());
+                barcodeProperties.maxPerItem(), imageProperties.maxPerItem(), imageProperties.maxBytes());
     }
 
     /** The GST an HSN carries today, so the form shows it instead of asking for it. */
@@ -197,6 +203,12 @@ public class ItemAddService {
             for (UUID supplier : defaults.preferredSupplierIds()) {
                 if (suppliers.find(tenantId, supplier).filter(s -> s.active()).isEmpty()) {
                     throw bad("CATALOG_PREFERRED_SUPPLIER_INVALID", "Choose one of your active suppliers.");
+                }
+            }
+            for (UUID warehouse : java.util.stream.Stream.of(defaults.defaultInWarehouseId(), defaults.defaultOutWarehouseId())
+                    .filter(Objects::nonNull).toList()) {
+                if (warehouses.find(tenantId, warehouse).filter(w -> w.active()).isEmpty()) {
+                    throw bad("CATALOG_DEFAULT_WAREHOUSE_INVALID", "Choose one of your active warehouses.");
                 }
             }
         }
@@ -249,6 +261,8 @@ public class ItemAddService {
             after.put("commissionPct", defaults.commissionPct());
             after.put("leadTimeDays", defaults.leadTimeDays());
             after.put("preferredSuppliers", defaults.preferredSupplierIds().size());
+            after.put("defaultInWarehouseId", defaults.defaultInWarehouseId());
+            after.put("defaultOutWarehouseId", defaults.defaultOutWarehouseId());
         }
         after.values().removeIf(Objects::isNull);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ITEM, id, "Added medicine " + n.name()).after(after));

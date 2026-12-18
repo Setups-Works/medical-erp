@@ -21,7 +21,8 @@ public final class ItemDefaultsRules {
 
     /** As typed; a blank percentage is not set. */
     public record Typed(String purchaseDiscountPct, String saleDiscountPct, String maxDiscountPct, String minMarkupPct,
-            String maxMarkupPct, String commissionPct, Integer leadTimeDays, List<UUID> preferredSupplierIds) {
+            String maxMarkupPct, String commissionPct, Integer leadTimeDays, List<UUID> preferredSupplierIds,
+            UUID defaultInWarehouseId, UUID defaultOutWarehouseId) {
     }
 
     private ItemDefaultsRules() {
@@ -53,7 +54,8 @@ public final class ItemDefaultsRules {
         if (lead != null && (lead < 0 || lead > 365)) {
             throw bad("CATALOG_LEAD_TIME_INVALID", "Enter a lead time from 0 to 365 days.");
         }
-        return new Defaults(purchase, sale, max, low, high, commission, lead, List.copyOf(suppliers));
+        return new Defaults(purchase, sale, max, low, high, commission, lead, List.copyOf(suppliers),
+                t.defaultInWarehouseId(), t.defaultOutWarehouseId());
     }
 
     private static BigDecimal percent(String text, BigDecimal max, String what) {

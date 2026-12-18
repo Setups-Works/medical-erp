@@ -1370,7 +1370,7 @@ const MOCK_DEPARTMENTS: [string, string][] = [["PHARMA", "Pharma"], ["OTC", "OTC
 const MOCK_NATURES: [string, string][] = [["GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]];
 const MOCK_BARCODE_KINDS: [string, string][] = [["EAN13", "EAN-13"], ["EAN8", "EAN-8"], ["UPCA", "UPC-A"], ["GTIN14", "GTIN-14"], ["INTERNAL", "Own label"], ["OTHER", "Other"]];
 const MOCK_MAX_BARCODES = 20;
-type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string; defaults?: { purchaseDiscountPct?: string; saleDiscountPct?: string; maxDiscountPct?: string; minMarkupPct?: string; maxMarkupPct?: string; commissionPct?: string; leadTimeDays?: number; preferredSupplierIds?: string[] } };
+type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string; defaults?: { purchaseDiscountPct?: string; saleDiscountPct?: string; maxDiscountPct?: string; minMarkupPct?: string; maxMarkupPct?: string; commissionPct?: string; leadTimeDays?: number; preferredSupplierIds?: string[]; defaultInWarehouseId?: string; defaultOutWarehouseId?: string } };
 type MockBarcode = { id: string; itemId: string; code: string; kind: string; createdAt: string };
 const itemExtras = new Map<string, MockItemExtras>();
 const mockBarcodes: MockBarcode[] = [{ id: "00000000-0000-7000-8000-00000000ba01", itemId: "00000000-0000-7000-8000-000000000001", code: "8901234567890", kind: "EAN13", createdAt: "2026-11-20T09:00:00.000Z" }];
@@ -1429,7 +1429,12 @@ const itemProfile = (item: MockItem) => {
     remarks: x?.remarks,
     barcodes: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView),
     maxBarcodes: MOCK_MAX_BARCODES,
-    defaults: x?.defaults && { ...x.defaults, preferredSuppliers: (x.defaults.preferredSupplierIds ?? []).map((id) => ({ id, name: "Sample Distributors" })) },
+    defaults: x?.defaults && {
+      ...x.defaults,
+      preferredSuppliers: (x.defaults.preferredSupplierIds ?? []).map((id) => ({ id, name: "Sample Distributors" })),
+      defaultInWarehouse: x.defaults.defaultInWarehouseId ? named(mockWarehouses.find((w) => w.id === x.defaults?.defaultInWarehouseId)) : undefined,
+      defaultOutWarehouse: x.defaults.defaultOutWarehouseId ? named(mockWarehouses.find((w) => w.id === x.defaults?.defaultOutWarehouseId)) : undefined,
+    },
   };
 };
 const addItemHandlers = [
@@ -1437,6 +1442,7 @@ const addItemHandlers = [
     `${API}/items/add-options`,
     withAuth(({ user }) => {
       if (!canManageItems(user)) return denied();
+      seedWarehouseDemo();
       const groups = (kind: string) => mockGroups.filter((g) => g.kind === kind && g.active).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId }));
       return HttpResponse.json({
         departments: MOCK_DEPARTMENTS.map(([code, label]) => ({ code, label })),
@@ -1450,6 +1456,8 @@ const addItemHandlers = [
         units: mockUnitList.filter((u) => u.active).map((u) => ({ id: u.id, code: u.code, name: u.name, allowsDecimal: u.allowsDecimal })),
         taxRates: mockTaxRates.filter(isActiveToday).map((t) => ({ id: t.id, rate: t.rate, cess: t.cess, label: `${t.rate}%${Number(t.cess) > 0 ? ` + ${t.cess}% cess` : ""}` })),
         maxBarcodes: MOCK_MAX_BARCODES,
+        maxImages: MOCK_MAX_IMAGES,
+        maxImageBytes: MOCK_MAX_IMAGE_BYTES,
       });
     }),
   ),
@@ -1466,6 +1474,7 @@ const addItemHandlers = [
     `${API}/items`,
     withAuth(async ({ user, request }) => {
       if (!canManageItems(user)) return denied();
+      seedWarehouseDemo();
       const b = await body(request);
       const items = mockItems();
       const name = str(b.name);
@@ -1541,6 +1550,8 @@ const addItemHandlers = [
         mergedAt: undefined,
         version: 0,
       } as MockItem;
+      const wanted = [(b.defaults as Json | undefined)?.defaultInWarehouseId, (b.defaults as Json | undefined)?.defaultOutWarehouseId].filter((id): id is string => typeof id === "string");
+      if (wanted.some((id) => !mockWarehouses.some((w) => w.id === id && w.active))) return problem(400, "CATALOG_DEFAULT_WAREHOUSE_INVALID", "Choose one of your active warehouses.");
       items.push(item);
       itemExtras.set(item.id, {
         department,
@@ -1755,6 +1766,7 @@ const categoryHandlers = [
     `${API}/storage-conditions`,
     withAuth(({ user, request }) => {
       if (!canManageItems(user)) return denied();
+      seedWarehouseDemo();
       const active = new URL(request.url).searchParams.get("active");
       return HttpResponse.json([...mockStorage].filter((c) => active == null || c.active === (active === "true")).sort((a, b) => a.name.localeCompare(b.name)));
     }),
@@ -1783,6 +1795,145 @@ const categoryHandlers = [
       if (checked instanceof Response) return checked;
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
+// ---- medicine photos (CAT-13), in memory for the dev session. Limits as in application.yml (meno.catalog.images).
+const MOCK_MAX_IMAGES = 5;
+const MOCK_MAX_IMAGE_BYTES = 1_048_576;
+type MockImage = { id: string; name: string; contentType: string; sizeBytes: number; bytes: ArrayBuffer };
+const mockImages = new Map<string, MockImage[]>();
+const imageView = (i: MockImage, n: number) => ({ id: i.id, position: n + 1, name: i.name, contentType: i.contentType, sizeBytes: i.sizeBytes });
+const imageHandlers = [
+  http.get(
+    `${API}/items/:itemId/images`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      if (!mockItems().some((i) => i.id === params.itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json({ images: (mockImages.get(String(params.itemId)) ?? []).map(imageView), maxPerItem: MOCK_MAX_IMAGES, maxBytes: MOCK_MAX_IMAGE_BYTES });
+    }),
+  ),
+  http.post(
+    `${API}/items/:itemId/images`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      if (!mockItems().some((i) => i.id === params.itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const file = (await request.formData()).get("file");
+      if (!(file instanceof File)) return invalid("COMMON_VALIDATION_FAILED", "Choose a photo.");
+      const bytes = await file.arrayBuffer();
+      const head = new Uint8Array(bytes.slice(0, 4));
+      const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+      const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      if (!isPng && !isJpeg) return problem(400, "FILES_TYPE_NOT_ALLOWED", "That file type isn't accepted.");
+      if (bytes.byteLength > MOCK_MAX_IMAGE_BYTES) return problem(400, "FILES_TOO_LARGE", "That file is too large.");
+      const list = mockImages.get(String(params.itemId)) ?? [];
+      if (list.length >= MOCK_MAX_IMAGES) return problem(422, "CATALOG_IMAGE_LIMIT", `A medicine can have up to ${MOCK_MAX_IMAGES} photos. Remove one first.`);
+      const image: MockImage = { id: newId(), name: file.name, contentType: isPng ? "image/png" : "image/jpeg", sizeBytes: bytes.byteLength, bytes };
+      mockImages.set(String(params.itemId), [...list, image]);
+      return HttpResponse.json(imageView(image, list.length), { status: 201 });
+    }),
+  ),
+  http.get(
+    `${API}/items/:itemId/images/:imageId/content`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const image = (mockImages.get(String(params.itemId)) ?? []).find((i) => i.id === params.imageId);
+      return image ? new HttpResponse(image.bytes, { headers: { "Content-Type": image.contentType } }) : problem(404, "CATALOG_IMAGE_NOT_FOUND", "This photo doesn't exist.");
+    }),
+  ),
+  http.delete(
+    `${API}/items/:itemId/images/:imageId`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const list = mockImages.get(String(params.itemId)) ?? [];
+      if (!list.some((i) => i.id === params.imageId)) return problem(404, "CATALOG_IMAGE_NOT_FOUND", "This photo doesn't exist.");
+      mockImages.set(String(params.itemId), list.filter((i) => i.id !== params.imageId));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
+// ---- warehouses (MKT-06) and the cold-chain medicines report (INV-14), in memory for the dev session
+type MockWarehouse = { id: string; branchId: string; branchName: string; code: string; name: string; coldRoom: boolean; active: boolean; updatedAt: string; version: number };
+const mockWarehouses: MockWarehouse[] = [];
+let warehouseDemoSeeded = false;
+/** e2e: sessionStorage meno.mock.warehouses = "sample" starts with one warehouse and a cold-chain condition (a reload wipes the in-memory mocks). */
+function seedWarehouseDemo() {
+  if (warehouseDemoSeeded || !mockSwitch("meno.mock.warehouses", "sample")) return;
+  warehouseDemoSeeded = true;
+  const now = new Date().toISOString();
+  mockStorage.push({ id: newId(), name: "Fridge", minTempC: 2, maxTempC: 8, coldChain: true, active: true, updatedAt: now, version: 0 });
+  mockWarehouses.push({ id: newId(), branchId: SERIES_BRANCHES[0]!.id, branchName: "Head office", code: "MAIN", name: "Main store", coldRoom: false, active: true, updatedAt: now, version: 0 });
+}
+const WAREHOUSE_CODE = /^[A-Za-z0-9/_-]{1,30}$/;
+function checkWarehouse(b: Json, exceptId: string | undefined, branchId: string | undefined) {
+  const code = (str(b.code) ?? "").toUpperCase();
+  const name = (str(b.name) ?? "").replace(/\s+/g, " ");
+  if (!WAREHOUSE_CODE.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use letters, digits, hyphen, underscore or slash (up to 30).");
+  if (!name || name.length > 100) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+  if (mockWarehouses.some((w) => w.id !== exceptId && w.branchId === branchId && w.code === code)) return problem(409, "TENANCY_WAREHOUSE_CODE_TAKEN", "This branch already has a warehouse with this code.");
+  if (mockWarehouses.some((w) => w.id !== exceptId && w.branchId === branchId && w.name.toLowerCase() === name.toLowerCase())) return problem(409, "TENANCY_WAREHOUSE_NAME_TAKEN", "This branch already has a warehouse with this name.");
+  return { code, name, coldRoom: b.coldRoom === true, active: b.active !== false };
+}
+const warehouseHandlers = [
+  http.get(
+    `${API}/warehouses`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehouse.view")) return denied();
+      seedWarehouseDemo();
+      const p = new URL(request.url).searchParams;
+      const active = p.get("active");
+      const rows = mockWarehouses
+        .filter((w) => (!p.get("branchId") || w.branchId === p.get("branchId")) && (active == null || w.active === (active === "true")))
+        .sort((a, b) => a.branchName.localeCompare(b.branchName) || a.name.localeCompare(b.name));
+      return HttpResponse.json(rows);
+    }),
+  ),
+  http.post(
+    `${API}/warehouses`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehouse.manage")) return denied();
+      const b = await body(request);
+      const branch = mockBranches.find((x) => x.id === b.branchId);
+      if (!branch) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const checked = checkWarehouse(b, undefined, branch.id);
+      if (checked instanceof Response) return checked;
+      const row: MockWarehouse = { id: newId(), branchId: branch.id, branchName: branch.name, ...checked, updatedAt: new Date().toISOString(), version: 0 };
+      mockWarehouses.push(row);
+      return HttpResponse.json(row, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/warehouses/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehouse.manage")) return denied();
+      const row = mockWarehouses.find((w) => w.id === params.id);
+      if (!row) return problem(404, "TENANCY_WAREHOUSE_NOT_FOUND", "This warehouse doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkWarehouse(await body(request), row.id, row.branchId);
+      if (checked instanceof Response) return checked;
+      Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/cold-chain-items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      seedWarehouseDemo();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").toLowerCase();
+      const includeInactive = p.get("includeInactive") === "true";
+      const rows = mockItems()
+        .map((i) => ({ i, s: mockStorage.find((c) => c.id === itemExtras.get(i.id)?.storageConditionId) }))
+        .filter((r) => r.s?.coldChain && (includeInactive || r.i.active) && (!p.get("storageConditionId") || r.s.id === p.get("storageConditionId")) && (!q || r.i.name.toLowerCase().includes(q) || (r.i.code ?? "").toLowerCase().includes(q)))
+        .sort((a, b) => (a.s?.name ?? "").localeCompare(b.s?.name ?? "") || a.i.name.localeCompare(b.i.name))
+        .map((r) => ({ id: r.i.id, code: r.i.code, name: r.i.name, manufacturerName: r.i.manufacturerName, dosageForm: r.i.dosageForm, storageConditionId: r.s?.id, storageName: r.s?.name, minTempC: r.s?.minTempC, maxTempC: r.s?.maxTempC, active: r.i.active }));
+      const size = Number(p.get("size") ?? 50);
+      const page = Number(p.get("page") ?? 0);
+      return HttpResponse.json({ items: rows.slice(page * size, page * size + size), page, size, total: rows.length, totalPages: Math.ceil(rows.length / size) });
     }),
   ),
 ];
@@ -10773,6 +10924,8 @@ export const builtHandlers = [
   ...addItemHandlers, // before itemHandlers: /items/add-options and /items/hsn-tax must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,
+  ...warehouseHandlers,
+  ...imageHandlers,
   ...saltHandlers,
   ...brandHandlers,
   ...manufacturerHandlers,

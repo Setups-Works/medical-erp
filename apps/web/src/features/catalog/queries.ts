@@ -109,6 +109,18 @@ export function useUpdateCategory() {
 
 export const useStorageConditions = () => useQuery({ queryKey: keys.catalog.storage, queryFn: () => api.get("/api/v1/storage-conditions") });
 
+export const COLD_CHAIN_PAGE_SIZE = 25;
+
+/** Medicines whose storage condition is cold chain (INV-14), by condition then name; the previous page stays while the next loads. */
+export function useColdChainItems(filter: { q?: string; storageConditionId?: string; includeInactive?: boolean }, page: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.catalog.coldChain(filter, page),
+    queryFn: () => api.get("/api/v1/cold-chain-items", { query: { ...filter, page, size: COLD_CHAIN_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 export function useCreateStorageCondition() {
   const qc = useQueryClient();
   return useMutation({

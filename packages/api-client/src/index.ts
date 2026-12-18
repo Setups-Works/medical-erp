@@ -108,6 +108,12 @@ export type NewCategoryRequest = S["NewCategoryRequest"];
 export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
 export type StorageCondition = S["StorageCondition"];
 export type StorageConditionRequest = S["StorageConditionRequest"];
+// cold-chain medicines storage report (INV-14)
+export type ColdChainItem = S["ColdChainItem"];
+export type ColdChainPage = S["ColdChainPage"];
+// warehouses of a branch (MKT-06, CAT-27)
+export type Warehouse = S["Warehouse"];
+export type WarehouseRequest = S["WarehouseRequest"];
 // drug classification (CAT-03)
 export type DrugSchedule = S["DrugSchedule"];
 export type DrugScheduleList = S["DrugScheduleList"];
