@@ -59,6 +59,8 @@ tags:
   name: Salts
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
+- description: "No prescription, no sale: what a bill needs before it can be posted."
+  name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
   name: Invoice validation
 - description: Search an Indian medicine data source to pre-fill the Add medicine
@@ -4093,6 +4095,31 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/prescription-gate/check:
+    post:
+      description: "A medicine needs a prescription when its own prescription flag\
+        \ or its drug schedule's rule says so. A medicine whose rule is not confirmed\
+        \ is listed in unconfirmed and never blocks. The prescription must exist in\
+        \ this business, belong to the billing branch and not be linked to another\
+        \ sale; when the business turned the validity setting on it must also be no\
+        \ older than validityDays."
+      operationId: checkPrescriptionGate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Decision"
+          description: OK
+      summary: "Which medicines in a bill need a prescription, and is it satisfied"
+      tags:
+      - Prescription gate
   /api/v1/compliance/registers/entries:
     get:
       description: "Needs compliance.register.view and a closed access purpose. Patient\
@@ -26117,6 +26144,28 @@ components:
           format: uuid
         name:
           type: string
+    Decision:
+      type: object
+      properties:
+        problem:
+          type: string
+        problemCode:
+          type: string
+        required:
+          type: boolean
+        requirements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Requirement"
+        satisfied:
+          type: boolean
+        unconfirmed:
+          type: array
+          items:
+            $ref: "#/components/schemas/Requirement"
+        validityDays:
+          type: integer
+          format: int32
     DesktopRelease:
       type: object
       properties:
@@ -27372,6 +27421,28 @@ components:
       - buyQty
       - freeQty
       - validFrom
+    GateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+        prescriptionId:
+          type: string
+          format: uuid
+      required:
+      - branchId
+      - itemIds
     GenderOption:
       type: object
       properties:
@@ -34415,6 +34486,16 @@ components:
           type: boolean
         supportsSearch:
           type: boolean
+    Requirement:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        scheduleCode:
+          type: string
     ResetPasswordRequest:
       type: object
       properties:

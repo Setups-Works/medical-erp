@@ -76,7 +76,7 @@ class SettingsPageIntegrationTest {
         // Read: groups in the order of the setting_group list, settings in sort order, labels / options from data.
         call(get(URL), owner.bearer(), null).andExpect(status().isOk()).andExpect(header().string("ETag", "\"0\""))
                 .andExpect(jsonPath("$.version").value(0))
-                .andExpect(jsonPath("$.groups[*].code").value(contains("STOCK", "PRICING", "PRINTING", "IMPORTS")))
+                .andExpect(jsonPath("$.groups[*].code").value(contains("STOCK", "PRICING", "PRINTING", "IMPORTS", "COMPLIANCE")))
                 .andExpect(jsonPath("$.groups[0].label").value("Stock"))
                 .andExpect(jsonPath("$.groups[1].label").value("Pricing and rounding"))
                 .andExpect(jsonPath("$.groups[0].settings[*].key").value(contains("stock.negative_policy",

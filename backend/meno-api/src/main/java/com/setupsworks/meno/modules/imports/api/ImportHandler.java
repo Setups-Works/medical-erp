@@ -32,6 +32,14 @@ public interface ImportHandler {
         return List.of();
     }
 
+    /**
+     * A business setting (BOOLEAN key) that must be on before this type is offered, uploaded or re-run; null = always
+     * available. For rules that are not confirmed yet and ship off by default (AGENTS.md rule 15 / section 9).
+     */
+    default String requiredSetting() {
+        return null;
+    }
+
     /** Whether this type can create missing masters when the person switches that on (CAT-29). */
     default boolean canCreateMasters() {
         return false;

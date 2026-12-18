@@ -140,14 +140,14 @@ class ImportItemsIntegrationTest {
         addItem(owner, null, "Existing Cream", "Tube", "1", null);
 
         // The type list: columns, limits, permission, and that this person may use it.
-        call(get(URL + "/types"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(7))
-                .andExpect(jsonPath("$[2].type").value("items")).andExpect(jsonPath("$[2].label").value("Medicines"))
-                .andExpect(jsonPath("$[2].permission").value("catalog.item.manage"))
-                .andExpect(jsonPath("$[2].allowed").value(true)).andExpect(jsonPath("$[2].maxRows").value(20))
-                .andExpect(jsonPath("$[2].maxFileBytes").value(20000))
-                .andExpect(jsonPath("$[2].columns[0].key").value("name"))
-                .andExpect(jsonPath("$[2].columns[0].required").value(true))
-                .andExpect(jsonPath("$[2].columns[1].required").value(false));
+        call(get(URL + "/types"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[1].type").value("items")).andExpect(jsonPath("$[1].label").value("Medicines"))
+                .andExpect(jsonPath("$[1].permission").value("catalog.item.manage"))
+                .andExpect(jsonPath("$[1].allowed").value(true)).andExpect(jsonPath("$[1].maxRows").value(20))
+                .andExpect(jsonPath("$[1].maxFileBytes").value(20000))
+                .andExpect(jsonPath("$[1].columns[0].key").value("name"))
+                .andExpect(jsonPath("$[1].columns[0].required").value(true))
+                .andExpect(jsonPath("$[1].columns[1].required").value(false));
         String template = call(get(URL + "/types/items/template"), owner).andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
                 .andReturn().getResponse().getContentAsString();
