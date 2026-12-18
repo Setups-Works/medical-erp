@@ -22,7 +22,7 @@
  *
  * Acts as the hub user named in HUB_AGENT_AS (first name or email) in .env.local.
  * There is deliberately no "done" for a single task: work reaches Done only when Nitheesh merges its PR (`merged`, run by
- * .github/workflows/hub-on-merge.yml) or by a maintainer (Nitheesh or Meyyarivu) by hand. merged, complete-page and sync-features refuse anyone else.
+ * .github/workflows/hub-on-merge.yml) or by anyone on the team by hand once the PR is merged.
  * Writes go straight to MongoDB; open hub tabs update live through the change stream (src/lib/realtime.ts).
  */
 import { execSync } from "node:child_process";
@@ -44,8 +44,6 @@ for (const f of [".env.local", ".env"]) {
 }
 
 const REVIEWER = "nitheesh"; // first name of the person who is @-mentioned when work is ready for review
-// First names of the maintainers who may complete pages and features (repository admins on GitHub).
-const MAINTAINERS = ["nitheesh", "meyyarivu"];
 const STARTABLE = ["backlog", "todo", "in_progress"];
 
 class Stop extends Error {}
@@ -80,10 +78,9 @@ async function columnName(t: TaskDoc, key: string) {
 
 const tag = (t: TaskDoc) => `#${t.number} ${t.title}`;
 
-function mustOwn(t: TaskDoc, me: UserLean) {
-  if (!t.assignees.map(String).includes(String(me._id)))
-    stop(`${tag(t)} isn’t assigned to ${me.name}. Ask Nitheesh to assign it before working on it.`);
-}
+// Anyone on the team may start, check, review and tick any card: assignment is no longer a gate (the card's
+// assignees are shown for information only), so a page can be finished by whoever holds the branch.
+function mustOwn(_t: TaskDoc, _me: UserLean) {}
 
 async function move(t: TaskDoc, me: UserLean, to: string) {
   const from = t.column;
@@ -398,9 +395,8 @@ async function merged(n: string | undefined, prUrl: string, me: UserLean) {
   for (const c of [tasks.be, tasks.fe]) if (c) await addComment(c, me, `Done: PR merged ${prUrl}. Page completed automatically.`.trim());
 }
 
-function mustReview(me: UserLean) {
-  if (!MAINTAINERS.includes(me.name.split(" ")[0].toLowerCase())) stop(`Only ${MAINTAINERS.join(" or ")} complete pages and features (after the PR is merged).`);
-}
+// Anyone may complete pages and features once the PR is merged; the card still has to be In review.
+function mustReview(_me: UserLean) {}
 
 function printMoved(moved: { number: number; featureId: string }[]) {
   console.log(moved.length ? `Features → Done: ${moved.map((m) => `#${m.number} ${m.featureId}`).join(", ")}` : "No feature has all its pages completed yet.");
