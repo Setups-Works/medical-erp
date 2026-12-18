@@ -1,0 +1,138 @@
+import { PHASES, type PhaseReport } from "./phase-gate";
+import type { MapItem, ProductMap } from "./product";
+
+/**
+ * "Ship MENO" view: the whole software on one screen. Pure functions over the same product map and phase reports the
+ * Build plan uses, so the numbers can never disagree with it. Nothing here is a business value: phases, owners and
+ * counts all come from the Hub data; only the wording of the playbook lives in code.
+ */
+
+export type Totals = { done: number; total: number; percent: number };
+export type Overall = { pages: Totals; features: Totals; board: Totals; all: Totals };
+
+const tot = (done: number, total: number): Totals => ({ done, total, percent: total ? Math.round((done / total) * 100) : 0 });
+
+export function overall(reports: Record<string, PhaseReport>): Overall {
+  let pd = 0, pt = 0, fd = 0, ft = 0, bd = 0, bt = 0;
+  for (const ph of PHASES) {
+    const r = reports[ph];
+    if (!r) continue;
+    pd += r.pages.done; pt += r.pages.total;
+    fd += r.features.done; ft += r.features.total;
+    bd += r.board.done; bt += r.board.total;
+  }
+  return { pages: tot(pd, pt), features: tot(fd, ft), board: tot(bd, bt), all: tot(pd + fd + bd, pt + ft + bt) };
+}
+
+/** A page that is the reason features stay open: finishing it closes them all at once. */
+export type Unlocker = { page: MapItem; phase: string; holds: string[]; owner: string; state: "free" | "started" | "review" };
+
+/**
+ * Open features grouped by the open page that holds them. A page that holds many features is the fastest way to
+ * turn the board green, so it is listed first. Features with no page are returned separately (they need a decision).
+ */
+export function unlockers(map: ProductMap, reports: Record<string, PhaseReport>): { pages: Unlocker[]; orphans: { id: string; name: string; phase: string }[] } {
+  const byPage = new Map<string, Unlocker>();
+  const orphans: { id: string; name: string; phase: string }[] = [];
+  for (const ph of PHASES) {
+    const r = reports[ph];
+    if (!r) continue;
+    for (const f of r.features.open) {
+      const open = f.pages.filter((p) => !p.done);
+      if (!f.pages.length) orphans.push({ id: f.id, name: f.name, phase: ph });
+      for (const op of open) {
+        const page = map.pages.find((p) => p.route === op.route && p.name === op.name);
+        if (!page) continue;
+        const u = byPage.get(page.id) ?? { page, phase: String(page.meta.phase ?? ""), holds: [], owner: String(page.meta.backend || page.meta.frontend || "No owner"), state: "free" as const };
+        if (!u.holds.includes(f.id)) u.holds.push(f.id);
+        byPage.set(page.id, u);
+      }
+    }
+  }
+  const list = [...byPage.values()].map((u) => {
+    const cols = [u.page.tasks?.be?.column, u.page.tasks?.fe?.column];
+    const state: Unlocker["state"] = cols.includes("review") ? "review" : u.page.tasks?.be || u.page.tasks?.fe ? "started" : "free";
+    return { ...u, state };
+  });
+  return { pages: list.sort((a, b) => b.holds.length - a.holds.length), orphans };
+}
+
+/* ---------------------------------------------------------------- prompts */
+
+const SHARED_RULES = [
+  "Never hard-code business values: tax rates, units, schedules, states, thresholds, option lists, number formats come from configuration tables, tenant settings or the API. Check permissions, never role names.",
+  "Money is BigDecimal / decimal.js, never double or JS number. Validate in four layers (Zod, Bean Validation, service rule, DB constraint). Every tenant table has tenant_id + RLS; every endpoint has a cross-tenant test.",
+  "Reuse what exists: search the code first; do not create a parallel copy of an endpoint, table or component.",
+  "A missing or unconfirmed business, tax or legal rule: do not ask and do not guess. Check docs/compliance/RESEARCHED_ANSWERS.md, then search the web (official sources first, generic queries only, no project or patient data), record it there with source URL, date and confidence A/B/C, build it as configuration (confidence C ships OFF behind a tenant setting), and comment on the Hub card for @prakalya to sign off.",
+  "No AI attribution anywhere (no Co-Authored-By, no 'Generated with'). Never commit to main or develop. Never merge your own PR. Never move a card to Done yourself: the merge does.",
+].map((x) => `- ${x}`).join("\n");
+
+export const BUILDER_PROMPT = [
+  "You are a MENO builder. Your job: take the next free page and ship it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request, then keep going with the next one.",
+  "Read AGENTS.md first.",
+  "LOOP (repeat until the Hub says nothing is free):",
+  "1. cd project-management && npm run agent-task -- next   (your open work, then free pages in phase order). Take the first free page whose dependencies are merged.",
+  "2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial unless a later-phase feature is genuinely out of scope.",
+  "3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.",
+  "4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page \"<route>\" \"what changed · PR link · how verified\".",
+  "5. DO NOT wait for CI or review. Go to step 1 on a fresh branch from develop. If CI later fails on an earlier PR, fix it on that branch first.",
+  "Rules:",
+  SHARED_RULES,
+  "Finish each page with a result only (what you built, PR link, what is left). No questions.",
+].join("\n");
+
+export const MERGER_PROMPT = [
+  "You are the MENO reviewer-merger (Nitheesh or Meyyarivu only; nobody merges their own PR). Merge every open developer PR that is ready, then make the Hub agree.",
+  "Read AGENTS.md, then follow .claude/skills/review-merge (or .agent/workflows/review-merge.md).",
+  "For each open PR into develop (gh pr list --base develop):",
+  "1. Read the PR's DONE WHEN list and diff. Check AGENTS.md section 4: module boundaries, tenant isolation + cross-tenant test, stock as ledger, exact money, immutable posted documents, audit, four-layer validation, nothing hard-coded, docs updated, OpenAPI + api-client regenerated, no AI attribution.",
+  "2. CI green and the branch up to date with develop (resolve conflicts on the branch, not on develop).",
+  "3. Pass: merge it (the 'Hub on merge' workflow moves the cards and ticks BE / FE ready). Fail: comment the exact findings on the PR and the Hub card, leave it open, move on.",
+  "4. A PR marked partial leaves its page open on purpose: never complete-page it.",
+  "After the last PR: npm run agent-task -- phase <current phase>, run sync-features, and report what merged, what was sent back and why, and the new phase counts.",
+  SHARED_RULES,
+].join("\n");
+
+export const CLOSER_PROMPT = [
+  "You are the MENO phase closer. Take the current phase to 'gate open': pages Completed, features Done, board cards Done, and the three tracks agreeing.",
+  "Read AGENTS.md, then follow .claude/skills/close-phase (docs/team/PHASE_CLOSEOUT.md).",
+  "1. cd project-management && npm run agent-task -- phase <current phase>. Sort what is left into: open pages (not started / started), cards Done but page not ticked, features whose pages are all Completed, features with no page, other board cards.",
+  "2. Smallest fix first: sync-features and complete-page cost nothing (maintainers only; a partial page is never completed to make numbers green).",
+  "3. Features waiting on a LATER-phase page: list that page and the features it holds. Either build that page next (build-page) or re-tag the feature to the page's phase in docs/product/FEATURES.md; say which and why in a Hub comment.",
+  "4. Build what is truly missing with build-page / build-task, one page at a time.",
+  "5. Re-run phase after each step and report counts. Stop when all three tracks are full or name the blocker and who unblocks it.",
+  SHARED_RULES,
+].join("\n");
+
+export const AUDIT_PROMPT = [
+  "You are the MENO auditor. Compare what is promised with what is built and write the gap list. Change no code.",
+  "Read AGENTS.md. Sources of truth: docs/product/FEATURES.md and PAGES.md (promised), the Hub (npm run agent-task -- phase <Pn> for every phase), the code on develop (built), docs/planning/CURRENT_STATE.md.",
+  "1. For every phase P0..P7: pages, features, board counts, and every page whose cards are Done but which is not ticked.",
+  "2. For each Completed page spot-check that it really exists: route in apps/web, endpoints in backend/meno-api, migration, cross-tenant test, Playwright spec. List any page that is ticked but missing a layer.",
+  "3. Run pnpm check:hardcode and pnpm check:hygiene; list every hard-coded business value found.",
+  "4. Write docs/planning/AUDIT_<yyyy-mm-dd>.md: a table (area, promised, built, gap, owner, size) plus the ordered list of pages to build next. Comment the summary on the Hub gate card.",
+  "Report facts only; mark anything you could not verify as unverified.",
+].join("\n");
+
+export const PROMPTS = [
+  { key: "builder", title: "Builder: build pages until none are free", who: "Every developer's AI", text: BUILDER_PROMPT },
+  { key: "merger", title: "Merger: review and merge ready PRs", who: "Nitheesh or Meyyarivu", text: MERGER_PROMPT },
+  { key: "closer", title: "Closer: finish the current phase", who: "Nitheesh or Meyyarivu", text: CLOSER_PROMPT },
+  { key: "audit", title: "Auditor: promised vs built, gap list", who: "Anyone, read-only", text: AUDIT_PROMPT },
+] as const;
+
+export const STEPS = [
+  { n: 1, title: "Take", text: "Run the Builder prompt. It picks the next free page from the Hub, so two people never build the same thing." },
+  { n: 2, title: "Build", text: "One page, end to end: SQL, backend, frontend, tests, docs, in one branch. Rules come from AGENTS.md; nothing is hard-coded." },
+  { n: 3, title: "Open the PR", text: "One PR into develop with 'Hub tasks: #BE #FE', then finish-page. Do not wait for CI: start the next page." },
+  { n: 4, title: "Merge", text: "Nitheesh or Meyyarivu review and merge. The merge ticks BE / FE ready and moves the cards to Done automatically." },
+  { n: 5, title: "Close", text: "Run the Closer prompt: sync features, accept full pages, build what is missing, until the phase gate is open." },
+] as const;
+
+export const AFTER_PR = [
+  "PR is into develop, titled as the brief printed, with 'Hub tasks: #BE #FE' and the DONE WHEN list ticked.",
+  "finish-page ran (both cards are In review). Partial? You used --partial and wrote what is not built.",
+  "CI is running: if it fails, fix it on your branch before taking new work; if it is green, leave it for the maintainers.",
+  "You did not merge it and did not move any card to Done. A maintainer merges; the 'Hub on merge' workflow does the ticking.",
+  "You started the next free page on a fresh branch from develop (npm run agent-task -- next).",
+] as const;
