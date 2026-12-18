@@ -24,6 +24,9 @@ Migration `V202612061000__sync_printer_profile_counter.sql`: tables `printer_pro
 ## Public API (`sync.api`)
 /api/v1/sync/push, /pull (planned), /devices (built)
 
+## POS line columns (POS-28, Hub #835)
+The existing counter stores `visible_line_columns` as a stable bit mask (V202612182201), returned by `/api/v1/sync/counters` as a list of `PosLineColumn` values. A missing value from an older client defaults to all seven optional columns on create and preserves the current value on update. The API validates unique enum values; the service enforces the same rule and the database limits the mask to `0..127`. Counter reads also accept `sales.invoice.view`; writes still require `sync.device.manage`. This config only controls which line fields render; item search, batch selection, and invoice posting are not built.
+
 ## Events published
 OfflineInvoiceAccepted, SyncConflictRaised
 
@@ -31,7 +34,7 @@ OfflineInvoiceAccepted, SyncConflictRaised
 sales::api, returns::api, payment::api, catalog::api, party::api, inventory::api, pricing::api, tenancy::api (today the code uses audit::api and tenancy::api only)
 
 ## Error codes
-SYNC_DEVICE_BRANCH_INVALID (400), SYNC_DEVICE_NAME_TAKEN (409), SYNC_DEVICE_NOT_FOUND (404), SYNC_DEVICE_RETIRED (409), SYNC_PRINTER_PROFILE_NAME_TAKEN (409), SYNC_PRINTER_PROFILE_NOT_FOUND (404), SYNC_PRINTER_PROFILE_IN_USE (409), SYNC_PRINTER_PAPER_SIZE_INVALID (400), SYNC_PRINTER_COPIES_INVALID (400), SYNC_PRINTER_PROFILE_INVALID (400, counter form), SYNC_COUNTER_NAME_TAKEN (409), SYNC_COUNTER_NOT_FOUND (404), SYNC_COUNTER_IN_USE (409), SYNC_COUNTER_INVALID (400), SYNC_COUNTER_INACTIVE (409), SYNC_COUNTER_BRANCH_MISMATCH (422), SYNC_COUNTER_PRINTER_INACTIVE (409); planned: SYNC_DEVICE_REVOKED, SYNC_SCHEMA_TOO_OLD
+SYNC_DEVICE_BRANCH_INVALID (400), SYNC_DEVICE_NAME_TAKEN (409), SYNC_DEVICE_NOT_FOUND (404), SYNC_DEVICE_RETIRED (409), SYNC_PRINTER_PROFILE_NAME_TAKEN (409), SYNC_PRINTER_PROFILE_NOT_FOUND (404), SYNC_PRINTER_PROFILE_IN_USE (409), SYNC_PRINTER_PAPER_SIZE_INVALID (400), SYNC_PRINTER_COPIES_INVALID (400), SYNC_PRINTER_PROFILE_INVALID (400, counter form), SYNC_COUNTER_NAME_TAKEN (409), SYNC_COUNTER_NOT_FOUND (404), SYNC_COUNTER_IN_USE (409), SYNC_COUNTER_INVALID (400), SYNC_COUNTER_INACTIVE (409), SYNC_COUNTER_BRANCH_MISMATCH (422), SYNC_COUNTER_PRINTER_INACTIVE (409), SYNC_COUNTER_COLUMNS_INVALID (400); planned: SYNC_DEVICE_REVOKED, SYNC_SCHEMA_TOO_OLD
 
 ## Module rules
 1. Read docs/architecture/OFFLINE_SYNC.md fully first.

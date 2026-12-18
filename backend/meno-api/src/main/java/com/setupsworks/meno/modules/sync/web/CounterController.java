@@ -1,8 +1,10 @@
 package com.setupsworks.meno.modules.sync.web;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
+import com.setupsworks.meno.modules.sync.domain.PosLineColumn;
 import com.setupsworks.meno.modules.sync.service.CounterService;
 import com.setupsworks.meno.modules.sync.service.CounterService.CounterChange;
 import com.setupsworks.meno.modules.sync.service.CounterService.CounterPage;
@@ -19,6 +21,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.hibernate.validator.constraints.UniqueElements;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,8 +39,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Counters of a branch (DSK-03). Tenant from the token only. Reads need {@code sync.device.view}, writes
- * {@code sync.device.manage} (checked in the service). A device is assigned to a counter with
+ * Counters of a branch (DSK-03). Tenant from the token only. Reads need {@code sync.device.view} or
+ * {@code sales.invoice.view}, writes need {@code sync.device.manage} (checked in the service). A device is assigned to a counter with
  * {@code PUT /api/v1/sync/devices/{id}/counter}.
  */
 @RestController
@@ -73,7 +76,7 @@ class CounterController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<CounterView> createCounter(@Valid @RequestBody CounterRequest r) {
         CounterView c = counters.create(new NewCounter(r.branchId(), r.name(), r.printerProfileId(),
-                r.hasCashDrawer()));
+                r.hasCashDrawer(), r.visibleLineColumns()));
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -92,7 +95,8 @@ class CounterController {
             @Valid @RequestBody CounterUpdateRequest r) {
         long version = Versions.fromIfMatch(ifMatch);
         CounterView c = counters.update(id,
-                new CounterChange(r.name(), r.printerProfileId(), r.hasCashDrawer(), r.active(), version));
+                new CounterChange(r.name(), r.printerProfileId(), r.hasCashDrawer(), r.active(),
+                        r.visibleLineColumns(), version));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -100,13 +104,17 @@ class CounterController {
             @NotNull UUID branchId,
             @NotBlank @Size(max = 60) @Pattern(regexp = NAME) String name,
             UUID printerProfileId,
-            @NotNull Boolean hasCashDrawer) {
+            @NotNull Boolean hasCashDrawer,
+            @Size(max = 7) @UniqueElements(message = "Choose each optional POS column at most once.")
+            List<@NotNull PosLineColumn> visibleLineColumns) {
     }
 
     record CounterUpdateRequest(
             @NotBlank @Size(max = 60) @Pattern(regexp = NAME) String name,
             UUID printerProfileId,
             @NotNull Boolean hasCashDrawer,
-            @NotNull Boolean active) {
+            @NotNull Boolean active,
+            @Size(max = 7) @UniqueElements(message = "Choose each optional POS column at most once.")
+            List<@NotNull PosLineColumn> visibleLineColumns) {
     }
 }

@@ -25464,6 +25464,20 @@ components:
         printerProfileId:
           type: string
           format: uuid
+        visibleLineColumns:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANUFACTURER
+            - HSN
+            - SCHEDULE
+            - MRP
+            - DISCOUNT
+            - TAXABLE
+            - GST
+          maxItems: 7
+          minItems: 0
       required:
       - branchId
       - hasCashDrawer
@@ -25483,6 +25497,20 @@ components:
         printerProfileId:
           type: string
           format: uuid
+        visibleLineColumns:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANUFACTURER
+            - HSN
+            - SCHEDULE
+            - MRP
+            - DISCOUNT
+            - TAXABLE
+            - GST
+          maxItems: 7
+          minItems: 0
       required:
       - active
       - hasCashDrawer
@@ -25515,6 +25543,18 @@ components:
         version:
           type: integer
           format: int64
+        visibleLineColumns:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANUFACTURER
+            - HSN
+            - SCHEDULE
+            - MRP
+            - DISCOUNT
+            - TAXABLE
+            - GST
     CreateFlagRequest:
       type: object
       properties:

@@ -16,6 +16,7 @@ import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.sync.domain.Counter;
 import com.setupsworks.meno.modules.sync.domain.Device;
+import com.setupsworks.meno.modules.sync.domain.PosLineColumn;
 import com.setupsworks.meno.modules.sync.domain.PrinterProfile;
 import com.setupsworks.meno.modules.sync.repository.CounterRepository;
 import com.setupsworks.meno.modules.sync.repository.DeviceRepository;
@@ -34,10 +35,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Counters of a branch (DSK-03). Reads need {@code sync.device.view}, writes {@code sync.device.manage}. Rules (this
- * task's own, Prakalya to confirm): a name is unique among a branch's active counters, ignoring case; the default
- * printer profile is optional and must be an active profile of the same branch; a counter is made inactive, never
- * deleted, and can't be made inactive while an active device is assigned to it; the branch is fixed.
+ * Counters of a branch (DSK-03). Reads need {@code sync.device.view} or {@code sales.invoice.view}; writes need
+ * {@code sync.device.manage}. A name is unique among a branch's active counters, ignoring case; the default printer
+ * profile is optional and must be an active profile of the same branch; a counter is made inactive, never deleted,
+ * and can't be made inactive while an active device is assigned to it; the branch is fixed.
  */
 @Service
 public class CounterService {
@@ -62,23 +63,27 @@ public class CounterService {
     }
 
     public record CounterView(UUID id, UUID branchId, String branchName, String name, UUID printerProfileId,
-            String printerProfileName, boolean hasCashDrawer, boolean active, Instant createdAt, long version) {
+            String printerProfileName, boolean hasCashDrawer, List<PosLineColumn> visibleLineColumns, boolean active,
+            Instant createdAt, long version) {
     }
 
     /** API_GUIDELINES.md page envelope. */
     public record CounterPage(List<CounterView> items, int page, int size, long totalItems, int totalPages) {
     }
 
-    public record NewCounter(UUID branchId, String name, UUID printerProfileId, boolean hasCashDrawer) {
+    public record NewCounter(UUID branchId, String name, UUID printerProfileId, boolean hasCashDrawer,
+            List<PosLineColumn> visibleLineColumns) {
     }
 
     public record CounterChange(String name, UUID printerProfileId, boolean hasCashDrawer, boolean active,
-            long version) {
+            List<PosLineColumn> visibleLineColumns, long version) {
     }
 
     @Transactional(readOnly = true)
     public CounterPage list(UUID branchId, Boolean active, int page, int size) {
-        permissions.require(DeviceService.VIEW);
+        if (!permissions.has(DeviceService.VIEW)) {
+            permissions.require("sales.invoice.view");
+        }
         UUID tenantId = TenantContext.requireTenantId();
         Specification<Counter> spec = (r, q, cb) -> cb.equal(r.get("tenantId"), tenantId);
         if (branchId != null) {
@@ -110,8 +115,9 @@ public class CounterService {
         if (counters.existsByTenantIdAndBranchIdAndActiveTrueAndNameIgnoreCase(tenantId, c.branchId(), name)) {
             throw nameTaken();
         }
+        int visibleLineColumns = columnMask(c.visibleLineColumns(), PosLineColumn.allMask());
         Counter counter = counters.saveAndFlush(new Counter(tenantId, c.branchId(), name, c.printerProfileId(),
-                c.hasCashDrawer(), TenantContext.userId().orElse(null), clock.instant()));
+                c.hasCashDrawer(), visibleLineColumns, TenantContext.userId().orElse(null), clock.instant()));
         Map<UUID, String> profileNames = profileNames(tenantId);
         Map<String, Object> after = values(counter, profileNames);
         after.put("branch", names.get(c.branchId()));
@@ -131,11 +137,13 @@ public class CounterService {
         Map<UUID, String> names = branchNames(tenantId);
         Map<UUID, String> profileNames = profileNames(tenantId);
         String name = c.name().strip();
+        int visibleLineColumns = columnMask(c.visibleLineColumns(), counter.getVisibleLineColumns());
         Map<String, Object> before = values(counter, profileNames);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("name", name);
         after.put("printerProfile", c.printerProfileId() == null ? null : profileNames.get(c.printerProfileId()));
         after.put("hasCashDrawer", c.hasCashDrawer());
+        after.put("visibleLineColumns", PosLineColumn.fromMask(visibleLineColumns));
         after.put("active", c.active());
         boolean sameProfile = Objects.equals(counter.getPrinterProfileId(), c.printerProfileId());
         if (sameProfile && before.equals(after)) {
@@ -154,7 +162,7 @@ public class CounterService {
             throw new MenoException(HttpStatus.CONFLICT, "SYNC_COUNTER_IN_USE",
                     "An active device is assigned to this counter. Move or retire that device first.");
         }
-        counter.change(name, c.printerProfileId(), c.hasCashDrawer(), c.active(),
+        counter.change(name, c.printerProfileId(), c.hasCashDrawer(), visibleLineColumns, c.active(),
                 TenantContext.userId().orElse(null), clock.instant());
         Counter saved = counters.saveAndFlush(counter);
         audit.record(AuditEvent.of(deactivated ? AuditAction.DEACTIVATE : AuditAction.UPDATE, AuditEntity.COUNTER, id,
@@ -195,15 +203,26 @@ public class CounterService {
         m.put("name", c.getName());
         m.put("printerProfile", c.getPrinterProfileId() == null ? null : profileNames.get(c.getPrinterProfileId()));
         m.put("hasCashDrawer", c.isHasCashDrawer());
+        m.put("visibleLineColumns", PosLineColumn.fromMask(c.getVisibleLineColumns()));
         m.put("active", c.isActive());
         return m;
+    }
+
+    private static int columnMask(List<PosLineColumn> columns, int fallback) {
+        try {
+            return columns == null ? fallback : PosLineColumn.mask(columns);
+        } catch (IllegalArgumentException ex) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "SYNC_COUNTER_COLUMNS_INVALID",
+                    "Choose each optional POS column at most once.").setProperty("field", "visibleLineColumns");
+        }
     }
 
     private static CounterView view(Counter c, Map<UUID, String> branchNames, Map<UUID, String> profileNames) {
         return new CounterView(c.getId(), c.getBranchId(), branchNames.getOrDefault(c.getBranchId(), ""), c.getName(),
                 c.getPrinterProfileId(), c.getPrinterProfileId() == null ? null
                         : profileNames.get(c.getPrinterProfileId()),
-                c.isHasCashDrawer(), c.isActive(), c.getCreatedAt(), c.getVersion());
+                c.isHasCashDrawer(), PosLineColumn.fromMask(c.getVisibleLineColumns()), c.isActive(),
+                c.getCreatedAt(), c.getVersion());
     }
 
     private static MenoException nameTaken() {
