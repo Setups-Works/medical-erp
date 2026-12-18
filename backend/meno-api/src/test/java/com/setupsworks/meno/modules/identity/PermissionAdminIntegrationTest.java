@@ -90,7 +90,8 @@ class PermissionAdminIntegrationTest {
                         "compliance.prescription.attach", "compliance.prescription.link", "compliance.prescription.manage",
                         "compliance.prescription.read", "compliance.prescription.view", "compliance.register.view", "identity.user.view",
                         "inventory.adjustment.create", "inventory.adjustment.view", "inventory.lowstock.view", "inventory.stock.view",
-                        "party.customer.view", "returns.inspection.manage", "returns.inspection.view", "returns.sales.manage", "returns.sales.view",
+                        "party.customer.view", "pricing.discount.evaluate", "returns.inspection.manage", "returns.inspection.view",
+                        "returns.sales.manage", "returns.sales.view",
                         "sales.dashboard.view", "sales.held.manage", "sales.held.view", "sales.invoice.view", "tenancy.practice.view")));
 
         call(delete(CELL.formatted("identity.user.view", "PHARMACIST")), bearer)
