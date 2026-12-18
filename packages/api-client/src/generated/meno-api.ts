@@ -4,6 +4,44 @@
  */
 
 export interface paths {
+    "/api/v1/accounting/ledgers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chart of accounts with each ledger's balance on a day */
+        get: operations["listLedgers"];
+        put?: never;
+        /**
+         * Add a ledger of your own
+         * @description A blank code is made for you.
+         */
+        post: operations["addLedger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/ledgers/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One ledger's entries between two dates, with the opening, a running balance and the closing */
+        get: operations["ledgerBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/opening-balance-check": {
         parameters: {
             query?: never;
@@ -16,6 +54,23 @@ export interface paths {
          * @description Adds the opening balances of suppliers, customers and retailers to the imported ledger accounts. balanced is true when debit equals credit. Money is a decimal string with 4 places. The difference is shown, never forced. Stock value is not included: enter it as a ledger line.
          */
         get: operations["getOpeningBalanceCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trial balance on a day */
+        get: operations["trialBalance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5932,6 +5987,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-invoices/{invoiceId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The invoice's attachments */
+        get: operations["listPurchaseAttachments"];
+        put?: never;
+        /**
+         * Attach a file (PDF, JPEG or PNG)
+         * @description Types and the size limit come from the business's attachment settings.
+         */
+        post: operations["addPurchaseAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{invoiceId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an attachment */
+        get: operations["purchaseAttachment"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove an attachment
+         * @description The audit trail keeps the record.
+         */
+        delete: operations["removePurchaseAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders": {
         parameters: {
             query?: never;
@@ -6179,6 +6276,48 @@ export interface paths {
         put: operations["updateRack"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A supplier's rate contracts */
+        get: operations["listRateContracts"];
+        put?: never;
+        /** Add a rate contract */
+        post: operations["createRateContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rate-contracts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a rate contract
+         * @description If-Match: its version. The medicine can't change.
+         */
+        put: operations["changeRateContract"];
+        post?: never;
+        /**
+         * Remove a rate contract
+         * @description If-Match: its version.
+         */
+        delete: operations["removeRateContract"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8754,6 +8893,17 @@ export interface components {
             startsOn?: string;
             trial?: boolean;
         };
+        Attached: {
+            file?: components["schemas"]["StoredFileInfo"];
+            /** Format: uuid */
+            id?: string;
+            label?: string;
+            /** Format: uuid */
+            ownerId?: string;
+            ownerType?: string;
+            /** Format: date */
+            retainUntil?: string;
+        };
         AttachmentSummary: {
             contentType?: string;
             /** Format: date-time */
@@ -8864,6 +9014,10 @@ export interface components {
             /** Format: int32 */
             secretVersion?: number;
             url?: string;
+        };
+        Balance: {
+            amount?: string;
+            side?: string;
         };
         BankAccount: {
             accountLast4?: string;
@@ -9931,6 +10085,44 @@ export interface components {
                 [key: string]: string;
             };
         };
+        ContractRequest: {
+            agreedRate?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            discountPct?: string;
+            /** Format: uuid */
+            itemId: string;
+            notes?: string;
+            schemeBuy?: string;
+            schemeFree?: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        ContractView: {
+            agreedRate?: string;
+            /** Format: int32 */
+            creditDays?: number;
+            discountPct?: string;
+            /** Format: uuid */
+            id?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            notes?: string;
+            schemeBuy?: string;
+            schemeFree?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         ControlList: {
             items?: components["schemas"]["SecurityControl"][];
         };
@@ -10700,6 +10892,13 @@ export interface components {
             stateCode?: string;
             tradeName?: string;
         };
+        Deviation: {
+            actual?: string;
+            expected?: string;
+            kind?: string;
+            /** Format: int32 */
+            lineNo?: number;
+        };
         DeviceBranchOption: {
             code?: string;
             headOffice?: boolean;
@@ -11013,6 +11212,20 @@ export interface components {
         EndCeilingRequest: {
             /** Format: date */
             validTo: string;
+        };
+        EntryView: {
+            credit?: string;
+            /** Format: date */
+            date?: string;
+            debit?: string;
+            narration?: string;
+            running?: components["schemas"]["Balance"];
+            /** Format: uuid */
+            sourceId?: string;
+            sourceType?: string;
+            /** Format: uuid */
+            voucherId?: string;
+            voucherType?: string;
         };
         ExpiryAction: {
             available?: boolean;
@@ -12443,6 +12656,42 @@ export interface components {
             heightMm?: string;
             label?: string;
             widthMm?: string;
+        };
+        LedgerBook: {
+            closing?: components["schemas"]["Balance"];
+            code?: string;
+            entries?: components["schemas"]["EntryView"][];
+            /** Format: date */
+            from?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            name?: string;
+            opening?: components["schemas"]["Balance"];
+            /** Format: date */
+            to?: string;
+            truncated?: boolean;
+        };
+        LedgerList: {
+            /** Format: date */
+            asOn?: string;
+            items?: components["schemas"]["LedgerView"][];
+            kinds?: string[];
+        };
+        LedgerRequest: {
+            code?: string;
+            kind: string;
+            name: string;
+        };
+        LedgerView: {
+            balance?: components["schemas"]["Balance"];
+            code?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            name?: string;
+            supplier?: boolean;
+            system?: boolean;
         };
         LegalHoldRequest: {
             legalHold: boolean;
@@ -13908,16 +14157,20 @@ export interface components {
             branchId?: string;
             branchName?: string;
             cgst?: string;
+            deviations?: components["schemas"]["Deviation"][];
             discount?: string;
             /** Format: date */
             docDate?: string;
             docNo?: string;
+            freight?: string;
             grandTotal?: string;
             /** Format: uuid */
             id?: string;
             igst?: string;
             lines?: components["schemas"]["PurchaseEntryLine"][];
             notes?: string;
+            otherCharges?: string;
+            possibleDuplicates?: string[];
             /** Format: date-time */
             postedAt?: string;
             reverseReason?: string;
@@ -13979,8 +14232,10 @@ export interface components {
         PurchaseEntryRequest: {
             /** Format: uuid */
             branchId?: string;
+            freight?: string;
             lines: components["schemas"]["PurchaseEntryLineRequest"][];
             notes?: string;
+            otherCharges?: string;
             /** Format: uuid */
             supplierId: string;
             /** Format: date */
@@ -16254,6 +16509,17 @@ export interface components {
             minTempC?: number;
             name: string;
         };
+        StoredFileInfo: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            kind?: "CSV" | "XLSX" | "PDF" | "JPEG" | "PNG";
+            originalName?: string;
+            purpose?: string;
+            sha256?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
         StrengthUnit: {
             code?: string;
             label?: string;
@@ -17021,6 +17287,23 @@ export interface components {
             tokenType?: string;
             user?: components["schemas"]["UserView"];
         };
+        TrialBalance: {
+            /** Format: date */
+            asOn?: string;
+            balanced?: boolean;
+            rows?: components["schemas"]["TrialRow"][];
+            totalCredit?: string;
+            totalDebit?: string;
+        };
+        TrialRow: {
+            code?: string;
+            credit?: string;
+            debit?: string;
+            /** Format: uuid */
+            id?: string;
+            kind?: string;
+            name?: string;
+        };
         Unit: {
             active?: boolean;
             allowsDecimal?: boolean;
@@ -17252,6 +17535,97 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listLedgers: {
+        parameters: {
+            query?: {
+                kind?: string;
+                q?: string;
+                asOn?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 1000 ledgers; balances are an amount and Dr or Cr */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerList"];
+                };
+            };
+        };
+    };
+    addLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerView"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_CODE_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerView"];
+                };
+            };
+        };
+    };
+    ledgerBook: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries oldest first, up to 2000 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBook"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBook"];
+                };
+            };
+        };
+    };
     getOpeningBalanceCheck: {
         parameters: {
             query?: never;
@@ -17272,11 +17646,33 @@ export interface operations {
             };
         };
     };
+    trialBalance: {
+        parameters: {
+            query?: {
+                asOn?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledgers the books have touched, Dr or Cr, and whether the sides agree */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalance"];
+                };
+            };
+        };
+    };
     recentActivity: {
         parameters: {
             query?: {
                 userId?: string;
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 from?: string;
                 to?: string;
                 page?: number;
@@ -18163,8 +18559,8 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "LEDGER_ACCOUNT" | "REPORT";
-                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "DEVICES" | "OTHER";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -18212,7 +18608,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "CLEAR" | "REVERSE" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "LEDGER_ACCOUNT" | "REPORT";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "CUSTOMER" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "SUPPLIER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SALESMAN" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "BANK_ACCOUNT" | "LICENSE" | "SUPPLIER_PAYMENT" | "LEDGER_ACCOUNT" | "REPORT";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -33086,6 +33482,143 @@ export interface operations {
             };
         };
     };
+    listPurchaseAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attached"][];
+                };
+            };
+            /** @description PURCHASE_INVOICE_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attached"][];
+                };
+            };
+        };
+    };
+    addPurchaseAttachment: {
+        parameters: {
+            query?: {
+                label?: string;
+            };
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attached"];
+                };
+            };
+            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attached"];
+                };
+            };
+            /** @description FILES_INFECTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attached"];
+                };
+            };
+        };
+    };
+    purchaseAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description PURCHASE_ATTACHMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    removePurchaseAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_3: {
         parameters: {
             query?: {
@@ -33905,6 +34438,131 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Rack"];
                 };
+            };
+        };
+    };
+    listRateContracts: {
+        parameters: {
+            query: {
+                supplierId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 500, by medicine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractView"][];
+                };
+            };
+            /** @description PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractView"][];
+                };
+            };
+        };
+    };
+    createRateContract: {
+        parameters: {
+            query: {
+                supplierId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractView"];
+                };
+            };
+            /** @description PURCHASE_CONTRACT_OVERLAP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractView"];
+                };
+            };
+        };
+    };
+    changeRateContract: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractView"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, PURCHASE_CONTRACT_OVERLAP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractView"];
+                };
+            };
+        };
+    };
+    removeRateContract: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

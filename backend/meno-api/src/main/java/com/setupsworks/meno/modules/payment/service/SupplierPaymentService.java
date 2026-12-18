@@ -107,11 +107,13 @@ public class SupplierPaymentService {
     private final AuditRecorder audit;
     private final AuditPeople people;
     private final Clock clock;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     SupplierPaymentService(SupplierPaymentStore store, SupplierPaymentProperties properties, SupplierLookup suppliers,
             SupplierTerms terms, PurchaseLedgerSource invoices, DebitNoteLedgerSource debitNotes,
             PaymentModeLookup modes, BranchDirectory branches, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, AuditPeople people, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, AuditPeople people, Clock clock,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.store = store;
         this.properties = properties;
         this.suppliers = suppliers;
@@ -126,6 +128,7 @@ public class SupplierPaymentService {
         this.audit = audit;
         this.people = people;
         this.clock = clock;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ views
@@ -315,6 +318,8 @@ public class SupplierPaymentService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SUPPLIER_PAYMENT, id,
                 "Recorded payment " + docNo + " of " + in.amount().toPlainString() + " to " + supplier.name())
                 .after(after));
+        events.publishEvent(new com.setupsworks.meno.modules.payment.api.SupplierPaymentRecorded(tenantId, branch.id(), id,
+                docNo, in.paymentDate(), supplier.id(), in.amount(), mode.code()));
         return new Created(view(tenantId, store.find(tenantId, id, false).orElseThrow(SupplierPaymentService::notFound)),
                 false);
     }
@@ -360,6 +365,8 @@ public class SupplierPaymentService {
                 "Reversed payment " + h.docNo() + " of " + h.amount().toPlainString())
                 .before(Map.of("status", h.status()))
                 .after(Map.of("status", SupplierPaymentStatus.REVERSED.name(), "reason", reason)));
+        events.publishEvent(new com.setupsworks.meno.modules.payment.api.SupplierPaymentReversed(tenantId, h.branchId(), id,
+                h.docNo(), today()));
         return view(tenantId, store.find(tenantId, id, false).orElseThrow(SupplierPaymentService::notFound));
     }
 

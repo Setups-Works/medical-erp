@@ -61,7 +61,7 @@ Every number below that is not arithmetic comes from configuration (ADR-0014), r
 | GST and cess rate | `hsn_tax` (effective-dated) | 3004 → 5 % (illustrative) |
 | Rounding mode of the grand total | tenant setting `billing.round_to` | nearest ₹1 |
 | Cash discount before/after tax | tenant setting `billing.cash_discount_on` | ⚠ VERIFY |
-| Scheme-before-trade-discount order | tenant setting `pricing.discount_order` | ⚠ VERIFY |
+| Scheme-before-trade-discount order | tenant setting `pricing.discount_order` (`SCHEME_FIRST` default, `TRADE_FIRST`), built 18-12-2026 for purchase entry; Java `GstCalculator.DiscountOrder`, TS `discountOrder`, vectors in `schemes/free-and-scheme.json` | ⚠ VERIFY |
 | Discount caps | `pricing.discount_caps_enabled`; item, category, party, customer-group, role and business settings | disabled by default |
 | Near-expiry window | branch setting `inventory.near_expiry_days` | 90 |
 | Valuation method | company setting `inventory.valuation` | weighted average |

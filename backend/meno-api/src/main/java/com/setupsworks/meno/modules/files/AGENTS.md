@@ -52,3 +52,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 
 ## Used by medicine photos (CAT-13, 18-12-2026)
 `catalog` stores photos with `purpose` ITEM_IMAGE and the kinds JPEG / PNG (the sniffer already told these apart); it keeps its own `item_image` rows pointing at `stored_file`.
+
+## Attachments (PLT-24, V202612182600)
+- `files.api.Attachments` (add / list / open / remove) links a stored file to any owner by `owner_type` + `owner_id` (`document_attachment`). The owning module checks that the owner exists and who may see or change it (first user: `purchase.PurchaseAttachmentService`, owner `PURCHASE_INVOICE`). Attaching and removing are audited.
+- Virus scan: `VirusScanner` speaks clamd INSTREAM. It runs only when `meno.files.clamav.host` is set (default off); a FOUND answer is `FILES_INFECTED` (422), and a scanner that cannot be reached is `FILES_SCAN_UNAVAILABLE` (503), so nothing unchecked is stored while a scanner is configured. Without a host there is no scan: say so when you describe the feature.
+- Retention (R-09, V202612182900): `retain_until` is set by the owner module from `attachments.retention_years`; `remove` refuses before that day or under `attachments.legal_hold` (`FILES_RETENTION_ACTIVE`). Nothing is deleted by age.
+- Not built: object clean-up, other owners' screens (prescriptions keep their own vault).

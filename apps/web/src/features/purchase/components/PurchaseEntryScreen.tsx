@@ -16,6 +16,7 @@ import { useCreatePurchaseInvoice, useMedicineSearch } from "../entryQueries";
 import { useOrderOptions, useRateLookup } from "../queries";
 import { PurchaseInvoiceView } from "./PurchaseInvoiceView";
 import { PurchaseLineRow } from "./PurchaseLineRow";
+import { RateContractsPanel } from "./RateContractsPanel";
 import { SearchPicker } from "./SearchPicker";
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
@@ -28,7 +29,7 @@ function EntryForm() {
   const create = useCreatePurchaseInvoice();
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<PurchaseEntryForm>({ resolver: zodResolver(purchaseEntryForm), defaultValues: { supplierId: "", branchId: "", supplierInvoiceNo: "", supplierInvoiceDate: today(), notes: "", lines: [] } });
+  const form = useForm<PurchaseEntryForm>({ resolver: zodResolver(purchaseEntryForm), defaultValues: { supplierId: "", branchId: "", supplierInvoiceNo: "", supplierInvoiceDate: today(), notes: "", freight: "", otherCharges: "", lines: [] } });
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
 
@@ -63,6 +64,8 @@ function EntryForm() {
           supplierInvoiceNo: v.supplierInvoiceNo,
           supplierInvoiceDate: v.supplierInvoiceDate,
           notes: blank(v.notes),
+          freight: blank(v.freight),
+          otherCharges: blank(v.otherCharges),
           lines: v.lines.map((l) => ({
             itemId: l.itemId, batchNo: l.batchNo, expiry: l.expiry, qty: l.qty, freeQty: blank(l.freeQty), rate: l.rate, mrp: l.mrp,
             ptr: blank(l.ptr), pts: blank(l.pts), sellingRate: blank(l.sellingRate), schemePct: blank(l.schemePct), discountPct: blank(l.discountPct),
@@ -120,10 +123,17 @@ function EntryForm() {
         <Field label="Invoice date" error={errors.supplierInvoiceDate?.message}>
           <Controller control={form.control} name="supplierInvoiceDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} max={today()} />} />
         </Field>
+        <Field label="Freight" optional hint="Billed without GST; shared over the lines by value into each batch's cost." error={errors.freight?.message}>
+          <Input inputMode="decimal" maxLength={12} autoComplete="off" data-testid="purchase-freight" {...form.register("freight")} />
+        </Field>
+        <Field label="Other charges" optional hint="Packing, loading and the like." error={errors.otherCharges?.message}>
+          <Input inputMode="decimal" maxLength={12} autoComplete="off" data-testid="purchase-other-charges" {...form.register("otherCharges")} />
+        </Field>
         <Field label="Notes" optional error={errors.notes?.message} className="md:col-span-2">
           <Textarea rows={2} {...form.register("notes")} />
         </Field>
       </Card>
+      {form.watch("supplierId") && <RateContractsPanel supplierId={form.watch("supplierId")} />}
       <Card className="flex flex-col gap-3">
         <SearchPicker
           label="Add a medicine"

@@ -6247,7 +6247,42 @@ const invoiceFlag = () => {
 // ---- purchase invoice entry (/purchase/invoices/new). Mock totals only: one rate, same state.
 type MockEntry = Record<string, unknown> & { id: string; status: string; version: number };
 const mockEntries: MockEntry[] = [];
+const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
+const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
+// ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
+const mockLedgers: Record<string, unknown>[] = [
+  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c3", code: "SUP-S1", name: "Sample Distributors", kind: "LIABILITY", system: false, supplier: true, balance: { amount: "1008.00", side: "CR" } },
+];
+const booksHandlers = [
+  http.get(`${API}/accounting/ledgers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    return HttpResponse.json({ asOn: "2026-12-18", kinds: ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"], items: mockLedgers.filter((l) => !q || String(l.name).toLowerCase().includes(q)) });
+  })),
+  http.post(`${API}/accounting/ledgers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { name: string; kind: string; code?: string };
+    if (mockLedgers.some((l) => String(l.name).toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already a ledger with this name.");
+    const row = { id: crypto.randomUUID(), code: b.code || `L${String(mockLedgers.length + 1).padStart(4, "0")}`, name: b.name.trim(), kind: b.kind, system: false, supplier: false, balance: { amount: "0.00", side: null } };
+    mockLedgers.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.get(`${API}/accounting/ledgers/:id/entries`, withAuth(({ params }) => {
+    const l = mockLedgers.find((x) => x.id === params.id);
+    if (!l) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "This ledger doesn't exist.");
+    const cr = l.name === "Sample Distributors";
+    return HttpResponse.json({ id: l.id, code: l.code, name: l.name, kind: l.kind, from: "2026-12-01", to: "2026-12-18", opening: { amount: "0.00", side: null }, truncated: false, closing: l.balance,
+      entries: [{ date: "2026-12-18", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", debit: cr ? null : (l.balance as { amount: string }).amount, credit: cr ? "1008.00" : null, running: l.balance }] });
+  })),
+  http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    return HttpResponse.json({ asOn: "2026-12-18", balanced: true, totalDebit: "954.00", totalCredit: "954.00",
+      rows: mockLedgers.map((l) => ({ id: l.id, code: l.code, name: l.name, kind: l.kind, debit: (l.balance as { side: string }).side === "DR" ? (l.balance as { amount: string }).amount : null, credit: (l.balance as { side: string }).side === "CR" ? "954.00" : null })) });
+  })),
+];
 const purchaseEntryHandlers = [
   http.get(
     `${API}/items/search`,
@@ -6275,6 +6310,32 @@ const purchaseEntryHandlers = [
   http.get(`${API}/purchase-invoices/:id`, withAuth(({ params }) => {
     const e = mockEntries.find((x) => x.id === params.id);
     return e ? HttpResponse.json(e) : problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+  })),
+  http.get(`${API}/purchase-invoices/:id/attachments`, withAuth(({ params }) => HttpResponse.json(mockAttachments.filter((a) => a.ownerId === params.id)))),
+  http.post(`${API}/purchase-invoices/:id/attachments`, withAuth(async ({ params, request }) => {
+    const file = (await request.formData()).get("file");
+    if (!(file instanceof File)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "This file isn't a type we accept here.");
+    const row = { id: crypto.randomUUID(), ownerType: "PURCHASE_INVOICE", ownerId: String(params.id), label: "Supplier bill", file: { id: crypto.randomUUID(), originalName: file.name, kind: "PDF", sizeBytes: file.size } };
+    mockAttachments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/purchase-invoices/:id/attachments/:attachmentId`, withAuth(({ params }) => {
+    const at = mockAttachments.findIndex((a) => a.id === params.attachmentId);
+    if (at < 0) return problem(404, "PURCHASE_ATTACHMENT_NOT_FOUND", "This attachment doesn't exist.");
+    mockAttachments.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/rate-contracts`, withAuth(() => HttpResponse.json(mockContracts))),
+  http.post(`${API}/rate-contracts`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Record<string, string>;
+    const row = { id: crypto.randomUUID(), itemName: mockItems().find((m) => m.id === b.itemId)?.name ?? "Medicine", discountPct: b.discountPct ?? "0", version: 0, ...b };
+    mockContracts.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/rate-contracts/:id`, withAuth(({ params }) => {
+    const at = mockContracts.findIndex((c) => c.id === params.id);
+    if (at >= 0) mockContracts.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
   })),
   http.post(`${API}/purchase-invoices/:id/post`, withAuth(({ params }) => {
     const e = mockEntries.find((x) => x.id === params.id);
@@ -10467,6 +10528,7 @@ export const builtHandlers = [
   ...shortcutHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,
+  ...booksHandlers,
   ...reorderHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,

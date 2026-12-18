@@ -26,7 +26,7 @@ public enum ActivityModule {
             AuditEntity.ITEM_CATEGORY, AuditEntity.STORAGE_CONDITION, AuditEntity.SALT, AuditEntity.COMPOSITION,
             AuditEntity.BRAND, AuditEntity.SCHEDULE_RULE)),
     PARTIES("Suppliers and customers", EnumSet.of(AuditEntity.SUPPLIER, AuditEntity.CUSTOMER, AuditEntity.CUSTOMER_GROUP, AuditEntity.CUSTOMER_CREDIT,
-            AuditEntity.SUPPLIER_PRICE)),
+            AuditEntity.SUPPLIER_PRICE, AuditEntity.RATE_CONTRACT)),
     DOCUMENTS("Document masters", EnumSet.of(AuditEntity.SALESMAN, AuditEntity.TRANSPORTER,
             AuditEntity.TERMS_CONDITION, AuditEntity.NARRATION, AuditEntity.PAYMENT_MODE, AuditEntity.SALES_ROUTE,
             AuditEntity.CUSTOMER_SALES_SETUP)),
@@ -40,6 +40,7 @@ public enum ActivityModule {
             AuditEntity.BATCH, AuditEntity.BATCH_CATEGORY)),
     DATA("Imports and files", EnumSet.of(AuditEntity.FILE, AuditEntity.IMPORT_JOB, AuditEntity.BULK_UPDATE_JOB,
             AuditEntity.IMPORT_TEMPLATE_JOB)),
+    ACCOUNTS("Accounts", EnumSet.of(AuditEntity.VOUCHER, AuditEntity.LEDGER)),
     DEVICES("Devices and counters", EnumSet.of(AuditEntity.DEVICE, AuditEntity.PRINTER_PROFILE,
             AuditEntity.COUNTER)),
     OTHER("Other", EnumSet.noneOf(AuditEntity.class));
