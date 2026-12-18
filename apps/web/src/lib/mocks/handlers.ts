@@ -6247,6 +6247,8 @@ const invoiceFlag = () => {
 // ---- purchase invoice entry (/purchase/invoices/new). Mock totals only: one rate, same state.
 type MockEntry = Record<string, unknown> & { id: string; status: string; version: number };
 const mockEntries: MockEntry[] = [];
+const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
+const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
 const purchaseEntryHandlers = [
   http.get(
@@ -6275,6 +6277,32 @@ const purchaseEntryHandlers = [
   http.get(`${API}/purchase-invoices/:id`, withAuth(({ params }) => {
     const e = mockEntries.find((x) => x.id === params.id);
     return e ? HttpResponse.json(e) : problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+  })),
+  http.get(`${API}/purchase-invoices/:id/attachments`, withAuth(({ params }) => HttpResponse.json(mockAttachments.filter((a) => a.ownerId === params.id)))),
+  http.post(`${API}/purchase-invoices/:id/attachments`, withAuth(async ({ params, request }) => {
+    const file = (await request.formData()).get("file");
+    if (!(file instanceof File)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "This file isn't a type we accept here.");
+    const row = { id: crypto.randomUUID(), ownerType: "PURCHASE_INVOICE", ownerId: String(params.id), label: "Supplier bill", file: { id: crypto.randomUUID(), originalName: file.name, kind: "PDF", sizeBytes: file.size } };
+    mockAttachments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/purchase-invoices/:id/attachments/:attachmentId`, withAuth(({ params }) => {
+    const at = mockAttachments.findIndex((a) => a.id === params.attachmentId);
+    if (at < 0) return problem(404, "PURCHASE_ATTACHMENT_NOT_FOUND", "This attachment doesn't exist.");
+    mockAttachments.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/rate-contracts`, withAuth(() => HttpResponse.json(mockContracts))),
+  http.post(`${API}/rate-contracts`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Record<string, string>;
+    const row = { id: crypto.randomUUID(), itemName: mockItems().find((m) => m.id === b.itemId)?.name ?? "Medicine", discountPct: b.discountPct ?? "0", version: 0, ...b };
+    mockContracts.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/rate-contracts/:id`, withAuth(({ params }) => {
+    const at = mockContracts.findIndex((c) => c.id === params.id);
+    if (at >= 0) mockContracts.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
   })),
   http.post(`${API}/purchase-invoices/:id/post`, withAuth(({ params }) => {
     const e = mockEntries.find((x) => x.id === params.id);

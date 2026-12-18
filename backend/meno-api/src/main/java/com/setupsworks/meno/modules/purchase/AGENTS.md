@@ -106,3 +106,5 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Not built: creating the draft purchase invoice from the mapped lines (purchase entry, `POST /api/v1/purchase-invoices`, exists to build on), Excel files, per-distributor CSV templates (INT-04), PDF / photo bills (PUR-16).
 
 - Purchase entry: freight and other charges (PUR-06) are spread by taxable value in `domain/LandedCost`, never by hand; a posted invoice keeps the charges it was posted with.
+- Rate contracts (PTY-14): `RateContractService` / `RateContractStore` / `domain/RateContractRules`; entry reads them for deviations and for the scheme free packs (contract first, then `free_qty_scheme`, read by SQL because purchase cannot depend on pricing). Flags never block.
+- Bill attachments (PUR-10): `PurchaseAttachmentService` checks the invoice and permission and delegates to `files.api.Attachments` (which audits). Types and size are tenant settings `attachments.*`.

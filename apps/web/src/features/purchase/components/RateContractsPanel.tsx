@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, DatePicker, Field, Input, Skeleton, formatDate } from "@meno/ui";
+import { Button, Callout, Card, DatePicker, Field, Input, Skeleton, formatDate, isoDateInZone } from "@meno/ui";
 import { rateContractForm, type RateContractForm } from "@meno/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -13,7 +13,8 @@ import { useAddRateContract, useMedicineSearch, useRateContracts, useRemoveRateC
 import { SearchPicker } from "./SearchPicker";
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
-const EMPTY: RateContractForm = { itemId: "", itemName: "", agreedRate: "", discountPct: "", schemeBuy: "", schemeFree: "", creditDays: "", validFrom: "", validTo: "" };
+// A contract starts today unless the person says otherwise.
+const empty = (): RateContractForm => ({ itemId: "", itemName: "", agreedRate: "", discountPct: "", schemeBuy: "", schemeFree: "", creditDays: "", validFrom: isoDateInZone("Asia/Kolkata"), validTo: "" });
 
 /** What this supplier agreed per medicine and between which dates (PTY-14). Purchase entry flags lines that break it. */
 export function RateContractsPanel({ supplierId }: { supplierId: string }) {
@@ -26,7 +27,7 @@ export function RateContractsPanel({ supplierId }: { supplierId: string }) {
   const q = searchTerm(useDebouncedValue(text));
   const medicines = useMedicineSearch(q);
   const picker = useRef<HTMLInputElement | null>(null);
-  const form = useForm<RateContractForm>({ resolver: zodResolver(rateContractForm), defaultValues: EMPTY });
+  const form = useForm<RateContractForm>({ resolver: zodResolver(rateContractForm), defaultValues: empty() });
   const { errors } = form.formState;
   const canManage = permissions.has("purchase.ratecontract.manage");
   if (!permissions.has("purchase.ratecontract.view")) return null;
@@ -34,7 +35,7 @@ export function RateContractsPanel({ supplierId }: { supplierId: string }) {
   const onSubmit = form.handleSubmit(async (v) => {
     try {
       await add.mutateAsync({ itemId: v.itemId, agreedRate: blank(v.agreedRate), discountPct: blank(v.discountPct), schemeBuy: blank(v.schemeBuy), schemeFree: blank(v.schemeFree), creditDays: v.creditDays === "" ? undefined : Number(v.creditDays), validFrom: v.validFrom, validTo: blank(v.validTo) });
-      form.reset(EMPTY);
+      form.reset(empty());
       setOpen(false);
     } catch {
       /* shown from add.error */
@@ -83,7 +84,7 @@ export function RateContractsPanel({ supplierId }: { supplierId: string }) {
           </div>
           <div className="flex gap-2">
             <Button type="button" loading={add.isPending} onClick={() => void onSubmit()} data-testid="contract-save">Save contract</Button>
-            <Button type="button" variant="outline" onClick={() => { form.reset(EMPTY); setOpen(false); }}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => { form.reset(empty()); setOpen(false); }}>Cancel</Button>
           </div>
         </div>
       )}
