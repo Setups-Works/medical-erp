@@ -6,12 +6,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Schedule H / H1 register page limits: configuration, not code (rule 13). All builder's choices, Prakalya to confirm
+ * Schedule H / H1 / X register page limits: configuration, not code (rule 13). All builder's choices, Prakalya to confirm
  * (modules/compliance/AGENTS.md). {@code schedules} are the drug-schedule codes this page may show; only codes that are
  * also in the tenant's drug schedule list are offered, so a code the platform list does not have never appears.
  */
 @ConfigurationProperties("meno.compliance.register")
-public record RegisterProperties(@DefaultValue({ "H", "H1", "NDPS" }) List<String> schedules,
+public record RegisterProperties(@DefaultValue({ "H", "H1", "X", "NDPS" }) List<String> schedules,
         @DefaultValue("H1") String defaultSchedule, @DefaultValue("PHARMACY_AUDIT") String defaultPurpose,
         @DefaultValue("2") int searchMinChars, @DefaultValue("1096") int maxRangeDays,
         @DefaultValue("25") int defaultPageSize, @DefaultValue("100") int maxPageSize,

@@ -308,7 +308,7 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
-- description: Schedule H / H1 register view from captured prescriptions; every read
+- description: Configured schedule register view from captured prescriptions; every read
     is purpose-logged.
   name: Schedule registers
 - description: "Bills the counter sets aside while a customer fetches something. A\

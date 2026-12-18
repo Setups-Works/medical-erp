@@ -17,6 +17,18 @@ async function open(page: Page, mock?: string) {
 }
 
 test.describe("Schedule H / H1 register", () => {
+  test("opens the existing register from the Statutory Registers route", async ({ page }) => {
+    test.setTimeout(60_000);
+    await signUpThroughForm(page);
+    await useMock(page, "sample");
+    await page.goto("/compliance/registers/");
+    await expect(page.getByRole("heading", { level: 1, name: "Statutory registers" })).toBeVisible();
+    await expect(page.getByTestId("register-row")).toHaveCount(3);
+    await expect(page.getByTestId("register-notes")).toContainText(
+      "Counter billing is not built yet, so entries come from captured prescriptions, not from sales.",
+    );
+  });
+
   test("says entries come from prescriptions not sales, that opening it is logged, and starts empty", async ({ page }) => {
     await open(page);
     const notes = page.getByTestId("register-notes");
