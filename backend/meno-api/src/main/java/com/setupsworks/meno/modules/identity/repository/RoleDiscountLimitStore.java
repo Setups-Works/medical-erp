@@ -42,6 +42,17 @@ public class RoleDiscountLimitStore {
         return Optional.ofNullable(all(tenantId).get(role));
     }
 
+    /** A user with several roles is bounded by the strictest configured cap across those roles. */
+    public Optional<BigDecimal> maxForUser(UUID tenantId, UUID userId) {
+        return Optional.ofNullable(jdbc.queryForObject("""
+                select min(l.max_discount_pct)
+                  from user_role ur
+                  join app_user u on u.id = ur.user_id and u.tenant_id = ?
+                  join role_discount_limit l on l.tenant_id = u.tenant_id and l.role = ur.role
+                 where u.id = ? and u.tenant_id = ? and l.max_discount_pct is not null""",
+                BigDecimal.class, tenantId, userId, tenantId));
+    }
+
     /**
      * Stores the cap if the row is still at {@code expectedVersion} (0 = no row yet). Returns false when someone
      * else got there first.

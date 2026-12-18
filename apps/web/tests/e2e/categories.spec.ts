@@ -19,8 +19,10 @@ test.describe("medicine categories", () => {
     };
     await openAdd("add-category");
     await group.getByLabel("Name").fill("Tablets");
+    await group.getByLabel("Maximum discount (%)").fill("7.5");
     await group.getByRole("button", { name: "Save" }).click();
     await expect(categories.getByText("Tablets", { exact: true })).toBeVisible();
+    await expect(categories.getByText("Max discount 7.50%", { exact: true })).toBeVisible();
 
     await categories.getByRole("button", { name: "Add sub-group" }).click();
     await group.getByLabel("New sub-group of Tablets").fill("Coated");

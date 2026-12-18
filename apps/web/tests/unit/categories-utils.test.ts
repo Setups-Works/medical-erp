@@ -38,9 +38,15 @@ describe("storage condition helpers", () => {
 
 describe("category and storage forms (same rules as the API)", () => {
   it("needs a name of 1–100 characters", () => {
-    expect(categoryForm.safeParse({ name: "  " }).success).toBe(false);
-    expect(categoryForm.safeParse({ name: "x".repeat(101) }).success).toBe(false);
-    expect(categoryForm.safeParse({ name: "Tablets" }).success).toBe(true);
+    expect(categoryForm.safeParse({ name: "  ", maxDiscountPct: "" }).success).toBe(false);
+    expect(categoryForm.safeParse({ name: "x".repeat(101), maxDiscountPct: "" }).success).toBe(false);
+    expect(categoryForm.safeParse({ name: "Tablets", maxDiscountPct: "" }).success).toBe(true);
+  });
+
+  it("accepts an optional maximum discount only from 0 to 100 with up to 2 decimals", () => {
+    expect(categoryForm.safeParse({ name: "Tablets", maxDiscountPct: "12.5" }).success).toBe(true);
+    expect(categoryForm.safeParse({ name: "Tablets", maxDiscountPct: "100.01" }).success).toBe(false);
+    expect(categoryForm.safeParse({ name: "Tablets", maxDiscountPct: "1.234" }).success).toBe(false);
   });
 
   it("checks temperatures: a number with one decimal from -100 to 100, lowest not above highest", () => {

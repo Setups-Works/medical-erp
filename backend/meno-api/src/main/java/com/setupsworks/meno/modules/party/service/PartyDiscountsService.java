@@ -24,6 +24,11 @@ class PartyDiscountsService implements PartyDiscounts {
     public Optional<Defaults> of(UUID tenantId, UUID partyId) {
         return store.terms(tenantId, partyId).filter(t -> !"DOCTOR".equals(t.partyType()))
                 .map(t -> new Defaults(t.discountPct() != null ? t.discountPct() : t.groupDiscountPct(),
-                        t.cashDiscountPct(), t.specialDiscountPct()));
+                        t.cashDiscountPct(), t.specialDiscountPct(), minimum(t.maxDiscountPct(),
+                                t.groupMaxDiscountPct())));
+    }
+
+    private static java.math.BigDecimal minimum(java.math.BigDecimal first, java.math.BigDecimal second) {
+        return first == null ? second : second == null || first.compareTo(second) <= 0 ? first : second;
     }
 }

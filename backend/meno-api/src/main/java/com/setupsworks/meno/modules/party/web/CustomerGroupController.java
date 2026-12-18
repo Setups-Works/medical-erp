@@ -36,11 +36,13 @@ import org.springframework.web.bind.annotation.RestController;
 class CustomerGroupController {
 
     record CustomerGroupRequest(@NotBlank(message = "Enter a name.") @Size(max = 100) String name,
-            @Size(max = 10) String discountPct, @Size(max = 20) String creditLimit, Integer creditDays,
+            @Size(max = 10) String discountPct, @Size(max = 6) String maxDiscountPct,
+            @Size(max = 20) String creditLimit, Integer creditDays,
             @NotNull Boolean active) {
 
         CustomerGroupService.GroupInput input() {
-            return new CustomerGroupService.GroupInput(name, discountPct, creditLimit, creditDays, active);
+            return new CustomerGroupService.GroupInput(name, discountPct, maxDiscountPct, creditLimit, creditDays,
+                    active);
         }
     }
 

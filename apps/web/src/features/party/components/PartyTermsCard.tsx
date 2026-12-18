@@ -11,7 +11,13 @@ import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCustomerGroups, usePartyTerms, useSetOpeningBalance, useSetPartyDiscounts, useSetPartyGroup } from "../groupQueries";
 
 const NONE = "none";
-const API_FIELDS = { PARTY_OPENING_AMOUNT_INVALID: "amount", PARTY_OPENING_SIDE_REQUIRED: "side" } as const;
+const OPENING_API_FIELDS = {
+  PARTY_OPENING_AMOUNT_INVALID: "amount",
+  PARTY_OPENING_SIDE_REQUIRED: "side",
+} as const;
+const DISCOUNTS_API_FIELDS = {
+  PARTY_DISCOUNT_MAX_INVALID: "maxDiscountPct",
+} as const;
 const DISCOUNTS = [
   ["discountPct", "Discount %"],
   ["cashDiscountPct", "Cash discount %"],
@@ -35,7 +41,7 @@ function OpeningForm({ id, terms }: { id: string; terms: PartyTerms }) {
     try {
       await save.mutateAsync({ body: { amount: v.amount, side: v.side || undefined }, version: terms.version ?? 0 });
     } catch (e) {
-      setFormError(applyApiError(e, form.setError, API_FIELDS));
+      setFormError(applyApiError(e, form.setError, OPENING_API_FIELDS));
     }
   });
   return (
@@ -71,27 +77,40 @@ function GroupPicker({ id, terms }: { id: string; terms: PartyTerms }) {
   );
 }
 
-/** Default discounts (PTY-27) that new sale and purchase documents copy. Blank = not set. */
+/** Default discounts (PTY-27) and an optional maximum discount cap (PRC-06). */
 function DiscountsForm({ id, terms, customer }: { id: string; terms: PartyTerms; customer: boolean }) {
   const save = useSetPartyDiscounts(id);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PartyDiscountsFormValues>({
     resolver: zodResolver(partyDiscountsForm),
-    defaultValues: { discountPct: terms.discountPct ?? "", cashDiscountPct: terms.cashDiscountPct ?? "", specialDiscountPct: terms.specialDiscountPct ?? "" },
+    defaultValues: {
+      discountPct: terms.discountPct ?? "",
+      cashDiscountPct: terms.cashDiscountPct ?? "",
+      specialDiscountPct: terms.specialDiscountPct ?? "",
+      maxDiscountPct: terms.maxDiscountPct ?? "",
+    },
   });
   const { errors, isSubmitting, isDirty } = form.formState;
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await save.mutateAsync({ body: { discountPct: v.discountPct, cashDiscountPct: v.cashDiscountPct, specialDiscountPct: v.specialDiscountPct }, version: terms.version ?? 0 });
+      await save.mutateAsync({
+        body: {
+          discountPct: v.discountPct,
+          cashDiscountPct: v.cashDiscountPct,
+          specialDiscountPct: v.specialDiscountPct,
+          maxDiscountPct: v.maxDiscountPct,
+        },
+        version: terms.version ?? 0,
+      });
     } catch (e) {
-      setFormError(problemMessage(e, "Couldn't save the discounts."));
+      setFormError(applyApiError(e, form.setError, DISCOUNTS_API_FIELDS));
     }
   });
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3" data-testid="party-discounts">
       <p className="text-[13px] text-ink-3">
-        New bills copy these. Blank means none{customer && terms.groupDiscountPct && !terms.discountPct ? `; the group gives ${terms.groupDiscountPct}% discount` : ""}.
+        New bills copy the default discounts. The maximum is a separate cap; blank inherits the customer group&rsquo;s cap when set. Cap enforcement is off until enabled in Pricing settings.
       </p>
       {formError && <Callout tone="critical">{formError}</Callout>}
       <div className="grid gap-3 sm:grid-cols-3">
@@ -101,6 +120,9 @@ function DiscountsForm({ id, terms, customer }: { id: string; terms: PartyTerms;
           </Field>
         ))}
       </div>
+      <Field label="Maximum discount (%)" error={errors.maxDiscountPct?.message} hint={customer && terms.groupMaxDiscountPct ? `Optional. Customer group cap: ${terms.groupMaxDiscountPct}%.` : "Optional cap for this party."}>
+        <Input inputMode="decimal" className="font-mono" data-testid="discount-maxDiscountPct" {...form.register("maxDiscountPct")} />
+      </Field>
       <Button type="submit" size="sm" className="self-start" loading={isSubmitting} disabled={!isDirty} data-testid="discounts-save">
         Save discounts
       </Button>
@@ -132,7 +154,11 @@ export function PartyTermsCard({ id, customer }: { id: string; customer: boolean
             <DiscountsForm key={`d-${terms.data.version}`} id={id} terms={terms.data} customer={customer} />
           ) : (
             <p className="text-[13.5px] text-ink">
-              Discounts: <span className="font-mono tabular-nums">{[terms.data.discountPct, terms.data.cashDiscountPct, terms.data.specialDiscountPct].some(Boolean) ? DISCOUNTS.map(([name, label]) => (terms.data[name] ? `${label} ${terms.data[name]}` : null)).filter(Boolean).join(" · ") : "none"}</span>
+              Discounts and cap: <span className="font-mono tabular-nums">{[terms.data.discountPct, terms.data.cashDiscountPct, terms.data.specialDiscountPct, terms.data.maxDiscountPct, terms.data.groupMaxDiscountPct].some(Boolean) ? [
+                ...DISCOUNTS.map(([name, label]) => (terms.data[name] ? `${label} ${terms.data[name]}` : null)),
+                terms.data.maxDiscountPct && `Maximum discount ${terms.data.maxDiscountPct}`,
+                !terms.data.maxDiscountPct && terms.data.groupMaxDiscountPct && `Group maximum ${terms.data.groupMaxDiscountPct}`,
+              ].filter(Boolean).join(" · ") : "none"}</span>
             </p>
           )}
           {canOpening ? (

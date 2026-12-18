@@ -1,6 +1,8 @@
 package com.setupsworks.meno.modules.catalog.repository;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -21,17 +23,19 @@ import org.springframework.stereotype.Repository;
 public class CategoryStore {
 
     public record Row(UUID id, String kind, UUID parentId, String parentName, String name, boolean active,
-            Instant updatedAt, long version) {
+            BigDecimal maxDiscountPct, Instant updatedAt, long version) {
     }
 
     private static final String SELECT = """
-            select c.id, c.kind, c.parent_id, p.name as parent_name, c.name, c.is_active, c.updated_at, c.version
+            select c.id, c.kind, c.parent_id, p.name as parent_name, c.name, c.is_active, c.max_discount_pct,
+                   c.updated_at, c.version
               from item_category c left join item_category p on p.id = c.parent_id and p.tenant_id = c.tenant_id
              where c.tenant_id = :tenantId""";
 
     private static final RowMapper<Row> ROW = (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getString("kind"),
             rs.getObject("parent_id", UUID.class), rs.getString("parent_name"), rs.getString("name"),
-            rs.getBoolean("is_active"), rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
+            rs.getBoolean("is_active"), rs.getBigDecimal("max_discount_pct"),
+            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -74,25 +78,29 @@ public class CategoryStore {
         return Boolean.TRUE.equals(has);
     }
 
-    public UUID insert(UUID tenantId, String kind, UUID parentId, String name, UUID userId, Instant now) {
+    public UUID insert(UUID tenantId, String kind, UUID parentId, String name, BigDecimal maxDiscountPct,
+            UUID userId, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""
-                insert into item_category (id, tenant_id, kind, parent_id, name, created_at, created_by, updated_at,
-                                           updated_by)
-                values (:id, :tenantId, :kind, :parentId, :name, :now, :userId, :now, :userId)""",
+                insert into item_category (id, tenant_id, kind, parent_id, name, max_discount_pct, created_at,
+                                           created_by, updated_at, updated_by)
+                values (:id, :tenantId, :kind, :parentId, :name, :maxDiscountPct, :now, :userId, :now, :userId)""",
                 new MapSqlParameterSource("id", id).addValue("tenantId", tenantId).addValue("kind", kind)
-                        .addValue("parentId", parentId).addValue("name", name).addValue("now", Timestamp.from(now))
-                        .addValue("userId", userId));
+                        .addValue("parentId", parentId).addValue("name", name)
+                        .addValue("maxDiscountPct", maxDiscountPct, Types.NUMERIC)
+                        .addValue("now", Timestamp.from(now)).addValue("userId", userId));
         return id;
     }
 
-    public void update(UUID tenantId, UUID id, String name, boolean active, UUID userId, Instant now) {
+    public void update(UUID tenantId, UUID id, String name, boolean active, BigDecimal maxDiscountPct, UUID userId,
+            Instant now) {
         jdbc.update("""
-                update item_category set name = :name, is_active = :active, updated_at = :now, updated_by = :userId,
-                       version = version + 1
+                update item_category set name = :name, is_active = :active, max_discount_pct = :maxDiscountPct,
+                       updated_at = :now, updated_by = :userId, version = version + 1
                  where tenant_id = :tenantId and id = :id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("name", name)
-                        .addValue("active", active).addValue("now", Timestamp.from(now))
+                        .addValue("active", active).addValue("maxDiscountPct", maxDiscountPct, Types.NUMERIC)
+                        .addValue("now", Timestamp.from(now))
                         .addValue("userId", userId));
     }
 }

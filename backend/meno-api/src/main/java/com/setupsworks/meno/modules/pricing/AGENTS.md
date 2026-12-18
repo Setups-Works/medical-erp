@@ -24,6 +24,12 @@ Today: audit::api, catalog::api (`package-info.java`). Planned: party::api, taxa
 ## Error codes
 Built: PRICING_ITEM_NOT_FOUND (404), PRICING_ITEM_INACTIVE (422), PRICING_QTY_INVALID (400), PRICING_DATES_INVALID (400), PRICING_SCHEME_OVERLAP (409, property `otherSchemeId`), PRICING_SCHEME_NOT_FOUND (404), PRICING_SEARCH_TOO_SHORT (400). Planned: PRICING_ABOVE_MRP, PRICING_DISCOUNT_LIMIT
 
+## PRC-06 discount-cap evaluation (Hub #200, 18-12-2026)
+- `POST /api/v1/pricing/discount-policy/check` requires `pricing.discount.evaluate` and evaluates existing item defaults plus category / parent-category, party / customer-group, all roles assigned to the current user, and the business cap. The smallest configured cap wins.
+- Category, party and customer-group caps are editable on their existing master/details screens. `pricing.discount_caps_enabled` is a tenant setting defaulting to `false` pending Prakalya's confirmation of the cap and approval rules.
+- The endpoint reports `approvalRequired`; it does not approve a discount or post a sale. POS sale posting does not exist yet, so enforcement remains incomplete. Errors: `PRICING_DISCOUNT_INVALID`, `PRICING_PARTY_NOT_FOUND`; `PRICING_ITEM_NOT_FOUND` already existed.
+- Cross-module reads use `catalog::api`, `party::api`, `identity::api` and `tenancy::api`. No pricing-owned table was added; see `docs/database/DATA_MODEL.md`.
+
 ## Module rules
 1. Must pass every case in contracts/test-vectors/pricing and /schemes.
 2. Never price above MRP.

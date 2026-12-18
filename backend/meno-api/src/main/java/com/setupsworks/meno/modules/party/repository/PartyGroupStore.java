@@ -20,17 +20,18 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PartyGroupStore {
 
-    private static final String GROUPS = "select g.id, g.name, g.discount_pct, g.credit_limit, g.credit_days, "
+    private static final String GROUPS = "select g.id, g.name, g.discount_pct, g.max_discount_pct, g.credit_limit, g.credit_days, "
             + "g.is_active, g.version, (select count(*) from party p where p.tenant_id = g.tenant_id "
             + "and p.party_group_id = g.id) as members from party_group g where g.tenant_id = :tenantId";
 
-    public record Group(UUID id, String name, BigDecimal discountPct, BigDecimal creditLimit, Integer creditDays,
-            boolean active, long version, long members) {
+    public record Group(UUID id, String name, BigDecimal discountPct, BigDecimal maxDiscountPct,
+            BigDecimal creditLimit, Integer creditDays, boolean active, long version, long members) {
     }
 
     public record Terms(String partyType, UUID groupId, String groupName, BigDecimal openingBalance,
             String openingSide, long version, BigDecimal discountPct, BigDecimal cashDiscountPct,
-            BigDecimal specialDiscountPct, BigDecimal groupDiscountPct, boolean merged) {
+            BigDecimal specialDiscountPct, BigDecimal maxDiscountPct, BigDecimal groupDiscountPct,
+            BigDecimal groupMaxDiscountPct, boolean merged) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -54,17 +55,17 @@ public class PartyGroupStore {
     /** False when the name is taken (the unique index, ignoring case). */
     public boolean insert(UUID tenantId, Group g, UUID by, Instant now) {
         return jdbc.update("""
-                insert into party_group (id, tenant_id, name, discount_pct, credit_limit, credit_days, is_active,
-                    created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :name, :discount, :limit, :days, :active, :now, :by, :now, :by)
+                insert into party_group (id, tenant_id, name, discount_pct, max_discount_pct, credit_limit, credit_days,
+                    is_active, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :name, :discount, :maxDiscount, :limit, :days, :active, :now, :by, :now, :by)
                 on conflict do nothing""", params(tenantId, g, by, now)) == 1;
     }
 
     /** False when the version moved on. A taken name raises the unique index's violation. */
     public boolean update(UUID tenantId, Group g, UUID by, Instant now) {
         return jdbc.update("""
-                update party_group set name = :name, discount_pct = :discount, credit_limit = :limit,
-                       credit_days = :days, is_active = :active, updated_at = :now, updated_by = :by,
+                update party_group set name = :name, discount_pct = :discount, max_discount_pct = :maxDiscount,
+                       credit_limit = :limit, credit_days = :days, is_active = :active, updated_at = :now, updated_by = :by,
                        version = version + 1
                  where tenant_id = :tenantId and id = :id and version = :version""",
                 params(tenantId, g, by, now).addValue("version", g.version())) == 1;
@@ -73,7 +74,8 @@ public class PartyGroupStore {
     public Optional<Terms> terms(UUID tenantId, UUID partyId) {
         return jdbc.query("""
                 select p.party_type, p.party_group_id, g.name, p.opening_balance, p.opening_side, p.version,
-                       p.discount_pct, p.cash_discount_pct, p.special_discount_pct, g.discount_pct as group_discount_pct,
+                       p.discount_pct, p.cash_discount_pct, p.special_discount_pct, p.max_discount_pct,
+                       g.discount_pct as group_discount_pct, g.max_discount_pct as group_max_discount_pct,
                        p.merged_into_id is not null as merged
                   from party p
                   left join party_group g on g.id = p.party_group_id and g.tenant_id = p.tenant_id
@@ -83,7 +85,8 @@ public class PartyGroupStore {
                         rs.getString("name"), rs.getBigDecimal("opening_balance"), rs.getString("opening_side"),
                         rs.getLong("version"), rs.getBigDecimal("discount_pct"),
                         rs.getBigDecimal("cash_discount_pct"), rs.getBigDecimal("special_discount_pct"),
-                        rs.getBigDecimal("group_discount_pct"), rs.getBoolean("merged")))
+                        rs.getBigDecimal("max_discount_pct"), rs.getBigDecimal("group_discount_pct"),
+                        rs.getBigDecimal("group_max_discount_pct"), rs.getBoolean("merged")))
                 .stream().findFirst();
     }
 
@@ -96,13 +99,14 @@ public class PartyGroupStore {
     }
 
     public boolean setDiscounts(UUID tenantId, UUID partyId, BigDecimal discount, BigDecimal cash,
-            BigDecimal special, long version, UUID by, Instant now) {
+            BigDecimal special, BigDecimal maxDiscount, long version, UUID by, Instant now) {
         return jdbc.update("""
                 update party set discount_pct = :discount, cash_discount_pct = :cash, special_discount_pct = :special,
-                       updated_at = :now, updated_by = :by, version = version + 1
+                       max_discount_pct = :maxDiscount, updated_at = :now, updated_by = :by, version = version + 1
                  where tenant_id = :tenantId and id = :id and version = :version""",
                 partyParams(tenantId, partyId, version, by, now).addValue("discount", discount, Types.NUMERIC)
-                        .addValue("cash", cash, Types.NUMERIC).addValue("special", special, Types.NUMERIC)) == 1;
+                        .addValue("cash", cash, Types.NUMERIC).addValue("special", special, Types.NUMERIC)
+                        .addValue("maxDiscount", maxDiscount, Types.NUMERIC)) == 1;
     }
 
     /**
@@ -143,14 +147,17 @@ public class PartyGroupStore {
 
     private static MapSqlParameterSource params(UUID tenantId, Group g, UUID by, Instant now) {
         return new MapSqlParameterSource("tenantId", tenantId).addValue("id", g.id()).addValue("name", g.name())
-                .addValue("discount", g.discountPct(), Types.NUMERIC).addValue("limit", g.creditLimit(), Types.NUMERIC)
+                .addValue("discount", g.discountPct(), Types.NUMERIC)
+                .addValue("maxDiscount", g.maxDiscountPct(), Types.NUMERIC)
+                .addValue("limit", g.creditLimit(), Types.NUMERIC)
                 .addValue("days", g.creditDays(), Types.INTEGER).addValue("active", g.active())
                 .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now));
     }
 
     private static Group group(ResultSet rs, int n) throws SQLException {
         return new Group(rs.getObject("id", UUID.class), rs.getString("name"), rs.getBigDecimal("discount_pct"),
-                rs.getBigDecimal("credit_limit"), rs.getObject("credit_days", Integer.class),
+                rs.getBigDecimal("max_discount_pct"), rs.getBigDecimal("credit_limit"),
+                rs.getObject("credit_days", Integer.class),
                 rs.getBoolean("is_active"), rs.getLong("version"), rs.getLong("members"));
     }
 }

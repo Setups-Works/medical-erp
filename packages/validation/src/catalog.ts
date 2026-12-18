@@ -92,8 +92,15 @@ export type BulkUpdateValues = z.output<typeof bulkUpdateForm>;
  * item_category / storage_condition constraints (V202612011400): names 1–100, temperatures -100…100 with one decimal,
  * lowest not above highest. Whether a name is free is the API's answer (…_NAME_TAKEN).
  */
+const discountPercentPattern = /^\d{1,3}(\.\d{1,2})?$/;
+
 export const categoryForm = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(100, "Use up to 100 characters.").regex(noControl, "Remove special characters."),
+  maxDiscountPct: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || discountPercentPattern.test(v), "Enter a percentage from 0 to 100, with up to 2 decimals.")
+    .refine((v) => v === "" || !discountPercentPattern.test(v) || Number(v) <= 100, "Enter a percentage from 0 to 100, with up to 2 decimals."),
 });
 export type CategoryForm = z.infer<typeof categoryForm>;
 

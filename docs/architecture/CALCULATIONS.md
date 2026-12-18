@@ -62,7 +62,7 @@ Every number below that is not arithmetic comes from configuration (ADR-0014), r
 | Rounding mode of the grand total | tenant setting `billing.round_to` | nearest ₹1 |
 | Cash discount before/after tax | tenant setting `billing.cash_discount_on` | ⚠ VERIFY |
 | Scheme-before-trade-discount order | tenant setting `pricing.discount_order` | ⚠ VERIFY |
-| Role discount cap, item max discount | `role_setting`, `item.max_discount_pct` | 10 %, 8 % |
+| Discount caps | `pricing.discount_caps_enabled`; item, category, party, customer-group, role and business settings | disabled by default |
 | Near-expiry window | branch setting `inventory.near_expiry_days` | 90 |
 | Valuation method | company setting `inventory.valuation` | weighted average |
 | MSME payment limit, TDS/TCS sections, interest basis | `tds_section`, `statutory_setting`, party | ⚠ CA |
@@ -80,7 +80,7 @@ Stock is stored in the **base unit** (tablet / ml / piece); packs are a display.
 
 ## 8. Discount caps and bill-level discount
 
-- Effective cap for a line = `min(role cap, item max discount %, party/group max)`; above it → approval (PLT-19, POS-21).
+- ⚠ When `pricing.discount_caps_enabled` is true, the effective line cap is the minimum configured item, category/parent-category, party/customer-group, current-user role and business cap. Above the cap requires approval (PLT-19, POS-21); the evaluator only reports that approval is required and does not approve or post a sale. This composition and approval policy need Prakalya's sign-off; enforcement is disabled by default.
 - **Bill discount** (₹ or %) is **allocated to lines in proportion to line amount before tax** (largest-remainder method on the last paisa) so each line's taxable value and GST stay correct. Never post a bill discount as one line without allocation.
 - MRP rule: after every discount, `rate_per_unit ≤ batch_mrp` (hard rule, PRC-08).
 
