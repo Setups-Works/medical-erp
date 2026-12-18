@@ -22,9 +22,9 @@ test.describe("onboarding data step", () => {
     await expect(page.getByTestId("data-import-opening_stock")).toHaveAttribute("href", /\/admin\/imports\/\?type=opening_stock/);
     await expect(page.getByTestId("data-template-opening_balances")).toBeVisible();
 
-    // Moving from other software: honest about direct importers.
+    // Moving from other software: says how the Import page can read its column names (a setting, off until confirmed).
     await page.getByRole("radio", { name: /current software/ }).click();
-    await expect(page.getByText(/Direct importers for other software are not built yet/)).toBeVisible();
+    await expect(page.getByText(/Import files from other pharmacy software/)).toBeVisible();
 
     // Start fresh: nothing to import, and the step is saved.
     await page.getByRole("radio", { name: /Start fresh/ }).click();
