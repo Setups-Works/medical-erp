@@ -25,7 +25,7 @@ Migration `V202612061000__sync_printer_profile_counter.sql`: tables `printer_pro
 /api/v1/sync/push, /pull (planned), /devices (built)
 
 ## POS line columns (POS-28, Hub #835)
-The existing counter stores `visible_line_columns` as a stable bit mask (V202612182200), returned by `/api/v1/sync/counters` as a list of `PosLineColumn` values. A missing value from an older client defaults to all seven optional columns on create and preserves the current value on update. The API validates unique enum values; the service enforces the same rule and the database limits the mask to `0..127`. Counter reads also accept `sales.invoice.view`; writes still require `sync.device.manage`. This config only controls which line fields render; item search, batch selection, and invoice posting are not built.
+The existing counter stores `visible_line_columns` as a stable bit mask (V202612182201), returned by `/api/v1/sync/counters` as a list of `PosLineColumn` values. A missing value from an older client defaults to all seven optional columns on create and preserves the current value on update. The API validates unique enum values; the service enforces the same rule and the database limits the mask to `0..127`. Counter reads also accept `sales.invoice.view`; writes still require `sync.device.manage`. This config only controls which line fields render; item search, batch selection, and invoice posting are not built.
 
 ## Events published
 OfflineInvoiceAccepted, SyncConflictRaised
