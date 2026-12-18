@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Copy, PartyPopper, RefreshCw, Search } from "lucide-react";
+import { Bot, Check, ChevronDown, Copy, PartyPopper, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import { PHASES } from "@/lib/phase-gate";
 import { COLUMN_TINT, useProductMap } from "@/lib/product";
 import { buildTaskPrompt } from "@/lib/phase-gate";
 import { useReports } from "@/lib/reports";
-import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose } from "@/lib/ship";
+import { FINISH_ALL_PROMPT, acceptPagePrompt, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose } from "@/lib/ship";
 
 const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Implemented", partial: "Partial", review: "In review", started: "Building", free: "To build" };
 const STATUS_TINT: Record<PageRow["status"], "green" | "amber" | "violet" | "slate"> = { completed: "green", partial: "amber", review: "violet", started: "amber", free: "slate" };
@@ -249,6 +249,14 @@ export default function AllPages() {
                   </button>
                   <Progress value={pct} className="hidden w-24 md:block" />
                   <Badge tint={STATUS_TINT[r.status]}>{STATUS_LABEL[r.status]}</Badge>
+                  {r.status !== "completed" && r.status !== "partial" && r.status !== "free" && (
+                    <Button
+                      onClick={() => void navigator.clipboard.writeText(acceptPagePrompt(r)).then(() => toast.success(`Copied the AI accept prompt for “${r.page.name}”. The AI checks it is really built, then accepts it.`))}
+                      title="An AI agent verifies the page is fully built (evidence per feature) and accepts it, or lists what is missing"
+                    >
+                      <Bot className="size-3.5" /> Accept with AI
+                    </Button>
+                  )}
                   {admin && r.status !== "completed" && r.status !== "partial" && r.status !== "free" &&
                     (confirm === r.page.id ? (
                       <span className="flex items-center gap-1.5">

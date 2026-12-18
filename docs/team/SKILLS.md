@@ -13,6 +13,7 @@ Every skill exists twice with the same steps: `.claude/skills/<name>/SKILL.md` (
 | `self-merge` | "merge my PR when green" | The self-merge gate: all checks green, current, reviewed, `--merge`, never `--admin`, never `main`; then confirms the Hub ticked |
 | `fix-ci` | "CI failed", "fix the checks" | Reads the failing job log, reproduces locally, fixes the cause on the branch |
 | `research-rule` | a missing or ⚠ rule | Web research (official sources first), records source and confidence, builds it as configuration, flags `@prakalya` |
+| `accept-page` | "accept the <X> page", Hub → Accept with AI | Verifies a page is really built (evidence per feature, merged PR, not partial) and accepts it, or lists what is missing |
 | `close-phase` | "close out P3", "what is left in P4" | Diagnoses why a phase gate is closed and clears it |
 | `review-merge` | "review the PRs" (maintainers) | Reviews and merges open PRs, makes the Hub agree |
 | `audit-software` | "audit the software" | Read-only promised-vs-built gap list in `docs/planning/AUDIT_<date>.md` |
