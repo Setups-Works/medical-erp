@@ -41,7 +41,7 @@ test.describe("warehouses, default warehouses and cold-chain medicines", () => {
     await form.getByRole("button", { name: "Save" }).click();
     await expect(page.getByTestId("warehouse-list").getByText("Receiving godown")).toBeHidden();
     await page.getByRole("radio", { name: "All" }).click();
-    await expect(page.getByText("Inactive", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("warehouse-list").getByText("Inactive", { exact: true })).toBeVisible();
   });
 
   test("a new medicine remembers its default warehouses and a cold-chain medicine is listed", async ({ page }) => {
