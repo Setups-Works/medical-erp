@@ -42158,6 +42158,18 @@ components:
           type: string
         template:
           type: string
+    SalesPrintEInvoice:
+      type: object
+      properties:
+        ackAt:
+          type: string
+          format: date-time
+        ackNo:
+          type: string
+        irn:
+          type: string
+        signedQr:
+          type: string
     SalesPrintLetterhead:
       type: object
       properties:
@@ -42205,6 +42217,8 @@ components:
     SalesPrintView:
       type: object
       properties:
+        einvoice:
+          $ref: "#/components/schemas/SalesPrintEInvoice"
         history:
           type: array
           items:
@@ -42229,7 +42243,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PrintTemplateOption"
+        upiUri:
+          type: string
         verifyToken:
+          type: string
+        wording:
+          $ref: "#/components/schemas/SalesPrintWording"
+    SalesPrintWording:
+      type: object
+      properties:
+        bankDetails:
+          type: string
+        declaration:
+          type: string
+        headerLines:
+          type: string
+        terms:
           type: string
     SalesReportItemPage:
       type: object
