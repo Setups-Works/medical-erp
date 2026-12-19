@@ -38,7 +38,8 @@ class PaymentReminderController {
 
     @Schema(name = "PartyReminderRequest")
     record PartyReminderRequest(@NotNull @Size(min = 1, max = 5) List<@NotNull @Min(0) @Max(60) Integer> daysBefore,
-            boolean viaInApp, boolean viaSms) {
+            boolean viaInApp, boolean viaSms, boolean viaEmail, boolean viaWhatsapp, boolean whatsappOptIn,
+            @Min(1) @Max(90) Integer overdueEveryDays) {
     }
 
     private final PaymentReminderService service;
@@ -64,7 +65,8 @@ class PaymentReminderController {
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody PartyReminderRequest r) {
         Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
-        return tagged(service.set(id, r.daysBefore(), r.viaInApp(), r.viaSms(), version));
+        return tagged(service.set(id, new PaymentReminderService.RuleInput(r.daysBefore(), r.viaInApp(), r.viaSms(),
+                r.viaEmail(), r.viaWhatsapp(), r.whatsappOptIn(), r.overdueEveryDays()), version));
     }
 
     @Operation(operationId = "clearPartyReminders", summary = "Remove the payment reminders", description = "If-Match: the rule's version.")

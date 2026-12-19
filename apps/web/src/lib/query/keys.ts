@@ -346,6 +346,13 @@ export const keys = {
   wholesaleDashboard: ["wholesale-dashboard"] as const,
 
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
+  pos: {
+    all: ["pos"] as const,
+    options: ["pos", "options"] as const,
+    items: (branchId: string, q: string) => ["pos", "items", branchId, q] as const,
+    quote: (bill: unknown) => ["pos", "quote", bill] as const,
+    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
+  },
   sales: {
     all: ["sales"] as const,
     dashboard: ["sales", "dashboard"] as const,
@@ -472,9 +479,6 @@ export const keys = {
     options: ["goods-receipts", "options"] as const,
     // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
     pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
-  },
-  pos: {
-    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
   },
   // suspended / held bills (sales /api/v1/sales/held-bills, POS-09)
   heldBills: {

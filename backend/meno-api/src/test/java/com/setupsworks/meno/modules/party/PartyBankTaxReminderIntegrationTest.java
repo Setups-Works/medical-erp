@@ -26,6 +26,7 @@ import com.setupsworks.meno.modules.identity.domain.AppUser;
 import com.setupsworks.meno.modules.identity.repository.AppUserRepository;
 import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.modules.notification.api.SmsSender;
+import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 import com.setupsworks.meno.modules.platform.api.ReferenceLookup;
 import com.setupsworks.meno.modules.reporting.service.PaymentReminderRunner;
 import com.setupsworks.meno.security.TenantContext;
@@ -230,6 +231,119 @@ class PartyBankTaxReminderIntegrationTest {
         call(get("/api/v1/reports/msme-payables"), staff(owner, "BILLING_OPERATOR"), null, null).andExpect(status().isForbidden());
     }
 
+
+    @Test
+    void moreBankAccountsAndAUpiIdAreKeptWithinTheLimit() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "bankmany", "items-terms");
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "bankmany2", "items-terms");
+        UUID supplier = party(owner, "SUPPLIER", "Omega Distributors", null);
+        String url = "/api/v1/suppliers/" + supplier + "/bank-account";
+        setting(owner, "party.bank_max_accounts", "3");
+
+        call(post(url + "/accounts"), owner.bearer(), bankWithUpi("111122223333", "omega@okhdfc"), null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PAYMENT_BANK_PRIMARY_FIRST"));
+        call(put(url), owner.bearer(), bankWithUpi(NUMBER, "Omega.Main@OkHdfc"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.upiId").value("omega.main@okhdfc")).andExpect(jsonPath("$.account.primary").value(true));
+        call(put(url), owner.bearer(), bankWithUpi(NUMBER, "no spaces@bank"), "\"0\"").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PAYMENT_BANK_UPI_INVALID"));
+
+        String added = call(post(url + "/accounts"), owner.bearer(), bankWithUpi("111122223333", null), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.others.length()").value(1)).andExpect(jsonPath("$.others[0].primary").value(false))
+                .andExpect(jsonPath("$.others[0].accountLast4").value("3333")).andReturn().getResponse().getContentAsString();
+        assertThat(added).doesNotContain("111122223333");
+        String extra = JsonPath.read(added, "$.others[0].id");
+        call(post(url + "/accounts"), owner.bearer(), bankWithUpi("444455556666", null), null).andExpect(status().isOk());
+        call(post(url + "/accounts"), owner.bearer(), bankWithUpi("777788889999", null), null).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PAYMENT_BANK_TOO_MANY"));
+        call(get(url), stranger.bearer(), null, null).andExpect(status().isNotFound());
+        call(post(url + "/accounts"), stranger.bearer(), bankWithUpi("111122223333", null), null).andExpect(status().isNotFound());
+        call(delete(url + "/accounts/" + extra), stranger.bearer(), null, null).andExpect(status().isNotFound());
+
+        // The extra account becomes the main one; the old main one can then be removed, the new main one cannot.
+        call(post(url + "/accounts/" + extra + "/make-primary"), owner.bearer(), null, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.accountLast4").value("3333")).andExpect(jsonPath("$.others.length()").value(2));
+        call(delete(url + "/accounts/" + extra), owner.bearer(), null, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PAYMENT_BANK_PRIMARY_KEPT"));
+        String old = JsonPath.read(call(get(url), owner.bearer(), null, null).andReturn().getResponse().getContentAsString(), "$.others[0].id");
+        call(delete(url + "/accounts/" + old), owner.bearer(), null, null).andExpect(status().isOk()).andExpect(jsonPath("$.others.length()").value(1));
+        call(post(url + "/accounts"), staff(owner, "BILLING_OPERATOR"), bankWithUpi("111122223333", null), null).andExpect(status().isForbidden());
+
+        // With approval on, an extra account waits like any change; the approver adds it.
+        setting(owner, "party.bank_approval_enabled", "true");
+        String pending = JsonPath.read(call(post(url + "/accounts"), owner.bearer(), bankWithUpi("999900001111", null), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pending.kind").value("ADD")).andExpect(jsonPath("$.others.length()").value(1))
+                .andReturn().getResponse().getContentAsString(), "$.pending.id");
+        call(post(url + "/accounts/" + extra + "/make-primary"), owner.bearer(), null, null).andExpect(status().isOk());
+        call(post(url + "/changes/" + pending + "/approve"), staff(owner, "OWNER"), null, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.others.length()").value(2)).andExpect(jsonPath("$.pending").doesNotExist());
+    }
+
+    @Test
+    void remindersCanGoByEmailAndWhatsAppAndRepeatAfterTheDueDate() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "remind3", "items-terms");
+        UUID customer = party(owner, "CUSTOMER", "Sigma Chemist", null);
+        String url = REMINDERS.replace("{id}", customer.toString());
+        setting(owner, "party.payment_reminders_enabled", "true");
+        when(emailSender.enabled()).thenReturn(true);
+        when(whatsApp.enabled()).thenReturn(true);
+
+        String full = "{\"daysBefore\":[2],\"viaInApp\":true,\"viaSms\":false,\"viaEmail\":true,\"viaWhatsapp\":true,\"whatsappOptIn\":true,\"overdueEveryDays\":7}";
+        call(put(url), owner.bearer(), full, null).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_REMINDER_PHONE_REQUIRED"));
+        jdbc("update party set phone = '9876543210' where id = ?", owner, customer);
+        call(put(url), owner.bearer(), full, null).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_REMINDER_EMAIL_REQUIRED"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into party_contact (id, tenant_id, party_id, contact_type, person, email, mobile, created_at, updated_at)
+                values (?, ?, ?, 'PRIMARY', 'Sigma Person', 'accounts@sigma.example', '9876543210', now(), now())""",
+                Uuids.v7(), owner.tenantId(), customer));
+        call(put(url), owner.bearer(), full.replace("\"whatsappOptIn\":true", "\"whatsappOptIn\":false"), null)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_REMINDER_WHATSAPP_CONSENT_REQUIRED"));
+        call(put(url), owner.bearer(), full.replace("\"overdueEveryDays\":7", "\"overdueEveryDays\":120"), null).andExpect(status().isBadRequest());
+        call(put(url), owner.bearer(), full, null).andExpect(status().isOk()).andExpect(jsonPath("$.viaEmail").value(true))
+                .andExpect(jsonPath("$.viaWhatsapp").value(true)).andExpect(jsonPath("$.overdueEveryDays").value(7));
+
+        // Due in 2 days (rule day) and one 15 days late (the second weekly repeat: 14).
+        openBill(owner, customer, "E-1", TODAY.minusDays(10), TODAY.plusDays(2), "DR");
+        openBill(owner, customer, "E-2", TODAY.minusDays(45), TODAY.minusDays(15), "DR");
+        int first = TenantContext.callAs(owner.tenantId(), owner.userId(), runner::run);
+        int second = TenantContext.callAs(owner.tenantId(), owner.userId(), runner::run);
+        assertThat(first).isEqualTo(2);
+        assertThat(second).isZero();
+        verify(emailSender, times(2)).send(org.mockito.ArgumentMatchers.argThat(m -> m != null && m.subject().startsWith("Payment reminder")));
+        verify(whatsApp, times(2)).send(any(WhatsAppSender.OutgoingWhatsApp.class));
+        assertThat(count(owner, "select count(*) from party_reminder_sent where days_before = -14")).isEqualTo(1);
+    }
+
+    @Test
+    void theUdyamCertificateIsUploadedDownloadedAndRemoved() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "udyam", "items-terms");
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "udyam2", "items-terms");
+        UUID supplier = party(owner, "SUPPLIER", "Tau Works", null);
+        String url = "/api/v1/parties/" + supplier + "/udyam-certificate";
+        byte[] pdf = "%PDF-1.4 synthetic".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "udyam.pdf", "application/pdf", pdf);
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(org.springframework.http.HttpMethod.PUT, url).file(file)
+                .header("Authorization", owner.bearer())).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_UDYAM_REQUIRED"));
+        call(put("/api/v1/parties/" + supplier + "/tax"), owner.bearer(), tax(null, false, null, "SMALL", "UDYAM-TN-00-0000003", null), "\"0\"").andExpect(status().isOk());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(org.springframework.http.HttpMethod.PUT, url).file(file)
+                .header("Authorization", owner.bearer())).andExpect(status().isNoContent());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(org.springframework.http.HttpMethod.PUT, url).file(file)
+                .header("Authorization", stranger.bearer())).andExpect(status().isNotFound());
+        call(get("/api/v1/parties/" + supplier + "/tax"), owner.bearer(), null, null).andExpect(jsonPath("$.hasUdyamCertificate").value(true));
+        var body = mvc.perform(get(url).header("Authorization", owner.bearer())).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertThat(body).isEqualTo(pdf);
+        mvc.perform(get(url).header("Authorization", stranger.bearer())).andExpect(status().isNotFound());
+        call(delete(url), staff(owner, "BILLING_OPERATOR"), null, null).andExpect(status().isForbidden());
+        call(delete(url), owner.bearer(), null, null).andExpect(status().isNoContent());
+        mvc.perform(get(url).header("Authorization", owner.bearer())).andExpect(status().isNotFound());
+    }
+
+    private static String bankWithUpi(String number, String upi) {
+        return """
+                {"holderName":"Omega Distributors","ifsc":"HDFC0001234","accountNumber":"%s","confirmAccountNumber":"%s","upiId":%s}"""
+                .formatted(number, number, q(upi));
+    }
+
     private static String bank() {
         return """
                 {"holderName":"Alpha Distributors","ifsc":"HDFC0001234","accountNumber":"%s","confirmAccountNumber":"%s"}"""
@@ -244,7 +358,7 @@ class PartyBankTaxReminderIntegrationTest {
     }
 
     private static String reminder(String days, boolean inApp, boolean sms) {
-        return "{\"daysBefore\":%s,\"viaInApp\":%s,\"viaSms\":%s}".formatted(days, inApp, sms);
+        return "{\"daysBefore\":%s,\"viaInApp\":%s,\"viaSms\":%s,\"viaEmail\":false,\"viaWhatsapp\":false,\"whatsappOptIn\":false}".formatted(days, inApp, sms);
     }
 
     private static String q(String s) {
@@ -322,4 +436,7 @@ class PartyBankTaxReminderIntegrationTest {
 
     @MockitoBean
     SmsSender sms;
+
+    @MockitoBean
+    WhatsAppSender whatsApp;
 }

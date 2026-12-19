@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.pricing.api.DiscountLimit;
 import com.setupsworks.meno.modules.catalog.api.CatalogDiscountCaps;
 import com.setupsworks.meno.modules.identity.api.RoleDiscountLimits;
 import com.setupsworks.meno.modules.party.api.PartyDiscounts;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Evaluates configured caps without changing an invoice; sales posting is not implemented yet. */
 @Service
-public class DiscountPolicyService {
+public class DiscountPolicyService implements DiscountLimit {
 
     static final String EVALUATE = "pricing.discount.evaluate";
     private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
@@ -48,6 +49,27 @@ public class DiscountPolicyService {
 
     public record Result(boolean enabled, String requestedDiscountPct, String maxDiscountPct,
             boolean allowed, boolean approvalRequired) {
+    }
+
+    /**
+     * The limit a bill is held to. The business-wide highest discount and the person's role limit always apply; the
+     * medicine's and the customer's caps join them only while {@code pricing.discount_caps_enabled} is on.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal maximumPct(UUID itemId, UUID partyId) {
+        List<BigDecimal> caps = new ArrayList<>();
+        caps.add(BigDecimal.valueOf(settings.number("pricing.max_discount_percent")));
+        roles.currentUserMaxDiscountPct().ifPresent(caps::add);
+        if (settings.flag("pricing.discount_caps_enabled")) {
+            UUID tenantId = TenantContext.requireTenantId();
+            catalog.forItem(tenantId, itemId).map(CatalogDiscountCaps.ItemCaps::maxDiscountPct)
+                    .ifPresent(caps::add);
+            if (partyId != null) {
+                parties.of(tenantId, partyId).map(Defaults::maxDiscountPct).ifPresent(caps::add);
+            }
+        }
+        return caps.stream().min(BigDecimal::compareTo).orElse(HUNDRED);
     }
 
     @Transactional(readOnly = true)

@@ -28,19 +28,31 @@ export const partyTaxForm = z
   });
 export type PartyTaxFormValues = z.output<typeof partyTaxForm>;
 
-/** Days before the due date, typed as "7, 3, 0": one to five whole numbers from 0 to 60 (PTY-21). */
-export const partyReminderForm = z.object({
-  days: z
-    .string()
-    .trim()
-    .min(1, "Enter the days, like 7, 3, 0.")
-    .refine((v) => {
-      const parts = v.split(/[\s,]+/).filter(Boolean);
-      return parts.length >= 1 && parts.length <= 5 && parts.every((p) => /^\d{1,2}$/.test(p) && Number(p) <= 60);
-    }, "Enter 1 to 5 numbers from 0 to 60, like 7, 3, 0."),
-  viaInApp: z.boolean(),
-  viaSms: z.boolean(),
-}).refine((v) => v.viaInApp || v.viaSms, { path: ["viaInApp"], message: "Choose at least one way to remind." });
+/**
+ * Reminders (PTY-21). Days before the due date, typed as "7, 3, 0": one to five whole numbers from 0 to 60. Optionally
+ * repeat every N days after the due date (1 to 90). WhatsApp needs the customer's agreement ticked.
+ */
+export const partyReminderForm = z
+  .object({
+    days: z
+      .string()
+      .trim()
+      .min(1, "Enter the days, like 7, 3, 0.")
+      .refine((v) => {
+        const parts = v.split(/[\s,]+/).filter(Boolean);
+        return parts.length >= 1 && parts.length <= 5 && parts.every((p) => /^\d{1,2}$/.test(p) && Number(p) <= 60);
+      }, "Enter 1 to 5 numbers from 0 to 60, like 7, 3, 0."),
+    overdueEveryDays: z.string().trim().refine((v) => v === "" || (/^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 90), "Enter 1 to 90 days, or leave it empty."),
+    viaInApp: z.boolean(),
+    viaSms: z.boolean(),
+    viaEmail: z.boolean(),
+    viaWhatsapp: z.boolean(),
+    whatsappOptIn: z.boolean(),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.viaInApp && !v.viaSms && !v.viaEmail && !v.viaWhatsapp) ctx.addIssue({ code: "custom", path: ["viaInApp"], message: "Choose at least one way to remind." });
+    if (v.viaWhatsapp && !v.whatsappOptIn) ctx.addIssue({ code: "custom", path: ["whatsappOptIn"], message: "WhatsApp goes only to a customer who agreed. Tick that they agreed." });
+  });
 export type PartyReminderFormValues = z.output<typeof partyReminderForm>;
 
 /** "7, 3, 0" to [7, 3, 0]. */

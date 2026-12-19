@@ -27,31 +27,39 @@ public class SalesLedgerQueries {
             return byCustomer;
         }
         jdbc.query("""
-                select i.party_id, i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.grand_total
+                select i.party_id, i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.grand_total - coalesce((select sum(p.amount) from sales_payment p
+                           where p.tenant_id = i.tenant_id and p.invoice_id = i.id and p.tender <> 'CREDIT'), 0) as owed
                   from sales_invoice i
                   join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
                  where i.tenant_id = :tenantId and i.party_id in (:ids) and i.status = 'POSTED'
+                   -- a counter bill paid in full is not owed (POS-07); one without payment rows is owed whole
+                   and i.grand_total > coalesce((select sum(p.amount) from sales_payment p
+                           where p.tenant_id = i.tenant_id and p.invoice_id = i.id and p.tender <> 'CREDIT'), 0)
                  order by i.doc_date, i.id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("ids", customerIds),
                 rs -> {
                     byCustomer.computeIfAbsent(rs.getObject("party_id", UUID.class), k -> new java.util.ArrayList<>())
                             .add(new LedgerInvoice(rs.getObject("id", UUID.class), rs.getString("doc_no"),
                                     rs.getObject("doc_date", LocalDate.class), rs.getObject("branch_id", UUID.class),
-                                    rs.getString("branch_name"), rs.getBigDecimal("grand_total")));
+                                    rs.getString("branch_name"), rs.getBigDecimal("owed")));
                 });
         return byCustomer;
     }
 
     public List<LedgerInvoice> postedInvoices(UUID tenantId, UUID customerId) {
         return jdbc.query("""
-                select i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.grand_total
+                select i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name, i.grand_total - coalesce((select sum(p.amount) from sales_payment p
+                           where p.tenant_id = i.tenant_id and p.invoice_id = i.id and p.tender <> 'CREDIT'), 0) as owed
                   from sales_invoice i
                   join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
                  where i.tenant_id = :tenantId and i.party_id = :customerId and i.status = 'POSTED'
+                   -- a counter bill paid in full is not owed (POS-07); one without payment rows is owed whole
+                   and i.grand_total > coalesce((select sum(p.amount) from sales_payment p
+                           where p.tenant_id = i.tenant_id and p.invoice_id = i.id and p.tender <> 'CREDIT'), 0)
                  order by i.doc_date, i.id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("customerId", customerId),
                 (rs, n) -> new LedgerInvoice(rs.getObject("id", UUID.class), rs.getString("doc_no"),
                         rs.getObject("doc_date", LocalDate.class), rs.getObject("branch_id", UUID.class),
-                        rs.getString("branch_name"), rs.getBigDecimal("grand_total")));
+                        rs.getString("branch_name"), rs.getBigDecimal("owed")));
     }
 }

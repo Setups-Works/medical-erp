@@ -4991,6 +4991,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{id}/udyam-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the Udyam certificate */
+        get: operations["downloadUdyamCertificate"];
+        /** Upload or replace the Udyam certificate (PDF, JPEG or PNG, at most 5 MB) */
+        put: operations["uploadUdyamCertificate"];
+        post?: never;
+        /** Remove the Udyam certificate */
+        delete: operations["removeUdyamCertificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{partyId}/licences/{licenceId}/scan": {
         parameters: {
             query?: never;
@@ -5947,6 +5966,77 @@ export interface paths {
          */
         put: operations["updateSetting"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a counter bill: invoice, payments and stock in one transaction */
+        post: operations["posPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines with their sellable batches, first expiry first
+         * @description By name, brand, generic name, salt, manufacturer, code or barcode.
+         */
+        get: operations["posItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Branches, payment modes and counter settings for the billing screen */
+        get: operations["posOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Price a bill without saving it */
+        post: operations["posQuote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8549,6 +8639,66 @@ export interface paths {
          */
         put: operations["saveSupplierBankAccount"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/bank-account/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add another bank account
+         * @description After the main one; at most party.bank_max_accounts in all. With approval on it waits like a change.
+         */
+        post: operations["addSupplierBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an extra bank account
+         * @description The main account can't be removed.
+         */
+        delete: operations["removeSupplierBankAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}/make-primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an extra account the main one
+         * @description Needs party.bank.approve while approval is on.
+         */
+        post: operations["makeSupplierBankAccountPrimary"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14275,21 +14425,37 @@ export interface components {
         };
         PartyReminderRequest: {
             daysBefore: number[];
+            /** Format: int32 */
+            overdueEveryDays?: number;
+            viaEmail?: boolean;
             viaInApp?: boolean;
             viaSms?: boolean;
+            viaWhatsapp?: boolean;
+            whatsappOptIn?: boolean;
         };
         PartyReminderView: {
             configured?: boolean;
             daysBefore?: number[];
+            emailAvailable?: boolean;
             featureOn?: boolean;
+            hasEmail?: boolean;
+            hasPhone?: boolean;
+            /** Format: int32 */
+            overdueEveryDays?: number;
+            /** Format: int32 */
+            overdueMaxSends?: number;
             /** Format: uuid */
             partyId?: string;
             partyType?: string;
             smsAvailable?: boolean;
             /** Format: int64 */
             version?: number;
+            viaEmail?: boolean;
             viaInApp?: boolean;
             viaSms?: boolean;
+            viaWhatsapp?: boolean;
+            whatsappAvailable?: boolean;
+            whatsappOptIn?: boolean;
         };
         PartyRoleLinkRequest: {
             /** Format: uuid */
@@ -14321,6 +14487,7 @@ export interface components {
         };
         PartyTaxView: {
             gstin?: string;
+            hasUdyamCertificate?: boolean;
             /** Format: int32 */
             msmeAgreementDays?: number;
             msmeCategories?: components["schemas"]["LookupItem"][];
@@ -14392,9 +14559,11 @@ export interface components {
             /** Format: uuid */
             id?: string;
             ifsc?: string;
+            kind?: string;
             mine?: boolean;
             /** Format: date-time */
             requestedAt?: string;
+            upiId?: string;
         };
         PendingOrderLine: {
             /** Format: uuid */
@@ -14721,6 +14890,129 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        PosBatch: {
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: uuid */
+            id?: string;
+            mrp?: string;
+            onHandQty?: string;
+            rate?: string;
+        };
+        PosBill: {
+            changeDue?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            paymentLabel?: string;
+            replayed?: boolean;
+            tendered?: string;
+        };
+        PosBillRequest: {
+            billDiscountPct?: string;
+            /** Format: uuid */
+            branchId?: string;
+            customerName?: string;
+            lines: components["schemas"]["PosLineRequest"][];
+            /** Format: uuid */
+            partyId?: string;
+            payments?: components["schemas"]["PosPaymentRequest"][];
+            /** Format: uuid */
+            prescriptionId?: string;
+        };
+        PosItem: {
+            barcodeMatch?: boolean;
+            batches?: components["schemas"]["PosBatch"][];
+            code?: string;
+            composition?: string;
+            discontinued?: boolean;
+            genericName?: string;
+            gstRate?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            id?: string;
+            manufacturerName?: string;
+            name?: string;
+            packLabel?: string;
+            schedule?: string;
+            unitsPerPack?: string;
+        };
+        PosItems: {
+            items?: components["schemas"]["PosItem"][];
+        };
+        PosLineRequest: {
+            /** Format: uuid */
+            batchId: string;
+            discountPct?: string;
+            fefoReason?: string;
+            /** Format: uuid */
+            itemId: string;
+            looseQty?: string;
+            qty?: string;
+        };
+        PosLineView: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            billDiscount?: string;
+            cess?: string;
+            discount?: string;
+            discountPct?: string;
+            /** Format: date */
+            expiryDate?: string;
+            gst?: string;
+            gstRate?: string;
+            hsnCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            looseQty?: string;
+            manufacturerName?: string;
+            mrp?: string;
+            packLabel?: string;
+            qty?: string;
+            rate?: string;
+            schedule?: string;
+            taxable?: string;
+            total?: string;
+        };
+        PosOption: {
+            code?: string;
+            label?: string;
+        };
+        PosOptions: {
+            branches?: components["schemas"]["PosOption"][];
+            fefoOverride?: boolean;
+            looseSale?: boolean;
+            maxDiscountPct?: string;
+            tenders?: components["schemas"]["PosOption"][];
+            upiId?: string;
+        };
+        PosPaymentRequest: {
+            amount: string;
+            reference?: string;
+            tender: string;
+        };
+        PosQuote: {
+            lines?: components["schemas"]["PosLineView"][];
+            totals?: components["schemas"]["PosTotals"];
+        };
+        PosTotals: {
+            billDiscount?: string;
+            cess?: string;
+            cgst?: string;
+            grandTotal?: string;
+            igst?: string;
+            itemDiscount?: string;
+            roundOff?: string;
+            sgst?: string;
+            subTotal?: string;
+            taxable?: string;
         };
         PracticeSessionView: {
             /** Format: date-time */
@@ -17447,6 +17739,9 @@ export interface components {
         SupplierBank: {
             account?: components["schemas"]["SupplierBankAccount"];
             approvalRequired?: boolean;
+            /** Format: int32 */
+            maxAccounts?: number;
+            others?: components["schemas"]["SupplierBankAccount"][];
             pending?: components["schemas"]["PendingBankChange"];
         };
         SupplierBankAccount: {
@@ -17454,9 +17749,13 @@ export interface components {
             bankName?: string;
             branchName?: string;
             holderName?: string;
+            /** Format: uuid */
+            id?: string;
             ifsc?: string;
+            primary?: boolean;
             /** Format: date-time */
             updatedAt?: string;
+            upiId?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -17467,6 +17766,7 @@ export interface components {
             confirmAccountNumber: string;
             holderName: string;
             ifsc: string;
+            upiId?: string;
         };
         SupplierClaimBranch: {
             code?: string;
@@ -31584,6 +31884,123 @@ export interface operations {
             };
         };
     };
+    downloadUdyamCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description PARTY_NOT_FOUND, PARTY_UDYAM_CERTIFICATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    uploadUdyamCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_UDYAM_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeUdyamCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_NOT_FOUND, PARTY_UDYAM_CERTIFICATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     licenceScan: {
         parameters: {
             query?: never;
@@ -34264,6 +34681,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingList"];
+                };
+            };
+        };
+    };
+    posPost: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosBillRequest"];
+            };
+        };
+        responses: {
+            /** @description The same Idempotency-Key again: the earlier bill */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosBill"];
+                };
+            };
+            /** @description Posted */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosBill"];
+                };
+            };
+            /** @description SALES_POS_* or a prescription / credit rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosBill"];
+                };
+            };
+        };
+    };
+    posItems: {
+        parameters: {
+            query: {
+                q: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosItems"];
+                };
+            };
+            /** @description SALES_POS_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosItems"];
+                };
+            };
+        };
+    };
+    posOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosOptions"];
+                };
+            };
+        };
+    };
+    posQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosBillRequest"];
+            };
+        };
+        responses: {
+            /** @description Lines and totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
+                };
+            };
+            /** @description SALES_POS_* (batch, stock, discount, tax or MRP rule) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
                 };
             };
         };
@@ -41574,6 +42120,168 @@ export interface operations {
             };
             /** @description PAYMENT_VAULT_NOT_CONFIGURED */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    addSupplierBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierBankRequest"];
+            };
+        };
+        responses: {
+            /** @description Added, or waiting for approval */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, PAYMENT_BANK_* */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_SUPPLIER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_BANK_PRIMARY_FIRST, PAYMENT_BANK_CHANGE_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_BANK_TOO_MANY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    removeSupplierBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BANK_ACCOUNT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_BANK_PRIMARY_KEPT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    makeSupplierBankAccountPrimary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BANK_ACCOUNT_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
