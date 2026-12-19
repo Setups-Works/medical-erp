@@ -5,17 +5,47 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { setShortcutOverrides, shortcutOverrides, watchShortcutOverrides } from "@/config/shortcuts";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { useSessionUser } from "@/lib/session";
 
 // ---------------------------------------------------------------- my own keys (MKT-08)
 
 export const useMyShortcuts = () => useQuery({ queryKey: keys.shortcuts, queryFn: () => api.get("/api/v1/me/shortcuts"), staleTime: 5 * 60_000 });
 
-/** Keeps the registry answering with this person's keys: mount once in the app shell. */
+const cacheKey = (userId: string) => `meno.shortcuts.${userId}`;
+
+function readCache(userId: string): Map<string, string> | null {
+  try {
+    const raw = window.localStorage.getItem(cacheKey(userId));
+    return raw ? new Map(Object.entries(JSON.parse(raw) as Record<string, string>)) : null;
+  } catch {
+    return null; // storage blocked or damaged: the server copy will fill in
+  }
+}
+
+/**
+ * Keeps the registry answering with this person's keys: mount once in the app shell. The server copy is the truth; the last
+ * one is kept on this computer, per person, so the desktop app (and a counter PC that lost its network) still has the
+ * person's own keys until it can ask again (MKT-08 "synced to desktop").
+ */
 export function useApplyMyShortcuts() {
   const mine = useMyShortcuts();
+  const userId = useSessionUser()?.id;
   useEffect(() => {
-    if (mine.data) setShortcutOverrides(new Map((mine.data.items ?? []).map((i) => [i.shortcutId ?? "", i.keys ?? ""])));
-  }, [mine.data]);
+    if (!userId || mine.data) return;
+    const cached = readCache(userId);
+    if (cached) setShortcutOverrides(cached);
+  }, [userId, mine.data]);
+  useEffect(() => {
+    if (!mine.data) return;
+    const next = new Map((mine.data.items ?? []).map((i) => [i.shortcutId ?? "", i.keys ?? ""]));
+    setShortcutOverrides(next);
+    if (!userId) return;
+    try {
+      window.localStorage.setItem(cacheKey(userId), JSON.stringify(Object.fromEntries(next)));
+    } catch {
+      /* storage full or blocked: nothing to keep */
+    }
+  }, [mine.data, userId]);
 }
 
 /** Re-renders when the person's keys change, so a list shows the keys in force. */

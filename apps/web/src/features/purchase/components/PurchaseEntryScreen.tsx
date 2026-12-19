@@ -9,6 +9,7 @@ import { purchaseEntryForm, type PurchaseEntryForm } from "@meno/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -43,6 +44,7 @@ function EntryForm() {
   const medicineQ = searchTerm(useDebouncedValue(medicineText));
   const medicines = useMedicineSearch(medicineQ);
   const medicineInput = useRef<HTMLInputElement | null>(null);
+  const supplierInput = useRef<HTMLInputElement | null>(null);
   const branches = options.data?.branches ?? [];
   const maxLines = options.data?.maxLines;
 
@@ -80,6 +82,26 @@ function EntryForm() {
     }
   });
 
+  // NAV-05: the transaction keys of KEYBOARD_SHORTCUTS.md. F10 saves the draft here; posting is the next step on the saved invoice.
+  const changeSupplier = () => { setSupplierName(null); form.setValue("supplierId", ""); setTimeout(() => supplierInput.current?.focus(), 0); };
+  useGridShortcuts({
+    item: () => medicineInput.current?.focus(),
+    party: () => (supplierName ? changeSupplier() : supplierInput.current?.focus()),
+    batch: () => { const last = lines.fields.length - 1; if (last >= 0) form.setFocus(`lines.${last}.batchNo`); },
+    save: () => void onSubmit(),
+    newLine: () => medicineInput.current?.focus(),
+  });
+  // Ctrl+Delete removes the line the cursor is in (the same key as the order grids).
+  const onLinesKey = (e: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!e.ctrlKey || e.key !== "Delete") return;
+    const row = (e.target as HTMLElement).closest("li");
+    const at = row ? Array.from(e.currentTarget.children).indexOf(row) : -1;
+    if (at < 0) return;
+    e.preventDefault();
+    lines.remove(at);
+    medicineInput.current?.focus();
+  };
+
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="purchase-entry" onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void onSubmit(); } }}>
       <PageHeader eyebrow="Purchase" title="Create purchase invoice" description="Enter the supplier's bill, check the totals, then post it into stock." className="mb-0" />
@@ -90,7 +112,7 @@ function EntryForm() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[12.5px] text-ink-3">Supplier</span>
               <span className="text-[13.5px] font-medium text-ink" data-testid="purchase-supplier">{supplierName}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => { setSupplierName(null); form.setValue("supplierId", ""); }}>Change</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={changeSupplier}>Change</Button>
             </div>
           ) : (
             <SearchPicker
@@ -105,6 +127,7 @@ function EntryForm() {
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches."
               fieldError={errors.supplierId?.message}
+              inputRef={supplierInput}
               onPick={(id) => {
                 setSupplierName(supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "");
                 form.setValue("supplierId", id, { shouldValidate: true });
@@ -152,12 +175,13 @@ function EntryForm() {
         />
         {errors.lines?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.lines.message}</p>}
         {lines.fields.length > 0 && (
-          <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
+          <ul onKeyDown={onLinesKey} className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
             {lines.fields.map((l, i) => (
               <PurchaseLineRow key={l.id} form={form} index={i} agreed={agreed.get(l.itemId)} onRemove={() => { lines.remove(i); medicineInput.current?.focus(); }} />
             ))}
           </ul>
         )}
+        <p className="hidden text-[12.5px] text-ink-3 sm:block">F2 medicine · F3 supplier · F5 batch · F10 save · Ctrl+Delete remove line</p>
         <p className="text-[12.5px] text-ink-3">Rates are per pack and before GST. Tax and totals are worked out when you save.</p>
       </Card>
       <Button type="submit" className="self-start" loading={isSubmitting} data-testid="purchase-save">
