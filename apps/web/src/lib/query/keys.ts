@@ -342,10 +342,12 @@ export const keys = {
 
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
   sales: {
+    all: ["sales"] as const,
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
+    printOptions: ["sales", "print-options"] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,

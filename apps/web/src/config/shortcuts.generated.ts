@@ -36,7 +36,7 @@ export const SHORTCUTS: readonly ShortcutSpec[] = [
   {"id":"nav.goto.z","group":"goto","keys":"G Z","action":"Statutory registers","route":"/compliance/registers","live":true},
   {"id":"nav.goto.,","group":"goto","keys":"G ,","action":"Settings home","route":"/admin","live":true},
   {"id":"nav.new.s","group":"create","keys":"N S","action":"New POS bill","route":"/sales/pos","live":true},
-  {"id":"nav.new.i","group":"create","keys":"N I","action":"New sales invoice","route":"/sales/invoices/new","live":false},
+  {"id":"nav.new.i","group":"create","keys":"N I","action":"New sales invoice","route":"/sales/invoices/new","live":true},
   {"id":"nav.new.o","group":"create","keys":"N O","action":"New sales order"},
   {"id":"nav.new.q","group":"create","keys":"N Q","action":"New purchase order","route":"/purchase/orders/new","live":true},
   {"id":"nav.new.u","group":"create","keys":"N U","action":"New purchase invoice","route":"/purchase/invoices/new","live":true},

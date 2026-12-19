@@ -4,12 +4,24 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.inventory.api.StockIssues;
+import com.setupsworks.meno.modules.party.api.PartyDiscounts;
+import com.setupsworks.meno.modules.tenancy.api.FinancialYearLookup;
+import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules.StatusFilter;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
@@ -42,6 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SalesInvoiceService {
 
     public static final String VIEW = "sales.invoice.view";
+    public static final String CREATE = "sales.invoice.create";
+    public static final String POST = "sales.invoice.post";
     /** Money is shown at the stored scale: numeric(18,4). */
     static final int MONEY_SCALE = 4;
 
@@ -75,11 +89,27 @@ public class SalesInvoiceService {
     private final SalesInvoiceStore store;
     private final PermissionChecker permissions;
     private final SalesProperties properties;
+    private final PartyDiscounts partyDiscounts;
+    private final StockIssues stockIssues;
+    private final FinancialYearLookup years;
+    private final NumberSeriesFacade numbers;
+    private final SettingsFacade settings;
+    private final AuditRecorder audit;
+    private final Clock clock;
 
-    SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties) {
+    SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
+            PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
+            NumberSeriesFacade numbers, SettingsFacade settings, AuditRecorder audit, Clock clock) {
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
+        this.partyDiscounts = partyDiscounts;
+        this.stockIssues = stockIssues;
+        this.years = years;
+        this.numbers = numbers;
+        this.settings = settings;
+        this.audit = audit;
+        this.clock = clock;
     }
 
     @Schema(name = "SalesInvoiceSummary")
@@ -125,11 +155,239 @@ public class SalesInvoiceService {
     @Schema(name = "SalesInvoiceDetail")
     public record InvoiceDetail(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName,
             UUID companyId, String companyName, String status, String saleType, DetailCustomer customer,
-            String paymentMode, List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
+            String paymentMode, String printTemplate, boolean compositionScheme, boolean billOfSupply,
+            String tcsPct, String tcsAmount, String tdsPct, String tdsAmount, String buyerDl, String sellerDl,
+            List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
             String cancelReason, String createdByName, long version, List<DetailAction> actions) {
     }
 
     public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
+    }
+
+    public record CreateLine(UUID itemId, UUID batchId, String qty, String discountPct,
+            String cashDiscountPct, String specialDiscountPct) {}
+
+    public record CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
+            String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
+            String tdsPct, String tdsAmount, List<CreateLine> lines) {}
+
+    public record PrintTemplateOption(String code, String name, String paperSize) {}
+
+    public record SavedInvoice(InvoiceDetail invoice, boolean replayed) {}
+    public record CreateResult(UUID id, long version, boolean replayed) {}
+
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
+    private static final java.util.regex.Pattern PERCENT = java.util.regex.Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
+    private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    @Transactional(readOnly = true)
+    public List<PrintTemplateOption> printTemplates() {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        return store.printTemplates(tenantId).stream()
+                .map(t -> new PrintTemplateOption(t.code(), t.name(), t.paperSize())).toList();
+    }
+
+    /** Saves a draft invoice. Replaying the same key returns the original id. */
+    @Transactional
+    public CreateResult create(CreateInvoice in, UUID idempotencyKey) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID userId = TenantContext.userId().orElse(null);
+        if (idempotencyKey != null) {
+            var earlier = store.findByKey(tenantId, userId, idempotencyKey);
+            if (earlier.isPresent()) return new CreateResult(earlier.get(), 0, true);
+        }
+        if (in.lines() == null || in.lines().isEmpty() || in.lines().size() > 500) {
+            throw bad("SALES_INVOICE_LINE_REQUIRED", "Add at least one line (up to 500).", "lines");
+        }
+        var branch = store.branch(tenantId, in.branchId()).orElseThrow(
+                () -> bad("SALES_BRANCH_NOT_FOUND", "Choose one of your branches.", "branchId"));
+        String saleType = in.saleType() == null ? "RETAIL" : in.saleType().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!saleType.equals("RETAIL") && !saleType.equals("WHOLESALE")) {
+            throw bad("SALES_SALE_TYPE_INVALID", "Choose retail or wholesale.", "saleType");
+        }
+        if (in.compositionScheme() && !settings.flag("taxation.composition.enabled")) {
+            throw bad("SALES_COMPOSITION_DISABLED",
+                    "Composition-scheme billing is off for this tenant. Turn on the configuration before using a bill of supply.",
+                    "compositionScheme");
+        }
+        String printTemplate = in.printTemplate() == null ? "A4" : in.printTemplate().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!store.templateExists(tenantId, printTemplate)) {
+            throw bad("SALES_PRINT_TEMPLATE_INVALID", "Choose an available invoice print template.", "printTemplate");
+        }
+
+        SalesInvoiceStore.PartyFacts party = null;
+        if (in.partyId() != null) {
+            party = store.party(tenantId, in.partyId()).orElseThrow(
+                    () -> bad("SALES_CUSTOMER_NOT_FOUND", "Choose one of your active customers or retailers.", "partyId"));
+        }
+        BigDecimal tcsPct = percent(in.tcsPct(), "tcsPct");
+        BigDecimal tdsPct = percent(in.tdsPct(), "tdsPct");
+        BigDecimal tcsAmount = percentAmount(in.tcsAmount(), "tcsAmount");
+        BigDecimal tdsAmount = percentAmount(in.tdsAmount(), "tdsAmount");
+        if ((tcsPct.signum() != 0 || tcsAmount.signum() != 0 || tdsPct.signum() != 0 || tdsAmount.signum() != 0)
+                && !settings.flag("taxation.tcs_tds.enabled")) {
+            throw bad("SALES_TCS_TDS_DISABLED",
+                    "TCS/TDS fields are off for this tenant. Turn on the configuration before entering them.",
+                    "tcsPct");
+        }
+
+        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
+        var fy = years.forBranchOn(branch.id(), today).orElseThrow(
+                () -> bad("SALES_NO_FINANCIAL_YEAR", "There is no financial year for today's date.", null));
+        UUID id = Uuids.v7();
+        String docNo = numbers.next(branch.id(), "INV", fy.id(), null).number();
+        List<SalesInvoiceStore.CreateLine> rows = new java.util.ArrayList<>();
+        BigDecimal gross = BigDecimal.ZERO;
+        BigDecimal discount = BigDecimal.ZERO;
+        BigDecimal taxable = BigDecimal.ZERO;
+        BigDecimal cgst = BigDecimal.ZERO;
+        BigDecimal sgst = BigDecimal.ZERO;
+        BigDecimal igst = BigDecimal.ZERO;
+        String branchState = store.branchState(tenantId, branch.id()).orElse(null);
+        String partyState = party == null || party.gstin() == null || party.gstin().length() < 2
+                ? branchState : party.gstin().substring(0, 2);
+        boolean intra = partyState != null && partyState.equals(branchState);
+
+        for (int i = 0; i < in.lines().size(); i++) {
+            final int index = i;
+            CreateLine inLine = in.lines().get(i);
+            var item = store.item(tenantId, inLine.itemId()).orElseThrow(
+                    () -> bad("SALES_ITEM_INVALID", "Choose an active medicine.", "lines[" + index + "].itemId"));
+            var batch = store.batch(tenantId, branch.id(), inLine.batchId()).orElseThrow(
+                    () -> bad("SALES_BATCH_INVALID", "Choose a batch from this branch.", "lines[" + index + "].batchId"));
+            if (batch.mrp() == null) {
+                throw bad("SALES_MRP_MISSING", "Set the MRP on this batch before billing.", "lines[" + i + "].batchId");
+            }
+            if (batch.expiry().isBefore(today)) {
+                throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.batchNo() + " has expired.", "lines[" + i + "].batchId");
+            }
+            BigDecimal qty = decimal(inLine.qty(), QTY, "Enter quantity with up to 3 decimals.", "lines[" + i + "].qty");
+            if (qty.signum() <= 0) throw bad("SALES_QTY_INVALID", "Quantity must be greater than zero.", "lines[" + i + "].qty");
+            if (batch.stock().compareTo(qty) < 0) throw bad("INVENTORY_INSUFFICIENT_STOCK",
+                    "Not enough stock is available for batch " + batch.batchNo() + ".", "lines[" + i + "].batchId");
+            BigDecimal lineDiscountPct = inLine.discountPct() == null || inLine.discountPct().isBlank()
+                    ? party == null ? BigDecimal.ZERO : nullToZero(party.discountPct())
+                    : percent(inLine.discountPct(), "lines[" + i + "].discountPct");
+            BigDecimal cashPct = inLine.cashDiscountPct() == null || inLine.cashDiscountPct().isBlank()
+                    ? nullToZero(party == null ? null : party.cashDiscountPct())
+                    : percent(inLine.cashDiscountPct(), "lines[" + i + "].cashDiscountPct");
+            BigDecimal specialPct = inLine.specialDiscountPct() == null || inLine.specialDiscountPct().isBlank()
+                    ? nullToZero(party == null ? null : party.specialDiscountPct())
+                    : percent(inLine.specialDiscountPct(), "lines[" + i + "].specialDiscountPct");
+            BigDecimal lineGross = qty.multiply(batch.mrp()).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal lineDiscount = lineGross.multiply(lineDiscountPct).divide(HUNDRED, 4, RoundingMode.HALF_UP);
+            lineDiscount = lineDiscount.add(lineGross.multiply(cashPct).divide(HUNDRED, 4, RoundingMode.HALF_UP))
+                    .add(lineGross.multiply(specialPct).divide(HUNDRED, 4, RoundingMode.HALF_UP))
+                    .setScale(4, RoundingMode.HALF_UP);
+            if (lineDiscount.compareTo(lineGross) > 0) {
+                throw bad("SALES_DISCOUNT_TOO_HIGH", "The line discount can't exceed the line amount.", "lines[" + i + "].discountPct");
+            }
+            BigDecimal lineTaxable = lineGross.subtract(lineDiscount).setScale(4, RoundingMode.HALF_UP);
+            BigDecimal lineCgst = BigDecimal.ZERO;
+            BigDecimal lineSgst = BigDecimal.ZERO;
+            BigDecimal lineIgst = BigDecimal.ZERO;
+            if (!in.compositionScheme()) {
+                BigDecimal tax = item.gstRate();
+                if (intra) {
+                    BigDecimal half = tax.divide(new BigDecimal("2"), 4, RoundingMode.HALF_UP);
+                    lineCgst = lineTaxable.multiply(half).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+                    lineSgst = lineTaxable.multiply(half).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+                } else {
+                    lineIgst = lineTaxable.multiply(tax).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+                }
+                cgst = cgst.add(lineCgst);
+                sgst = sgst.add(lineSgst);
+                igst = igst.add(lineIgst);
+            }
+            BigDecimal lineTotal = lineTaxable.add(lineCgst).add(lineSgst).add(lineIgst).setScale(4, RoundingMode.HALF_UP);
+            gross = gross.add(lineGross);
+            discount = discount.add(lineDiscount);
+            taxable = taxable.add(lineTaxable);
+            rows.add(new SalesInvoiceStore.CreateLine(Uuids.v7(), i + 1, inLine.itemId(), item.name(),
+                    batch.id(), batch.batchNo(), batch.expiry(), qty, BigDecimal.ZERO, batch.mrp(),
+                    batch.mrp(), lineDiscountPct, cashPct, specialPct, lineDiscount, item.gstRate(),
+                    lineTaxable, lineCgst, lineSgst, lineIgst, lineTotal));
+        }
+        cgst = cgst.setScale(4, RoundingMode.HALF_UP);
+        sgst = sgst.setScale(4, RoundingMode.HALF_UP);
+        igst = igst.setScale(4, RoundingMode.HALF_UP);
+        taxable = taxable.setScale(4, RoundingMode.HALF_UP);
+        BigDecimal netBeforeAdjustments = taxable.add(cgst).add(sgst).add(igst).add(tcsAmount).add(tdsAmount).setScale(4, RoundingMode.HALF_UP);
+        BigDecimal net = netBeforeAdjustments.setScale(2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
+        BigDecimal roundOff = net.subtract(netBeforeAdjustments).setScale(4, RoundingMode.HALF_UP);
+
+        var h = new SalesInvoiceStore.CreateHeader(id, branch.id(), branch.companyId(), fy.id(), docNo, today,
+                saleType, in.partyId(), party == null ? null : party.name(),
+                party == null ? null : party.gstin(), in.paymentMode(), gross, discount, taxable,
+                cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, in.compositionScheme(),
+                in.compositionScheme(), tcsPct, tcsAmount, tdsPct, tdsAmount,
+                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id()).orElse(null));
+        store.insert(tenantId, h, rows, idempotencyKey, userId, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id,
+                "Created draft sales invoice " + docNo));
+        return new CreateResult(id, 0, false);
+    }
+
+    /** Posts a draft and consumes exactly the invoice quantity from each batch. */
+    @Transactional
+    public InvoiceDetail post(UUID id, long version) {
+        permissions.require(POST);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID userId = TenantContext.userId().orElse(null);
+        var header = store.draftHeader(tenantId, id).orElseThrow(
+                () -> bad("SALES_INVOICE_STATUS_CONFLICT", "Only a draft invoice can be posted.", null));
+        if (!store.post(tenantId, id, version, clock.instant(), userId)) {
+            throw bad("COMMON_VERSION_CONFLICT", "This invoice changed. Reload it and try again.", null);
+        }
+        List<StockIssues.IssueLine> issueLines = new java.util.ArrayList<>();
+        for (SalesInvoiceStore.Line line : store.lines(tenantId, id)) {
+            if (line.batchId() == null) throw bad("SALES_BATCH_INVALID", "A posted invoice line needs a batch.", null);
+            issueLines.add(new StockIssues.IssueLine(line.id(), line.batchId(), line.qty()));
+        }
+        stockIssues.issue(tenantId, header.branchId(), id, issueLines, userId);
+        audit.record(AuditEvent.of(AuditAction.POST, AuditEntity.SALES_INVOICE, id,
+                "Posted sales invoice " + header.docNo()));
+        return get(id);
+    }
+
+    private static MenoException bad(String code, String message, String field) {
+        MenoException e = new MenoException(HttpStatus.BAD_REQUEST, code, message);
+        if (field != null) e.setProperty("field", field);
+        return e;
+    }
+
+    private static BigDecimal percent(String value, String field) {
+        if (value == null || value.isBlank()) return BigDecimal.ZERO;
+        String text = value.trim();
+        if (!PERCENT.matcher(text).matches()) throw bad("SALES_PERCENT_INVALID",
+                "Enter a percentage from 0 to 100, with up to 2 decimals.", field);
+        BigDecimal v = new BigDecimal(text);
+        if (v.compareTo(HUNDRED) > 0) throw bad("SALES_PERCENT_INVALID",
+                "Enter a percentage from 0 to 100, with up to 2 decimals.", field);
+        return v.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal percentAmount(String value, String field) {
+        if (value == null || value.isBlank()) return BigDecimal.ZERO;
+        String text = value.trim();
+        if (!text.matches("^\\d{1,9}(\\.\\d{1,2})?$")) throw bad("SALES_AMOUNT_INVALID",
+                "Enter an amount with up to 2 decimals.", field);
+        return new BigDecimal(text).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal decimal(String value, java.util.regex.Pattern pattern,
+            String message, String field) {
+        if (value == null || value.isBlank() || !pattern.matcher(value.trim()).matches()) {
+            throw bad("SALES_DECIMAL_INVALID", message, field);
+        }
+        return new BigDecimal(value.trim());
+    }
+
+    private static BigDecimal nullToZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     @Transactional(readOnly = true)
@@ -186,9 +444,14 @@ public class SalesInvoiceService {
                 money(h.net()));
         return new InvoiceDetail(h.id(), h.docNo(), h.docDate(), h.branchId(), h.branchName(), h.companyId(),
                 h.companyName(), h.status(), h.saleType(),
-                new DetailCustomer(h.partyId(), h.customerName(), h.customerGstin()), h.paymentModeLabel(), lines,
+                new DetailCustomer(h.partyId(), h.customerName(), h.customerGstin()), h.paymentModeLabel(),
+                h.printTemplate(), h.composition(), h.billOfSupply(),
+                h.tcsPct() == null ? "0.00" : money(h.tcsPct()), h.tcsAmount() == null ? "0.00" : money(h.tcsAmount()),
+                h.tdsPct() == null ? "0.00" : money(h.tdsPct()), h.tdsAmount() == null ? "0.00" : money(h.tdsAmount()),
+                h.buyerDl(), h.sellerDl(), lines,
                 totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
-                Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k, false, k.reason)).toList());
+                Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k,
+                        k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList());
     }
 
     private static DetailLine detailLine(SalesInvoiceStore.Line l) {
@@ -199,7 +462,8 @@ public class SalesInvoiceService {
     }
 
     private static List<Action> actions() {
-        return Arrays.stream(ActionKey.values()).map(k -> new Action(k, false, k.reason)).toList();
+        return Arrays.stream(ActionKey.values())
+                .map(k -> new Action(k, k == ActionKey.REPRINT, k.reason)).toList();
     }
 
     private static InvoiceSummary summary(SalesInvoiceStore.Row r) {

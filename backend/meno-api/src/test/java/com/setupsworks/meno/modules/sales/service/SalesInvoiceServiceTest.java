@@ -15,16 +15,23 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.inventory.api.StockIssues;
+import com.setupsworks.meno.modules.party.api.PartyDiscounts;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore.Filter;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore.Row;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore.Summary;
 import com.setupsworks.meno.modules.sales.service.SalesInvoiceService.Filters;
+import com.setupsworks.meno.modules.tenancy.api.FinancialYearLookup;
+import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -39,7 +46,9 @@ class SalesInvoiceServiceTest {
     private final UUID user = UUID.randomUUID();
     private final SalesInvoiceStore store = mock(SalesInvoiceStore.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final SalesInvoiceService service = new SalesInvoiceService(store, permissions, new SalesProperties(366));
+    private final SalesInvoiceService service = new SalesInvoiceService(store, permissions, new SalesProperties(366),
+            mock(PartyDiscounts.class), mock(StockIssues.class), mock(FinancialYearLookup.class),
+            mock(NumberSeriesFacade.class), mock(SettingsFacade.class), mock(AuditRecorder.class), Clock.systemUTC());
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -139,9 +148,11 @@ class SalesInvoiceServiceTest {
         assertThat(item.lineCount()).isEqualTo(3);
         assertThat(page.actions()).extracting(a -> a.key().name()).containsExactly("REPRINT", "SHARE", "CANCEL");
         assertThat(page.actions()).allSatisfy(a -> {
-            assertThat(a.available()).isFalse();
             assertThat(a.reason()).isNotBlank();
         });
+        assertThat(page.actions().get(0).available()).isTrue();
+        assertThat(page.actions().get(1).available()).isFalse();
+        assertThat(page.actions().get(2).available()).isFalse();
     }
 
     @Test
@@ -177,8 +188,9 @@ class SalesInvoiceServiceTest {
                 new BigDecimal("100"), new BigDecimal("5"), new BigDecimal("95"), new BigDecimal("2.375"),
                 new BigDecimal("2.375"), BigDecimal.ZERO, new BigDecimal("1"), new BigDecimal("0.25"),
                 new BigDecimal("100"), Instant.parse("2026-12-01T05:00:00Z"), Instant.parse("2026-12-02T05:00:00Z"),
-                "Returned", "Asha", 4);
-        var l = new SalesInvoiceStore.Line(UUID.randomUUID(), 1, UUID.randomUUID(), "Tab", null, null,
+                "Returned", "Asha", 4, "A4", false, false, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, null, null);
+        var l = new SalesInvoiceStore.Line(UUID.randomUUID(), null, 1, UUID.randomUUID(), "Tab", null, null,
                 new BigDecimal("2"), BigDecimal.ZERO, null, new BigDecimal("50"), BigDecimal.ZERO, BigDecimal.ZERO,
                 new BigDecimal("5"), new BigDecimal("95"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO,
                 new BigDecimal("100"));
