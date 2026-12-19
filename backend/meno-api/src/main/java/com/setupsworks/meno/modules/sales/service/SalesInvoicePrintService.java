@@ -14,6 +14,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.meno.modules.sales.repository.SalesPrintStore;
 import com.setupsworks.meno.modules.sales.repository.SalesPrintStore.Letterhead;
@@ -64,10 +65,18 @@ public class SalesInvoicePrintService {
     @Schema(name = "SalesPrintTaxRow")
     public record TaxRow(String gstRate, String taxable, String cgst, String sgst, String igst) {}
 
+    /** The wording the business set in Settings (group Printing): header lines, terms, bank details, declaration. */
+    @Schema(name = "SalesPrintWording")
+    public record PrintWording(String headerLines, String terms, String bankDetails, String declaration) {}
+
+    /** What the government's invoice portal returned (WHS-06). Null until the invoice has an IRN. */
+    @Schema(name = "SalesPrintEInvoice")
+    public record PrintEInvoice(String irn, String ackNo, Instant ackAt, String signedQr) {}
+
     @Schema(name = "SalesPrintView")
-    public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, List<PrintTemplateOption> templates,
-            String suggestedTemplate, String verifyToken, int printCount, int nextCopyNo, List<TaxRow> taxSummary,
-            List<PrintCopy> history) {}
+    public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, PrintWording wording, String upiUri,
+            PrintEInvoice einvoice, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
+            int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history) {}
 
     @Schema(name = "SalesPrintResult")
     public record PrintResult(PrintCopy copy, String verifyToken, int printCount, boolean replayed) {}
@@ -82,15 +91,17 @@ public class SalesInvoicePrintService {
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final SettingsFacade settings;
 
     SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceStore invoiceStore, SalesPrintStore store,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings) {
         this.invoices = invoices;
         this.invoiceStore = invoiceStore;
         this.store = store;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
+        this.settings = settings;
     }
 
     @Transactional(readOnly = true)
@@ -106,8 +117,12 @@ public class SalesInvoicePrintService {
                 .map(SalesInvoicePrintService::copy).toList();
         int last = store.lastCopyNo(tenantId, id);
         String token = store.token(tenantId, id);
-        return new PrintView(inv, letterhead(l), templates(tenantId), inv.printTemplate(), token, last, last + 1,
-                taxSummary(inv), history);
+        PrintWording wording = new PrintWording(settings.text("invoice.header_lines"), settings.text("invoice.terms"),
+                settings.text("invoice.bank_details"), settings.text("invoice.declaration"));
+        PrintEInvoice einv = store.einvoice(tenantId, id)
+                .map(e -> new PrintEInvoice(e.irn(), e.ackNo(), e.ackAt(), e.signedQr())).orElse(null);
+        return new PrintView(inv, letterhead(l), wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv),
+                einv, templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history);
     }
 
     @Transactional
@@ -164,6 +179,28 @@ public class SalesInvoicePrintService {
     }
 
     private static final int SCALE = 4;
+
+    /**
+     * The payment link inside the bill's UPI QR: {@code upi://pay?pa=<id>&pn=<shop>&am=<total>&cu=INR&tr=<bill no>&tn=<bill no>}
+     * (NPCI's UPI linking specification). Empty setting or a total of zero: no QR. The total is the bill's exact
+     * rounded net, written with two decimals.
+     */
+    static String upiUri(String upiId, String payee, InvoiceDetail inv) {
+        if (upiId == null || upiId.isBlank() || inv.totals() == null) {
+            return null;
+        }
+        java.math.BigDecimal net = new java.math.BigDecimal(inv.totals().net());
+        if (net.signum() <= 0) {
+            return null;
+        }
+        return "upi://pay?pa=" + enc(upiId.trim()) + "&pn=" + enc(payee) + "&am="
+                + net.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + "&cu=INR&tr=" + enc(inv.docNo())
+                + "&tn=" + enc(inv.docNo());
+    }
+
+    private static String enc(String v) {
+        return java.net.URLEncoder.encode(v == null ? "" : v, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+    }
 
     /** Lines grouped by GST rate, lowest rate first. Amounts are added as BigDecimal, never as doubles. */
     static List<TaxRow> taxSummary(InvoiceDetail inv) {

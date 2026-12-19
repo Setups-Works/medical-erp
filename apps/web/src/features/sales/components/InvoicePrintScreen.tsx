@@ -9,6 +9,7 @@ import { formatStamp } from "@/features/purchase/utils";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePrintInvoice, usePrintView } from "../queries";
+import { printBill } from "../desktopPrint";
 import { PRINT_PERMISSION } from "../printUtils";
 import { SALES_INVOICES_HREF, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceHref } from "../utils";
 import { InvoiceSheet } from "./InvoiceSheet";
@@ -66,7 +67,7 @@ export function InvoicePrintScreen() {
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           document.body.setAttribute("data-print-invoice", "");
-          window.print();
+          void printBill().finally(() => document.body.removeAttribute("data-print-invoice"));
         }),
       );
     } catch (e) {

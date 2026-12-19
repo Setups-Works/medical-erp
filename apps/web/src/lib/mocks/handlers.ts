@@ -6777,6 +6777,10 @@ const salesInvoiceHandlers = [
       return HttpResponse.json({
         invoice: { ...detail, printTemplate: "A4", billOfSupply: false, compositionScheme: false, sellerDl: "TN-1234/20", buyerDl: null, pharmacistName: "Sample Pharmacist", pharmacistRegNo: "12345" },
         letterhead: { companyName: "Sample Medicals", tradeName: "Sample Medicals", gstin: "33ABCDE1234F1Z5", companyAddress: "1 Example Street, Chennai, 600001", branchAddress: "1 Example Street, Chennai, 600001", branchPhone: "+919876543210" },
+        wording: { headerLines: "Open 8 am to 10 pm", terms: "Goods once sold are not taken back without the bill.", bankDetails: "Sample Bank, A/c 000111222", declaration: "We declare the particulars are true and correct." },
+        upiUri: `upi://pay?pa=shop%40samplebank&pn=Sample%20Medicals&am=${Number(detail.totals.net).toFixed(2)}&cu=INR&tr=${encodeURIComponent(row.docNo)}&tn=${encodeURIComponent(row.docNo)}`,
+        // Every fifth invoice carries the portal's answer, so the e-invoice block can be seen.
+        einvoice: row.id.endsWith("05") ? { irn: "a".repeat(64), ackNo: "112010000123", ackAt: "2026-12-05T05:30:00Z", signedQr: "signed.qr.payload.sample" } : null,
         templates: PRINT_TEMPLATES,
         suggestedTemplate: "A4",
         verifyToken: done.length > 0 ? mockToken(id) : null,

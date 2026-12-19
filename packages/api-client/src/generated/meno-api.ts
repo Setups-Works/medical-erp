@@ -17452,6 +17452,13 @@ export interface components {
             printedByName?: string;
             template?: string;
         };
+        SalesPrintEInvoice: {
+            /** Format: date-time */
+            ackAt?: string;
+            ackNo?: string;
+            irn?: string;
+            signedQr?: string;
+        };
         SalesPrintLetterhead: {
             branchAddress?: string;
             branchPhone?: string;
@@ -17477,6 +17484,7 @@ export interface components {
             taxable?: string;
         };
         SalesPrintView: {
+            einvoice?: components["schemas"]["SalesPrintEInvoice"];
             history?: components["schemas"]["SalesPrintCopy"][];
             invoice?: components["schemas"]["SalesInvoiceDetail"];
             letterhead?: components["schemas"]["SalesPrintLetterhead"];
@@ -17487,7 +17495,15 @@ export interface components {
             suggestedTemplate?: string;
             taxSummary?: components["schemas"]["SalesPrintTaxRow"][];
             templates?: components["schemas"]["PrintTemplateOption"][];
+            upiUri?: string;
             verifyToken?: string;
+            wording?: components["schemas"]["SalesPrintWording"];
+        };
+        SalesPrintWording: {
+            bankDetails?: string;
+            declaration?: string;
+            headerLines?: string;
+            terms?: string;
         };
         SalesReportItemPage: {
             items?: components["schemas"]["SalesReportItemRow"][];

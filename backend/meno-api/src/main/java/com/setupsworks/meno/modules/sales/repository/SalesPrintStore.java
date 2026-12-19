@@ -23,6 +23,8 @@ public class SalesPrintStore {
     public record Letterhead(String companyName, String tradeName, String gstin, String companyAddress,
             String companyPhone, String companyEmail, String branchAddress, String branchPhone) {}
 
+    public record EInvoice(String irn, String ackNo, Instant ackAt, String signedQr) {}
+
     public record PrintRow(int copyNo, String template, UUID printedBy, String printedByName, Instant printedAt) {}
 
     public record Verification(String docNo, LocalDate docDate, String status, BigDecimal net, String branchName,
@@ -117,6 +119,17 @@ public class SalesPrintStore {
                 (rs, i) -> new Letterhead(rs.getString("legal_name"), rs.getString("trade_name"), rs.getString("gstin"),
                         rs.getString("company_address"), rs.getString("company_phone"), rs.getString("company_email"),
                         rs.getString("branch_address"), rs.getString("branch_phone"))).stream().findFirst();
+    }
+
+    /** The IRP's answer kept on the invoice (WHS-06 fills it); empty until the invoice has an IRN. */
+    public Optional<EInvoice> einvoice(UUID tenantId, UUID invoiceId) {
+        return jdbc.query("""
+                select einvoice_irn, einvoice_ack_no, einvoice_ack_at, einvoice_signed_qr
+                  from sales_invoice where tenant_id = :tenantId and id = :id and einvoice_irn is not null""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", invoiceId),
+                (rs, i) -> new EInvoice(rs.getString("einvoice_irn"), rs.getString("einvoice_ack_no"),
+                        rs.getTimestamp("einvoice_ack_at") == null ? null : rs.getTimestamp("einvoice_ack_at").toInstant(),
+                        rs.getString("einvoice_signed_qr"))).stream().findFirst();
     }
 
     /** By token alone, across businesses (run as the system). Drafts and unprinted invoices have no token. */
