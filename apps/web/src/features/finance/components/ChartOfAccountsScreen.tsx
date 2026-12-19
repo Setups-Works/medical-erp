@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge, Button, Callout, Card, DataTable, Field, Input, PageHeader, Select, type TableColumn } from "@meno/ui";
 import type { LedgerView } from "@meno/api-client";
+import { ChartSection } from "@/features/onboarding/components/ChartSection";
+import { OpeningCheckCard } from "@/features/onboarding/components/OpeningCheckCard";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -30,7 +32,7 @@ export function ChartOfAccountsScreen() {
     { key: "code", header: "Code", cell: (r) => r.code },
     { key: "name", header: "Ledger", cell: (r) => (<Link href={`/finance/ledger/?id=${r.id}`} className="underline underline-offset-2">{r.name}</Link>) },
     { key: "kind", header: "Kind", cell: (r) => r.kind },
-    { key: "tag", header: "", cell: (r) => (r.system ? <Badge tint="slate">System</Badge> : r.supplier ? <Badge tint="blue">Supplier</Badge> : null) },
+    { key: "tag", header: "", cell: (r) => (r.system ? <Badge tint="slate">System</Badge> : r.supplier ? <Badge tint="blue">Party</Badge> : null) },
     { key: "balance", header: "Balance", numeric: true, cell: (r) => showBalance(r.balance) },
   ];
 
@@ -47,9 +49,11 @@ export function ChartOfAccountsScreen() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="chart-of-accounts">
-      <PageHeader eyebrow="Finance" title="Chart of accounts" description="The ledgers the books post to, with their balances today. System ledgers can't be removed; suppliers get a ledger the first time a bill is posted." className="mb-0"
+      <PageHeader eyebrow="Finance" title="Chart of accounts" description="Ledgers by group, their opening and current balances. System ledgers can't be removed; every supplier and customer has a ledger of their own." className="mb-0"
         actions={permissions.has("accounting.ledger.manage") && !open ? <Button onClick={() => setOpen(true)} data-testid="ledger-add">Add a ledger</Button> : undefined} />
       <BooksGate>
+        <ChartSection title="Groups and ledgers" />
+        <OpeningCheckCard />
         {open && (
           <Card className="flex flex-col gap-3" data-testid="ledger-form">
             {add.isError && <Callout tone="critical"><span data-testid="ledger-error">{problemMessage(add.error, "Couldn't save the ledger.")}</span></Callout>}

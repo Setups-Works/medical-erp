@@ -266,6 +266,9 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 ## Files from other software (PLT-26, Hub #1287)
 `UploadCard` (Import centre) shows a "This file is from" `Select` (Our template + the sources from `GET /imports/sources`, `useImportSources`) only when the business turned on "Import files from other pharmacy software" under Settings → Data import (off by default; the server refuses a `source` while it is off). `DataStep` (/onboarding/data) says so for "Move from my current software". E2E: `imports.spec.ts` (other software).
 
+## Chart of accounts (`/finance/accounts`, ACX-03, Hub #1356 / #1357)
+- `ChartOfAccountsScreen` shows `ChartSection` (also used by books setup) above the flat ledger list; its writes are in `features/onboarding/booksQueries.ts`.
+
 ## Books setup (`/onboarding/books`, ACX-11, ACX-15, Hub #1342 / #1343)
 - `features/onboarding/components/BooksStep.tsx` saves the year; `BooksSetupSections` under it holds `ChartSection` (`booksQueries.ts`, rename by `PUT`), the settings `BankAccountsSection`, GSTIN and `OpeningCheckCard`.
 ## Data migration (`/admin/migration`, PLT-26, Hub #1350 / #1351)

@@ -1,13 +1,19 @@
 package com.setupsworks.meno.modules.accounting.repository;
 
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.party.api.PartyDirectory.PartyName;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -19,8 +25,12 @@ public class ChartStore {
     public record Group(UUID id, String systemCode, String name, UUID parentId, String nature, boolean affectsGrossProfit) {
     }
 
-    public record Ledger(UUID id, String code, String name, String kind, UUID groupId, String systemCode, boolean party) {
+    public record Ledger(UUID id, String code, String name, String kind, UUID groupId, String systemCode, boolean party,
+            BigDecimal opening, String openingSide) {
     }
+
+    private static final String LEDGER = "select id, code, name, kind, group_id, system_code, party_id, opening_balance,"
+            + " opening_side from ledger_account where tenant_id = :tenantId";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -96,18 +106,104 @@ public class ChartStore {
                         rs.getBoolean("affects_gross_profit")));
     }
 
+    /** The ledgers that are not a party's own (those are counted per group, not listed: there can be thousands). */
     public List<Ledger> ledgers(UUID tenantId) {
-        return jdbc.query("""
-                select id, code, name, kind, group_id, system_code, party_id from ledger_account
-                 where tenant_id = :tenantId order by name, code limit 1000""",
-                new MapSqlParameterSource("tenantId", tenantId),
-                (rs, n) -> new Ledger(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
-                        rs.getString("kind"), rs.getObject("group_id", UUID.class), rs.getString("system_code"),
-                        rs.getObject("party_id") != null));
+        return jdbc.query(LEDGER + " and party_id is null order by name, code limit 1000",
+                new MapSqlParameterSource("tenantId", tenantId), (rs, n) -> row(rs));
     }
 
     public Optional<Ledger> ledger(UUID tenantId, UUID id) {
-        return ledgers(tenantId).stream().filter(l -> l.id().equals(id)).findFirst();
+        return jdbc.query(LEDGER + " and id = :id", new MapSqlParameterSource("tenantId", tenantId).addValue("id", id),
+                (rs, n) -> row(rs)).stream().findFirst();
+    }
+
+    private static Ledger row(ResultSet rs) throws SQLException {
+        return new Ledger(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"), rs.getString("kind"),
+                rs.getObject("group_id", UUID.class), rs.getString("system_code"), rs.getObject("party_id") != null,
+                rs.getBigDecimal("opening_balance"), rs.getString("opening_side"));
+    }
+
+    public Map<UUID, Integer> partyCounts(UUID tenantId) {
+        Map<UUID, Integer> counts = new HashMap<>();
+        jdbc.query("select group_id, count(*) as n from ledger_account where tenant_id = :tenantId and party_id is not null"
+                + " and group_id is not null group by group_id", new MapSqlParameterSource("tenantId", tenantId),
+                rs -> { counts.put(rs.getObject("group_id", UUID.class), rs.getInt("n")); });
+        return counts;
+    }
+
+    /**
+     * ACX-16: a ledger for every party that has none, under Sundry Creditors or Sundry Debtors, named as the party is.
+     * Returns how many ledgers were added or changed.
+     */
+    public int syncParties(UUID tenantId, List<PartyName> parties, UUID by, Instant now) {
+        Map<UUID, String[]> have = new HashMap<>();
+        jdbc.query("select party_id, name, group_id from ledger_account where tenant_id = :tenantId and party_id is not null",
+                new MapSqlParameterSource("tenantId", tenantId), rs -> {
+                    have.put(rs.getObject("party_id", UUID.class),
+                            new String[] { rs.getString("name"), rs.getString("group_id") });
+                });
+        int written = 0;
+        for (PartyName party : parties) {
+            String[] ledger = have.get(party.id());
+            String name = party.name().trim().replaceAll("\\s+", " ");
+            name = name.length() > 120 ? name.substring(0, 120).trim() : name;
+            if (ledger != null && ledger[0].equals(name) && ledger[1] != null) {
+                continue;
+            }
+            var p = new MapSqlParameterSource("tenantId", tenantId).addValue("party", party.id()).addValue("name", name)
+                    .addValue("group", party.supplier() ? "SUNDRY_CREDITORS" : "SUNDRY_DEBTORS")
+                    .addValue("kind", party.supplier() ? "LIABILITY" : "ASSET")
+                    .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now));
+            if (ledger != null) {
+                written += jdbc.update("""
+                        update ledger_account a set name = :name, updated_at = :now, updated_by = :by, version = version + 1,
+                               group_id = coalesce(a.group_id, (select g.id from ledger_group g
+                                    where g.tenant_id = :tenantId and g.system_code = :group and g.nature = a.kind))
+                         where a.tenant_id = :tenantId and a.party_id = :party""", p);
+                continue;
+            }
+            String prefix = party.supplier() ? "SUP-" : "CUS-";
+            String own = party.code() == null ? "" : party.code().replaceAll("[^A-Za-z0-9._/-]", "");
+            String code = prefix + own;
+            if (own.isEmpty() || code.length() > 20 || !jdbc.queryForList(
+                    "select 1 from ledger_account where tenant_id = :tenantId and lower(code) = lower(:c)",
+                    p.addValue("c", code)).isEmpty()) {
+                String id = party.id().toString().replace("-", "");
+                code = prefix + id.substring(id.length() - 12);
+            }
+            written += jdbc.update("""
+                    insert into ledger_account (id, tenant_id, code, name, kind, party_id, group_id,
+                           created_at, created_by, updated_at, updated_by)
+                    select :id, :tenantId, :code, :name, :kind, :party, g.id, :now, :by, :now, :by
+                      from ledger_group g where g.tenant_id = :tenantId and g.system_code = :group""",
+                    p.addValue("id", Uuids.v7()).addValue("code", code));
+        }
+        return written;
+    }
+
+    public boolean groupNamed(UUID tenantId, String name) {
+        return otherNamed("ledger_group", tenantId, new UUID(0, 0), name);
+    }
+
+    public void insertGroup(UUID tenantId, UUID id, String name, UUID parentId, UUID by, Instant now) {
+        jdbc.update("""
+                insert into ledger_group (id, tenant_id, name, parent_id, nature, affects_gross_profit, sort_order,
+                       created_at, created_by, updated_at, updated_by)
+                select :id, :tenantId, :name, g.id, g.nature, g.affects_gross_profit, g.sort_order, :now, :by, :now, :by
+                  from ledger_group g where g.tenant_id = :tenantId and g.id = :parent""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("name", name)
+                        .addValue("parent", parentId).addValue("by", by, Types.OTHER)
+                        .addValue("now", Timestamp.from(now)));
+    }
+
+    public void setOpening(UUID tenantId, UUID id, BigDecimal amount, String side, UUID by, Instant now) {
+        jdbc.update("""
+                update ledger_account set opening_balance = :amount, opening_side = :side, updated_at = :now,
+                       updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id and party_id is null""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id)
+                        .addValue("amount", amount, Types.NUMERIC).addValue("side", side, Types.VARCHAR)
+                        .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now)));
     }
 
     public boolean otherNamed(String table, UUID tenantId, UUID id, String name) {

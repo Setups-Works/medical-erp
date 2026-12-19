@@ -407,6 +407,37 @@ paths:
       summary: The ledger groups and ledgers
       tags:
       - Books
+  /api/v1/accounting/ledger-groups:
+    post:
+      operationId: addGroup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewGroupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: Saved; it has the nature of its parent
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_GROUP_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GroupView"
+          description: ACCOUNTING_LEDGER_NAME_TAKEN
+      summary: Add a sub-group of your own
+      tags:
+      - Books
   /api/v1/accounting/ledger-groups/{id}:
     put:
       operationId: renameGroup
@@ -577,6 +608,44 @@ paths:
           description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
       summary: "One ledger's entries between two dates, with the opening, a running\
         \ balance and the closing"
+      tags:
+      - Books
+  /api/v1/accounting/ledgers/{id}/opening:
+    put:
+      operationId: setOpening
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: Saved; an amount of 0 clears it
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChartLedger"
+          description: ACCOUNTING_LEDGER_IS_PARTY
+      summary: Set or clear a ledger's opening balance
       tags:
       - Books
   /api/v1/accounting/opening-balance-check:
@@ -28863,6 +28932,10 @@ components:
           type: string
         name:
           type: string
+        openingAmount:
+          type: string
+        openingSide:
+          type: string
         party:
           type: boolean
         system:
@@ -32990,6 +33063,9 @@ components:
         parentId:
           type: string
           format: uuid
+        partyLedgers:
+          type: integer
+          format: int32
         system:
           type: boolean
     Gst:
@@ -35190,6 +35266,9 @@ components:
           type: string
           maxLength: 20
           minLength: 0
+        groupId:
+          type: string
+          format: uuid
         kind:
           type: string
           maxLength: 20
@@ -36249,6 +36328,19 @@ components:
       - booksStartDate
       - financialYearStart
       - firm
+    NewGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        parentId:
+          type: string
+          format: uuid
+      required:
+      - name
+      - parentId
     NewHsnRateRequest:
       type: object
       properties:
@@ -36592,6 +36684,19 @@ components:
           type: string
           maxLength: 2
           minLength: 0
+    OpeningRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          maxLength: 16
+          minLength: 0
+        side:
+          type: string
+          maxLength: 2
+          minLength: 0
+      required:
+      - amount
     OpeningSide:
       type: object
       properties:

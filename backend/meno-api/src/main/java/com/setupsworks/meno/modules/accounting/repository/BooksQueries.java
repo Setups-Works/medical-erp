@@ -122,12 +122,19 @@ public class BooksQueries {
                 new MapSqlParameterSource(), String.class);
     }
 
-    public void insertLedger(UUID tenantId, UUID id, String code, String name, String kind, UUID userId, Instant now) {
+    public Optional<String> groupNature(UUID tenantId, UUID groupId) {
+        return jdbc.queryForList("select nature from ledger_group where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", groupId), String.class).stream().findFirst();
+    }
+
+    public void insertLedger(UUID tenantId, UUID id, String code, String name, String kind, UUID groupId, UUID userId,
+            Instant now) {
         jdbc.update("""
-                insert into ledger_account (id, tenant_id, code, name, kind, created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :code, :name, :kind, :now, :by, :now, :by)""",
+                insert into ledger_account (id, tenant_id, code, name, kind, group_id, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :code, :name, :kind, :group, :now, :by, :now, :by)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("code", code)
-                        .addValue("name", name).addValue("kind", kind).addValue("now", Timestamp.from(now))
+                        .addValue("name", name).addValue("kind", kind).addValue("group", groupId, Types.OTHER)
+                        .addValue("now", Timestamp.from(now))
                         .addValue("by", userId, Types.OTHER));
     }
 }

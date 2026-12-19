@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,6 +87,59 @@ class ChartIntegrationTest {
         // No endpoint deletes, and the database refuses to.
         assertThatThrownBy(() -> count(a, "with d as (delete from ledger_account where system_code = 'CASH' returning 1) select count(*) from d"))
                 .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void ownGroupsLedgersAndOpeningBalancesAndALedgerForEveryParty() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "chartc", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "chartd", "items-terms");
+        party(a, "SUPPLIER", "Anand Pharma");
+        party(a, "RETAILER", "Corner Medicals");
+        String chart = call(get(BASE + "/chart"), a).andReturn().getResponse().getContentAsString();
+        assertThat(count(a, "select count(*) from ledger_account l join ledger_group g on g.id = l.group_id "
+                + "where l.name = 'Anand Pharma' and g.system_code = 'SUNDRY_CREDITORS'")).isEqualTo(1);
+        assertThat(count(a, "select count(*) from ledger_account l join ledger_group g on g.id = l.group_id "
+                + "where l.name = 'Corner Medicals' and g.system_code = 'SUNDRY_DEBTORS'")).isEqualTo(1);
+
+        String banks = JsonPath.<java.util.List<String>>read(chart, "$.groups[?(@.name == 'Bank Accounts')].id").getFirst();
+        String made = send(post(BASE + "/ledger-groups"), a, "{\"parentId\":\"" + banks + "\",\"name\":\"Savings\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.nature").value("ASSET"))
+                .andExpect(jsonPath("$.system").value(false)).andReturn().getResponse().getContentAsString();
+        String group = JsonPath.read(made, "$.id");
+        send(post(BASE + "/ledger-groups"), a, "{\"parentId\":\"" + banks + "\",\"name\":\"savings\"}")
+                .andExpect(status().isConflict());
+        send(post(BASE + "/ledgers"), a, "{\"name\":\"Town bank\",\"kind\":\"EXPENSE\",\"groupId\":\"" + group + "\"}")
+                .andExpect(status().isBadRequest());
+        String added = send(post(BASE + "/ledgers"), a, "{\"name\":\"Town bank\",\"kind\":\"ASSET\",\"groupId\":\"" + group + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String ledger = JsonPath.read(added, "$.id");
+
+        send(put(BASE + "/ledgers/" + ledger + "/opening"), a, "{\"amount\":\"10.555\",\"side\":\"DR\"}")
+                .andExpect(status().isBadRequest());
+        send(put(BASE + "/ledgers/" + ledger + "/opening"), a, "{\"amount\":\"10\"}").andExpect(status().isBadRequest());
+        send(put(BASE + "/ledgers/" + ledger + "/opening"), a, "{\"amount\":\"2500.50\",\"side\":\"DR\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.openingAmount").value("2500.50"))
+                .andExpect(jsonPath("$.openingSide").value("DR"));
+        send(put(BASE + "/ledgers/" + ledger + "/opening"), a, "{\"amount\":\"0\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.openingAmount").value("0.00"));
+
+        // Another business can use none of it.
+        send(put(BASE + "/ledgers/" + ledger + "/opening"), b, "{\"amount\":\"1\",\"side\":\"DR\"}")
+                .andExpect(status().isNotFound());
+        send(post(BASE + "/ledger-groups"), b, "{\"parentId\":\"" + banks + "\",\"name\":\"Theirs\"}")
+                .andExpect(status().isNotFound());
+        send(post(BASE + "/ledgers"), b, "{\"name\":\"Theirs\",\"kind\":\"ASSET\",\"groupId\":\"" + group + "\"}")
+                .andExpect(status().isNotFound());
+    }
+
+    private void party(SignedUp who, String type, String name) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update(
+                "insert into party (id, tenant_id, party_type, name, created_at, updated_at) values (?, ?, ?, ?, now(), now())",
+                java.util.UUID.randomUUID(), who.tenantId(), type, name));
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder req, SignedUp who, String json) throws Exception {
+        return mvc.perform(req.header("Authorization", who.bearer()).contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     private ResultActions rename(String path, SignedUp who, String name) throws Exception {
