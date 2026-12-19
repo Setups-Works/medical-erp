@@ -35,6 +35,7 @@ Rules:
 | Purchase | Purchase Import | /purchase/import | B | PUR-04 |  |  | `all` |
 | Purchase | Pending Purchases | /purchase/pending | B | PUR-13 |  |  | `all` |
 | Purchase | Purchase Verification | /purchase/verification | B | PUR-14 |  |  | `all` |
+| Purchase | Price Analysis | /purchase/price-analysis | B | PUR-09, PUR-15 |  |  | `purchase.supplierprice.view` |
 | Inventory | Stock Overview | /inventory/stock | B | RPT-04, INV-10, ANX-02 |  | `G K` | `inventory.stock.view` |
 | Inventory | Stock Movements | /inventory/movements | B | INV-02, RPT-04 |  |  | `inventory.stock.view` |
 | Inventory | Batch Management | /inventory/batches | B | INV-01, INV-03 |  |  | `inventory.stock.view` |

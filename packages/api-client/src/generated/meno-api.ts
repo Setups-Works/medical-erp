@@ -6756,6 +6756,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase/price-analysis/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Medicines with purchase price changes */
+        get: operations["items_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase/price-analysis/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier and time history for one medicine */
+        get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/racks": {
         parameters: {
             query?: never;
@@ -13066,6 +13100,21 @@ export interface components {
             /** Format: date-time */
             serverTime?: string;
         };
+        HistoryRow: {
+            changePct?: string;
+            docNo?: string;
+            /** Format: date */
+            invoiceDate?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            previousRate?: string;
+            qty?: string;
+            rate?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            supplierInvoiceNo?: string;
+            supplierName?: string;
+        };
         Hit: {
             barcodeMatch?: boolean;
             code?: string;
@@ -15803,6 +15852,59 @@ export interface components {
             qty: string;
             /** @description Expected rate before GST, decimal text, e.g. "98.5" */
             rate: string;
+        };
+        PurchasePriceDetail: {
+            highestRate?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            items?: components["schemas"]["HistoryRow"][];
+            latestRate?: string;
+            lowestRate?: string;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int64 */
+            purchaseCount?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            supplierCount?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PurchasePriceItemPage: {
+            items?: components["schemas"]["PurchasePriceItemSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PurchasePriceItemSummary: {
+            changePct?: string;
+            highestRate?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            latestDate?: string;
+            latestRate?: string;
+            /** Format: uuid */
+            latestSupplierId?: string;
+            latestSupplierName?: string;
+            lowestRate?: string;
+            previousRate?: string;
+            /** Format: int64 */
+            purchaseCount?: number;
+            /** Format: int64 */
+            supplierCount?: number;
         };
         PurchaseReportInvoicePage: {
             items?: components["schemas"]["PurchaseReportInvoiceRow"][];
@@ -37253,6 +37355,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReturnDetail"];
+                };
+            };
+        };
+    };
+    items_2: {
+        parameters: {
+            query?: {
+                q?: string;
+                supplierId?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicine price summaries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePriceItemPage"];
+                };
+            };
+            /** @description PURCHASE_PRICE_RANGE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePriceItemPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePriceItemPage"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: {
+                supplierId?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The medicine's posted purchase rate history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePriceDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePriceDetail"];
+                };
+            };
+            /** @description PURCHASE_PRICE_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePriceDetail"];
                 };
             };
         };

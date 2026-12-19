@@ -9,7 +9,7 @@ describe("locationMoveForm", () => {
   it("refuses the same location at both ends", () => {
     const r = locationMoveForm.safeParse({ ...ok, to: NOT_ASSIGNED });
     expect(r.success).toBe(false);
-    if (!r.success) expect(r.error.issues[0].path).toEqual(["to"]);
+    if (!r.success) expect(r.error.issues[0]?.path).toEqual(["to"]);
   });
   it("needs a batch and both locations", () => {
     expect(locationMoveForm.safeParse({ ...ok, batchId: "" }).success).toBe(false);
