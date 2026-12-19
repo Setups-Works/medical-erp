@@ -85,6 +85,7 @@ public enum AuditEntity {
     DOCTOR("Doctor"),
     PHARMACIST("Pharmacist"),
     HELD_BILL("Held bill"),
+    SALES_INVOICE("Sales invoice"),
     BANNED_DRUG("Banned or recalled drug"),
     ITEM_BUNDLE("Bundle or kit"),
     RETURN_INSPECTION("Return inspection"),

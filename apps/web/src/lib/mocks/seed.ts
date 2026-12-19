@@ -292,6 +292,10 @@ for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR",
 // suspended bills (POS-09, V202612083000): OW BM PH BO hold, see and discard them.
 for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.held.manage", "sales.held.view"];
 
+// counter billing (/sales/pos, V202612183500): OW BM PH BO bill; all but BO may pass over the earliest expiry.
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.bill.create"];
+for (const role of ["OWNER", "BRANCH_MANAGER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.bill.fefo-override"];
+
 // document masters (DOC-04, V202612074000): the owner manages; branch manager and accountant can look.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.master.manage", "sales.master.view"];
 for (const role of ["BRANCH_MANAGER", "ACCOUNTANT", "INVENTORY_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "sales.master.view"];

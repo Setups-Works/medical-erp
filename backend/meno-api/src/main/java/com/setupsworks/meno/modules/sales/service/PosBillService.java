@@ -1,0 +1,578 @@
+package com.setupsworks.meno.modules.sales.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.persistence.Uuids;
+import com.setupsworks.meno.modules.audit.api.AuditAction;
+import com.setupsworks.meno.modules.audit.api.AuditEntity;
+import com.setupsworks.meno.modules.audit.api.AuditEvent;
+import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.catalog.api.BillingItems;
+import com.setupsworks.meno.modules.catalog.api.BillingItems.Item;
+import com.setupsworks.meno.modules.catalog.api.TaxRateDirectory;
+import com.setupsworks.meno.modules.identity.api.BranchAccess;
+import com.setupsworks.meno.modules.inventory.api.SaleStock;
+import com.setupsworks.meno.modules.inventory.api.SaleStock.Batch;
+import com.setupsworks.meno.modules.party.api.CreditGate;
+import com.setupsworks.meno.modules.party.api.CustomerLookup;
+import com.setupsworks.meno.modules.party.api.CustomerLookup.CustomerRef;
+import com.setupsworks.meno.modules.pricing.api.DiscountLimit;
+import com.setupsworks.meno.modules.sales.api.PrescriptionCheck;
+import com.setupsworks.meno.modules.sales.domain.HeldBillRules;
+import com.setupsworks.meno.modules.sales.domain.PosMaths;
+import com.setupsworks.meno.modules.sales.repository.PosBillStore;
+import com.setupsworks.meno.modules.taxation.api.GstCalculator.PriceMode;
+import com.setupsworks.meno.modules.tenancy.api.BranchDirectory;
+import com.setupsworks.meno.modules.tenancy.api.BranchDirectory.BranchSummary;
+import com.setupsworks.meno.modules.tenancy.api.BranchFiscalYear;
+import com.setupsworks.meno.modules.tenancy.api.LookupLists;
+import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
+import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
+import com.setupsworks.meno.security.PermissionChecker;
+import com.setupsworks.meno.security.TenantContext;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Counter billing (/sales/pos): find a medicine and its batches, price the bill, post it. One transaction posts the
+ * invoice, its payments, the SALE stock movements and the audit entry; the price comes from the batch, never from the
+ * screen, and a posted bill is never changed.
+ */
+@Service
+public class PosBillService {
+
+    public static final String CREATE = "sales.bill.create";
+    public static final String FEFO_OVERRIDE = "sales.bill.fefo-override";
+    private static final String SERIES = "INV";
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    private static final int MAX_LINES = 100;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final BigDecimal MAX_QTY = new BigDecimal("100000");
+    private static final BigDecimal ROUNDING_SLACK = new BigDecimal("0.001");
+
+    private final PosBillStore store;
+    private final BillingItems items;
+    private final SaleStock stock;
+    private final TaxRateDirectory taxRates;
+    private final DiscountLimit discounts;
+    private final PrescriptionCheck prescriptions;
+    private final CustomerLookup customers;
+    private final CreditGate credit;
+    private final BranchDirectory branches;
+    private final BranchAccess branchAccess;
+    private final BranchFiscalYear years;
+    private final NumberSeriesFacade numbers;
+    private final SettingsFacade settings;
+    private final LookupLists lookups;
+    private final PermissionChecker permissions;
+    private final AuditRecorder audit;
+    private final Clock clock;
+
+    PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
+            DiscountLimit discounts, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit,
+            BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
+            SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
+            Clock clock) {
+        this.store = store;
+        this.items = items;
+        this.stock = stock;
+        this.taxRates = taxRates;
+        this.discounts = discounts;
+        this.prescriptions = prescriptions;
+        this.customers = customers;
+        this.credit = credit;
+        this.branches = branches;
+        this.branchAccess = branchAccess;
+        this.years = years;
+        this.numbers = numbers;
+        this.settings = settings;
+        this.lookups = lookups;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.clock = clock;
+    }
+
+    // ------------------------------------------------------------------ shapes (amounts and quantities as text)
+
+    public record PosOption(String code, String label) {
+    }
+
+    public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
+            String maxDiscountPct, String upiId) {
+    }
+
+    public record PosBatch(UUID id, String batchNo, LocalDate expiryDate, String mrp, String rate, String onHandQty) {
+    }
+
+    public record PosItem(UUID id, String code, String name, String genericName, String composition,
+            String manufacturerName, String packLabel, String unitsPerPack, String hsnCode, String schedule,
+            String gstRate, boolean discontinued, boolean barcodeMatch, List<PosBatch> batches) {
+    }
+
+    public record PosItems(List<PosItem> items) {
+    }
+
+    public record NewLine(UUID itemId, UUID batchId, String qty, String looseQty, String discountPct,
+            String fefoReason) {
+    }
+
+    public record NewPayment(String tender, String amount, String reference) {
+    }
+
+    public record NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
+            String billDiscountPct, List<NewLine> lines, List<NewPayment> payments) {
+    }
+
+    public record PosLineView(UUID itemId, UUID batchId, String itemName, String packLabel, String manufacturerName,
+            String hsnCode, String schedule, String batchNo, LocalDate expiryDate, String qty, String looseQty,
+            String mrp, String rate, String discountPct, String discount, String billDiscount, String taxable,
+            String gstRate, String gst, String cess, String total) {
+    }
+
+    public record PosTotals(String subTotal, String itemDiscount, String billDiscount, String taxable, String cgst,
+            String sgst, String igst, String cess, String roundOff, String grandTotal) {
+    }
+
+    public record PosQuote(List<PosLineView> lines, PosTotals totals) {
+    }
+
+    public record PosBill(UUID id, String docNo, LocalDate docDate, String grandTotal, String tendered,
+            String changeDue, String paymentLabel, boolean replayed) {
+    }
+
+    // ------------------------------------------------------------------ reads
+
+    @Transactional(readOnly = true)
+    public PosOptions options() {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        List<PosOption> usable = usableBranches(tenantId).stream()
+                .map(b -> new PosOption(b.id().toString(), b.name())).toList();
+        List<PosOption> tenders = lookups.options("pos_tender").stream()
+                .map(o -> new PosOption(o.code(), o.label())).toList();
+        return new PosOptions(usable, tenders, settings.flag("pricing.loose_sale"), permissions.has(FEFO_OVERRIDE),
+                String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"));
+    }
+
+    @Transactional(readOnly = true)
+    public PosItems search(UUID branchId, String q) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        String text = q == null ? "" : q.trim().replaceAll("\\s+", " ");
+        if (text.length() < 2) {
+            throw new MenoException(HttpStatus.BAD_REQUEST, "SALES_POS_SEARCH_TOO_SHORT",
+                    "Type at least 2 letters to search.").setProperty("field", "q");
+        }
+        UUID branch = branch(tenantId, branchId);
+        List<Item> found = items.search(tenantId, text, 10);
+        Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branch, found.stream().map(Item::id).toList(),
+                lastBlockedDate()).stream().collect(Collectors.groupingBy(Batch::itemId));
+        LocalDate today = today();
+        return new PosItems(found.stream().map(i -> new PosItem(i.id(), i.code(), i.name(), i.genericName(),
+                i.composition(), i.manufacturerName(), i.packLabel(), plain(i.unitsPerPack()), i.hsnCode(),
+                i.schedule(),
+                i.hsnCode() == null ? null
+                        : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(r.rate())).orElse(null),
+                i.discontinued(), i.barcodeMatch(),
+                batches.getOrDefault(i.id(), List.of()).stream().map(b -> new PosBatch(b.id(), b.batchNo(),
+                        b.expiryDate(), amount(b.mrp()), amount(packRate(b)), plain(b.onHandQty()))).toList()))
+                .toList());
+    }
+
+    @Transactional(readOnly = true)
+    public PosQuote quote(NewBill bill) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Priced priced = price(tenantId, branch(tenantId, bill.branchId()), bill);
+        return new PosQuote(priced.lines().stream().map(PosBillService::view).toList(), view(priced.totals()));
+    }
+
+    // ------------------------------------------------------------------ post
+
+    @Transactional
+    public PosBill post(NewBill bill, UUID idempotencyKey) {
+        permissions.require(CREATE);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID userId = TenantContext.userId().orElseThrow(() -> new MenoException(HttpStatus.UNAUTHORIZED,
+                "COMMON_UNAUTHENTICATED", "Sign in again to continue."));
+        UUID branchId = branch(tenantId, bill.branchId());
+        PosBillStore.Posted earlier = store.findByKey(tenantId, idempotencyKey).orElse(null);
+        if (earlier != null) {
+            if (!earlier.branchId().equals(branchId)) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "COMMON_IDEMPOTENCY_MISMATCH",
+                        "This request was already used for a different bill.");
+            }
+            return posted(earlier);
+        }
+        UUID companyId = store.companyOf(tenantId, branchId).orElseThrow();
+        CustomerRef customer = customer(tenantId, bill.partyId());
+        String customerName = customer != null ? customer.name()
+                : HeldBillRules.text(bill.customerName(), HeldBillRules.CUSTOMER_NAME_MAX,
+                        "SALES_POS_CUSTOMER_NAME_INVALID", "customerName", "customer name");
+        Priced priced = price(tenantId, branchId, bill);
+        PosMaths.Totals t = priced.totals();
+        prescriptions.enforce(branchId, priced.lines().stream().map(l -> l.item().id()).distinct().toList(),
+                bill.prescriptionId());
+        Money money = money(bill.payments(), t.grandTotal(), customer);
+        UUID id = Uuids.v7();
+        LocalDate today = today();
+        if (money.credit().signum() > 0) {
+            CreditGate.Decision d = credit.enforce(tenantId, customer.id(), store.creditOwed(tenantId, customer.id()),
+                    BigDecimal.ZERO, money.credit(), id);
+            if (!d.allowed()) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
+                        "This takes " + customer.name() + " over their credit limit.")
+                        .setProperty("field", "payments");
+            }
+        }
+        BranchFiscalYear.YearRef year = years.on(branchId, today).orElseThrow(() -> new MenoException(
+                HttpStatus.CONFLICT, "SALES_POS_NO_FINANCIAL_YEAR",
+                "There is no financial year for today. Ask the owner to add it."));
+        // Allocated last: a refused bill rolls the whole transaction back, so the series has no gap.
+        String docNo = numbers.next(branchId, SERIES, year.id(), null).number();
+
+        List<PosBillStore.Line> lines = new ArrayList<>();
+        List<SaleStock.Take> takes = new ArrayList<>();
+        int no = 1;
+        for (PricedLine l : priced.lines()) {
+            UUID lineId = Uuids.v7();
+            PosMaths.Priced p = l.priced();
+            lines.add(new PosBillStore.Line(lineId, no++, l.item().id(), l.item().name(), l.batch().id(),
+                    l.batch().batchNo(), l.batch().expiryDate(), p.stockPacks(), l.looseQty(), l.batch().mrp(),
+                    p.unitRate(), l.discountPct(), p.itemDiscount().add(p.billDiscount()), p.billDiscount(),
+                    l.gstRate(), l.cessRate(), p.taxable(), p.cgst(), p.sgst(), p.igst(), p.cess(), p.total(),
+                    l.item().hsnCode(), l.item().manufacturerName(), l.item().packLabel(), l.item().schedule(),
+                    l.fefoReason()));
+            takes.add(new SaleStock.Take(lineId, l.batch().id(), p.stockPacks()));
+        }
+        try {
+            store.insert(tenantId, new PosBillStore.Header(id, branchId, companyId, year.id(), docNo, today,
+                    customer == null ? null : customer.id(), customerName, money.label(), bill.prescriptionId(),
+                    t.gross(), t.itemDiscount().add(t.billDiscount()), t.billDiscount(), t.taxable(), t.cgst(),
+                    t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
+                    idempotencyKey), lines, money.payments(), userId, clock.instant());
+        } catch (DuplicateKeyException e) {
+            throw new MenoException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_IN_PROGRESS",
+                    "This bill is already being saved. Try again in a moment.");
+        }
+        stock.sell(tenantId, branchId, id, takes, userId);
+        if (bill.prescriptionId() != null) {
+            prescriptions.attach(bill.prescriptionId(), id, docNo);
+        }
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id, "Billed " + docNo)
+                .after(snapshot(docNo, t, lines, money)));
+        return new PosBill(id, docNo, today, amount(t.grandTotal()), amount(money.tendered()), amount(money.change()),
+                money.label(), false);
+    }
+
+    // ------------------------------------------------------------------ pricing
+
+    private record PricedLine(Item item, Batch batch, BigDecimal looseQty, BigDecimal discountPct, BigDecimal gstRate,
+            BigDecimal cessRate, String fefoReason, PosMaths.Priced priced) {
+    }
+
+    private record Priced(List<PricedLine> lines, PosMaths.Totals totals) {
+    }
+
+    private Priced price(UUID tenantId, UUID branchId, NewBill bill) {
+        if (bill.lines() == null || bill.lines().isEmpty()) {
+            throw bad("SALES_POS_LINES_REQUIRED", "lines", "Add at least one medicine to the bill.");
+        }
+        if (bill.lines().size() > MAX_LINES) {
+            throw bad("SALES_POS_TOO_MANY_LINES", "lines", "A bill can have at most " + MAX_LINES + " lines.");
+        }
+        BigDecimal billPct = percent(bill.billDiscountPct(), "billDiscountPct");
+        List<UUID> itemIds = bill.lines().stream().map(NewLine::itemId).distinct().toList();
+        Map<UUID, Item> found = items.find(tenantId, itemIds).stream()
+                .collect(Collectors.toMap(Item::id, Function.identity()));
+        Map<UUID, List<Batch>> byItem = stock.sellable(tenantId, branchId, itemIds, lastBlockedDate()).stream()
+                .collect(Collectors.groupingBy(Batch::itemId));
+        PriceMode mode = settings.flag("pricing.mrp_inclusive") ? PriceMode.MRP_INCLUSIVE : PriceMode.EXCLUSIVE;
+        boolean looseAllowed = settings.flag("pricing.loose_sale");
+        LocalDate today = today();
+        Map<UUID, BigDecimal> taken = new HashMap<>();
+        List<PricedLine> out = new ArrayList<>();
+        for (int i = 0; i < bill.lines().size(); i++) {
+            NewLine l = bill.lines().get(i);
+            String at = "lines[" + i + "].";
+            Item item = found.get(l.itemId());
+            if (item == null) {
+                throw new MenoException(HttpStatus.NOT_FOUND, "SALES_POS_ITEM_NOT_FOUND",
+                        "This medicine doesn't exist or is not active.").setProperty("field", at + "itemId");
+            }
+            List<Batch> batches = byItem.getOrDefault(l.itemId(), List.of());
+            Batch batch = batches.stream().filter(b -> b.id().equals(l.batchId())).findFirst()
+                    .orElseThrow(() -> new MenoException(HttpStatus.UNPROCESSABLE_ENTITY,
+                            "SALES_POS_BATCH_NOT_SELLABLE",
+                            "This batch of " + item.name() + " can't be sold here (no stock, expired or blocked).")
+                            .setProperty("field", at + "batchId"));
+            BigDecimal loose = null;
+            BigDecimal qty = null;
+            if (l.looseQty() != null && !l.looseQty().isBlank()) {
+                if (!looseAllowed || item.unitsPerPack() == null
+                        || item.unitsPerPack().compareTo(BigDecimal.ONE) <= 0) {
+                    throw bad("SALES_POS_LOOSE_NOT_ALLOWED", at + "looseQty",
+                            item.name() + " can't be sold loose.");
+                }
+                loose = quantity(l.looseQty(), at + "looseQty");
+                if (loose.stripTrailingZeros().scale() > 0) {
+                    throw bad("SALES_POS_QTY_INVALID", at + "looseQty", "Loose units are whole numbers.");
+                }
+            } else {
+                qty = quantity(l.qty(), at + "qty");
+            }
+            BigDecimal pct = percent(l.discountPct(), at + "discountPct");
+            BigDecimal combined = pct.add(billPct).subtract(pct.multiply(billPct).divide(HUNDRED));
+            if (combined.signum() > 0) {
+                BigDecimal max = discounts.maximumPct(item.id(), bill.partyId());
+                if (combined.compareTo(max) > 0) {
+                    throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_DISCOUNT_ABOVE_LIMIT",
+                            "The discount on " + item.name() + " is above your limit of " + plain(max) + "%.")
+                            .setProperty("field", at + "discountPct");
+                }
+            }
+            TaxRateDirectory.Rate rate = item.hsnCode() == null ? null
+                    : taxRates.forHsn(item.hsnCode(), today).orElse(null);
+            if (rate == null) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_TAX_RATE_MISSING",
+                        "There is no GST rate for " + item.name() + ". Set its HSN code and rate first.")
+                        .setProperty("field", at + "itemId");
+            }
+            // Counter sales stay in the branch's state: the goods are handed over at the counter (GST-01).
+            PosMaths.Priced p = PosMaths.price(new PosMaths.Line(packRate(batch), batch.mrp(), item.unitsPerPack(),
+                    qty, loose, pct, billPct, rate.rate(), rate.cess()), mode, true);
+            if (p.aboveMrp()) {
+                throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_ABOVE_MRP",
+                        item.name() + " would be billed above its MRP.").setProperty("field", at + "batchId");
+            }
+            BigDecimal soFar = taken.merge(batch.id(), p.stockPacks(), BigDecimal::add);
+            if (soFar.subtract(batch.onHandQty()).compareTo(ROUNDING_SLACK) > 0) {
+                throw new MenoException(HttpStatus.CONFLICT, "INVENTORY_STOCK_SHORT",
+                        "Batch " + batch.batchNo() + " has only " + plain(batch.onHandQty()) + " left.")
+                        .setProperty("field", at + "qty");
+            }
+            out.add(new PricedLine(item, batch, loose, pct, rate.rate(), rate.cess(),
+                    fefo(l.fefoReason(), batch, batches.get(0), item, at), p));
+        }
+        return new Priced(out, PosMaths.totals(out.stream().map(PricedLine::priced).toList(),
+                settings.flag("pricing.round_grand_total")));
+    }
+
+    /** INV-03 / INV-18: passing over the earliest expiry needs the permission and a reason. */
+    private String fefo(String reason, Batch chosen, Batch first, Item item, String at) {
+        if (!chosen.expiryDate().isAfter(first.expiryDate()) || !settings.flag("stock.fefo_default")) {
+            return null;
+        }
+        String text = HeldBillRules.text(reason, 200, "SALES_POS_FEFO_REASON_INVALID", at + "fefoReason", "reason");
+        if (text == null) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_FEFO_REASON_REQUIRED",
+                    "An earlier-expiry batch of " + item.name() + " is in stock. Say why you are passing it over.")
+                    .setProperty("field", at + "fefoReason");
+        }
+        permissions.require(FEFO_OVERRIDE);
+        return text;
+    }
+
+    // ------------------------------------------------------------------ payments (POS-07)
+
+    private record Money(List<PosBillStore.Payment> payments, BigDecimal tendered, BigDecimal change,
+            BigDecimal credit, String label) {
+    }
+
+    private Money money(List<NewPayment> wanted, BigDecimal total, CustomerRef customer) {
+        List<NewPayment> list = wanted == null ? List.of() : wanted;
+        Map<String, String> labels = lookups.options("pos_tender").stream()
+                .collect(Collectors.toMap(LookupLists.LookupItem::code, LookupLists.LookupItem::label));
+        BigDecimal cash = BigDecimal.ZERO;
+        BigDecimal other = BigDecimal.ZERO;
+        BigDecimal onCredit = BigDecimal.ZERO;
+        List<PosBillStore.Payment> out = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            NewPayment p = list.get(i);
+            String at = "payments[" + i + "].";
+            if (!labels.containsKey(p.tender())) {
+                throw bad("SALES_POS_TENDER_UNKNOWN", at + "tender", "Choose a payment mode from the list.");
+            }
+            BigDecimal value = decimal(p.amount(), 2, at + "amount", "SALES_POS_PAYMENT_INVALID",
+                    "Enter an amount with up to 2 decimals.");
+            if (value.signum() <= 0) {
+                throw bad("SALES_POS_PAYMENT_INVALID", at + "amount", "Enter an amount above 0.");
+            }
+            if ("CASH".equals(p.tender())) {
+                cash = cash.add(value);
+                continue;
+            }
+            other = other.add(value);
+            if ("CREDIT".equals(p.tender())) {
+                if (customer == null) {
+                    throw bad("SALES_POS_CREDIT_NEEDS_CUSTOMER", at + "tender",
+                            "Choose the customer to sell on credit.");
+                }
+                onCredit = onCredit.add(value);
+            }
+            out.add(new PosBillStore.Payment(p.tender(), value, HeldBillRules.text(p.reference(), 40,
+                    "SALES_POS_REFERENCE_INVALID", at + "reference", "reference")));
+        }
+        if (other.compareTo(total) > 0) {
+            throw bad("SALES_POS_OVERPAID", "payments", "Only cash can be more than the bill: change is given in cash.");
+        }
+        BigDecimal tendered = cash.add(other);
+        if (tendered.compareTo(total) < 0) {
+            throw bad("SALES_POS_UNDERPAID", "payments", "The payments are less than the bill.");
+        }
+        BigDecimal change = tendered.subtract(total);
+        BigDecimal kept = cash.subtract(change);
+        if (kept.signum() < 0) {
+            throw bad("SALES_POS_OVERPAID", "payments", "Only cash can be more than the bill: change is given in cash.");
+        }
+        if (kept.signum() > 0) {
+            out.add(0, new PosBillStore.Payment("CASH", kept, null));
+        }
+        String label = out.stream().map(p -> labels.get(p.tender())).distinct().collect(Collectors.joining(" + "));
+        if (label.isEmpty()) {
+            label = labels.get("CASH");
+        }
+        return new Money(out, tendered, change, onCredit, label.length() > 50 ? label.substring(0, 50) : label);
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(INDIA));
+    }
+
+    /** A batch sells while its expiry is after this: today's expired stock, plus the business's safety days. */
+    private LocalDate lastBlockedDate() {
+        return today().minusDays(1).plusDays(settings.number("stock.expiry_block_days"));
+    }
+
+    private static BigDecimal packRate(Batch b) {
+        return b.sellingRate() == null ? b.mrp() : b.sellingRate();
+    }
+
+    private List<BranchSummary> usableBranches(UUID tenantId) {
+        UUID userId = TenantContext.userId().orElse(null);
+        List<BranchSummary> all = branches.branches(tenantId);
+        Set<UUID> usable = branchAccess.usable(tenantId, userId, all.stream().map(BranchSummary::id).toList());
+        return all.stream().filter(b -> usable.contains(b.id())).toList();
+    }
+
+    private UUID branch(UUID tenantId, UUID wanted) {
+        List<BranchSummary> usable = usableBranches(tenantId);
+        if (wanted == null && usable.size() == 1) {
+            return usable.get(0).id();
+        }
+        return usable.stream().map(BranchSummary::id).filter(id -> id.equals(wanted)).findFirst()
+                .orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "SALES_POS_BRANCH_NOT_FOUND",
+                        "Choose one of the branches you work at.").setProperty("field", "branchId"));
+    }
+
+    private CustomerRef customer(UUID tenantId, UUID partyId) {
+        if (partyId == null) {
+            return null;
+        }
+        CustomerRef c = customers.find(tenantId, partyId).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                "SALES_POS_CUSTOMER_NOT_FOUND", "This customer doesn't exist.").setProperty("field", "partyId"));
+        if (!c.active()) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_CUSTOMER_INACTIVE",
+                    c.name() + " is not active.").setProperty("field", "partyId");
+        }
+        return c;
+    }
+
+    private static BigDecimal quantity(String text, String field) {
+        BigDecimal q = decimal(text, 4, field, "SALES_POS_QTY_INVALID", "Enter a quantity above 0.");
+        if (q.signum() <= 0 || q.compareTo(MAX_QTY) >= 0) {
+            throw bad("SALES_POS_QTY_INVALID", field, "Enter a quantity above 0.");
+        }
+        return q;
+    }
+
+    private static BigDecimal percent(String text, String field) {
+        if (text == null || text.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal p = decimal(text, 2, field, "SALES_POS_DISCOUNT_INVALID",
+                "Enter a discount from 0 to 100, with up to 2 decimals.");
+        if (p.compareTo(HUNDRED) > 0) {
+            throw bad("SALES_POS_DISCOUNT_INVALID", field, "Enter a discount from 0 to 100, with up to 2 decimals.");
+        }
+        return p;
+    }
+
+    private static BigDecimal decimal(String text, int places, String field, String code, String message) {
+        if (text == null || !text.trim().matches("\\d{1,9}(\\.\\d{1," + places + "})?")) {
+            throw bad(code, field, message);
+        }
+        return new BigDecimal(text.trim());
+    }
+
+    private static MenoException bad(String code, String field, String message) {
+        return new MenoException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
+    }
+
+    private static PosBill posted(PosBillStore.Posted p) {
+        return new PosBill(p.id(), p.docNo(), p.docDate(), amount(p.grandTotal()), amount(p.tendered()),
+                amount(p.changeDue()), p.paymentLabel(), true);
+    }
+
+    private static PosLineView view(PricedLine l) {
+        PosMaths.Priced p = l.priced();
+        return new PosLineView(l.item().id(), l.batch().id(), l.item().name(), l.item().packLabel(),
+                l.item().manufacturerName(), l.item().hsnCode(), l.item().schedule(), l.batch().batchNo(),
+                l.batch().expiryDate(), plain(p.stockPacks()), plain(l.looseQty()), amount(l.batch().mrp()),
+                plain(p.unitRate()), plain(l.discountPct()), amount(p.itemDiscount()), amount(p.billDiscount()),
+                amount(p.taxable()), plain(l.gstRate()), amount(p.cgst().add(p.sgst()).add(p.igst())),
+                amount(p.cess()), amount(p.total()));
+    }
+
+    private static PosTotals view(PosMaths.Totals t) {
+        return new PosTotals(amount(t.gross()), amount(t.itemDiscount()), amount(t.billDiscount()),
+                amount(t.taxable()), amount(t.cgst()), amount(t.sgst()), amount(t.igst()), amount(t.cess()),
+                amount(t.roundOff()), amount(t.grandTotal()));
+    }
+
+    private static String amount(BigDecimal v) {
+        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static String plain(BigDecimal v) {
+        return v == null ? null : v.stripTrailingZeros().toPlainString();
+    }
+
+    private static Map<String, Object> snapshot(String docNo, PosMaths.Totals t, List<PosBillStore.Line> lines,
+            Money money) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("docNo", docNo);
+        m.put("grandTotal", amount(t.grandTotal()));
+        m.put("paidBy", money.label());
+        m.put("lines", lines.stream().map(l -> {
+            Map<String, Object> line = new LinkedHashMap<>();
+            line.put("item", l.itemName());
+            line.put("batch", l.batchNo());
+            line.put("qty", plain(l.qty()));
+            if (l.fefoOverrideReason() != null) {
+                line.put("fefoOverride", l.fefoOverrideReason());
+            }
+            return line;
+        }).toList());
+        return m;
+    }
+}

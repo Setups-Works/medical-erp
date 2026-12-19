@@ -6,27 +6,28 @@ import { Button, Callout, Select, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { POS_LINE_COLUMNS } from "@meno/validation";
-import { usePosCounters } from "../queries";
-import { PosLineGrid } from "./PosLineGrid";
+import { usePosCounters, usePosOptions } from "../queries";
+import { BillingCounter } from "./BillingCounter";
 
-const INVOICE_VIEW = "sales.invoice.view";
+const CREATE_BILL = "sales.bill.create";
 
 export function PosBillingScreen() {
   const permissions = usePermissions();
-  const canView = permissions.has(INVOICE_VIEW);
-  const counters = usePosCounters(canView);
+  const canBill = permissions.has(CREATE_BILL);
+  const counters = usePosCounters(canBill);
+  const options = usePosOptions(canBill);
   const [pickedCounterId, setPickedCounterId] = useState("");
 
   if (permissions.isPending) return <main className="flex flex-col gap-3 p-4"><Skeleton className="h-10" /><Skeleton className="h-48" /></main>;
-  if (permissions.isError || !canView) {
-    return <main className="p-4" data-testid="pos-denied"><Callout tone="warning">You don&rsquo;t have permission to view POS billing. Ask the business owner if you need it.</Callout></main>;
+  if (permissions.isError || !canBill) {
+    return <main className="p-4" data-testid="pos-denied"><Callout tone="warning">You don&rsquo;t have permission to make counter bills. Ask the business owner if you need it.</Callout></main>;
   }
-  if (counters.isPending) return <main className="flex flex-col gap-3 p-4"><Skeleton className="h-10" /><Skeleton className="h-48" /></main>;
-  if (counters.isError) {
+  if (counters.isPending || options.isPending) return <main className="flex flex-col gap-3 p-4"><Skeleton className="h-10" /><Skeleton className="h-48" /></main>;
+  if (counters.isError || options.isError) {
     return (
       <main className="p-4" data-testid="pos-error">
-        <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void counters.refetch()}>Try again</Button>}>
-          {problemMessage(counters.error, "Couldn't load the billing counters.")}
+        <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => { void counters.refetch(); void options.refetch(); }}>Try again</Button>}>
+          {problemMessage(counters.error ?? options.error, "Couldn't load the billing counter.")}
         </Callout>
       </main>
     );
@@ -57,16 +58,13 @@ export function PosBillingScreen() {
         )}
       </header>
 
-      {selected ? (
-        <PosLineGrid lines={[]} visibleLineColumns={columns} />
-      ) : (
-        <Callout tone="warning" data-testid="pos-no-counter">
-          No active counter is set up. Add one in <a className="font-medium underline underline-offset-2" href="/onboarding/devices/">Devices</a> before billing.
+      {!selected && (
+        <Callout tone="info" data-testid="pos-no-counter">
+          No counter is set up for this device. Bills are still saved; add one in <a className="font-medium underline underline-offset-2" href="/onboarding/devices/">Devices</a> to keep its columns.
         </Callout>
       )}
-      <Callout tone="info" data-testid="pos-lines-unavailable">
-        Item search, batch selection, and invoice posting are separate POS features and are not available yet. No item or tax values are fabricated here.
-      </Callout>
+      {/* A new counter is a new bill: its branch holds different stock. */}
+      <BillingCounter key={selected?.id ?? "none"} branchId={selected?.branchId ?? options.data?.branches?.[0]?.code} options={options.data!} columns={columns} />
     </main>
   );
 }

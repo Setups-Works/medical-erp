@@ -341,7 +341,14 @@ export const keys = {
   wholesaleDashboard: ["wholesale-dashboard"] as const,
 
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
+  pos: {
+    all: ["pos"] as const,
+    options: ["pos", "options"] as const,
+    items: (branchId: string, q: string) => ["pos", "items", branchId, q] as const,
+    quote: (bill: unknown) => ["pos", "quote", bill] as const,
+  },
   sales: {
+    all: ["sales"] as const,
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
