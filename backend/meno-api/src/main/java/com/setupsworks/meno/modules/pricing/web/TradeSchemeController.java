@@ -141,7 +141,7 @@ class TradeSchemeController {
                 r.lines().stream().map(l -> new BillLine(l.itemId(), l.amount())).toList()));
     }
 
-    /** Limits follow trade_scheme (V202612183300). */
+    /** Limits follow trade_scheme (V202612183400). */
     record TradeSchemeCreateRequest(@NotBlank @Size(max = TradeSchemeRules.NAME_MAX) String name,
             @NotNull TradeSchemeKind kind, UUID itemId, UUID partyId,
             @Pattern(regexp = TradeSchemeRules.AMOUNT_PATTERN, message = TradeSchemeRules.AMOUNT_MESSAGE) String minSpend,

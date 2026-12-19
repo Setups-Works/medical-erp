@@ -6,7 +6,7 @@
 Price lists, schemes (free qty, %), discount rules, price calculation engine.
 
 ## Owns tables
-**Built:** `free_qty_scheme` (V202612041600, PRC-04). `trade_scheme` (V202612183300, PRC-05 / PRC-10 / WHS-08). Planned: price_list, price_list_item, discount_rule, price_history
+**Built:** `free_qty_scheme` (V202612041600, PRC-04). `trade_scheme` (V202612183400, PRC-05 / PRC-10 / WHS-08). Planned: price_list, price_list_item, discount_rule, price_history
 
 ## What exists (P3)
 - Free quantity management (PRC-04, Hub BE #1126): `FreeQtySchemeController` → `/api/v1/free-qty-schemes` (`GET` list with `q`, `use`, `state`, paging; `GET /{id}` with ETag; `POST`; `PUT /{id}` with If-Match). `FreeQtySchemeService` (permissions `pricing.scheme.view` / `pricing.scheme.manage`, audit entity `FREE_QTY_SCHEME`, saving unchanged values is a no-op), `FreeQtySchemeStore` (JDBC), pure rules in `domain/FreeQtyRules` (quantity pattern, `freeFor`, `state`, `datesOverlap`) with unit tests. "Today" for states is the Asia/Kolkata day.
