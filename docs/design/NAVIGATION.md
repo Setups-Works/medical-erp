@@ -76,7 +76,7 @@ Rules:
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  |  |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
-| Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  |  |
+| Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  | `accounting.books.view` |
 | Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  | `accounting.books.view` |
 | Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` |  |

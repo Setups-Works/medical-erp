@@ -339,6 +339,7 @@ export const keys = {
   books: {
     all: ["books"] as const,
     chart: ["books", "chart"] as const,
+    cashEntries: (type: string, from: string, to: string) => ["books", "cash-entries", type, from, to] as const,
     ledgers: (kind: string, q: string, asOn: string) => ["books", "ledgers", kind, q, asOn] as const,
     book: (id: string, from: string, to: string) => ["books", "book", id, from, to] as const,
     trial: (asOn: string) => ["books", "trial", asOn] as const,

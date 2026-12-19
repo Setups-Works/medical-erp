@@ -660,3 +660,5 @@ export type PosBill = S["PosBill"];
 export type PosBillRequest = S["PosBillRequest"];
 export type PosLineRequest = S["PosLineRequest"];
 export type PosPaymentRequest = S["PosPaymentRequest"];
+export type CashEntry = S["CashEntry"];
+export type CashEntryList = S["CashEntryList"];

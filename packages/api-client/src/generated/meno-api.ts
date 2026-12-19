@@ -4,6 +4,44 @@
  */
 
 export interface paths {
+    "/api/v1/accounting/cash-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expense or income entries of a period, with the ledgers to choose from */
+        get: operations["listCashEntries"];
+        put?: never;
+        /**
+         * Record an expense or other income
+         * @description The client's id makes a replay return the first entry.
+         */
+        post: operations["addCashEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/cash-entries/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse an entry (a posted entry is never edited) */
+        post: operations["reverseCashEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/chart": {
         parameters: {
             query?: never;
@@ -10720,6 +10758,45 @@ export interface components {
             rxNumber?: string;
             schedule: string;
         };
+        CashEntry: {
+            account?: string;
+            /** Format: uuid */
+            accountId?: string;
+            amount?: string;
+            /** Format: date */
+            date?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            moneyId?: string;
+            narration?: string;
+            paidThrough?: string;
+            reversed?: boolean;
+        };
+        CashEntryList: {
+            accounts?: components["schemas"]["EntryChoice"][];
+            /** Format: date */
+            from?: string;
+            items?: components["schemas"]["CashEntry"][];
+            moneyLedgers?: components["schemas"]["EntryChoice"][];
+            /** Format: date */
+            to?: string;
+            total?: string;
+            truncated?: boolean;
+        };
+        CashEntryRequest: {
+            /** Format: uuid */
+            accountId: string;
+            amount: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            moneyId: string;
+            narration?: string;
+            type: string;
+        };
         Category: {
             active?: boolean;
             /** Format: uuid */
@@ -12465,6 +12542,11 @@ export interface components {
         EndCeilingRequest: {
             /** Format: date */
             validTo: string;
+        };
+        EntryChoice: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         EntryView: {
             credit?: string;
@@ -19555,6 +19637,96 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listCashEntries: {
+        parameters: {
+            query: {
+                type: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The register; this month when no dates are given */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashEntryList"];
+                };
+            };
+        };
+    };
+    addCashEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Posted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashEntry"];
+                };
+            };
+            /** @description ACCOUNTING_ENTRY_ID_REUSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashEntry"];
+                };
+            };
+        };
+    };
+    reverseCashEntry: {
+        parameters: {
+            query: {
+                type: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reversed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashEntry"];
+                };
+            };
+            /** @description ACCOUNTING_ENTRY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashEntry"];
+                };
+            };
+        };
+    };
     chart: {
         parameters: {
             query?: never;

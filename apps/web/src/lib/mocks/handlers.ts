@@ -6551,7 +6551,35 @@ function renameInChart(rows: { id: string; name: string }[], id: string, name: s
   row.name = name.trim();
   return HttpResponse.json(row);
 }
+const mockCashEntries: { id: string; type: string; date: string; accountId: string; account: string; moneyId: string; paidThrough: string; amount: string; narration?: string; reversed: boolean }[] = [];
+const mockEntryAccounts: Record<string, { id: string; name: string }[]> = { EXPENSE: [{ id: "00000000-0000-4000-8000-0000000000e1", name: "Rent" }], INCOME: [{ id: "00000000-0000-4000-8000-0000000000e2", name: "Discount Received" }] };
+const mockMoneyLedgers = [{ id: "00000000-0000-4000-8000-0000000000e3", name: "Cash" }];
+
 const booksHandlers = [
+  http.get(`${API}/accounting/cash-entries`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const url = new URL(request.url);
+    const type = url.searchParams.get("type") ?? "EXPENSE";
+    const from = url.searchParams.get("from") ?? "";
+    const to = url.searchParams.get("to") ?? "9999-12-31";
+    const items = mockCashEntries.filter((e) => e.type === type && e.date >= from && e.date <= to).reverse();
+    const total = items.filter((e) => !e.reversed).reduce((sum, e) => sum + Math.round(Number(e.amount) * 100), 0);
+    return HttpResponse.json({ from, to, items, total: (total / 100).toFixed(2), truncated: false, accounts: mockEntryAccounts[type], moneyLedgers: mockMoneyLedgers });
+  })),
+  http.post(`${API}/accounting/cash-entries`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { id: string; type: string; date: string; accountId: string; moneyId: string; amount: string; narration?: string };
+    const row = { ...b, amount: Number(b.amount).toFixed(2), account: mockEntryAccounts[b.type]?.find((a) => a.id === b.accountId)?.name ?? "", paidThrough: mockMoneyLedgers[0]?.name ?? "", reversed: false };
+    if (!mockCashEntries.some((e) => e.id === b.id)) mockCashEntries.push(row);
+    return HttpResponse.json(row);
+  })),
+  http.post(`${API}/accounting/cash-entries/:id/reverse`, withAuth(async ({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const row = mockCashEntries.find((e) => e.id === params.id);
+    if (!row) return problem(404, "ACCOUNTING_ENTRY_NOT_FOUND", "That entry does not exist.");
+    row.reversed = true;
+    return HttpResponse.json(row);
+  })),
   http.post(`${API}/accounting/ledger-groups`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
     const b = (await request.json()) as { parentId: string; name: string };

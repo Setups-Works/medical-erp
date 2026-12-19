@@ -67,7 +67,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Finance","label":"Cash & Bank","route":"/finance/cash-book","edition":"B","features":["ACC-06","ACX-08"],"shortcut":"G B","also":["/finance/bank-book","/finance/day-book"],"live":false},
   {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01"],"live":false},
   {"group":"Finance","label":"Payments","route":"/finance/payments","edition":"B","features":["ACC-02"],"permission":"payment.supplier.view","live":true},
-  {"group":"Finance","label":"Expenses","route":"/finance/expenses","edition":"B","features":["ACC-05","ACX-02"],"also":["/finance/income"],"live":false},
+  {"group":"Finance","label":"Expenses","route":"/finance/expenses","edition":"B","features":["ACC-05","ACX-02"],"permission":"accounting.books.view","also":["/finance/income"],"live":true},
   {"group":"Finance","label":"General Ledger","route":"/finance/ledger","edition":"B","features":["ACX-13","ACC-06","PTY-06"],"permission":"accounting.books.view","also":["/finance/ledgers/customers","/finance/ledgers/suppliers"],"live":true},
   {"group":"Finance","label":"Trial Balance","route":"/finance/trial-balance","edition":"B","features":["ACX-07","ACC-08"],"permission":"accounting.books.view","also":["/finance/balance-sheet","/finance/profit-and-loss"],"live":true},
   {"group":"Finance","label":"Journal Entries","route":"/finance/journal","edition":"B","features":["ACX-01"],"shortcut":"G J","also":["/finance/contra"],"live":false},
