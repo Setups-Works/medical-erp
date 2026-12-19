@@ -45,6 +45,7 @@ export * from "./bankAccounts";
 export * from "./partyAdjustment";
 export * from "./partyTax";
 export * from "./partyTerms";
+export * from "./cashEntry";
 export * from "./auditStream";
 export * from "./platformPlans";
 export * from "./platformSubscription";

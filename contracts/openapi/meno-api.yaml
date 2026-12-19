@@ -393,6 +393,94 @@ tags:
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
 paths:
+  /api/v1/accounting/cash-entries:
+    get:
+      operationId: listCashEntries
+      parameters:
+      - in: query
+        name: type
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntryList"
+          description: The register; this month when no dates are given
+      summary: "Expense or income entries of a period, with the ledgers to choose\
+        \ from"
+      tags:
+      - Accounting
+    post:
+      description: The client's id makes a replay return the first entry.
+      operationId: addCashEntry
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CashEntryRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: Posted
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: ACCOUNTING_ENTRY_ID_REUSED
+      summary: Record an expense or other income
+      tags:
+      - Accounting
+  /api/v1/accounting/cash-entries/{id}/reverse:
+    post:
+      operationId: reverseCashEntry
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: type
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: Reversed
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashEntry"
+          description: ACCOUNTING_ENTRY_NOT_FOUND (also another business's)
+      summary: Reverse an entry (a posted entry is never edited)
+      tags:
+      - Accounting
   /api/v1/accounting/chart:
     get:
       description: Creates the default chart first if it is missing.
@@ -28608,6 +28696,89 @@ components:
       - branchId
       - patientName
       - schedule
+    CashEntry:
+      type: object
+      properties:
+        account:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        moneyId:
+          type: string
+          format: uuid
+        narration:
+          type: string
+        paidThrough:
+          type: string
+        reversed:
+          type: boolean
+    CashEntryList:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryChoice"
+        from:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashEntry"
+        moneyLedgers:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryChoice"
+        to:
+          type: string
+          format: date
+        total:
+          type: string
+        truncated:
+          type: boolean
+    CashEntryRequest:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          maxLength: 16
+          minLength: 0
+        date:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        moneyId:
+          type: string
+          format: uuid
+        narration:
+          type: string
+          maxLength: 200
+          minLength: 0
+        type:
+          type: string
+          minLength: 1
+      required:
+      - accountId
+      - amount
+      - date
+      - id
+      - moneyId
+      - type
     Category:
       type: object
       properties:
@@ -32069,6 +32240,14 @@ components:
           format: date
       required:
       - validTo
+    EntryChoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     EntryView:
       type: object
       properties:
