@@ -43,10 +43,12 @@ class SupplierBooks {
     private final PurchaseLedgerSource invoices;
     private final DebitNoteLedgerSource debitNotes;
     private final SupplierPaymentLedgerSource payments;
+    private final PartyAdjustmentDocs adjustments;
     private final Clock clock;
 
     SupplierBooks(SupplierLookup suppliers, SupplierTerms terms, PurchaseLedgerSource invoices,
-            DebitNoteLedgerSource debitNotes, SupplierPaymentLedgerSource payments, Clock clock) {
+            DebitNoteLedgerSource debitNotes, SupplierPaymentLedgerSource payments, PartyAdjustmentDocs adjustments, Clock clock) {
+        this.adjustments = adjustments;
         this.suppliers = suppliers;
         this.terms = terms;
         this.invoices = invoices;
@@ -68,6 +70,11 @@ class SupplierBooks {
         payments.countedPayments(tenantId, supplierId).forEach(p -> {
             all.add(new Doc(DocType.PAYMENT, p.id(), p.docNo(), p.paymentDate(), p.branchId(), p.branchName(), p.amount()));
             facts.add(new PaymentFact(p.id(), p.amount(), p.allocations()));
+        });
+        // A contra voucher with the same business as a customer: money set off, on account (no bill is named).
+        adjustments.forSupplier(tenantId, supplierId).forEach(d -> {
+            all.add(d);
+            facts.add(new PaymentFact(d.id(), d.amount(), java.util.Map.of()));
         });
         all.sort(SupplierLedgerMaths.ORDER);
         return new Books(supplier, t, all, facts);

@@ -58,9 +58,12 @@ public class CustomerOutstandingService {
     private final SupplierLedgerProperties properties;
     private final Clock clock;
     private final OpeningBills openingBills;
+    private final PartyAdjustmentDocs adjustments;
 
     CustomerOutstandingService(CustomerTerms customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
-            PermissionChecker permissions, SupplierLedgerProperties properties, Clock clock, OpeningBills openingBills) {
+            PermissionChecker permissions, SupplierLedgerProperties properties, Clock clock, OpeningBills openingBills,
+            PartyAdjustmentDocs adjustments) {
+        this.adjustments = adjustments;
         this.openingBills = openingBills;
         this.customers = customers;
         this.invoices = invoices;
@@ -124,6 +127,7 @@ public class CustomerOutstandingService {
                 i.docNo(), i.docDate(), i.branchId(), i.branchName(), i.amount())));
         creditNotes.postedCreditNotes(tenantId, customerId).forEach(c -> all.add(new Doc(DocType.CREDIT_NOTE, c.id(),
                 c.docNo(), c.docDate(), c.branchId(), c.branchName(), c.amount())));
+        all.addAll(adjustments.forCustomer(tenantId, customerId));
         all.sort(CustomerLedgerMaths.ORDER);
 
         // The branch choices are the branches this customer has documents in, before any filter is applied.

@@ -7,6 +7,9 @@ import { Button, Callout, Card, Field, Input, Select, Skeleton, formatMoney } fr
 import { partyInterestForm, type PartyInterestFormValues } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { useAdjustments, useIssueInterestNote } from "../adjustmentQueries";
+import { PartyAdjustmentList } from "./PartyAdjustmentList";
 import { useInterest, useInterestReport, useSetInterest } from "../linkQueries";
 
 const NONE = "none";
@@ -21,6 +24,10 @@ export function PartyInterestCard({ id, customer }: { id: string; customer: bool
   const d = interest.data;
   const set = useSetInterest(id);
   const report = useInterestReport(id, customer && Boolean(d?.enabled) && Boolean(d?.ratePct));
+  const notes = useAdjustments("INTEREST_NOTE", id, customer && Boolean(d?.enabled) && Boolean(d?.ratePct));
+  const issue = useIssueInterestNote(id);
+  const noteKey = useIdempotencyKey();
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PartyInterestFormValues>({ resolver: zodResolver(partyInterestForm), values: { ratePct: d?.ratePct ?? "", basis: d?.basis ?? "" } });
@@ -38,6 +45,16 @@ export function PartyInterestCard({ id, customer }: { id: string; customer: bool
     }
   });
   const r = report.data;
+  const issueNote = async () => {
+    setNoteError(null);
+    try {
+      await issue.mutateAsync({ idempotencyKey: noteKey.get() });
+    } catch (e) {
+      setNoteError(problemMessage(e, "Couldn't issue the interest note."));
+    } finally {
+      noteKey.reset();
+    }
+  };
 
   return (
     <Card className="flex flex-col gap-3" data-testid="party-interest">
@@ -75,6 +92,16 @@ export function PartyInterestCard({ id, customer }: { id: string; customer: bool
           )}
           <p className="text-[13.5px] font-medium text-ink" data-testid="interest-total">{`Interest so far: ${formatMoney(r.totalInterest)}`}</p>
           {(r.notes ?? []).map((n) => <p key={n} className="text-[12px] text-ink-3">{n}</p>)}
+          {notes.data?.enabled && (
+            <div className="flex flex-col gap-2 border-t border-line pt-3" data-testid="interest-notes">
+              {noteError && <Callout tone="critical"><span data-testid="interest-note-error">{noteError}</span></Callout>}
+              {permissions.has("accounting.adjustment.manage") && (
+                <Button variant="outline" size="sm" className="self-start" loading={issue.isPending} onClick={() => void issueNote()} data-testid="interest-note-issue">Issue interest debit note</Button>
+              )}
+              <p className="text-[12px] text-ink-3">The note charges only interest that earlier notes have not billed. GST on interest is not included.</p>
+              <PartyAdjustmentList items={notes.data.items ?? []} customerId={id} partyId={id} testId="interest-note-list" />
+            </div>
+          )}
         </div>
       ))}
     </Card>
