@@ -7,6 +7,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { POS_LINE_COLUMNS } from "@meno/validation";
 import { usePosCounters } from "../queries";
+import { PosCustomerPicker } from "./PosCustomerPicker";
 import { PosLineGrid } from "./PosLineGrid";
 
 const INVOICE_VIEW = "sales.invoice.view";
@@ -56,6 +57,8 @@ export function PosBillingScreen() {
           </div>
         )}
       </header>
+
+      {permissions.has("party.customer.view") && <PosCustomerPicker />}
 
       {selected ? (
         <PosLineGrid lines={[]} visibleLineColumns={columns} />

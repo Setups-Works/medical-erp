@@ -2223,6 +2223,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{id}/sale-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What to warn about when this customer is chosen for a sale (PTY-15)
+         * @description A GSTIN the GST portal last showed as cancelled or suspended gives a warning; the sale is never blocked. Needs party.customer.view or sales.invoice.view.
+         */
+        get: operations["saleCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/finance": {
         parameters: {
             query?: never;
@@ -11066,6 +11086,15 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        CustomerSaleCheck: {
+            /** Format: uuid */
+            customerId?: string;
+            /** Format: date */
+            gstCheckedOn?: string;
+            gstStatus?: string;
+            name?: string;
+            warning?: string;
         };
         CustomerSummary: {
             active?: boolean;
@@ -23937,6 +23966,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDetail"];
+                };
+            };
+        };
+    };
+    saleCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description gstStatus (ACTIVE, CANCELLED, SUSPENDED or empty when never checked) and the warning text, if any */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSaleCheck"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSaleCheck"];
+                };
+            };
+            /** @description PARTY_CUSTOMER_NOT_FOUND (also another tenant's customer) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSaleCheck"];
                 };
             };
         };

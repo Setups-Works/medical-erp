@@ -125,9 +125,14 @@ class PartyAdjustmentIntegrationTest {
                 .andExpect(jsonPath("$.alreadySetOff").value("150.50")).andExpect(jsonPath("$.available").value("249.50"));
         call(post(BASE + "/contra"), a, "{\"partyId\":\"" + customer + "\",\"amount\":\"249.51\"}").andExpect(status().isUnprocessableEntity());
         setting(a, "party.net_outstanding_enabled", "true");
-        call(get("/api/v1/parties/" + customer + "/net-position?asOf=2026-12-15"), a).andExpect(status().isOk())
+        call(get("/api/v1/parties/" + customer + "/net-position"), a).andExpect(status().isOk())
                 .andExpect(jsonPath("$.setOff").value("150.50")).andExpect(jsonPath("$.receivable").value("849.50"))
                 .andExpect(jsonPath("$.payable").value("249.50")).andExpect(jsonPath("$.net").value("600.00"));
+        // Both ledgers list it: a credit on the customer's, a payment on account on the supplier's.
+        call(get("/api/v1/customers/" + customer + "/ledger"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[?(@.docType == 'CONTRA')]").isNotEmpty());
+        call(get("/api/v1/suppliers/" + supplier + "/ledger"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[?(@.docType == 'PAYMENT')]").isNotEmpty());
         call(get(BASE + "?kind=CONTRA&customerId=" + customer), a).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.enabled").value(true));
 
@@ -153,6 +158,9 @@ class PartyAdjustmentIntegrationTest {
                 .andExpect(jsonPath("$.code").value("ACCOUNTING_ADJUSTMENT_REVERSED"));
         assertThat(count(a, "select count(*) from voucher where voucher_type = 'CONTRA_REVERSAL'")).isEqualTo(1);
         call(get(BASE + "/contra-available?partyId=" + customer), a).andExpect(jsonPath("$.available").value("400.00"));
+        // A reversed voucher leaves both ledgers.
+        call(get("/api/v1/customers/" + customer + "/ledger"), a).andExpect(jsonPath("$.entries[?(@.docType == 'CONTRA')]").isEmpty());
+        call(get("/api/v1/suppliers/" + supplier + "/ledger"), a).andExpect(jsonPath("$.entries[?(@.docType == 'PAYMENT')]").isEmpty());
     }
 
     @Test
@@ -186,6 +194,10 @@ class PartyAdjustmentIntegrationTest {
         assertThat(count(a, "select count(*) from voucher_entry e join ledger_account l on l.id = e.ledger_id "
                 + "where e.side = 'CR' and l.system_code = 'INTEREST_INCOME'")).isEqualTo(1);
 
+        // The note is a debit on the customer's ledger and open on the outstanding page, and carries no interest of its own.
+        call(get("/api/v1/customers/" + customer + "/ledger"), a).andExpect(jsonPath("$.entries[?(@.docType == 'INTEREST_NOTE')]").isNotEmpty());
+        call(get("/api/v1/customers/" + customer + "/outstanding?asOf=2026-12-15"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.invoices.length()").value(2));
         // The same interest is not billed twice.
         call(post(BASE + "/interest-notes"), a, body).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("ACCOUNTING_INTEREST_NOTHING_NEW"));

@@ -3019,6 +3019,14 @@ const customerHandlers = [
     return HttpResponse.json(a);
   })),
   http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", setOff: "0.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra voucher." }))),
+  // The sale check (PTY-15): one of the mock customers has a GSTIN the portal showed as cancelled.
+  http.get(`${API}/customers/:id/sale-check`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("party.customer.view") && !permissionsOf(user).includes("sales.invoice.view")) return denied();
+    const c = customersFor(user).find((m) => m.id === params.id);
+    if (!c) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    const cancelled = c.name === "Placeholder Chemists";
+    return HttpResponse.json({ customerId: c.id, name: c.name, gstStatus: cancelled ? "CANCELLED" : undefined, gstCheckedOn: cancelled ? "2026-12-10" : undefined, warning: cancelled ? "The GST portal showed this customer's GSTIN as cancelled when it was checked on 2026-12-10. Check the GSTIN before you bill them on a tax invoice." : undefined });
+  })),
   http.get(
     `${API}/customers/:id`,
     withAuth(({ user, params }) => {

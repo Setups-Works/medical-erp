@@ -65,10 +65,8 @@ public class PartyNetPositionService {
         // Signed with "they owe us" positive: the customer side DR is positive; the supplier side CR (we owe them) is negative.
         BigDecimal receivable = signed(c.totals().outstanding(), c.totals().outstandingSide(), "DR");
         BigDecimal payable = signed(s.totals().outstanding(), s.totals().outstandingSide(), "DR");
-        // A contra voucher set the same amount off both sides: both balances are what is left after it. The net is unchanged.
+        // Contra vouchers are documents of both ledgers, so both outstanding figures are already after them.
         BigDecimal setOff = contras.posted(TenantContext.requireTenantId(), pair.customerId());
-        receivable = receivable.signum() > 0 ? receivable.subtract(setOff).max(BigDecimal.ZERO) : receivable;
-        payable = payable.signum() < 0 ? payable.add(setOff).min(BigDecimal.ZERO) : payable;
         BigDecimal net = receivable.add(payable);
         return new NetPosition(pair.supplierId(), pair.supplierName(), pair.customerId(), pair.customerName(), c.asOf(),
                 money(receivable), money(payable.negate()), money(setOff), money(net.abs()),

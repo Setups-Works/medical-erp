@@ -468,6 +468,9 @@ export const keys = {
     // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
     pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
   },
+  pos: {
+    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
+  },
   // suspended / held bills (sales /api/v1/sales/held-bills, POS-09)
   heldBills: {
     all: ["held-bills"] as const,

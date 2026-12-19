@@ -13,3 +13,13 @@ export function usePosCounters(enabled: boolean) {
     retry: false,
   });
 }
+
+/** What to warn about when a customer is chosen for a sale: a GSTIN the portal showed as cancelled or suspended (PTY-15). */
+export function useSaleCheck(customerId: string) {
+  return useQuery({
+    queryKey: keys.pos.saleCheck(customerId),
+    queryFn: () => api.get("/api/v1/customers/{id}/sale-check", { params: { id: customerId } }),
+    enabled: Boolean(customerId),
+    retry: false,
+  });
+}

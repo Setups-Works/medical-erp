@@ -17,7 +17,6 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.error.MenoException;
 import com.setupsworks.meno.common.persistence.Uuids;
-import com.setupsworks.meno.modules.accounting.api.ContraTotals;
 import com.setupsworks.meno.modules.accounting.api.PartyBalances;
 import com.setupsworks.meno.modules.accounting.repository.PartyAdjustmentStore;
 import com.setupsworks.meno.modules.accounting.repository.PartyAdjustmentStore.NewRow;
@@ -54,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  */
 @Service
-public class PartyAdjustmentService implements ContraTotals {
+public class PartyAdjustmentService {
 
     public static final String VIEW = "accounting.adjustment.view";
     public static final String MANAGE = "accounting.adjustment.manage";
@@ -149,12 +148,6 @@ public class PartyAdjustmentService implements ContraTotals {
         BigDecimal done = store.postedTotal(tenantId, l.customerId(), CONTRA);
         return new Available(l.customerId(), l.customerName(), l.supplierId(), l.supplierName(), day, money(l.receivable()),
                 money(l.payable()), money(done), money(room(l, done)));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public BigDecimal posted(UUID tenantId, UUID customerId) {
-        return store.postedTotal(tenantId, customerId, CONTRA);
     }
 
     // ------------------------------------------------------------------ contra
@@ -312,8 +305,9 @@ public class PartyAdjustmentService implements ContraTotals {
         });
     }
 
+    /** Both balances are already after the contras posted so far (they are documents of both ledgers). */
     private static BigDecimal room(PartyBalances.ContraLimits l, BigDecimal done) {
-        return l.receivable().min(l.payable()).subtract(done).max(BigDecimal.ZERO);
+        return l.receivable().min(l.payable()).max(BigDecimal.ZERO);
     }
 
     private UUID customerLedger(UUID tenantId, UUID customerId, String name, UUID userId, Instant now) {

@@ -43,7 +43,9 @@ export const customerLedgerHref = (id: string) => `/masters/customers/ledger/?id
 
 /** The customer ledger's document kinds in words. */
 export function customerLedgerDocLabel(docType: string | undefined): string {
-  return docType === "CREDIT_NOTE" ? "Credit note" : "Sales invoice";
+  if (docType === "CREDIT_NOTE") return "Credit note";
+  if (docType === "CONTRA") return "Contra voucher";
+  return docType === "INTEREST_NOTE" ? "Interest note" : "Sales invoice";
 }
 
 /** What the customer ledger says about receipts: said in plain words, always, even before the data loads. */

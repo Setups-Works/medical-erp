@@ -125,4 +125,19 @@ public class PartyAdjustmentStore {
                  where tenant_id = :t and customer_id = :c and kind = :k and status = 'POSTED'""",
                 new MapSqlParameterSource("t", tenantId).addValue("c", customerId).addValue("k", kind), BigDecimal.class);
     }
+
+    public record PostedRow(UUID id, String kind, String docNo, LocalDate docDate, UUID branchId, String branchName,
+            BigDecimal amount) {
+    }
+
+    /** Posted documents where the party is the customer ({@code asCustomer}) or the supplier side of a contra. */
+    public List<PostedRow> posted(UUID tenantId, UUID partyId, boolean asCustomer) {
+        return jdbc.query("select a.id, a.kind, a.doc_no, a.doc_date, a.branch_id, b.name as branch_name, a.amount "
+                + "from party_adjustment a join branch b on b.id = a.branch_id and b.tenant_id = a.tenant_id "
+                + "where a.tenant_id = :t and a.status = 'POSTED' and a." + (asCustomer ? "customer_id" : "supplier_id")
+                + " = :p order by a.doc_date, a.id", new MapSqlParameterSource("t", tenantId).addValue("p", partyId),
+                (rs, n) -> new PostedRow(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("doc_no"),
+                        rs.getObject("doc_date", LocalDate.class), rs.getObject("branch_id", UUID.class),
+                        rs.getString("branch_name"), rs.getBigDecimal("amount")));
+    }
 }
