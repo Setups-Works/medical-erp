@@ -49,9 +49,11 @@ public class CustomerLedgerService {
     private final CreditNoteLedgerSource creditNotes;
     private final PermissionChecker permissions;
     private final SupplierLedgerProperties properties;
+    private final PartyAdjustmentDocs adjustments;
 
     CustomerLedgerService(CustomerTerms customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
-            PermissionChecker permissions, SupplierLedgerProperties properties) {
+            PermissionChecker permissions, SupplierLedgerProperties properties, PartyAdjustmentDocs adjustments) {
+        this.adjustments = adjustments;
         this.customers = customers;
         this.invoices = invoices;
         this.creditNotes = creditNotes;
@@ -100,6 +102,7 @@ public class CustomerLedgerService {
                 i.docNo(), i.docDate(), i.branchId(), i.branchName(), i.amount())));
         creditNotes.postedCreditNotes(tenantId, customerId).forEach(c -> all.add(new Doc(DocType.CREDIT_NOTE, c.id(),
                 c.docNo(), c.docDate(), c.branchId(), c.branchName(), c.amount())));
+        all.addAll(adjustments.forCustomer(tenantId, customerId));
         all.sort(CustomerLedgerMaths.ORDER);
 
         // The branch choices are the branches this customer has documents in, before any filter is applied.
@@ -167,6 +170,7 @@ public class CustomerLedgerService {
         if (branchFiltered) {
             notes.add("The opening balance belongs to the customer, not to a branch, so a branch view leaves it out.");
         }
+        notes.add("Contra vouchers (a credit) and interest notes (a debit) are listed with the invoices and credit notes.");
         notes.add("Every posted invoice made out to this customer counts as owed; bills with no customer on them are not listed. Credit notes settled by refund are left out.");
         return notes;
     }

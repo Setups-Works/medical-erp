@@ -157,4 +157,53 @@ test.describe("customer details", () => {
     await page.getByTestId("sales-setup-save").click();
     await expect(page.getByTestId("sales-setup")).toContainText("Level B");
   });
+
+  test("a linked business is set off with a contra voucher, within its limit, and it can be reversed", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+    const card = page.getByTestId("role-link");
+    await card.getByTestId("role-link-picker-search").fill("sam");
+    await card.getByTestId("role-link-picker-results").getByRole("button").first().click();
+    const panel = card.getByTestId("contra-panel");
+    await expect(panel.getByTestId("contra-available")).toContainText("400.00");
+
+    // Nothing, too much, then a good amount.
+    await panel.getByTestId("contra-post").click();
+    await expect(panel.getByText("Enter the amount.")).toBeVisible();
+    await panel.getByTestId("contra-amount").fill("500");
+    await panel.getByTestId("contra-post").click();
+    await expect(panel.getByText("You can set off at most 400.00.")).toBeVisible();
+    await panel.getByTestId("contra-amount").fill("150.50");
+    await panel.getByTestId("contra-post").click();
+    await expect(panel.getByTestId("adjustment-row")).toHaveCount(1);
+    await expect(panel.getByTestId("contra-available")).toContainText("249.50");
+
+    // Reversal needs a reason and frees the balance again.
+    await panel.getByTestId("adjustment-reverse").click();
+    await panel.getByTestId("adjustment-reverse-confirm").click();
+    await expect(panel.getByText("Say why it is reversed.")).toBeVisible();
+    await panel.getByTestId("adjustment-reason").fill("Entered twice");
+    await panel.getByTestId("adjustment-reverse-confirm").click();
+    await expect(panel.getByTestId("adjustment-row")).toContainText("Reversed");
+    await expect(panel.getByTestId("contra-available")).toContainText("400.00");
+  });
+
+  test("an interest debit note is issued once for the same interest", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/customers/");
+    await page.getByRole("link", { name: "Demo Regular Customer" }).click();
+    const card = page.getByTestId("party-interest");
+    await card.getByTestId("interest-edit").click();
+    await card.getByTestId("interest-rate").fill("12");
+    await card.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Simple interest, 365-day year" }).click();
+    await card.getByTestId("interest-save").click();
+    const notes = card.getByTestId("interest-notes");
+    await notes.getByTestId("interest-note-issue").click();
+    await expect(notes.getByTestId("adjustment-row")).toHaveCount(1);
+    await expect(notes.getByTestId("adjustment-row")).toContainText("18.02");
+    await notes.getByTestId("interest-note-issue").click();
+    await expect(notes.getByTestId("interest-note-error")).toContainText("no interest to charge");
+  });
 });

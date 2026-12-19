@@ -10,6 +10,7 @@ import com.setupsworks.meno.modules.party.service.PartyAddService.Created;
 import com.setupsworks.meno.modules.party.service.CustomerDetailService;
 import com.setupsworks.meno.modules.party.service.CustomerDetailService.CustomerDetail;
 import com.setupsworks.meno.modules.party.service.CustomerListService;
+import com.setupsworks.meno.modules.party.service.CustomerSaleCheckService;
 import com.setupsworks.meno.modules.party.service.CustomerListService.CustomerPage;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,11 +47,14 @@ class CustomerController {
 
     private final CustomerDetailService details;
     private final PartyAddService adder;
+    private final CustomerSaleCheckService saleCheck;
 
-    CustomerController(CustomerListService service, CustomerDetailService details, PartyAddService adder) {
+    CustomerController(CustomerListService service, CustomerDetailService details, PartyAddService adder,
+            CustomerSaleCheckService saleCheck) {
         this.service = service;
         this.details = details;
         this.adder = adder;
+        this.saleCheck = saleCheck;
     }
 
     @Operation(summary = "Customers and retailers by name (page envelope)",
@@ -78,6 +82,17 @@ class CustomerController {
     ResponseEntity<CustomerDetail> getCustomer(@PathVariable UUID id) {
         CustomerDetail customer = details.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(customer.version())).body(customer);
+    }
+
+    @Operation(summary = "What to warn about when this customer is chosen for a sale (PTY-15)",
+            description = "A GSTIN the GST portal last showed as cancelled or suspended gives a warning; the sale is never blocked. "
+                    + "Needs party.customer.view or sales.invoice.view.")
+    @ApiResponse(responseCode = "200", description = "gstStatus (ACTIVE, CANCELLED, SUSPENDED or empty when never checked) and the warning text, if any")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND (also another tenant's customer)")
+    @GetMapping("/{id}/sale-check")
+    CustomerSaleCheckService.SaleCheck saleCheck(@PathVariable UUID id) {
+        return saleCheck.check(id);
     }
 
     @Operation(summary = "Add a customer or retailer",

@@ -19,14 +19,15 @@ import java.util.UUID;
  */
 public final class CustomerLedgerMaths {
 
-    public enum DocType { SALES_INVOICE, CREDIT_NOTE }
+    /** An interest note is a debit like an invoice; a contra voucher is a credit like a credit note. */
+    public enum DocType { SALES_INVOICE, CREDIT_NOTE, INTEREST_NOTE, CONTRA }
 
     /** One posted document. {@code amount} is positive. */
     public record Doc(DocType type, UUID id, String docNo, LocalDate date, UUID branchId, String branchName,
             BigDecimal amount) {
 
         public boolean isDebit() {
-            return type == DocType.SALES_INVOICE;
+            return type == DocType.SALES_INVOICE || type == DocType.INTEREST_NOTE;
         }
     }
 
@@ -38,7 +39,7 @@ public final class CustomerLedgerMaths {
 
     /** Oldest first; on one day invoices come before credit notes so a same-day note never shows a false Cr; then by id. */
     public static final Comparator<Doc> ORDER = Comparator.comparing(Doc::date)
-            .thenComparing(d -> d.type() == DocType.SALES_INVOICE ? 0 : 1).thenComparing(Doc::id);
+            .thenComparing(d -> d.isDebit() ? 0 : 1).thenComparing(Doc::id);
 
     /** The opening figure as a signed balance: DR positive, CR negative; none recorded = 0. */
     public static BigDecimal signedOpening(BigDecimal amount, String side) {
