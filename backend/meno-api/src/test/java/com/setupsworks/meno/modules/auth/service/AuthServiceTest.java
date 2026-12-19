@@ -46,6 +46,8 @@ class AuthServiceTest {
     private final LoginAccount account = new LoginAccount(UUID.randomUUID(), UUID.randomUUID(),
             "owner@test.local", "Owner", Set.of("OWNER"));
 
+    private final org.springframework.context.ApplicationEventPublisher events =
+            mock(org.springframework.context.ApplicationEventPublisher.class);
     private AuthService service;
 
     @BeforeEach
@@ -54,7 +56,7 @@ class AuthServiceTest {
         var jwtProps = new JwtProperties("meno", "test", Duration.ofMinutes(15), null, null, null, null, true);
         var jwt = new JwtTokenService(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key))), jwtProps, clock);
         service = new AuthService(credentials, refreshTokens, jwt, new AuthProperties(Duration.ofDays(30), false),
-                mock(AuditRecorder.class), clock);
+                mock(AuditRecorder.class), clock, events);
 
         when(credentials.check("owner@test.local", "right-pass")).thenReturn(new CredentialCheck.Result.Ok(account));
         when(credentials.findSignInAllowed(account.userId())).thenReturn(Optional.of(account));

@@ -108,6 +108,12 @@ export type NewCategoryRequest = S["NewCategoryRequest"];
 export type CategoryUpdateRequest = S["CategoryUpdateRequest"];
 export type StorageCondition = S["StorageCondition"];
 export type StorageConditionRequest = S["StorageConditionRequest"];
+// cold-chain medicines storage report (INV-14)
+export type ColdChainItem = S["ColdChainItem"];
+export type ColdChainPage = S["ColdChainPage"];
+// warehouses of a branch (MKT-06, CAT-27)
+export type Warehouse = S["Warehouse"];
+export type WarehouseRequest = S["WarehouseRequest"];
 // drug classification (CAT-03)
 export type DrugSchedule = S["DrugSchedule"];
 export type DrugScheduleList = S["DrugScheduleList"];
@@ -278,6 +284,10 @@ export type StockMovement = S["StockMovement"];
 export type StockMovementPage = S["StockMovementPage"];
 export type FreeQtyScheme = S["FreeQtyScheme"];
 export type FreeQtySchemePage = S["FreeQtySchemePage"];
+// Trade schemes (PRC-05, PRC-10, WHS-08)
+export type TradeScheme = S["TradeScheme"];
+export type TradeSchemePage = S["TradeSchemePage"];
+export type TradeSchemeEvaluation = S["SchemeEvaluation"];
 export type BatchStockLine = S["BatchStockLine"];
 export type BatchStockPage = S["BatchStockPage"];
 export type StockBranch = S["StockBranch"];
@@ -323,6 +333,12 @@ export type PartyTransportDefaults = S["PartyTransportDefaults"];
 export type PartyTransportDefaultsRequest = S["PartyTransportDefaultsRequest"];
 export type PurchaseEntryRequest = S["PurchaseEntryRequest"];
 export type PurchaseEntryDetail = S["PurchaseEntryDetail"];
+export type LedgerRequest = S["LedgerRequest"];
+export type LedgerView = S["LedgerView"];
+export type LedgerBook = S["LedgerBook"];
+export type TrialRow = S["TrialRow"];
+export type RateContractRequest = S["ContractRequest"];
+export type RateContractView = S["ContractView"];
 export type ReorderRow = S["ReorderRow"];
 export type ReorderSuggestions = S["ReorderSuggestions"];
 export type ShortBookRequest = S["ShortBookRequest"];
@@ -573,6 +589,10 @@ export type PurchaseReturnRequest = S["PurchaseReturnCreateRequest"];
 export type CustomerHealth = S["Health"];
 export type CustomerHealthStatus = S["HealthStatus"];
 export type CustomerHealthRequest = S["HealthRequest"];
+export type PartyInterestView = S["PartyInterestTermsView"];
+export type CustomerInterestReport = S["CustomerInterestReport"];
+export type PartyRoleLinkView = S["PartyRoleLinkView"];
+export type PartyNetPosition = S["PartyNetPosition"];
 export type CustomerSalesSetup = S["SalesSetup"];
 export type CustomerSalesSetupRequest = S["SalesSetupRequest"];
 
@@ -593,3 +613,20 @@ export type CreditListOverride = S["CreditListOverride"];
 export type CreditOverride = S["CreditOverride"];
 export type CreditTerms = S["CreditTerms"];
 export type CreditHistoryEntry = S["CreditHistoryEntry"];
+
+// security assurance and monitoring (PLT-44, SEC-07)
+export type SecurityAlert = S["SecurityAlert"];
+export type SecurityCertificationView = S["SecurityCertificationView"];
+export type SecurityCheck = S["SecurityCheck"];
+export type SecurityChoice = S["SecurityChoice"];
+export type SecurityControl = S["SecurityControl"];
+export type SecurityFinding = S["SecurityFinding"];
+export type SecurityIncidentView = S["SecurityIncidentView"];
+export type SecurityOptions = S["SecurityOptions"];
+export type SecurityOverview = S["SecurityOverview"];
+export type SecurityRetention = S["SecurityRetention"];
+export type SecurityReviewDetail = S["SecurityReviewDetail"];
+export type SecurityReviewSummary = S["SecurityReviewSummary"];
+export type SecurityRule = S["SecurityRule"];
+export type SecuritySetting = S["SecuritySetting"];
+export type SecuritySeverity = S["SecuritySeverity"];

@@ -9,15 +9,17 @@ export const BILLING_INVOICE_VIEW = "sales.invoice.view";
 export const BILLING_MIN_SEARCH = 2;
 
 /** Said in plain words on the page, because nothing here can stop a sale (counter billing is a later page). */
-export const BILLING_NOT_BUILT_BANNER = "Counter billing is not built yet, so a sale is not stopped when a prescription is missing. This page links an existing sale to a prescription.";
+export const BILLING_NOT_BUILT_BANNER = "Counter billing is not built yet, so a sale is not stopped when a prescription is missing. The check is ready: this page uses it before you link a sale, and counter billing will call it before posting.";
 
 /** What this page does not do, shown so nobody assumes it does. Each line waits for billing or for a confirmed rule. */
 export const BILLING_NOT_BUILT: readonly string[] = [
-  "Stopping a sale until a prescription is captured (needs counter billing).",
-  "Finding Schedule H, H1 or X medicines on a sale (the schedule rules are not confirmed yet).",
-  "Checking how long a prescription stays valid (the rule is not confirmed yet).",
+  "Stopping a sale until a prescription is captured: the check is built, but it can only stop a sale once counter billing posts one.",
+  "Refusing an old prescription: off until the business turns it on in Settings, because the Drugs Rules do not state a period.",
   "Removing or changing a link. A link is final; correcting one needs a reversal, which is not built yet.",
 ];
+
+/** Said by the gate's own `problem` text; these are only the codes the screen knows how to word if the API sends none. */
+export const GATE_SETTINGS_HINT = "Medicines whose prescription rule is not confirmed are never blocked. Confirm each schedule's rule on the Drug classification page.";
 
 const MESSAGES: Record<string, string> = {
   COMPLIANCE_PRESCRIPTION_NOT_FOUND: "This prescription wasn't found. Check the link or open it again from the prescription list.",

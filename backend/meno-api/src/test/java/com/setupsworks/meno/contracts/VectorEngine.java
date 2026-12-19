@@ -90,7 +90,9 @@ final class VectorEngine {
         List<GstCalculator.LineInput> lines = new ArrayList<>();
         in.path("lines").forEach(l -> lines.add(line(l)));
         GstCalculator.InvoiceResult r = GstCalculator.invoice(lines, GstCalculator.PriceMode.valueOf(in.path("mode").asString()),
-                in.path("intraState").asBoolean(), SPLIT, GRAND_TOTAL_PLACES);
+                in.path("intraState").asBoolean(), SPLIT, GRAND_TOTAL_PLACES,
+                "TRADE_FIRST".equals(in.path("discountOrder").asString("")) ? GstCalculator.DiscountOrder.TRADE_FIRST
+                        : GstCalculator.DiscountOrder.SCHEME_FIRST);
         ObjectNode out = JSON.createObjectNode();
         ArrayNode ls = out.putArray("lines");
         for (GstCalculator.LineResult l : r.lines()) {

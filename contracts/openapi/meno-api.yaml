@@ -34,6 +34,9 @@ tags:
   name: Audit
 - description: "How sales went: item-wise first."
   name: Sales reports
+- description: Interest on overdue and the netted position of a customer who is also
+    a supplier.
+  name: Party interest and net position
 - description: "The business's own GST rates (rate and cess percentages) with the\
     \ dates they apply. Nothing is pre-filled: the accountant records what applies."
   name: Tax rates
@@ -55,10 +58,21 @@ tags:
   name: Customer sales setup
 - description: Headline stock numbers for the inventory dashboard.
   name: Inventory dashboard
+- description: "Scheme % per medicine, spend-based schemes (percentage or free goods)\
+    \ and retailer-wise / item-wise overrides."
+  name: Trade schemes
 - description: "The generic / salt master: active ingredients by name."
   name: Salts
+- description: JPEG or PNG photos of a medicine.
+  name: Medicine photos
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
+- description: What a distributor agreed for a medicine between two dates.
+  name: Rate contracts
+- description: Godowns and cold rooms of a branch.
+  name: Warehouses
+- description: "No prescription, no sale: what a bill needs before it can be posted."
+  name: Prescription gate
 - description: GST field checks of invoices and the masters they depend on.
   name: Invoice validation
 - description: Search an Indian medicine data source to pre-fill the Add medicine
@@ -74,6 +88,8 @@ tags:
   name: Notifications
 - description: Which features MENO has switched on for this business.
   name: Feature flags
+- description: "Medicines that must be stored cold, with their temperature range."
+  name: Cold-chain medicines
 - description: Configured schedule register view from captured prescriptions; every
     read is purpose-logged.
   name: Schedule registers
@@ -95,6 +111,8 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Chart of accounts, general ledger and trial balance."
+  name: Books
 - description: "Which invoices of one customer are still open, and how old they are."
   name: Customer outstanding
 - description: "What each role may do, permission by permission."
@@ -267,6 +285,9 @@ tags:
 - description: "Record payments to suppliers, allocate them to bills, track cheques\
     \ and reverse a wrong payment."
   name: Supplier payments
+- description: "Email, SMS and WhatsApp as extra channels for alerts, per role or\
+    \ per person."
+  name: Notification channels
 - description: "Staff accounts: roles, branch access, deactivate and reactivate."
   name: Users
 - description: "What to order in a branch, and the short book."
@@ -300,6 +321,9 @@ tags:
   name: Doctors
 - description: Batches with stock that are expired or about to expire.
   name: Expiry dashboard
+- description: "MENO staff only (ADR-0020): findings, incidents and the CERT-In clock,\
+    \ certifications, ASVS reviews per release, controls, detection rules and alerts."
+  name: Platform security
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
@@ -314,6 +338,8 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: Link a supplier and a customer that are the same business.
+  name: Party role links
 - description: "Bills the counter sets aside while a customer fetches something. A\
     \ held bill reserves no stock and works out no price or tax: its lines are kept\
     \ exactly as the POS sent them. It is read-only; discarding is soft. Status: HELD,\
@@ -323,6 +349,8 @@ tags:
 - description: "Which alerts a business wants (low stock, near expiry, credit overdue,\
     \ licence expiry, device not synced) and how early."
   name: Alert rules
+- description: The supplier's bill scan and other papers on a purchase invoice.
+  name: Purchase attachments
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
@@ -336,9 +364,107 @@ tags:
   name: Email notifications
 - description: "Fast search by name, composition, code or barcode."
   name: Medicine search
+- description: Interest rate and basis on overdue payments.
+  name: Party interest
 - description: "MENO staff only (ADR-0020): the businesses and the dashboard."
   name: Platform customers
 paths:
+  /api/v1/accounting/ledgers:
+    get:
+      operationId: listLedgers
+      parameters:
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: asOn
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerList"
+          description: Up to 1000 ledgers; balances are an amount and Dr or Cr
+      summary: The chart of accounts with each ledger's balance on a day
+      tags:
+      - Books
+    post:
+      description: A blank code is made for you.
+      operationId: addLedger
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerView"
+          description: "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_CODE_TAKEN"
+      summary: Add a ledger of your own
+      tags:
+      - Books
+  /api/v1/accounting/ledgers/{id}/entries:
+    get:
+      operationId: ledgerBook
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBook"
+          description: "Entries oldest first, up to 2000"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBook"
+          description: ACCOUNTING_LEDGER_NOT_FOUND (also another business's)
+      summary: "One ledger's entries between two dates, with the opening, a running\
+        \ balance and the closing"
+      tags:
+      - Books
   /api/v1/accounting/opening-balance-check:
     get:
       description: "Adds the opening balances of suppliers, customers and retailers\
@@ -356,6 +482,27 @@ paths:
       summary: "Total opening debits and credits, and their difference"
       tags:
       - Opening balances
+  /api/v1/accounting/trial-balance:
+    get:
+      operationId: trialBalance
+      parameters:
+      - in: query
+        name: asOn
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrialBalance"
+          description: "Ledgers the books have touched, Dr or Cr, and whether the\
+            \ sides agree"
+      summary: Trial balance on a day
+      tags:
+      - Books
   /api/v1/activity:
     get:
       description: "Filter by person, area of the product and period (from inclusive,\
@@ -386,6 +533,7 @@ paths:
           - PURCHASING
           - INVENTORY
           - DATA
+          - ACCOUNTS
           - DEVICES
           - OTHER
       - in: query
@@ -1231,6 +1379,7 @@ paths:
           - MANUFACTURER
           - ITEM_CATEGORY
           - STORAGE_CONDITION
+          - WAREHOUSE
           - SALT
           - COMPOSITION
           - BRAND
@@ -1249,6 +1398,9 @@ paths:
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
+          - RATE_CONTRACT
+          - VOUCHER
+          - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -1257,6 +1409,7 @@ paths:
           - PURCHASE_RETURN
           - SALES_RETURN
           - FREE_QTY_SCHEME
+          - TRADE_SCHEME
           - RACK
           - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
@@ -1313,6 +1466,7 @@ paths:
           - PURCHASING
           - INVENTORY
           - DATA
+          - ACCOUNTS
           - DEVICES
           - OTHER
       - in: query
@@ -1451,6 +1605,7 @@ paths:
           - MANUFACTURER
           - ITEM_CATEGORY
           - STORAGE_CONDITION
+          - WAREHOUSE
           - SALT
           - COMPOSITION
           - BRAND
@@ -1469,6 +1624,9 @@ paths:
           - CUSTOMER_GROUP
           - CUSTOMER_CREDIT
           - SUPPLIER_PRICE
+          - RATE_CONTRACT
+          - VOUCHER
+          - LEDGER
           - GOODS_RECEIPT
           - PURCHASE_ORDER
           - PURCHASE_INVOICE
@@ -1477,6 +1635,7 @@ paths:
           - PURCHASE_RETURN
           - SALES_RETURN
           - FREE_QTY_SCHEME
+          - TRADE_SCHEME
           - RACK
           - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
@@ -2016,7 +2175,7 @@ paths:
     get:
       description: "States (GST codes), start options, the current terms version and\
         \ the password minimum. The screen never hard-codes these lists."
-      operationId: options_13
+      operationId: options_14
       responses:
         "200":
           content:
@@ -3097,7 +3256,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_7
+      operationId: create_8
       requestBody:
         content:
           application/json:
@@ -3185,7 +3344,7 @@ paths:
   /api/v1/bulk-updates/{id}:
     get:
       description: ETag = the job's version; send it back in If-Match.
-      operationId: get_14
+      operationId: get_15
       parameters:
       - in: path
         name: id
@@ -3348,11 +3507,76 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/cold-chain-items:
+    get:
+      description: By storage condition then name. q searches name and code; storageConditionId
+        narrows to one condition; inactive medicines are left out unless includeInactive
+        = true.
+      operationId: listColdChainItems
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: storageConditionId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeInactive
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColdChainPage"
+          description: The page of medicines
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColdChainPage"
+          description: Bad page or size
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ColdChainPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines whose storage condition is cold chain (page envelope)
+      tags:
+      - Cold-chain medicines
   /api/v1/company-profile:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_2
+      operationId: get_3
       responses:
         "200":
           content:
@@ -3378,7 +3602,7 @@ paths:
     put:
       description: "If-Match: its version. The registration of the main firm can't\
         \ change here. Saving without changes keeps the version."
-      operationId: update_1
+      operationId: update_2
       parameters:
       - in: header
         name: If-Match
@@ -3435,7 +3659,7 @@ paths:
     get:
       description: "Business types, branch counts, catalogue sizes, current software\
         \ and languages, from the platform lists."
-      operationId: options_12
+      operationId: options_13
       responses:
         "200":
           content:
@@ -4093,6 +4317,31 @@ paths:
       summary: End a ceiling price
       tags:
       - Ceiling prices
+  /api/v1/compliance/prescription-gate/check:
+    post:
+      description: "A medicine needs a prescription when its own prescription flag\
+        \ or its drug schedule's rule says so. A medicine whose rule is not confirmed\
+        \ is listed in unconfirmed and never blocks. The prescription must exist in\
+        \ this business, belong to the billing branch and not be linked to another\
+        \ sale; when the business turned the validity setting on it must also be no\
+        \ older than validityDays."
+      operationId: checkPrescriptionGate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Decision"
+          description: OK
+      summary: "Which medicines in a bill need a prescription, and is it satisfied"
+      tags:
+      - Prescription gate
   /api/v1/compliance/registers/entries:
     get:
       description: "Needs compliance.register.view and a closed access purpose. Patient\
@@ -5086,6 +5335,23 @@ paths:
       tags:
       - Customers
   /api/v1/customers/{customerId}/health:
+    delete:
+      operationId: withdrawCustomerHealthConsent
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Erased
+        "404":
+          description: COMPLIANCE_HEALTH_NOT_FOUND
+      summary: "The customer withdraws consent: the health notes are erased"
+      tags:
+      - Customer health notes
     get:
       operationId: customerHealthStatus
       parameters:
@@ -5118,7 +5384,8 @@ paths:
       tags:
       - Customer health notes
     put:
-      description: If-Match once something is recorded.
+      description: If-Match once something is recorded. The first save needs consent
+        = true.
       operationId: saveCustomerHealth
       parameters:
       - in: path
@@ -5150,7 +5417,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthSaved"
-          description: "COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID"
+          description: "COMPLIANCE_GENDER_INVALID, COMPLIANCE_BIRTH_YEAR_INVALID,\
+            \ COMPLIANCE_BIRTH_DATE_INVALID, COMPLIANCE_ABHA_INVALID"
         "403":
           content:
             application/json:
@@ -5163,6 +5431,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthSaved"
           description: COMMON_VERSION_CONFLICT
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthSaved"
+          description: COMPLIANCE_CONSENT_REQUIRED
         "503":
           content:
             application/json:
@@ -5461,6 +5735,40 @@ paths:
       summary: "A customer's header figures, outstanding and refill pattern"
       tags:
       - Customer history
+  /api/v1/customers/{customerId}/interest:
+    get:
+      description: Needs the interest setting on and a rate on the customer. Before
+        GST; nothing is posted.
+      operationId: getCustomerInterest
+      parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerInterestReport"
+          description: One line per overdue invoice and the total
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerInterestReport"
+          description: "REPORTING_INTEREST_OFF, REPORTING_INTEREST_NOT_SET"
+      summary: Interest on a customer's overdue invoices
+      tags:
+      - Party interest and net position
   /api/v1/customers/{customerId}/ledger:
     get:
       description: "Posted sales invoices (debit) and posted credit notes (credit),\
@@ -6652,7 +6960,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: q
@@ -6725,7 +7033,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_6
+      operationId: create_7
       requestBody:
         content:
           application/json:
@@ -6774,7 +7082,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -6811,7 +7119,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: update
+      operationId: update_1
       parameters:
       - in: path
         name: id
@@ -6876,7 +7184,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: status
@@ -6969,7 +7277,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_5
+      operationId: create_6
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -7045,7 +7353,7 @@ paths:
     get:
       description: "The branches the signed-in person may receive goods at, the limits\
         \ (maximum lines, lengths) and the statuses. Needs purchase.grn.manage."
-      operationId: options_11
+      operationId: options_12
       responses:
         "200":
           content:
@@ -7067,7 +7375,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_13
+      operationId: get_14
       parameters:
       - in: path
         name: id
@@ -7170,7 +7478,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: query
         name: from
@@ -7229,7 +7537,7 @@ paths:
   /api/v1/gst/hsn-summary/options:
     get:
       description: Also the longest period in days one report covers (configuration).
-      operationId: options_10
+      operationId: options_11
       responses:
         "200":
           content:
@@ -9811,6 +10119,161 @@ paths:
         \ form"
       tags:
       - Medicines
+  /api/v1/items/{itemId}/images:
+    get:
+      operationId: listImages
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Images"
+          description: The photos and the limits
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Images"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Images"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's)
+      summary: "The photos of a medicine, main photo first, with the limits"
+      tags:
+      - Medicine photos
+    post:
+      description: "JPEG or PNG, found from the bytes. The size and the number of\
+        \ photos are limited by configuration."
+      operationId: addImage
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: Added at the end of the list
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: CATALOG_ITEM_NOT_FOUND (also another tenant's)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Image"
+          description: CATALOG_IMAGE_LIMIT
+      summary: Add a photo (multipart field file)
+      tags:
+      - Medicine photos
+  /api/v1/items/{itemId}/images/{imageId}:
+    delete:
+      operationId: removeImage
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: imageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: "CATALOG_ITEM_NOT_FOUND, CATALOG_IMAGE_NOT_FOUND"
+      summary: Remove a photo from a medicine
+      tags:
+      - Medicine photos
+  /api/v1/items/{itemId}/images/{imageId}/content:
+    get:
+      operationId: imageContent
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: imageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: The image (image/jpeg or image/png)
+        "403":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+          description: CATALOG_IMAGE_NOT_FOUND (also another tenant's)
+      summary: One photo's bytes
+      tags:
+      - Medicine photos
   /api/v1/license:
     get:
       description: "activated is true once a license key is bound to the business.\
@@ -10229,6 +10692,147 @@ paths:
       summary: "Search the medicine reference by brand, salt or pack"
       tags:
       - Medicine reference
+  /api/v1/notification-channels:
+    get:
+      operationId: getChannels
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelStates"
+          description: "Email, SMS and WhatsApp with availability and the reason when\
+            \ not"
+      summary: The channels and whether each can send now
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/mine:
+    get:
+      operationId: getMyChannelChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: Every alert with the channels I get it on
+      summary: My own channel choices
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/mine/{code}/{channel}:
+    put:
+      operationId: setMyChannelChoice
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: channel
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: My choices after the change
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: "NOTIFICATION_RULE_UNKNOWN, NOTIFICATION_CHANNEL_UNKNOWN"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChannelChoices"
+          description: "NOTIFICATION_CHANNEL_DISABLED: the channel can't send yet"
+      summary: Switch a channel on or off for one of my alerts
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/roles:
+    get:
+      operationId: getRoleChannelChoices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: "Per alert and role, the channels switched on"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: COMMON_PERMISSION_DENIED
+      summary: Which channels each role gets each alert on
+      tags:
+      - Notification channels
+  /api/v1/notification-channels/roles/{role}/{code}/{channel}:
+    put:
+      operationId: setRoleChannelChoice
+      parameters:
+      - in: path
+        name: role
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: channel
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelSwitchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: The choices after the change
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: "NOTIFICATION_ROLE_UNKNOWN, NOTIFICATION_RULE_UNKNOWN, NOTIFICATION_CHANNEL_UNKNOWN"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleChannelChoices"
+          description: "NOTIFICATION_CHANNEL_DISABLED: the channel can't send yet"
+      summary: Switch a channel on or off for an alert and a role
+      tags:
+      - Notification channels
   /api/v1/notification-choices/mine:
     get:
       operationId: getMyAlertChoices
@@ -11213,7 +11817,7 @@ paths:
       - Onboarding
   /api/v1/onboarding/options:
     get:
-      operationId: options_9
+      operationId: options_10
       responses:
         "200":
           content:
@@ -11602,6 +12206,117 @@ paths:
       summary: "Put a customer in a group, or take them out"
       tags:
       - Party terms
+  /api/v1/parties/{id}/interest:
+    get:
+      description: ETag = the party's version.
+      operationId: getPartyInterest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: The interest and the basis options; enabled says whether the
+            tenant setting is on
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: Interest on overdue
+      tags:
+      - Party interest
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyInterest
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyInterestRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyInterestTermsView"
+          description: "PARTY_INTEREST_OFF, PARTY_INTEREST_INCOMPLETE, PARTY_INTEREST_RATE_INVALID,\
+            \ PARTY_INTEREST_BASIS_INVALID"
+      summary: Set the interest on overdue
+      tags:
+      - Party interest
+  /api/v1/parties/{id}/net-position:
+    get:
+      description: "Either record of the pair. Shown, never posted."
+      operationId: getPartyNetPosition
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyNetPosition"
+          description: "Receivable, payable and the net"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyNetPosition"
+          description: REPORTING_ROLE_LINK_NOT_FOUND
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyNetPosition"
+          description: REPORTING_NET_OFF
+      summary: "What a customer who is also a supplier owes and is owed, netted"
+      tags:
+      - Party interest and net position
   /api/v1/parties/{id}/opening-balance:
     put:
       description: "If-Match: the party's version."
@@ -11640,6 +12355,33 @@ paths:
       summary: Set or clear the opening balance
       tags:
       - Party terms
+  /api/v1/parties/{id}/role-link:
+    get:
+      operationId: getPartyRoleLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: The link
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: "PARTY_NOT_FOUND, or PARTY_ROLE_LINK_NOT_FOUND when it has\
+            \ none"
+      summary: The link a supplier or customer is in
+      tags:
+      - Party role links
   /api/v1/parties/{id}/terms:
     get:
       description: ETag = the party's version.
@@ -11832,7 +12574,7 @@ paths:
       description: "Needs one of party.supplier.create / .view, party.customer.create\
         \ / .view. A registration type carries gstinRule (REQUIRED, OPTIONAL or NOT_ALLOWED)\
         \ and inputCredit (null = not confirmed)."
-      operationId: options_8
+      operationId: options_9
       responses:
         "200":
           content:
@@ -11849,6 +12591,53 @@ paths:
       summary: Option lists of the supplier and customer forms
       tags:
       - Party options
+  /api/v1/party-role-links:
+    post:
+      operationId: createPartyRoleLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyRoleLinkRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: Linked
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: "PARTY_ROLE_LINK_EXISTS, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyRoleLinkView"
+          description: "PARTY_ROLE_LINK_INACTIVE, PARTY_ROLE_LINK_GSTIN_DIFFERS"
+      summary: Link a supplier and a customer that are the same business
+      tags:
+      - Party role links
+  /api/v1/party-role-links/{id}:
+    delete:
+      operationId: removePartyRoleLink
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+      summary: Remove a link
+      tags:
+      - Party role links
   /api/v1/pharmacists:
     get:
       description: "q (2+ characters) finds names and registration numbers containing\
@@ -12272,7 +13061,7 @@ paths:
   /api/v1/platform/customers/{tenantId}/subscription:
     get:
       description: subscription is null while the business has no plan.
-      operationId: get
+      operationId: get_1
       parameters:
       - in: path
         name: tenantId
@@ -13073,9 +13862,909 @@ paths:
       summary: Move a business to a release channel
       tags:
       - Platform releases
+  /api/v1/platform/security/alerts:
+    get:
+      description: "Open ones first, newest first. Filter by status OPEN, ACKNOWLEDGED\
+        \ or RESOLVED."
+      operationId: alerts
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 12
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertList"
+          description: The alerts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Alerts
+      tags:
+      - Platform security
+  /api/v1/platform/security/alerts/{id}/handle:
+    post:
+      operationId: handleAlert
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: The alert
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: "Field errors, SECURITY_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: SECURITY_ALERT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityAlert"
+          description: SECURITY_ALERT_CLOSED
+      summary: Acknowledge or resolve an alert
+      tags:
+      - Platform security
+  /api/v1/platform/security/certifications:
+    get:
+      description: "ISO 27001, VAPT (with the next due date) and ASVS L2."
+      operationId: certifications
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificationList"
+          description: The certifications
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificationList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Certification status
+      tags:
+      - Platform security
+  /api/v1/platform/security/certifications/{code}:
+    put:
+      description: "If-Match: its version."
+      operationId: updateCertification
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Za-z][A-Za-z0-9_]{1,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: "Field errors, SECURITY_STATUS_INVALID, SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: SECURITY_CERTIFICATION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityCertificationView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a certification's status
+      tags:
+      - Platform security
+  /api/v1/platform/security/controls:
+    get:
+      operationId: controls
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlList"
+          description: Each control with its status and evidence
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ControlList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "Supply-chain, edge and SDLC controls (SEC-08, SEC-10, SEC-14)"
+      tags:
+      - Platform security
+  /api/v1/platform/security/controls/{code}:
+    put:
+      description: "If-Match: its version."
+      operationId: updateControl
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{1,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ControlRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: "Field errors, SECURITY_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: SECURITY_CONTROL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityControl"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a control's status or evidence
+      tags:
+      - Platform security
+  /api/v1/platform/security/detection-rules:
+    get:
+      description: "Brute force, token reuse, impossible travel, mass export, cross-tenant\
+        \ attempt, admin outside hours."
+      operationId: rules
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleList"
+          description: The rules
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Detection rules
+      tags:
+      - Platform security
+  /api/v1/platform/security/detection-rules/{code}:
+    put:
+      description: "If-Match: the rule's version."
+      operationId: updateRule
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[A-Z][A-Z_]{1,29}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: "Field errors, SECURITY_RULE_RANGE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: SECURITY_RULE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityRule"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Switch a rule or change its limit and window
+      tags:
+      - Platform security
+  /api/v1/platform/security/findings:
+    get:
+      description: "Open ones first, by deadline. At most 200."
+      operationId: findings
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 13
+          minLength: 0
+      - in: query
+        name: source
+        required: false
+        schema:
+          type: string
+          maxLength: 20
+          minLength: 0
+      - in: query
+        name: severity
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingList"
+          description: The findings
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FindingList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Findings (VAPT and scan results)
+      tags:
+      - Platform security
+    post:
+      description: The deadline is the found date plus the severity's patch days.
+      operationId: createFinding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: "Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_SOURCE_UNKNOWN,\
+            \ SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_PERMISSION_DENIED
+      summary: Record a finding
+      tags:
+      - Platform security
+  /api/v1/platform/security/findings/{id}:
+    put:
+      description: "If-Match: the finding's version. Accepting a risk needs a reason\
+        \ in the details."
+      operationId: updateFinding
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: "Field errors, SECURITY_STATUS_INVALID, SECURITY_RISK_REASON_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: SECURITY_FINDING_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityFinding"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a finding
+      tags:
+      - Platform security
+  /api/v1/platform/security/incidents:
+    get:
+      description: Open ones first. Each reportable one carries the CERT-In clock.
+      operationId: incidents
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          maxLength: 10
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentList"
+          description: The incidents
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Incident register
+      tags:
+      - Platform security
+    post:
+      description: "A reportable incident gets a CERT-In deadline = noticed time +\
+        \ the configured hours (6, R-24)."
+      operationId: createIncident
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: Created; ETag = version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "Field errors, SECURITY_SEVERITY_UNKNOWN, SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PERMISSION_DENIED
+      summary: Open an incident
+      tags:
+      - Platform security
+  /api/v1/platform/security/incidents/{id}:
+    put:
+      description: "If-Match: the incident's version. A reportable incident can't\
+        \ be resolved before it is reported."
+      operationId: updateIncident
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "Field errors, SECURITY_STATUS_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: SECURITY_INCIDENT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "SECURITY_INCIDENT_REPORT_FIRST, SECURITY_INCIDENT_ALREADY_REPORTED,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an incident
+      tags:
+      - Platform security
+  /api/v1/platform/security/incidents/{id}/certin-report:
+    post:
+      description: "If-Match: the incident's version. Late reports are kept and marked\
+        \ late."
+      operationId: reportIncident
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "Field errors, SECURITY_REPORT_BEFORE_DETECTION, SECURITY_DATE_FUTURE"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: SECURITY_INCIDENT_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: "SECURITY_INCIDENT_NOT_REPORTABLE, SECURITY_INCIDENT_ALREADY_REPORTED,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityIncidentView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Record the CERT-In report
+      tags:
+      - Platform security
+  /api/v1/platform/security/options:
+    get:
+      description: "Severities with patch days, finding sources, ASVS chapters, statuses."
+      operationId: options_8
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOptions"
+          description: The choices
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOptions"
+          description: COMMON_PERMISSION_DENIED
+      summary: Choices for the page's forms
+      tags:
+      - Platform security
+  /api/v1/platform/security/overview:
+    get:
+      description: "Open and overdue findings, CERT-In reports due, open alerts, controls,\
+        \ certifications, retention."
+      operationId: overview
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOverview"
+          description: The overview
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityOverview"
+          description: COMMON_PERMISSION_DENIED
+      summary: Numbers at a glance
+      tags:
+      - Platform security
+  /api/v1/platform/security/release-reviews:
+    get:
+      description: "Newest first, with how many chapters passed, failed or are pending."
+      operationId: reviews
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+          description: The reviews
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+          description: COMMON_PERMISSION_DENIED
+      summary: "ASVS L2 reviews, one per release"
+      tags:
+      - Platform security
+    post:
+      description: Creates one pending check per ASVS chapter.
+      operationId: createReview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: SECURITY_REVIEW_EXISTS
+      summary: Start a release's ASVS L2 review
+      tags:
+      - Platform security
+  /api/v1/platform/security/release-reviews/{id}:
+    get:
+      operationId: review
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: The review
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: SECURITY_REVIEW_NOT_FOUND
+      summary: One review with its chapter checks
+      tags:
+      - Platform security
+  /api/v1/platform/security/release-reviews/{id}/checks/{chapter}:
+    put:
+      description: A failed chapter needs a note.
+      operationId: setCheck
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: chapter
+        required: true
+        schema:
+          type: string
+          pattern: "^V[0-9]{1,2}$"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: The review
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: "Field errors, SECURITY_STATUS_INVALID, SECURITY_CHECK_NOTE_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecurityReviewDetail"
+          description: "SECURITY_REVIEW_NOT_FOUND, SECURITY_CHAPTER_NOT_FOUND"
+      summary: Record a chapter's result
+      tags:
+      - Platform security
+  /api/v1/platform/security/settings/{code}:
+    put:
+      description: "If-Match: the setting's version."
+      operationId: updateSetting
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{2,39}$"
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: All settings
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: "Field errors, SECURITY_SETTING_RANGE, SECURITY_RETENTION_BELOW_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: SECURITY_SETTING_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingList"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Change a limit (CERT-In hours, log retention, VAPT interval)"
+      tags:
+      - Platform security
   /api/v1/prescriptions:
     get:
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: purpose
@@ -13150,7 +14839,7 @@ paths:
       tags:
       - Prescriptions
     post:
-      operationId: create_4
+      operationId: create_5
       requestBody:
         content:
           application/json:
@@ -13234,7 +14923,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -13525,7 +15214,7 @@ paths:
       description: "Every branch of the tenant, newest first. Filters (all optional):\
         \ status, supplierId, q (debit note number or supplier name, 2+ characters),\
         \ from / to (note date, inclusive). Needs returns.debitnote.view."
-      operationId: list_12
+      operationId: list_13
       parameters:
       - in: query
         name: status
@@ -13623,7 +15312,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -13720,7 +15409,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -13934,13 +15623,163 @@ paths:
       summary: Reverse a posted invoice
       tags:
       - Purchase entry
+  /api/v1/purchase-invoices/{invoiceId}/attachments:
+    get:
+      operationId: listPurchaseAttachments
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attached"
+          description: Oldest first
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attached"
+          description: PURCHASE_INVOICE_NOT_FOUND (also another business's)
+      summary: The invoice's attachments
+      tags:
+      - Purchase attachments
+    post:
+      description: Types and the size limit come from the business's attachment settings.
+      operationId: addPurchaseAttachment
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: label
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attached"
+          description: Saved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attached"
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attached"
+          description: FILES_INFECTED
+      summary: "Attach a file (PDF, JPEG or PNG)"
+      tags:
+      - Purchase attachments
+  /api/v1/purchase-invoices/{invoiceId}/attachments/{attachmentId}:
+    delete:
+      description: The audit trail keeps the record.
+      operationId: removePurchaseAttachment
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+      summary: Remove an attachment
+      tags:
+      - Purchase attachments
+    get:
+      operationId: purchaseAttachment
+      parameters:
+      - in: path
+        name: invoiceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: The file
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: PURCHASE_ATTACHMENT_NOT_FOUND
+      summary: Download an attachment
+      tags:
+      - Purchase attachments
   /api/v1/purchase-orders:
     get:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -14030,7 +15869,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create_3
+      operationId: create_4
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -14198,7 +16037,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -14357,7 +16196,7 @@ paths:
         \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
         \ (a code from /options), q (return number or supplier name, 2+ characters),\
         \ from / to (return date, inclusive). Needs returns.purchase.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: status
@@ -14452,7 +16291,7 @@ paths:
         \ line is a batch of that branch, once, for no more than it has on hand; the\
         \ rate is per unit before GST. Nothing leaves stock. Send an Idempotency-Key\
         \ (UUID): the same key returns the same return (200)."
-      operationId: create_2
+      operationId: create_3
       parameters:
       - in: header
         name: Idempotency-Key
@@ -14541,7 +16380,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -14799,6 +16638,126 @@ paths:
       summary: Change a rack (whole set of values)
       tags:
       - Racks
+  /api/v1/rate-contracts:
+    get:
+      operationId: listRateContracts
+      parameters:
+      - in: query
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContractView"
+          description: "Up to 500, by medicine"
+        "404":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContractView"
+          description: PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)
+      summary: A supplier's rate contracts
+      tags:
+      - Rate contracts
+    post:
+      operationId: createRateContract
+      parameters:
+      - in: query
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: Saved; ETag = the version
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: PURCHASE_CONTRACT_OVERLAP
+      summary: Add a rate contract
+      tags:
+      - Rate contracts
+  /api/v1/rate-contracts/{id}:
+    delete:
+      description: "If-Match: its version."
+      operationId: removeRateContract
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+      summary: Remove a rate contract
+      tags:
+      - Rate contracts
+    put:
+      description: "If-Match: its version. The medicine can't change."
+      operationId: changeRateContract
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractView"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_CONTRACT_OVERLAP"
+      summary: Change a rate contract
+      tags:
+      - Rate contracts
   /api/v1/reference/ifsc/{ifsc}:
     get:
       operationId: lookupIfsc
@@ -16129,7 +18088,7 @@ paths:
         \ invoice number, medicine or batch, 2+ characters), branchId, from / to (return\
         \ date, yyyy-MM-dd, inclusive). summary counts pending and inspected lines\
         \ for the same q / branch / dates whatever the status. Needs returns.inspection.view."
-      operationId: list_11
+      operationId: list_12
       parameters:
       - in: query
         name: status
@@ -16309,7 +18268,7 @@ paths:
         \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
         \ on the page; none is built yet so each says available false with a reason.\
         \ Needs returns.creditnote.view."
-      operationId: list_10
+      operationId: list_11
       parameters:
       - in: query
         name: q
@@ -16428,7 +18387,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -16469,7 +18428,7 @@ paths:
         \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
         \ done on the page (NEW_RETURN, available when the person has returns.sales.manage;\
         \ EXCHANGE, not built so available false with a reason). Needs returns.sales.view."
-      operationId: list_1
+      operationId: list_2
       parameters:
       - in: query
         name: q
@@ -16574,7 +18533,7 @@ paths:
         \ Amounts are a pro-rated snapshot of the sold line. A draft is a record only:\
         \ no stock comes back, no credit note. Send an Idempotency-Key (UUID): the\
         \ same key returns the same return (200)."
-      operationId: create_1
+      operationId: create_2
       parameters:
       - in: header
         name: Idempotency-Key
@@ -16748,7 +18707,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -17083,7 +19042,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -17178,7 +19137,7 @@ paths:
         \ CANCEL; none is built yet so each says available false with a reason). Money\
         \ and quantities are decimal text with 4 decimals. ETag = version. A draft,\
         \ an unknown id and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -18329,7 +20288,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -18503,7 +20462,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -19671,7 +21630,7 @@ paths:
         \ optional): status, claimType, supplierId, branchId, q (claim number, credit\
         \ note number or supplier name, 2+ characters), from / to (claim date, inclusive).\
         \ Needs returns.claim.view."
-      operationId: list
+      operationId: list_1
       parameters:
       - in: query
         name: status
@@ -19768,7 +21727,7 @@ paths:
         \ 0, per unit). The line amount is qty x rate and the total is their sum.\
         \ Nothing leaves stock. Send an Idempotency-Key (UUID): repeating the request\
         \ with the same key returns the same claim (200) instead of a second one."
-      operationId: create
+      operationId: create_1
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -19861,7 +21820,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -21849,6 +23808,304 @@ paths:
         \ delivery is set up"
       tags:
       - Team
+  /api/v1/trade-schemes:
+    get:
+      description: "By name. q searches scheme, medicine and retailer names (2+ characters);\
+        \ kind, state (CURRENT, UPCOMING, ENDED or OFF; today is the Asia/Kolkata\
+        \ day) and partyId (retailer-wise schemes of one retailer) narrow it. RULES\
+        \ (the builder's, Prakalya to confirm): ITEM_PERCENT = scheme % on one medicine;\
+        \ VALUE_PERCENT = spend at least minSpend (on one medicine or the whole bill)\
+        \ and get a %; VALUE_FREE_GOODS = spend at least minSpend and get freeQty\
+        \ of a medicine, once per bill. A retailer-wise scheme replaces the general\
+        \ one (most specific wins: retailer + medicine, retailer, medicine, general);\
+        \ the highest threshold reached wins within it. No two active schemes of the\
+        \ same kind, medicine, retailer and threshold may overlap in dates. Percentages\
+        \ and amounts are decimal text."
+      operationId: list
+      parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: kind
+        required: false
+        schema:
+          type: string
+          enum:
+          - ITEM_PERCENT
+          - VALUE_PERCENT
+          - VALUE_FREE_GOODS
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+          enum:
+          - CURRENT
+          - UPCOMING
+          - ENDED
+          - "OFF"
+      - in: query
+        name: partyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeSchemePage"
+          description: One page of schemes
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeSchemePage"
+          description: "PRICING_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeSchemePage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Trade schemes (page envelope)
+      tags:
+      - Trade schemes
+    post:
+      description: "Medicines and the retailer must be active. RULES (the builder's,\
+        \ Prakalya to confirm): ITEM_PERCENT = scheme % on one medicine; VALUE_PERCENT\
+        \ = spend at least minSpend (on one medicine or the whole bill) and get a\
+        \ %; VALUE_FREE_GOODS = spend at least minSpend and get freeQty of a medicine,\
+        \ once per bill. A retailer-wise scheme replaces the general one (most specific\
+        \ wins: retailer + medicine, retailer, medicine, general); the highest threshold\
+        \ reached wins within it. No two active schemes of the same kind, medicine,\
+        \ retailer and threshold may overlap in dates. Percentages and amounts are\
+        \ decimal text."
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeSchemeCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: Added; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: "PRICING_SCHEME_NAME_INVALID, PRICING_DISCOUNT_INVALID, PRICING_AMOUNT_INVALID,\
+            \ PRICING_QTY_INVALID, PRICING_DATES_INVALID, PRICING_SCHEME_SHAPE_INVALID,\
+            \ field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: "PRICING_ITEM_NOT_FOUND, PRICING_PARTY_NOT_FOUND (also another\
+            \ tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: PRICING_SCHEME_OVERLAP
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: "PRICING_ITEM_INACTIVE, PRICING_PARTY_INACTIVE"
+      summary: Add a trade scheme
+      tags:
+      - Trade schemes
+  /api/v1/trade-schemes/evaluate:
+    post:
+      description: "Nothing is saved. Give the bill's lines (medicine + value before\
+        \ scheme discounts and GST), optionally the retailer and the bill date (default\
+        \ today, Asia/Kolkata). The answer names the scheme % per line, the bill's\
+        \ value discount or free goods, whether each is retailer-wise, the tenant's\
+        \ discount order (pricing.discount_order) and the retailer's own trade and\
+        \ cash discount defaults. RULES (the builder's, Prakalya to confirm): ITEM_PERCENT\
+        \ = scheme % on one medicine; VALUE_PERCENT = spend at least minSpend (on\
+        \ one medicine or the whole bill) and get a %; VALUE_FREE_GOODS = spend at\
+        \ least minSpend and get freeQty of a medicine, once per bill. A retailer-wise\
+        \ scheme replaces the general one (most specific wins: retailer + medicine,\
+        \ retailer, medicine, general); the highest threshold reached wins within\
+        \ it. No two active schemes of the same kind, medicine, retailer and threshold\
+        \ may overlap in dates. Percentages and amounts are decimal text."
+      operationId: evaluate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeEvaluateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeEvaluation"
+          description: What applies
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeEvaluation"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeEvaluation"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemeEvaluation"
+          description: PRICING_PARTY_NOT_FOUND (also another tenant's retailer)
+      summary: Which schemes would apply to a bill
+      tags:
+      - Trade schemes
+  /api/v1/trade-schemes/{id}:
+    get:
+      operationId: get
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: The scheme; ETag = the version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: PRICING_SCHEME_NOT_FOUND (also another tenant's scheme)
+      summary: One trade scheme
+      tags:
+      - Trade schemes
+    put:
+      description: "If-Match = its version. The kind, medicine and retailer can't\
+        \ change (add another scheme instead). Saving the same values keeps the version.\
+        \ RULES (the builder's, Prakalya to confirm): ITEM_PERCENT = scheme % on one\
+        \ medicine; VALUE_PERCENT = spend at least minSpend (on one medicine or the\
+        \ whole bill) and get a %; VALUE_FREE_GOODS = spend at least minSpend and\
+        \ get freeQty of a medicine, once per bill. A retailer-wise scheme replaces\
+        \ the general one (most specific wins: retailer + medicine, retailer, medicine,\
+        \ general); the highest threshold reached wins within it. No two active schemes\
+        \ of the same kind, medicine, retailer and threshold may overlap in dates.\
+        \ Percentages and amounts are decimal text."
+      operationId: update
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeSchemeUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: Saved; ETag = the version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: "Same codes as adding, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: PRICING_SCHEME_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: "COMMON_VERSION_CONFLICT, PRICING_SCHEME_OVERLAP"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeScheme"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: "Change, switch off or switch on a trade scheme"
+      tags:
+      - Trade schemes
   /api/v1/unit-conversions:
     get:
       description: "Each conversion (larger unit, smaller unit, factor) and each chain\
@@ -22151,6 +24408,148 @@ paths:
       summary: Change a unit (whole set of values)
       tags:
       - Units
+  /api/v1/warehouses:
+    get:
+      description: branchId and active = true / false filter the list.
+      operationId: listWarehouses
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: active
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+          description: The warehouses
+        "403":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PERMISSION_DENIED
+      summary: Warehouses by branch then name
+      tags:
+      - Warehouses
+    post:
+      operationId: createWarehouse
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: TENANCY_BRANCH_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: "TENANCY_WAREHOUSE_NAME_TAKEN, TENANCY_WAREHOUSE_CODE_TAKEN"
+      summary: Add a warehouse to a branch
+      tags:
+      - Warehouses
+  /api/v1/warehouses/{id}:
+    put:
+      description: "If-Match: its version. The branch can't change. Saving without\
+        \ changes keeps the version. Never deleted: make it inactive."
+      operationId: updateWarehouse
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: Field errors
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: TENANCY_WAREHOUSE_NOT_FOUND (also another tenant's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: "TENANCY_WAREHOUSE_NAME_TAKEN, TENANCY_WAREHOUSE_CODE_TAKEN,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a warehouse (whole set of values)
+      tags:
+      - Warehouses
 components:
   schemas:
     AcceptInvitationRequest:
@@ -22274,6 +24673,12 @@ components:
           items:
             $ref: "#/components/schemas/ManufacturerOption"
         maxBarcodes:
+          type: integer
+          format: int32
+        maxImageBytes:
+          type: integer
+          format: int64
+        maxImages:
           type: integer
           format: int32
         natures:
@@ -22441,6 +24846,22 @@ components:
           pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$"
       required:
       - agreedRate
+    AlertList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityAlert"
+    AlertRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - status
     AlertRole:
       type: object
       properties:
@@ -22520,6 +24941,24 @@ components:
           type: boolean
       required:
       - planId
+    Attached:
+      type: object
+      properties:
+        file:
+          $ref: "#/components/schemas/StoredFileInfo"
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        ownerType:
+          type: string
+        retainUntil:
+          type: string
+          format: date
     AttachmentSummary:
       type: object
       properties:
@@ -22717,6 +25156,13 @@ components:
           type: integer
           format: int32
         url:
+          type: string
+    Balance:
+      type: object
+      properties:
+        amount:
+          type: string
+        side:
           type: string
     BankAccount:
       type: object
@@ -24412,6 +26858,32 @@ components:
         upcomingCount:
           type: integer
           format: int64
+    CertificationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCertificationView"
+    CertificationRequest:
+      type: object
+      properties:
+        lastOn:
+          type: string
+          format: date
+        note:
+          type: string
+          maxLength: 500
+          minLength: 0
+        status:
+          type: string
+          maxLength: 12
+          minLength: 0
+        targetOn:
+          type: string
+          format: date
+      required:
+      - status
     ChangeList:
       type: object
       properties:
@@ -24428,6 +26900,31 @@ components:
           minLength: 0
       required:
       - channel
+    ChannelState:
+      type: object
+      properties:
+        available:
+          type: boolean
+        code:
+          type: string
+        label:
+          type: string
+        unavailableReason:
+          type: string
+    ChannelStates:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChannelState"
+    ChannelSwitchRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
     Check:
       type: object
       properties:
@@ -24437,6 +26934,19 @@ components:
           type: string
         passed:
           type: boolean
+    CheckRequest:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          minLength: 0
+        result:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - result
     Checklist:
       type: object
       properties:
@@ -24461,6 +26971,50 @@ components:
           format: uuid
         name:
           type: string
+    ColdChainItem:
+      type: object
+      properties:
+        active:
+          type: boolean
+        code:
+          type: string
+        dosageForm:
+          type: string
+        id:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+        maxTempC:
+          type: number
+        minTempC:
+          type: number
+        name:
+          type: string
+        storageConditionId:
+          type: string
+          format: uuid
+        storageName:
+          type: string
+    ColdChainPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ColdChainItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     ColumnView:
       type: object
       properties:
@@ -24803,6 +27357,102 @@ components:
             type: string
       required:
       - settings
+    ContractRequest:
+      type: object
+      properties:
+        agreedRate:
+          type: string
+          maxLength: 14
+          minLength: 0
+        creditDays:
+          type: integer
+          format: int32
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        schemeBuy:
+          type: string
+          maxLength: 10
+          minLength: 0
+        schemeFree:
+          type: string
+          maxLength: 10
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - itemId
+      - validFrom
+    ContractView:
+      type: object
+      properties:
+        agreedRate:
+          type: string
+        creditDays:
+          type: integer
+          format: int32
+        discountPct:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        notes:
+          type: string
+        schemeBuy:
+          type: string
+        schemeFree:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    ControlList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityControl"
+    ControlRequest:
+      type: object
+      properties:
+        evidence:
+          type: string
+          maxLength: 300
+          minLength: 0
+        status:
+          type: string
+          maxLength: 14
+          minLength: 0
+      required:
+      - status
     ConversionUnit:
       type: object
       properties:
@@ -24848,6 +27498,20 @@ components:
         printerProfileId:
           type: string
           format: uuid
+        visibleLineColumns:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANUFACTURER
+            - HSN
+            - SCHEDULE
+            - MRP
+            - DISCOUNT
+            - TAXABLE
+            - GST
+          maxItems: 7
+          minItems: 0
       required:
       - branchId
       - hasCashDrawer
@@ -24867,6 +27531,20 @@ components:
         printerProfileId:
           type: string
           format: uuid
+        visibleLineColumns:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANUFACTURER
+            - HSN
+            - SCHEDULE
+            - MRP
+            - DISCOUNT
+            - TAXABLE
+            - GST
+          maxItems: 7
+          minItems: 0
       required:
       - active
       - hasCashDrawer
@@ -24899,6 +27577,18 @@ components:
         version:
           type: integer
           format: int64
+        visibleLineColumns:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANUFACTURER
+            - HSN
+            - SCHEDULE
+            - MRP
+            - DISCOUNT
+            - TAXABLE
+            - GST
     CreateFlagRequest:
       type: object
       properties:
@@ -25618,6 +28308,51 @@ components:
           $ref: "#/components/schemas/CustomerHistoryOutstanding"
         refill:
           $ref: "#/components/schemas/CustomerHistoryRefill"
+    CustomerInterestLine:
+      type: object
+      properties:
+        daysOverdue:
+          type: integer
+          format: int64
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        interest:
+          type: string
+        openAmount:
+          type: string
+    CustomerInterestReport:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        basis:
+          type: string
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerInterestLine"
+        notes:
+          type: array
+          items:
+            type: string
+        ratePct:
+          type: string
+        totalInterest:
+          type: string
+        totalOverdue:
+          type: string
     CustomerLedgerBalance:
       type: object
       properties:
@@ -26117,6 +28852,28 @@ components:
           format: uuid
         name:
           type: string
+    Decision:
+      type: object
+      properties:
+        problem:
+          type: string
+        problemCode:
+          type: string
+        required:
+          type: boolean
+        requirements:
+          type: array
+          items:
+            $ref: "#/components/schemas/Requirement"
+        satisfied:
+          type: boolean
+        unconfirmed:
+          type: array
+          items:
+            $ref: "#/components/schemas/Requirement"
+        validityDays:
+          type: integer
+          format: int32
     DesktopRelease:
       type: object
       properties:
@@ -26174,6 +28931,18 @@ components:
           type: string
         tradeName:
           type: string
+    Deviation:
+      type: object
+      properties:
+        actual:
+          type: string
+        expected:
+          type: string
+        kind:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
     DeviceBranchOption:
       type: object
       properties:
@@ -26818,6 +29587,30 @@ components:
           format: date
       required:
       - validTo
+    EntryView:
+      type: object
+      properties:
+        credit:
+          type: string
+        date:
+          type: string
+          format: date
+        debit:
+          type: string
+        narration:
+          type: string
+        running:
+          $ref: "#/components/schemas/Balance"
+        sourceId:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+        voucherId:
+          type: string
+          format: uuid
+        voucherType:
+          type: string
     ExpiryAction:
       type: object
       properties:
@@ -27011,6 +29804,70 @@ components:
           type: string
         value:
           type: string
+    FindingList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityFinding"
+    FindingRequest:
+      type: object
+      properties:
+        detail:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        foundOn:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        source:
+          type: string
+          maxLength: 20
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - severity
+      - source
+      - title
+    FindingUpdate:
+      type: object
+      properties:
+        detail:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        reference:
+          type: string
+          maxLength: 200
+          minLength: 0
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        status:
+          type: string
+          maxLength: 13
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - severity
+      - status
+      - title
     FirmActiveRequest:
       type: object
       properties:
@@ -27372,6 +30229,28 @@ components:
       - buyQty
       - freeQty
       - validFrom
+    GateRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 0
+        prescriptionId:
+          type: string
+          format: uuid
+      required:
+      - branchId
+      - itemIds
     GenderOption:
       type: object
       properties:
@@ -27782,12 +30661,26 @@ components:
     Health:
       type: object
       properties:
+        abhaNumber:
+          type: string
         allergies:
           type: string
+        birthDate:
+          type: string
+          format: date
         birthYear:
           type: integer
           format: int32
+        chronicConditions:
+          type: string
+        consentAt:
+          type: string
+          format: date-time
+        consentVersion:
+          type: string
         gender:
+          type: string
+        regularDoctor:
           type: string
         version:
           type: integer
@@ -27795,16 +30688,33 @@ components:
     HealthRequest:
       type: object
       properties:
+        abhaNumber:
+          type: string
+          maxLength: 20
+          minLength: 0
         allergies:
           type: string
           maxLength: 500
           minLength: 0
+        birthDate:
+          type: string
+          format: date
         birthYear:
           type: integer
           format: int32
+        chronicConditions:
+          type: string
+          maxLength: 500
+          minLength: 0
+        consent:
+          type: boolean
         gender:
           type: string
           maxLength: 50
+          minLength: 0
+        regularDoctor:
+          type: string
+          maxLength: 120
           minLength: 0
     HealthSaved:
       type: object
@@ -27815,6 +30725,17 @@ components:
     HealthStatus:
       type: object
       properties:
+        consentAt:
+          type: string
+          format: date-time
+        consentRecorded:
+          type: boolean
+        consentText:
+          type: string
+        consentVersion:
+          type: string
+        currentConsentVersion:
+          type: string
         genders:
           type: array
           items:
@@ -28552,6 +31473,35 @@ components:
           type: string
         state:
           type: string
+    Image:
+      type: object
+      properties:
+        contentType:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        position:
+          type: integer
+          format: int32
+        sizeBytes:
+          type: integer
+          format: int64
+    Images:
+      type: object
+      properties:
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/Image"
+        maxBytes:
+          type: integer
+          format: int64
+        maxPerItem:
+          type: integer
+          format: int32
     ImportColumn:
       type: object
       properties:
@@ -28875,6 +31825,63 @@ components:
       - maxRows
       - permission
       - type
+    IncidentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityIncidentView"
+    IncidentRequest:
+      type: object
+      properties:
+        certinReportable:
+          type: boolean
+        detectedAt:
+          type: string
+          format: date-time
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        summary:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - certinReportable
+      - severity
+      - title
+    IncidentUpdate:
+      type: object
+      properties:
+        certinReportable:
+          type: boolean
+        severity:
+          type: string
+          maxLength: 10
+          minLength: 0
+        status:
+          type: string
+          maxLength: 10
+          minLength: 0
+        summary:
+          type: string
+          maxLength: 1000
+          minLength: 0
+        title:
+          type: string
+          maxLength: 160
+          minLength: 3
+      required:
+      - certinReportable
+      - severity
+      - status
+      - title
     InventoryDashboard:
       type: object
       properties:
@@ -29156,7 +32163,7 @@ components:
           pattern: "[^\\p{Cntrl}]*"
         referenceId:
           type: string
-          pattern: "^DDID[A-Z0-9]{4,20}$"
+          pattern: "^(DDID|SEED)[A-Z0-9]{4,20}$"
         remarks:
           type: string
           maxLength: 500
@@ -29198,6 +32205,12 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+        defaultInWarehouseId:
+          type: string
+          format: uuid
+        defaultOutWarehouseId:
+          type: string
+          format: uuid
         leadTimeDays:
           type: integer
           format: int32
@@ -29235,6 +32248,10 @@ components:
       properties:
         commissionPct:
           type: string
+        defaultInWarehouse:
+          $ref: "#/components/schemas/Named"
+        defaultOutWarehouse:
+          $ref: "#/components/schemas/Named"
         leadTimeDays:
           type: integer
           format: int32
@@ -29654,6 +32671,84 @@ components:
           type: string
         widthMm:
           type: string
+    LedgerBook:
+      type: object
+      properties:
+        closing:
+          $ref: "#/components/schemas/Balance"
+        code:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryView"
+        from:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        opening:
+          $ref: "#/components/schemas/Balance"
+        to:
+          type: string
+          format: date
+        truncated:
+          type: boolean
+    LedgerList:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerView"
+        kinds:
+          type: array
+          items:
+            type: string
+    LedgerRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          minLength: 0
+        kind:
+          type: string
+          maxLength: 20
+          minLength: 0
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+      required:
+      - kind
+      - name
+    LedgerView:
+      type: object
+      properties:
+        balance:
+          $ref: "#/components/schemas/Balance"
+        code:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
+        supplier:
+          type: boolean
+        system:
+          type: boolean
     LegalHoldRequest:
       type: object
       properties:
@@ -30237,6 +33332,17 @@ components:
           type: string
         offForMyRoles:
           type: boolean
+    MyAlertChannels:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+        code:
+          type: string
+        label:
+          type: string
     MyAlerts:
       type: object
       properties:
@@ -30244,6 +33350,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MyAlert"
+    MyChannelChoices:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyAlertChannels"
     Named:
       type: object
       properties:
@@ -31251,6 +34364,38 @@ components:
         groupId:
           type: string
           format: uuid
+    PartyInterestRequest:
+      type: object
+      properties:
+        basis:
+          type: string
+          maxLength: 50
+          minLength: 0
+        ratePct:
+          type: string
+          maxLength: 9
+          minLength: 0
+    PartyInterestTermsView:
+      type: object
+      properties:
+        bases:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        basis:
+          type: string
+        basisLabel:
+          type: string
+        enabled:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        ratePct:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyIssue:
       type: object
       properties:
@@ -31481,6 +34626,32 @@ components:
         version:
           type: integer
           format: int64
+    PartyNetPosition:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        net:
+          type: string
+        netSide:
+          type: string
+        note:
+          type: string
+        payable:
+          type: string
+        receivable:
+          type: string
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
     PartyOptions:
       type: object
       properties:
@@ -31550,6 +34721,37 @@ components:
           type: string
         registrationType:
           type: string
+    PartyRoleLinkRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+      required:
+      - customerId
+      - supplierId
+    PartyRoleLinkView:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
     PartyTerms:
       type: object
       properties:
@@ -32679,12 +35881,18 @@ components:
           type: string
         cgst:
           type: string
+        deviations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Deviation"
         discount:
           type: string
         docDate:
           type: string
           format: date
         docNo:
+          type: string
+        freight:
           type: string
         grandTotal:
           type: string
@@ -32699,6 +35907,12 @@ components:
             $ref: "#/components/schemas/PurchaseEntryLine"
         notes:
           type: string
+        otherCharges:
+          type: string
+        possibleDuplicates:
+          type: array
+          items:
+            type: string
         postedAt:
           type: string
           format: date-time
@@ -32712,6 +35926,8 @@ components:
         sgst:
           type: string
         status:
+          type: string
+        supplierGstWarning:
           type: string
         supplierId:
           type: string
@@ -32838,6 +36054,10 @@ components:
         branchId:
           type: string
           format: uuid
+        freight:
+          type: string
+          maxLength: 12
+          minLength: 0
         lines:
           type: array
           items:
@@ -32847,6 +36067,10 @@ components:
         notes:
           type: string
           maxLength: 500
+          minLength: 0
+        otherCharges:
+          type: string
+          maxLength: 12
           minLength: 0
         supplierId:
           type: string
@@ -33995,7 +37219,7 @@ components:
         lines:
           type: array
           items:
-            $ref: "#/components/schemas/RegisterLine"
+            $ref: "#/components/schemas/RegisterSupply"
         patientAddress:
           type: string
         patientName:
@@ -34127,6 +37351,20 @@ components:
         lines:
           type: integer
           format: int64
+    RegisterSupply:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        drugName:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        manufacturer:
+          type: string
+        quantity:
+          type: string
     RegistrationChoice:
       type: object
       properties:
@@ -34401,6 +37639,28 @@ components:
           type: boolean
         supportsSearch:
           type: boolean
+    ReportRequest:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 100
+          minLength: 0
+        reportedAt:
+          type: string
+          format: date-time
+      required:
+      - reference
+    Requirement:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        scheduleCode:
+          type: string
     ResetPasswordRequest:
       type: object
       properties:
@@ -34440,6 +37700,19 @@ components:
           type: string
         title:
           type: string
+    RestrictedAlertCeiling:
+      type: object
+      properties:
+        ceilingPrice:
+          type: string
+        notificationNo:
+          type: string
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
     RestrictedAlertCheck:
       type: object
       properties:
@@ -34499,6 +37772,8 @@ components:
       properties:
         banned:
           $ref: "#/components/schemas/RestrictedAlertBanned"
+        ceiling:
+          $ref: "#/components/schemas/RestrictedAlertCeiling"
         dosageForm:
           type: string
         genericName:
@@ -35009,6 +38284,22 @@ components:
           pattern: "[^\\p{Cntrl}]*"
       required:
       - reason
+    ReviewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityReviewSummary"
+    ReviewRequest:
+      type: object
+      properties:
+        releaseLabel:
+          type: string
+          minLength: 1
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+      required:
+      - releaseLabel
     RoleAlert:
       type: object
       properties:
@@ -35020,6 +38311,17 @@ components:
           type: array
           items:
             type: string
+    RoleAlertChannels:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleChannelSelection"
     RoleAlerts:
       type: object
       properties:
@@ -35031,6 +38333,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AlertRole"
+    RoleChannelChoices:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleAlertChannels"
+    RoleChannelSelection:
+      type: object
+      properties:
+        channels:
+          type: array
+          items:
+            type: string
+        role:
+          type: string
     RoleColumn:
       type: object
       properties:
@@ -35157,6 +38475,32 @@ components:
           format: int32
         value:
           type: string
+    RuleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityRule"
+    RuleRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        threshold:
+          type: integer
+          format: int32
+          maximum: 100000
+          minimum: 1
+        windowMinutes:
+          type: integer
+          format: int32
+          maximum: 10080
+          minimum: 1
+      required:
+      - enabled
+      - threshold
+      - windowMinutes
     SalesCreditNoteAction:
       type: object
       properties:
@@ -36084,6 +39428,470 @@ components:
           maxLength: 300
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+    SchemeEvaluateLine:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        itemId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - itemId
+    SchemeEvaluateRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeEvaluateLine"
+          maxItems: 200
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+      required:
+      - lines
+    SchemeEvaluation:
+      type: object
+      properties:
+        billSpend:
+          type: string
+        cashDiscountPct:
+          type: string
+        date:
+          type: string
+          format: date
+        discountOrder:
+          type: string
+        freeGoods:
+          $ref: "#/components/schemas/SchemeFreeGoodsResult"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemeLineResult"
+        tradeDiscountPct:
+          type: string
+        valueDiscount:
+          $ref: "#/components/schemas/SchemeValueResult"
+    SchemeFreeGoodsResult:
+      type: object
+      properties:
+        freeItemId:
+          type: string
+          format: uuid
+        freeItemName:
+          type: string
+        freeQty:
+          type: string
+        minSpend:
+          type: string
+        retailerWise:
+          type: boolean
+        schemeId:
+          type: string
+          format: uuid
+        schemeName:
+          type: string
+        spend:
+          type: string
+    SchemeLineResult:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        itemId:
+          type: string
+          format: uuid
+        retailerWise:
+          type: boolean
+        schemeId:
+          type: string
+          format: uuid
+        schemeName:
+          type: string
+        schemePct:
+          type: string
+    SchemeValueResult:
+      type: object
+      properties:
+        discountPct:
+          type: string
+        minSpend:
+          type: string
+        retailerWise:
+          type: boolean
+        schemeId:
+          type: string
+          format: uuid
+        schemeName:
+          type: string
+        spend:
+          type: string
+    SecurityAlert:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        detail:
+          type: string
+        handledAt:
+          type: string
+          format: date-time
+        hits:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        ruleCode:
+          type: string
+        ruleLabel:
+          type: string
+        severity:
+          type: string
+        status:
+          type: string
+        subject:
+          type: string
+        tenantId:
+          type: string
+          format: uuid
+        tenantName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SecurityCertificationView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        lastOn:
+          type: string
+          format: date
+        nextDueOn:
+          type: string
+          format: date
+        note:
+          type: string
+        overdue:
+          type: boolean
+        status:
+          type: string
+        targetOn:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    SecurityCheck:
+      type: object
+      properties:
+        chapter:
+          type: string
+        chapterLabel:
+          type: string
+        checkedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        result:
+          type: string
+    SecurityChoice:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    SecurityControl:
+      type: object
+      properties:
+        area:
+          type: string
+        code:
+          type: string
+        evidence:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SecurityFinding:
+      type: object
+      properties:
+        detail:
+          type: string
+        dueOn:
+          type: string
+          format: date
+        foundOn:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        overdue:
+          type: boolean
+        reference:
+          type: string
+        resolvedOn:
+          type: string
+          format: date
+        severity:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    SecurityIncidentView:
+      type: object
+      properties:
+        certinDueAt:
+          type: string
+          format: date-time
+        certinMinutesLeft:
+          type: integer
+          format: int64
+        certinReference:
+          type: string
+        certinReportable:
+          type: boolean
+        certinReportedAt:
+          type: string
+          format: date-time
+        certinState:
+          type: string
+        detectedAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        resolvedAt:
+          type: string
+          format: date-time
+        severity:
+          type: string
+        status:
+          type: string
+        summary:
+          type: string
+        title:
+          type: string
+        version:
+          type: integer
+          format: int64
+    SecurityOptions:
+      type: object
+      properties:
+        certificationStatuses:
+          type: array
+          items:
+            type: string
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityChoice"
+        checkResults:
+          type: array
+          items:
+            type: string
+        controlStatuses:
+          type: array
+          items:
+            type: string
+        findingStatuses:
+          type: array
+          items:
+            type: string
+        incidentStatuses:
+          type: array
+          items:
+            type: string
+        severities:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecuritySeverity"
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityChoice"
+    SecurityOverview:
+      type: object
+      properties:
+        certifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCertificationView"
+        controlsByStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        openAlerts:
+          type: integer
+          format: int64
+        openBySeverity:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        openFindings:
+          type: integer
+          format: int64
+        openIncidents:
+          type: integer
+          format: int64
+        overdueFindings:
+          type: integer
+          format: int64
+        reportsDue:
+          type: integer
+          format: int64
+        reportsOverdue:
+          type: integer
+          format: int64
+        retention:
+          $ref: "#/components/schemas/SecurityRetention"
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecuritySetting"
+    SecurityRetention:
+      type: object
+      properties:
+        events:
+          type: integer
+          format: int64
+        keepDays:
+          type: integer
+          format: int32
+        meetsRequirement:
+          type: boolean
+        oldestEvent:
+          type: string
+          format: date-time
+        requiredDays:
+          type: integer
+          format: int32
+    SecurityReviewDetail:
+      type: object
+      properties:
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecurityCheck"
+        summary:
+          $ref: "#/components/schemas/SecurityReviewSummary"
+        version:
+          type: integer
+          format: int64
+    SecurityReviewSummary:
+      type: object
+      properties:
+        cleared:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        failed:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        passed:
+          type: integer
+          format: int32
+        pending:
+          type: integer
+          format: int32
+        releaseLabel:
+          type: string
+    SecurityRule:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        groupBy:
+          type: string
+        label:
+          type: string
+        match:
+          type: string
+        measure:
+          type: string
+        outsideFrom:
+          type: integer
+          format: int32
+        outsideTo:
+          type: integer
+          format: int32
+        severity:
+          type: string
+        source:
+          type: string
+        threshold:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+        windowMinutes:
+          type: integer
+          format: int32
+    SecuritySetting:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        unit:
+          type: string
+        value:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+    SecuritySeverity:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        patchDays:
+          type: integer
+          format: int32
     SeriesBranchOption:
       type: object
       properties:
@@ -36182,6 +39990,23 @@ components:
           type: string
         value:
           type: string
+    SettingList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SecuritySetting"
+    SettingRequest:
+      type: object
+      properties:
+        value:
+          type: integer
+          format: int32
+          maximum: 3650
+          minimum: 1
+      required:
+      - value
     SettingsPage:
       type: object
       properties:
@@ -36658,6 +40483,29 @@ components:
       required:
       - coldChain
       - name
+    StoredFileInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - CSV
+          - XLSX
+          - PDF
+          - JPEG
+          - PNG
+        originalName:
+          type: string
+        purpose:
+          type: string
+        sha256:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
     StrengthUnit:
       type: object
       properties:
@@ -38076,6 +41924,195 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/UserView"
+    TradeScheme:
+      type: object
+      properties:
+        active:
+          type: boolean
+        discountPct:
+          type: string
+        freeItemId:
+          type: string
+          format: uuid
+        freeItemName:
+          type: string
+        freeQty:
+          type: string
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        kind:
+          type: string
+          enum:
+          - ITEM_PERCENT
+          - VALUE_PERCENT
+          - VALUE_FREE_GOODS
+        minSpend:
+          type: string
+        name:
+          type: string
+        notes:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        partyName:
+          type: string
+        state:
+          type: string
+          enum:
+          - CURRENT
+          - UPCOMING
+          - ENDED
+          - "OFF"
+        updatedAt:
+          type: string
+          format: date-time
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+        version:
+          type: integer
+          format: int64
+    TradeSchemeCreateRequest:
+      type: object
+      properties:
+        discountPct:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,2})?$"
+        freeItemId:
+          type: string
+          format: uuid
+        freeQty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        itemId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - ITEM_PERCENT
+          - VALUE_PERCENT
+          - VALUE_FREE_GOODS
+        minSpend:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        partyId:
+          type: string
+          format: uuid
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - kind
+      - name
+      - validFrom
+    TradeSchemePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TradeScheme"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    TradeSchemeUpdateRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        discountPct:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,2})(\\.[0-9]{1,2})?$"
+        freeItemId:
+          type: string
+          format: uuid
+        freeQty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,3})?$"
+        minSpend:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,2})?$"
+        name:
+          type: string
+          maxLength: 80
+          minLength: 0
+        notes:
+          type: string
+          maxLength: 200
+          minLength: 0
+        validFrom:
+          type: string
+          format: date
+        validTo:
+          type: string
+          format: date
+      required:
+      - active
+      - name
+      - validFrom
+    TrialBalance:
+      type: object
+      properties:
+        asOn:
+          type: string
+          format: date
+        balanced:
+          type: boolean
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrialRow"
+        totalCredit:
+          type: string
+        totalDebit:
+          type: string
+    TrialRow:
+      type: object
+      properties:
+        code:
+          type: string
+        credit:
+          type: string
+        debit:
+          type: string
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        name:
+          type: string
     Unit:
       type: object
       properties:
@@ -38441,6 +42478,54 @@ components:
           minLength: 0
       required:
       - token
+    Warehouse:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        code:
+          type: string
+        coldRoom:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    WarehouseRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          pattern: "^[A-Za-z0-9/_-]{1,30}$"
+        coldRoom:
+          type: boolean
+        name:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - branchId
+      - code
+      - name
     WholesaleCustomer:
       type: object
       properties:

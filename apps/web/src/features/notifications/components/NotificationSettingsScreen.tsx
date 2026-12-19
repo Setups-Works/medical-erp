@@ -5,6 +5,7 @@ import { Callout, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AlertRulesCard } from "./AlertRulesCard";
 import { MyAlertsCard, RoleAlertsCard } from "./AlertChoicesCards";
+import { ChannelStatus, MyChannelsCard, RoleChannelsCard } from "./AlertChannelsCards";
 
 const RULES_VIEW = "notification.rule.view";
 const RULES_MANAGE = "notification.rule.manage";
@@ -13,7 +14,7 @@ const EMAIL_VIEW = "notification.email.view";
 /**
  * Notification settings (/admin/notifications, ADM-04, NTF-05): my own alert switches (everyone), the business's alert
  * rules and which roles get them, and the way to the email settings. The last three need their view permission; the API
- * checks every call. Not built: a choice of channel (only in-app delivers alerts today).
+ * checks every call. The channels (email, SMS, WhatsApp) are opt-in per role and per person; one that cannot send yet says why and cannot be switched on.
  */
 export function NotificationSettingsScreen() {
   const permissions = usePermissions();
@@ -25,10 +26,12 @@ export function NotificationSettingsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="notification-settings">
       {header}
-      <Callout tone="info">Alerts show inside MENO. Sending them by email, SMS or WhatsApp isn&rsquo;t built yet.</Callout>
+      <ChannelStatus />
       <MyAlertsCard />
+      <MyChannelsCard />
       {showRules && <AlertRulesCard canManage={permissions.has(RULES_MANAGE)} />}
       {showRules && <RoleAlertsCard canManage={permissions.has(RULES_MANAGE)} />}
+      {showRules && <RoleChannelsCard canManage={permissions.has(RULES_MANAGE)} />}
       {showEmail && (
         <section className="flex flex-col items-start gap-2" aria-labelledby="email-title">
           <h2 id="email-title" className="text-[14px] font-medium text-ink">

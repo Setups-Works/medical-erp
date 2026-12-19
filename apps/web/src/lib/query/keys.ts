@@ -26,6 +26,9 @@ export const keys = {
     rules: ["notifications", "rules"] as const,
     myChoices: ["notifications", "rules", "mine"] as const,
     roleChoices: ["notifications", "rules", "roles"] as const,
+    channels: ["notifications", "rules", "channels"] as const,
+    myChannels: ["notifications", "rules", "channels", "mine"] as const,
+    roleChannels: ["notifications", "rules", "channels", "roles"] as const,
   },
 
   // email notification settings (notification /api/v1/email-settings, NTF-02)
@@ -129,6 +132,7 @@ export const keys = {
   compliance: {
     all: ["compliance"] as const,
     doctorOptions: ["compliance", "doctors", "options"] as const,
+    rxGate: (branchId: string, itemIds: readonly string[], prescriptionId: string, invoiceId: string) => ["compliance", "rx-gate", branchId, itemIds, prescriptionId, invoiceId] as const,
     doctors: (filter: { q?: string; active?: boolean }, page: number) => ["compliance", "doctors", "list", filter, page] as const,
     // pharmacist master (/api/v1/pharmacists, CMP-04)
     pharmacistOptions: ["compliance", "pharmacists", "options"] as const,
@@ -146,6 +150,12 @@ export const keys = {
     // restricted medicine alerts (/api/v1/compliance/restricted-alerts, CMP-09)
     alertOptions: ["compliance", "restricted-alerts", "options"] as const,
     alerts: (filter: Record<string, string | boolean | undefined>, page: number) => ["compliance", "restricted-alerts", "list", filter, page] as const,
+  },
+
+  // warehouses of a branch (tenancy /api/v1/warehouses, MKT-06)
+  warehouses: {
+    all: ["warehouses"] as const,
+    list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -172,6 +182,9 @@ export const keys = {
     substitutes: (id: string) => ["catalog", "substitutes", id] as const,
     categories: ["catalog", "categories"] as const,
     storage: ["catalog", "storage"] as const,
+    images: (itemId: string) => ["catalog", "images", itemId] as const,
+    imageBlob: (itemId: string, imageId: string) => ["catalog", "image-blob", itemId, imageId] as const,
+    coldChain: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "cold-chain", filter, page] as const,
     manufacturers: (filter: Record<string, string | boolean | undefined>, page: number) => ["catalog", "manufacturers", filter, page] as const,
     unitConversions: ["catalog", "unit-conversions"] as const,
     unitChoices: ["catalog", "units", "choices"] as const,
@@ -224,6 +237,9 @@ export const keys = {
   pricing: {
     schemesAll: ["pricing", "free-qty-schemes"] as const,
     schemes: (filter: Record<string, string | undefined>, page: number) => ["pricing", "free-qty-schemes", filter, page] as const,
+    // trade schemes (/api/v1/trade-schemes, PRC-05 / PRC-10 / WHS-08)
+    tradeAll: ["pricing", "trade-schemes"] as const,
+    trade: (filter: Record<string, string | undefined>, page: number) => ["pricing", "trade-schemes", filter, page] as const,
   },
 
   // prescription vault (compliance /api/v1/prescriptions, CMP-03 / SEC-17)
@@ -263,6 +279,10 @@ export const keys = {
     supplierOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "supplier-outstanding", id, filter, page] as const,
     customerOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-outstanding", id, filter, page] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
+    interest: (id: string) => ["party", "interest", id] as const,
+    interestReport: (id: string) => ["party", "interest-report", id] as const,
+    roleLink: (id: string) => ["party", "role-link", id] as const,
+    netPosition: (id: string) => ["party", "net-position", id] as const,
     salesSetup: (id: string) => ["party", "sales-setup", id] as const,
     supplierBank: (id: string) => ["party", "supplier-bank", id] as const,
     customer: (id: string) => ["party", "customer", id] as const,
@@ -308,6 +328,13 @@ export const keys = {
     purchaseSuppliers: (filter: Record<string, string | undefined>, page: number) => ["reports", "purchase", "all", "suppliers", filter, page] as const,
   },
 
+  // the books (accounting /api/v1/accounting, ACC-03, ACC-06, ACC-08)
+  books: {
+    all: ["books"] as const,
+    ledgers: (kind: string, q: string, asOn: string) => ["books", "ledgers", kind, q, asOn] as const,
+    book: (id: string, from: string, to: string) => ["books", "book", id, from, to] as const,
+    trial: (asOn: string) => ["books", "trial", asOn] as const,
+  },
   // financial dashboard (reporting /api/v1/dashboard/finance, DSH-05)
   financeDashboard: ["finance-dashboard"] as const,
   // wholesale dashboard (sales /api/v1/dashboard/wholesale, DSH-03)
@@ -343,6 +370,8 @@ export const keys = {
     all: ["purchase"] as const,
     entry: (id: string) => ["purchase", "entry", id] as const,
     medicineSearch: (q: string) => ["purchase", "medicine-search", q] as const,
+    attachments: (invoiceId: string) => ["purchase", "attachments", invoiceId] as const,
+    contracts: (supplierId: string) => ["purchase", "rate-contracts", supplierId] as const,
     // reorder management (/inventory/reorder, PUR-11, MKT-01)
     reorderAll: ["purchase", "reorder"] as const,
     reorder: (branchId: string) => ["purchase", "reorder", branchId] as const,
@@ -414,6 +443,18 @@ export const keys = {
     tenants: (q: string) => ["platform", "releases", "tenants", q] as const,
     desktopReleases: ["platform", "releases", "desktop"] as const,
     changes: ["platform", "releases", "changes"] as const,
+    // security assurance PLT-44, SEC-07
+    security: ["platform", "security"] as const,
+    securityOptions: ["platform", "security", "options"] as const,
+    securityOverview: ["platform", "security", "overview"] as const,
+    findings: (f: Record<string, string>) => ["platform", "security", "findings", f] as const,
+    incidents: (status: string) => ["platform", "security", "incidents", status] as const,
+    securityReviews: ["platform", "security", "reviews"] as const,
+    securityReview: (id: string) => ["platform", "security", "reviews", id] as const,
+    certifications: ["platform", "security", "certifications"] as const,
+    controls: ["platform", "security", "controls"] as const,
+    detectionRules: ["platform", "security", "rules"] as const,
+    securityAlerts: (status: string) => ["platform", "security", "alerts", status] as const,
   },
 
   // goods received notes (purchase /api/v1/goods-receipts, PUR-03) — Meyyarivu

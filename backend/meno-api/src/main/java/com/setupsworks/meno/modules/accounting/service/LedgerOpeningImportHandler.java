@@ -60,6 +60,12 @@ class LedgerOpeningImportHandler implements ImportHandler {
         return "Ledger opening balances";
     }
 
+    /** R-59 (confidence C): off until the owner switches it on in Settings. */
+    @Override
+    public String requiredSetting() {
+        return "imports.opening_ledger_enabled";
+    }
+
     @Override
     public String permission() {
         return PERMISSION;

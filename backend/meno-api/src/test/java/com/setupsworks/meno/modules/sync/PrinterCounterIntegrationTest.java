@@ -253,6 +253,41 @@ class PrinterCounterIntegrationTest {
     }
 
     @Test
+    void counterPosColumnsAreConfigurableVersionedAndTenantScoped() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "poscolumns", "printer-terms");
+        Branches branches = seedBranches(owner);
+        String create = counter(branches.main(), "Counter POS", null, false)
+                .replace("}", ",\"visibleLineColumns\":[\"MRP\",\"GST\"]}");
+        String response = postJson(COUNTERS, owner, create).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.visibleLineColumns.length()").value(2))
+                .andExpect(jsonPath("$.visibleLineColumns[0]").value("MRP"))
+                .andExpect(jsonPath("$.visibleLineColumns[1]").value("GST"))
+                .andReturn().getResponse().getContentAsString();
+        UUID counterId = UUID.fromString(JsonPath.read(response, "$.id"));
+
+        String updated = counterUpdate("Counter POS", null, false, true)
+                .replace("}", ",\"visibleLineColumns\":[\"HSN\",\"SCHEDULE\"]}");
+        putJson(COUNTERS, owner, counterId, 0, updated).andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.visibleLineColumns.length()").value(2))
+                .andExpect(jsonPath("$.visibleLineColumns[0]").value("HSN"))
+                .andExpect(jsonPath("$.visibleLineColumns[1]").value("SCHEDULE"));
+        putJson(COUNTERS, owner, counterId, 1, counterUpdate("Counter POS", null, false, true)
+                .replace("}", ",\"visibleLineColumns\":[\"MRP\",\"MRP\"]}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMMON_VALIDATION_FAILED"));
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "poscolumnsother", "printer-terms");
+        call(get(COUNTERS), other).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        putJson(COUNTERS, other, counterId, 1, updated).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SYNC_COUNTER_NOT_FOUND"));
+
+        assertThatThrownBy(() -> TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "update counter set visible_line_columns = 128 where id = ?", counterId)))
+                        .isInstanceOf(Exception.class);
+        assertThat(count(owner, "select count(*) from audit_log where entity_type = 'COUNTER'")).isEqualTo(2);
+    }
+
+    @Test
     void theDatabaseHoldsTheRulesToo() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "dbowner", "printer-terms");
         Branches b = seedBranches(owner);
@@ -335,10 +370,9 @@ class PrinterCounterIntegrationTest {
 
         // No device permission: 403 everywhere; a branch manager may manage.
         String clerk = staffBearer(a, "BILLING_OPERATOR");
-        for (String url : new String[] {PROFILES, COUNTERS}) {
-            mvc.perform(get(url).header("Authorization", clerk)).andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
-        }
+        mvc.perform(get(PROFILES).header("Authorization", clerk)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
+        mvc.perform(get(COUNTERS).header("Authorization", clerk)).andExpect(status().isOk());
         mvc.perform(post(PROFILES).header("Authorization", clerk).contentType(MediaType.APPLICATION_JSON)
                 .content(profile(branchesA.main(), "Nope", "A4", 1, false))).andExpect(status().isForbidden());
         mvc.perform(post(COUNTERS).header("Authorization", clerk).contentType(MediaType.APPLICATION_JSON)

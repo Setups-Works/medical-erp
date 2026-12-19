@@ -61,21 +61,22 @@ Rules:
 | Masters | Doctors | /masters/doctors | R | PTY-05 | Party masters | `G D` | `compliance.doctor.view` |
 | Masters | Salesmen | /masters/salesmen | W | DOC-04, WHS-09 | Party masters |  | `sales.master.view` |
 | Masters | Ledger Groups | /finance/account-groups | B | ACX-14 | Accounts masters | `G A` |  |
-| Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` |  |
+| Masters | Ledgers | /finance/accounts | B | ACC-03, ACX-03, ACX-15, ACX-16 | Accounts masters | `G L` | `accounting.books.view` |
 | Masters | Posting Rules | /finance/posting-rules | B | ACX-17 | Accounts masters |  |  |
 | Masters | TDS / TCS Sections | /finance/tds-sections | B | ACX-06 | Accounts masters |  |  |
 | Wholesale | Distributor Orders | /wholesale/distributor-orders | B | MKT-03 |  |  |  |
 | Wholesale | Retailer Orders | /wholesale/retailer-orders | W | WHS-01, WHS-10 |  |  |  |
 | Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` |  |
 | Wholesale | Price Lists | /wholesale/price-lists | W | PRC-02, PRC-03 |  |  |  |
-| Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, WHS-08 |  |  |  |
+| Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, PRC-10, WHS-08 |  |  | `pricing.scheme.view` |
 | Wholesale | Credit Limits | /wholesale/credit | W | PTY-07, WHS-04 |  |  | `party.outstanding.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
 | Finance | Receipts | /finance/receipts | B | ACC-01 |  |  |  |
 | Finance | Payments | /finance/payments | B | ACC-02 |  |  | `payment.supplier.view` |
 | Finance | Expenses | /finance/expenses | B | ACC-05, ACX-02 |  |  |  |
-| Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  |  |
+| Finance | General Ledger | /finance/ledger | B | ACX-13, ACC-06, PTY-06 |  |  | `accounting.books.view` |
+| Finance | Trial Balance | /finance/trial-balance | B | ACX-07, ACC-08 |  |  | `accounting.books.view` |
 | Finance | Journal Entries | /finance/journal | B | ACX-01 |  | `G J` |  |
 | Finance | Fixed Assets | /finance/assets | B | ACX-04 |  |  |  |
 | Finance | Loans | /finance/loans | B | ACX-05 |  |  |  |
@@ -101,6 +102,7 @@ Rules:
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  |  |
 | GST & Compliance | Input Tax Credit | /gst/itc | B | GST-10, GST-05 |  |  |  |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
+| GST & Compliance | Restricted Alerts | /compliance/alerts | R | CMP-09 |  |  | `compliance.alerts.view` |
 | GST & Compliance | Drug Licences | /compliance/licences | B | CMP-05, PTY-04 |  |  |  |
 | GST & Compliance | Regulatory Audit | /compliance/audit | B | CMP-11 |  |  |  |
 | GST & Compliance | GST Configuration | /gst/settings | B | GST-09 |  |  | `taxation.settings.manage` |
@@ -132,7 +134,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
 | Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 |  |
-| Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 |  |
+| Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | `platform.security.view` |
 | Security | Privileged access | /platform/privileged-access | SEC-06 |  |
 | Security | Keys & secrets | /platform/keys | SEC-03, SEC-04 |  |
 

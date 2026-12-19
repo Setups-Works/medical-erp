@@ -13,7 +13,7 @@ export const emptyAddForm: ItemAddForm = {
   packLabel: "", packUnitId: "", looseUnitId: "", schedule: "", rxRequired: "UNSET", hsnCode: "", taxRateId: "",
   taxInclusive: false, active: true, barcodes: [], generateBarcode: false,
   purchaseDiscountPct: "", saleDiscountPct: "", maxDiscountPct: "", minMarkupPct: "", maxMarkupPct: "", commissionPct: "",
-  leadTimeDays: "", supplier1: "", supplier2: "", supplier3: "",
+  leadTimeDays: "", supplier1: "", supplier2: "", supplier3: "", defaultInWarehouseId: "", defaultOutWarehouseId: "",
 };
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
@@ -69,6 +69,8 @@ function defaultsOf(v: ItemAddForm): ItemCreateRequest["defaults"] {
     commissionPct: blank(v.commissionPct),
     leadTimeDays: blank(v.leadTimeDays) ? Number(v.leadTimeDays) : undefined,
     preferredSupplierIds: suppliers.length ? suppliers : undefined,
+    defaultInWarehouseId: blank(v.defaultInWarehouseId),
+    defaultOutWarehouseId: blank(v.defaultOutWarehouseId),
   };
   return Object.values(defaults).some((x) => x !== undefined) ? defaults : undefined;
 }
@@ -81,7 +83,7 @@ export const FIELD_TABS: Record<string, "details" | "pharmacy" | "tax" | "stock"
   rxRequired: "pharmacy", storageConditionId: "pharmacy", shelfLifeMonths: "pharmacy", warrantyMonths: "pharmacy",
   hsnCode: "tax", taxRateId: "tax", taxInclusive: "tax",
   purchaseDiscountPct: "tax", saleDiscountPct: "tax", maxDiscountPct: "tax", minMarkupPct: "tax", maxMarkupPct: "tax", commissionPct: "tax",
-  leadTimeDays: "stock", supplier1: "stock", supplier2: "stock", supplier3: "stock",
+  leadTimeDays: "stock", supplier1: "stock", supplier2: "stock", supplier3: "stock", defaultInWarehouseId: "stock", defaultOutWarehouseId: "stock",
   packUnitId: "stock", looseUnitId: "stock", barcodeEnabled: "stock", batchEnabled: "stock", barcodes: "stock", generateBarcode: "stock",
 };
 

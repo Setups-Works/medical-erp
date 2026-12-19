@@ -208,6 +208,11 @@ meno:
     # Barcodes (CAT-04). ⚠ Starting value, Prakalya to confirm: barcodes one medicine may carry.
     barcode:
       max-per-item: ${MENO_CATALOG_BARCODE_MAX_PER_ITEM:20}
+    # Medicine photos (CAT-13). ⚠ Starting values, Prakalya to confirm: photos one medicine may carry and the size of each
+    # (MASTER_FIELDS.md: jpg / png up to 1 MB).
+    images:
+      max-per-item: ${MENO_CATALOG_IMAGES_MAX_PER_ITEM:5}
+      max-bytes: ${MENO_CATALOG_IMAGES_MAX_BYTES:1048576}
     # Barcode label printing (INV-15). ⚠ Starting values, Prakalya to confirm: the sizes the print screen offers
     # (millimetres), the most labels in one job, and the fields a label can show. The screen draws what this lists.
     labels:
@@ -284,13 +289,28 @@ meno:
       api-key: ${MENO_GSTIN_API_KEY:}
       timeout: ${MENO_GSTIN_TIMEOUT:PT8S}
     medicine:
-      # Indian medicine data (INT-11 / INT-12): none (default; fill by hand) | drugdb. The key is for the paid plan;
+      # Indian medicine data (INT-11 / INT-12): none (default; fill by hand) | drugdb | seed (CAT-10). The key is for the paid plan;
       # keyless access is for evaluation only, and the provider decision is still open (Hub #758) ⚠.
       provider: ${MENO_MEDICINE_PROVIDER:none}
       base-url: ${MENO_MEDICINE_BASE_URL:https://drugdb.in}
       api-key: ${MENO_MEDICINE_API_KEY:}
       timeout: ${MENO_MEDICINE_TIMEOUT:PT5S}
       product-cache-ttl: ${MENO_MEDICINE_PRODUCT_CACHE_TTL:PT1H}
+      # Bundled list (CAT-10): provider "seed" reads a CSV the operator may use (MENO ships no data: no written licence yet,
+      # R-30 / R-46 ⚠). Loaded once at start-up when the table is empty; data-source names where the file came from.
+      seed:
+        file: ${MENO_MEDICINE_SEED_FILE:}
+        data-source: ${MENO_MEDICINE_SEED_DATA_SOURCE:unspecified}
+        batch-size: ${MENO_MEDICINE_SEED_BATCH_SIZE:1000}
+    openfda:
+      # Drug label reference (INT-10, reference only): none (default) | openfda. The key is optional (it only raises the
+      # rate limit) and comes from the environment. Labels change weekly, so a copy is kept for a week. Builder's choice.
+      provider: ${MENO_OPENFDA_PROVIDER:none}
+      base-url: ${MENO_OPENFDA_BASE_URL:https://api.fda.gov}
+      api-key: ${MENO_OPENFDA_API_KEY:}
+      timeout: ${MENO_OPENFDA_TIMEOUT:PT5S}
+      label-cache-ttl: ${MENO_OPENFDA_LABEL_CACHE_TTL:PT168H}
+      max-results: ${MENO_OPENFDA_MAX_RESULTS:10}
     pincode:
       # Online PIN directory for PINs missing from MENO's own list (ADR-0021): postalpincode (default) | none.
       provider: ${MENO_PINCODE_PROVIDER:postalpincode}

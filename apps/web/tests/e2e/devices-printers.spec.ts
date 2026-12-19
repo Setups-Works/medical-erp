@@ -75,10 +75,14 @@ test.describe("printer profiles and counters", () => {
     await counterForm.getByRole("combobox", { name: /Default printer profile/ }).click();
     await page.getByRole("option", { name: "Receipt" }).click();
     await counterForm.getByLabel(/cash drawer/).check();
+    await counterForm.getByTestId("counter-column-MRP").uncheck();
     await counterForm.getByTestId("counter-save").click();
     const counters = page.getByTestId("counter-list");
     await expect(counters.getByText("Prints with Receipt")).toBeVisible();
     await expect(counters.getByText(/Cash drawer/)).toBeVisible();
+    await counters.getByRole("button", { name: "Edit Counter 1" }).click();
+    await expect(page.getByTestId("counter-column-MRP")).not.toBeChecked();
+    await page.getByTestId("counter-form").getByRole("button", { name: "Cancel" }).click();
 
     await page.getByTestId("device-form").getByLabel(/Device name/).fill("PC 1");
     await page.getByTestId("device-save").click();

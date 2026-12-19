@@ -2,14 +2,20 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Callout, Card, Field, Input, PageHeader, Select, Skeleton } from "@meno/ui";
+import { useRouter } from "next/navigation";
+import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@meno/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { useCreatePurchaseInvoice } from "../entryQueries";
 import { useImportMapping, useSaveImportMapping } from "../importQueries";
-import { codeKey, guessColumns, lineProblems, mapRows, parseCsv } from "../importUtils";
+import { readImagesTable, readScannedPdfTable } from "../ocrTable";
+import { readPdfTable } from "../pdfTable";
+import { triggerBlobDownload } from "@/features/admin/imports/queries";
+import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, templateCsv, toEntryLine } from "../importUtils";
 import { ImportCodeRow, type Chosen } from "./ImportCodeRow";
 import { SearchPicker } from "./SearchPicker";
 
@@ -40,6 +46,13 @@ function Wizard() {
   const [columns, setColumns] = useState<Record<string, string>>({});
   const [chosen, setChosen] = useState<Record<string, Chosen>>({});
   const fileInput = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const create = useCreatePurchaseInvoice();
+  const draftKey = useIdempotencyKey();
+  const [invoiceNo, setInvoiceNo] = useState("");
+  const [invoiceDate, setInvoiceDate] = useState(() => isoDateInZone("Asia/Kolkata"));
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const mapping = useImportMapping(supplier?.id ?? "");
   const save = useSaveImportMapping(supplier?.id ?? "");
 
@@ -60,8 +73,40 @@ function Wizard() {
     setTable(null);
     if (!file) return;
     setFileName(file.name);
-    if (!/\.csv$/i.test(file.name)) return setFileError("Choose a CSV file. From Excel, use Save as and pick CSV.");
-    const rows = parseCsv(await file.text());
+    let rows: string[][];
+    const explain = (e: unknown, what: string) => {
+      const reason = e instanceof Error ? e.message : "";
+      return reason === "NO_TEXT" ? `No text could be read from this ${what}. Attach it to the invoice and key the lines, or ask the distributor for a CSV.` : reason === "NO_TABLE" ? `Couldn't find the table of medicines in this ${what}. Ask the distributor for a CSV, or key the lines in.` : `Couldn't read this ${what}.`;
+    };
+    if (/\.pdf$/i.test(file.name)) {
+      try {
+        rows = await readPdfTable(file);
+      } catch (e) {
+        if (!(e instanceof Error) || e.message !== "NO_TEXT") return setFileError(explain(e, "PDF"));
+        // A PDF that is only a picture of a page: read it like a photo.
+        setReading(true);
+        try {
+          rows = await readScannedPdfTable(file);
+        } catch (e2) {
+          return setFileError(explain(e2, "PDF"));
+        } finally {
+          setReading(false);
+        }
+      }
+    } else if (/\.(png|jpe?g)$/i.test(file.name)) {
+      setReading(true);
+      try {
+        rows = await readImagesTable([file]);
+      } catch (e) {
+        return setFileError(explain(e, "photo"));
+      } finally {
+        setReading(false);
+      }
+    } else if (/\.csv$/i.test(file.name)) {
+      rows = parseCsv(await file.text());
+    } else {
+      return setFileError("Choose a CSV, a PDF or a photo (JPEG or PNG). From Excel, use Save as and pick CSV.");
+    }
     if (rows.length < 2) return setFileError("This file has no lines under its header.");
     setTable(rows);
   };
@@ -85,6 +130,23 @@ function Wizard() {
       setStep(3);
     } catch {
       /* shown from save.error */
+    }
+  };
+
+  const ready = lines.flatMap((l) => {
+    const medicine = chosen[codeKey(l.supplierCode ?? "")];
+    return medicine && lineProblems(l).length === 0 ? [toEntryLine(l, medicine.itemId)] : [];
+  });
+  const createDraft = async () => {
+    setDraftError(null);
+    if (!supplier || invoiceNo.trim() === "") return setDraftError("Enter the supplier's invoice number.");
+    try {
+      const saved = await create.mutateAsync({ idempotencyKey: draftKey.get(), body: { supplierId: supplier.id, supplierInvoiceNo: invoiceNo.trim(), supplierInvoiceDate: invoiceDate, lines: ready } });
+      draftKey.reset();
+      router.push(`/purchase/invoices/new/?id=${saved.id}`);
+    } catch (e) {
+      draftKey.reset();
+      setDraftError(problemMessage(e, "Couldn't create the draft."));
     }
   };
 
@@ -115,15 +177,21 @@ function Wizard() {
               onPick={(id) => setSupplier({ id, name: supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "" })}
             />
           )}
-          <Field label="The bill as a CSV file" hint="The file stays on this computer: only the column names and item codes are saved.">
+          <Field label="The bill as a CSV, PDF or photo" hint="The file stays on this computer: only the column names and item codes are saved. A photo or a scanned PDF is read by text recognition, which takes up to a minute and can misread, so check every column.">
             <div>
-              <Input ref={fileInput} type="file" accept=".csv,text/csv" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
+              <Input ref={fileInput} type="file" accept=".csv,text/csv,.pdf,application/pdf,image/png,image/jpeg" className="sr-only w-px" tabIndex={-1} aria-label="Bill file" data-testid="import-file" onChange={(e) => void readFile(e.target.files?.[0])} />
               <Button type="button" variant="outline" onClick={() => fileInput.current?.click()} data-testid="import-choose">
                 Choose file
               </Button>
             </div>
           </Field>
+          {fields.length > 0 && (
+            <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => triggerBlobDownload(new Blob([templateCsv(fields.map((f) => f.label ?? ""))], { type: "text/csv" }), "purchase-bill-template.csv")} data-testid="import-template">
+              Download a blank CSV with our columns
+            </Button>
+          )}
           {fileError && <p role="alert" className="text-[13px] text-critical" data-testid="import-file-error">{fileError}</p>}
+          {reading && <p className="text-[13px] text-ink-3" role="status" data-testid="import-reading">Reading the picture. This can take a minute.</p>}
           {table && <p className="text-[13px] text-ink-3">{`${fileName}: ${table.length - 1} lines`}</p>}
           {mapping.isError && <Callout tone="critical">{problemMessage(mapping.error, "Couldn't load what was saved for this supplier.")}</Callout>}
           <Button className="self-start" disabled={!supplier || !table || !mapping.data} onClick={toColumns} data-testid="import-next">
@@ -169,13 +237,19 @@ function Wizard() {
       {step === 3 && (
         <div className="flex flex-col gap-3" data-testid="import-review-step">
           <Callout tone="success">The columns and item codes are saved for {supplier?.name}. Their next bill matches on its own.</Callout>
-          <Callout tone="info">
-            This wizard doesn&rsquo;t fill in the purchase invoice yet. Enter the bill in{" "}
-            <Link href="/purchase/invoices/new/" className="font-medium text-ink underline" data-testid="import-enter-invoice">
-              New purchase invoice
-            </Link>
-            .
-          </Callout>
+          <Card className="flex flex-col gap-3" data-testid="import-draft">
+            <p className="text-[13px] text-ink-3">{`${ready.length} of ${lines.length} lines read cleanly and have a medicine. They become a draft you review before it goes into stock.${ready.length < lines.length ? " Fix the rest in the file or enter them on the draft." : ""}`}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Supplier invoice number">
+                <Input maxLength={40} autoComplete="off" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} data-testid="import-invoice-no" />
+              </Field>
+              <Field label="Invoice date">
+                <DatePicker value={invoiceDate} onChange={setInvoiceDate} max={isoDateInZone("Asia/Kolkata")} />
+              </Field>
+            </div>
+            {draftError && <p role="alert" className="text-[13px] text-critical" data-testid="import-draft-error">{draftError}</p>}
+            <Button className="self-start" loading={create.isPending} disabled={ready.length === 0} onClick={() => void createDraft()} data-testid="import-create-draft">Create draft purchase invoice</Button>
+          </Card>
           <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
             {lines.map((l) => {
               const medicine = chosen[codeKey(l.supplierCode ?? "")];
@@ -199,7 +273,8 @@ function Wizard() {
 /**
  * Purchase import (/purchase/import, PUR-04, Hub #512): the mapping wizard. It reads a distributor's CSV bill in the
  * browser, remembers per supplier which column and which item code means what, and shows the lines matched to
- * medicines. It does not yet fill in the purchase invoice from them.
+ * medicines, then creates a draft purchase invoice from the lines that read cleanly (PUR-16, CSV only; reading a PDF or
+ * photo needs an OCR service and is not built).
  */
 export function PurchaseImportScreen() {
   const permissions = usePermissions();

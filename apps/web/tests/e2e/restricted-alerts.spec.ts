@@ -82,6 +82,23 @@ test.describe("restricted medicine alerts", () => {
     await expect(list.getByText(/Not confirmed yet/)).toHaveCount(0);
   });
 
+  test("shows the NPPA ceiling price the pharmacy recorded, and none when nobody did", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/compliance/alerts/");
+    const list = page.getByTestId("alert-list");
+    await expect(list).toContainText("Paracetamol 650 Tablet");
+    await expect(list.getByTestId("alert-ceiling")).toHaveCount(0);
+    // The counter table says "None recorded"; the phone card leaves the ceiling line out when there is none.
+    if (test.info().project.name === "phone") await expect(list.getByText("NPPA ceiling price")).toHaveCount(0);
+    else await expect(list.getByText("None recorded").first()).toBeVisible();
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.ceiling", "sample"));
+    await page.reload();
+    await expect(list.getByTestId("alert-ceiling").first()).toContainText("100.00");
+    await expect(list.getByTestId("alert-ceiling").first()).toContainText("S.O. 1234(E) SAMPLE");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
   test("an empty pharmacy, a long list and a failed list", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/compliance/alerts/");

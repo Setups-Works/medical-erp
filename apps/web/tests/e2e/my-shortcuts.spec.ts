@@ -34,4 +34,14 @@ test.describe("my keyboard shortcuts", () => {
     // With no supplier chosen the dialog asks for one: the key reached the screen.
     await expect(page.getByTestId("po-supplier-picker-results")).toBeVisible();
   });
+
+  test("F3 opens the supplier search and F2 the medicine search on purchase invoice entry", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/invoices/new/");
+    await expect(page.getByRole("heading", { level: 1, name: "Create purchase invoice" })).toBeVisible();
+    await page.keyboard.press("F2");
+    await expect(page.getByTestId("purchase-medicine-picker-search")).toBeFocused();
+    await page.keyboard.press("F3");
+    await expect(page.getByTestId("purchase-supplier-picker-search")).toBeFocused();
+  });
 });

@@ -14,6 +14,8 @@ import { useAddOptions, useCreateItem, useHsnTax } from "../addQueries";
 import { BARCODE_KIND_LABELS, NOTHING, emptyAddForm, firstErrorTab, formToCreateRequest, gstText, mrpHint, referenceToForm, type AddTab, type ReferenceField } from "../addUtils";
 import { ItemPriceDefaults } from "./ItemPriceDefaults";
 import { ItemStockDefaults } from "./ItemStockDefaults";
+import { StagedPhotos } from "./StagedPhotos";
+import { useAddItemImage } from "../imageQueries";
 import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
 import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 import { itemHref } from "../utils";
@@ -32,6 +34,7 @@ const API_FIELDS = {
   CATALOG_DISCOUNT_ORDER_INVALID: "saleDiscountPct",
   CATALOG_MARKUP_ORDER_INVALID: "minMarkupPct",
   CATALOG_LEAD_TIME_INVALID: "leadTimeDays",
+  CATALOG_DEFAULT_WAREHOUSE_INVALID: "defaultInWarehouseId",
   CATALOG_SCHEDULE_UNKNOWN: "schedule",
   CATALOG_PACK_QUANTITY_INVALID: "packQuantity",
   CATALOG_DEPARTMENT_UNKNOWN: "department",
@@ -104,6 +107,10 @@ const choose = (list: { value: string; label: string }[], none: string) => [{ va
 function AddForm({ options }: { options: ItemAddOptions }) {
   const router = useRouter();
   const create = useCreateItem();
+  const addPhoto = useAddItemImage();
+  // Photos wait here until the medicine has an id; `saved` is set when the medicine exists but some photos did not upload.
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [saved, setSaved] = useState<string | null>(null);
   const [tab, setTab] = useState<AddTab>("details");
   const [formError, setFormError] = useState<string | null>(null);
   // Which "Add new…" dialog is open and the form field it fills once the new row exists.
@@ -144,9 +151,25 @@ function AddForm({ options }: { options: ItemAddOptions }) {
   const onSubmit = form.handleSubmit(
     async (v) => {
       setFormError(null);
+      if (saved) return router.push(itemHref(saved));
       try {
         const created = await create.mutateAsync({ ...formToCreateRequest(v), referenceId: reference?.id });
-        router.push(itemHref(created.item?.id ?? ""));
+        const id = created.item?.id ?? "";
+        const failed: string[] = [];
+        for (const file of photos) {
+          try {
+            await addPhoto.mutateAsync({ itemId: id, file });
+          } catch {
+            failed.push(file.name);
+          }
+        }
+        if (failed.length > 0) {
+          // The medicine is saved; staying here keeps the message and stops a second save from adding it twice.
+          setSaved(id);
+          setFormError(`The medicine was saved, but ${failed.length === 1 ? "this photo" : "these photos"} couldn't be added: ${failed.join(", ")}. Open the medicine to add ${failed.length === 1 ? "it" : "them"} again.`);
+          return;
+        }
+        router.push(itemHref(id));
       } catch (e) {
         const message = applyApiError(e, form.setError, API_FIELDS);
         setFormError(message);
@@ -267,6 +290,10 @@ function AddForm({ options }: { options: ItemAddOptions }) {
               <Field label="Remarks" error={errors.remarks?.message} hint={marked("remarks")} optional className="md:col-span-2">
                 <Textarea rows={2} {...form.register("remarks")} />
               </Field>
+              <div className="md:col-span-2">
+                <span className="mb-1 block text-[13px] font-medium text-ink">Photos</span>
+                <StagedPhotos files={photos} onChange={setPhotos} maxPerItem={options.maxImages ?? 0} maxBytes={options.maxImageBytes ?? 0} />
+              </div>
               <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10 md:col-span-2">
                 <Checkbox className="mt-0.5" {...form.register("active")} />
                 <span>
@@ -438,7 +465,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
             </Button>
             <Button type="submit" loading={isSubmitting} title="Save · Ctrl+S" data-testid="add-save">
               <Icon name="check" />
-              Add medicine
+              {saved ? "Open medicine" : "Add medicine"}
             </Button>
           </>
         )}

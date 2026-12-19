@@ -28,6 +28,13 @@ public final class GstCalculator {
     /** Tenant setting {@code gst.split_rounding}: which head takes the odd paisa. */
     public enum SplitRounding { CGST_FIRST, SGST_FIRST }
 
+    /**
+     * Tenant setting {@code pricing.discount_order} (PRC-05, R-05): which of the two percentages is taken off the gross
+     * first. The other is then taken off what is left. The taxable value is the same either way (both are pre-supply
+     * discounts under CGST Act s.15(3)); only the printed scheme and discount amounts differ.
+     */
+    public enum DiscountOrder { SCHEME_FIRST, TRADE_FIRST }
+
     /** {@code discountPct} and {@code schemePct} may be null (treated as zero). */
     public record LineInput(BigDecimal rate, BigDecimal qty, BigDecimal discountPct, BigDecimal schemePct, BigDecimal gstRate) {
     }
@@ -45,10 +52,27 @@ public final class GstCalculator {
      * CGST/SGST split per the setting. MRP-inclusive lines round GST first and set taxable = amount - GST (README finding).
      */
     public static LineResult line(LineInput l, PriceMode mode, boolean intraState, SplitRounding split) {
-        BigDecimal g = l.gstRate();
-        BigDecimal gross = round(l.rate().multiply(l.qty()), 4);
+        return line(l, mode, intraState, split, DiscountOrder.SCHEME_FIRST);
+    }
+
+    /** The scheme and trade discount amounts of a line, 4 dp, the first percentage on the gross, the second on the rest. */
+    private static BigDecimal[] discounts(BigDecimal gross, LineInput l, DiscountOrder order) {
+        if (order == DiscountOrder.TRADE_FIRST) {
+            BigDecimal discount = round(div(gross.multiply(orZero(l.discountPct())), HUNDRED), 4);
+            BigDecimal scheme = round(div(gross.subtract(discount).multiply(orZero(l.schemePct())), HUNDRED), 4);
+            return new BigDecimal[] {scheme, discount};
+        }
         BigDecimal scheme = round(div(gross.multiply(orZero(l.schemePct())), HUNDRED), 4);
         BigDecimal discount = round(div(gross.subtract(scheme).multiply(orZero(l.discountPct())), HUNDRED), 4);
+        return new BigDecimal[] {scheme, discount};
+    }
+
+    public static LineResult line(LineInput l, PriceMode mode, boolean intraState, SplitRounding split, DiscountOrder order) {
+        BigDecimal g = l.gstRate();
+        BigDecimal gross = round(l.rate().multiply(l.qty()), 4);
+        BigDecimal[] parts = discounts(gross, l, order);
+        BigDecimal scheme = parts[0];
+        BigDecimal discount = parts[1];
         BigDecimal amount = gross.subtract(scheme).subtract(discount);
         BigDecimal taxable;
         BigDecimal gst;
@@ -70,7 +94,12 @@ public final class GstCalculator {
 
     /** Whole invoice: sum the stored values, then round the grand total once to {@code roundToPlaces} (tenant setting). */
     public static InvoiceResult invoice(List<LineInput> inputs, PriceMode mode, boolean intraState, SplitRounding split, int roundToPlaces) {
-        List<LineResult> lines = inputs.stream().map(l -> line(l, mode, intraState, split)).toList();
+        return invoice(inputs, mode, intraState, split, roundToPlaces, DiscountOrder.SCHEME_FIRST);
+    }
+
+    public static InvoiceResult invoice(List<LineInput> inputs, PriceMode mode, boolean intraState, SplitRounding split, int roundToPlaces,
+            DiscountOrder order) {
+        List<LineResult> lines = inputs.stream().map(l -> line(l, mode, intraState, split, order)).toList();
         BigDecimal total = sum(lines.stream().map(LineResult::total).toList());
         BigDecimal grand = round(total, roundToPlaces);
         return new InvoiceResult(lines,

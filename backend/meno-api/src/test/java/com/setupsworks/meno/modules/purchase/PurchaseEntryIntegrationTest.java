@@ -1,8 +1,10 @@
 package com.setupsworks.meno.modules.purchase;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,6 +54,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class PurchaseEntryIntegrationTest {
 
     private static final String INVOICES = "/api/v1/purchase-invoices";
+    private static final String ATTACHMENTS = "/api/v1/purchase-invoices/{invoiceId}/attachments";
 
     @Test
     void entersPostsIntoStockAndReverses() throws Exception {
@@ -112,9 +115,220 @@ class PurchaseEntryIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVERSED"));
         assertThat(one(a, "select qty::text from stock_balance")).isEqualTo("0.0000");
         assertThat(one(a, "select sum(qty_change)::text from inventory_movement")).isEqualTo("0.0000");
+        // The books are reversed too: two vouchers, and every ledger nets to nothing.
+        assertThat(one(a, "select count(*)::text from voucher")).isEqualTo("2");
+        assertThat(one(a, "select coalesce(sum(case side when 'DR' then amount else -amount end), 0)::text from voucher_entry"))
+                .isEqualTo("0.0000");
+        assertThat(one(a, "select count(*)::text from (select ledger_id from voucher_entry group by ledger_id "
+                + "having sum(case side when 'DR' then amount else -amount end) <> 0) x")).isEqualTo("0");
         // A reversed invoice's number can be entered again.
         call(post(INVOICES), a.bearer(), body(supplier, "SI-1", item, "B1")).andExpect(status().isCreated());
         assertThat(branch).isNotNull();
+    }
+
+    @Test
+    void spreadsFreightAndOtherChargesIntoTheBatchCost() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryc", "items-terms");
+        books(a);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String withCharges = body(supplier, "SI-F", item, "B1").replace("\"lines\"",
+                "\"freight\":\"60.50\",\"otherCharges\":\"49.50\",\"lines\"");
+        // Taxable 900 + GST 108 + charges 110; the batch cost is (900 + 110) / 11 packs.
+        String made = call(post(INVOICES), a.bearer(), withCharges).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.freight").value("60.50")).andExpect(jsonPath("$.otherCharges").value("49.50"))
+                .andExpect(jsonPath("$.grandTotal").value("1118.00")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null)
+                .andExpect(status().isOk());
+        assertThat(one(a, "select landed_cost::text from batch")).isEqualTo("91.8182");
+        // The books: Dr purchase 900, freight 110, input CGST + SGST 54 each; Cr the supplier 1118.
+        assertThat(one(a, "select string_agg(l.name || ' ' || e.side || ' ' || e.amount::text, '; ' order by e.line_no) "
+                + "from voucher_entry e join ledger_account l on l.id = e.ledger_id"))
+                .isEqualTo("Purchase DR 900.0000; Freight Inward DR 110.0000; Input CGST DR 54.0000; "
+                        + "Input SGST DR 54.0000; Local Pharma CR 1118.0000");
+        call(post(INVOICES), a.bearer(), body(supplier, "SI-G", item, "B1").replace("\"lines\"",
+                "\"freight\":\"-5\",\"lines\"")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PURCHASE_CHARGE_INVALID"));
+    }
+
+    @Test
+    void flagsRateContractDeviationsFillsSchemeFreeAndSpotsLookAlikes() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryd", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentrye", "items-terms");
+        books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String contract = "{\"itemId\":\"" + item + "\",\"agreedRate\":\"90\",\"discountPct\":\"5\","
+                + "\"schemeBuy\":\"10\",\"schemeFree\":\"1\",\"creditDays\":30,\"validFrom\":\"2020-01-01\"}";
+        String url = "/api/v1/rate-contracts?supplierId=" + supplier;
+        String made = call(post(url), a.bearer(), contract).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agreedRate").value("90")).andReturn().getResponse().getContentAsString();
+        String contractId = JsonPath.read(made, "$.id");
+        call(post(url), a.bearer(), contract).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PURCHASE_CONTRACT_OVERLAP"));
+        call(post(url), a.bearer(), contract.replace("\"agreedRate\":\"90\",", "\"agreedRate\":\"0\","))
+                .andExpect(status().isBadRequest());
+        // Another business sees nothing of it and cannot change it.
+        call(get("/api/v1/rate-contracts?supplierId=" + supplier), b.bearer(), null).andExpect(status().isNotFound());
+        call(put("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"0\""), b.bearer(),
+                contract.replace("\"agreedRate\":\"90\"", "\"agreedRate\":\"80\"")).andExpect(status().isNotFound());
+        call(get("/api/v1/rate-contracts?supplierId=" + supplier), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].creditDays").value(30));
+
+        // 10 packs at 100 with no discount and no free typed: the contract scheme gives 1 free; rate and discount deviate.
+        String blankFree = body(supplier, "SI-0007", item, "B1").replace("\"freeQty\":\"1\",", "")
+                .replace(",\"schemePct\":\"10\"", "");
+        String first = call(post(INVOICES), a.bearer(), blankFree).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].freeQty").value("1"))
+                .andExpect(jsonPath("$.deviations[0].kind").value("RATE_ABOVE_CONTRACT"))
+                .andExpect(jsonPath("$.deviations[1].kind").value("DISCOUNT_BELOW_CONTRACT"))
+                .andExpect(jsonPath("$.deviations.length()").value(2)).andReturn().getResponse().getContentAsString();
+        String firstDoc = JsonPath.read(first, "$.docNo");
+        // The same bill typed another way is allowed, with a warning that names the first.
+        call(post(INVOICES), a.bearer(), blankFree.replace("SI-0007", "SI/7")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.possibleDuplicates[0]").value(firstDoc));
+        // A supplier whose GSTIN the portal showed as cancelled is flagged on the bill (PTY-15).
+        assertThat(JsonPath.<String>read(first, "$.supplierGstWarning")).isNull();
+        sql(a, "update party set gst_status = 'CANCELLED', gst_checked_at = now() where id = ?", supplier);
+        call(get(INVOICES + "/" + JsonPath.read(first, "$.id")), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.supplierGstWarning").value(org.hamcrest.Matchers.containsString("cancelled")));
+        sql(a, "update party set gst_status = null, gst_checked_at = null where id = ?", supplier);
+        // A typed free quantity is kept, even below the scheme (and then flagged).
+        call(post(INVOICES), a.bearer(), blankFree.replace("SI-0007", "SI-X").replace("\"qty\":\"10\",",
+                "\"qty\":\"10\",\"freeQty\":\"0\",")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].freeQty").value("0"))
+                .andExpect(jsonPath("$.deviations[2].kind").value("FREE_QTY_BELOW_CONTRACT"));
+
+        call(put("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"0\""), a.bearer(),
+                contract.replace("\"agreedRate\":\"90\"", "\"agreedRate\":\"100\"")).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        call(delete("/api/v1/rate-contracts/" + contractId).header("If-Match", "\"1\""), a.bearer(), null)
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void fillsFreeQuantityFromTheTenantsPurchaseScheme() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryf", "items-terms");
+        books(a);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        sql(a, """
+                insert into free_qty_scheme (id, tenant_id, item_id, applies_to, buy_qty, free_qty, valid_from,
+                    created_at, updated_at) values (?, ?, ?, 'BOTH', 4, 1, '2020-01-01', now(), now())""",
+                Uuids.v7(), a.tenantId(), item);
+        // 10 bought on a 4 + 1 scheme: two whole slabs, so 2 free; the cost spreads over 12 packs.
+        call(post(INVOICES), a.bearer(), body(supplier, "SI-S", item, "B1").replace("\"freeQty\":\"1\",", ""))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.lines[0].freeQty").value("2"));
+    }
+
+    @Test
+    void attachesTheSuppliersBillUnderTheBusinessesRules() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryg", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentryh", "items-terms");
+        books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String made = call(post(INVOICES), a.bearer(), body(supplier, "SI-A", item, "B1")).andReturn().getResponse()
+                .getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        String url = ATTACHMENTS.replace("{invoiceId}", id);
+        byte[] pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF".getBytes();
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "bill.pdf", "application/pdf", pdf);
+        String saved = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url)
+                .file(file).param("label", "Supplier bill").header("Authorization", a.bearer()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.file.kind").value("PDF"))
+                .andReturn().getResponse().getContentAsString();
+        String attachment = JsonPath.read(saved, "$.id");
+        call(get(url), a.bearer(), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].label").value("Supplier bill"));
+        assertThat(mvc.perform(get(url + "/" + attachment).header("Authorization", a.bearer())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).isEqualTo(pdf);
+        // An .exe renamed .pdf is refused; so is a PDF once the business turns PDFs off.
+        var fake = new org.springframework.mock.web.MockMultipartFile("file", "bill.pdf", "application/pdf",
+                "MZ not a pdf".getBytes());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url).file(fake)
+                .header("Authorization", a.bearer())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("FILES_TYPE_NOT_ALLOWED"));
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'attachments.allow_pdf', 'false', now())", a.tenantId());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(url).file(file)
+                .header("Authorization", a.bearer())).andExpect(status().isBadRequest());
+        // Another business sees nothing.
+        call(get(url), b.bearer(), null).andExpect(status().isNotFound());
+        mvc.perform(get(url + "/" + attachment).header("Authorization", b.bearer())).andExpect(status().isNotFound());
+        call(delete(url + "/" + attachment), b.bearer(), null).andExpect(status().isNotFound());
+        // Kept for 8 years by default; a legal hold keeps it even when the years are 0.
+        call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FILES_RETENTION_ACTIVE"));
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'attachments.retention_years', '0', now())", a.tenantId());
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'attachments.legal_hold', 'true', now())", a.tenantId());
+        sql(a, "update document_attachment set retain_until = current_date - 1");
+        call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isConflict());
+        sql(a, "update tenant_setting set value = 'false' where key = 'attachments.legal_hold'");
+        call(delete(url + "/" + attachment), a.bearer(), null).andExpect(status().isNoContent());
+        call(get(url), a.bearer(), null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void takesTheTradeDiscountFirstWhenTheBusinessSaysSo() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryi", "items-terms");
+        books(a);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        // 10 x 100, no free; scheme 10% and trade 5%.
+        String json = body(supplier, "SI-T1", item, "B1").replace("\"freeQty\":\"1\",", "")
+                .replace("\"schemePct\":\"10\"", "\"schemePct\":\"10\",\"discountPct\":\"5\"");
+        // Scheme first: scheme 100, trade 45 (5% of 900), taxable 855.
+        call(post(INVOICES), a.bearer(), json).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.taxable").value("855.00")).andExpect(jsonPath("$.discount").value("145.00"));
+        sql(a, "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'pricing.discount_order', 'TRADE_FIRST', now())", a.tenantId());
+        // Trade first: trade 50, scheme 95 (10% of 950): the same taxable, a different split of the same 145.
+        call(post(INVOICES), a.bearer(), json.replace("SI-T1", "SI-T2")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.taxable").value("855.00")).andExpect(jsonPath("$.discount").value("145.00"));
+        assertThat(one(a, "select scheme_pct::text || '/' || discount_pct::text from purchase_line limit 1")).isNotNull();
+    }
+
+    @Test
+    void theBooksShowPostedPurchasesAndStayWithTheirBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentryj", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "pentryk", "items-terms");
+        books(a);
+        books(b);
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String made = call(post(INVOICES), a.bearer(), body(supplier, "SI-B1", item, "B1")).andReturn().getResponse()
+                .getContentAsString();
+        String id = JsonPath.read(made, "$.id");
+        call(post(INVOICES + "/" + id + "/post").header("If-Match", "\"0\""), a.bearer(), null).andExpect(status().isOk());
+
+        String books = "/api/v1/accounting";
+        // Trial balance: Dr purchase 900 + input tax 108; Cr the supplier 1008.
+        call(get(books + "/trial-balance"), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.balanced").value(true)).andExpect(jsonPath("$.totalDebit").value("1008.00"))
+                .andExpect(jsonPath("$.totalCredit").value("1008.00")).andExpect(jsonPath("$.rows.length()").value(4));
+        String list = call(get(books + "/ledgers?q=local"), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].balance.amount").value("1008.00"))
+                .andExpect(jsonPath("$.items[0].balance.side").value("CR")).andReturn().getResponse().getContentAsString();
+        String ledger = JsonPath.read(list, "$.items[0].id");
+        call(get(books + "/ledgers/" + ledger + "/entries"), a.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries.length()").value(1)).andExpect(jsonPath("$.entries[0].credit").value("1008.00"))
+                .andExpect(jsonPath("$.closing.side").value("CR"));
+        // A day before the posting there is nothing.
+        call(get(books + "/trial-balance?asOn=2020-01-01"), a.bearer(), null).andExpect(jsonPath("$.rows.length()").value(0));
+
+        // Another business sees none of it.
+        call(get(books + "/ledgers/" + ledger + "/entries"), b.bearer(), null).andExpect(status().isNotFound());
+        call(get(books + "/ledgers?q=local"), b.bearer(), null).andExpect(jsonPath("$.items.length()").value(0));
+        call(get(books + "/trial-balance"), b.bearer(), null).andExpect(jsonPath("$.rows.length()").value(0));
+
+        // A ledger of your own: a name is needed and cannot repeat; a blank code is made.
+        call(post(books + "/ledgers"), a.bearer(), "{\"name\":\"Shop Rent\",\"kind\":\"EXPENSE\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.startsWith("L")));
+        call(post(books + "/ledgers"), a.bearer(), "{\"name\":\"shop  rent\",\"kind\":\"EXPENSE\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNTING_LEDGER_NAME_TAKEN"));
+        call(post(books + "/ledgers"), a.bearer(), "{\"name\":\"X\",\"kind\":\"NOPE\"}").andExpect(status().isBadRequest());
+        String pharmacist = staffBearer(a, "CASHIER");
+        call(get(books + "/trial-balance"), pharmacist, null).andExpect(status().isForbidden());
     }
 
     private static String body(UUID supplier, String number, UUID item, String batch) {

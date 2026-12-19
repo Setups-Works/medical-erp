@@ -83,6 +83,92 @@
     }
   },
   {
+    "name": "trade discount 2% then scheme 5% (discountOrder TRADE_FIRST)",
+    "featureId": "PRC-05",
+    "status": "draft",
+    "source": "Hand check 18-12-2026: 1000 gross; discount 2% = 20; scheme 5% of 980 = 49; taxable 931 (same as scheme first, only the split differs). Awaits Prakalya / CA (R-05).",
+    "note": "PRC-05: input.discountOrder = TRADE_FIRST takes the trade discount first. Default (absent) is SCHEME_FIRST.",
+    "input": {
+      "mode": "EXCLUSIVE",
+      "intraState": true,
+      "lines": [
+        {
+          "rate": "100.00",
+          "qty": "10",
+          "schemePct": "5",
+          "discountPct": "2",
+          "gstRate": "5"
+        }
+      ],
+      "discountOrder": "TRADE_FIRST"
+    },
+    "expected": {
+      "lines": [
+        {
+          "gross": "1000.0000",
+          "scheme": "49.0000",
+          "discount": "20.0000",
+          "taxable": "931.0000",
+          "gst": "46.55",
+          "cgst": "23.28",
+          "sgst": "23.27",
+          "igst": "0.00",
+          "total": "977.5500"
+        }
+      ],
+      "taxable": "931.0000",
+      "cgst": "23.28",
+      "sgst": "23.27",
+      "igst": "0.00",
+      "total": "977.5500",
+      "roundOff": "0.45",
+      "grandTotal": "978.00"
+    }
+  },
+  {
+    "name": "trade discount first with odd amounts: 7.5% trade, 3% scheme",
+    "featureId": "PRC-05",
+    "status": "draft",
+    "source": "Hand check 18-12-2026: gross 33.33*3 = 99.9900; discount 7.5% = 7.4993 (7.49925 half-up); scheme 3% of 92.4907 = 2.7747 (2.774721); taxable 89.7160; GST 5% = 4.49 (4.4858); intra-state CGST 2.25 SGST 2.24. Awaits Prakalya / CA (R-05).",
+    "note": "PRC-05: input.discountOrder = TRADE_FIRST takes the trade discount first. Default (absent) is SCHEME_FIRST.",
+    "input": {
+      "mode": "EXCLUSIVE",
+      "intraState": true,
+      "lines": [
+        {
+          "rate": "33.33",
+          "qty": "3",
+          "schemePct": "3",
+          "discountPct": "7.5",
+          "gstRate": "5"
+        }
+      ],
+      "discountOrder": "TRADE_FIRST"
+    },
+    "expected": {
+      "lines": [
+        {
+          "gross": "99.9900",
+          "scheme": "2.7747",
+          "discount": "7.4993",
+          "taxable": "89.7160",
+          "gst": "4.49",
+          "cgst": "2.25",
+          "sgst": "2.24",
+          "igst": "0.00",
+          "total": "94.2060"
+        }
+      ],
+      "taxable": "89.7160",
+      "cgst": "2.25",
+      "sgst": "2.24",
+      "igst": "0.00",
+      "total": "94.2060",
+      "roundOff": "-0.21",
+      "grandTotal": "94.00"
+    }
+  },
+  {
     "name": "half scheme 10 + ½ in loose units",
     "featureId": "PRC-04",
     "status": "draft",

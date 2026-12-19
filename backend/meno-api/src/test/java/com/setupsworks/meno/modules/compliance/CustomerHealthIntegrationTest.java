@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.compliance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -54,7 +55,8 @@ class CustomerHealthIntegrationTest {
 
     private static final String PATH = "/api/v1/customers/{customerId}/health";
     private static final String NOTE = "Synthetic penicillin allergy";
-    private static final String BODY = "{\"gender\":\"FEMALE\",\"birthYear\":1980,\"allergies\":\"" + NOTE + "\"}";
+    private static final String BODY = "{\"gender\":\"FEMALE\",\"birthYear\":1980,\"allergies\":\"" + NOTE
+            + "\",\"consent\":true}";
     private static final String PURPOSE = "{\"purpose\":\"DISPENSING\"}";
 
     @Test
@@ -85,6 +87,54 @@ class CustomerHealthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("COMPLIANCE_GENDER_INVALID"));
         call(put(url), owner.bearer(), "{\"birthYear\":1800}", "\"0\"").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMPLIANCE_BIRTH_YEAR_INVALID"));
+    }
+
+    @Test
+    void theFullProfileNeedsConsentAndWithdrawingErasesIt() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "health4", "items-terms");
+        String url = url(customer(owner));
+        String profile = "{\"gender\":\"MALE\",\"birthDate\":\"1975-03-09\",\"chronicConditions\":\"Synthetic asthma\","
+                + "\"regularDoctor\":\"Dr Synthetic Example\",\"abhaNumber\":\"12-3456-7890-1234\"";
+        // The notice comes first: the status carries the wording, and nothing is kept without consent.
+        call(get(url), owner.bearer(), null, null).andExpect(status().isOk()).andExpect(jsonPath("$.consentRecorded").value(false))
+                .andExpect(jsonPath("$.consentText").value(org.hamcrest.Matchers.containsString("record my health details")))
+                .andExpect(jsonPath("$.currentConsentVersion").value("V1"));
+        call(put(url), owner.bearer(), profile + "}", null).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_CONSENT_REQUIRED"));
+        call(put(url), owner.bearer(), profile.replace("12-3456-7890-1234", "1234") + ",\"consent\":true}", null)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMPLIANCE_ABHA_INVALID"));
+        call(put(url), owner.bearer(), profile + ",\"birthYear\":1980,\"consent\":true}", null)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COMPLIANCE_BIRTH_DATE_INVALID"));
+        call(put(url), owner.bearer(), profile + ",\"consent\":true}", null).andExpect(status().isOk());
+
+        call(get(url), owner.bearer(), null, null).andExpect(jsonPath("$.consentRecorded").value(true))
+                .andExpect(jsonPath("$.consentVersion").value("V1"));
+        // The ABHA number is kept as 14 digits; the year comes from the date of birth; every read is logged.
+        call(post(url + "/view"), owner.bearer(), PURPOSE, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.abhaNumber").value("12345678901234")).andExpect(jsonPath("$.birthYear").value(1975))
+                .andExpect(jsonPath("$.birthDate").value("1975-03-09")).andExpect(jsonPath("$.regularDoctor").value("Dr Synthetic Example"))
+                .andExpect(jsonPath("$.chronicConditions").value("Synthetic asthma")).andExpect(jsonPath("$.consentVersion").value("V1"));
+        // Later saves don't ask again, and the audit trail has field names and never the values.
+        call(put(url), owner.bearer(), profile + ",\"allergies\":\"Synthetic dust\"}", "\"0\"").andExpect(status().isOk());
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            String audit = jdbc.queryForList("select * from audit_log where tenant_id = ?", owner.tenantId()).toString();
+            assertThat(audit).contains("abhaNumber", "regularDoctor").doesNotContain("12345678901234", "Synthetic asthma",
+                    "Dr Synthetic Example", "Synthetic dust");
+            return null;
+        });
+
+        // Withdrawing consent erases the profile; the log of who looked stays.
+        call(delete(url), owner.bearer(), null, null).andExpect(status().isNoContent());
+        call(get(url), owner.bearer(), null, null).andExpect(jsonPath("$.recorded").value(false))
+                .andExpect(jsonPath("$.consentRecorded").value(false));
+        call(delete(url), owner.bearer(), null, null).andExpect(status().isNotFound());
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            assertThat(jdbc.queryForObject("select count(*) from customer_health_access where tenant_id = ?", Integer.class,
+                    owner.tenantId())).isEqualTo(1);
+            return null;
+        });
+        String operator = staffBearer(owner, "BILLING_OPERATOR");
+        call(delete(url), operator, null, null).andExpect(status().isForbidden());
     }
 
     @Test

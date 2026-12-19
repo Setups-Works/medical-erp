@@ -36,9 +36,14 @@ import { platformHandlers } from "./platform";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformReleaseHandlers } from "./platformReleases";
+import { platformSecurityHandlers } from "./platformSecurity";
 
 const mockLicenceScans: Record<string, string> = {};
-const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; allergies?: string; version: number }> = {};
+const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; birthDate?: string; allergies?: string; chronicConditions?: string; regularDoctor?: string; abhaNumber?: string; consentAt?: string; consentVersion?: string; version: number }> = {};
+const mockInterest: Record<string, { ratePct?: string; basis?: string; version: number }> = {};
+const mockRoleLinks: { id: string; tenantId: string; supplierId: string; supplierName: string; customerId: string; customerName: string }[] = [];
+const INTEREST_BASES = [{ code: "SIMPLE_365", label: "Simple interest, 365-day year" }, { code: "SIMPLE_360", label: "Simple interest, 360-day year" }, { code: "COMPOUND_MONTHLY", label: "Compound interest, monthly" }];
+const CONSENT_TEXT = "I agree that this pharmacy may record my health details to dispense medicines safely.";
 const mockSupplierBank: Record<string, { holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; updatedAt: string; version: number }> = {};
 
 const API = "*/api/v1";
@@ -294,7 +299,8 @@ function checkVersion(request: Request, version: number) {
 }
 const branchNameOf = (t: MockTenant, branchId: string) => teamBranches(t).find((b) => b.id === branchId)?.name ?? "";
 const profileView = (t: MockTenant, p: MockPrinterProfile) => ({ ...p, branchName: branchNameOf(t, p.branchId), paperSizeLabel: LISTS.paper_size.find((o) => o.code === p.paperSize)?.label ?? p.paperSize });
-const counterView = (t: MockTenant, c: MockCounter) => ({ ...c, branchName: branchNameOf(t, c.branchId), printerProfileName: (t.printerProfiles ?? []).find((p) => p.id === c.printerProfileId)?.name });
+const DEFAULT_POS_LINE_COLUMNS = ["MANUFACTURER", "HSN", "SCHEDULE", "MRP", "DISCOUNT", "TAXABLE", "GST"];
+const counterView = (t: MockTenant, c: MockCounter) => ({ ...c, visibleLineColumns: c.visibleLineColumns ?? DEFAULT_POS_LINE_COLUMNS, branchName: branchNameOf(t, c.branchId), printerProfileName: (t.printerProfiles ?? []).find((p) => p.id === c.printerProfileId)?.name });
 const page = <T,>(items: T[]) => ({ items, page: 0, size: 50, totalItems: items.length, totalPages: items.length ? 1 : 0 });
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const PROFILE_TAKEN = () => problem(409, "SYNC_PRINTER_PROFILE_NAME_TAKEN", "This branch already has an active printer profile with that name. Choose another name.", { field: "name" });
@@ -363,7 +369,7 @@ const printerHandlers = [
   http.get(
     `${API}/sync/counters`,
     withAuth(({ tenant, user, request }) => {
-      if (!canDevices(user, "view")) return denied();
+      if (!canDevices(user, "view") && !permissionsOf(user).includes("sales.invoice.view")) return denied();
       if (devicesSwitch() === "fail") return problem(500, "HTTP_500", "Something went wrong on our side.");
       const url = new URL(request.url);
       const branchId = url.searchParams.get("branchId");
@@ -387,7 +393,8 @@ const printerHandlers = [
         if (!p.active) return problem(409, "SYNC_COUNTER_PRINTER_INACTIVE", "That printer profile is inactive. Choose an active one or make it active first.", { field: "printerProfileId" });
       }
       if ((tenant.counters ?? []).some((c) => c.active && c.branchId === branchId && sameName(c.name, name))) return COUNTER_TAKEN();
-      const row: MockCounter = { id: newId(), branchId, name, printerProfileId, hasCashDrawer: b.hasCashDrawer === true, active: true, createdAt: new Date().toISOString(), version: 0 };
+      const visibleLineColumns = Array.isArray(b.visibleLineColumns) ? b.visibleLineColumns.map(String) : DEFAULT_POS_LINE_COLUMNS;
+      const row: MockCounter = { id: newId(), branchId, name, printerProfileId, hasCashDrawer: b.hasCashDrawer === true, visibleLineColumns, active: true, createdAt: new Date().toISOString(), version: 0 };
       (tenant.counters ??= []).push(row);
       db.save();
       return HttpResponse.json(counterView(tenant, row), { status: 201, headers: { ETag: `"${row.version}"` } });
@@ -406,7 +413,9 @@ const printerHandlers = [
       const active = b.active === true;
       const printerProfileId = typeof b.printerProfileId === "string" ? b.printerProfileId : undefined;
       const hasCashDrawer = b.hasCashDrawer === true;
-      const changed = x.name !== name || x.printerProfileId !== printerProfileId || x.hasCashDrawer !== hasCashDrawer || x.active !== active;
+      const currentColumns = x.visibleLineColumns ?? DEFAULT_POS_LINE_COLUMNS;
+      const visibleLineColumns = Array.isArray(b.visibleLineColumns) ? b.visibleLineColumns.map(String) : currentColumns;
+      const changed = x.name !== name || x.printerProfileId !== printerProfileId || x.hasCashDrawer !== hasCashDrawer || x.active !== active || JSON.stringify(currentColumns) !== JSON.stringify(visibleLineColumns);
       if (changed) {
         if (printerProfileId && (printerProfileId !== x.printerProfileId || (active && !x.active))) {
           const p = (tenant.printerProfiles ?? []).find((q) => q.id === printerProfileId);
@@ -415,7 +424,7 @@ const printerHandlers = [
         }
         if (active && (tenant.counters ?? []).some((c) => c.id !== x.id && c.active && c.branchId === x.branchId && sameName(c.name, name))) return COUNTER_TAKEN();
         if (x.active && !active && (tenant.devices ?? []).some((d) => d.active && d.counterId === x.id)) return problem(409, "SYNC_COUNTER_IN_USE", "An active device is assigned to this counter. Move or retire that device first.");
-        Object.assign(x, { name, printerProfileId, hasCashDrawer, active, version: x.version + 1 });
+        Object.assign(x, { name, printerProfileId, hasCashDrawer, visibleLineColumns, active, version: x.version + 1 });
       }
       db.save();
       return HttpResponse.json(counterView(tenant, x), { headers: { ETag: `"${x.version}"` } });
@@ -1370,7 +1379,7 @@ const MOCK_DEPARTMENTS: [string, string][] = [["PHARMA", "Pharma"], ["OTC", "OTC
 const MOCK_NATURES: [string, string][] = [["GOODS", "Finished goods"], ["CONSUMABLE", "Consumable"], ["SERVICE", "Service"], ["ASSET", "Asset"]];
 const MOCK_BARCODE_KINDS: [string, string][] = [["EAN13", "EAN-13"], ["EAN8", "EAN-8"], ["UPCA", "UPC-A"], ["GTIN14", "GTIN-14"], ["INTERNAL", "Own label"], ["OTHER", "Other"]];
 const MOCK_MAX_BARCODES = 20;
-type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string; defaults?: { purchaseDiscountPct?: string; saleDiscountPct?: string; maxDiscountPct?: string; minMarkupPct?: string; maxMarkupPct?: string; commissionPct?: string; leadTimeDays?: number; preferredSupplierIds?: string[] } };
+type MockItemExtras = { department?: string; nature?: string; categoryId?: string; therapeuticClassId?: string; storageConditionId?: string; packUnitId?: string; looseUnitId?: string; taxRateId?: string; taxInclusive: boolean; shelfLifeMonths?: number; warrantyMonths?: number; barcodeEnabled: boolean; batchEnabled: boolean; remarks?: string; defaults?: { purchaseDiscountPct?: string; saleDiscountPct?: string; maxDiscountPct?: string; minMarkupPct?: string; maxMarkupPct?: string; commissionPct?: string; leadTimeDays?: number; preferredSupplierIds?: string[]; defaultInWarehouseId?: string; defaultOutWarehouseId?: string } };
 type MockBarcode = { id: string; itemId: string; code: string; kind: string; createdAt: string };
 const itemExtras = new Map<string, MockItemExtras>();
 const mockBarcodes: MockBarcode[] = [{ id: "00000000-0000-7000-8000-00000000ba01", itemId: "00000000-0000-7000-8000-000000000001", code: "8901234567890", kind: "EAN13", createdAt: "2026-11-20T09:00:00.000Z" }];
@@ -1429,7 +1438,12 @@ const itemProfile = (item: MockItem) => {
     remarks: x?.remarks,
     barcodes: mockBarcodes.filter((b) => b.itemId === item.id).map(barcodeView),
     maxBarcodes: MOCK_MAX_BARCODES,
-    defaults: x?.defaults && { ...x.defaults, preferredSuppliers: (x.defaults.preferredSupplierIds ?? []).map((id) => ({ id, name: "Sample Distributors" })) },
+    defaults: x?.defaults && {
+      ...x.defaults,
+      preferredSuppliers: (x.defaults.preferredSupplierIds ?? []).map((id) => ({ id, name: "Sample Distributors" })),
+      defaultInWarehouse: x.defaults.defaultInWarehouseId ? named(mockWarehouses.find((w) => w.id === x.defaults?.defaultInWarehouseId)) : undefined,
+      defaultOutWarehouse: x.defaults.defaultOutWarehouseId ? named(mockWarehouses.find((w) => w.id === x.defaults?.defaultOutWarehouseId)) : undefined,
+    },
   };
 };
 const addItemHandlers = [
@@ -1437,6 +1451,7 @@ const addItemHandlers = [
     `${API}/items/add-options`,
     withAuth(({ user }) => {
       if (!canManageItems(user)) return denied();
+      seedWarehouseDemo();
       const groups = (kind: string) => mockGroups.filter((g) => g.kind === kind && g.active).map((g) => ({ id: g.id, name: g.name, parentId: g.parentId }));
       return HttpResponse.json({
         departments: MOCK_DEPARTMENTS.map(([code, label]) => ({ code, label })),
@@ -1450,6 +1465,8 @@ const addItemHandlers = [
         units: mockUnitList.filter((u) => u.active).map((u) => ({ id: u.id, code: u.code, name: u.name, allowsDecimal: u.allowsDecimal })),
         taxRates: mockTaxRates.filter(isActiveToday).map((t) => ({ id: t.id, rate: t.rate, cess: t.cess, label: `${t.rate}%${Number(t.cess) > 0 ? ` + ${t.cess}% cess` : ""}` })),
         maxBarcodes: MOCK_MAX_BARCODES,
+        maxImages: MOCK_MAX_IMAGES,
+        maxImageBytes: MOCK_MAX_IMAGE_BYTES,
       });
     }),
   ),
@@ -1466,6 +1483,7 @@ const addItemHandlers = [
     `${API}/items`,
     withAuth(async ({ user, request }) => {
       if (!canManageItems(user)) return denied();
+      seedWarehouseDemo();
       const b = await body(request);
       const items = mockItems();
       const name = str(b.name);
@@ -1541,6 +1559,8 @@ const addItemHandlers = [
         mergedAt: undefined,
         version: 0,
       } as MockItem;
+      const wanted = [(b.defaults as Json | undefined)?.defaultInWarehouseId, (b.defaults as Json | undefined)?.defaultOutWarehouseId].filter((id): id is string => typeof id === "string");
+      if (wanted.some((id) => !mockWarehouses.some((w) => w.id === id && w.active))) return problem(400, "CATALOG_DEFAULT_WAREHOUSE_INVALID", "Choose one of your active warehouses.");
       items.push(item);
       itemExtras.set(item.id, {
         department,
@@ -1755,6 +1775,7 @@ const categoryHandlers = [
     `${API}/storage-conditions`,
     withAuth(({ user, request }) => {
       if (!canManageItems(user)) return denied();
+      seedWarehouseDemo();
       const active = new URL(request.url).searchParams.get("active");
       return HttpResponse.json([...mockStorage].filter((c) => active == null || c.active === (active === "true")).sort((a, b) => a.name.localeCompare(b.name)));
     }),
@@ -1783,6 +1804,145 @@ const categoryHandlers = [
       if (checked instanceof Response) return checked;
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+];
+
+// ---- medicine photos (CAT-13), in memory for the dev session. Limits as in application.yml (meno.catalog.images).
+const MOCK_MAX_IMAGES = 5;
+const MOCK_MAX_IMAGE_BYTES = 1_048_576;
+type MockImage = { id: string; name: string; contentType: string; sizeBytes: number; bytes: ArrayBuffer };
+const mockImages = new Map<string, MockImage[]>();
+const imageView = (i: MockImage, n: number) => ({ id: i.id, position: n + 1, name: i.name, contentType: i.contentType, sizeBytes: i.sizeBytes });
+const imageHandlers = [
+  http.get(
+    `${API}/items/:itemId/images`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      if (!mockItems().some((i) => i.id === params.itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      return HttpResponse.json({ images: (mockImages.get(String(params.itemId)) ?? []).map(imageView), maxPerItem: MOCK_MAX_IMAGES, maxBytes: MOCK_MAX_IMAGE_BYTES });
+    }),
+  ),
+  http.post(
+    `${API}/items/:itemId/images`,
+    withAuth(async ({ user, params, request }) => {
+      if (!canManageItems(user)) return denied();
+      if (!mockItems().some((i) => i.id === params.itemId)) return problem(404, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const file = (await request.formData()).get("file");
+      if (!(file instanceof File)) return invalid("COMMON_VALIDATION_FAILED", "Choose a photo.");
+      const bytes = await file.arrayBuffer();
+      const head = new Uint8Array(bytes.slice(0, 4));
+      const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+      const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+      if (!isPng && !isJpeg) return problem(400, "FILES_TYPE_NOT_ALLOWED", "That file type isn't accepted.");
+      if (bytes.byteLength > MOCK_MAX_IMAGE_BYTES) return problem(400, "FILES_TOO_LARGE", "That file is too large.");
+      const list = mockImages.get(String(params.itemId)) ?? [];
+      if (list.length >= MOCK_MAX_IMAGES) return problem(422, "CATALOG_IMAGE_LIMIT", `A medicine can have up to ${MOCK_MAX_IMAGES} photos. Remove one first.`);
+      const image: MockImage = { id: newId(), name: file.name, contentType: isPng ? "image/png" : "image/jpeg", sizeBytes: bytes.byteLength, bytes };
+      mockImages.set(String(params.itemId), [...list, image]);
+      return HttpResponse.json(imageView(image, list.length), { status: 201 });
+    }),
+  ),
+  http.get(
+    `${API}/items/:itemId/images/:imageId/content`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      const image = (mockImages.get(String(params.itemId)) ?? []).find((i) => i.id === params.imageId);
+      return image ? new HttpResponse(image.bytes, { headers: { "Content-Type": image.contentType } }) : problem(404, "CATALOG_IMAGE_NOT_FOUND", "This photo doesn't exist.");
+    }),
+  ),
+  http.delete(
+    `${API}/items/:itemId/images/:imageId`,
+    withAuth(({ user, params }) => {
+      if (!canManageItems(user)) return denied();
+      const list = mockImages.get(String(params.itemId)) ?? [];
+      if (!list.some((i) => i.id === params.imageId)) return problem(404, "CATALOG_IMAGE_NOT_FOUND", "This photo doesn't exist.");
+      mockImages.set(String(params.itemId), list.filter((i) => i.id !== params.imageId));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+];
+
+// ---- warehouses (MKT-06) and the cold-chain medicines report (INV-14), in memory for the dev session
+type MockWarehouse = { id: string; branchId: string; branchName: string; code: string; name: string; coldRoom: boolean; active: boolean; updatedAt: string; version: number };
+const mockWarehouses: MockWarehouse[] = [];
+let warehouseDemoSeeded = false;
+/** e2e: sessionStorage meno.mock.warehouses = "sample" starts with one warehouse and a cold-chain condition (a reload wipes the in-memory mocks). */
+function seedWarehouseDemo() {
+  if (warehouseDemoSeeded || !mockSwitch("meno.mock.warehouses", "sample")) return;
+  warehouseDemoSeeded = true;
+  const now = new Date().toISOString();
+  mockStorage.push({ id: newId(), name: "Fridge", minTempC: 2, maxTempC: 8, coldChain: true, active: true, updatedAt: now, version: 0 });
+  mockWarehouses.push({ id: newId(), branchId: SERIES_BRANCHES[0]!.id, branchName: "Head office", code: "MAIN", name: "Main store", coldRoom: false, active: true, updatedAt: now, version: 0 });
+}
+const WAREHOUSE_CODE = /^[A-Za-z0-9/_-]{1,30}$/;
+function checkWarehouse(b: Json, exceptId: string | undefined, branchId: string | undefined) {
+  const code = (str(b.code) ?? "").toUpperCase();
+  const name = (str(b.name) ?? "").replace(/\s+/g, " ");
+  if (!WAREHOUSE_CODE.test(code)) return invalid("COMMON_VALIDATION_FAILED", "Use letters, digits, hyphen, underscore or slash (up to 30).");
+  if (!name || name.length > 100) return invalid("COMMON_VALIDATION_FAILED", "Enter a name.");
+  if (mockWarehouses.some((w) => w.id !== exceptId && w.branchId === branchId && w.code === code)) return problem(409, "TENANCY_WAREHOUSE_CODE_TAKEN", "This branch already has a warehouse with this code.");
+  if (mockWarehouses.some((w) => w.id !== exceptId && w.branchId === branchId && w.name.toLowerCase() === name.toLowerCase())) return problem(409, "TENANCY_WAREHOUSE_NAME_TAKEN", "This branch already has a warehouse with this name.");
+  return { code, name, coldRoom: b.coldRoom === true, active: b.active !== false };
+}
+const warehouseHandlers = [
+  http.get(
+    `${API}/warehouses`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehouse.view")) return denied();
+      seedWarehouseDemo();
+      const p = new URL(request.url).searchParams;
+      const active = p.get("active");
+      const rows = mockWarehouses
+        .filter((w) => (!p.get("branchId") || w.branchId === p.get("branchId")) && (active == null || w.active === (active === "true")))
+        .sort((a, b) => a.branchName.localeCompare(b.branchName) || a.name.localeCompare(b.name));
+      return HttpResponse.json(rows);
+    }),
+  ),
+  http.post(
+    `${API}/warehouses`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehouse.manage")) return denied();
+      const b = await body(request);
+      const branch = mockBranches.find((x) => x.id === b.branchId);
+      if (!branch) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+      const checked = checkWarehouse(b, undefined, branch.id);
+      if (checked instanceof Response) return checked;
+      const row: MockWarehouse = { id: newId(), branchId: branch.id, branchName: branch.name, ...checked, updatedAt: new Date().toISOString(), version: 0 };
+      mockWarehouses.push(row);
+      return HttpResponse.json(row, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
+  http.put(
+    `${API}/warehouses/:id`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("tenancy.warehouse.manage")) return denied();
+      const row = mockWarehouses.find((w) => w.id === params.id);
+      if (!row) return problem(404, "TENANCY_WAREHOUSE_NOT_FOUND", "This warehouse doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== row.version) return conflict();
+      const checked = checkWarehouse(await body(request), row.id, row.branchId);
+      if (checked instanceof Response) return checked;
+      Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
+      return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
+    }),
+  ),
+  http.get(
+    `${API}/cold-chain-items`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("catalog.item.view")) return denied();
+      seedWarehouseDemo();
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").toLowerCase();
+      const includeInactive = p.get("includeInactive") === "true";
+      const rows = mockItems()
+        .map((i) => ({ i, s: mockStorage.find((c) => c.id === itemExtras.get(i.id)?.storageConditionId) }))
+        .filter((r) => r.s?.coldChain && (includeInactive || r.i.active) && (!p.get("storageConditionId") || r.s.id === p.get("storageConditionId")) && (!q || r.i.name.toLowerCase().includes(q) || (r.i.code ?? "").toLowerCase().includes(q)))
+        .sort((a, b) => (a.s?.name ?? "").localeCompare(b.s?.name ?? "") || a.i.name.localeCompare(b.i.name))
+        .map((r) => ({ id: r.i.id, code: r.i.code, name: r.i.name, manufacturerName: r.i.manufacturerName, dosageForm: r.i.dosageForm, storageConditionId: r.s?.id, storageName: r.s?.name, minTempC: r.s?.minTempC, maxTempC: r.s?.maxTempC, active: r.i.active }));
+      const size = Number(p.get("size") ?? 50);
+      const page = Number(p.get("page") ?? 0);
+      return HttpResponse.json({ items: rows.slice(page * size, page * size + size), page, size, total: rows.length, totalPages: Math.ceil(rows.length / size) });
     }),
   ),
 ];
@@ -2734,7 +2894,8 @@ const customerHandlers = [
     withAuth(({ tenant, user, params }) => {
       if (!permissionsOf(user).includes("compliance.patient.read")) return denied();
       const genders = [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }];
-      return HttpResponse.json({ recorded: Boolean(mockCustomerHealth[`${tenant.id}:${String(params.id)}`]), genders });
+      const h = mockCustomerHealth[`${tenant.id}:${String(params.id)}`];
+      return HttpResponse.json({ recorded: Boolean(h), consentRecorded: Boolean(h?.consentAt), consentAt: h?.consentAt, consentVersion: h?.consentVersion, consentText: CONSENT_TEXT, currentConsentVersion: "V1", genders });
     }),
   ),
   http.post(
@@ -2753,12 +2914,63 @@ const customerHandlers = [
       const current = mockCustomerHealth[key];
       const shown = request.headers.get("If-Match")?.replaceAll('"', "");
       if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
-      const b = (await request.json()) as { gender?: string; birthYear?: number; allergies?: string };
+      const b = (await request.json()) as { gender?: string; birthYear?: number; birthDate?: string; allergies?: string; chronicConditions?: string; regularDoctor?: string; abhaNumber?: string; consent?: boolean };
+      if (!current?.consentAt && !b.consent) return problem(422, "COMPLIANCE_CONSENT_REQUIRED", "Ask the customer to agree before their health details are kept.");
+      if (b.abhaNumber && !/^\d{14}$/.test(b.abhaNumber.replace(/[\s-]/g, ""))) return invalid("COMPLIANCE_ABHA_INVALID", "An ABHA number has 14 digits.");
       const version = current ? current.version + 1 : 0;
-      mockCustomerHealth[key] = { ...b, version };
+      const { consent: _consent, ...rest } = b;
+      mockCustomerHealth[key] = { ...rest, abhaNumber: b.abhaNumber?.replace(/[\s-]/g, ""), birthYear: b.birthDate ? Number(b.birthDate.slice(0, 4)) : b.birthYear, consentAt: current?.consentAt ?? "2026-12-19T10:00:00Z", consentVersion: current?.consentVersion ?? "V1", version };
       return HttpResponse.json({ version });
     }),
   ),
+  http.delete(
+    `${API}/customers/:id/health`,
+    withAuth(({ tenant, user, params }) => {
+      if (!permissionsOf(user).includes("compliance.patient.manage")) return denied();
+      const key = `${tenant.id}:${String(params.id)}`;
+      if (!mockCustomerHealth[key]) return problem(404, "COMPLIANCE_HEALTH_NOT_FOUND", "Nothing is recorded for this customer.");
+      delete mockCustomerHealth[key];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+  // Interest on overdue (PTY-29), one party in both roles (PTY-25). Both settings are on in the mock.
+  http.get(`${API}/parties/:id/interest`, withAuth(({ tenant, params }) => {
+    const m = mockInterest[`${tenant.id}:${String(params.id)}`] ?? { version: 0 };
+    return HttpResponse.json({ partyId: params.id, enabled: true, ratePct: m.ratePct, basis: m.basis, basisLabel: INTEREST_BASES.find((b) => b.code === m.basis)?.label, version: m.version, bases: INTEREST_BASES }, { headers: { ETag: `"${m.version}"` } });
+  })),
+  http.put(`${API}/parties/:id/interest`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("party.interest.manage")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    const m = mockInterest[key] ?? { version: 0 };
+    if (request.headers.get("If-Match")?.replaceAll('"', "") !== String(m.version)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+    const b = (await request.json()) as { ratePct?: string; basis?: string };
+    if (Boolean(b.ratePct) !== Boolean(b.basis)) return problem(422, "PARTY_INTEREST_INCOMPLETE", "Enter both the rate and the basis, or neither.");
+    mockInterest[key] = { ratePct: b.ratePct, basis: b.basis, version: m.version + 1 };
+    return HttpResponse.json({ partyId: params.id, enabled: true, ratePct: b.ratePct, basis: b.basis, basisLabel: INTEREST_BASES.find((x) => x.code === b.basis)?.label, version: m.version + 1, bases: INTEREST_BASES });
+  })),
+  http.get(`${API}/customers/:id/interest`, withAuth(({ tenant, params }) => {
+    const m = mockInterest[`${tenant.id}:${String(params.id)}`];
+    if (!m?.ratePct) return problem(422, "REPORTING_INTEREST_NOT_SET", "No interest rate is set for this customer.");
+    return HttpResponse.json({ customerId: params.id, customerName: "Sample customer", asOf: "2026-12-19", ratePct: m.ratePct, basis: m.basis, totalOverdue: "400.00", totalInterest: "18.02", notes: ["Interest is worked out before GST."], lines: [{ docId: "00000000-0000-4000-8000-0000000000f1", docNo: "INV/1", dueDate: "2026-07-31", openAmount: "400.00", daysOverdue: 137, interest: "18.02" }] });
+  })),
+  http.get(`${API}/parties/:id/role-link`, withAuth(({ tenant, params }) => {
+    const l = mockRoleLinks.find((x) => x.tenantId === tenant.id && (x.supplierId === params.id || x.customerId === params.id));
+    return l ? HttpResponse.json(l) : problem(404, "PARTY_ROLE_LINK_NOT_FOUND", "This party is not linked.");
+  })),
+  http.post(`${API}/party-role-links`, withAuth(async ({ tenant, user, request }) => {
+    if (!permissionsOf(user).includes("party.rolelink.manage")) return denied();
+    const b = (await request.json()) as { supplierId: string; customerId: string };
+    if (mockRoleLinks.some((x) => x.tenantId === tenant.id && (x.supplierId === b.supplierId || x.customerId === b.customerId))) return problem(409, "PARTY_ROLE_LINK_EXISTS", "One of them is already linked to another record.");
+    const row = { id: crypto.randomUUID(), tenantId: tenant.id, supplierId: b.supplierId, supplierName: "Linked supplier", customerId: b.customerId, customerName: "Linked customer" };
+    mockRoleLinks.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/party-role-links/:id`, withAuth(({ params }) => {
+    const at = mockRoleLinks.findIndex((x) => x.id === params.id);
+    if (at >= 0) mockRoleLinks.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/parties/:id/net-position`, withAuth(() => HttpResponse.json({ asOf: "2026-12-19", receivable: "1000.00", payable: "400.00", net: "600.00", netSide: "DR", note: "Shown only. Setting one against the other needs their agreement and a contra entry; nothing is posted." }))),
   http.get(
     `${API}/customers/:id`,
     withAuth(({ user, params }) => {
@@ -4598,6 +4810,52 @@ const choiceHandlers = [
     }),
   ),
 ];
+// ---- extra channels for alerts (ADM-04). A key in the set means "on" (opt-in). Local dev has a log-only SMS provider,
+// no mail server and no WhatsApp provider, so only SMS can be switched on here, like the API with application-local.yml.
+const mockChannelOn = new Set<string>();
+const MOCK_CHANNELS = [
+  { code: "EMAIL", label: "Email", available: false, unavailableReason: "Switch on alert emails in Email settings. MENO also needs a mail server." },
+  { code: "SMS", label: "SMS", available: true },
+  { code: "WHATSAPP", label: "WhatsApp", available: false, unavailableReason: "No WhatsApp provider is connected yet." },
+] as const;
+const myChannelList = (tenantId: string, userId: string) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({ code, label, channels: MOCK_CHANNELS.map((c) => c.code).filter((c) => mockChannelOn.has(`${tenantId}:user:${userId}:${code}:${c}`)) })),
+});
+const roleChannelList = (tenantId: string) => ({
+  alerts: MOCK_ALERT_CHOICES.map(([code, label]) => ({
+    code,
+    label,
+    roles: MOCK_ALERT_ROLES.map(([role]) => ({ role, channels: MOCK_CHANNELS.map((c) => c.code).filter((c) => mockChannelOn.has(`${tenantId}:role:${role}:${code}:${c}`)) })),
+  })),
+});
+const setChannel = (key: string, channel: string, enabled: boolean) => {
+  const known = MOCK_CHANNELS.find((c) => c.code === channel);
+  if (!known) return HttpResponse.json({ code: "NOTIFICATION_CHANNEL_UNKNOWN", message: "This channel doesn't exist." }, { status: 404 });
+  if (enabled && !known.available) return HttpResponse.json({ code: "NOTIFICATION_CHANNEL_DISABLED", message: `This channel can't send yet. ${"unavailableReason" in known ? known.unavailableReason : ""}` }, { status: 409 });
+  if (enabled) mockChannelOn.add(`${key}:${channel}`);
+  else mockChannelOn.delete(`${key}:${channel}`);
+  return null;
+};
+const channelHandlers = [
+  http.get(`${API}/notification-channels`, withAuth(() => HttpResponse.json({ channels: MOCK_CHANNELS }))),
+  http.get(`${API}/notification-channels/mine`, withAuth(({ tenant, user }) => HttpResponse.json(myChannelList(tenant.id, user.id)))),
+  http.put(
+    `${API}/notification-channels/mine/:code/:channel`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      const failed = setChannel(`${tenant.id}:user:${user.id}:${params.code}`, String(params.channel), ((await request.json()) as { enabled: boolean }).enabled);
+      return failed ?? HttpResponse.json(myChannelList(tenant.id, user.id));
+    }),
+  ),
+  http.get(`${API}/notification-channels/roles`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("notification.rule.view") ? HttpResponse.json(roleChannelList(tenant.id)) : denied()))),
+  http.put(
+    `${API}/notification-channels/roles/:role/:code/:channel`,
+    withAuth(async ({ tenant, user, request, params }) => {
+      if (!permissionsOf(user).includes("notification.rule.manage")) return denied();
+      const failed = setChannel(`${tenant.id}:role:${params.role}:${params.code}`, String(params.channel), ((await request.json()) as { enabled: boolean }).enabled);
+      return failed ?? HttpResponse.json(roleChannelList(tenant.id));
+    }),
+  ),
+];
 // ---- financial dashboard (DSH-05). Zero figures: the mocks keep no month of bills.
 const financeHandlers = [
   http.get(
@@ -6045,7 +6303,42 @@ const invoiceFlag = () => {
 // ---- purchase invoice entry (/purchase/invoices/new). Mock totals only: one rate, same state.
 type MockEntry = Record<string, unknown> & { id: string; status: string; version: number };
 const mockEntries: MockEntry[] = [];
+const mockAttachments: Record<string, unknown>[] & { ownerId?: string }[] = [];
+const mockContracts: Record<string, string | number | undefined>[] = [];
 const paise = (n: number) => n.toFixed(2);
+// ---- the books (/finance/accounts, /finance/ledger, /finance/trial-balance): a made-up purchase of 1,008.00 on one supplier.
+const mockLedgers: Record<string, unknown>[] = [
+  { id: "00000000-0000-4000-8000-0000000000c1", code: "PURCHASE", name: "Purchase", kind: "EXPENSE", system: true, supplier: false, balance: { amount: "900.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c2", code: "INPUT_CGST", name: "Input CGST", kind: "ASSET", system: true, supplier: false, balance: { amount: "54.00", side: "DR" } },
+  { id: "00000000-0000-4000-8000-0000000000c3", code: "SUP-S1", name: "Sample Distributors", kind: "LIABILITY", system: false, supplier: true, balance: { amount: "1008.00", side: "CR" } },
+];
+const booksHandlers = [
+  http.get(`${API}/accounting/ledgers`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+    return HttpResponse.json({ asOn: "2026-12-18", kinds: ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"], items: mockLedgers.filter((l) => !q || String(l.name).toLowerCase().includes(q)) });
+  })),
+  http.post(`${API}/accounting/ledgers`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { name: string; kind: string; code?: string };
+    if (mockLedgers.some((l) => String(l.name).toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already a ledger with this name.");
+    const row = { id: crypto.randomUUID(), code: b.code || `L${String(mockLedgers.length + 1).padStart(4, "0")}`, name: b.name.trim(), kind: b.kind, system: false, supplier: false, balance: { amount: "0.00", side: null } };
+    mockLedgers.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.get(`${API}/accounting/ledgers/:id/entries`, withAuth(({ params }) => {
+    const l = mockLedgers.find((x) => x.id === params.id);
+    if (!l) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "This ledger doesn't exist.");
+    const cr = l.name === "Sample Distributors";
+    return HttpResponse.json({ id: l.id, code: l.code, name: l.name, kind: l.kind, from: "2026-12-01", to: "2026-12-18", opening: { amount: "0.00", side: null }, truncated: false, closing: l.balance,
+      entries: [{ date: "2026-12-18", voucherId: "00000000-0000-4000-8000-0000000000d1", voucherType: "PURCHASE", narration: "Purchase PI/26-27/00001", sourceType: "PURCHASE_INVOICE", debit: cr ? null : (l.balance as { amount: string }).amount, credit: cr ? "1008.00" : null, running: l.balance }] });
+  })),
+  http.get(`${API}/accounting/trial-balance`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("accounting.books.view")) return denied();
+    return HttpResponse.json({ asOn: "2026-12-18", balanced: true, totalDebit: "954.00", totalCredit: "954.00",
+      rows: mockLedgers.map((l) => ({ id: l.id, code: l.code, name: l.name, kind: l.kind, debit: (l.balance as { side: string }).side === "DR" ? (l.balance as { amount: string }).amount : null, credit: (l.balance as { side: string }).side === "CR" ? "954.00" : null })) });
+  })),
+];
 const purchaseEntryHandlers = [
   http.get(
     `${API}/items/search`,
@@ -6073,6 +6366,32 @@ const purchaseEntryHandlers = [
   http.get(`${API}/purchase-invoices/:id`, withAuth(({ params }) => {
     const e = mockEntries.find((x) => x.id === params.id);
     return e ? HttpResponse.json(e) : problem(404, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+  })),
+  http.get(`${API}/purchase-invoices/:id/attachments`, withAuth(({ params }) => HttpResponse.json(mockAttachments.filter((a) => a.ownerId === params.id)))),
+  http.post(`${API}/purchase-invoices/:id/attachments`, withAuth(async ({ params, request }) => {
+    const file = (await request.formData()).get("file");
+    if (!(file instanceof File)) return problem(400, "FILES_TYPE_NOT_ALLOWED", "This file isn't a type we accept here.");
+    const row = { id: crypto.randomUUID(), ownerType: "PURCHASE_INVOICE", ownerId: String(params.id), label: "Supplier bill", file: { id: crypto.randomUUID(), originalName: file.name, kind: "PDF", sizeBytes: file.size } };
+    mockAttachments.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/purchase-invoices/:id/attachments/:attachmentId`, withAuth(({ params }) => {
+    const at = mockAttachments.findIndex((a) => a.id === params.attachmentId);
+    if (at < 0) return problem(404, "PURCHASE_ATTACHMENT_NOT_FOUND", "This attachment doesn't exist.");
+    mockAttachments.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/rate-contracts`, withAuth(() => HttpResponse.json(mockContracts))),
+  http.post(`${API}/rate-contracts`, withAuth(async ({ request }) => {
+    const b = (await request.json()) as Record<string, string>;
+    const row = { id: crypto.randomUUID(), itemName: mockItems().find((m) => m.id === b.itemId)?.name ?? "Medicine", discountPct: b.discountPct ?? "0", version: 0, ...b };
+    mockContracts.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.delete(`${API}/rate-contracts/:id`, withAuth(({ params }) => {
+    const at = mockContracts.findIndex((c) => c.id === params.id);
+    if (at >= 0) mockContracts.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
   })),
   http.post(`${API}/purchase-invoices/:id/post`, withAuth(({ params }) => {
     const e = mockEntries.find((x) => x.id === params.id);
@@ -7941,6 +8260,19 @@ const stateConflict = (message: string) => problem(409, "IMPORTS_STATE_CONFLICT"
 const IMPORT_SOURCES = [["marg", "Marg ERP"], ["tally", "TallyPrime"], ["busy", "BUSY"], ["vyapar", "Vyapar"], ["gofrugal", "GoFrugal"]] as const;
 /** Header names of one source in the mock: just enough to show the feature. The server holds the real list. */
 const IMPORT_SOURCE_ALIASES: Record<string, Record<string, string>> = { marg: { "item name": "name", company: "manufacturerName", "salt name": "genericName", hsn: "hsnCode" } };
+const complianceGateHandlers = [
+  http.post(`${API}/compliance/prescription-gate/check`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.prescription.link")) return denied();
+    const body = (await request.json()) as { itemIds?: string[]; prescriptionId?: string };
+    const ids = body.itemIds ?? [];
+    if (ids.length === 0) return problem(400, "HTTP_400", "Bad request.");
+    // The first medicine of the sale is the one that needs a prescription; the prescription given satisfies the check.
+    const first = { itemId: ids[0], itemName: "Synthetic Tablet", scheduleCode: "H" };
+    return HttpResponse.json({ required: true, satisfied: Boolean(body.prescriptionId), problemCode: null, problem: null, requirements: [first], unconfirmed: [], validityDays: null });
+  })),
+];
+// Outstanding bills and ledger openings are offered only when the business switched them on (R-59).
+const SWITCHED_IMPORT_TYPES = ["opening_bills", "ledger_openings"];
 const importHandlers = [
   http.get(`${API}/accounting/opening-balance-check`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.opening.view") || permissionsOf(user).includes("accounting.opening.manage") ? HttpResponse.json({ ledgerAccounts: { debit: "0.0000", credit: "0.0000" }, parties: { debit: "0.0000", credit: "0.0000" }, total: { debit: "0.0000", credit: "0.0000" }, difference: "0.0000", differenceSide: "NIL", balanced: true, anyRecorded: false }) : denied()))),
   http.get(`${API}/imports/sources`, withAuth(({ tenant, user }) => {
@@ -7948,7 +8280,7 @@ const importHandlers = [
     const on = tenant.settings["imports.sources_enabled"] === "true";
     return HttpResponse.json({ enabled: on, items: on ? IMPORT_SOURCES.map(([code, label]) => ({ code, label })) : [] });
   })),
-  http.get(`${API}/imports/types`, withAuth(({ user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
+  http.get(`${API}/imports/types`, withAuth(({ tenant, user }) => (canViewImports(user) ? HttpResponse.json(Object.entries(IMPORT_TYPES).filter(([type]) => !SWITCHED_IMPORT_TYPES.includes(type) || tenant.settings["imports.opening_ledger_enabled"] === "true").map(([type, t]) => ({ type, label: t.label, columns: t.columns, maxFileBytes: IMPORT_MAX_BYTES, maxRows: IMPORT_MAX_ROWS, permission: t.permission, allowed: permissionsOf(user).includes(t.permission), canCreateMasters: type === "items" }))) : denied()))),
   http.get(
     `${API}/imports/types/:type/template`,
     withAuth(({ user, params }) => {
@@ -9106,6 +9438,180 @@ const schemeHandlers = [
   ),
 ];
 
+// Trade schemes (PRC-05, PRC-10, WHS-08, /wholesale/schemes). Same rules as TradeSchemeService: shape per kind, percentages
+// above 0 up to 100, amounts above 0, no two active schemes of one scope overlapping, a retailer's scheme replacing the
+// general one, the highest spend reached winning, free goods once per bill.
+type MockTradeKind = "ITEM_PERCENT" | "VALUE_PERCENT" | "VALUE_FREE_GOODS";
+type MockTrade = { id: string; name: string; kind: MockTradeKind; itemId?: string; partyId?: string; minSpend?: string; discountPct?: string; freeItemId?: string; freeQty?: string; validFrom: string; validTo?: string; active: boolean; notes?: string; updatedAt: string; version: number };
+const TRADE_PCT = /^(0|[1-9][0-9]{0,2})(\.[0-9]{1,2})?$/;
+const TRADE_AMOUNT = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/;
+const TRADE_PARTY = "00000000-0000-4000-8000-000000000b03";
+let tradeState: MockTrade[] | null = null;
+/** E2E only: sessionStorage "meno.mock.trade" = "empty" (none yet) or "error". */
+const tradeMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.trade");
+  } catch {
+    return null;
+  }
+};
+const mockTrade = (): MockTrade[] => {
+  if (tradeMode() === "empty") return [];
+  const items = mockItems();
+  const at = new Date().toISOString();
+  const id = (n: number) => `00000000-0000-7000-8000-7a4e0000000${n}`;
+  return (tradeState ??= [
+    { id: id(1), name: "Paracetamol festival", kind: "ITEM_PERCENT", itemId: items[0]!.id, discountPct: "5.00", validFrom: schemeDay(-30), active: true, notes: "Diwali", updatedAt: at, version: 0 },
+    { id: id(2), name: "Spend 10k get 4% off", kind: "VALUE_PERCENT", minSpend: "10000.00", discountPct: "4.00", validFrom: schemeDay(-10), active: true, updatedAt: at, version: 0 },
+    { id: id(3), name: "Gift on 5k", kind: "VALUE_FREE_GOODS", minSpend: "5000.00", freeItemId: items[1]!.id, freeQty: "2.000", validFrom: schemeDay(10), active: true, updatedAt: at, version: 0 },
+    { id: id(4), name: "Old spend offer", kind: "VALUE_PERCENT", minSpend: "2000.00", discountPct: "1.00", validFrom: schemeDay(-90), validTo: schemeDay(-5), active: true, updatedAt: at, version: 0 },
+    { id: id(5), name: "Example Medicals 8k deal", kind: "VALUE_PERCENT", partyId: TRADE_PARTY, minSpend: "8000.00", discountPct: "6.00", validFrom: schemeDay(-5), active: false, updatedAt: at, version: 1 },
+    { id: id(6), name: "Para for Example Medicals", kind: "ITEM_PERCENT", itemId: items[0]!.id, partyId: TRADE_PARTY, discountPct: "3.00", validFrom: schemeDay(-20), active: true, updatedAt: at, version: 0 },
+  ]);
+};
+const tradeStateOf = (s: MockTrade) => {
+  const today = schemeDay(0);
+  if (!s.active) return "OFF";
+  if (s.validFrom > today) return "UPCOMING";
+  return s.validTo && s.validTo < today ? "ENDED" : "CURRENT";
+};
+const tradeView = (s: MockTrade) => ({
+  ...s,
+  itemName: s.itemId ? mockItems().find((i) => i.id === s.itemId)?.name : undefined,
+  partyName: s.partyId ? MOCK_CUSTOMERS.find((c) => c.id === s.partyId)?.name : undefined,
+  freeItemName: s.freeItemId ? mockItems().find((i) => i.id === s.freeItemId)?.name : undefined,
+  state: tradeStateOf(s),
+});
+const tradeOverlap = (s: Pick<MockTrade, "kind" | "itemId" | "partyId" | "minSpend" | "validFrom" | "validTo" | "active">, exceptId?: string) =>
+  s.active &&
+  mockTrade().find(
+    (o) =>
+      o.id !== exceptId && o.active && o.kind === s.kind && o.itemId === s.itemId && o.partyId === s.partyId && Number(o.minSpend ?? -1) === Number(s.minSpend ?? -1) &&
+      (!o.validTo || s.validFrom <= o.validTo) && (!s.validTo || o.validFrom <= s.validTo),
+  );
+const tradeMoney = (n: number) => n.toFixed(2);
+/** The body's field rules, as the API checks them; null when it is fine. `kind` is the saved kind on a change. */
+function tradeProblem(kind: string, b: Record<string, unknown>) {
+  const field = (name: string, message: string, code = "COMMON_VALIDATION_FAILED") => problem(400, code, message, { errors: [{ field: name, message }] });
+  const name = String(b.name ?? "").trim();
+  if (!name || name.length > 80) return field("name", "Give the scheme a name of up to 80 characters.", "PRICING_SCHEME_NAME_INVALID");
+  if (typeof b.validFrom !== "string" || !b.validFrom) return field("validFrom", "Choose the first day.");
+  if (b.validTo && String(b.validTo) < b.validFrom) return problem(400, "PRICING_DATES_INVALID", "The last day can't be before the first day.");
+  if (b.notes && String(b.notes).length > 200) return field("notes", "Keep notes to 200 characters.");
+  const pct = (v: unknown) => typeof v === "string" && TRADE_PCT.test(v) && Number(v) > 0 && Number(v) <= 100;
+  const amount = (v: unknown) => typeof v === "string" && TRADE_AMOUNT.test(v) && Number(v) > 0;
+  if (kind !== "VALUE_FREE_GOODS" && !pct(b.discountPct)) return field("discountPct", "Enter a percentage above 0 and up to 100, with up to 2 decimals.", "PRICING_DISCOUNT_INVALID");
+  if (kind !== "ITEM_PERCENT" && !amount(b.minSpend)) return field("minSpend", "Enter an amount above 0, with up to 2 decimals.", "PRICING_AMOUNT_INVALID");
+  if (kind === "VALUE_FREE_GOODS") {
+    if (!b.freeItemId) return field("freeItemId", "Choose the medicine given free.", "PRICING_SCHEME_SHAPE_INVALID");
+    if (!SCHEME_QTY.test(String(b.freeQty ?? "")) || Number(b.freeQty) <= 0) return field("freeQty", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", "PRICING_QTY_INVALID");
+  }
+  return null;
+}
+const tradeHandlers = [
+  http.get(
+    `${API}/trade-schemes`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      if (tradeMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("PRICING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const kind = p.get("kind");
+      const state = p.get("state");
+      const all = mockTrade()
+        .map(tradeView)
+        .filter((s) => (!q || `${s.name} ${s.itemName ?? ""} ${s.partyName ?? ""}`.toLowerCase().includes(q)) && (!kind || s.kind === kind) && (!state || s.state === state))
+        .sort((a, b) => a.name.localeCompare(b.name) || b.validFrom.localeCompare(a.validFrom));
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.get(
+    `${API}/trade-schemes/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      const s = mockTrade().find((x) => x.id === params.id);
+      return s ? HttpResponse.json(tradeView(s), { headers: { ETag: `"${s.version}"` } }) : problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/trade-schemes`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const b = (await request.json()) as Record<string, unknown>;
+      const kind = String(b.kind);
+      if (!["ITEM_PERCENT", "VALUE_PERCENT", "VALUE_FREE_GOODS"].includes(kind)) return problem(400, "COMMON_VALIDATION_FAILED", "Choose the kind of scheme.", { errors: [{ field: "kind", message: "Choose the kind of scheme." }] });
+      if (kind === "ITEM_PERCENT" && !b.itemId) return problem(400, "PRICING_SCHEME_SHAPE_INVALID", "Choose the medicine this scheme is for.", { field: "itemId" });
+      for (const f of ["itemId", "freeItemId"] as const) {
+        if (!b[f]) continue;
+        const it = mockItems().find((i) => i.id === b[f]);
+        if (!it) return problem(404, "PRICING_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field: f });
+        if (!it.active) return problem(422, "PRICING_ITEM_INACTIVE", "This medicine is not active, so it can't be used in a new scheme.", { field: f });
+      }
+      if (b.partyId && !MOCK_CUSTOMERS.some((c) => c.id === b.partyId)) return problem(404, "PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.", { field: "partyId" });
+      const bad = tradeProblem(kind, b);
+      if (bad) return bad;
+      const next = { name: String(b.name).trim(), kind: kind as MockTradeKind, itemId: (b.itemId as string) || undefined, partyId: (b.partyId as string) || undefined, minSpend: kind === "ITEM_PERCENT" ? undefined : tradeMoney(Number(b.minSpend)), discountPct: kind === "VALUE_FREE_GOODS" ? undefined : tradeMoney(Number(b.discountPct)), freeItemId: kind === "VALUE_FREE_GOODS" ? String(b.freeItemId) : undefined, freeQty: kind === "VALUE_FREE_GOODS" ? Number(b.freeQty).toFixed(3) : undefined, validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: true, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = tradeOverlap(next);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "A scheme with the same scope is already active on some of these dates. Change the dates or switch the other scheme off first.", { otherSchemeId: other.id });
+      const s: MockTrade = { ...next, id: newId(), updatedAt: new Date().toISOString(), version: 0 };
+      mockTrade().push(s);
+      return HttpResponse.json(tradeView(s), { status: 201, headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/trade-schemes/:id`,
+    withAuth(async ({ user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const s = mockTrade().find((x) => x.id === params.id);
+      if (!s) return problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== s.version) return conflict();
+      const b = (await request.json()) as Record<string, unknown>;
+      const bad = tradeProblem(s.kind, b);
+      if (bad) return bad;
+      const next = { ...s, name: String(b.name).trim(), minSpend: s.kind === "ITEM_PERCENT" ? undefined : tradeMoney(Number(b.minSpend)), discountPct: s.kind === "VALUE_FREE_GOODS" ? undefined : tradeMoney(Number(b.discountPct)), freeItemId: s.kind === "VALUE_FREE_GOODS" ? String(b.freeItemId) : undefined, freeQty: s.kind === "VALUE_FREE_GOODS" ? Number(b.freeQty).toFixed(3) : undefined, validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: b.active !== false, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = tradeOverlap(next, s.id);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "A scheme with the same scope is already active on some of these dates. Change the dates or switch the other scheme off first.", { otherSchemeId: other.id });
+      const keys = ["name", "minSpend", "discountPct", "freeItemId", "freeQty", "validFrom", "validTo", "active", "notes"] as const;
+      if (!keys.every((k) => next[k] === s[k])) Object.assign(s, next, { updatedAt: new Date().toISOString(), version: s.version + 1 });
+      return HttpResponse.json(tradeView(s), { headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/trade-schemes/evaluate`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      const b = (await request.json()) as { partyId?: string; date?: string; lines?: { itemId: string; amount: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0 || lines.some((l) => !TRADE_AMOUNT.test(String(l.amount)))) return problem(400, "COMMON_VALIDATION_FAILED", "Add at least one line, with an amount of up to 2 decimals.");
+      if (b.partyId && !MOCK_CUSTOMERS.some((c) => c.id === b.partyId)) return problem(404, "PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.", { field: "partyId" });
+      const day = b.date ?? schemeDay(0);
+      const usable = mockTrade().filter((s) => s.active && s.validFrom <= day && (!s.validTo || s.validTo >= day) && (!s.partyId || s.partyId === b.partyId));
+      const spec = (s: MockTrade) => (s.partyId ? 2 : 0) + (s.itemId ? 1 : 0);
+      const best = (list: MockTrade[]) => [...list].sort((a, c) => spec(c) - spec(a) || Number(c.minSpend ?? 0) - Number(a.minSpend ?? 0))[0];
+      const spendOf = (s: MockTrade) => lines.filter((l) => !s.itemId || s.itemId === l.itemId).reduce((n, l) => n + Number(l.amount), 0);
+      const reached = (kind: MockTradeKind) => best(usable.filter((s) => s.kind === kind && spendOf(s) >= Number(s.minSpend)));
+      const value = reached("VALUE_PERCENT");
+      const free = reached("VALUE_FREE_GOODS");
+      const order = "SCHEME_FIRST"; // the tenant default; the mock settings page owns changing it
+      const party = b.partyId === TRADE_PARTY ? { tradeDiscountPct: "2.50", cashDiscountPct: "1.50" } : {};
+      return HttpResponse.json({
+        date: day,
+        billSpend: tradeMoney(lines.reduce((n, l) => n + Number(l.amount), 0)),
+        lines: lines.map((l, index) => {
+          const s = best(usable.filter((x) => x.kind === "ITEM_PERCENT" && x.itemId === l.itemId));
+          return { index, itemId: l.itemId, schemeId: s?.id, schemeName: s?.name, schemePct: s?.discountPct, retailerWise: Boolean(s?.partyId) };
+        }),
+        valueDiscount: value && { schemeId: value.id, schemeName: value.name, discountPct: value.discountPct, spend: tradeMoney(spendOf(value)), minSpend: value.minSpend, retailerWise: Boolean(value.partyId) },
+        freeGoods: free && { schemeId: free.id, schemeName: free.name, freeItemId: free.freeItemId, freeItemName: mockItems().find((i) => i.id === free.freeItemId)?.name, freeQty: free.freeQty, spend: tradeMoney(spendOf(free)), minSpend: free.minSpend, retailerWise: Boolean(free.partyId) },
+        discountOrder: order,
+        ...party,
+      });
+    }),
+  ),
+];
+
 // GST rate changes (GST-15, /gst/rate-changes). Same rules as RateChangeService: a date of today or later, 1 to 200
 // HSNs each once, a rate valid on that date; per HSN CHANGE / NEW / SAME / LATER_RATE, only the first two apply.
 type MockChangeLine = { hsn: string; status: string; oldRate?: string; oldCess?: string; medicineCount: number; batchCount: number; stockQty: string; stockValue: string; openOrderCount: number };
@@ -9787,11 +10293,11 @@ const registerFlag = () => {
     return null;
   }
 };
-type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string }[]; saleNumber?: string };
+type MockRegisterEntry = { id: string; rxNumber?: string; rxDate?: string; schedule: string; branchId: string; prescriberName?: string; prescriberAddress?: string; patientName: string; patientAddress?: string; lines: { drugName: string; quantity: string; manufacturer?: string; batchNo?: string; expiryDate?: string }[]; saleNumber?: string };
 const registerEntries = (tenantId: string): MockRegisterEntry[] => {
   const own: MockRegisterEntry[] = mockPrescriptions
     .filter((r) => r.tenantId === tenantId)
-    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity) })) }));
+    .map((r) => ({ id: r.id, rxNumber: r.rxNumber, rxDate: r.rxDate, schedule: r.schedule, branchId: r.branchId, prescriberName: r.doctorName, patientName: r.patientName, patientAddress: r.patientAddress, lines: r.lines.map((l) => ({ drugName: l.drugName, quantity: String(l.quantity), manufacturer: l.manufacturer, batchNo: l.batchNo, expiryDate: l.expiryDate })) }));
   const flag = registerFlag();
   const count = flag === "many" ? 60 : flag === "sample" ? 3 : 0;
   const seeded: MockRegisterEntry[] = Array.from({ length: count }, (_, i) => {
@@ -9799,7 +10305,7 @@ const registerEntries = (tenantId: string): MockRegisterEntry[] => {
     return {
       id: `00000000-0000-4000-8000-0000000f${String(i).padStart(4, "0")}`, rxNumber: `RX-TEST-${String(i + 1).padStart(3, "0")}`, rxDate: day.toISOString().slice(0, 10), schedule: "H1", branchId: MOCK_HSN_BRANCHES[0]!.id,
       prescriberName: "Dr Synthetic Prescriber", prescriberAddress: i % 2 === 0 ? "12 Test Road, Test Town, 600001" : undefined, patientName: `Synthetic Patient ${i + 1}`, patientAddress: "9 Synthetic Lane, Test Town",
-      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5" }, { drugName: "Synthetic Syrup", quantity: "10" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i) }],
+      lines: i === 1 && flag === "sample" ? [{ drugName: "=SUM(1)+Synthetic Tablet", quantity: "2.5", manufacturer: "Synthetic Labs", batchNo: "SB-001", expiryDate: "2028-03-31" }, { drugName: "Synthetic Syrup", quantity: "10", manufacturer: "Synthetic Labs", batchNo: "SB-002", expiryDate: "2028-06-30" }] : [{ drugName: `Synthetic Tablet ${i + 1}`, quantity: String(10 + i), manufacturer: "Synthetic Labs", batchNo: `SB-${String(i + 1).padStart(3, "0")}`, expiryDate: "2028-03-31" }],
       saleNumber: i % 3 === 0 ? `INV/26-27/${String(i + 1).padStart(6, "0")}` : undefined,
     };
   });
@@ -9848,11 +10354,11 @@ const registerHandlers = [
   http.get(`${API}/compliance/registers/entries/export`, withAuth(({ user, request }) => {
     const r = registerCheck(user, request);
     if (r.error) return r.error;
-    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Sale number", "Keep until"];
+    const header = ["Date", "Rx number", "Schedule", "Branch", "Prescriber", "Prescriber address", "Patient", "Patient address", "Drug", "Quantity", "Manufacturer", "Batch", "Expiry", "Sale number", "Keep until"];
     const lines = [header.map(registerCsvCell).join(",")];
     for (const e of r.rows.map(registerView)) {
       for (const l of e.lines.length ? e.lines : [undefined]) {
-        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
+        lines.push([e.rxDate, e.rxNumber, e.schedule, e.branchName, e.prescriberName, e.prescriberAddress, e.patientName, e.patientAddress, l?.drugName, l?.quantity, l?.manufacturer, l?.batchNo, l?.expiryDate, e.saleNumber, e.keepUntil].map(registerCsvCell).join(","));
       }
     }
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -9901,6 +10407,9 @@ const alertWarnings = (i: AlertItem) => {
   ];
 };
 const alertRow = (i: AlertItem, tenantId: string) => {
+  seedCeilings(tenantId);
+  const today = new Date().toISOString().slice(0, 10);
+  const cap = mockCeilings.find((c) => c.tenantId === tenantId && c.itemId === i.id && c.validFrom <= today && (c.validTo ?? "9999-12-31") >= today);
   const hit = mockBanned.filter((e) => e.tenantId === tenantId && e.status === "ACTIVE" && e.itemId === i.id).sort((a, b) => b.notifiedOn.localeCompare(a.notifiedOn))[0];
   const restricted = isRestricted(i);
   return {
@@ -9915,6 +10424,7 @@ const alertRow = (i: AlertItem, tenantId: string) => {
     rxRequired: i.rxRequired,
     warnings: restricted ? alertWarnings(i) : [],
     banned: hit ? { active: true, kind: hit.kind, title: hit.title, batchNo: hit.batchNo, referenceNo: hit.referenceNo, entryCount: 1 } : undefined,
+    ceiling: cap ? { ceilingPrice: cap.ceilingPrice, validFrom: cap.validFrom, validTo: cap.validTo, notificationNo: cap.notificationNo } : undefined,
     source: i.schedule ? mockRules.get(i.schedule)?.source : undefined,
   };
 };
@@ -10248,11 +10758,13 @@ export const builtHandlers = [
   ...shortcutHandlers,
   // before the item routes: /items/search must not be read as /items/:id
   ...purchaseEntryHandlers,
+  ...booksHandlers,
   ...reorderHandlers,
   ...platformHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
   ...platformReleaseHandlers,
+  ...platformSecurityHandlers,
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {
     const b = await body(request);
@@ -10710,6 +11222,8 @@ export const builtHandlers = [
   ...addItemHandlers, // before itemHandlers: /items/add-options and /items/hsn-tax must not match /items/:id
   ...itemHandlers,
   ...categoryHandlers,
+  ...warehouseHandlers,
+  ...imageHandlers,
   ...saltHandlers,
   ...brandHandlers,
   ...manufacturerHandlers,
@@ -10721,11 +11235,13 @@ export const builtHandlers = [
   ...companyProfileHandlers,
   ...branchHandlers,
   ...bulkHandlers, // /bulk-updates/preview is registered before /bulk-updates/:id
+  ...complianceGateHandlers,
   ...importHandlers, // /imports/types and /imports/:id/... are distinct paths; none shadows another
   ...settingsHandlers,
   ...bankHandlers,
   ...licenseHandlers,
   ...choiceHandlers,
+  ...channelHandlers,
   ...wholesaleHandlers,
   ...financeHandlers,
   ...partyTermHandlers,
@@ -10789,6 +11305,7 @@ export const builtHandlers = [
   ...bannedHandlers,
   ...alertHandlers,
   ...schemeHandlers,
+  ...tradeHandlers,
   ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

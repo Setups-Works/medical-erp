@@ -7,6 +7,7 @@ import { isApiError, type Counter, type DeviceOptions, type PrinterProfile } fro
 import { Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
 import { counterForm, DEVICE_NAME_MAX, NO_PRINTER_PROFILE, type CounterFormValues } from "@meno/validation";
 import { applyApiError } from "@/lib/problem";
+import { POS_COLUMN_OPTIONS } from "@/features/pos/columns";
 import { useChangeCounter, useCreateCounter } from "../queries";
 import { COUNTER_CODE_FIELDS, STALE_MESSAGE } from "../utils";
 
@@ -24,11 +25,13 @@ export function CounterForm({ counter, options, profiles, onDone, onReload }: { 
       name: counter?.name ?? "",
       printerProfileId: counter?.printerProfileId ?? NO_PRINTER_PROFILE,
       hasCashDrawer: counter?.hasCashDrawer ?? false,
+      visibleLineColumns: counter?.visibleLineColumns ?? POS_COLUMN_OPTIONS.map(({ value }) => value),
       active: counter?.active ?? true,
     },
   });
   const { errors, isSubmitting } = form.formState;
   const branchId = form.watch("branchId");
+  const visibleLineColumns = form.watch("visibleLineColumns");
   // Active profiles of the chosen branch; the counter's current one stays visible even if it was made inactive since.
   const choices = [
     { value: NO_PRINTER_PROFILE, label: "No printer profile" },
@@ -42,8 +45,8 @@ export function CounterForm({ counter, options, profiles, onDone, onReload }: { 
     setStale(false);
     const printerProfileId = v.printerProfileId === NO_PRINTER_PROFILE ? undefined : v.printerProfileId;
     try {
-      if (counter) await change.mutateAsync({ id: counter.id ?? "", version: counter.version ?? 0, body: { name: v.name, printerProfileId, hasCashDrawer: v.hasCashDrawer, active: v.active } });
-      else await create.mutateAsync({ branchId: v.branchId, name: v.name, printerProfileId, hasCashDrawer: v.hasCashDrawer });
+      if (counter) await change.mutateAsync({ id: counter.id ?? "", version: counter.version ?? 0, body: { name: v.name, printerProfileId, hasCashDrawer: v.hasCashDrawer, active: v.active, visibleLineColumns: v.visibleLineColumns } });
+      else await create.mutateAsync({ branchId: v.branchId, name: v.name, printerProfileId, hasCashDrawer: v.hasCashDrawer, visibleLineColumns: v.visibleLineColumns });
     } catch (e) {
       if (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT") return setStale(true);
       setFormError(applyApiError(e, form.setError, COUNTER_CODE_FIELDS));
@@ -92,6 +95,28 @@ export function CounterForm({ counter, options, profiles, onDone, onReload }: { 
           <span className="block text-[12.5px] text-ink-3">Opening it from MENO needs the desktop app, which isn't built yet.</span>
         </span>
       </label>
+      <fieldset className="flex flex-col gap-2 rounded-tile border border-line p-3" data-testid="counter-pos-columns">
+        <legend className="px-1 text-[13px] font-medium text-ink">POS line columns</legend>
+        <p className="text-[12px] text-ink-3">Choose optional fields for this counter. They are hidden automatically on narrow screens.</p>
+        <div className="grid gap-1 sm:grid-cols-2">
+          {POS_COLUMN_OPTIONS.map(({ value, label }) => (
+            <label key={value} className="flex min-h-9 cursor-pointer items-center gap-2 text-[13px] text-ink">
+              <Checkbox
+                checked={visibleLineColumns.includes(value)}
+                onChange={(event) => {
+                  const selected = new Set(form.getValues("visibleLineColumns"));
+                  if (event.target.checked) selected.add(value);
+                  else selected.delete(value);
+                  form.setValue("visibleLineColumns", [...selected], { shouldDirty: true, shouldValidate: true });
+                }}
+                data-testid={`counter-column-${value}`}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        {errors.visibleLineColumns?.message && <p className="text-[12px] text-critical" role="alert">{errors.visibleLineColumns.message}</p>}
+      </fieldset>
       {counter && (
         <div className="flex flex-col gap-1">
           <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">

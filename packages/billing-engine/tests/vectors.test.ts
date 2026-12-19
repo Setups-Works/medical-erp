@@ -43,7 +43,7 @@ function run(c: Case): unknown {
   const { fn, ...input } = c.input;
   if (!fn) {
     const inv = input as unknown as engine.InvoiceInput & { lines: (engine.LineInput & { gstRate: string })[] };
-    return engine.invoiceToStrings(engine.calcInvoice({ mode: inv.mode, intraState: inv.intraState, lines: inv.lines }));
+    return engine.invoiceToStrings(engine.calcInvoice({ mode: inv.mode, intraState: inv.intraState, lines: inv.lines, discountOrder: inv.discountOrder }));
   }
   const f = FNS[fn];
   if (!f) throw new Error(`No engine function for "${fn}"`);

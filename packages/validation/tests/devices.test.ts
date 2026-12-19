@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { counterForm, DEVICE_NAME_MAX, deviceRegistration, printerProfileForm } from "../src/devices";
+import { counterForm, DEVICE_NAME_MAX, deviceRegistration, POS_LINE_COLUMNS, printerProfileForm } from "../src/devices";
 
 const branchId = "0192f3a4-0000-7000-8000-000000000001";
 
@@ -52,7 +52,7 @@ describe("printerProfileForm", () => {
 });
 
 describe("counterForm", () => {
-  const good = { branchId: BRANCH, name: "Counter 1", printerProfileId: "none", hasCashDrawer: false, active: true };
+  const good = { branchId: BRANCH, name: "Counter 1", printerProfileId: "none", hasCashDrawer: false, visibleLineColumns: [...POS_LINE_COLUMNS], active: true };
 
   it("accepts a counter with no printer profile", () => {
     expect(counterForm.safeParse(good).success).toBe(true);
@@ -62,5 +62,12 @@ describe("counterForm", () => {
     expect(counterForm.safeParse({ ...good, branchId: "" }).error?.issues[0]?.message).toBe("Choose a branch.");
     expect(counterForm.safeParse({ ...good, name: "   " }).error?.issues[0]?.message).toContain("Enter a name");
     expect(counterForm.safeParse({ ...good, name: "y".repeat(61) }).success).toBe(false);
+  });
+
+  it("accepts a configured column subset but rejects duplicate or unknown columns", () => {
+    expect(counterForm.safeParse({ ...good, visibleLineColumns: ["MRP", "GST"] }).success).toBe(true);
+    expect(counterForm.safeParse({ ...good, visibleLineColumns: ["MRP", "MRP"] }).error?.issues[0]?.message)
+      .toBe("Choose each optional POS column at most once.");
+    expect(counterForm.safeParse({ ...good, visibleLineColumns: ["UNKNOWN"] }).success).toBe(false);
   });
 });

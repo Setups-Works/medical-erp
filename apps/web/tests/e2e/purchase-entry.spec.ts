@@ -37,4 +37,35 @@ test.describe("purchase invoice entry", () => {
     await page.getByTestId("purchase-reverse").click();
     await expect(page.getByTestId("purchase-status")).toHaveText("REVERSED");
   });
+
+  test("attaches the supplier's bill to a saved invoice and keeps a rate contract", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/invoices/new/");
+    await page.getByTestId("purchase-supplier-picker-results").getByRole("button").first().click();
+
+    // A contract can be added as soon as a supplier is chosen.
+    await page.getByTestId("contract-add").click();
+    await page.getByTestId("contract-medicine-search").fill("para");
+    await page.getByTestId("contract-medicine-results").getByRole("button").first().click();
+    await page.getByLabel("Agreed rate (PTR)").fill("90");
+    await page.getByTestId("contract-save").click();
+    await expect(page.getByTestId("contract-row")).toHaveCount(1);
+
+    await page.getByTestId("purchase-number").fill("SI-ATT");
+    await page.getByTestId("purchase-freight").fill("60.50");
+    await page.getByTestId("purchase-medicine-picker-search").fill("para");
+    await page.getByTestId("purchase-medicine-picker-results").getByRole("button").first().click();
+    await page.getByTestId("line-0-batchNo").fill("B1");
+    await page.getByTestId("line-0-expiry").fill("12/2099");
+    await page.getByTestId("line-0-qty").fill("10");
+    await page.getByTestId("line-0-rate").fill("100");
+    await page.getByTestId("line-0-mrp").fill("150");
+    await page.getByTestId("purchase-save").click();
+    await expect(page.getByTestId("purchase-status")).toHaveText("DRAFT");
+
+    await page.getByTestId("attachment-file").setInputFiles({ name: "bill.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
+    await expect(page.getByTestId("attachment-row")).toContainText("bill.pdf");
+    await page.getByTestId("attachment-row").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByTestId("attachment-row")).toHaveCount(0);
+  });
 });

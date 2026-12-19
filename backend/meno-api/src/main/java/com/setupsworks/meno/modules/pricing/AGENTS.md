@@ -6,11 +6,17 @@
 Price lists, schemes (free qty, %), discount rules, price calculation engine.
 
 ## Owns tables
-**Built:** `free_qty_scheme` (V202612041600, PRC-04). Planned: price_list, price_list_item, scheme (P5 trade schemes), discount_rule, price_history
+**Built:** `free_qty_scheme` (V202612041600, PRC-04). `trade_scheme` (V202612183400, PRC-05 / PRC-10 / WHS-08). Planned: price_list, price_list_item, discount_rule, price_history
 
 ## What exists (P3)
 - Free quantity management (PRC-04, Hub BE #1126): `FreeQtySchemeController` → `/api/v1/free-qty-schemes` (`GET` list with `q`, `use`, `state`, paging; `GET /{id}` with ETag; `POST`; `PUT /{id}` with If-Match). `FreeQtySchemeService` (permissions `pricing.scheme.view` / `pricing.scheme.manage`, audit entity `FREE_QTY_SCHEME`, saving unchanged values is a no-op), `FreeQtySchemeStore` (JDBC), pure rules in `domain/FreeQtyRules` (quantity pattern, `freeFor`, `state`, `datesOverlap`) with unit tests. "Today" for states is the Asia/Kolkata day.
 - **Builder's rules, Prakalya to confirm (Hub #1126):** a scheme is medicine + buy qty + free qty, for SALE / PURCHASE / BOTH, between dates, on or off; no per-party schemes; quantities > 0 and < 100000 with up to 3 decimals; free quantity counts whole slabs only (`floor(billed / buy) × free`, 25 under 10 + 1 = 2); no two active schemes of one medicine overlapping in use and dates (also a DB trigger); invoices and GST are not touched yet.
+
+## What exists (P5): trade schemes (Hub BE #1338 / FE #1339)
+- `/wholesale/schemes`: `TradeSchemeController` → `/api/v1/trade-schemes` (`GET` list with `q`, `kind`, `state`, `partyId`, paging; `GET /{id}` with ETag; `POST`; `PUT /{id}` with If-Match; `POST /evaluate`). `TradeSchemeService` (permissions `pricing.scheme.view` / `.manage`, audit entity `TRADE_SCHEME`, unchanged saves are no-ops), `TradeSchemeStore` (JDBC), pure rules in `domain/TradeSchemeRules` with unit tests. Kind, medicine and retailer are fixed once saved.
+- Kinds: `ITEM_PERCENT` (scheme % on a medicine), `VALUE_PERCENT` (spend X, get Y %), `VALUE_FREE_GOODS` (spend X, get a free medicine, once per bill).
+- **Builder's rules, Prakalya to confirm (Hub #1338):** a retailer-wise scheme replaces the general one (most specific wins: retailer + medicine, retailer, medicine, general); within it the highest spend threshold reached wins; spend is the line value before scheme discounts and GST that the caller passes; no two active schemes of one kind, medicine, retailer and threshold overlap in dates; scheme % and the bill's value % are reported separately and combine with the retailer's trade and cash discount in the order of `pricing.discount_order`. `evaluate` returns that order and the retailer's own defaults (`party::api PartyDiscounts`); it needs `pricing.scheme.view` and saves nothing. Sales / wholesale billing does not call it yet; when it does, snapshot the chosen scheme onto the line and mirror the selection in `packages/billing-engine` with vectors first.
+- Error codes: PRICING_SCHEME_NAME_INVALID, PRICING_DISCOUNT_INVALID, PRICING_AMOUNT_INVALID, PRICING_SCHEME_SHAPE_INVALID (400), PRICING_PARTY_NOT_FOUND (404), PRICING_PARTY_INACTIVE (422); PRICING_SCHEME_OVERLAP, PRICING_QTY_INVALID, PRICING_DATES_INVALID are shared with free quantity.
 
 ## Public API (`pricing.api`)
 PricingEngine.price(PricingRequest) → priced lines

@@ -183,3 +183,11 @@ All rules here are **(mine, Prakalya to confirm)**.
 - Web: `PartyTransportCard` on Supplier and Customer details (transporter picker from the transporters list, two selects from the API's option lists).
 - NOT built: the create supplier / customer forms and imports do not take the defaults (set them on the details page after saving); using them on GRN, delivery or e-way bill documents (none reads them yet); "used by N parties" on the Transporters page; e-way bill generation or filing; mapping the codes to the NIC numeric codes.
 - Outstanding bills (V202612181600): see imports/AGENTS.md; `party_opening_bill` + `OpeningBillStore` + `OpeningBillImportHandler`.
+
+## Built: credit overdue alert (NTF-05, 18-12-2026)
+`CreditOverdueAlertSource` (CREDIT_OVERDUE) over `CreditAlertStore`: DR-side `party_opening_bill` rows of active customers / retailers overdue by the rule's days; weekly repeat; recipients `party.outstanding.view`. Credit-sale invoices join once receipts / allocations exist (none yet). Rules: R-62. The supplier / customer licence reminders (PTY-19) are unchanged.
+
+## Interest and one party in both roles (Hub #1180 / #1181, 19-12-2026)
+- `PartyInterestService` / `PartyInterestStore` / `PartyInterestController`: `GET|PUT /api/v1/parties/{id}/interest` (If-Match = the party's version), rate in % and a basis from the `interest_basis` list, both or neither; the whole feature is the setting `party.interest_enabled` (OFF). `party.api.PartyInterestTerms` is the read facade the report in `reporting` uses.
+- `PartyRoleLinkService` / `PartyRoleLinkStore` / `PartyRoleLinkController`: `GET /api/v1/parties/{id}/role-link`, `POST /api/v1/party-role-links`, `DELETE /api/v1/party-role-links/{id}`. A supplier and a customer that are the same business: both active and not merged, the same GSTIN when both have one, one link per record. `party.api.PartyRoleLinks.pairOf` is the read facade. Netting is only shown (`reporting`), never posted (R-35).
+- Codes: PARTY_INTEREST_OFF / _INCOMPLETE / _RATE_INVALID / _BASIS_INVALID (422), PARTY_ROLE_LINK_EXISTS (409), PARTY_ROLE_LINK_INACTIVE / _GSTIN_DIFFERS (422), PARTY_ROLE_LINK_NOT_FOUND (404).

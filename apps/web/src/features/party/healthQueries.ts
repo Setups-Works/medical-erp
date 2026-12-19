@@ -24,3 +24,12 @@ export function useSaveHealth(id: string) {
     onSettled: () => qc.invalidateQueries({ queryKey: keys.party.customerHealth(id) }),
   });
 }
+
+/** The customer withdraws consent: the profile is erased (DPDP). */
+export function useWithdrawHealthConsent(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.delete("/api/v1/customers/{customerId}/health", { params: { customerId: id } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.party.customerHealth(id) }),
+  });
+}
