@@ -249,10 +249,12 @@ public class PrescriptionService {
             sealedAddress = new PrescriptionStore.SealedAddress(a.ciphertext(), a.nonce(), a.wrappedKey(), a.keyId());
         }
         Instant now = clock.instant();
-        // TODO(SEC-17, R-09): set the retention start date and schedule deletion only after the trigger and exceptions are signed off.
+        // Retention counts from the prescription date (today when none was typed). Deletion itself is SEC-17's job and
+        // is not done here: this only records when the keep-until clock started, so the date is never "undetermined".
+        LocalDate retentionStart = command.rxDate() != null ? command.rxDate() : LocalDate.ofInstant(now, clock.getZone());
         store.insert(new PrescriptionStore.NewPrescription(id, tenantId, command.branchId(), command.invoiceId(), invoiceNumber,
                 schedule, rxNumber, command.rxDate(), sealed.ciphertext(), sealed.nonce(), (short) name.length(),
-                sealed.wrappedKey(), sealed.keyId(), retention.retentionYears(), retention.source(), null, doctorId, doctorName,
+                sealed.wrappedKey(), sealed.keyId(), retention.retentionYears(), retention.source(), retentionStart, doctorId, doctorName,
                 sealedAddress, actor, now));
         store.insertLines(tenantId, id, lines, actor, now);
         // Counts only: the address, drug and batch particulars belong to the register, not to the audit trail.
