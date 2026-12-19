@@ -1553,6 +1553,7 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - POST
           - CLEAR
           - REVERSE
           - DELETE
@@ -1644,6 +1645,7 @@ paths:
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - SALES_INVOICE
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
@@ -1780,6 +1782,7 @@ paths:
           - MERGE
           - EXPORT
           - ACTIVATE
+          - POST
           - CLEAR
           - REVERSE
           - DELETE
@@ -1871,6 +1874,7 @@ paths:
           - ITEM_BUNDLE
           - RETURN_INSPECTION
           - CEILING_PRICE
+          - SALES_INVOICE
           - BANK_ACCOUNT
           - LICENSE
           - SUPPLIER_PAYMENT
@@ -3458,7 +3462,7 @@ paths:
         APPLIED). More waits as PENDING_APPROVAL and changes nothing until a different
         person approves it. expectedCount is the previewed affectedCount; if the live
         count differs nothing is written.
-      operationId: create_8
+      operationId: create_9
       requestBody:
         content:
           application/json:
@@ -7197,7 +7201,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: list_8
+      operationId: list_9
       parameters:
       - in: query
         name: q
@@ -7270,7 +7274,7 @@ paths:
         \ quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two\
         \ active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: create_7
+      operationId: create_8
       requestBody:
         content:
           application/json:
@@ -7421,7 +7425,7 @@ paths:
         \ optional): status (DRAFT, CANCELLED), supplierId, branchId, q (note number,\
         \ supplier challan / bill number or supplier name, 2+ characters), from /\
         \ to (receipt date, inclusive). Needs purchase.grn.view."
-      operationId: list_7
+      operationId: list_8
       parameters:
       - in: query
         name: status
@@ -7514,7 +7518,7 @@ paths:
         \ counts against their pending lines, oldest order first. Send an Idempotency-Key\
         \ (UUID): repeating the request with the same key returns the same note (200)\
         \ instead of a second one."
-      operationId: create_6
+      operationId: create_7
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -15001,7 +15005,7 @@ paths:
       - Platform security
   /api/v1/prescriptions:
     get:
-      operationId: list_6
+      operationId: list_7
       parameters:
       - in: query
         name: purpose
@@ -15076,7 +15080,7 @@ paths:
       tags:
       - Prescriptions
     post:
-      operationId: create_5
+      operationId: create_6
       requestBody:
         content:
           application/json:
@@ -15646,7 +15650,7 @@ paths:
         \ document number, the supplier's invoice number or the supplier's name, 2+\
         \ characters), from / to (invoice date, inclusive). taxTotal = CGST + SGST\
         \ + IGST + cess. Needs purchase.invoice.view."
-      operationId: list_5
+      operationId: list_6
       parameters:
       - in: query
         name: status
@@ -16016,7 +16020,7 @@ paths:
         \ optional): status (DRAFT, ISSUED, CANCELLED), supplierId, branchId, q (order\
         \ number or supplier name, 2+ characters), from / to (order date, inclusive).\
         \ Needs purchase.order.view."
-      operationId: list_4
+      operationId: list_5
       parameters:
       - in: query
         name: status
@@ -16106,7 +16110,7 @@ paths:
         \ but the server stores what is sent. Send an Idempotency-Key (UUID): repeating\
         \ the request with the same key returns the same order (200) instead of a\
         \ second one."
-      operationId: create_4
+      operationId: create_5
       parameters:
       - description: Client-generated UUID; repeat it when retrying the same create
         in: header
@@ -16433,7 +16437,7 @@ paths:
         \ optional): status (DRAFT, POSTED, CANCELLED), supplierId, branchId, reason\
         \ (a code from /options), q (return number or supplier name, 2+ characters),\
         \ from / to (return date, inclusive). Needs returns.purchase.view."
-      operationId: list_3
+      operationId: list_4
       parameters:
       - in: query
         name: status
@@ -16528,7 +16532,7 @@ paths:
         \ line is a batch of that branch, once, for no more than it has on hand; the\
         \ rate is per unit before GST. Nothing leaves stock. Send an Idempotency-Key\
         \ (UUID): the same key returns the same return (200)."
-      operationId: create_3
+      operationId: create_4
       parameters:
       - in: header
         name: Idempotency-Key
@@ -18665,7 +18669,7 @@ paths:
         \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
         \ done on the page (NEW_RETURN, available when the person has returns.sales.manage;\
         \ EXCHANGE, not built so available false with a reason). Needs returns.sales.view."
-      operationId: list_2
+      operationId: list_3
       parameters:
       - in: query
         name: q
@@ -18770,7 +18774,7 @@ paths:
         \ Amounts are a pro-rated snapshot of the sold line. A draft is a record only:\
         \ no stock comes back, no credit note. Send an Idempotency-Key (UUID): the\
         \ same key returns the same return (200)."
-      operationId: create_2
+      operationId: create_3
       parameters:
       - in: header
         name: Idempotency-Key
@@ -19279,7 +19283,7 @@ paths:
         \ invoices left out) and cancelledCount. actions lists what can be done with\
         \ an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available\
         \ false with a reason. Needs sales.invoice.view."
-      operationId: list_10
+      operationId: list_2
       parameters:
       - in: query
         name: q
@@ -19365,6 +19369,44 @@ paths:
       summary: Sales invoices (page envelope)
       tags:
       - Sales invoices
+    post:
+      operationId: create_2
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateResult"
+          description: OK
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/print-options:
+    get:
+      operationId: printOptions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PrintTemplateOption"
+          description: OK
+      tags:
+      - Sales invoices
   /api/v1/sales/invoices/{id}:
     get:
       description: "A posted or cancelled invoice of the tenant: header, customer\
@@ -19408,6 +19450,30 @@ paths:
                 $ref: "#/components/schemas/SalesInvoiceDetail"
           description: SALES_INVOICE_NOT_FOUND
       summary: One sales invoice with its lines
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/post:
+    post:
+      operationId: post
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDetail"
+          description: OK
       tags:
       - Sales invoices
   /api/v1/salts:
@@ -20699,7 +20765,7 @@ paths:
         \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
         \ and money are decimal text with 4 decimals; value is null for a batch with\
         \ no cost."
-      operationId: list_9
+      operationId: list_10
       parameters:
       - in: query
         name: q
@@ -27897,6 +27963,85 @@ components:
       - earlyAccessEnabled
       - enabled
       - name
+    CreateInvoiceRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        compositionScheme:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateLineRequest"
+          maxItems: 500
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+        paymentMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+        printTemplate:
+          type: string
+          maxLength: 30
+          minLength: 0
+        saleType:
+          type: string
+          maxLength: 10
+          minLength: 0
+        tcsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tcsPct:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tdsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+        tdsPct:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - branchId
+      - lines
+      - printTemplate
+      - saleType
+    CreateLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        cashDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        discountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+        itemId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 13
+          minLength: 0
+        specialDiscountPct:
+          type: string
+          maxLength: 6
+          minLength: 0
+      required:
+      - batchId
+      - itemId
+      - qty
     CreateReleaseRequest:
       type: object
       properties:
@@ -27938,6 +28083,17 @@ components:
       - changes
       - entity
       - expectedCount
+    CreateResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        replayed:
+          type: boolean
+        version:
+          type: integer
+          format: int64
     Created:
       type: object
       properties:
@@ -36131,6 +36287,15 @@ components:
           format: uuid
         name:
           type: string
+    PrintTemplateOption:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        paperSize:
+          type: string
     PrinterProfilePage:
       type: object
       properties:
@@ -39126,10 +39291,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalesInvoiceDetailAction"
+        billOfSupply:
+          type: boolean
         branchId:
           type: string
           format: uuid
         branchName:
+          type: string
+        buyerDl:
           type: string
         cancelReason:
           type: string
@@ -39141,6 +39310,8 @@ components:
           format: uuid
         companyName:
           type: string
+        compositionScheme:
+          type: boolean
         createdByName:
           type: string
         customer:
@@ -39162,9 +39333,21 @@ components:
         postedAt:
           type: string
           format: date-time
+        printTemplate:
+          type: string
         saleType:
           type: string
+        sellerDl:
+          type: string
         status:
+          type: string
+        tcsAmount:
+          type: string
+        tcsPct:
+          type: string
+        tdsAmount:
+          type: string
+        tdsPct:
           type: string
         totals:
           $ref: "#/components/schemas/SalesInvoiceDetailTotals"

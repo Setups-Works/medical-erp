@@ -72,6 +72,9 @@ SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDIT
 1. Posting: price → tax → compliance check → consume stock → number → save → event, all in one transaction.
 2. Idempotency-Key mandatory on post.
 3. Retail vs wholesale behaviour switched by edition, not by duplicated code.
+4. `/sales/invoices/new` creates and posts draft invoices; `sales_print_template` supplies print formats, never a hard-coded rate or GST option.
+5. GST-07 composition/bill-of-supply and GST-08 TCS/TDS are configuration-gated OFF until Prakalya/CA sign-off.
+6. Party discount defaults are copied onto sales-line snapshots; later party changes do not alter a posted document.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
