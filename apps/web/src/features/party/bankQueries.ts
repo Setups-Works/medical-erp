@@ -29,3 +29,14 @@ export function useDecideBankChange(id: string) {
     withdraw: useMutation({ mutationFn: (changeId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw", { params: { supplierId: id, changeId } }), onSettled: done }),
   };
 }
+
+/** Several accounts (PTY-20): an extra account, removing one, and choosing which one payments use. */
+export function useBankAccounts(id: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: keys.party.supplierBank(id) });
+  return {
+    add: useMutation({ mutationFn: (body: SupplierBankRequest) => api.post("/api/v1/suppliers/{supplierId}/bank-account/accounts", { params: { supplierId: id }, body }), gcTime: 0, onSettled: done }),
+    remove: useMutation({ mutationFn: (accountId: string) => api.delete("/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}", { params: { supplierId: id, accountId } }), onSettled: done }),
+    makeMain: useMutation({ mutationFn: (accountId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}/make-primary", { params: { supplierId: id, accountId } }), onSettled: done }),
+  };
+}

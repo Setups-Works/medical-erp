@@ -43,11 +43,13 @@ const mockCustomerHealth: Record<string, { gender?: string; birthYear?: number; 
 // Income-tax / MSME (PTY-22, PTY-23) and payment reminders (PTY-21), per party. Settings are on in the mock.
 type MockTax = { pan?: string; relatedParty: boolean; tdsApplicable: boolean; tdsSection?: string; msmeCategory?: string; udyamNo?: string; msmeAgreementDays?: number; version: number };
 const mockTax: Record<string, MockTax> = {};
-const mockReminders: Record<string, { daysBefore: number[]; viaInApp: boolean; viaSms: boolean; version: number }> = {};
+type MockReminder = { daysBefore: number[]; viaInApp: boolean; viaSms: boolean; viaEmail: boolean; viaWhatsapp: boolean; whatsappOptIn: boolean; overdueEveryDays?: number; version: number };
+const mockReminders: Record<string, MockReminder> = {};
+const mockUdyamFiles: Record<string, string> = {};
 const TDS_SECTIONS = [{ code: "194Q", label: "194Q - purchase of goods" }, { code: "194C", label: "194C - contractors" }, { code: "194J", label: "194J - professional or technical fees" }];
 const MSME_CATEGORIES = [{ code: "NOT_APPLICABLE", label: "Not applicable" }, { code: "MICRO", label: "Micro" }, { code: "SMALL", label: "Small" }, { code: "MEDIUM", label: "Medium" }];
-const taxView = (id: string, m: MockTax | undefined) => ({ partyId: id, partyType: "SUPPLIER", gstin: undefined, pan: m?.pan, relatedParty: m?.relatedParty ?? false, tdsApplicable: m?.tdsApplicable ?? false, tdsSection: m?.tdsSection, msmeCategory: m?.msmeCategory, udyamNo: m?.udyamNo, msmeAgreementDays: m?.msmeAgreementDays, msmeMaxDays: 45, version: m?.version ?? 0, tdsSections: TDS_SECTIONS, msmeCategories: MSME_CATEGORIES });
-const reminderView = (id: string, m: { daysBefore: number[]; viaInApp: boolean; viaSms: boolean; version: number } | undefined) => ({ partyId: id, partyType: "SUPPLIER", featureOn: true, configured: Boolean(m), daysBefore: m?.daysBefore ?? [], viaInApp: m?.viaInApp ?? true, viaSms: m?.viaSms ?? false, smsAvailable: false, version: m?.version ?? 0 });
+const taxView = (id: string, m: MockTax | undefined) => ({ hasUdyamCertificate: false, partyId: id, partyType: "SUPPLIER", gstin: undefined, pan: m?.pan, relatedParty: m?.relatedParty ?? false, tdsApplicable: m?.tdsApplicable ?? false, tdsSection: m?.tdsSection, msmeCategory: m?.msmeCategory, udyamNo: m?.udyamNo, msmeAgreementDays: m?.msmeAgreementDays, msmeMaxDays: 45, version: m?.version ?? 0, tdsSections: TDS_SECTIONS, msmeCategories: MSME_CATEGORIES });
+const reminderView = (id: string, m: MockReminder | undefined) => ({ partyId: id, partyType: "SUPPLIER", featureOn: true, configured: Boolean(m), daysBefore: m?.daysBefore ?? [], viaInApp: m?.viaInApp ?? true, viaSms: m?.viaSms ?? false, viaEmail: m?.viaEmail ?? false, viaWhatsapp: m?.viaWhatsapp ?? false, whatsappOptIn: m?.whatsappOptIn ?? false, overdueEveryDays: m?.overdueEveryDays, overdueMaxSends: 4, smsAvailable: false, emailAvailable: false, whatsappAvailable: false, hasEmail: false, hasPhone: false, version: m?.version ?? 0 });
 // A bank change whose holder name contains "approval" waits for a second person (the mock has one user, so it can only be withdrawn).
 const mockBankPending: Record<string, { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; requestedAt: string; mine: boolean }> = {};
 const mockInterest: Record<string, { ratePct?: string; basis?: string; version: number }> = {};
@@ -55,7 +57,9 @@ const mockPartyAdjustments: { tenantId: string; id: string; kind: string; docNo:
 const mockRoleLinks: { id: string; tenantId: string; supplierId: string; supplierName: string; customerId: string; customerName: string }[] = [];
 const INTEREST_BASES = [{ code: "SIMPLE_365", label: "Simple interest, 365-day year" }, { code: "SIMPLE_360", label: "Simple interest, 360-day year" }, { code: "COMPOUND_MONTHLY", label: "Compound interest, monthly" }];
 const CONSENT_TEXT = "I agree that this pharmacy may record my health details to dispense medicines safely.";
-const mockSupplierBank: Record<string, { holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; updatedAt: string; version: number }> = {};
+const mockSupplierBank: Record<string, { id?: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; upiId?: string; primary?: boolean; updatedAt: string; version: number }> = {};
+const mockBankOthers: Record<string, { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; upiId?: string; primary: boolean; updatedAt: string; version: number }[]> = {};
+const bankView = (k: string) => ({ account: mockSupplierBank[k] ? { ...mockSupplierBank[k], id: mockSupplierBank[k]!.id ?? "main", primary: true } : null, others: mockBankOthers[k] ?? [], pending: mockBankPending[k], approvalRequired: true, maxAccounts: 3 });
 
 const API = "*/api/v1";
 
@@ -2947,7 +2951,7 @@ const customerHandlers = [
   // Interest on overdue (PTY-29), one party in both roles (PTY-25). Both settings are on in the mock.
   http.get(`${API}/parties/:id/tax`, withAuth(({ tenant, params }) => {
     const m = mockTax[`${tenant.id}:${String(params.id)}`];
-    return HttpResponse.json(taxView(String(params.id), m), { headers: { ETag: `"${m?.version ?? 0}"` } });
+    return HttpResponse.json({ ...taxView(String(params.id), m), hasUdyamCertificate: Boolean(mockUdyamFiles[`${tenant.id}:${String(params.id)}`]) }, { headers: { ETag: `"${m?.version ?? 0}"` } });
   })),
   http.put(`${API}/parties/:id/tax`, withAuth(async ({ tenant, user, params, request }) => {
     if (!permissionsOf(user).includes("party.tax.manage")) return denied();
@@ -2961,6 +2965,24 @@ const customerHandlers = [
     mockTax[key] = { ...b, tdsSection: b.tdsApplicable ? b.tdsSection : undefined, version: (m?.version ?? 0) + 1 };
     return HttpResponse.json(taxView(String(params.id), mockTax[key]), { headers: { ETag: `"${mockTax[key]!.version}"` } });
   })),
+  http.put(`${API}/parties/:id/udyam-certificate`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).includes("party.tax.manage")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    if (!mockTax[key]?.udyamNo) return problem(422, "PARTY_UDYAM_REQUIRED", "Save the supplier's Udyam number first, then upload its certificate.");
+    const file = (await request.formData()).get("file") as File | null;
+    if (!file || !/\.(pdf|jpe?g|png)$/i.test(file.name)) return invalid("FILES_TYPE_NOT_ALLOWED", "Upload a PDF, JPEG or PNG.");
+    mockUdyamFiles[key] = file.type || "application/pdf";
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.get(`${API}/parties/:id/udyam-certificate`, withAuth(({ tenant, params }) => {
+    const type = mockUdyamFiles[`${tenant.id}:${String(params.id)}`];
+    return type ? new HttpResponse("synthetic certificate", { headers: { "Content-Type": type } }) : problem(404, "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "No certificate has been uploaded.");
+  })),
+  http.delete(`${API}/parties/:id/udyam-certificate`, withAuth(({ tenant, user, params }) => {
+    if (!permissionsOf(user).includes("party.tax.manage")) return denied();
+    delete mockUdyamFiles[`${tenant.id}:${String(params.id)}`];
+    return new HttpResponse(null, { status: 204 });
+  })),
   http.get(`${API}/parties/:id/reminders`, withAuth(({ tenant, params }) => {
     const m = mockReminders[`${tenant.id}:${String(params.id)}`];
     return HttpResponse.json(reminderView(String(params.id), m), { headers: { ETag: `"${m?.version ?? 0}"` } });
@@ -2971,8 +2993,8 @@ const customerHandlers = [
     const m = mockReminders[key];
     const shown = request.headers.get("If-Match")?.replaceAll('"', "");
     if ((m ? String(m.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
-    const b = (await request.json()) as { daysBefore: number[]; viaInApp: boolean; viaSms: boolean };
-    if (!b.viaInApp && !b.viaSms) return problem(422, "PARTY_REMINDER_CHANNEL_REQUIRED", "Choose at least one way to remind.");
+    const b = (await request.json()) as Omit<MockReminder, "version">;
+    if (!b.viaInApp && !b.viaSms && !b.viaEmail && !b.viaWhatsapp) return problem(422, "PARTY_REMINDER_CHANNEL_REQUIRED", "Choose at least one way to remind.");
     mockReminders[key] = { ...b, daysBefore: [...b.daysBefore].sort((x, y) => x - y), version: m ? m.version + 1 : 0 };
     return HttpResponse.json(reminderView(String(params.id), mockReminders[key]), { headers: { ETag: `"${mockReminders[key]!.version}"` } });
   })),
@@ -4770,19 +4792,47 @@ const bankHandlers = [
     withAuth(({ tenant, user, params }) => {
       if (!permissionsOf(user).includes("party.supplier.view")) return denied();
       const k = `${tenant.id}:${String(params.supplierId)}`;
-      return HttpResponse.json({ account: mockSupplierBank[k] ?? null, pending: mockBankPending[k], approvalRequired: true });
+      return HttpResponse.json(bankView(k));
     }),
   ),
   http.post(`${API}/suppliers/:supplierId/bank-account/changes/:changeId/withdraw`, withAuth(({ tenant, params }) => {
     const k = `${tenant.id}:${String(params.supplierId)}`;
     delete mockBankPending[k];
-    return HttpResponse.json({ account: mockSupplierBank[k] ?? null, approvalRequired: true });
+    return HttpResponse.json(bankView(k));
+  })),
+  http.post(`${API}/suppliers/:supplierId/bank-account/accounts`, withAuth(async ({ tenant, user, request, params }) => {
+    if (!permissionsOf(user).includes("party.bank.manage")) return denied();
+    const k = `${tenant.id}:${String(params.supplierId)}`;
+    const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; upiId?: string };
+    if (!mockSupplierBank[k]) return problem(409, "PAYMENT_BANK_PRIMARY_FIRST", "Add the main bank account first.");
+    if (1 + (mockBankOthers[k]?.length ?? 0) >= 3) return problem(422, "PAYMENT_BANK_TOO_MANY", "A supplier can have up to 3 bank accounts.");
+    const known = MOCK_IFSC[b.ifsc.toUpperCase()];
+    (mockBankOthers[k] ??= []).push({ id: `acc-${(mockBankOthers[k]?.length ?? 0) + 1}`, holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName: known?.bank ?? b.bankName ?? "Bank", branchName: known?.branch ?? b.branchName ?? "Branch", accountLast4: b.accountNumber.slice(-4), upiId: b.upiId?.toLowerCase(), primary: false, updatedAt: new Date().toISOString(), version: 0 });
+    return HttpResponse.json(bankView(k));
+  })),
+  http.delete(`${API}/suppliers/:supplierId/bank-account/accounts/:accountId`, withAuth(({ tenant, user, params }) => {
+    if (!permissionsOf(user).includes("party.bank.manage")) return denied();
+    const k = `${tenant.id}:${String(params.supplierId)}`;
+    mockBankOthers[k] = (mockBankOthers[k] ?? []).filter((o) => o.id !== params.accountId);
+    return HttpResponse.json(bankView(k));
+  })),
+  http.post(`${API}/suppliers/:supplierId/bank-account/accounts/:accountId/make-primary`, withAuth(({ tenant, user, params }) => {
+    if (!permissionsOf(user).includes("party.bank.approve")) return denied();
+    const k = `${tenant.id}:${String(params.supplierId)}`;
+    const others = mockBankOthers[k] ?? [];
+    const chosen = others.find((o) => o.id === params.accountId);
+    const old = mockSupplierBank[k];
+    if (chosen && old) {
+      mockBankOthers[k] = [...others.filter((o) => o.id !== chosen.id), { ...old, id: old.id ?? "main", primary: false, upiId: old.upiId }];
+      mockSupplierBank[k] = { ...chosen, id: chosen.id, version: old.version + 1 };
+    }
+    return HttpResponse.json(bankView(k));
   })),
   http.put(
     `${API}/suppliers/:supplierId/bank-account`,
     withAuth(async ({ tenant, user, request, params }) => {
       if (!permissionsOf(user).includes("party.bank.manage")) return denied();
-      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string };
+      const b = (await request.json()) as { holderName: string; ifsc: string; bankName?: string; branchName?: string; accountNumber: string; confirmAccountNumber: string; upiId?: string };
       if (b.accountNumber !== b.confirmAccountNumber) return invalid("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
       const known = MOCK_IFSC[b.ifsc.toUpperCase()];
       const bankName = known?.bank ?? b.bankName?.trim();
@@ -4793,13 +4843,13 @@ const bankHandlers = [
       const current = mockSupplierBank[key];
       const shown = request.headers.get("If-Match")?.replaceAll('"', "");
       if ((current ? String(current.version) : undefined) !== shown) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
-      const account = { holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), updatedAt: new Date().toISOString(), version: current ? current.version + 1 : 0 };
+      const account = { holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), upiId: b.upiId?.toLowerCase(), updatedAt: new Date().toISOString(), version: current ? current.version + 1 : 0 };
       if (b.holderName.toLowerCase().includes("approval")) {
         mockBankPending[key] = { id: "chg-1", holderName: b.holderName.trim(), ifsc: b.ifsc.toUpperCase(), bankName, branchName, accountLast4: b.accountNumber.slice(-4), requestedAt: new Date().toISOString(), mine: true };
-        return HttpResponse.json({ account: current ?? null, pending: mockBankPending[key], approvalRequired: true });
+        return HttpResponse.json(bankView(key));
       }
       mockSupplierBank[key] = account;
-      return HttpResponse.json({ account });
+      return HttpResponse.json(bankView(key));
     }),
   ),
   http.get(

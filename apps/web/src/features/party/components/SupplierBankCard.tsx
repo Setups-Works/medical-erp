@@ -5,12 +5,12 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { SupplierBank } from "@meno/api-client";
 import { Button, Callout, Card, Field, Input, Skeleton } from "@meno/ui";
-import { IFSC_PATTERN, newBankAccountForm, type NewBankAccountFormInput, type NewBankAccountFormValues } from "@meno/validation";
+import { IFSC_PATTERN, supplierBankForm, type SupplierBankFormInput, type SupplierBankFormValues } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useIfsc } from "@/features/reference/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useDecideBankChange, useSaveSupplierBank, useSupplierBank } from "../bankQueries";
+import { useBankAccounts, useDecideBankChange, useSaveSupplierBank, useSupplierBank } from "../bankQueries";
 
 const API_FIELDS = {
   PAYMENT_BANK_HOLDER_INVALID: "holderName",
@@ -19,16 +19,19 @@ const API_FIELDS = {
   PAYMENT_BANK_NUMBER_MISMATCH: "confirmAccountNumber",
   PAYMENT_BANK_NAME_REQUIRED: "bankName",
   PAYMENT_BANK_BRANCH_REQUIRED: "branchName",
+  PAYMENT_BANK_UPI_INVALID: "upiId",
 } as const;
 
 type Account = NonNullable<SupplierBank["account"]>;
 
-function BankForm({ supplierId, current, onDone }: { supplierId: string; current?: Account; onDone: () => void }) {
+/** The main account when `extra` is false (replaces `current`), another account when true. */
+function BankForm({ supplierId, current, extra, onDone }: { supplierId: string; current?: Account; extra?: boolean; onDone: () => void }) {
   const save = useSaveSupplierBank(supplierId);
+  const accounts = useBankAccounts(supplierId);
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<NewBankAccountFormInput, unknown, NewBankAccountFormValues>({
-    resolver: zodResolver(newBankAccountForm),
-    defaultValues: { holderName: current?.holderName ?? "", ifsc: current?.ifsc ?? "", bankName: "", branchName: "", accountNumber: "", confirmAccountNumber: "" },
+  const form = useForm<SupplierBankFormInput, unknown, SupplierBankFormValues>({
+    resolver: zodResolver(supplierBankForm),
+    defaultValues: { holderName: current?.holderName ?? "", ifsc: current?.ifsc ?? "", bankName: "", branchName: "", accountNumber: "", confirmAccountNumber: "", upiId: current?.upiId ?? "" },
   });
   const { errors, isSubmitting } = form.formState;
   const code = (useWatch({ control: form.control, name: "ifsc" }) ?? "").trim().toUpperCase();
@@ -40,7 +43,9 @@ function BankForm({ supplierId, current, onDone }: { supplierId: string; current
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await save.mutateAsync({ body: { ...v, bankName: v.bankName || undefined, branchName: v.branchName || undefined }, version: current?.version });
+      const body = { ...v, bankName: v.bankName || undefined, branchName: v.branchName || undefined, upiId: v.upiId || undefined };
+      if (extra) await accounts.add.mutateAsync(body);
+      else await save.mutateAsync({ body, version: current?.version });
       onDone();
     } catch (e) {
       setFormError(applyApiError(e, form.setError, API_FIELDS));
@@ -73,6 +78,9 @@ function BankForm({ supplierId, current, onDone }: { supplierId: string; current
       <Field label="Type the account number again" error={errors.confirmAccountNumber?.message}>
         <Input inputMode="numeric" maxLength={18} className="font-mono" onPaste={(e) => e.preventDefault()} data-testid="supplier-bank-confirm" {...form.register("confirmAccountNumber")} />
       </Field>
+      <Field label="UPI ID" error={errors.upiId?.message} optional hint="Like name@bank. Only the bank can say it exists.">
+        <Input maxLength={100} className="font-mono lowercase" data-testid="supplier-bank-upi" {...form.register("upiId")} />
+      </Field>
       <div className="flex items-center justify-end gap-1">
         <Button variant="ghost" size="sm" onClick={onDone}>
           Cancel
@@ -90,6 +98,8 @@ export function SupplierBankCard({ supplierId }: { supplierId: string }) {
   const bank = useSupplierBank(supplierId);
   const permissions = usePermissions();
   const [open, setOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const accounts = useBankAccounts(supplierId);
   const canManage = permissions.has("party.bank.manage");
   const account = bank.data?.account;
   const pending = bank.data?.pending;
@@ -117,6 +127,9 @@ export function SupplierBankCard({ supplierId }: { supplierId: string }) {
       <FormSheet open={open} title={account ? "Change bank account" : "Add bank account"} onClose={() => setOpen(false)}>
         <BankForm supplierId={supplierId} current={account ?? undefined} onDone={() => setOpen(false)} />
       </FormSheet>
+      <FormSheet open={addOpen} title="Add another bank account" onClose={() => setAddOpen(false)}>
+        <BankForm supplierId={supplierId} extra onDone={() => setAddOpen(false)} />
+      </FormSheet>
       {bank.isError ? (
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void bank.refetch()}>Try again</Button>}>
           {problemMessage(bank.error, "Couldn't load the bank account.")}
@@ -128,17 +141,42 @@ export function SupplierBankCard({ supplierId }: { supplierId: string }) {
           <span className="block font-medium">{account.holderName}</span>
           <span className="block text-[12.5px] text-ink-3">
             {account.bankName}, {account.branchName} · <span className="font-mono">{account.ifsc}</span> · ending <span className="font-mono tabular-nums">{account.accountLast4}</span>
+            {account.upiId && <> · UPI <span className="font-mono" data-testid="supplier-bank-upi-shown">{account.upiId}</span></>}
           </span>
         </p>
       ) : (
         <p className="text-[13px] text-ink-3">No bank account recorded.</p>
       )}
+      {(bank.data?.others ?? []).length > 0 && (
+        <ul className="flex flex-col divide-y divide-line border-t border-line text-[13px]" data-testid="supplier-bank-others">
+          {(bank.data?.others ?? []).map((o) => (
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid="supplier-bank-other">
+              <span>
+                <span className="block text-ink">{o.holderName}</span>
+                <span className="block text-[12.5px] text-ink-3">
+                  {o.bankName}, {o.branchName} · ending <span className="font-mono tabular-nums">{o.accountLast4}</span>
+                  {o.upiId && <> · UPI <span className="font-mono">{o.upiId}</span></>}
+                </span>
+              </span>
+              <span className="flex gap-1">
+                {permissions.has(bank.data?.approvalRequired ? "party.bank.approve" : "party.bank.manage") && (
+                  <Button variant="outline" size="sm" loading={accounts.makeMain.isPending} onClick={() => void run(() => accounts.makeMain.mutateAsync(o.id ?? ""))} data-testid="supplier-bank-make-main">Make main</Button>
+                )}
+                {canManage && <Button variant="ghost" size="sm" loading={accounts.remove.isPending} onClick={() => void run(() => accounts.remove.mutateAsync(o.id ?? ""))} data-testid="supplier-bank-remove">Remove</Button>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canManage && account && !pending && (bank.data?.others ?? []).length + 1 < (bank.data?.maxAccounts ?? 1) && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setAddOpen(true)} data-testid="supplier-bank-add">Add another account</Button>
+      )}
       {decideError && <Callout tone="critical">{decideError}</Callout>}
       {pending && (
         <Callout tone="warning" data-testid="supplier-bank-pending">
-          <span className="block font-medium">Waiting for approval</span>
+          <span className="block font-medium">{pending.kind === "ADD" ? "Another account is waiting for approval" : "Waiting for approval"}</span>
           <span className="block text-[12.5px]">
-            {pending.holderName}, {pending.bankName}, {pending.branchName} · <span className="font-mono">{pending.ifsc}</span> · ending <span className="font-mono tabular-nums">{pending.accountLast4}</span>. The account above stays in use until a second person approves.
+            {pending.holderName}, {pending.bankName}, {pending.branchName} · <span className="font-mono">{pending.ifsc}</span> · ending <span className="font-mono tabular-nums">{pending.accountLast4}</span>. Nothing changes until a second person approves.
           </span>
           <span className="mt-2 flex flex-wrap gap-2">
             {pending.mine ? (
