@@ -284,6 +284,10 @@ export type StockMovement = S["StockMovement"];
 export type StockMovementPage = S["StockMovementPage"];
 export type FreeQtyScheme = S["FreeQtyScheme"];
 export type FreeQtySchemePage = S["FreeQtySchemePage"];
+// Trade schemes (PRC-05, PRC-10, WHS-08)
+export type TradeScheme = S["TradeScheme"];
+export type TradeSchemePage = S["TradeSchemePage"];
+export type TradeSchemeEvaluation = S["SchemeEvaluation"];
 export type BatchStockLine = S["BatchStockLine"];
 export type BatchStockPage = S["BatchStockPage"];
 export type StockBranch = S["StockBranch"];
