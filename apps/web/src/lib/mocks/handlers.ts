@@ -6657,7 +6657,7 @@ const purchaseInvoiceHandlers = [
 // "error" answers 500. All names and numbers are made up.
 const SALES_MAX_RANGE_DAYS = 366;
 const SALES_ACTION_REASONS: [string, string][] = [
-  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
   ["SHARE", "Sharing an invoice is not built yet."],
   ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
 ];
@@ -6695,7 +6695,7 @@ const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
   };
 });
 const SALES_DETAIL_ACTION_REASONS: [string, string][] = [
-  ["REPRINT", "Reprinting needs the print layouts, which are not built yet."],
+  ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
   ["SHARE_WHATSAPP", "Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."],
   ["SHARE_SMS", "Sharing by SMS needs an SMS provider, which is not set up yet."],
   ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
@@ -6748,10 +6748,72 @@ const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
     cancelReason: cancelled ? "Returned by the customer" : null,
     createdByName: "Sample Cashier",
     version: 0,
-    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "REPRINT" && !cancelled, reason })),
   };
 };
+// Bill reprint: copies printed so far per invoice (in memory, a reload resets it). Copy 1 is the original, later ones are duplicates.
+const mockPrints = new Map<string, { copyNo: number; template: string; printedByName: string; printedAt: string }[]>();
+const mockPrintKeys = new Map<string, string>();
+const PRINT_TEMPLATES = [
+  { code: "THERMAL_2", name: "Thermal 2 inch", paperSize: "58_MM" },
+  { code: "THERMAL_3", name: "Thermal 3 inch", paperSize: "80_MM" },
+  { code: "A4", name: "A4 invoice", paperSize: "A4" },
+  { code: "A5", name: "A5 invoice", paperSize: "A5" },
+];
+const mockToken = (id: string) => id.replace(/[^0-9a-f]/g, "").padEnd(32, "0").slice(0, 32);
+const printCopy = (c: { copyNo: number; template: string; printedByName: string; printedAt: string }) => ({ ...c, duplicate: c.copyNo > 1 });
 const salesInvoiceHandlers = [
+  http.get(
+    `${API}/sales/invoices/:id/print`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
+      const id = String(params.id);
+      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
+      const done = mockPrints.get(id) ?? [];
+      const detail = salesInvoiceDetail(row);
+      const byRate = { gstRate: "12.00", taxable: detail.totals.taxable, cgst: detail.totals.cgst, sgst: detail.totals.sgst, igst: "0.0000" };
+      return HttpResponse.json({
+        invoice: { ...detail, printTemplate: "A4", billOfSupply: false, compositionScheme: false, sellerDl: "TN-1234/20", buyerDl: null, pharmacistName: "Sample Pharmacist", pharmacistRegNo: "12345" },
+        letterhead: { companyName: "Sample Medicals", tradeName: "Sample Medicals", gstin: "33ABCDE1234F1Z5", companyAddress: "1 Example Street, Chennai, 600001", branchAddress: "1 Example Street, Chennai, 600001", branchPhone: "+919876543210" },
+        templates: PRINT_TEMPLATES,
+        suggestedTemplate: "A4",
+        verifyToken: done.length > 0 ? mockToken(id) : null,
+        printCount: done.length,
+        nextCopyNo: done.length + 1,
+        taxSummary: [byRate],
+        history: [...done].reverse().map(printCopy),
+      });
+    }),
+  ),
+  http.post(
+    `${API}/sales/invoices/:id/prints`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
+      const id = String(params.id);
+      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+      if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
+      const b = await body(request);
+      const template = (str(b.template) ?? "").toUpperCase();
+      if (!PRINT_TEMPLATES.some((t) => t.code === template)) return problem(400, "SALES_PRINT_TEMPLATE_INVALID", "Choose one of the print layouts shown.", { field: "template" });
+      const key = request.headers.get("Idempotency-Key");
+      const done = mockPrints.get(id) ?? [];
+      const seen = key ? mockPrintKeys.get(key) : undefined;
+      if (seen) return HttpResponse.json({ copy: printCopy(done[Number(seen) - 1]!), verifyToken: mockToken(id), printCount: done.length, replayed: true });
+      const copy = { copyNo: done.length + 1, template, printedByName: user.fullName ?? "You", printedAt: new Date().toISOString() };
+      mockPrints.set(id, [...done, copy]);
+      if (key) mockPrintKeys.set(key, String(copy.copyNo));
+      return HttpResponse.json({ copy: printCopy(copy), verifyToken: mockToken(id), printCount: copy.copyNo, replayed: false }, { status: 201 });
+    }),
+  ),
+  http.get(`${API}/public/invoice-verification/:token`, ({ params }) => {
+    const token = String(params.token);
+    const row = SAMPLE_SALES_INVOICES.find((i) => mockToken(i.id) === token);
+    if (!row) return problem(404, "SALES_VERIFICATION_NOT_FOUND", "We could not find an invoice for this code.");
+    return HttpResponse.json({ docNo: row.docNo, docDate: row.docDate, status: row.status, net: row.net, branchName: row.branchName, companyName: "Sample Medicals" });
+  }),
   http.get(
     `${API}/sales/invoices/:id`,
     withAuth(({ user, params }) => {

@@ -61,7 +61,7 @@ public class SalesInvoiceService {
 
     /** The things a person will be able to do with an invoice. None is built yet, and the API says so. */
     public enum ActionKey {
-        REPRINT("Reprinting needs the print layouts, which are not built yet."),
+        REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
         SHARE("Sharing an invoice is not built yet."),
         CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
 
@@ -74,7 +74,7 @@ public class SalesInvoiceService {
 
     /** Actions of the details page. Share is split by channel (POS-11 WhatsApp and SMS). None is built yet. */
     public enum DetailActionKey {
-        REPRINT("Reprinting needs the print layouts, which are not built yet."),
+        REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
         SHARE_WHATSAPP("Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."),
         SHARE_SMS("Sharing by SMS needs an SMS provider, which is not set up yet."),
         CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
@@ -443,6 +443,11 @@ public class SalesInvoiceService {
     @Transactional(readOnly = true)
     public InvoiceDetail get(UUID id) {
         permissions.require(VIEW);
+        return load(id);
+    }
+
+    /** The invoice as the details page shows it, without a permission check: the caller (details, print) checks its own. */
+    InvoiceDetail load(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
         SalesInvoiceStore.Header h = store.find(tenantId, id).orElseThrow(() -> new MenoException(
                 HttpStatus.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
