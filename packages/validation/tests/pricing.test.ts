@@ -32,3 +32,50 @@ describe("free-quantity scheme form (same rules as FreeQtyRules in meno-api)", (
     expect(errorOf({ ...ok, notes: "x".repeat(201) }, "notes")).toBe("Keep notes to 200 characters.");
   });
 });
+
+import { billLineAmount, tradeSchemeForm, TRADE_AMOUNT_MESSAGE, TRADE_PCT_MESSAGE } from "../src/pricing";
+
+describe("trade scheme form (same rules as TradeSchemeRules in meno-api)", () => {
+  const base = { name: "Festival", validFrom: "2026-12-18", active: true } as const;
+  const item = { ...base, kind: "ITEM_PERCENT", itemId: "i1", discountPct: "5" } as const;
+  const spend = { ...base, kind: "VALUE_PERCENT", minSpend: "10000", discountPct: "4.5" } as const;
+  const gift = { ...base, kind: "VALUE_FREE_GOODS", minSpend: "5000", freeItemId: "i2", freeQty: "2" } as const;
+  const err = (v: unknown, path: string) => {
+    const r = tradeSchemeForm.safeParse(v);
+    return r.success ? undefined : r.error.issues.find((i) => i.path.join(".") === path)?.message;
+  };
+
+  it("accepts each kind with its own fields", () => {
+    for (const v of [item, spend, gift]) expect(tradeSchemeForm.safeParse(v).success).toBe(true);
+    expect(tradeSchemeForm.safeParse({ ...item, partyId: "p1", validTo: "2027-01-01", notes: " x " }).success).toBe(true);
+  });
+
+  it("refuses percentages that are 0, above 100, too precise or not numbers", () => {
+    for (const bad of ["0", "0.00", "100.01", "1.234", "-1", "abc", ""]) expect(err({ ...item, discountPct: bad }, "discountPct")).toBe(TRADE_PCT_MESSAGE);
+    expect(tradeSchemeForm.safeParse({ ...item, discountPct: "100" }).success).toBe(true);
+  });
+
+  it("refuses thresholds that are 0, negative or too precise", () => {
+    for (const bad of ["0", "-5", "1.234", "abc", ""]) expect(err({ ...spend, minSpend: bad }, "minSpend")).toBe(TRADE_AMOUNT_MESSAGE);
+  });
+
+  it("needs the fields of the kind", () => {
+    expect(err({ ...item, itemId: "" }, "itemId")).toBe("Choose the medicine this scheme is for.");
+    expect(err({ ...gift, freeItemId: "" }, "freeItemId")).toBe("Choose the medicine given free.");
+    expect(err({ ...gift, freeQty: "0" }, "freeQty")).toBe(SCHEME_QTY_MESSAGE);
+    expect(err({ ...base, kind: "GIFT" }, "kind")).toBe("Choose the kind of scheme.");
+  });
+
+  it("checks name and dates", () => {
+    expect(err({ ...item, name: " " }, "name")).toBe("Give the scheme a name.");
+    expect(err({ ...item, name: "x".repeat(81) }, "name")).toContain("80");
+    expect(err({ ...item, validTo: "2026-12-17" }, "validTo")).toBe(SCHEME_DATES_MESSAGE);
+  });
+
+  it("reads bill line amounts", () => {
+    expect(billLineAmount.safeParse("0").success).toBe(true);
+    expect(billLineAmount.safeParse("7000.50").success).toBe(true);
+    expect(billLineAmount.safeParse("-1").success).toBe(false);
+    expect(billLineAmount.safeParse("1.234").success).toBe(false);
+  });
+});

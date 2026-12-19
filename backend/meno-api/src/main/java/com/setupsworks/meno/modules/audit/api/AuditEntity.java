@@ -52,6 +52,7 @@ public enum AuditEntity {
     PURCHASE_RETURN("Purchase return"),
     SALES_RETURN("Sales return"),
     FREE_QTY_SCHEME("Free-quantity scheme"),
+    TRADE_SCHEME("Trade scheme"),
 
     RACK("Rack"),
     BATCH_CATEGORY("Batch category"),

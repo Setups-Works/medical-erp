@@ -237,6 +237,9 @@ export const keys = {
   pricing: {
     schemesAll: ["pricing", "free-qty-schemes"] as const,
     schemes: (filter: Record<string, string | undefined>, page: number) => ["pricing", "free-qty-schemes", filter, page] as const,
+    // trade schemes (/api/v1/trade-schemes, PRC-05 / PRC-10 / WHS-08)
+    tradeAll: ["pricing", "trade-schemes"] as const,
+    trade: (filter: Record<string, string | undefined>, page: number) => ["pricing", "trade-schemes", filter, page] as const,
   },
 
   // prescription vault (compliance /api/v1/prescriptions, CMP-03 / SEC-17)

@@ -9382,6 +9382,180 @@ const schemeHandlers = [
   ),
 ];
 
+// Trade schemes (PRC-05, PRC-10, WHS-08, /wholesale/schemes). Same rules as TradeSchemeService: shape per kind, percentages
+// above 0 up to 100, amounts above 0, no two active schemes of one scope overlapping, a retailer's scheme replacing the
+// general one, the highest spend reached winning, free goods once per bill.
+type MockTradeKind = "ITEM_PERCENT" | "VALUE_PERCENT" | "VALUE_FREE_GOODS";
+type MockTrade = { id: string; name: string; kind: MockTradeKind; itemId?: string; partyId?: string; minSpend?: string; discountPct?: string; freeItemId?: string; freeQty?: string; validFrom: string; validTo?: string; active: boolean; notes?: string; updatedAt: string; version: number };
+const TRADE_PCT = /^(0|[1-9][0-9]{0,2})(\.[0-9]{1,2})?$/;
+const TRADE_AMOUNT = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/;
+const TRADE_PARTY = "00000000-0000-4000-8000-000000000b03";
+let tradeState: MockTrade[] | null = null;
+/** E2E only: sessionStorage "meno.mock.trade" = "empty" (none yet) or "error". */
+const tradeMode = () => {
+  try {
+    return sessionStorage.getItem("meno.mock.trade");
+  } catch {
+    return null;
+  }
+};
+const mockTrade = (): MockTrade[] => {
+  if (tradeMode() === "empty") return [];
+  const items = mockItems();
+  const at = new Date().toISOString();
+  const id = (n: number) => `00000000-0000-7000-8000-7a4e0000000${n}`;
+  return (tradeState ??= [
+    { id: id(1), name: "Paracetamol festival", kind: "ITEM_PERCENT", itemId: items[0]!.id, discountPct: "5.00", validFrom: schemeDay(-30), active: true, notes: "Diwali", updatedAt: at, version: 0 },
+    { id: id(2), name: "Spend 10k get 4% off", kind: "VALUE_PERCENT", minSpend: "10000.00", discountPct: "4.00", validFrom: schemeDay(-10), active: true, updatedAt: at, version: 0 },
+    { id: id(3), name: "Gift on 5k", kind: "VALUE_FREE_GOODS", minSpend: "5000.00", freeItemId: items[1]!.id, freeQty: "2.000", validFrom: schemeDay(10), active: true, updatedAt: at, version: 0 },
+    { id: id(4), name: "Old spend offer", kind: "VALUE_PERCENT", minSpend: "2000.00", discountPct: "1.00", validFrom: schemeDay(-90), validTo: schemeDay(-5), active: true, updatedAt: at, version: 0 },
+    { id: id(5), name: "Example Medicals 8k deal", kind: "VALUE_PERCENT", partyId: TRADE_PARTY, minSpend: "8000.00", discountPct: "6.00", validFrom: schemeDay(-5), active: false, updatedAt: at, version: 1 },
+    { id: id(6), name: "Para for Example Medicals", kind: "ITEM_PERCENT", itemId: items[0]!.id, partyId: TRADE_PARTY, discountPct: "3.00", validFrom: schemeDay(-20), active: true, updatedAt: at, version: 0 },
+  ]);
+};
+const tradeStateOf = (s: MockTrade) => {
+  const today = schemeDay(0);
+  if (!s.active) return "OFF";
+  if (s.validFrom > today) return "UPCOMING";
+  return s.validTo && s.validTo < today ? "ENDED" : "CURRENT";
+};
+const tradeView = (s: MockTrade) => ({
+  ...s,
+  itemName: s.itemId ? mockItems().find((i) => i.id === s.itemId)?.name : undefined,
+  partyName: s.partyId ? MOCK_CUSTOMERS.find((c) => c.id === s.partyId)?.name : undefined,
+  freeItemName: s.freeItemId ? mockItems().find((i) => i.id === s.freeItemId)?.name : undefined,
+  state: tradeStateOf(s),
+});
+const tradeOverlap = (s: Pick<MockTrade, "kind" | "itemId" | "partyId" | "minSpend" | "validFrom" | "validTo" | "active">, exceptId?: string) =>
+  s.active &&
+  mockTrade().find(
+    (o) =>
+      o.id !== exceptId && o.active && o.kind === s.kind && o.itemId === s.itemId && o.partyId === s.partyId && Number(o.minSpend ?? -1) === Number(s.minSpend ?? -1) &&
+      (!o.validTo || s.validFrom <= o.validTo) && (!s.validTo || o.validFrom <= s.validTo),
+  );
+const tradeMoney = (n: number) => n.toFixed(2);
+/** The body's field rules, as the API checks them; null when it is fine. `kind` is the saved kind on a change. */
+function tradeProblem(kind: string, b: Record<string, unknown>) {
+  const field = (name: string, message: string, code = "COMMON_VALIDATION_FAILED") => problem(400, code, message, { errors: [{ field: name, message }] });
+  const name = String(b.name ?? "").trim();
+  if (!name || name.length > 80) return field("name", "Give the scheme a name of up to 80 characters.", "PRICING_SCHEME_NAME_INVALID");
+  if (typeof b.validFrom !== "string" || !b.validFrom) return field("validFrom", "Choose the first day.");
+  if (b.validTo && String(b.validTo) < b.validFrom) return problem(400, "PRICING_DATES_INVALID", "The last day can't be before the first day.");
+  if (b.notes && String(b.notes).length > 200) return field("notes", "Keep notes to 200 characters.");
+  const pct = (v: unknown) => typeof v === "string" && TRADE_PCT.test(v) && Number(v) > 0 && Number(v) <= 100;
+  const amount = (v: unknown) => typeof v === "string" && TRADE_AMOUNT.test(v) && Number(v) > 0;
+  if (kind !== "VALUE_FREE_GOODS" && !pct(b.discountPct)) return field("discountPct", "Enter a percentage above 0 and up to 100, with up to 2 decimals.", "PRICING_DISCOUNT_INVALID");
+  if (kind !== "ITEM_PERCENT" && !amount(b.minSpend)) return field("minSpend", "Enter an amount above 0, with up to 2 decimals.", "PRICING_AMOUNT_INVALID");
+  if (kind === "VALUE_FREE_GOODS") {
+    if (!b.freeItemId) return field("freeItemId", "Choose the medicine given free.", "PRICING_SCHEME_SHAPE_INVALID");
+    if (!SCHEME_QTY.test(String(b.freeQty ?? "")) || Number(b.freeQty) <= 0) return field("freeQty", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", "PRICING_QTY_INVALID");
+  }
+  return null;
+}
+const tradeHandlers = [
+  http.get(
+    `${API}/trade-schemes`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      if (tradeMode() === "error") return problem(500, "HTTP_500", "Server error.");
+      const p = new URL(request.url).searchParams;
+      const q = (p.get("q") ?? "").trim().toLowerCase();
+      if (q && q.length < 2) return invalid("PRICING_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      const kind = p.get("kind");
+      const state = p.get("state");
+      const all = mockTrade()
+        .map(tradeView)
+        .filter((s) => (!q || `${s.name} ${s.itemName ?? ""} ${s.partyName ?? ""}`.toLowerCase().includes(q)) && (!kind || s.kind === kind) && (!state || s.state === state))
+        .sort((a, b) => a.name.localeCompare(b.name) || b.validFrom.localeCompare(a.validFrom));
+      return HttpResponse.json(pageOf(all, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])));
+    }),
+  ),
+  http.get(
+    `${API}/trade-schemes/:id`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      const s = mockTrade().find((x) => x.id === params.id);
+      return s ? HttpResponse.json(tradeView(s), { headers: { ETag: `"${s.version}"` } }) : problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+    }),
+  ),
+  http.post(
+    `${API}/trade-schemes`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const b = (await request.json()) as Record<string, unknown>;
+      const kind = String(b.kind);
+      if (!["ITEM_PERCENT", "VALUE_PERCENT", "VALUE_FREE_GOODS"].includes(kind)) return problem(400, "COMMON_VALIDATION_FAILED", "Choose the kind of scheme.", { errors: [{ field: "kind", message: "Choose the kind of scheme." }] });
+      if (kind === "ITEM_PERCENT" && !b.itemId) return problem(400, "PRICING_SCHEME_SHAPE_INVALID", "Choose the medicine this scheme is for.", { field: "itemId" });
+      for (const f of ["itemId", "freeItemId"] as const) {
+        if (!b[f]) continue;
+        const it = mockItems().find((i) => i.id === b[f]);
+        if (!it) return problem(404, "PRICING_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field: f });
+        if (!it.active) return problem(422, "PRICING_ITEM_INACTIVE", "This medicine is not active, so it can't be used in a new scheme.", { field: f });
+      }
+      if (b.partyId && !MOCK_CUSTOMERS.some((c) => c.id === b.partyId)) return problem(404, "PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.", { field: "partyId" });
+      const bad = tradeProblem(kind, b);
+      if (bad) return bad;
+      const next = { name: String(b.name).trim(), kind: kind as MockTradeKind, itemId: (b.itemId as string) || undefined, partyId: (b.partyId as string) || undefined, minSpend: kind === "ITEM_PERCENT" ? undefined : tradeMoney(Number(b.minSpend)), discountPct: kind === "VALUE_FREE_GOODS" ? undefined : tradeMoney(Number(b.discountPct)), freeItemId: kind === "VALUE_FREE_GOODS" ? String(b.freeItemId) : undefined, freeQty: kind === "VALUE_FREE_GOODS" ? Number(b.freeQty).toFixed(3) : undefined, validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: true, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = tradeOverlap(next);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "A scheme with the same scope is already active on some of these dates. Change the dates or switch the other scheme off first.", { otherSchemeId: other.id });
+      const s: MockTrade = { ...next, id: newId(), updatedAt: new Date().toISOString(), version: 0 };
+      mockTrade().push(s);
+      return HttpResponse.json(tradeView(s), { status: 201, headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+  http.put(
+    `${API}/trade-schemes/:id`,
+    withAuth(async ({ user, request, params }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.manage")) return denied();
+      const s = mockTrade().find((x) => x.id === params.id);
+      if (!s) return problem(404, "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (ifMatchOf(request) !== s.version) return conflict();
+      const b = (await request.json()) as Record<string, unknown>;
+      const bad = tradeProblem(s.kind, b);
+      if (bad) return bad;
+      const next = { ...s, name: String(b.name).trim(), minSpend: s.kind === "ITEM_PERCENT" ? undefined : tradeMoney(Number(b.minSpend)), discountPct: s.kind === "VALUE_FREE_GOODS" ? undefined : tradeMoney(Number(b.discountPct)), freeItemId: s.kind === "VALUE_FREE_GOODS" ? String(b.freeItemId) : undefined, freeQty: s.kind === "VALUE_FREE_GOODS" ? Number(b.freeQty).toFixed(3) : undefined, validFrom: String(b.validFrom), validTo: (b.validTo as string | undefined) || undefined, active: b.active !== false, notes: (b.notes as string | undefined)?.trim() || undefined };
+      const other = tradeOverlap(next, s.id);
+      if (other) return problem(409, "PRICING_SCHEME_OVERLAP", "A scheme with the same scope is already active on some of these dates. Change the dates or switch the other scheme off first.", { otherSchemeId: other.id });
+      const keys = ["name", "minSpend", "discountPct", "freeItemId", "freeQty", "validFrom", "validTo", "active", "notes"] as const;
+      if (!keys.every((k) => next[k] === s[k])) Object.assign(s, next, { updatedAt: new Date().toISOString(), version: s.version + 1 });
+      return HttpResponse.json(tradeView(s), { headers: { ETag: `"${s.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/trade-schemes/evaluate`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("pricing.scheme.view")) return denied();
+      const b = (await request.json()) as { partyId?: string; date?: string; lines?: { itemId: string; amount: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0 || lines.some((l) => !TRADE_AMOUNT.test(String(l.amount)))) return problem(400, "COMMON_VALIDATION_FAILED", "Add at least one line, with an amount of up to 2 decimals.");
+      if (b.partyId && !MOCK_CUSTOMERS.some((c) => c.id === b.partyId)) return problem(404, "PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.", { field: "partyId" });
+      const day = b.date ?? schemeDay(0);
+      const usable = mockTrade().filter((s) => s.active && s.validFrom <= day && (!s.validTo || s.validTo >= day) && (!s.partyId || s.partyId === b.partyId));
+      const spec = (s: MockTrade) => (s.partyId ? 2 : 0) + (s.itemId ? 1 : 0);
+      const best = (list: MockTrade[]) => [...list].sort((a, c) => spec(c) - spec(a) || Number(c.minSpend ?? 0) - Number(a.minSpend ?? 0))[0];
+      const spendOf = (s: MockTrade) => lines.filter((l) => !s.itemId || s.itemId === l.itemId).reduce((n, l) => n + Number(l.amount), 0);
+      const reached = (kind: MockTradeKind) => best(usable.filter((s) => s.kind === kind && spendOf(s) >= Number(s.minSpend)));
+      const value = reached("VALUE_PERCENT");
+      const free = reached("VALUE_FREE_GOODS");
+      const order = "SCHEME_FIRST"; // the tenant default; the mock settings page owns changing it
+      const party = b.partyId === TRADE_PARTY ? { tradeDiscountPct: "2.50", cashDiscountPct: "1.50" } : {};
+      return HttpResponse.json({
+        date: day,
+        billSpend: tradeMoney(lines.reduce((n, l) => n + Number(l.amount), 0)),
+        lines: lines.map((l, index) => {
+          const s = best(usable.filter((x) => x.kind === "ITEM_PERCENT" && x.itemId === l.itemId));
+          return { index, itemId: l.itemId, schemeId: s?.id, schemeName: s?.name, schemePct: s?.discountPct, retailerWise: Boolean(s?.partyId) };
+        }),
+        valueDiscount: value && { schemeId: value.id, schemeName: value.name, discountPct: value.discountPct, spend: tradeMoney(spendOf(value)), minSpend: value.minSpend, retailerWise: Boolean(value.partyId) },
+        freeGoods: free && { schemeId: free.id, schemeName: free.name, freeItemId: free.freeItemId, freeItemName: mockItems().find((i) => i.id === free.freeItemId)?.name, freeQty: free.freeQty, spend: tradeMoney(spendOf(free)), minSpend: free.minSpend, retailerWise: Boolean(free.partyId) },
+        discountOrder: order,
+        ...party,
+      });
+    }),
+  ),
+];
+
 // GST rate changes (GST-15, /gst/rate-changes). Same rules as RateChangeService: a date of today or later, 1 to 200
 // HSNs each once, a rate valid on that date; per HSN CHANGE / NEW / SAME / LATER_RATE, only the first two apply.
 type MockChangeLine = { hsn: string; status: string; oldRate?: string; oldCess?: string; medicineCount: number; batchCount: number; stockQty: string; stockValue: string; openOrderCount: number };
@@ -11075,6 +11249,7 @@ export const builtHandlers = [
   ...bannedHandlers,
   ...alertHandlers,
   ...schemeHandlers,
+  ...tradeHandlers,
   ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

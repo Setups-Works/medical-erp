@@ -68,7 +68,7 @@ Rules:
 | Wholesale | Retailer Orders | /wholesale/retailer-orders | W | WHS-01, WHS-10 |  |  |  |
 | Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` |  |
 | Wholesale | Price Lists | /wholesale/price-lists | W | PRC-02, PRC-03 |  |  |  |
-| Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, WHS-08 |  |  |  |
+| Wholesale | Schemes & Offers | /wholesale/schemes | B | PRC-04, PRC-05, PRC-10, WHS-08 |  |  | `pricing.scheme.view` |
 | Wholesale | Credit Limits | /wholesale/credit | W | PTY-07, WHS-04 |  |  | `party.outstanding.view` |
 | Wholesale | Delivery Management | /wholesale/delivery | W | WHS-05 |  |  |  |
 | Finance | Cash & Bank | /finance/cash-book | B | ACC-06, ACX-08 |  | `G B` |  |
