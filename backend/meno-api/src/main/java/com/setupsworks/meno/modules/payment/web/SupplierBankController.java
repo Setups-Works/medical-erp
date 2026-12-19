@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -63,6 +64,40 @@ class SupplierBankController {
         Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
         return service.save(supplierId, new BankAccountService.NewAccount(r.holderName(), r.ifsc(), r.bankName(),
                 r.branchName(), r.accountNumber(), r.confirmAccountNumber()), version);
+    }
+
+    @Operation(summary = "Approve a waiting bank change", description = "A different person from the one who asked, holding party.bank.approve.")
+    @ApiResponse(responseCode = "200", description = "Approved; the account is replaced")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED, PAYMENT_BANK_SELF_APPROVAL")
+    @ApiResponse(responseCode = "404", description = "PAYMENT_BANK_CHANGE_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_CHANGE_CLOSED, PAYMENT_BANK_CHANGE_STALE")
+    @PostMapping("/changes/{changeId}/approve")
+    SupplierBank approveSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId) {
+        return service.approve(supplierId, changeId);
+    }
+
+    @Operation(summary = "Reject a waiting bank change")
+    @ApiResponse(responseCode = "200", description = "Rejected; the account in use is unchanged")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED, PAYMENT_BANK_SELF_APPROVAL")
+    @ApiResponse(responseCode = "404", description = "PAYMENT_BANK_CHANGE_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_CHANGE_CLOSED")
+    @PostMapping(path = "/changes/{changeId}/reject", consumes = MediaType.APPLICATION_JSON_VALUE)
+    SupplierBank rejectSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId,
+            @Valid @RequestBody BankChangeDecision r) {
+        return service.reject(supplierId, changeId, r.note());
+    }
+
+    @Operation(summary = "Withdraw your own waiting bank change")
+    @ApiResponse(responseCode = "200", description = "Withdrawn")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED, PAYMENT_BANK_NOT_YOURS")
+    @ApiResponse(responseCode = "404", description = "PAYMENT_BANK_CHANGE_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_CHANGE_CLOSED")
+    @PostMapping("/changes/{changeId}/withdraw")
+    SupplierBank withdrawSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId) {
+        return service.withdraw(supplierId, changeId);
+    }
+
+    record BankChangeDecision(@Size(max = 200) String note) {
     }
 
     /** Limits follow the table (V202612121400). The messages repeat the service's; {@code toString} hides the number. */

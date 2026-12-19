@@ -100,6 +100,11 @@ public class SupplierOutstandingService {
     @Transactional(readOnly = true)
     public SupplierOutstanding outstanding(UUID supplierId, LocalDate asOfParam, UUID branchId, int page, int size) {
         permissions.require(VIEW);
+        return compute(supplierId, asOfParam, branchId, page, size);
+    }
+
+    /** The same figures without the permission check, for the payment-reminder job (it runs as the system, not as a person). */
+    SupplierOutstanding compute(UUID supplierId, LocalDate asOfParam, UUID branchId, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         SupplierBooks.Books loaded = books.load(tenantId, supplierId);
         SupplierRef supplier = loaded.supplier();

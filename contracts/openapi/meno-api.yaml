@@ -65,6 +65,8 @@ tags:
   name: Salts
 - description: JPEG or PNG photos of a medicine.
   name: Medicine photos
+- description: When to remind about a party's bills.
+  name: Payment reminders
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
 - description: What a distributor agreed for a medicine between two dates.
@@ -113,6 +115,8 @@ tags:
   name: Medicine categories
 - description: "Chart of accounts, general ledger and trial balance."
   name: Books
+- description: Open bills to micro and small suppliers against the legal payment limit.
+  name: MSME payables
 - description: "Which invoices of one customer are still open, and how old they are."
   name: Customer outstanding
 - description: "What each role may do, permission by permission."
@@ -197,6 +201,8 @@ tags:
   name: Financial dashboard
 - description: Headline counter numbers for the retail dashboard.
   name: Retail dashboard
+- description: "PAN, TDS, related party and MSME details."
+  name: Party tax details
 - description: "Current stock per medicine, its batches and its movement history."
   name: Stock
 - description: "What is owed by one customer: posted sales invoices and credit notes."
@@ -12592,6 +12598,99 @@ paths:
       summary: Set or clear the opening balance
       tags:
       - Party terms
+  /api/v1/parties/{id}/reminders:
+    delete:
+      description: "If-Match: the rule's version."
+      operationId: clearPartyReminders
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Removed
+        "409":
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+      summary: Remove the payment reminders
+      tags:
+      - Payment reminders
+    get:
+      description: ETag = the rule's version (0 while none).
+      operationId: getPartyReminders
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "The rule, or none"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: PARTY_NOT_FOUND
+      summary: Payment reminders
+      tags:
+      - Payment reminders
+    put:
+      description: "Changing an existing rule needs If-Match: its version."
+      operationId: setPartyReminders
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyReminderRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "PARTY_REMINDERS_OFF, PARTY_REMINDER_*"
+      summary: Set the payment reminders
+      tags:
+      - Payment reminders
   /api/v1/parties/{id}/role-link:
     get:
       operationId: getPartyRoleLink
@@ -12619,6 +12718,77 @@ paths:
       summary: The link a supplier or customer is in
       tags:
       - Party role links
+  /api/v1/parties/{id}/tax:
+    get:
+      description: ETag = the party's version.
+      operationId: getPartyTax
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: The details and the choices
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: PARTY_NOT_FOUND (also a doctor or another tenant's party)
+      summary: Income-tax and MSME details
+      tags:
+      - Party tax details
+    put:
+      description: "If-Match: the party's version."
+      operationId: setPartyTax
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyTaxRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: Saved
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: "COMMON_VERSION_CONFLICT, PARTY_MERGED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyTaxView"
+          description: "PARTY_PAN_INVALID, PARTY_PAN_GSTIN_MISMATCH, PARTY_TDS_SECTION_REQUIRED,\
+            \ PARTY_MSME_*, PARTY_UDYAM_INVALID"
+      summary: Set the income-tax and MSME details
+      tags:
+      - Party tax details
   /api/v1/parties/{id}/terms:
     get:
       description: ETag = the party's version.
@@ -17439,6 +17609,47 @@ paths:
       summary: "Discount given, user by user (page envelope)"
       tags:
       - Discount report
+  /api/v1/reports/msme-payables:
+    get:
+      description: Legal due date = bill date + the supplier's agreed days (at most
+        the tenant's limit) or the tenant's default. Worst first. Off until the tenant
+        turns on party.msme_tracking_enabled.
+      operationId: getMsmePayables
+      parameters:
+      - in: query
+        name: asOf
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: "The bills, totals and notes"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: REPORT_MSME_ASOF_INVALID
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: COMMON_PERMISSION_DENIED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MsmePayablesReport"
+          description: REPORT_MSME_OFF
+      summary: Open bills to micro and small suppliers and their legal due date
+      tags:
+      - MSME payables
   /api/v1/reports/purchase:
     get:
       description: "Newest invoice date first. from / to are inclusive dates on the\
@@ -22891,6 +23102,145 @@ paths:
       summary: Add or replace the supplier's bank account
       tags:
       - Supplier bank account
+  /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/approve:
+    post:
+      description: "A different person from the one who asked, holding party.bank.approve."
+      operationId: approveSupplierBankChange
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: changeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Approved; the account is replaced
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_PERMISSION_DENIED, PAYMENT_BANK_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "PAYMENT_BANK_CHANGE_CLOSED, PAYMENT_BANK_CHANGE_STALE"
+      summary: Approve a waiting bank change
+      tags:
+      - Supplier bank account
+  /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/reject:
+    post:
+      operationId: rejectSupplierBankChange
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: changeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankChangeDecision"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Rejected; the account in use is unchanged
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_PERMISSION_DENIED, PAYMENT_BANK_SELF_APPROVAL"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_CLOSED
+      summary: Reject a waiting bank change
+      tags:
+      - Supplier bank account
+  /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw:
+    post:
+      operationId: withdrawSupplierBankChange
+      parameters:
+      - in: path
+        name: supplierId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: changeId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: Withdrawn
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: "COMMON_PERMISSION_DENIED, PAYMENT_BANK_NOT_YOURS"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierBank"
+          description: PAYMENT_BANK_CHANGE_CLOSED
+      summary: Withdraw your own waiting bank change
+      tags:
+      - Supplier bank account
   /api/v1/suppliers/{supplierId}/ledger:
     get:
       description: "Posted purchase invoices (credit) and posted debit notes (debit),\
@@ -25456,6 +25806,13 @@ components:
       required:
       - active
       - holderName
+    BankChangeDecision:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
     BannedDrug:
       type: object
       properties:
@@ -33636,6 +33993,66 @@ components:
           type: string
         outQty:
           type: string
+    MsmePayableBill:
+      type: object
+      properties:
+        category:
+          type: string
+        daysOverdue:
+          type: integer
+          format: int64
+        docDate:
+          type: string
+          format: date
+        docId:
+          type: string
+          format: uuid
+        docNo:
+          type: string
+        legalDueDate:
+          type: string
+          format: date
+        limitDays:
+          type: integer
+          format: int32
+        openAmount:
+          type: string
+        overdue:
+          type: boolean
+        supplierId:
+          type: string
+          format: uuid
+        supplierName:
+          type: string
+        udyamNo:
+          type: string
+    MsmePayablesReport:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/MsmePayableBill"
+        defaultDays:
+          type: integer
+          format: int32
+        maxDays:
+          type: integer
+          format: int32
+        notes:
+          type: array
+          items:
+            type: string
+        openTotal:
+          type: string
+        overdueCount:
+          type: integer
+          format: int32
+        overdueTotal:
+          type: string
     MyAlert:
       type: object
       properties:
@@ -35118,6 +35535,50 @@ components:
           type: string
         registrationType:
           type: string
+    PartyReminderRequest:
+      type: object
+      properties:
+        daysBefore:
+          type: array
+          items:
+            type: integer
+            format: int32
+            maximum: 60
+            minimum: 0
+          maxItems: 5
+          minItems: 1
+        viaInApp:
+          type: boolean
+        viaSms:
+          type: boolean
+      required:
+      - daysBefore
+    PartyReminderView:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        daysBefore:
+          type: array
+          items:
+            type: integer
+            format: int32
+        featureOn:
+          type: boolean
+        partyId:
+          type: string
+          format: uuid
+        partyType:
+          type: string
+        smsAvailable:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        viaInApp:
+          type: boolean
+        viaSms:
+          type: boolean
     PartyRoleLinkRequest:
       type: object
       properties:
@@ -35145,6 +35606,73 @@ components:
           type: string
           format: uuid
         supplierName:
+          type: string
+        version:
+          type: integer
+          format: int64
+    PartyTaxRequest:
+      type: object
+      properties:
+        msmeAgreementDays:
+          type: integer
+          format: int32
+          maximum: 45
+          minimum: 1
+        msmeCategory:
+          type: string
+          maxLength: 50
+          minLength: 0
+        pan:
+          type: string
+          maxLength: 10
+          minLength: 0
+        relatedParty:
+          type: boolean
+        tdsApplicable:
+          type: boolean
+        tdsSection:
+          type: string
+          maxLength: 50
+          minLength: 0
+        udyamNo:
+          type: string
+          maxLength: 30
+          minLength: 0
+    PartyTaxView:
+      type: object
+      properties:
+        gstin:
+          type: string
+        msmeAgreementDays:
+          type: integer
+          format: int32
+        msmeCategories:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        msmeCategory:
+          type: string
+        msmeMaxDays:
+          type: integer
+          format: int32
+        pan:
+          type: string
+        partyId:
+          type: string
+          format: uuid
+        partyType:
+          type: string
+        relatedParty:
+          type: boolean
+        tdsApplicable:
+          type: boolean
+        tdsSection:
+          type: string
+        tdsSections:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        udyamNo:
           type: string
         version:
           type: integer
@@ -35239,6 +35767,27 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PendingBankChange:
+      type: object
+      properties:
+        accountLast4:
+          type: string
+        bankName:
+          type: string
+        branchName:
+          type: string
+        holderName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        ifsc:
+          type: string
+        mine:
+          type: boolean
+        requestedAt:
+          type: string
+          format: date-time
     PendingOrderLine:
       type: object
       properties:
@@ -41022,6 +41571,10 @@ components:
       properties:
         account:
           $ref: "#/components/schemas/SupplierBankAccount"
+        approvalRequired:
+          type: boolean
+        pending:
+          $ref: "#/components/schemas/PendingBankChange"
     SupplierBankAccount:
       type: object
       properties:
