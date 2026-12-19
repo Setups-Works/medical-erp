@@ -39,7 +39,7 @@ export type FreeQtySchemeValues = z.output<typeof freeQtySchemeForm>;
 // ---------------------------------------------------------------- trade schemes (PRC-05, PRC-10, WHS-08)
 /**
  * Trade schemes (/wholesale/schemes): mirrors TradeSchemeController / TradeSchemeRules in meno-api and the
- * trade_scheme constraints (V202612183300). Amounts and percentages stay strings (no arithmetic in the browser).
+ * trade_scheme constraints (V202612183400). Amounts and percentages stay strings (no arithmetic in the browser).
  * These rules are the builder's (Hub #1338); Prakalya to confirm.
  */
 export const TRADE_PCT_PATTERN = /^(0|[1-9][0-9]{0,2})(\.[0-9]{1,2})?$/;
