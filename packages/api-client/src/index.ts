@@ -552,6 +552,12 @@ export type SupplierClaimDetail = S["SupplierClaimDetail"];
 export type SupplierClaimLine = S["SupplierClaimLine"];
 export type SupplierClaimOptions = S["SupplierClaimOptions"];
 export type SupplierClaimRequest = S["SupplierClaimCreateRequest"];
+export type CustomerClaimSummary = S["CustomerClaimSummary"];
+export type CustomerClaimPage = S["CustomerClaimPage"];
+export type CustomerClaimDetail = S["CustomerClaimDetail"];
+export type CustomerClaimLine = S["CustomerClaimLine"];
+export type CustomerClaimOptions = S["CustomerClaimOptions"];
+export type CustomerClaimRequest = S["CustomerClaimCreateRequest"];
 
 // doctor master (PTY-05, PTY-32)
 export type Doctor = S["Doctor"];

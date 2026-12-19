@@ -55,6 +55,7 @@ export const salesInvoiceCreateLine = z.object({
 export const salesInvoiceCreate = z.object({
   partyId: z.string().trim(),
   branchId: z.string().uuid("Choose a branch."),
+  pharmacistId: z.string().uuid("Choose the pharmacist on duty."),
   saleType: z.enum(["RETAIL", "WHOLESALE"]),
   paymentMode: z.string().trim().max(50),
   printTemplate: z.enum(["THERMAL_2", "THERMAL_3", "A4", "A5"]),

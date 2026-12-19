@@ -156,6 +156,11 @@ function Summary({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
         {inv.companyName && <Fact label="Company">{inv.companyName}</Fact>}
         {inv.paymentMode && <Fact label="Payment">{inv.paymentMode}</Fact>}
         {inv.printTemplate && <Fact label="Print template">{inv.printTemplate.replace("_", " ")}</Fact>}
+        {inv.pharmacistName && (
+          <Fact label="Pharmacist on duty">
+            {inv.pharmacistName}{inv.pharmacistRegNo ? ` · ${inv.pharmacistRegNo}` : ""}{inv.pharmacistCouncilState ? ` · ${inv.pharmacistCouncilState}` : ""}
+          </Fact>
+        )}
         {inv.compositionScheme && <Fact label="GST type">Composition — bill of supply</Fact>}
         {inv.sellerDl && <Fact label="Seller drug licence">{inv.sellerDl}</Fact>}
         {inv.buyerDl && <Fact label="Buyer drug licence">{inv.buyerDl}</Fact>}

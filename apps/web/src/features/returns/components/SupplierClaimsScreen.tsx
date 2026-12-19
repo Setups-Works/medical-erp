@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@meno/ui";
@@ -25,7 +25,7 @@ const FALLBACK_STATUSES = ["OPEN", "SUBMITTED", "SETTLED", "REJECTED", "CANCELLE
  * (its own page), mark it as sent, record the credit note, mark it refused or cancel it. Needs returns.claim.view; the
  * API checks every call. A claim is a record: no stock moves and no voucher is posted.
  */
-export function SupplierClaimsScreen() {
+export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const router = useRouter();
   const permissions = usePermissions();
   const canView = permissions.has("returns.claim.view");
@@ -81,6 +81,7 @@ export function SupplierClaimsScreen() {
         {...header}
         toolbar={
           <>
+            {switcher}
             <SearchInput value={search} onChange={setSearch} placeholder="Search claim, credit note or supplier" label="Search supplier claims" data-testid="clm-search" />
             <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
           </>

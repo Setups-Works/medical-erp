@@ -98,6 +98,7 @@ export type CreateSalesInvoiceLine = {
 export type CreateSalesInvoiceBody = {
   partyId?: string;
   branchId: string;
+  pharmacistId: string;
   saleType: "RETAIL" | "WHOLESALE";
   paymentMode?: string;
   printTemplate: "THERMAL_2" | "THERMAL_3" | "A4" | "A5";
