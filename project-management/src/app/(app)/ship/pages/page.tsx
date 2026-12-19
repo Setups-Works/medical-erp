@@ -13,7 +13,7 @@ import { PHASES } from "@/lib/phase-gate";
 import { COLUMN_TINT, useProductMap } from "@/lib/product";
 import { buildTaskPrompt } from "@/lib/phase-gate";
 import { useReports } from "@/lib/reports";
-import { FINISH_ALL_PROMPT, type PageRow, allPages, openFeaturesByPhase, overall, pageAllFeaturesPrompt, readyToClose, startedBy } from "@/lib/ship";
+import { FINISH_ALL_PROMPT, type PageRow, activeHolder, allPages, overall, pageAllFeaturesPrompt, readyToClose, startedBy } from "@/lib/ship";
 
 const STATUS_LABEL: Record<PageRow["status"], string> = { completed: "Complete", partial: "Partial", review: "In review", started: "In progress", free: "To build" };
 const STATUS_TINT: Record<PageRow["status"], "green" | "amber" | "violet" | "slate"> = { completed: "green", partial: "amber", review: "violet", started: "amber", free: "slate" };
@@ -26,9 +26,6 @@ const FILTERS = [
   { key: "review", label: "In review" },
   { key: "completed", label: "Complete" },
 ] as const;
-
-/** The page is of this phase, or it delivers a still-open feature of this phase (Build plan counts features by their own phase). */
-const holds = (r: PageRow, phase: string) => r.phase === phase || r.features.some((f) => f.phase === phase && !f.done);
 
 export default function AllPages() {
   const { data: map } = useProductMap();
@@ -82,8 +79,6 @@ export default function AllPages() {
       .finally(() => setTimeout(() => (syncing.current = false), 60_000));
   }, [admin, owed.length]);
 
-  const featOpen = useMemo(() => openFeaturesByPhase(rows ?? []), [rows]);
-
   // Same numbers as Build plan: pages, features and board cards of every phase.
   const o = useMemo(() => (reports ? overall(reports) : null), [reports]);
   const built = !!o && o.pages.done === o.pages.total && o.features.done === o.features.total && o.board.done === o.board.total && o.all.total > 0;
@@ -120,7 +115,7 @@ export default function AllPages() {
     const needle = q.trim().toLowerCase();
     return (rows ?? []).filter(
       (r) =>
-        (phase === "all" || holds(r, phase)) &&
+        (phase === "all" || r.phase === phase) &&
         (status === "all" || r.status === status || (status === "started" && r.status === "partial")) &&
         (show === "all" || r.status !== "completed" || r.open.length > 0) &&
         (!needle || `${r.page.name} ${r.page.route} ${r.features.map((f) => `${f.id} ${f.name}`).join(" ")}`.toLowerCase().includes(needle)),
@@ -132,7 +127,7 @@ export default function AllPages() {
     for (const r of rows ?? []) {
       if (show === "all" || r.status !== "completed" || r.open.length) {
         c.all++;
-        for (const ph of PHASES) if (holds(r, ph)) c[ph] = (c[ph] ?? 0) + 1;
+        c[r.phase] = (c[r.phase] ?? 0) + 1;
       }
     }
     return c;
@@ -143,20 +138,29 @@ export default function AllPages() {
   // for everyone (live) until the merge makes it Complete. A page someone else holds is still copied (continuing
   // their work is allowed); a page that is already Complete is never claimed.
   async function copy(r: PageRow) {
+    // One page, one developer: a page somebody else is building is never handed to a second person (admins may
+    // still copy it to take over on purpose).
+    const holder = activeHolder(r);
+    const mine = !!holder && holder.toLowerCase() === (me?.name ?? "").toLowerCase();
+    if (holder && !mine && !admin) {
+      toast.error(`“${r.page.name}” is being built by ${holder}. Pick another page (the NEXT one in phase order).`);
+      return;
+    }
     try {
-      await navigator.clipboard.writeText(pageAllFeaturesPrompt(r));
+      await navigator.clipboard.writeText(pageAllFeaturesPrompt(r, me?.name));
     } catch {
       toast.error("Couldn’t copy the prompt. Open the row and copy it from the Prompt box.");
       return;
     }
-    if (r.status !== "free") {
-      toast.success(`Copied the prompt for “${r.page.name}”. Paste it into Claude Code, Codex, Cursor or Antigravity.`);
-      return;
+    if (holder) {
+      toast.success(mine ? `Copied the prompt for “${r.page.name}”. You hold it: continue your branch.` : `Copied. “${r.page.name}” is held by ${holder}: you are taking it over as admin.`);
+      if (mine || !admin) return;
     }
+    if (r.status === "completed" && r.open.length === 0) return;
     try {
       await api("/api/pages/task", { method: "POST", json: { group: r.page.group, name: r.page.name } });
       refresh("/api/product-map", "/api/tasks", "/api/boards");
-      toast.success(`Copied. “${r.page.name}” is now In progress under your name; it turns Complete when its PR is merged.`);
+      toast.success(`Copied. “${r.page.name}” is now In progress under your name; nobody else can take it until it is merged.`);
     } catch (e) {
       toast.warning(`Copied, but the page was not marked In progress: ${(e as Error).message}`);
     }
@@ -239,12 +243,6 @@ export default function AllPages() {
         </Button>
       </div>
 
-      {rows && phase !== "all" && (
-        <p className="mb-3 text-[12.5px] text-ink-3">
-          <b className="text-ink-2">{phase}: {featOpen[phase] ?? 0} open feature{(featOpen[phase] ?? 0) === 1 ? "" : "s"}</b> (the same number as Build plan). They sit on the pages below; a page of a later phase can hold {phase} features, so it is listed here too and tagged with its own phase.
-        </p>
-      )}
-
       {!rows ? (
         <Skeleton className="h-96" />
       ) : list.length === 0 ? (
@@ -264,8 +262,8 @@ export default function AllPages() {
                         {r.page.name} <code className="ml-1 font-mono text-[11.5px] text-ink-4">{r.page.route}</code>
                       </span>
                       <span className="block text-[12px] text-ink-3">
-                        {r.phase} page · {r.page.group} · {r.owner} · {startedBy(r) ? `Started by ${startedBy(r)}` : "Not started"} · {r.features.length - r.open.length}/{r.features.length} features Complete
-                        {phase !== "all" && r.phase !== phase && ` · holds ${r.features.filter((f) => f.phase === phase && !f.done).length} open ${phase} feature(s)`}
+                        {r.phase} page · {r.page.group} · {r.owner} · {startedBy(r) ? `Started by ${startedBy(r)}` : "Not started"} · {r.features.length - r.open.length - r.features.filter((f) => f.builtOn && !f.done).length}/{r.features.length} features Complete
+                        {r.features.some((f) => f.builtOn && !f.done) && ` · ${r.features.filter((f) => f.builtOn && !f.done).length} built on another page`}
                       </span>
                     </span>
                   </button>
@@ -274,6 +272,7 @@ export default function AllPages() {
                     {STATUS_LABEL[r.status]}
                     {r.status === "started" && startedBy(r) ? ` · ${startedBy(r)}` : ""}
                   </Badge>
+                  {activeHolder(r) && r.status !== "started" && <Badge tint="amber">Building: {activeHolder(r)}</Badge>}
                   {admin && r.status !== "completed" && r.status !== "partial" && r.status !== "free" &&
                     (confirm === r.page.id ? (
                       <span className="flex items-center gap-1.5">
@@ -290,7 +289,7 @@ export default function AllPages() {
                         Accept page…
                       </Button>
                     ))}
-                  <Button onClick={() => copy(r)} disabled={r.status === "completed" && r.open.length === 0} title="One prompt for the whole page: builds what is missing, or verifies and accepts it when it is already built">
+                  <Button onClick={() => copy(r)} disabled={(r.status === "completed" && r.open.length === 0) || (!!activeHolder(r) && activeHolder(r)?.toLowerCase() !== (me?.name ?? "").toLowerCase() && !admin)} title={activeHolder(r) && activeHolder(r)?.toLowerCase() !== (me?.name ?? "").toLowerCase() ? `${activeHolder(r)} is building this page` : "One prompt for the whole page: builds what is missing, or verifies and accepts it when it is already built"}>
                     <Copy className="size-3.5" /> Copy prompt
                   </Button>
                 </div>
@@ -309,6 +308,11 @@ export default function AllPages() {
                               <span className="min-w-0 flex-1 truncate" title={f.name}>
                                 {f.name}
                               </span>
+                              {f.builtOn && !f.done && (
+                                <span className="shrink-0 text-[11px] text-ink-3" title={`${f.id} is built once, on “${f.builtOn.name}” ${f.builtOn.route}${f.builtOn.by ? ` (${f.builtOn.by})` : ""}`}>
+                                  built on {f.builtOn.name}
+                                </span>
+                              )}
                               <Badge tint={COLUMN_TINT[f.column] ?? "slate"}>{FEATURE_LABEL[f.column] ?? f.column}</Badge>
                             </li>
                           ))}
@@ -317,7 +321,7 @@ export default function AllPages() {
                     </div>
                     <div>
                       <h3 className="mb-1 text-[12px] font-medium uppercase tracking-wide text-ink-4">Prompt</h3>
-                      <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 font-mono text-[11.5px] leading-relaxed text-ink-2">{pageAllFeaturesPrompt(r)}</pre>
+                      <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 font-mono text-[11.5px] leading-relaxed text-ink-2">{pageAllFeaturesPrompt(r, me?.name)}</pre>
                     </div>
                   </div>
                 )}
