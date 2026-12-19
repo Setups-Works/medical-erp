@@ -86,4 +86,45 @@ test.describe("warehouses, default warehouses and cold-chain medicines", () => {
     await cold.getByLabel("Search cold-chain medicines").fill("zzz");
     await expect(cold).toContainText("No cold-chain medicines");
   });
+
+  test("stock is split over a branch's warehouses by moves, and a move never overdraws a location", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.warehouses", "sample"));
+    await page.goto("/inventory/warehouses/");
+    const list = page.getByTestId("location-stock-list");
+    // Nothing was ever moved: all 10 units are "not assigned".
+    await expect(list.getByText("Insulin Glargine 100 IU")).toBeVisible();
+    await expect(list.getByText("Not assigned")).toBeVisible();
+    await expect(list).toContainText("10.0000");
+
+    // Pick the row, move 4 to the Main store.
+    await list.getByText("Insulin Glargine 100 IU").click();
+    const form = page.getByTestId("move-stock-form");
+    await form.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Main store" }).click();
+    await form.getByLabel("Quantity").fill("4");
+    await form.getByRole("button", { name: "Move stock" }).click();
+    await expect(list.getByText("Main store")).toBeVisible();
+    await expect(page.getByTestId("location-totals")).toContainText("Main store: 4.0000");
+    await expect(page.getByTestId("location-totals")).toContainText("Not assigned: 6.0000");
+
+    // A bad quantity is refused in the form; more than the location holds is refused by the API.
+    await list.getByText("Main store").click();
+    await form.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Not assigned to a warehouse" }).click();
+    await form.getByLabel("Quantity").fill("0");
+    await form.getByRole("button", { name: "Move stock" }).click();
+    await expect(page.getByText("Enter a quantity above 0.")).toBeVisible();
+    await form.getByLabel("Quantity").fill("5");
+    await form.getByRole("button", { name: "Move stock" }).click();
+    await expect(page.getByText("has only 4.0000 in that location.")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Filters: one warehouse, and the search box.
+    await page.getByRole("combobox", { name: "Location" }).click();
+    await page.getByRole("option", { name: /Main store/ }).click();
+    await expect(list.getByText("Not assigned")).toBeHidden();
+    await page.getByTestId("location-search").fill("zzzz");
+    await expect(page.getByText("No stock matches.")).toBeVisible();
+  });
 });

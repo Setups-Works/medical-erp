@@ -104,3 +104,20 @@ export function cancelOrderFormFor(reasonMax: number = ORDER_DEFAULT_REASON_MAX)
 }
 export const cancelOrderForm = cancelOrderFormFor();
 export type CancelOrderForm = z.input<typeof cancelOrderForm>;
+
+// ---------------------------------------------------------------- purchase price analysis (PUR-09, PUR-15)
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export const purchasePriceAnalysisFilter = z
+  .object({
+    q: z.string().trim(),
+    supplierId: z.string().trim(),
+    from: z.string().trim().refine((v) => v === "" || ISO_DATE.test(v), "Pick a date."),
+    to: z.string().trim().refine((v) => v === "" || ISO_DATE.test(v), "Pick a date."),
+  })
+  .superRefine((v, ctx) => {
+    if (ISO_DATE.test(v.from) && ISO_DATE.test(v.to) && v.from > v.to) {
+      ctx.addIssue({ code: "custom", path: ["from"], message: "The from date can't be after the to date." });
+    }
+  });
+export type PurchasePriceAnalysisFilterValues = z.input<typeof purchasePriceAnalysisFilter>;

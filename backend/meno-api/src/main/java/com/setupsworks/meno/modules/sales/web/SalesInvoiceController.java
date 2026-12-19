@@ -62,6 +62,7 @@ class SalesInvoiceController {
             @Size(max = 6) String specialDiscountPct) {}
 
     record CreateInvoiceRequest(UUID partyId, @NotNull(message = "Choose a branch.") UUID branchId,
+            @NotNull(message = "Choose the pharmacist on duty.") UUID pharmacistId,
             @NotBlank(message = "Choose the sale type.") @Size(max = 10) String saleType,
             @Size(max = 50) String paymentMode,
             @NotBlank(message = "Choose a print template.") @Size(max = 30) String printTemplate,
@@ -83,7 +84,7 @@ class SalesInvoiceController {
             @Valid @RequestBody CreateInvoiceRequest r) {
         var saved = service.create(new SalesInvoiceService.CreateInvoice(r.partyId(), r.branchId(), r.saleType(),
                 r.paymentMode(), r.printTemplate(), r.compositionScheme(), r.tcsPct(), r.tcsAmount(),
-                r.tdsPct(), r.tdsAmount(), r.lines().stream()
+                r.tdsPct(), r.tdsAmount(), r.pharmacistId(), r.lines().stream()
                         .map(l -> new SalesInvoiceService.CreateLine(l.itemId(), l.batchId(), l.qty(),
                                 l.discountPct(), l.cashDiscountPct(), l.specialDiscountPct())).toList()),
                 idempotencyKey);

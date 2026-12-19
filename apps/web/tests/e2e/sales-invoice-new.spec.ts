@@ -9,6 +9,7 @@ test.describe("new sales invoice", () => {
     await expect(page.getByText("Composition scheme — bill of supply (OFF by default)")).toBeVisible();
     await expect(page.getByText("TCS %")).toBeVisible();
     await expect(page.getByText("TDS %")).toBeVisible();
+    await expect(page.getByText("Pharmacist on duty")).toBeVisible();
     await expect(page.getByRole("button", { name: "Add line" })).toBeVisible();
   });
 

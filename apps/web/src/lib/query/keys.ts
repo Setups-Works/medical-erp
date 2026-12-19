@@ -156,6 +156,8 @@ export const keys = {
   warehouses: {
     all: ["warehouses"] as const,
     list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
+    // stock per location (inventory /api/v1/stock/locations, MKT-06)
+    stock: (filter: Record<string, string | boolean | undefined>, page: number) => ["warehouses", "stock", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -412,6 +414,9 @@ export const keys = {
     debitNoteOptions: ["purchase", "debit-notes", "options"] as const,
     // purchase invoices (purchase /api/v1/purchase-invoices, PUR-02) — Meyyarivu
     invoices: (filter: Record<string, string | undefined>, page: number) => ["purchase", "invoices", "list", filter, page] as const,
+    // purchase price analysis (PUR-09, PUR-15)
+    priceAnalysisItems: (filter: Record<string, string | undefined>, page: number) => ["purchase", "price-analysis", "items", filter, page] as const,
+    priceAnalysisDetail: (itemId: string, filter: Record<string, string | undefined>, page: number) => ["purchase", "price-analysis", "detail", itemId, filter, page] as const,
   },
 
   // activity timeline (audit /api/v1/activity, DSH-07) — Nitheesh

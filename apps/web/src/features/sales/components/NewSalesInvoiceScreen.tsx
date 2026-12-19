@@ -10,6 +10,7 @@ import { salesInvoiceCreate, type SalesInvoiceCreateValues } from "@meno/validat
 import { useBranches } from "@/features/branches/queries";
 import { usePickBatches } from "@/features/inventory/queries";
 import { useCustomers } from "@/features/party/queries";
+import { usePharmacists } from "@/features/compliance/queries";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -41,6 +42,7 @@ export function NewSalesInvoiceScreen() {
     defaultValues: {
       partyId: "",
       branchId: "",
+      pharmacistId: "",
       saleType: "RETAIL",
       paymentMode: "",
       printTemplate: "A4",
@@ -53,6 +55,11 @@ export function NewSalesInvoiceScreen() {
     },
   });
   const branchId = form.watch("branchId");
+  const pharmacists = usePharmacists(
+    { status: "ACTIVE", branchId: branchId || undefined },
+    0,
+    Boolean(branchId),
+  );
   const batches = usePickBatches(
     batchSearch.trim().length >= 2 ? batchSearch : undefined,
     branchId || undefined,
@@ -69,6 +76,7 @@ export function NewSalesInvoiceScreen() {
         body: {
           partyId: values.partyId || undefined,
           branchId: values.branchId,
+          pharmacistId: values.pharmacistId,
           saleType: values.saleType,
           paymentMode: values.paymentMode || undefined,
           printTemplate: values.printTemplate,
@@ -120,6 +128,10 @@ export function NewSalesInvoiceScreen() {
     value: branch.id ?? "",
     label: branch.name ?? "",
   }));
+  const pharmacistOptions = (pharmacists.data?.items ?? []).map((pharmacist) => ({
+    value: pharmacist.id ?? "",
+    label: `${pharmacist.name ?? ""} · ${pharmacist.regNo ?? ""}${pharmacist.councilStateName ? ` · ${pharmacist.councilStateName}` : ""}`,
+  }));
   const batchRows = (batches.data?.items ?? []) as Array<{
     batchId?: string;
     itemId?: string;
@@ -138,6 +150,18 @@ export function NewSalesInvoiceScreen() {
         <Field label="Branch" error={form.formState.errors.branchId?.message}>
           <Controller control={form.control} name="branchId" render={({ field }) => (
             <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={branchOptions} placeholder="Choose a branch" />
+          )} />
+        </Field>
+        <Field label="Pharmacist on duty" error={form.formState.errors.pharmacistId?.message}>
+          <Controller control={form.control} name="pharmacistId" render={({ field }) => (
+            <Select
+              ref={field.ref}
+              value={field.value}
+              onValueChange={field.onChange}
+              options={pharmacistOptions}
+              placeholder={branchId ? "Choose pharmacist" : "Choose branch first"}
+              disabled={!branchId || pharmacists.isPending}
+            />
           )} />
         </Field>
         <Field label="Party / customer">

@@ -99,7 +99,8 @@ public class SalesInvoiceService {
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
-            NumberSeriesFacade numbers, SettingsFacade settings, AuditRecorder audit, Clock clock) {
+            NumberSeriesFacade numbers, SettingsFacade settings,
+            AuditRecorder audit, Clock clock) {
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -157,6 +158,7 @@ public class SalesInvoiceService {
             UUID companyId, String companyName, String status, String saleType, DetailCustomer customer,
             String paymentMode, String printTemplate, boolean compositionScheme, boolean billOfSupply,
             String tcsPct, String tcsAmount, String tdsPct, String tdsAmount, String buyerDl, String sellerDl,
+            UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState,
             List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
             String cancelReason, String createdByName, long version, List<DetailAction> actions) {
     }
@@ -169,7 +171,7 @@ public class SalesInvoiceService {
 
     public record CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
             String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
-            String tdsPct, String tdsAmount, List<CreateLine> lines) {}
+            String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines) {}
 
     public record PrintTemplateOption(String code, String name, String paperSize) {}
 
@@ -204,6 +206,12 @@ public class SalesInvoiceService {
         }
         var branch = store.branch(tenantId, in.branchId()).orElseThrow(
                 () -> bad("SALES_BRANCH_NOT_FOUND", "Choose one of your branches.", "branchId"));
+        if (in.pharmacistId() == null) {
+            throw bad("SALES_PHARMACIST_REQUIRED", "Choose the pharmacist on duty.", "pharmacistId");
+        }
+        var pharmacist = store.pharmacist(tenantId, branch.id(), in.pharmacistId()).orElseThrow(
+                () -> bad("SALES_PHARMACIST_INVALID",
+                        "Choose an active pharmacist who works at this branch.", "pharmacistId"));
         String saleType = in.saleType() == null ? "RETAIL" : in.saleType().trim().toUpperCase(java.util.Locale.ROOT);
         if (!saleType.equals("RETAIL") && !saleType.equals("WHOLESALE")) {
             throw bad("SALES_SALE_TYPE_INVALID", "Choose retail or wholesale.", "saleType");
@@ -324,7 +332,8 @@ public class SalesInvoiceService {
                 party == null ? null : party.gstin(), in.paymentMode(), gross, discount, taxable,
                 cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, in.compositionScheme(),
                 in.compositionScheme(), tcsPct, tcsAmount, tdsPct, tdsAmount,
-                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id()).orElse(null));
+                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id()).orElse(null),
+                pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
         store.insert(tenantId, h, rows, idempotencyKey, userId, clock.instant());
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id,
                 "Created draft sales invoice " + docNo));
@@ -448,7 +457,8 @@ public class SalesInvoiceService {
                 h.printTemplate(), h.composition(), h.billOfSupply(),
                 h.tcsPct() == null ? "0.00" : money(h.tcsPct()), h.tcsAmount() == null ? "0.00" : money(h.tcsAmount()),
                 h.tdsPct() == null ? "0.00" : money(h.tdsPct()), h.tdsAmount() == null ? "0.00" : money(h.tdsAmount()),
-                h.buyerDl(), h.sellerDl(), lines,
+                h.buyerDl(), h.sellerDl(), h.pharmacistId(), h.pharmacistName(),
+                h.pharmacistRegNo(), h.pharmacistCouncilState(), lines,
                 totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
                 Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k,
                         k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList());

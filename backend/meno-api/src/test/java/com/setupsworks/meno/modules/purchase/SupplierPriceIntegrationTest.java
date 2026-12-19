@@ -171,6 +171,24 @@ class SupplierPriceIntegrationTest {
     }
 
     @Test
+    void priceAnalysisCrossTenant() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "priceana", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "priceanb", "items-terms");
+
+        call(get("/api/v1/purchase/price-analysis/items"), a)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(0));
+        call(get("/api/v1/purchase/price-analysis/items"), b)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(0));
+
+        UUID foreignItem = Uuids.v7();
+        call(get("/api/v1/purchase/price-analysis/items/" + foreignItem), b)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PURCHASE_PRICE_ITEM_NOT_FOUND"));
+    }
+
+    @Test
     void permissionsAndAnotherTenant() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "pricea", "items-terms");
         SignedUp b = CrossTenantSupport.signUp(mvc, "priceb", "items-terms");

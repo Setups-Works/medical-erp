@@ -1,6 +1,7 @@
 package com.setupsworks.meno.modules.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -117,8 +118,9 @@ class PlatformSecurityIntegrationTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.certinState").value("OVERDUE"))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(json, "$.id");
+        // PostgreSQL rounds (not truncates) to microseconds, so allow one microsecond of difference.
         assertThat(Instant.parse(JsonPath.read(json, "$.certinDueAt")))
-                .isEqualTo(noticed.plus(6, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MICROS));
+                .isCloseTo(noticed.plus(6, ChronoUnit.HOURS), within(1, ChronoUnit.MICROS));
 
         post(staff, BASE + "/incidents", incident("Future", "HIGH", Instant.now().plus(2, ChronoUnit.DAYS), true))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SECURITY_DATE_FUTURE"));
