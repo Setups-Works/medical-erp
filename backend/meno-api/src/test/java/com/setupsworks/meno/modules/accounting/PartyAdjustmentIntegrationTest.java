@@ -198,6 +198,9 @@ class PartyAdjustmentIntegrationTest {
         call(get("/api/v1/customers/" + customer + "/ledger"), a).andExpect(jsonPath("$.entries[?(@.docType == 'INTEREST_NOTE')]").isNotEmpty());
         call(get("/api/v1/customers/" + customer + "/outstanding?asOf=2026-12-15"), a).andExpect(status().isOk())
                 .andExpect(jsonPath("$.invoices.length()").value(2));
+        // The credit list counts the note as owed: 400 invoice + 18.02 interest.
+        call(get("/api/v1/credit/customers?q=Alpha"), a).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].outstanding").value("418.0200"));
         // The same interest is not billed twice.
         call(post(BASE + "/interest-notes"), a, body).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("ACCOUNTING_INTEREST_NOTHING_NEW"));

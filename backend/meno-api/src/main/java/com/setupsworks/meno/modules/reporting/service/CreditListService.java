@@ -62,6 +62,7 @@ public class CreditListService {
     private final CreditCustomers customers;
     private final SalesLedgerSource invoices;
     private final CreditNoteLedgerSource creditNotes;
+    private final PartyAdjustmentDocs adjustments;
     private final PermissionChecker permissions;
     private final SupplierLedgerProperties ledger;
     private final CreditListProperties properties;
@@ -69,7 +70,8 @@ public class CreditListService {
 
     CreditListService(CreditCustomers customers, SalesLedgerSource invoices, CreditNoteLedgerSource creditNotes,
             PermissionChecker permissions, SupplierLedgerProperties ledger, CreditListProperties properties,
-            Clock clock) {
+            Clock clock, PartyAdjustmentDocs adjustments) {
+        this.adjustments = adjustments;
         this.customers = customers;
         this.invoices = invoices;
         this.creditNotes = creditNotes;
@@ -133,10 +135,13 @@ public class CreditListService {
         List<UUID> ids = found.stream().map(CreditCustomers.Customer::id).toList();
         Map<UUID, List<LedgerInvoice>> bills = invoices.postedInvoicesOf(tenantId, ids);
         Map<UUID, List<LedgerCreditNote>> notes = creditNotes.postedCreditNotesOf(tenantId, ids);
+        // Contra vouchers (credits) and interest notes (debits) count like credit notes and invoices.
+        Map<UUID, List<Doc>> extra = adjustments.forCustomers(tenantId, ids);
 
         List<Figures> all = new ArrayList<>(found.size());
         for (CreditCustomers.Customer c : found) {
-            all.add(figures(c, bills.getOrDefault(c.id(), List.of()), notes.getOrDefault(c.id(), List.of()), asOf));
+            all.add(figures(c, bills.getOrDefault(c.id(), List.of()), notes.getOrDefault(c.id(), List.of()),
+                    extra.getOrDefault(c.id(), List.of()), asOf));
         }
         Map<Status, Long> counts = new EnumMap<>(Status.class);
         all.forEach(f -> counts.merge(f.status(), 1L, Long::sum));
@@ -162,12 +167,13 @@ public class CreditListService {
     }
 
     private Figures figures(CreditCustomers.Customer c, List<LedgerInvoice> bills, List<LedgerCreditNote> credits,
-            LocalDate asOf) {
+            List<Doc> adjusted, LocalDate asOf) {
         List<Doc> docs = new ArrayList<>(bills.size() + credits.size());
         bills.forEach(i -> docs.add(new Doc(DocType.SALES_INVOICE, i.id(), i.docNo(), i.docDate(), i.branchId(),
                 i.branchName(), i.amount())));
         credits.forEach(n -> docs.add(new Doc(DocType.CREDIT_NOTE, n.id(), n.docNo(), n.docDate(), n.branchId(),
                 n.branchName(), n.amount())));
+        docs.addAll(adjusted);
         docs.sort(CustomerLedgerMaths.ORDER);
         List<Doc> aged = docs.stream().filter(d -> !d.date().isAfter(asOf)).toList();
         BigDecimal opening = CustomerLedgerMaths.signedOpening(c.openingBalance(), c.openingSide());
