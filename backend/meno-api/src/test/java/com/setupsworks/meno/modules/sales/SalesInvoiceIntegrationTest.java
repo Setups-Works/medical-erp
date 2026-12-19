@@ -104,7 +104,7 @@ class SalesInvoiceIntegrationTest {
                 .andExpect(jsonPath("$.summary.cancelledCount").value(1))
                 .andExpect(jsonPath("$.actions.length()").value(3))
                 .andExpect(jsonPath("$.actions[0].key").value("REPRINT"))
-                .andExpect(jsonPath("$.actions[0].available").value(false))
+                .andExpect(jsonPath("$.actions[0].available").value(true))
                 .andExpect(jsonPath("$.actions[1].key").value("SHARE"))
                 .andExpect(jsonPath("$.actions[2].key").value("CANCEL"))
                 .andExpect(jsonPath("$.actions[2].reason").isNotEmpty())

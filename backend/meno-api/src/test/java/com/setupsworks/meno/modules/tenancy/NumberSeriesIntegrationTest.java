@@ -105,8 +105,7 @@ class NumberSeriesIntegrationTest {
                 .andExpect(jsonPath("$.financialYears[0].label").value("2026-27"))
                 .andExpect(jsonPath("$.financialYears[1].label").value("2025-26"))
                 .andExpect(jsonPath("$.documentTypes[?(@.code == 'INV')].label").value("Sales invoice"))
-                // 7 from PLT-05 plus PO (V202612031600), GRN (V202612031800), ADJ (stock adjustment), PAY (supplier payment),
-                // the supplier claim type, and CNT and INN (contra voucher, interest debit note; V202612191000).
+                // Platform document types plus PO, GRN, ADJ, PAY and later transaction types.
                 .andExpect(jsonPath("$.documentTypes.length()").value(14))
                 .andExpect(jsonPath("$.maxLength").value(16));
 
