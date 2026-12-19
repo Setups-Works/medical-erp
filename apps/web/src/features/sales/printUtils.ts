@@ -1,0 +1,54 @@
+/** Bill reprint (/sales/invoices/[id]/print, POS-10 / POS-25 / POS-27): the paper sizes, the QR link and the amount in words. */
+
+export const PRINT_PERMISSION = "sales.invoice.print";
+
+/** PAGES.md route /sales/invoices/[id]/print; served as /sales/invoices/print?id= (static export, ADR-0003). */
+export const printHref = (id: string): string => `/sales/invoices/print/?id=${encodeURIComponent(id)}`;
+
+/** The public page behind the printed QR. The token is the only key and is not personal data. */
+export const verifyPath = (token: string): string => `/invoice-check/?token=${encodeURIComponent(token)}`;
+
+/** Roll widths print as one tall page; A4 / A5 as sheets. The names match the @page rules in globals.css. */
+export const PAPER_PAGE: Record<string, string> = { THERMAL_2: "thermal2", THERMAL_3: "thermal3", A4: "a4", A5: "a5" };
+export const isThermal = (template: string): boolean => template === "THERMAL_2" || template === "THERMAL_3";
+
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+function below1000(n: number): string {
+  const parts: string[] = [];
+  if (n >= 100) parts.push(`${ONES[Math.floor(n / 100)]} Hundred`);
+  const rest = n % 100;
+  if (rest > 0) parts.push(rest < 20 ? ONES[rest]! : `${TENS[Math.floor(rest / 10)]}${rest % 10 ? ` ${ONES[rest % 10]}` : ""}`);
+  return parts.join(" ");
+}
+
+/** Indian grouping (crore, lakh, thousand) of a whole number given as digits, so no money ever goes through a JS number. */
+function wholeInWords(digits: string): string {
+  let n = BigInt(digits);
+  if (n === 0n) return "Zero";
+  const crore = n / 10000000n;
+  n %= 10000000n;
+  const out: string[] = [];
+  if (crore > 0n) out.push(`${crore >= 100n ? wholeInWords(crore.toString()) : below1000(Number(crore))} Crore`);
+  const lakh = Number(n / 100000n);
+  n %= 100000n;
+  if (lakh > 0) out.push(`${below1000(lakh)} Lakh`);
+  const thousand = Number(n / 1000n);
+  n %= 1000n;
+  if (thousand > 0) out.push(`${below1000(thousand)} Thousand`);
+  if (n > 0n) out.push(below1000(Number(n)));
+  return out.join(" ");
+}
+
+/**
+ * The grand total in words for the bill ("Rupees One Hundred Eighteen Only"), from the API's decimal text. Paise are
+ * read from the first two decimals. Anything that isn't a plain non-negative decimal gives an empty string.
+ */
+export function amountInWords(amount: string | undefined | null): string {
+  const m = /^(\d{1,15})(?:\.(\d{1,4}))?$/.exec((amount ?? "").trim());
+  if (!m) return "";
+  const paise = Number(`${m[2] ?? ""}00`.slice(0, 2));
+  const rupees = wholeInWords(m[1]!);
+  return `Rupees ${rupees}${paise > 0 ? ` and ${below1000(paise)} Paise` : ""} Only`;
+}

@@ -32,3 +32,76 @@
     break-inside: avoid;
   }
 }
+
+/* Bill reprint (/sales/invoices/print): printing shows only the bill, on the paper of the chosen layout. The screen sets
+   data-print-invoice on <body> just before it calls window.print(), so only the bill is on paper. Rolls print as one
+   long page of their width; sheets as A4 or A5. */
+@page thermal2 {
+  size: 58mm auto;
+  margin: 2mm;
+}
+@page thermal3 {
+  size: 80mm auto;
+  margin: 3mm;
+}
+@page a4 {
+  size: A4;
+  margin: 12mm;
+}
+@page a5 {
+  size: A5;
+  margin: 8mm;
+}
+.invoice-sheet {
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.invoice-sheet[data-paper="thermal2"] {
+  width: 58mm;
+}
+.invoice-sheet[data-paper="thermal3"] {
+  width: 80mm;
+}
+.invoice-sheet[data-paper="a4"] {
+  width: 210mm;
+  max-width: 100%;
+}
+.invoice-sheet[data-paper="a5"] {
+  width: 148mm;
+  max-width: 100%;
+}
+@media print {
+  body[data-print-invoice] * {
+    visibility: hidden;
+  }
+  body[data-print-invoice] .invoice-print,
+  body[data-print-invoice] .invoice-print * {
+    visibility: visible;
+  }
+  body[data-print-invoice] .invoice-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+  body[data-print-invoice] .invoice-sheet {
+    border: 0;
+    padding: 0;
+    max-width: none;
+  }
+  body[data-print-invoice] .invoice-sheet[data-paper="thermal2"] {
+    page: thermal2;
+  }
+  body[data-print-invoice] .invoice-sheet[data-paper="thermal3"] {
+    page: thermal3;
+  }
+  body[data-print-invoice] .invoice-sheet[data-paper="a4"] {
+    page: a4;
+  }
+  body[data-print-invoice] .invoice-sheet[data-paper="a5"] {
+    page: a5;
+  }
+  body[data-print-invoice] .invoice-sheet tr {
+    break-inside: avoid;
+  }
+}

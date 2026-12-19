@@ -3,8 +3,8 @@ import { signUpThroughForm } from "./fixtures";
 
 /**
  * Sales invoice details (/sales/invoices/detail?id=, POS-20 details, POS-11 share) on the MSW mocks: opened from the list,
- * the header, lines and totals, a walk-in, a cancelled invoice with its reason, Reprint / Share / Cancel shown disabled as
- * "Not built yet", an unknown id, a failed load with Try again, a person without the permission and the keyboard.
+ * the header, lines and totals, a walk-in, a cancelled invoice with its reason, Share / Cancel shown disabled as
+ * "Not built yet", Reprint opening the print page, an unknown id, a failed load with Try again, a person without the permission and the keyboard.
  * The mocks resolve the same thirty made-up invoices as the list (1 = newest, 3 = walk-in, 10 = cancelled).
  */
 const ID = (i: number) => `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}`;
@@ -55,18 +55,21 @@ test.describe("sales invoice details", () => {
     await expect(page.getByTestId("si-cancelled")).toContainText("Returned by the customer");
   });
 
-  test("Reprint, Share on WhatsApp, Share by SMS and Cancel invoice are disabled and say Not built yet with the API's reason", async ({ page }) => {
+  test("Share on WhatsApp, Share by SMS and Cancel invoice are disabled and say Not built yet; Reprint opens the print page", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto(detail(1));
     const actions = page.getByTestId("si-actions");
-    for (const [key, name] of [["reprint", "Reprint"], ["share_whatsapp", "Share on WhatsApp"], ["share_sms", "Share by SMS"], ["cancel", "Cancel invoice"]] as const) {
+    for (const [key, name] of [["share_whatsapp", "Share on WhatsApp"], ["share_sms", "Share by SMS"], ["cancel", "Cancel invoice"]] as const) {
       const item = actions.getByTestId(`si-action-${key}`);
       await expect(item.getByRole("button", { name })).toBeDisabled();
       await expect(item).toContainText("Not built yet");
     }
     await expect(actions.getByTestId("si-action-share_whatsapp")).toContainText("WhatsApp provider");
     await expect(actions.getByTestId("si-action-cancel")).toContainText("credit notes");
+    await expect(actions.getByTestId("si-action-reprint").getByRole("button", { name: "Reprint" })).toBeEnabled();
+    await actions.getByTestId("si-action-reprint").getByRole("button", { name: "Reprint" }).click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/print\/\?id=/);
   });
 
   test("an unknown invoice says it wasn't found and links back to the list", async ({ page }) => {
