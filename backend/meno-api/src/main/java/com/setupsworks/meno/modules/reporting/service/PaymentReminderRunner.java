@@ -59,11 +59,17 @@ public class PaymentReminderRunner {
         return sent;
     }
 
-    /** The smallest rule day that is not before the days left; a bill already past due is not reminded about here. */
+    /** The smallest rule day that is not before the days left; for a late bill, the latest repeat reached (-7, -14, ...). */
     private static void pick(Rule rule, LocalDate today, java.util.UUID docId, String docNo, LocalDate dueDate,
             String open, List<DueBill> out) {
         long left = ChronoUnit.DAYS.between(today, dueDate);
         if (left < 0) {
+            // Already late: the k-th repeat after the due date, if the rule repeats. The latest one reached is the one to send.
+            Integer every = rule.overdueEveryDays();
+            long late = -left;
+            if (every != null && late >= every) {
+                out.add(new DueBill(docId, docNo, dueDate, open, (int) -(late / every * every)));
+            }
             return;
         }
         rule.daysBefore().stream().sorted().filter(d -> d >= left).findFirst()

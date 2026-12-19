@@ -3,6 +3,7 @@ package com.setupsworks.meno.modules.payment.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -38,9 +39,12 @@ public class SupplierBankService {
     public static final String VIEW = "party.supplier.view";
     public static final String MANAGE = "party.bank.manage";
     public static final String APPROVE = "party.bank.approve";
+    public static final String MAX_SETTING = "party.bank_max_accounts";
     public static final String APPROVAL_SETTING = "party.bank_approval_enabled";
 
     private static final Pattern IFSC = Pattern.compile("^[A-Z]{4}0[A-Z0-9]{6}$");
+    /** Shape only: a name, an @ and a handle. Only the bank can say the ID exists (R-64). */
+    private static final Pattern UPI = Pattern.compile("^[a-z0-9][a-z0-9._-]{1,63}@[a-z][a-z0-9]{1,31}$");
     private static final Pattern NUMBER = Pattern.compile("^[0-9]{9,18}$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final int NAME_MAX = 200;
@@ -67,17 +71,18 @@ public class SupplierBankService {
         this.clock = clock;
     }
 
-    public record SupplierBankAccount(String holderName, String ifsc, String bankName, String branchName,
-            String accountLast4, Instant updatedAt, long version) {
+    public record SupplierBankAccount(UUID id, String holderName, String ifsc, String bankName, String branchName,
+            String accountLast4, String upiId, boolean primary, Instant updatedAt, long version) {
     }
 
     /** A change waiting for a second person. {@code mine}: the signed-in person asked for it (so can withdraw, not approve it). */
     public record PendingBankChange(UUID id, String holderName, String ifsc, String bankName, String branchName,
-            String accountLast4, Instant requestedAt, boolean mine) {
+            String accountLast4, String upiId, String kind, Instant requestedAt, boolean mine) {
     }
 
     /** {@code account} is null while the supplier has none; {@code pending} is null when no change is waiting. */
-    public record SupplierBank(SupplierBankAccount account, PendingBankChange pending, boolean approvalRequired) {
+    public record SupplierBank(SupplierBankAccount account, List<SupplierBankAccount> others, PendingBankChange pending,
+            boolean approvalRequired, int maxAccounts) {
     }
 
     @Transactional(readOnly = true)
@@ -91,37 +96,28 @@ public class SupplierBankService {
     private SupplierBank current(UUID tenantId, UUID supplierId) {
         UUID me = TenantContext.userId().orElse(null);
         return new SupplierBank(store.find(tenantId, supplierId).map(SupplierBankService::view).orElse(null),
+                store.others(tenantId, supplierId).stream().map(SupplierBankService::view).toList(),
                 store.pendingChange(tenantId, supplierId).map(c -> new PendingBankChange(c.id(), c.holderName(), c.ifsc(),
-                        c.bankName(), c.branchName(), c.last4(), c.requestedAt(), c.requestedBy().equals(me))).orElse(null),
-                settings.flag(APPROVAL_SETTING));
+                        c.bankName(), c.branchName(), c.last4(), c.upiId(), c.kind(), c.requestedAt(),
+                        c.requestedBy().equals(me))).orElse(null),
+                settings.flag(APPROVAL_SETTING), settings.number(MAX_SETTING));
     }
 
     /** {@code version} is the account being replaced; null only when the supplier has none yet. */
     @Transactional
-    public SupplierBank save(UUID supplierId, BankAccountService.NewAccount in, Long version) {
+    public SupplierBank save(UUID supplierId, BankAccountService.NewAccount in, Long version, String upiId) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         SupplierLookup.SupplierRef supplier = supplier(tenantId, supplierId);
         if (supplier.merged()) {
             throw MergedParty.refusal();
         }
-        String holder = name(in.holderName(), "PAYMENT_BANK_HOLDER_INVALID", "Enter the account holder's name.");
-        String ifsc = in.ifsc() == null ? "" : in.ifsc().trim().toUpperCase(Locale.ROOT);
-        if (!IFSC.matcher(ifsc).matches()) {
-            throw bad("PAYMENT_BANK_IFSC_INVALID", "Enter an 11-character IFSC like HDFC0001234.");
-        }
-        String number = in.accountNumber() == null ? "" : in.accountNumber().trim();
-        if (!NUMBER.matcher(number).matches()) {
-            throw bad("PAYMENT_BANK_NUMBER_INVALID", "Enter an account number of 9 to 18 digits.");
-        }
-        if (!number.equals(in.confirmAccountNumber() == null ? "" : in.confirmAccountNumber().trim())) {
-            throw bad("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
-        }
-        var known = reference.ifsc(ifsc);
-        String bank = known.map(ReferenceLookup.Ifsc::bank)
-                .orElseGet(() -> name(in.bankName(), "PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name."));
-        String branch = known.map(ReferenceLookup.Ifsc::branch)
-                .orElseGet(() -> name(in.branchName(), "PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch."));
+        Checked c = check(in, upiId);
+        String holder = c.holder();
+        String ifsc = c.ifsc();
+        String bank = c.bank();
+        String branch = c.branch();
+        String number = c.number();
 
         store.lock(tenantId, supplierId);
         SupplierBankStore.Row current = store.find(tenantId, supplierId).orElse(null);
@@ -131,11 +127,12 @@ public class SupplierBankService {
         }
         UUID id = current == null ? Uuids.v7() : current.id();
         if (settings.flag(APPROVAL_SETTING)) {
-            return requestChange(tenantId, supplier, current, id, holder, ifsc, bank, branch, number);
+            return requestChange(tenantId, supplier, current == null ? null : current.version(), id, "REPLACE", holder, ifsc,
+                    bank, branch, number, c.upi());
         }
         String last4 = number.substring(number.length() - 4);
         BankAccountCipher.Sealed sealed = cipher.seal(tenantId, id, number);
-        SupplierBankStore.Row next = new SupplierBankStore.Row(id, holder, ifsc, bank, branch, last4, clock.instant(), 0);
+        SupplierBankStore.Row next = new SupplierBankStore.Row(id, holder, ifsc, bank, branch, last4, clock.instant(), 0, c.upi(), true);
         UUID userId = TenantContext.userId().orElse(null);
         if (current == null) {
             store.insert(tenantId, supplierId, next, sealed, userId);
@@ -153,8 +150,8 @@ public class SupplierBankService {
     }
 
     /** Maker: the change waits; the account in use stays as it is until a second person approves. */
-    private SupplierBank requestChange(UUID tenantId, SupplierLookup.SupplierRef supplier, SupplierBankStore.Row current,
-            UUID targetId, String holder, String ifsc, String bank, String branch, String number) {
+    private SupplierBank requestChange(UUID tenantId, SupplierLookup.SupplierRef supplier, Long baseVersion,
+            UUID targetId, String kind, String holder, String ifsc, String bank, String branch, String number, String upi) {
         UUID me = TenantContext.userId().orElseThrow(() -> new MenoException(HttpStatus.FORBIDDEN,
                 "COMMON_PERMISSION_DENIED", "You don't have permission to do this."));
         if (store.pendingChange(tenantId, supplier.id()).isPresent()) {
@@ -164,8 +161,8 @@ public class SupplierBankService {
         Instant now = clock.instant();
         UUID id = Uuids.v7();
         store.insertChange(tenantId, new SupplierBankStore.Change(id, supplier.id(), targetId,
-                current == null ? null : current.version(), holder, ifsc, bank, branch,
-                number.substring(number.length() - 4), "PENDING", me, now, cipher.seal(tenantId, targetId, number)));
+                baseVersion, holder, ifsc, bank, branch,
+                number.substring(number.length() - 4), "PENDING", me, now, cipher.seal(tenantId, targetId, number), kind, upi));
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BANK_ACCOUNT, id, "Asked to change the bank account of supplier "
                 + supplier.name() + " to one ending " + number.substring(number.length() - 4) + ", waiting for approval"));
         return current(tenantId, supplier.id());
@@ -188,7 +185,13 @@ public class SupplierBankService {
                     "Someone else has to approve a change you asked for.");
         }
         SupplierBankStore.Row old = store.find(tenantId, supplierId).orElse(null);
-        if (old == null ? change.baseVersion() != null : change.baseVersion() == null || old.version() != change.baseVersion()) {
+        boolean add = "ADD".equals(change.kind());
+        if (add) {
+            if (old == null || store.countAccounts(tenantId, supplierId) >= settings.number(MAX_SETTING)) {
+                throw new MenoException(HttpStatus.CONFLICT, "PAYMENT_BANK_CHANGE_STALE",
+                        "The accounts changed after this request was made. Ask for the account again.");
+            }
+        } else if (old == null ? change.baseVersion() != null : change.baseVersion() == null || old.version() != change.baseVersion()) {
             throw new MenoException(HttpStatus.CONFLICT, "PAYMENT_BANK_CHANGE_STALE",
                     "The account changed after this request was made. Ask for the change again.");
         }
@@ -196,16 +199,16 @@ public class SupplierBankService {
             throw new MenoException(HttpStatus.CONFLICT, "PAYMENT_BANK_CHANGE_CLOSED", "This change was already decided.");
         }
         SupplierBankStore.Row next = new SupplierBankStore.Row(change.targetAccountId(), change.holderName(), change.ifsc(),
-                change.bankName(), change.branchName(), change.last4(), clock.instant(), 0);
-        if (old == null) {
+                change.bankName(), change.branchName(), change.last4(), clock.instant(), 0, change.upiId(), !add);
+        if (add || old == null) {
             store.insert(tenantId, supplierId, next, change.sealed(), me);
         } else {
             store.replace(tenantId, supplierId, next, change.sealed(), me);
         }
-        SupplierBankStore.Row saved = store.find(tenantId, supplierId).orElseThrow();
-        AuditEvent event = AuditEvent.of(old == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.BANK_ACCOUNT,
+        SupplierBankStore.Row saved = store.findById(tenantId, supplierId, change.targetAccountId()).orElseThrow();
+        AuditEvent event = AuditEvent.of(add || old == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.BANK_ACCOUNT,
                 saved.id(), "Approved the bank account of supplier " + supplier.name() + ", ending " + change.last4());
-        audit.record(old == null ? event.after(auditValues(saved)) : event.before(auditValues(old)).after(auditValues(saved)));
+        audit.record(add || old == null ? event.after(auditValues(saved)) : event.before(auditValues(old)).after(auditValues(saved)));
         return current(tenantId, supplierId);
     }
 
@@ -256,6 +259,113 @@ public class SupplierBankService {
         return change;
     }
 
+    private record Checked(String holder, String ifsc, String bank, String branch, String number, String upi) {
+    }
+
+    /** The same checks for the main account and an extra one. */
+    private Checked check(BankAccountService.NewAccount in, String upiRaw) {
+        String holder = name(in.holderName(), "PAYMENT_BANK_HOLDER_INVALID", "Enter the account holder's name.");
+        String ifsc = in.ifsc() == null ? "" : in.ifsc().trim().toUpperCase(Locale.ROOT);
+        if (!IFSC.matcher(ifsc).matches()) {
+            throw bad("PAYMENT_BANK_IFSC_INVALID", "Enter an 11-character IFSC like HDFC0001234.");
+        }
+        String number = in.accountNumber() == null ? "" : in.accountNumber().trim();
+        if (!NUMBER.matcher(number).matches()) {
+            throw bad("PAYMENT_BANK_NUMBER_INVALID", "Enter an account number of 9 to 18 digits.");
+        }
+        if (!number.equals(in.confirmAccountNumber() == null ? "" : in.confirmAccountNumber().trim())) {
+            throw bad("PAYMENT_BANK_NUMBER_MISMATCH", "The two account numbers don't match.");
+        }
+        String upi = upiRaw == null || upiRaw.isBlank() ? null : upiRaw.trim().toLowerCase(Locale.ROOT);
+        if (upi != null && !UPI.matcher(upi).matches()) {
+            throw bad("PAYMENT_BANK_UPI_INVALID", "Enter a UPI ID like name@bank.");
+        }
+        var known = reference.ifsc(ifsc);
+        String bank = known.map(ReferenceLookup.Ifsc::bank)
+                .orElseGet(() -> name(in.bankName(), "PAYMENT_BANK_NAME_REQUIRED", "Enter the bank's name."));
+        String branch = known.map(ReferenceLookup.Ifsc::branch)
+                .orElseGet(() -> name(in.branchName(), "PAYMENT_BANK_BRANCH_REQUIRED", "Enter the branch."));
+        return new Checked(holder, ifsc, bank, branch, number, upi);
+    }
+
+    /** An extra account (after the main one). Waits for a second person when approval is on. */
+    @Transactional
+    public SupplierBank addAccount(UUID supplierId, BankAccountService.NewAccount in, String upiId) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        SupplierLookup.SupplierRef supplier = supplier(tenantId, supplierId);
+        if (supplier.merged()) {
+            throw MergedParty.refusal();
+        }
+        Checked c = check(in, upiId);
+        store.lock(tenantId, supplierId);
+        if (store.find(tenantId, supplierId).isEmpty()) {
+            throw new MenoException(HttpStatus.CONFLICT, "PAYMENT_BANK_PRIMARY_FIRST", "Add the main bank account first.");
+        }
+        int max = settings.number(MAX_SETTING);
+        if (store.countAccounts(tenantId, supplierId) >= max) {
+            throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_BANK_TOO_MANY",
+                    "A supplier can have up to " + max + " bank accounts.");
+        }
+        UUID id = Uuids.v7();
+        if (settings.flag(APPROVAL_SETTING)) {
+            return requestChange(tenantId, supplier, null, id, "ADD", c.holder(), c.ifsc(), c.bank(), c.branch(), c.number(), c.upi());
+        }
+        String last4 = c.number().substring(c.number().length() - 4);
+        SupplierBankStore.Row next = new SupplierBankStore.Row(id, c.holder(), c.ifsc(), c.bank(), c.branch(), last4,
+                clock.instant(), 0, c.upi(), false);
+        store.insert(tenantId, supplierId, next, cipher.seal(tenantId, id, c.number()), TenantContext.userId().orElse(null));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BANK_ACCOUNT, id,
+                "Added another bank account of supplier " + supplier.name() + ", ending " + last4)
+                .after(auditValues(store.findById(tenantId, supplierId, id).orElseThrow())));
+        return current(tenantId, supplierId);
+    }
+
+    /** Removes an extra account. The main account is replaced, never removed. */
+    @Transactional
+    public SupplierBank removeAccount(UUID supplierId, UUID accountId) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        SupplierLookup.SupplierRef supplier = supplier(tenantId, supplierId);
+        if (supplier.merged()) {
+            throw MergedParty.refusal();
+        }
+        store.lock(tenantId, supplierId);
+        SupplierBankStore.Row row = store.findById(tenantId, supplierId, accountId).orElseThrow(() -> new MenoException(
+                HttpStatus.NOT_FOUND, "PAYMENT_BANK_ACCOUNT_NOT_FOUND", "This bank account doesn't exist."));
+        if (row.primary()) {
+            throw new MenoException(HttpStatus.CONFLICT, "PAYMENT_BANK_PRIMARY_KEPT",
+                    "The main account can't be removed. Make another account the main one first, or replace it.");
+        }
+        store.delete(tenantId, supplierId, accountId);
+        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.BANK_ACCOUNT, accountId,
+                "Removed a bank account of supplier " + supplier.name() + ", ending " + row.last4()).before(auditValues(row)));
+        return current(tenantId, supplierId);
+    }
+
+    /** Payments go to the main account, so changing which one it is needs the approver when approval is on. */
+    @Transactional
+    public SupplierBank makePrimary(UUID supplierId, UUID accountId) {
+        permissions.require(settings.flag(APPROVAL_SETTING) ? APPROVE : MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        SupplierLookup.SupplierRef supplier = supplier(tenantId, supplierId);
+        if (supplier.merged()) {
+            throw MergedParty.refusal();
+        }
+        store.lock(tenantId, supplierId);
+        SupplierBankStore.Row row = store.findById(tenantId, supplierId, accountId).orElseThrow(() -> new MenoException(
+                HttpStatus.NOT_FOUND, "PAYMENT_BANK_ACCOUNT_NOT_FOUND", "This bank account doesn't exist."));
+        if (row.primary()) {
+            return current(tenantId, supplierId);
+        }
+        SupplierBankStore.Row old = store.find(tenantId, supplierId).orElseThrow();
+        store.makePrimary(tenantId, supplierId, accountId, TenantContext.userId().orElse(null), clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BANK_ACCOUNT, accountId,
+                "Made the account ending " + row.last4() + " the main account of supplier " + supplier.name())
+                .before(Map.of("primaryEnding", old.last4())).after(Map.of("primaryEnding", row.last4())));
+        return current(tenantId, supplierId);
+    }
+
     private SupplierLookup.SupplierRef supplier(UUID tenantId, UUID id) {
         return suppliers.find(tenantId, id).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
                 "PAYMENT_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
@@ -276,12 +386,14 @@ public class SupplierBankService {
         values.put("bankName", r.bankName());
         values.put("branchName", r.branchName());
         values.put("accountLast4", r.last4());
+        values.put("upiId", r.upiId());
+        values.put("primary", r.primary());
         return values;
     }
 
     private static SupplierBankAccount view(SupplierBankStore.Row r) {
-        return new SupplierBankAccount(r.holderName(), r.ifsc(), r.bankName(), r.branchName(), r.last4(),
-                r.updatedAt(), r.version());
+        return new SupplierBankAccount(r.id(), r.holderName(), r.ifsc(), r.bankName(), r.branchName(), r.last4(),
+                r.upiId(), r.primary(), r.updatedAt(), r.version());
     }
 
     private static MenoException bad(String code, String message) {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -14,6 +15,10 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.files.api.FileKind;
+import com.setupsworks.meno.modules.files.api.FileStore;
+import com.setupsworks.meno.modules.files.api.StoredFileContent;
+import com.setupsworks.meno.modules.files.api.StoredFileInfo;
 import com.setupsworks.meno.modules.party.api.PartyTaxFacts;
 import com.setupsworks.meno.modules.party.repository.PartyTaxStore;
 import com.setupsworks.meno.modules.party.repository.PartyTaxStore.Row;
@@ -44,15 +49,17 @@ public class PartyTaxService implements PartyTaxFacts {
     private static final Pattern UDYAM = Pattern.compile("^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$");
 
     private final PartyTaxStore store;
+    private final FileStore files;
     private final LookupLists lookups;
     private final SettingsFacade settings;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    PartyTaxService(PartyTaxStore store, LookupLists lookups, SettingsFacade settings, PermissionChecker permissions,
+    PartyTaxService(PartyTaxStore store, FileStore files, LookupLists lookups, SettingsFacade settings, PermissionChecker permissions,
             AuditRecorder audit, Clock clock) {
         this.store = store;
+        this.files = files;
         this.lookups = lookups;
         this.settings = settings;
         this.permissions = permissions;
@@ -68,7 +75,7 @@ public class PartyTaxService implements PartyTaxFacts {
     @io.swagger.v3.oas.annotations.media.Schema(name = "PartyTaxView")
     public record TaxView(UUID partyId, String partyType, String gstin, String pan, boolean relatedParty,
             boolean tdsApplicable, String tdsSection, String msmeCategory, String udyamNo, Integer msmeAgreementDays,
-            int msmeMaxDays, long version, List<LookupItem> tdsSections, List<LookupItem> msmeCategories) {
+            int msmeMaxDays, boolean hasUdyamCertificate, long version, List<LookupItem> tdsSections, List<LookupItem> msmeCategories) {
     }
 
     @Transactional(readOnly = true)
@@ -145,6 +152,49 @@ public class PartyTaxService implements PartyTaxFacts {
                 .map(m -> new MsmeSupplier(m.id(), m.name(), m.category(), m.udyamNo(), m.agreementDays())).toList();
     }
 
+    /** The certificate of the Udyam registration: PDF, JPEG or PNG up to 5 MB, for a micro, small or medium supplier. */
+    @Transactional
+    public void uploadCertificate(UUID partyId, String fileName, byte[] bytes) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Row row = load(tenantId, partyId);
+        if (row.merged()) {
+            throw PartyMergeService.merged();
+        }
+        if (!"SUPPLIER".equals(row.partyType()) || row.udyamNo() == null) {
+            throw unprocessable("PARTY_UDYAM_REQUIRED", "Save the supplier's Udyam number first, then upload its certificate.");
+        }
+        StoredFileInfo saved = files.put("PARTY_UDYAM", fileName, bytes, Set.of(FileKind.PDF, FileKind.JPEG, FileKind.PNG), 5L * 1024 * 1024);
+        store.setCertificate(tenantId, partyId, saved.id(), TenantContext.userId().orElse(null), clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER, partyId, "Uploaded the Udyam certificate")
+                .after(Map.of("udyamNo", row.udyamNo(), "certificateFileId", saved.id())));
+    }
+
+    @Transactional
+    public void removeCertificate(UUID partyId) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Row row = load(tenantId, partyId);
+        if (row.merged()) {
+            throw PartyMergeService.merged();
+        }
+        UUID file = store.certificateId(tenantId, partyId).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "No certificate has been uploaded."));
+        store.setCertificate(tenantId, partyId, null, TenantContext.userId().orElse(null), clock.instant());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER, partyId, "Removed the Udyam certificate")
+                .before(Map.of("certificateFileId", file)));
+    }
+
+    @Transactional(readOnly = true)
+    public StoredFileContent openCertificate(UUID partyId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        load(tenantId, partyId);
+        UUID file = store.certificateId(tenantId, partyId).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "No certificate has been uploaded."));
+        return files.get(file).orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND,
+                "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "This certificate is no longer available."));
+    }
+
     private Row load(UUID tenantId, UUID partyId) {
         Row row = store.find(tenantId, partyId).filter(r -> !"DOCTOR".equals(r.partyType()))
                 .orElseThrow(() -> new MenoException(HttpStatus.NOT_FOUND, "PARTY_NOT_FOUND",
@@ -155,7 +205,8 @@ public class PartyTaxService implements PartyTaxFacts {
 
     private TaxView view(UUID partyId, Row r) {
         return new TaxView(partyId, r.partyType(), r.gstin(), r.pan(), r.relatedParty(), r.tdsApplicable(),
-                r.tdsSection(), r.msmeCategory(), r.udyamNo(), r.agreementDays(), settings.number(MAX_DAYS), r.version(),
+                r.tdsSection(), r.msmeCategory(), r.udyamNo(), r.agreementDays(), settings.number(MAX_DAYS),
+                store.certificateId(TenantContext.requireTenantId(), partyId).isPresent(), r.version(),
                 lookups.options(SECTIONS), lookups.options(CATEGORIES));
     }
 

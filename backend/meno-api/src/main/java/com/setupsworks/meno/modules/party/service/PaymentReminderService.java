@@ -1,10 +1,7 @@
 package com.setupsworks.meno.modules.party.service;
 
 import java.time.Clock;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,8 +11,10 @@ import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.identity.api.PermissionHolders;
+import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.modules.notification.api.InAppNotifier;
 import com.setupsworks.meno.modules.notification.api.SmsSender;
+import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 import com.setupsworks.meno.modules.party.api.PaymentReminders;
 import com.setupsworks.meno.modules.party.repository.PartyReminderStore;
 import com.setupsworks.meno.modules.party.repository.PartyReminderStore.Party;
@@ -26,6 +25,7 @@ import com.setupsworks.meno.security.TenantContext;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,20 +33,22 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * When to remind about a party's bills (PTY-21): up to five "days before the due date" (0 = on the day), sent as a notice
- * to the people who see outstanding (always) and, for a customer with a phone number, an SMS. A supplier is never
- * messaged: its reminders are for us. The whole feature is the tenant setting {@code party.payment_reminders_enabled}
- * (off by default). One reminder per bill, due date and day, even if the job runs twice. A notice is not a business
- * record, so sending is not audited; setting the rule is.
+ * When to remind about a party's bills (PTY-21): up to five "days before the due date" (0 = on the day), and optionally
+ * every N days after it while the bill stays unpaid (at most {@code party.reminder_overdue_max_sends} times). A reminder
+ * goes to the people who see outstanding (always) and, for a customer, by SMS, email or WhatsApp. A supplier is never
+ * messaged: its reminders are for us. WhatsApp goes only when the customer is recorded as having agreed. The whole feature
+ * is the tenant setting {@code party.payment_reminders_enabled} (off by default). One reminder per bill, due date and
+ * day, even if the job runs twice. A notice is not a business record, so sending is not audited; setting the rule is.
  */
 @Service
+@EnableConfigurationProperties(PaymentReminderProperties.class)
 public class PaymentReminderService implements PaymentReminders {
 
     public static final String MANAGE = "party.reminder.manage";
     public static final String SETTING = "party.payment_reminders_enabled";
+    public static final String MAX_SENDS = "party.reminder_overdue_max_sends";
     static final String RECIPIENTS = "party.outstanding.view";
     private static final Logger log = LoggerFactory.getLogger(PaymentReminderService.class);
-    private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     private final PartyReminderStore store;
@@ -55,24 +57,38 @@ public class PaymentReminderService implements PaymentReminders {
     private final PermissionHolders holders;
     private final InAppNotifier notifier;
     private final SmsSender sms;
+    private final EmailSender email;
+    private final WhatsAppSender whatsapp;
+    private final PaymentReminderProperties properties;
     private final AuditRecorder audit;
     private final Clock clock;
 
     PaymentReminderService(PartyReminderStore store, SettingsFacade settings, PermissionChecker permissions,
-            PermissionHolders holders, InAppNotifier notifier, SmsSender sms, AuditRecorder audit, Clock clock) {
+            PermissionHolders holders, InAppNotifier notifier, SmsSender sms, EmailSender email, WhatsAppSender whatsapp,
+            PaymentReminderProperties properties, AuditRecorder audit, Clock clock) {
         this.store = store;
         this.settings = settings;
         this.permissions = permissions;
         this.holders = holders;
         this.notifier = notifier;
         this.sms = sms;
+        this.email = email;
+        this.whatsapp = whatsapp;
+        this.properties = properties;
         this.audit = audit;
         this.clock = clock;
     }
 
+    /** What the person chose. {@code overdueEveryDays} is null for no overdue reminders. */
+    public record RuleInput(List<Integer> daysBefore, boolean viaInApp, boolean viaSms, boolean viaEmail,
+            boolean viaWhatsapp, boolean whatsappOptIn, Integer overdueEveryDays) {
+    }
+
     @io.swagger.v3.oas.annotations.media.Schema(name = "PartyReminderView")
     public record ReminderView(UUID partyId, String partyType, boolean featureOn, boolean configured, List<Integer> daysBefore,
-            boolean viaInApp, boolean viaSms, boolean smsAvailable, long version) {
+            boolean viaInApp, boolean viaSms, boolean viaEmail, boolean viaWhatsapp, boolean whatsappOptIn,
+            Integer overdueEveryDays, int overdueMaxSends, boolean smsAvailable, boolean emailAvailable,
+            boolean whatsappAvailable, boolean hasEmail, boolean hasPhone, long version) {
     }
 
     @Transactional(readOnly = true)
@@ -84,7 +100,7 @@ public class PaymentReminderService implements PaymentReminders {
 
     /** {@code version} is the rule being changed; null only while the party has none. */
     @Transactional
-    public ReminderView set(UUID partyId, List<Integer> days, boolean inApp, boolean viaSms, Long version) {
+    public ReminderView set(UUID partyId, RuleInput in, Long version) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Party party = party(tenantId, partyId);
@@ -94,27 +110,40 @@ public class PaymentReminderService implements PaymentReminders {
         if (!settings.flag(SETTING)) {
             throw unprocessable("PARTY_REMINDERS_OFF", "Payment reminders are switched off. Turn them on in Settings first.");
         }
-        List<Integer> clean = days == null ? List.of() : days.stream().filter(d -> d != null).distinct().sorted().toList();
+        List<Integer> clean = in.daysBefore() == null ? List.of()
+                : in.daysBefore().stream().filter(d -> d != null).distinct().sorted().toList();
         if (clean.isEmpty() || clean.size() > 5 || clean.stream().anyMatch(d -> d < 0 || d > 60)) {
             throw unprocessable("PARTY_REMINDER_DAYS_INVALID", "Choose 1 to 5 days, each from 0 to 60 days before the due date.");
         }
-        if (!inApp && !viaSms) {
+        if (in.overdueEveryDays() != null && (in.overdueEveryDays() < 1 || in.overdueEveryDays() > 90)) {
+            throw unprocessable("PARTY_REMINDER_OVERDUE_INVALID", "Repeat after the due date every 1 to 90 days.");
+        }
+        if (!in.viaInApp() && !in.viaSms() && !in.viaEmail() && !in.viaWhatsapp()) {
             throw unprocessable("PARTY_REMINDER_CHANNEL_REQUIRED", "Choose at least one way to remind.");
         }
-        if (viaSms && "SUPPLIER".equals(party.type())) {
+        boolean supplier = "SUPPLIER".equals(party.type());
+        if (supplier && (in.viaSms() || in.viaEmail() || in.viaWhatsapp())) {
             throw unprocessable("PARTY_REMINDER_SMS_CUSTOMER_ONLY", "A supplier is never messaged: the reminder is for your team.");
         }
-        if (viaSms && party.phone() == null) {
-            throw unprocessable("PARTY_REMINDER_PHONE_REQUIRED", "Add the customer's phone number before choosing SMS.");
+        if ((in.viaSms() || in.viaWhatsapp()) && party.phone() == null) {
+            throw unprocessable("PARTY_REMINDER_PHONE_REQUIRED", "Add the customer's phone number before choosing SMS or WhatsApp.");
+        }
+        if (in.viaEmail() && party.email() == null) {
+            throw unprocessable("PARTY_REMINDER_EMAIL_REQUIRED", "Add an email to the customer's main contact before choosing email.");
+        }
+        if (in.viaWhatsapp() && !in.whatsappOptIn()) {
+            throw unprocessable("PARTY_REMINDER_WHATSAPP_CONSENT_REQUIRED", "WhatsApp messages go only to a customer who agreed to receive them. Tick that they agreed.");
         }
         RuleRow before = store.find(tenantId, partyId).orElse(null);
         UUID by = TenantContext.userId().orElse(null);
         if (before == null ? version != null : version == null || before.version() != version) {
             throw CustomerGroupService.conflict();
         }
+        RuleRow to = new RuleRow(partyId, clean, in.viaInApp(), in.viaSms(), in.viaEmail(), in.viaWhatsapp(),
+                in.whatsappOptIn(), in.overdueEveryDays(), 0);
         if (before == null) {
-            store.insert(tenantId, partyId, clean, inApp, viaSms, by, clock.instant());
-        } else if (!store.update(tenantId, partyId, clean, inApp, viaSms, version, by, clock.instant())) {
+            store.insert(tenantId, partyId, to, by, clock.instant());
+        } else if (!store.update(tenantId, partyId, to, version, by, clock.instant())) {
             throw CustomerGroupService.conflict();
         }
         audit(party, partyId, before == null ? AuditAction.CREATE : AuditAction.UPDATE, "Set the payment reminders");
@@ -148,7 +177,7 @@ public class PaymentReminderService implements PaymentReminders {
             return List.of();
         }
         return store.enabled(TenantContext.requireTenantId()).stream()
-                .map(e -> new PaymentReminders.Rule(e.partyId(), e.type(), e.name(), e.daysBefore())).toList();
+                .map(e -> new PaymentReminders.Rule(e.partyId(), e.type(), e.name(), e.daysBefore(), e.overdueEveryDays())).toList();
     }
 
     @Override
@@ -161,59 +190,80 @@ public class PaymentReminderService implements PaymentReminders {
             return 0;
         }
         boolean supplier = "SUPPLIER".equals(party.type());
+        int maxSends = settings.number(MAX_SENDS);
         int sent = 0;
         for (DueBill b : bills) {
-            if (!rule.daysBefore().contains(b.daysBefore())
-                    || !store.claim(tenantId, partyId, b.docId(), b.dueDate(), b.daysBefore(), clock.instant())) {
+            boolean late = b.daysBefore() < 0;
+            if (late ? !overdueOk(rule, b.daysBefore(), maxSends) : !rule.daysBefore().contains(b.daysBefore())) {
                 continue;
             }
-            String when = b.daysBefore() == 0 ? "today" : "on " + DATE.format(b.dueDate());
+            if (!store.claim(tenantId, partyId, b.docId(), b.dueDate(), b.daysBefore(), clock.instant())) {
+                continue;
+            }
+            String when = late ? (-b.daysBefore()) + " days overdue (was due " + DATE.format(b.dueDate()) + ")"
+                    : b.daysBefore() == 0 ? "today" : "on " + DATE.format(b.dueDate());
             if (rule.viaInApp()) {
                 var notice = new InAppNotifier.Notice("PAYMENT_DUE",
-                        b.daysBefore() == 0 ? InAppNotifier.Severity.WARNING : InAppNotifier.Severity.INFO,
-                        cut((supplier ? "Pay " : "Collect from ") + party.name() + " " + when, 120),
+                        late || b.daysBefore() == 0 ? InAppNotifier.Severity.WARNING : InAppNotifier.Severity.INFO,
+                        cut((supplier ? "Pay " : "Collect from ") + party.name() + (late ? " (overdue)" : " " + when), 120),
                         cut("Bill " + b.docNo() + ", Rs " + b.openAmount() + " is due " + when + ".", 500),
                         "/masters/" + (supplier ? "suppliers" : "customers") + "/detail?id=" + partyId);
                 holders.activeUserIds(tenantId, RECIPIENTS).forEach(u -> notifier.notify(u, notice));
             }
-            if (rule.viaSms() && !supplier && party.phone() != null && sms.enabled()) {
-                sendAfterCommit(new SmsSender.OutgoingSms("+91" + party.phone(),
-                        cut("Reminder: bill " + b.docNo() + " of Rs " + b.openAmount() + " is due " + when + ". Please pay on time.", 300)));
+            if (!supplier) {
+                String text = "Reminder: bill " + b.docNo() + " of Rs " + b.openAmount() + " is due " + when
+                        + (late ? ". Please pay now." : ". Please pay on time.");
+                if (rule.viaSms() && party.phone() != null && sms.enabled()) {
+                    afterCommit(() -> sms.send(new SmsSender.OutgoingSms("+91" + party.phone(), cut(text, 300))));
+                }
+                if (rule.viaEmail() && party.email() != null && email.enabled()) {
+                    afterCommit(() -> email.send(new EmailSender.OutgoingEmail(party.email(), "Payment reminder: bill " + b.docNo(), text)));
+                }
+                if (rule.viaWhatsapp() && rule.whatsappOptIn() && party.phone() != null && whatsapp.enabled()) {
+                    afterCommit(() -> whatsapp.send(new WhatsAppSender.OutgoingWhatsApp("+91" + party.phone(),
+                            properties.whatsappTemplate(), List.of(b.docNo(), b.openAmount(), DATE.format(b.dueDate())), text)));
+                }
             }
             sent++;
         }
         return sent;
     }
 
-    /** Today in the business's time zone, for the job. */
-    public LocalDate today() {
-        return LocalDate.ofInstant(clock.instant(), ZONE);
+    /** An overdue reminder is the k-th repeat: -7, -14, ... up to the tenant's limit. */
+    private static boolean overdueOk(RuleRow rule, int day, int maxSends) {
+        Integer every = rule.overdueEveryDays();
+        int late = -day;
+        return every != null && late % every == 0 && late / every >= 1 && late / every <= maxSends;
     }
 
-    private void sendAfterCommit(SmsSender.OutgoingSms message) {
-        Runnable send = () -> {
+    private void afterCommit(Runnable send) {
+        Runnable safe = () -> {
             try {
-                sms.send(message);
+                send.run();
             } catch (RuntimeException e) {
-                log.warn("payment reminder SMS failed", e);
+                log.warn("payment reminder message failed", e);
             }
         };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    send.run();
+                    safe.run();
                 }
             });
         } else {
-            send.run();
+            safe.run();
         }
     }
 
     private ReminderView view(UUID partyId, Party party, RuleRow rule) {
+        boolean customer = !"SUPPLIER".equals(party.type());
         return new ReminderView(partyId, party.type(), settings.flag(SETTING), rule != null,
                 rule == null ? List.of() : rule.daysBefore(), rule == null || rule.viaInApp(), rule != null && rule.viaSms(),
-                sms.enabled() && !"SUPPLIER".equals(party.type()), rule == null ? 0 : rule.version());
+                rule != null && rule.viaEmail(), rule != null && rule.viaWhatsapp(), rule != null && rule.whatsappOptIn(),
+                rule == null ? null : rule.overdueEveryDays(), settings.number(MAX_SENDS), customer && sms.enabled(),
+                customer && email.enabled(), customer && whatsapp.enabled(), party.email() != null, party.phone() != null,
+                rule == null ? 0 : rule.version());
     }
 
     private Party party(UUID tenantId, UUID partyId) {

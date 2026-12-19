@@ -12,9 +12,10 @@ import java.util.UUID;
 public interface PaymentReminders {
 
     /** {@code daysBefore} are days before the due date (0 = on the day); empty while the feature is off. */
-    record Rule(UUID partyId, String partyType, String name, List<Integer> daysBefore) {
+    record Rule(UUID partyId, String partyType, String name, List<Integer> daysBefore, Integer overdueEveryDays) {
     }
 
+    /** {@code daysBefore} is the rule day it matches; a negative number is an overdue reminder (-7: seven days late). */
     record DueBill(UUID docId, String docNo, LocalDate dueDate, String openAmount, int daysBefore) {
     }
 
