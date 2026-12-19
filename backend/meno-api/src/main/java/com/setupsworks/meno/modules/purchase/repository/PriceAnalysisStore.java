@@ -37,11 +37,11 @@ public class PriceAnalysisStore {
                   join purchase_invoice i on i.id = l.invoice_id and i.tenant_id = l.tenant_id
                   join item m on m.id = l.item_id and m.tenant_id = l.tenant_id
                  where l.tenant_id = :tenantId and i.status = 'POSTED'
-                   and (:supplierId is null or i.party_id = :supplierId)
-                   and (:branchId is null or i.branch_id = :branchId)
-                   and (:from is null or i.doc_date >= :from)
-                   and (:to is null or i.doc_date <= :to)
-                   and (:search is null or lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern escape '\\')""",
+                    and (cast(:supplierId as uuid) is null or i.party_id = :supplierId)
+                    and (cast(:branchId as uuid) is null or i.branch_id = :branchId)
+                    and (cast(:from as date) is null or i.doc_date >= :from)
+                    and (cast(:to as date) is null or i.doc_date <= :to)
+                    and (cast(:search as text) is null or lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern escape '\\')""",
                 p, Long.class);
         return count == null ? 0 : count;
     }
