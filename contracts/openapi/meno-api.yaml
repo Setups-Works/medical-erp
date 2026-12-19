@@ -190,6 +190,8 @@ tags:
     \ text with 3. A draft is a record only (no stock out, no debit note, no GST);\
     \ posting is not built."
   name: Purchase returns
+- description: "What each warehouse of a branch holds, and moving stock between them."
+  name: Stock locations
 - description: "Merge a duplicate supplier, customer or retailer into another (final)."
   name: Party merge
 - description: "The supplier master: list and search."
@@ -1629,6 +1631,7 @@ paths:
           - RACK
           - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
+          - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
           - STOCK_RECONCILIATION
@@ -1859,6 +1862,7 @@ paths:
           - RACK
           - BATCH_CATEGORY
           - STOCK_ADJUSTMENT
+          - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
           - STOCK_RECONCILIATION
@@ -21984,6 +21988,153 @@ paths:
       summary: Movement history of one medicine (page envelope)
       tags:
       - Stock
+  /api/v1/stock/location-moves:
+    post:
+      description: "Moves qty of a batch from one location to another of the batch's\
+        \ own branch (null = not assigned to a warehouse). One immutable move document\
+        \ and two ledger rows (TRANSFER_OUT, TRANSFER_IN) in one transaction; the\
+        \ branch total does not change. Needs inventory.location.manage. Idempotency-Key\
+        \ (8-64 of letters, digits . _ : -) makes a retry return the original (201\
+        \ with Idempotent-Replayed: true); the same key with different content is\
+        \ 409 INVENTORY_IDEMPOTENCY_KEY_REUSED. A location never goes below zero (409\
+        \ INVENTORY_LOCATION_INSUFFICIENT)."
+      operationId: moveStockBetweenLocations
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationMoveRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: Moved
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: "INVENTORY_BATCH_NOT_FOUND, INVENTORY_LOCATION_NOT_FOUND (also\
+            \ another tenant's)"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: "INVENTORY_LOCATION_INSUFFICIENT, INVENTORY_IDEMPOTENCY_KEY_REUSED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMoveView"
+          description: "INVENTORY_LOCATION_SAME, INVENTORY_LOCATION_OTHER_BRANCH,\
+            \ INVENTORY_LOCATION_INACTIVE"
+      summary: Move stock between two warehouses of one branch
+      tags:
+      - Stock locations
+  /api/v1/stock/locations:
+    get:
+      description: "Batch stock split by the warehouse that holds it (MKT-06). Stock\
+        \ that was never moved into a warehouse has warehouseId null (\"not assigned\"\
+        ). branchId limits to one branch; warehouseId limits to one warehouse; unassigned=true\
+        \ shows only stock with no warehouse; q searches medicine name, code and batch\
+        \ no (2+ characters). totals has one entry per location over the branch and\
+        \ q filter, whatever warehouse is chosen. Quantities are decimal text with\
+        \ 4 decimals. Needs inventory.stock.view."
+      operationId: listStockLocations
+      parameters:
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: warehouseId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: unassigned
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: One page of batch-by-location lines and the totals per location
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: "INVENTORY_SEARCH_TOO_SHORT, field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationStockPage"
+          description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
+      summary: Stock per location (page envelope with totals per warehouse)
+      tags:
+      - Stock locations
   /api/v1/stock/low-stock:
     get:
       description: "One row per (branch, medicine) that HAS a reorder level (set with\
@@ -34872,6 +35023,128 @@ components:
         qtyBefore:
           type: string
         qtyChange:
+          type: string
+    LocationLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        coldRoom:
+          type: boolean
+        expiryDate:
+          type: string
+          format: date
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        qty:
+          type: string
+        warehouseCode:
+          type: string
+        warehouseId:
+          type: string
+          format: uuid
+        warehouseName:
+          type: string
+    LocationMoveRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        fromWarehouseId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+        qty:
+          type: string
+          pattern: "[0-9]{1,14}(\\.[0-9]{1,4})?"
+        toWarehouseId:
+          type: string
+          format: uuid
+      required:
+      - batchId
+      - qty
+    LocationMoveView:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        fromWarehouseId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        qty:
+          type: string
+        toWarehouseId:
+          type: string
+          format: uuid
+    LocationStockPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationLine"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocationTotal"
+    LocationTotal:
+      type: object
+      properties:
+        batches:
+          type: integer
+          format: int64
+        qty:
+          type: string
+        warehouseCode:
+          type: string
+        warehouseId:
+          type: string
+          format: uuid
+        warehouseName:
           type: string
     LoginRequest:
       type: object
