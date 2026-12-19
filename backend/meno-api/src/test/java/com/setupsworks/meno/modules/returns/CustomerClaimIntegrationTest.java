@@ -159,6 +159,72 @@ class CustomerClaimIntegrationTest {
     }
 
     @Test
+    void expiryAndBreakageReturnsFollowTheTenantsPolicyAndAreOffUntilTurnedOn() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "ccl-policy", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "CCP");
+        UUID shop = party(owner, "Policy Retail", "RETAILER", true);
+        UUID item = item(owner, "Pantoprazole 40", true);
+        LocalDate today = LocalDate.now(clock);
+
+        // Off by default, and the screen is told so.
+        call(get(BASE + "/options"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.policy.expiryEnabled").value(false))
+                .andExpect(jsonPath("$.policy.breakageEnabled").value(false))
+                .andExpect(jsonPath("$.types[?(@.code=='EXPIRY_RETURN')]").exists())
+                .andExpect(jsonPath("$.types[?(@.code=='BREAKAGE_RETURN')]").exists());
+        call(post(BASE).contentType(JSON).content(typed(shop, "EXPIRY_RETURN", null,
+                expLine(item, "E-1", today.plusDays(30).toString()))), owner)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_POLICY_OFF"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "BREAKAGE_RETURN", today.toString(),
+                expLine(item, "E-1", null))), owner)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_POLICY_OFF"));
+
+        // On, with the default windows (90 days before, 90 days after, breakage 7 days).
+        setting(owner, "returns.retailer_expiry.enabled", "true");
+        setting(owner, "returns.retailer_breakage.enabled", "true");
+        call(post(BASE).contentType(JSON).content(typed(shop, "EXPIRY_RETURN", null, expLine(item, "E-1", null))), owner)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_EXPIRY_REQUIRED"))
+                .andExpect(jsonPath("$.field").value("lines[0].expiryDate"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "EXPIRY_RETURN", null,
+                expLine(item, "E-1", today.plusDays(91).toString()))), owner)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_POLICY_TOO_EARLY"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "EXPIRY_RETURN", null,
+                expLine(item, "E-1", today.minusDays(91).toString()))), owner)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "EXPIRY_RETURN", null,
+                expLine(item, "E-1", today.plusDays(90).toString()))), owner)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].expiryDate").value(today.plusDays(90).toString()));
+
+        call(post(BASE).contentType(JSON).content(typed(shop, "BREAKAGE_RETURN", null, expLine(item, "B-1", null))), owner)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "BREAKAGE_RETURN", today.plusDays(1).toString(),
+                expLine(item, "B-1", null))), owner)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "BREAKAGE_RETURN", today.minusDays(8).toString(),
+                expLine(item, "B-1", null))), owner)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE"));
+        call(post(BASE).contentType(JSON).content(typed(shop, "BREAKAGE_RETURN", today.minusDays(7).toString(),
+                expLine(item, "B-1", null))), owner)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.invoiceDate").value(today.minusDays(7).toString()));
+
+        // The window is the tenant's to change: widen the breakage window and the older bill is accepted.
+        setting(owner, "returns.retailer_breakage.days", "30");
+        call(post(BASE).contentType(JSON).content(typed(shop, "BREAKAGE_RETURN", today.minusDays(20).toString(),
+                expLine(item, "B-2", null))), owner).andExpect(status().isCreated());
+    }
+
+    @Test
     void refuseCancelAndTheStateMachineWithVersionsAndReasons() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "ccl-states", "items-terms");
         Books books = books(owner);
@@ -502,6 +568,22 @@ class CustomerClaimIntegrationTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private static String expLine(UUID item, String batch, String expiry) {
+        return "{\"itemId\":\"%s\",\"batchNo\":%s,\"expiryDate\":%s,\"qty\":\"3\",\"rate\":\"10\"}"
+                .formatted(item, q(batch), q(expiry));
+    }
+
+    private static String typed(UUID customer, String type, String invoiceDate, String line) {
+        return "{\"customerId\":\"%s\",\"claimType\":\"%s\",\"invoiceDate\":%s,\"lines\":[%s]}"
+                .formatted(customer, type, q(invoiceDate), line);
+    }
+
+    private void setting(SignedUp who, String key, String value) {
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into tenant_setting (tenant_id, key, value, updated_at) values (?, ?, ?, now())
+                on conflict (tenant_id, key) do update set value = excluded.value""", who.tenantId(), key, value));
+    }
 
     private ResultActions call(MockHttpServletRequestBuilder req, SignedUp who) throws Exception {
         return mvc.perform(req.header("Authorization", who.bearer()));
