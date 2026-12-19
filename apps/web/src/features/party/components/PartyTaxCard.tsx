@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, Callout, Card, Checkbox, Field, Input, Select, Skeleton } from "@meno/ui";
 import { partyTaxForm, type PartyTaxFormValues } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { useSetTax, useTax } from "../taxQueries";
+import { useSetTax, useTax, useUdyamCertificate } from "../taxQueries";
 
 const NONE = "none";
 const API_FIELDS = {
@@ -27,6 +27,8 @@ export function PartyTaxCard({ id, supplier }: { id: string; supplier: boolean }
   const permissions = usePermissions();
   const tax = useTax(id);
   const set = useSetTax(id);
+  const certificate = useUdyamCertificate(id);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const d = tax.data;
@@ -111,6 +113,23 @@ export function PartyTaxCard({ id, supplier }: { id: string; supplier: boolean }
             <>
               <div><dt className="text-[12px] text-ink-3">MSME</dt><dd>{d.msmeCategory ? label(d.msmeCategories, d.msmeCategory) : "Not recorded"}</dd></div>
               {d.udyamNo && <div><dt className="text-[12px] text-ink-3">Udyam number</dt><dd className="font-mono">{d.udyamNo}</dd></div>}
+              {d.udyamNo && (
+                <div className="sm:col-span-2" data-testid="udyam-certificate">
+                  <dt className="text-[12px] text-ink-3">Udyam certificate</dt>
+                  <dd className="flex flex-wrap items-center gap-2">
+                    {d.hasUdyamCertificate ? <Button variant="outline" size="sm" loading={certificate.download.isPending} onClick={() => certificate.download.mutate()} data-testid="udyam-download">Download</Button> : <span className="text-ink-3">Not uploaded</span>}
+                    {permissions.has("party.tax.manage") && (
+                      <>
+                        <Input ref={fileInput} type="file" accept=".pdf,.jpg,.jpeg,.png" className="sr-only w-px" tabIndex={-1} aria-label="Udyam certificate" data-testid="udyam-input"
+                          onChange={(e) => { const f = e.target.files?.[0]; if (f) certificate.upload.mutate(f); e.target.value = ""; }} />
+                        <Button variant="ghost" size="sm" loading={certificate.upload.isPending} onClick={() => fileInput.current?.click()}>{d.hasUdyamCertificate ? "Replace" : "Upload"}</Button>
+                        {d.hasUdyamCertificate && <Button variant="ghost" size="sm" loading={certificate.remove.isPending} onClick={() => certificate.remove.mutate()} data-testid="udyam-remove">Remove</Button>}
+                      </>
+                    )}
+                    {(certificate.upload.error ?? certificate.remove.error ?? certificate.download.error) && <span role="alert" className="text-[12.5px] text-critical">{problemMessage(certificate.upload.error ?? certificate.remove.error ?? certificate.download.error, "Couldn't handle the certificate.")}</span>}
+                  </dd>
+                </div>
+              )}
               {d.msmeAgreementDays && <div><dt className="text-[12px] text-ink-3">Agreed payment days</dt><dd>{d.msmeAgreementDays}</dd></div>}
             </>
           )}

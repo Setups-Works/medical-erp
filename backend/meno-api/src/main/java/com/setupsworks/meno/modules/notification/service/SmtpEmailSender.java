@@ -35,6 +35,11 @@ class SmtpEmailSender implements EmailSender {
     }
 
     @Override
+    public boolean enabled() {
+        return host != null && !host.isBlank() && mailSender.getIfAvailable() != null;
+    }
+
+    @Override
     public void send(OutgoingEmail email) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (host == null || host.isBlank() || sender == null) {

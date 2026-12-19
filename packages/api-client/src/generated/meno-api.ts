@@ -4991,6 +4991,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{id}/udyam-certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the Udyam certificate */
+        get: operations["downloadUdyamCertificate"];
+        /** Upload or replace the Udyam certificate (PDF, JPEG or PNG, at most 5 MB) */
+        put: operations["uploadUdyamCertificate"];
+        post?: never;
+        /** Remove the Udyam certificate */
+        delete: operations["removeUdyamCertificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{partyId}/licences/{licenceId}/scan": {
         parameters: {
             query?: never;
@@ -8549,6 +8568,66 @@ export interface paths {
          */
         put: operations["saveSupplierBankAccount"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/bank-account/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add another bank account
+         * @description After the main one; at most party.bank_max_accounts in all. With approval on it waits like a change.
+         */
+        post: operations["addSupplierBankAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an extra bank account
+         * @description The main account can't be removed.
+         */
+        delete: operations["removeSupplierBankAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}/make-primary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make an extra account the main one
+         * @description Needs party.bank.approve while approval is on.
+         */
+        post: operations["makeSupplierBankAccountPrimary"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14273,21 +14352,37 @@ export interface components {
         };
         PartyReminderRequest: {
             daysBefore: number[];
+            /** Format: int32 */
+            overdueEveryDays?: number;
+            viaEmail?: boolean;
             viaInApp?: boolean;
             viaSms?: boolean;
+            viaWhatsapp?: boolean;
+            whatsappOptIn?: boolean;
         };
         PartyReminderView: {
             configured?: boolean;
             daysBefore?: number[];
+            emailAvailable?: boolean;
             featureOn?: boolean;
+            hasEmail?: boolean;
+            hasPhone?: boolean;
+            /** Format: int32 */
+            overdueEveryDays?: number;
+            /** Format: int32 */
+            overdueMaxSends?: number;
             /** Format: uuid */
             partyId?: string;
             partyType?: string;
             smsAvailable?: boolean;
             /** Format: int64 */
             version?: number;
+            viaEmail?: boolean;
             viaInApp?: boolean;
             viaSms?: boolean;
+            viaWhatsapp?: boolean;
+            whatsappAvailable?: boolean;
+            whatsappOptIn?: boolean;
         };
         PartyRoleLinkRequest: {
             /** Format: uuid */
@@ -14319,6 +14414,7 @@ export interface components {
         };
         PartyTaxView: {
             gstin?: string;
+            hasUdyamCertificate?: boolean;
             /** Format: int32 */
             msmeAgreementDays?: number;
             msmeCategories?: components["schemas"]["LookupItem"][];
@@ -14390,9 +14486,11 @@ export interface components {
             /** Format: uuid */
             id?: string;
             ifsc?: string;
+            kind?: string;
             mine?: boolean;
             /** Format: date-time */
             requestedAt?: string;
+            upiId?: string;
         };
         PendingOrderLine: {
             /** Format: uuid */
@@ -17440,6 +17538,9 @@ export interface components {
         SupplierBank: {
             account?: components["schemas"]["SupplierBankAccount"];
             approvalRequired?: boolean;
+            /** Format: int32 */
+            maxAccounts?: number;
+            others?: components["schemas"]["SupplierBankAccount"][];
             pending?: components["schemas"]["PendingBankChange"];
         };
         SupplierBankAccount: {
@@ -17447,9 +17548,13 @@ export interface components {
             bankName?: string;
             branchName?: string;
             holderName?: string;
+            /** Format: uuid */
+            id?: string;
             ifsc?: string;
+            primary?: boolean;
             /** Format: date-time */
             updatedAt?: string;
+            upiId?: string;
             /** Format: int64 */
             version?: number;
         };
@@ -17460,6 +17565,7 @@ export interface components {
             confirmAccountNumber: string;
             holderName: string;
             ifsc: string;
+            upiId?: string;
         };
         SupplierClaimBranch: {
             code?: string;
@@ -31577,6 +31683,123 @@ export interface operations {
             };
         };
     };
+    downloadUdyamCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description PARTY_NOT_FOUND, PARTY_UDYAM_CERTIFICATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    uploadUdyamCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_UDYAM_REQUIRED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeUdyamCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PARTY_NOT_FOUND, PARTY_UDYAM_CERTIFICATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     licenceScan: {
         parameters: {
             query?: never;
@@ -41567,6 +41790,168 @@ export interface operations {
             };
             /** @description PAYMENT_VAULT_NOT_CONFIGURED */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    addSupplierBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierBankRequest"];
+            };
+        };
+        responses: {
+            /** @description Added, or waiting for approval */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, PAYMENT_BANK_* */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_SUPPLIER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_BANK_PRIMARY_FIRST, PAYMENT_BANK_CHANGE_PENDING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_BANK_TOO_MANY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    removeSupplierBankAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BANK_ACCOUNT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_BANK_PRIMARY_KEPT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+        };
+    };
+    makeSupplierBankAccountPrimary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierBank"];
+                };
+            };
+            /** @description PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BANK_ACCOUNT_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

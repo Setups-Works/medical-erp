@@ -56,6 +56,21 @@ public class PartyTaxStore {
                         .addValue("agreement", to.agreementDays(), Types.INTEGER)) == 1;
     }
 
+    public Optional<UUID> certificateId(UUID tenantId, UUID partyId) {
+        return jdbc.query("select udyam_file_id from party where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId),
+                (rs, n) -> Optional.ofNullable(rs.getObject("udyam_file_id", UUID.class))).stream().findFirst().flatMap(o -> o);
+    }
+
+    /** Points the party at its Udyam certificate (or at none). The party's version moves on, like any change. */
+    public void setCertificate(UUID tenantId, UUID partyId, UUID fileId, UUID by, Instant now) {
+        jdbc.update("""
+                update party set udyam_file_id = :file, updated_at = :now, updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", partyId).addValue("file", fileId, Types.OTHER)
+                        .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now)));
+    }
+
     /** The active suppliers that are micro or small enterprises (those the 45-day rule protects). */
     public List<Msme> protectedSuppliers(UUID tenantId) {
         return jdbc.query("""

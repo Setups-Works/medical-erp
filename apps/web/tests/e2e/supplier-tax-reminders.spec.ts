@@ -84,4 +84,69 @@ test.describe("supplier tax, MSME, reminders and bank approval", () => {
     await expect(card.getByTestId("msme-row")).toContainText("Zeta Works");
     await expect(card.getByTestId("msme-row")).toContainText("14 days late");
   });
+
+  test("owner keeps a second account with a UPI ID, makes it the main one and removes the old one", async ({ page }) => {
+    const fill = async (holder: string, number: string, upi: string) => {
+      await page.getByTestId("supplier-bank-holder").fill(holder);
+      await page.getByTestId("supplier-bank-ifsc").fill("ZZZZ0000000");
+      await page.getByTestId("supplier-bank-name").fill("Sample Bank");
+      await page.getByTestId("supplier-bank-branch").fill("Main");
+      await page.getByTestId("supplier-bank-number").fill(number);
+      await page.getByTestId("supplier-bank-confirm").fill(number);
+      if (upi) await page.getByTestId("supplier-bank-upi").fill(upi);
+      await page.getByTestId("supplier-bank-save").click();
+    };
+    await page.getByTestId("supplier-bank-edit").click();
+    await fill("Sample Distributors", "123456789012", "main@okhdfc");
+    await expect(page.getByTestId("supplier-bank-upi-shown")).toHaveText("main@okhdfc");
+
+    await page.getByTestId("supplier-bank-add").click();
+    await page.getByTestId("supplier-bank-holder").fill("Second Account");
+    await page.getByTestId("supplier-bank-ifsc").fill("ZZZZ0000000");
+    await page.getByTestId("supplier-bank-name").fill("Sample Bank");
+    await page.getByTestId("supplier-bank-branch").fill("Main");
+    await page.getByTestId("supplier-bank-number").fill("999988887777");
+    await page.getByTestId("supplier-bank-confirm").fill("999988887777");
+    await page.getByTestId("supplier-bank-upi").fill("not a upi");
+    await page.getByTestId("supplier-bank-save").click();
+    await expect(page.getByText("Enter a UPI ID like name@bank.").first()).toBeVisible();
+    await page.getByTestId("supplier-bank-upi").fill("second@oksbi");
+    await page.getByTestId("supplier-bank-save").click();
+
+    const others = page.getByTestId("supplier-bank-others");
+    await expect(others).toContainText("Second Account");
+    await expect(others).toContainText("second@oksbi");
+    await page.getByTestId("supplier-bank-make-main").click();
+    await expect(page.getByTestId("supplier-bank")).toContainText("ending 7777");
+    await expect(others).toContainText("ending 9012");
+    await page.getByTestId("supplier-bank-remove").click();
+    await expect(page.getByTestId("supplier-bank-other")).toHaveCount(0);
+  });
+
+  test("owner uploads, downloads and removes the Udyam certificate", async ({ page }) => {
+    const card = page.getByTestId("party-tax");
+    await card.getByTestId("tax-edit").click();
+    await card.getByTestId("tax-msme").click();
+    await page.getByRole("option", { name: "Micro" }).click();
+    await card.getByTestId("tax-udyam").fill("UDYAM-TN-00-0000009");
+    await card.getByTestId("tax-save").click();
+
+    const cert = card.getByTestId("udyam-certificate");
+    await expect(cert).toContainText("Not uploaded");
+    await card.getByTestId("udyam-input").setInputFiles({ name: "udyam.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic") });
+    await expect(cert.getByTestId("udyam-download")).toBeVisible();
+    await cert.getByTestId("udyam-remove").click();
+    await expect(cert).toContainText("Not uploaded");
+  });
+
+  test("reminders can repeat after the due date", async ({ page }) => {
+    const card = page.getByTestId("party-reminders");
+    await card.getByTestId("reminders-edit").click();
+    await card.getByTestId("reminders-overdue").fill("95");
+    await card.getByTestId("reminders-save").click();
+    await expect(card).toContainText("Enter 1 to 90 days");
+    await card.getByTestId("reminders-overdue").fill("7");
+    await card.getByTestId("reminders-save").click();
+    await expect(card.getByTestId("reminders-summary")).toContainText("then every 7 days after");
+  });
 });
