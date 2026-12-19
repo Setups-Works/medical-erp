@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { customerClaimFormFor, resolveCustomerClaimFormFor } from "../src/customerClaim";
+import { type CustomerClaimPolicy, customerClaimFormFor, resolveCustomerClaimFormFor } from "../src/customerClaim";
 
-const line = { itemId: "i1", itemName: "Sample medicine", batchNo: "B1", qty: "10", rate: "12.5", notes: "" };
-const claim = { customerId: "c1", branchId: "", claimType: "DAMAGE", invoiceRef: "", notes: "", lines: [line] };
+const line = { itemId: "i1", itemName: "Sample medicine", batchNo: "B1", expiryDate: "", qty: "10", rate: "12.5", notes: "" };
+const claim = { customerId: "c1", branchId: "", claimType: "DAMAGE", invoiceRef: "", invoiceDate: "", notes: "", lines: [line] };
 const schema = customerClaimFormFor();
 const messages = (s: { safeParse: (v: unknown) => { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } } }, v: unknown) => {
   const r = s.safeParse(v);
@@ -48,6 +48,35 @@ describe("customerClaimForm", () => {
   it("asks for the branch only when the person works at several", () => {
     expect(customerClaimFormFor({ branchRequired: true }).safeParse(claim).success).toBe(false);
     expect(customerClaimFormFor({ branchRequired: true }).safeParse({ ...claim, branchId: "b1" }).success).toBe(true);
+  });
+});
+
+describe("expiry and breakage returns (RET-05)", () => {
+  const on: CustomerClaimPolicy = { expiryEnabled: true, expiryDaysBefore: 90, expiryDaysAfter: 30, breakageEnabled: true, breakageDays: 7 };
+  const today = "2026-12-19";
+  const form = (policy: CustomerClaimPolicy | undefined) => customerClaimFormFor({ policy, today });
+  const expiry = (date: string) => ({ ...claim, claimType: "EXPIRY_RETURN", lines: [{ ...line, expiryDate: date }] });
+  const breakage = (date: string) => ({ ...claim, claimType: "BREAKAGE_RETURN", invoiceDate: date });
+
+  it("needs the expiry date of every line and keeps it inside the tenant's window", () => {
+    expect(messages(form(on), expiry(""))).toEqual(["lines.0.expiryDate: Enter the expiry date of the batch."]);
+    expect(form(on).safeParse(expiry("2027-03-19")).success).toBe(true); // 90 days ahead
+    expect(messages(form(on), expiry("2027-03-20"))[0]).toContain("expires within 90 days");
+    expect(form(on).safeParse(expiry("2026-11-19")).success).toBe(true); // 30 days ago
+    expect(messages(form(on), expiry("2026-11-18"))[0]).toContain("expired up to 30 days ago");
+  });
+
+  it("needs the bill date of a breakage return, within the window and never in the future", () => {
+    expect(messages(form(on), breakage(""))).toEqual(["invoiceDate: Enter the date of the retailer's bill."]);
+    expect(form(on).safeParse(breakage("2026-12-12")).success).toBe(true); // 7 days ago
+    expect(messages(form(on), breakage("2026-12-11"))[0]).toContain("within 7 days of the bill");
+    expect(messages(form(on), breakage("2026-12-20"))[0]).toContain("can't be after today");
+  });
+
+  it("refuses the type while the policy is off", () => {
+    const off = { ...on, expiryEnabled: false, breakageEnabled: false };
+    expect(messages(form(off), expiry("2026-12-30"))).toEqual(["claimType: Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings."]);
+    expect(messages(form(off), breakage("2026-12-18"))).toEqual(["claimType: Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings."]);
   });
 });
 

@@ -235,6 +235,56 @@ test.describe("customer claims", () => {
     await expect(lineAt(page, 1)).toContainText("already on the claim");
   });
 
+  test("expiry and breakage returns are refused until the tenant's policy is on, then recorded with their dates", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/wholesale/claims/");
+    await page.getByTestId("ccl-new").click();
+    await pickCustomer(page);
+
+    // Off by default: the form says so before anything is typed, and the API's answer is the same.
+    await page.getByRole("combobox", { name: /Claim for/ }).click();
+    await page.getByRole("option", { name: "Expiry return" }).click();
+    await expect(page.getByTestId("ccl-policy-off")).toContainText("Expiry returns from retailers are not switched on");
+    await page.getByRole("combobox", { name: /Claim for/ }).click();
+    await page.getByRole("option", { name: "Breakage return" }).click();
+    await expect(page.getByTestId("ccl-policy-off")).toContainText("Breakage returns from retailers are not switched on");
+
+    // On: an expiry return asks for each line's expiry date, a breakage return for the bill date.
+    await setFlag(page, "policy");
+    await page.reload();
+    await pickCustomer(page);
+    await page.getByRole("combobox", { name: /Claim for/ }).click();
+    await page.getByRole("option", { name: "Expiry return" }).click();
+    await expect(page.getByTestId("ccl-policy-expiry")).toContainText("expires within 90 days");
+    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
+    await fillLine(page, 0, { batch: "B101", qty: "4", rate: "10" });
+    await save(page);
+    await expect(page.getByText("Enter the expiry date of the batch.")).toBeVisible();
+    await lineAt(page, 0).getByRole("button", { name: "Expiry date" }).click();
+    await page.getByRole("button", { name: todayLabel(), exact: true }).click();
+    await save(page);
+    await expect(page).toHaveURL(/\/wholesale\/claims\/$/);
+    await expect(list(page)).toContainText("Expiry return");
+    await page.getByRole("button", { name: /Open CCL\// }).click();
+    await expect(page.getByTestId("ccl-drawer-lines")).toContainText("Expiry");
+    await expect(page.getByTestId("ccl-drawer-lines")).toContainText(todayLabel().replace(/ (\w{3})\w* /, " $1 "));
+    await page.keyboard.press("Escape");
+
+    await page.getByTestId("ccl-new").click();
+    await pickCustomer(page);
+    await page.getByRole("combobox", { name: /Claim for/ }).click();
+    await page.getByRole("option", { name: "Breakage return" }).click();
+    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
+    await fillLine(page, 0, { batch: "B102", qty: "2", rate: "10" });
+    await save(page);
+    await expect(page.getByText("Enter the date of the retailer's bill.")).toBeVisible();
+    await page.getByRole("button", { name: "Their bill date" }).click();
+    await page.getByRole("button", { name: todayLabel(), exact: true }).click();
+    await save(page);
+    await expect(page).toHaveURL(/\/wholesale\/claims\/$/);
+    await expect(list(page)).toContainText("Breakage return");
+  });
+
   test("a missing number series is explained and nothing is saved", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/wholesale/claims/");

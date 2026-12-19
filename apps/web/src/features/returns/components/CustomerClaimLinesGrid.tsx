@@ -1,24 +1,24 @@
 "use client";
 
 import { useRef } from "react";
-import { useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { Button, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
+import { Controller, useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
+import { Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
 import type { CustomerClaimForm, CustomerClaimValues } from "@meno/validation";
 import { lineAmount } from "./ClaimLinesGrid";
 
 type Form = UseFormReturn<CustomerClaimForm, unknown, CustomerClaimValues>;
 type FormField = FieldArrayWithId<CustomerClaimForm, "lines", "id">;
 
-/** Keyboard order of the cells of a line: batch, quantity, rate, note. */
+/** Keyboard order of the typed cells of a line: batch, quantity, rate, note (the expiry date is a picker between batch and quantity). */
 const COLS = 4;
 
 /**
  * The lines of a customer claim, built for the keyboard like the supplier claim grid: Enter next field, on the last
  * field of the last line it asks for another medicine; Shift+Enter back; arrow up / down same field on the next line;
  * Ctrl+Delete removes the line (movement is `moveInGrid`). The batch is optional. Each line is one block that stacks to
- * two columns on a 375 px phone. The line amount is shown as quantity × rate; the API computes it again.
+ * two columns on a 375 px phone. An expiry return adds the batch's expiry date to each line (a date picker, not a typed cell). The line amount is shown as quantity × rate; the API computes it again.
  */
-export function CustomerClaimLinesGrid({ form, fields, onRemove, onNeedAnother, disabled, batchMax, lineNotesMax }: { form: Form; fields: FormField[]; onRemove: (index: number) => void; onNeedAnother: () => void; disabled?: boolean; batchMax: number; lineNotesMax: number }) {
+export function CustomerClaimLinesGrid({ form, fields, onRemove, onNeedAnother, disabled, batchMax, lineNotesMax, showExpiry }: { form: Form; fields: FormField[]; onRemove: (index: number) => void; onNeedAnother: () => void; disabled?: boolean; batchMax: number; lineNotesMax: number; showExpiry?: boolean }) {
   const body = useRef<HTMLDivElement>(null);
   const lines = useWatch({ control: form.control, name: "lines" });
   const errors = form.formState.errors.lines;
@@ -76,10 +76,15 @@ export function CustomerClaimLinesGrid({ form, fields, onRemove, onNeedAnother, 
                   </Button>
                 </span>
               </div>
-              <div className="grid grid-cols-2 items-start gap-x-3 gap-y-3 sm:grid-cols-4">
+              <div className={showExpiry ? "grid grid-cols-2 items-start gap-x-3 gap-y-3 sm:grid-cols-5" : "grid grid-cols-2 items-start gap-x-3 gap-y-3 sm:grid-cols-4"}>
                 <Field label="Batch no." error={err?.batchNo?.message} optional>
                   <Input {...form.register(`lines.${i}.batchNo`)} data-cell={`${i}:0`} data-testid="ccl-batch" aria-label={`Batch number of ${name}`} autoComplete="off" maxLength={batchMax + 10} disabled={disabled} className="font-mono" />
                 </Field>
+                {showExpiry && (
+                  <Field label="Expiry date" error={err?.expiryDate?.message} required>
+                    <Controller control={form.control} name={`lines.${i}.expiryDate`} render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} placeholder="Pick a date" disabled={disabled} />} />
+                  </Field>
+                )}
                 <Field label="Quantity" error={err?.qty?.message} required>
                   <Input {...form.register(`lines.${i}.qty`)} data-cell={`${i}:1`} data-testid="ccl-qty" aria-label={`Quantity of ${name}`} inputMode="decimal" autoComplete="off" maxLength={9} disabled={disabled} className="text-right font-mono tabular-nums" />
                 </Field>

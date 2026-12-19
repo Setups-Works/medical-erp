@@ -9315,11 +9315,21 @@ const supplierClaimHandlers = [
 // stock, no credit note). E2E only: sessionStorage "meno.mock.customerclaims" (comma separated) = "error" (every call answers
 // 500), "noseries" (create answers 409, no Customer claim series), "branches" (the person works at two branches),
 // "conflict" (the next change answers 409, stale). Money and quantities reuse the supplier claim helpers above.
-type MockCustomerClaimLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo?: string; qty: string; rate: string; amount: string; notes?: string };
-type MockCustomerClaim = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; customerId: string; customerName: string; customerCode?: string; claimType: string; claimTypeLabel: string; invoiceRef?: string; notes?: string; status: "OPEN" | "RESOLVED" | "REJECTED" | "CANCELLED"; claimedTotal: string; creditNoteNo?: string; creditNoteDate?: string; creditAmount?: string; resolvedAt?: string; closedAt?: string; closeReason?: string; lines: MockCustomerClaimLine[]; version: number; createdAt: string };
+type MockCustomerClaimLine = { lineNo: number; itemId: string; itemCode?: string; itemName: string; batchNo?: string; expiryDate?: string; qty: string; rate: string; amount: string; notes?: string };
+type MockCustomerClaim = { id: string; branchId: string; branchName: string; docNo: string; docDate: string; customerId: string; customerName: string; customerCode?: string; claimType: string; claimTypeLabel: string; invoiceRef?: string; invoiceDate?: string; notes?: string; status: "OPEN" | "RESOLVED" | "REJECTED" | "CANCELLED"; claimedTotal: string; creditNoteNo?: string; creditNoteDate?: string; creditAmount?: string; resolvedAt?: string; closedAt?: string; closeReason?: string; lines: MockCustomerClaimLine[]; version: number; createdAt: string };
 type CustomerClaimStore = { claims: MockCustomerClaim[]; counter: number; keys: Record<string, string> };
 const CUSTOMER_CLAIM_KEY = "meno.mock-customer-claims.v1";
-const CUSTOMER_CLAIM_TYPES: [string, string][] = [["SHORT_SUPPLY", "Short supply"], ["DAMAGE", "Damaged goods"], ["RATE_DIFFERENCE", "Rate difference"]];
+const CUSTOMER_CLAIM_TYPES: [string, string][] = [["SHORT_SUPPLY", "Short supply"], ["DAMAGE", "Damaged goods"], ["RATE_DIFFERENCE", "Rate difference"], ["EXPIRY_RETURN", "Expiry return"], ["BREAKAGE_RETURN", "Breakage return"]];
+/** The tenant's return policy: off like the real default; the flag "policy" switches both returns on. */
+const customerClaimPolicy = () => {
+  const on = customerClaimFlag("policy");
+  return { expiryEnabled: on, expiryDaysBefore: 90, expiryDaysAfter: 90, breakageEnabled: on, breakageDays: 7 };
+};
+const shiftDay = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
 const CUSTOMER_CLAIM_STATUSES = ["OPEN", "RESOLVED", "REJECTED", "CANCELLED"];
 const CUSTOMER_CLAIM_REF_MAX = 40;
 const customerClaimFlag = (name: string) => {
@@ -9344,9 +9354,9 @@ const customerClaimBranches = (t: MockTenant) => {
   return customerClaimFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
 };
 const customerClaimSummary = (c: MockCustomerClaim) => ({ id: c.id, branchId: c.branchId, branchName: c.branchName, docNo: c.docNo, docDate: c.docDate, customerId: c.customerId, customerName: c.customerName, claimType: c.claimType, claimTypeLabel: c.claimTypeLabel, invoiceRef: c.invoiceRef, status: c.status, lineCount: c.lines.length, claimedTotal: c.claimedTotal, creditAmount: c.creditAmount, version: c.version });
-const customerClaimDetail = (c: MockCustomerClaim) => ({ ...customerClaimSummary(c), customer: { id: c.customerId, code: c.customerCode, name: c.customerName }, notes: c.notes, creditNoteNo: c.creditNoteNo, creditNoteDate: c.creditNoteDate, resolvedAt: c.resolvedAt, closedAt: c.closedAt, closeReason: c.closeReason, lines: c.lines, createdAt: c.createdAt });
+const customerClaimDetail = (c: MockCustomerClaim) => ({ ...customerClaimSummary(c), invoiceDate: c.invoiceDate, customer: { id: c.customerId, code: c.customerCode, name: c.customerName }, notes: c.notes, creditNoteNo: c.creditNoteNo, creditNoteDate: c.creditNoteDate, resolvedAt: c.resolvedAt, closedAt: c.closedAt, closeReason: c.closeReason, lines: c.lines, createdAt: c.createdAt });
 const customerClaimReply = (c: MockCustomerClaim, status = 200) => HttpResponse.json(customerClaimDetail(c), { status, headers: { ETag: `"${c.version}"` } });
-type CustomerClaimLineBody = { itemId?: string; batchNo?: string; qty?: string; rate?: string; notes?: string };
+type CustomerClaimLineBody = { itemId?: string; batchNo?: string; expiryDate?: string; qty?: string; rate?: string; notes?: string };
 
 /** The checks every change shares: permission, the claim, the version the person saw, and that it is still open. */
 const customerClaimChange = async (ctx: { user: MockUser; tenant: MockTenant; request: Request; params: Record<string, string | readonly string[] | undefined> }) => {
@@ -9372,7 +9382,7 @@ const customerClaimHandlers = [
     withAuth(({ user, tenant }) => {
       if (customerClaimFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.customerclaim.manage")) return denied();
-      return HttpResponse.json({ branches: customerClaimBranches(tenant), types: CUSTOMER_CLAIM_TYPES.map(([code, label]) => ({ code, label })), maxLines: CLAIM_MAX_LINES, notesMaxLength: CLAIM_NOTES_MAX, lineNotesMaxLength: CLAIM_LINE_NOTES_MAX, batchNoMaxLength: CLAIM_BATCH_MAX, invoiceRefMaxLength: CUSTOMER_CLAIM_REF_MAX, reasonMaxLength: CLAIM_REASON_MAX, creditNoteNoMaxLength: CLAIM_CREDIT_NO_MAX, statuses: CUSTOMER_CLAIM_STATUSES });
+      return HttpResponse.json({ branches: customerClaimBranches(tenant), types: CUSTOMER_CLAIM_TYPES.map(([code, label]) => ({ code, label })), maxLines: CLAIM_MAX_LINES, notesMaxLength: CLAIM_NOTES_MAX, lineNotesMaxLength: CLAIM_LINE_NOTES_MAX, batchNoMaxLength: CLAIM_BATCH_MAX, invoiceRefMaxLength: CUSTOMER_CLAIM_REF_MAX, reasonMaxLength: CLAIM_REASON_MAX, creditNoteNoMaxLength: CLAIM_CREDIT_NO_MAX, statuses: CUSTOMER_CLAIM_STATUSES, policy: customerClaimPolicy() });
     }),
   ),
   http.get(
@@ -9412,7 +9422,7 @@ const customerClaimHandlers = [
       if (customerClaimFlag("error")) return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.customerclaim.manage")) return denied();
       const store = customerClaimStore(tenant);
-      const b = (await request.json()) as { customerId?: string; branchId?: string; claimType?: string; invoiceRef?: string; notes?: string; lines?: CustomerClaimLineBody[] };
+      const b = (await request.json()) as { customerId?: string; branchId?: string; claimType?: string; invoiceRef?: string; invoiceDate?: string; notes?: string; lines?: CustomerClaimLineBody[] };
       const key = request.headers.get("Idempotency-Key");
       const earlier = key ? store.claims.find((c) => c.id === store.keys[key]) : undefined;
       if (earlier) {
@@ -9426,6 +9436,22 @@ const customerClaimHandlers = [
       if (lines.length === 0) return problem(400, "RETURNS_CLAIM_LINES_REQUIRED", "Add at least one medicine to the claim.", { field: "lines" });
       if (lines.length > CLAIM_MAX_LINES) return problem(400, "RETURNS_CLAIM_TOO_MANY_LINES", `A claim can have at most ${CLAIM_MAX_LINES} lines. Split it into two claims.`, { field: "lines" });
       if ((b.invoiceRef ?? "").trim().length > CUSTOMER_CLAIM_REF_MAX) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID", `The bill number can be up to ${CUSTOMER_CLAIM_REF_MAX} characters.`, { field: "invoiceRef" });
+      const policy = customerClaimPolicy();
+      if (type[0] === "EXPIRY_RETURN") {
+        if (!policy.expiryEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
+        for (const [i, l] of lines.entries()) {
+          const field = `lines[${i}].expiryDate`;
+          if (!l.expiryDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_EXPIRY_REQUIRED", "Enter the expiry date of the batch.", { field });
+          if (l.expiryDate > shiftDay(docDate, policy.expiryDaysBefore)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_EARLY", `We take back stock that expires within ${policy.expiryDaysBefore} days. This batch expires later than that.`, { field });
+          if (l.expiryDate < shiftDay(docDate, -policy.expiryDaysAfter)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `We take back stock that expired up to ${policy.expiryDaysAfter} days ago. This batch expired earlier than that.`, { field });
+        }
+      }
+      if (type[0] === "BREAKAGE_RETURN") {
+        if (!policy.breakageEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
+        if (!b.invoiceDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED", "Enter the date of the retailer's bill.", { field: "invoiceDate" });
+        if (b.invoiceDate > docDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID", "The bill date can't be after today.", { field: "invoiceDate" });
+        if (shiftDay(b.invoiceDate, policy.breakageDays) < docDate) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `Breakage must be reported within ${policy.breakageDays} days of the bill.`, { field: "invoiceDate" });
+      }
       const seen = new Set<string>();
       for (const [i, l] of lines.entries()) {
         const at = `lines[${i}]`;
@@ -9456,7 +9482,7 @@ const customerClaimHandlers = [
         if (!item.active) return problem(422, "RETURNS_CLAIM_ITEM_INACTIVE", `${item.name} is not active, so it can't be claimed.`, { field });
         const amount = claimAmount(claimMilli(l.qty), claimTenThousandths(l.rate));
         total += amount;
-        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim() || undefined, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim() || undefined, expiryDate: l.expiryDate || undefined, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
       }
       if (customerClaimFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Customer claim series for this branch and financial year.");
       const counter = store.counter + 1;
@@ -9472,6 +9498,7 @@ const customerClaimHandlers = [
         claimType: type[0],
         claimTypeLabel: type[1],
         invoiceRef: (b.invoiceRef ?? "").trim() || undefined,
+        invoiceDate: b.invoiceDate || undefined,
         notes: (b.notes ?? "").trim() || undefined,
         status: "OPEN",
         claimedTotal: claimMoney(total),

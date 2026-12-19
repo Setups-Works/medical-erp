@@ -14,6 +14,7 @@ import type { CustomerClaimDialogMode, CustomerClaimRef } from "./CustomerClaimA
 export function CustomerClaimDrawer({ id, onClose, canManage, onDialog }: { id: string | null; onClose: () => void; canManage: boolean; onDialog: (mode: CustomerClaimDialogMode, claim: CustomerClaimRef) => void }) {
   const claim = useCustomerClaim(id);
   const c = claim.data;
+  const hasExpiry = (c?.lines ?? []).some((l) => Boolean(l.expiryDate));
   const status = customerClaimStatus(c?.status);
 
   return (
@@ -54,6 +55,7 @@ export function CustomerClaimDrawer({ id, onClose, canManage, onDialog }: { id: 
             <Row label="Branch" value={c.branchName} />
             <Row label="Claim for" value={c.claimTypeLabel} />
             <Row label="Their bill" value={c.invoiceRef} />
+            {c.invoiceDate && <Row label="Bill date" value={formatDate(c.invoiceDate)} />}
             <Row label="Recorded on" value={formatDate(c.docDate)} />
             {c.creditNoteNo && <Row label="Credit note" value={`${c.creditNoteNo}${c.creditNoteDate ? ` · ${formatDate(c.creditNoteDate)}` : ""}`} />}
             {c.creditAmount && <Row label="Credit given" value={formatMoney(c.creditAmount)} />}
@@ -66,6 +68,7 @@ export function CustomerClaimDrawer({ id, onClose, canManage, onDialog }: { id: 
               <tr>
                 <Th>Medicine</Th>
                 <Th>Batch</Th>
+                {hasExpiry && <Th>Expiry</Th>}
                 <Th numeric>Qty</Th>
                 <Th numeric>Rate</Th>
                 <Th numeric>Amount</Th>
@@ -80,6 +83,7 @@ export function CustomerClaimDrawer({ id, onClose, canManage, onDialog }: { id: 
                     {l.notes && <span className="mt-0.5 block text-[12px] text-ink-3">{l.notes}</span>}
                   </Td>
                   <Td>{l.batchNo ? <span className="font-mono text-[12.5px]">{l.batchNo}</span> : <span className="text-ink-4">—</span>}</Td>
+                  {hasExpiry && <Td>{l.expiryDate ? formatDate(l.expiryDate) : <span className="text-ink-4">—</span>}</Td>}
                   <Td numeric>{l.qty}</Td>
                   <Td numeric>{formatMoney(l.rate)}</Td>
                   <Td numeric>{formatMoney(l.amount)}</Td>

@@ -10,6 +10,30 @@ import { CLAIM_AMOUNT_MESSAGE, CLAIM_AMOUNT_PATTERN, CLAIM_QTY_MESSAGE, CLAIM_QT
 
 export const CUSTOMER_CLAIM_DEFAULT_INVOICE_REF_MAX = 40;
 
+/** Claim types whose extra fields and window come from the tenant's return policy (settings returns.retailer_*). */
+export const CUSTOMER_CLAIM_EXPIRY_TYPE = "EXPIRY_RETURN";
+export const CUSTOMER_CLAIM_BREAKAGE_TYPE = "BREAKAGE_RETURN";
+
+/** The tenant's return policy, as `GET /customer-claims/options` returns it. Off until the tenant switches it on. */
+export type CustomerClaimPolicy = {
+  expiryEnabled: boolean;
+  expiryDaysBefore: number;
+  expiryDaysAfter: number;
+  breakageEnabled: boolean;
+  breakageDays: number;
+};
+
+const localToday = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+};
+
+const dayShift = (iso: string, days: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
 export type CustomerClaimLimits = {
   maxLines?: number;
   notesMaxLength?: number;
@@ -18,6 +42,9 @@ export type CustomerClaimLimits = {
   invoiceRefMaxLength?: number;
   /** The person works at more than one branch, so the claim must say which. */
   branchRequired?: boolean;
+  policy?: CustomerClaimPolicy;
+  /** Today as yyyy-mm-dd; the form's tests pin it. */
+  today?: string;
 };
 
 const positive = (pattern: RegExp, message: string) =>
@@ -38,6 +65,7 @@ export function customerClaimFormFor(limits: CustomerClaimLimits = {}) {
     itemName: z.string(),
     // The batch is optional: a short supply or a rate difference may not be about one batch.
     batchNo: z.string().trim().max(batchMax, `The batch number can be up to ${batchMax} characters.`),
+    expiryDate: z.string(),
     qty: positive(CLAIM_QTY_PATTERN, CLAIM_QTY_MESSAGE),
     rate: positive(CLAIM_RATE_PATTERN, CLAIM_RATE_MESSAGE),
     notes: z.string().max(lineNotesMax, `Notes can be up to ${lineNotesMax} characters.`),
@@ -48,6 +76,7 @@ export function customerClaimFormFor(limits: CustomerClaimLimits = {}) {
       branchId: z.string(),
       claimType: z.string().min(1, "Choose what the claim is for."),
       invoiceRef: z.string().trim().max(refMax, `The bill number can be up to ${refMax} characters.`),
+      invoiceDate: z.string(),
       notes: z.string().max(notesMax, `Notes can be up to ${notesMax} characters.`),
       lines: z
         .array(line)
@@ -56,6 +85,22 @@ export function customerClaimFormFor(limits: CustomerClaimLimits = {}) {
     })
     .superRefine((v, ctx) => {
       if (limits.branchRequired && !v.branchId) ctx.addIssue({ code: "custom", path: ["branchId"], message: "Choose the branch the claim is recorded at." });
+      const today = limits.today ?? localToday();
+      const policy = limits.policy;
+      if (v.invoiceDate && v.invoiceDate > today) ctx.addIssue({ code: "custom", path: ["invoiceDate"], message: "The bill date can't be after today." });
+      if (v.claimType === CUSTOMER_CLAIM_EXPIRY_TYPE) {
+        if (policy && !policy.expiryEnabled) ctx.addIssue({ code: "custom", path: ["claimType"], message: "Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings." });
+        v.lines.forEach((l, i) => {
+          if (!l.expiryDate) ctx.addIssue({ code: "custom", path: ["lines", i, "expiryDate"], message: "Enter the expiry date of the batch." });
+          else if (policy && l.expiryDate > dayShift(today, policy.expiryDaysBefore)) ctx.addIssue({ code: "custom", path: ["lines", i, "expiryDate"], message: `We take back stock that expires within ${policy.expiryDaysBefore} days. This batch expires later than that.` });
+          else if (policy && l.expiryDate < dayShift(today, -policy.expiryDaysAfter)) ctx.addIssue({ code: "custom", path: ["lines", i, "expiryDate"], message: `We take back stock that expired up to ${policy.expiryDaysAfter} days ago. This batch expired earlier than that.` });
+        });
+      }
+      if (v.claimType === CUSTOMER_CLAIM_BREAKAGE_TYPE) {
+        if (policy && !policy.breakageEnabled) ctx.addIssue({ code: "custom", path: ["claimType"], message: "Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings." });
+        if (!v.invoiceDate) ctx.addIssue({ code: "custom", path: ["invoiceDate"], message: "Enter the date of the retailer's bill." });
+        else if (policy && v.invoiceDate <= today && dayShift(v.invoiceDate, policy.breakageDays) < today) ctx.addIssue({ code: "custom", path: ["invoiceDate"], message: `Breakage must be reported within ${policy.breakageDays} days of the bill.` });
+      }
       const seen = new Set<string>();
       v.lines.forEach((l, i) => {
         if (!l.itemId) return;
@@ -69,11 +114,6 @@ export function customerClaimFormFor(limits: CustomerClaimLimits = {}) {
 export const customerClaimForm = customerClaimFormFor();
 export type CustomerClaimForm = z.input<typeof customerClaimForm>;
 export type CustomerClaimValues = z.output<typeof customerClaimForm>;
-
-const localToday = () => {
-  const n = new Date();
-  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-};
 
 /** The credit note we gave: number (1 to `noMax` characters), date (not after today, not before the claim date) and the amount credited (above 0; may differ from the amount claimed). */
 export function resolveCustomerClaimFormFor(opts: { claimDate: string; noMax?: number; today?: string }) {
