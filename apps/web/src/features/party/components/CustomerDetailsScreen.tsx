@@ -16,6 +16,8 @@ import { PartyProfileCards } from "./PartyProfileCards";
 import { SalesSetupCard } from "./SalesSetupCard";
 import { PartyTermsCard } from "./PartyTermsCard";
 import { PartyInterestCard } from "./PartyInterestCard";
+import { PartyTaxCard } from "./PartyTaxCard";
+import { PartyReminderCard } from "./PartyReminderCard";
 import { PartyRoleLinkCard } from "./PartyRoleLinkCard";
 import { PartyTransportCard } from "./PartyTransportCard";
 
@@ -154,6 +156,8 @@ export function CustomerDetailsScreen() {
       <PartyTermsCard id={id} customer={true} />
       <PartyTransportCard id={id} />
       <PartyInterestCard id={id} customer={true} />
+      <PartyTaxCard id={id} supplier={false} />
+      <PartyReminderCard id={id} customer={true} />
       <PartyRoleLinkCard id={id} customer={true} />
       {data.type === "CUSTOMER" ? <CustomerHealthCard customerId={id} /> : <SalesSetupCard customerId={id} />}
       <NotBuilt />

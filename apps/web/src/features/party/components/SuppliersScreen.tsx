@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SUPPLIER_PAGE_SIZE, useSuppliers } from "../queries";
 import { importHref } from "@/features/imports/utils";
+import { MsmePayablesCard } from "./MsmePayablesCard";
 import { ADD_SUPPLIER_HREF, creditText, supplierHref } from "../utils";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
@@ -74,6 +75,7 @@ export function SuppliersScreen() {
   return (
     <div className="flex flex-col gap-4">
       {header}
+      <MsmePayablesCard />
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex items-center sm:w-[380px]">
