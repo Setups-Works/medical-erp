@@ -13,7 +13,7 @@ test.describe("books setup", () => {
     await page.getByRole("button", { name: "Rename Petty Cash" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("");
-    await page.getByRole("button", { name: "Save name" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Enter a name.")).toBeVisible();
     await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("Cash");
     await page.keyboard.press("Enter");

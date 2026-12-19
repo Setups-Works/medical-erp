@@ -6540,8 +6540,8 @@ const mockChart = {
     { id: "00000000-0000-4000-8000-0000000000d2", name: "Cash-in-hand", parentId: "00000000-0000-4000-8000-0000000000d1", nature: "ASSET", affectsGrossProfit: false, system: true },
   ],
   ledgers: [
-    { id: "00000000-0000-4000-8000-0000000000e1", code: "CASH", name: "Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false },
-    { id: "00000000-0000-4000-8000-0000000000e2", code: "PETTY_CASH", name: "Petty Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false },
+    { id: "00000000-0000-4000-8000-0000000000e1", code: "CASH", name: "Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false, openingAmount: "0.00", openingSide: undefined as string | undefined },
+    { id: "00000000-0000-4000-8000-0000000000e2", code: "PETTY_CASH", name: "Petty Cash", kind: "ASSET", groupId: "00000000-0000-4000-8000-0000000000d2", system: true, party: false, openingAmount: "0.00", openingSide: undefined as string | undefined },
   ],
 };
 function renameInChart(rows: { id: string; name: string }[], id: string, name: string) {
@@ -6552,6 +6552,25 @@ function renameInChart(rows: { id: string; name: string }[], id: string, name: s
   return HttpResponse.json(row);
 }
 const booksHandlers = [
+  http.post(`${API}/accounting/ledger-groups`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const b = (await request.json()) as { parentId: string; name: string };
+    const parent = mockChart.groups.find((g) => g.id === b.parentId);
+    if (!parent) return problem(404, "ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist.");
+    if (mockChart.groups.some((g) => g.name.toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already one with this name.");
+    const row = { ...parent, id: crypto.randomUUID(), name: b.name.trim(), parentId: parent.id, system: false };
+    mockChart.groups.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  })),
+  http.put(`${API}/accounting/ledgers/:id/opening`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.opening.manage")) return denied();
+    const b = (await request.json()) as { amount: string; side?: string };
+    const row = mockChart.ledgers.find((l) => l.id === params.id);
+    if (!row) return problem(404, "ACCOUNTING_LEDGER_NOT_FOUND", "That ledger does not exist.");
+    row.openingAmount = b.amount.includes(".") ? b.amount : `${b.amount}.00`;
+    row.openingSide = b.side;
+    return HttpResponse.json(row);
+  })),
   http.get(`${API}/accounting/chart`, withAuth(({ user }) => (permissionsOf(user).includes("accounting.books.view") ? HttpResponse.json(mockChart) : denied()))),
   http.put(`${API}/accounting/ledgers/:id`, withAuth(async ({ user, params, request }) => (permissionsOf(user).includes("accounting.ledger.manage") ? renameInChart(mockChart.ledgers, String(params.id), ((await request.json()) as { name: string }).name) : denied()))),
   http.put(`${API}/accounting/ledger-groups/:id`, withAuth(async ({ user, params, request }) => (permissionsOf(user).includes("accounting.ledger.manage") ? renameInChart(mockChart.groups, String(params.id), ((await request.json()) as { name: string }).name) : denied()))),
@@ -6562,10 +6581,11 @@ const booksHandlers = [
   })),
   http.post(`${API}/accounting/ledgers`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
-    const b = (await request.json()) as { name: string; kind: string; code?: string };
+    const b = (await request.json()) as { name: string; kind: string; code?: string; groupId?: string };
     if (mockLedgers.some((l) => String(l.name).toLowerCase() === b.name.trim().toLowerCase())) return problem(409, "ACCOUNTING_LEDGER_NAME_TAKEN", "There is already a ledger with this name.");
     const row = { id: crypto.randomUUID(), code: b.code || `L${String(mockLedgers.length + 1).padStart(4, "0")}`, name: b.name.trim(), kind: b.kind, system: false, supplier: false, balance: { amount: "0.00", side: null } };
     mockLedgers.push(row);
+    if (b.groupId) mockChart.ledgers.push({ id: row.id, code: row.code, name: row.name, kind: row.kind, groupId: b.groupId, system: false, party: false, openingAmount: "0.00", openingSide: undefined });
     return HttpResponse.json(row, { status: 201 });
   })),
   http.get(`${API}/accounting/ledgers/:id/entries`, withAuth(({ params }) => {

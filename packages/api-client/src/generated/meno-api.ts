@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/ledger-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a sub-group of your own */
+        post: operations["addGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/ledger-groups/{id}": {
         parameters: {
             query?: never;
@@ -89,6 +106,23 @@ export interface paths {
         /** One ledger's entries between two dates, with the opening, a running balance and the closing */
         get: operations["ledgerBook"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/ledgers/{id}/opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear a ledger's opening balance */
+        put: operations["setOpening"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10862,6 +10896,8 @@ export interface components {
             id?: string;
             kind?: string;
             name?: string;
+            openingAmount?: string;
+            openingSide?: string;
             party?: boolean;
             system?: boolean;
         };
@@ -12901,6 +12937,8 @@ export interface components {
             nature?: string;
             /** Format: uuid */
             parentId?: string;
+            /** Format: int32 */
+            partyLedgers?: number;
             system?: boolean;
         };
         Gst: {
@@ -13951,6 +13989,8 @@ export interface components {
         };
         LedgerRequest: {
             code?: string;
+            /** Format: uuid */
+            groupId?: string;
             kind: string;
             name: string;
         };
@@ -14456,6 +14496,11 @@ export interface components {
             financialYearStart: string;
             firm: components["schemas"]["FirmRequest"];
         };
+        NewGroupRequest: {
+            name: string;
+            /** Format: uuid */
+            parentId: string;
+        };
         NewHsnRateRequest: {
             hsn: string;
             /** Format: uuid */
@@ -14605,6 +14650,10 @@ export interface components {
         };
         OpeningBalanceRequest: {
             amount?: string;
+            side?: string;
+        };
+        OpeningRequest: {
+            amount: string;
             side?: string;
         };
         OpeningSide: {
@@ -19526,6 +19575,48 @@ export interface operations {
             };
         };
     };
+    addGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; it has the nature of its parent */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_GROUP_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+        };
+    };
     renameGroup: {
         parameters: {
             query?: never;
@@ -19701,6 +19792,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerBook"];
+                };
+            };
+        };
+    };
+    setOpening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; an amount of 0 clears it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartLedger"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartLedger"];
+                };
+            };
+            /** @description ACCOUNTING_LEDGER_IS_PARTY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartLedger"];
                 };
             };
         };

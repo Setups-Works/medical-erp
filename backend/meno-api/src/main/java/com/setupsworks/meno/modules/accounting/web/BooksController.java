@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 class BooksController {
 
     record LedgerRequest(@Size(max = 20) String code, @NotBlank(message = "Enter the ledger's name.") @Size(max = 120) String name,
-            @NotBlank(message = "Choose what kind of ledger this is.") @Size(max = 20) String kind) {
+            @NotBlank(message = "Choose what kind of ledger this is.") @Size(max = 20) String kind, UUID groupId) {
     }
 
     private final BooksService service;
@@ -58,7 +58,7 @@ class BooksController {
     @ApiResponse(responseCode = "409", description = "ACCOUNTING_LEDGER_NAME_TAKEN, ACCOUNTING_LEDGER_CODE_TAKEN")
     @PostMapping(path = "/ledgers", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<LedgerView> addLedger(@Valid @RequestBody LedgerRequest r) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.addLedger(r.code(), r.name(), r.kind()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.addLedger(r.code(), r.name(), r.kind(), r.groupId()));
     }
 
     @Operation(summary = "One ledger's entries between two dates, with the opening, a running balance and the closing")
