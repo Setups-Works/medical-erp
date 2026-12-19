@@ -14,13 +14,15 @@ import { PartyProfileCards } from "./PartyProfileCards";
 import { SupplierBankCard } from "./SupplierBankCard";
 import { PartyTermsCard } from "./PartyTermsCard";
 import { PartyInterestCard } from "./PartyInterestCard";
+import { PartyTaxCard } from "./PartyTaxCard";
+import { PartyReminderCard } from "./PartyReminderCard";
 import { PartyRoleLinkCard } from "./PartyRoleLinkCard";
 import { PartyTransportCard } from "./PartyTransportCard";
 
 const LIST = "/masters/suppliers/";
 
 /** What the API can't hold yet; they arrive with the Add supplier page (PTY-01, PTY-15 to PTY-24). */
-const NOT_BUILT = ["More than one bank account", "Tax details (PAN, TDS, MSME)", "Licence scans and expiry reminders", "Outstanding balance"];
+const NOT_BUILT = ["More than one bank account, and a UPI ID"];
 
 /**
  * Supplier details (/masters/suppliers/[id], PTY-01), served at /masters/suppliers/detail?id= because the static export
@@ -166,6 +168,8 @@ export function SupplierDetailsScreen() {
       <PartyTermsCard id={id} customer={false} />
       <PartyTransportCard id={id} />
       <PartyInterestCard id={id} customer={false} />
+      <PartyTaxCard id={id} supplier={true} />
+      <PartyReminderCard id={id} customer={false} />
       <PartyRoleLinkCard id={id} customer={false} />
       <NotBuilt />
     </div>

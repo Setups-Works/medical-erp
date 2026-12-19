@@ -1,6 +1,8 @@
 package com.setupsworks.meno.modules.sales.web;
 
 import java.time.LocalDate;
+import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
@@ -16,6 +18,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +32,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 /**
  * Sales invoices (POS-20, /sales/invoices), the list and one invoice. Thin: validates the request, calls the service. The
@@ -43,6 +52,52 @@ class SalesInvoiceController {
 
     SalesInvoiceController(SalesInvoiceService service) {
         this.service = service;
+    }
+
+    record CreateLineRequest(@NotNull(message = "Choose a medicine.") UUID itemId,
+            @NotNull(message = "Choose a batch.") UUID batchId,
+            @NotBlank(message = "Enter quantity.") @Size(max = 13) String qty,
+            @Size(max = 6) String discountPct,
+            @Size(max = 6) String cashDiscountPct,
+            @Size(max = 6) String specialDiscountPct) {}
+
+    record CreateInvoiceRequest(UUID partyId, @NotNull(message = "Choose a branch.") UUID branchId,
+            @NotNull(message = "Choose the pharmacist on duty.") UUID pharmacistId,
+            @NotBlank(message = "Choose the sale type.") @Size(max = 10) String saleType,
+            @Size(max = 50) String paymentMode,
+            @NotBlank(message = "Choose a print template.") @Size(max = 30) String printTemplate,
+            boolean compositionScheme,
+            @Size(max = 12) String tcsPct,
+            @Size(max = 12) String tcsAmount,
+            @Size(max = 12) String tdsPct,
+            @Size(max = 12) String tdsAmount,
+            @NotEmpty(message = "Add at least one line.") @Size(max = 500) List<@Valid CreateLineRequest> lines) {}
+
+    @GetMapping("/print-options")
+    List<SalesInvoiceService.PrintTemplateOption> printOptions() {
+        return service.printTemplates();
+    }
+
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<SalesInvoiceService.CreateResult> create(
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
+            @Valid @RequestBody CreateInvoiceRequest r) {
+        var saved = service.create(new SalesInvoiceService.CreateInvoice(r.partyId(), r.branchId(), r.saleType(),
+                r.paymentMode(), r.printTemplate(), r.compositionScheme(), r.tcsPct(), r.tcsAmount(),
+                r.tdsPct(), r.tdsAmount(), r.pharmacistId(), r.lines().stream()
+                        .map(l -> new SalesInvoiceService.CreateLine(l.itemId(), l.batchId(), l.qty(),
+                                l.discountPct(), l.cashDiscountPct(), l.specialDiscountPct())).toList()),
+                idempotencyKey);
+        var builder = saved.replayed() ? ResponseEntity.ok()
+                : ResponseEntity.created(URI.create("/api/v1/sales/invoices/" + saved.id()));
+        return builder.header(HttpHeaders.ETAG, Versions.etag(saved.version())).body(saved);
+    }
+
+    @PostMapping("/{id}/post")
+    ResponseEntity<InvoiceDetail> post(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        InvoiceDetail invoice = service.post(id, Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(invoice.version())).body(invoice);
     }
 
     @Operation(summary = "Sales invoices (page envelope)",

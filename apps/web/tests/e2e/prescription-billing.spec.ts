@@ -77,7 +77,6 @@ test.describe("prescription-linked billing", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByTestId("pos-lines").getByRole("columnheader", { name: "MRP" })).toBeHidden();
     await expect(page.getByTestId("pos-lines").getByRole("columnheader", { name: "Amount" })).toBeVisible();
-    await expect(page.getByTestId("pos-lines-unavailable")).toContainText("No item or tax values are fabricated");
   });
 
   test("shows the prescription without the patient and links a posted sale once", async ({ page }) => {

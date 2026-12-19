@@ -66,12 +66,17 @@ catalog::api, party::api, pricing::api, taxation::api, inventory::api, complianc
 SALES_<KIND>_NOT_FOUND / _CODE_TAKEN / _NAME_TAKEN (KIND = SALESMAN, TRANSPORTER, TERMS, NARRATION, PAYMENT_MODE), SALES_MASTER_KIND_UNKNOWN, SALES_MASTER_NAME_REQUIRED / _NAME_INVALID / _CODE_REQUIRED / _CODE_INVALID / _MOBILE_INVALID / _EMAIL_INVALID / _COMMISSION_INVALID / _GSTIN_INVALID / _BODY_REQUIRED / _BODY_INVALID,
 SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID, SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND, SALES_INVOICE_NOT_FOUND,
 SALES_HELD_NOT_FOUND / _BRANCH_NOT_FOUND / _ITEM_NOT_FOUND / _BATCH_NOT_FOUND / _PARTY_NOT_FOUND, SALES_HELD_NOT_HELD / _LIMIT_REACHED, SALES_HELD_TOO_MANY_LINES / _ITEM_INACTIVE / _BATCH_MISMATCH / _PARTY_INACTIVE / _NO_BRANCH, SALES_HELD_SEARCH_TOO_SHORT / _STATUS_INVALID / _LINES_REQUIRED / _ITEM_REQUIRED / _BRANCH_REQUIRED / _BRANCH_INVALID / _QTY_INVALID / _FREE_QTY_INVALID / _AMOUNT_INVALID / _DISCOUNT_INVALID / _LABEL_INVALID / _NOTES_INVALID / _CUSTOMER_NAME_INVALID,
-SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDITION_REQUIRED
+SALES_CREDIT_LIMIT_EXCEEDED, SALES_RX_REQUIRED, SALES_ALREADY_POSTED, SALES_EDITION_REQUIRED,
+SALES_PHARMACIST_REQUIRED, SALES_PHARMACIST_INVALID
 
 ## Module rules
 1. Posting: price → tax → compliance check → consume stock → number → save → event, all in one transaction.
 2. Idempotency-Key mandatory on post.
 3. Retail vs wholesale behaviour switched by edition, not by duplicated code.
+4. `/sales/invoices/new` creates and posts draft invoices; `sales_print_template` supplies print formats, never a hard-coded rate or GST option.
+5. GST-07 composition/bill-of-supply and GST-08 TCS/TDS are configuration-gated OFF until Prakalya/CA sign-off.
+6. CMP-04: invoice create requires `pharmacistId`; it must be active and serve the selected branch (or all branches). `SalesInvoiceStore` snapshots the name, registration number and council state; a posted invoice cannot lose that snapshot.
+7. Party discount defaults are copied onto sales-line snapshots; later party changes do not alter a posted document.
 
 Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` §4. Update this file when you add tables, events or error codes.
 
@@ -102,3 +107,11 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `TransporterDirectoryService` implements `party.api.TransporterDirectory` (`find(tenantId, id)`: name and active, any state; empty for another tenant's). The interface is in `party.api`, not `sales.api`, because `sales` already depends on `party::api` and the reverse would be a module cycle.
 - The party half of PTY-26 (default transporter, mode and vehicle type) is in `party`; see its AGENTS.md. `transporter` gained `unique (id, tenant_id)` for the party's composite foreign key.
 - NOT built: "used as default by N parties" on the list, using the defaults on GRN / delivery / e-way bill documents (those pages pre-fill later), e-way bill generation or filing, no sidebar row (Nitheesh's call).
+
+## Built: counter billing (`/sales/pos`, Hub BE #1298 / FE #1299, V202612191300)
+- `GET /api/v1/pos/options`, `GET /api/v1/pos/items`, `POST /api/v1/pos/quote`, `POST /api/v1/pos/bills` (Idempotency-Key). Permission `sales.bill.create`; a batch other than the first expiry also needs `sales.bill.fefo-override` and a reason, kept on the line.
+- The server prices the bill (`domain/PosMaths` on the shared `GstCalculator`); the client sends items, batches, quantities and discounts, never money except payments. Price comes from the batch, never above its MRP; GST rate from the item's HSN.
+- Stock goes through `inventory::api` `SaleStock` in the same transaction. The document number is taken last, so a refused bill leaves no gap.
+- `api/PrescriptionCheck` is implemented by `compliance` (it already depends on sales; sales must not depend on it).
+- Customer balances count only the CREDIT part of a counter bill (`SalesLedgerQueries`).
+- Known limits: counter sales are intra-state; loose quantity is held in packs at 4 decimals; no accounting posting.

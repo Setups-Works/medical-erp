@@ -61,6 +61,11 @@ export function PrescriptionBillingScreen() {
       {banner}
       <Summary rx={rx} />
       <Medicines rx={rx} />
+      {!rx.linkedInvoice && (
+        <a className="self-start text-[13.5px] font-medium text-ink underline underline-offset-2" href={`/sales/pos/?prescription=${encodeURIComponent(id)}`} data-testid="pb-bill">
+          Bill this prescription at the counter
+        </a>
+      )}
       {rx.linkedInvoice ? <LinkedSale rx={rx} /> : canLink ? <LinkPanel rx={rx} id={id} /> : (
         <div data-testid="pb-no-link"><Callout tone="warning">You can see this prescription but you don&rsquo;t have permission to link a sale to it.</Callout></div>
       )}

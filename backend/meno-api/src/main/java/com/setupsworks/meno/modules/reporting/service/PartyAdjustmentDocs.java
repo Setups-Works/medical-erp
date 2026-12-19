@@ -26,6 +26,18 @@ class PartyAdjustmentDocs {
         this.source = source;
     }
 
+    /** For many customers in one query, keyed by customer id. */
+    java.util.Map<UUID, List<Doc>> forCustomers(UUID tenantId, java.util.Collection<UUID> customerIds) {
+        java.util.Map<UUID, List<Doc>> out = new java.util.HashMap<>();
+        source.forCustomers(tenantId, customerIds).forEach((id, list) -> out.put(id, list.stream().map(PartyAdjustmentDocs::doc).toList()));
+        return out;
+    }
+
+    private static Doc doc(PartyAdjustmentLedgerSource.Posted p) {
+        return new Doc("CONTRA".equals(p.kind()) ? DocType.CONTRA : DocType.INTEREST_NOTE, p.id(), p.docNo(), p.docDate(),
+                p.branchId(), p.branchName(), p.amount());
+    }
+
     List<Doc> forCustomer(UUID tenantId, UUID customerId) {
         return source.forCustomer(tenantId, customerId).stream().map(p -> new Doc("CONTRA".equals(p.kind()) ? DocType.CONTRA
                 : DocType.INTEREST_NOTE, p.id(), p.docNo(), p.docDate(), p.branchId(), p.branchName(), p.amount())).toList();

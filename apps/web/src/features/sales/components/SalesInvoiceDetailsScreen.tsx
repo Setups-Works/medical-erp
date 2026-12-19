@@ -155,6 +155,15 @@ function Summary({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
         <Fact label="Sale type">{inv.saleType === "WHOLESALE" ? "Wholesale" : inv.saleType === "RETAIL" ? "Retail" : (inv.saleType ?? "")}</Fact>
         {inv.companyName && <Fact label="Company">{inv.companyName}</Fact>}
         {inv.paymentMode && <Fact label="Payment">{inv.paymentMode}</Fact>}
+        {inv.printTemplate && <Fact label="Print template">{inv.printTemplate.replace("_", " ")}</Fact>}
+        {inv.pharmacistName && (
+          <Fact label="Pharmacist on duty">
+            {inv.pharmacistName}{inv.pharmacistRegNo ? ` · ${inv.pharmacistRegNo}` : ""}{inv.pharmacistCouncilState ? ` · ${inv.pharmacistCouncilState}` : ""}
+          </Fact>
+        )}
+        {inv.compositionScheme && <Fact label="GST type">Composition — bill of supply</Fact>}
+        {inv.sellerDl && <Fact label="Seller drug licence">{inv.sellerDl}</Fact>}
+        {inv.buyerDl && <Fact label="Buyer drug licence">{inv.buyerDl}</Fact>}
         <Fact label="Posted">{formatStamp(inv.postedAt)}</Fact>
         {inv.createdByName && <Fact label="Made by">{inv.createdByName}</Fact>}
       </dl>
@@ -241,6 +250,8 @@ function Totals({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
     { key: "igst", label: "IGST", value: t?.igst, always: false },
     { key: "cess", label: "Cess", value: t?.cess, always: false },
     { key: "roundOff", label: "Round off", value: t?.roundOff, always: false },
+    { key: "tcs", label: "TCS", value: inv.tcsAmount, always: false },
+    { key: "tds", label: "TDS", value: inv.tdsAmount, always: false },
   ];
   return (
     <Card className="ml-auto flex w-full flex-col gap-3 sm:max-w-sm">
@@ -270,7 +281,13 @@ function Actions({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
       <ul className="flex flex-col gap-2">
         {(inv.actions ?? []).map((a) => (
           <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
-            <Button variant="outline" size="sm" disabled={!a.available}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!a.available}
+              onClick={a.key === "REPRINT" && inv.status === "POSTED" ? () => window.print() : undefined}
+              data-testid={a.key === "REPRINT" ? "si-reprint" : undefined}
+            >
               {actionLabel(a.key)}
             </Button>
             {!a.available && (

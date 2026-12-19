@@ -33,6 +33,7 @@ class ReturnsPartyMergeListener implements PartyLinkCounter {
             e.moved("supplier_claim", "Supplier claims", store.repointClaims(e.tenantId(), e.keepId(), e.mergedId()));
         } else {
             e.moved("sales_return", "Sales returns", store.repointSalesReturns(e.tenantId(), e.keepId(), e.mergedId()));
+            e.moved("customer_claim", "Customer claims", store.repointCustomerClaims(e.tenantId(), e.keepId(), e.mergedId()));
             e.moved("sales_credit_note", "Credit notes", store.repointCreditNotes(e.tenantId(), e.keepId(), e.mergedId()));
         }
     }
@@ -43,6 +44,7 @@ class ReturnsPartyMergeListener implements PartyLinkCounter {
                 new Link("purchase_debit_note", "Debit notes", store.countDebitNotes(tenantId, partyId), true),
                 new Link("supplier_claim", "Supplier claims", store.countClaims(tenantId, partyId), true),
                 new Link("sales_return", "Sales returns", store.countSalesReturns(tenantId, partyId), true),
+                new Link("customer_claim", "Customer claims", store.countCustomerClaims(tenantId, partyId), true),
                 new Link("sales_credit_note", "Credit notes", store.countCreditNotes(tenantId, partyId), true));
     }
 }

@@ -18,3 +18,25 @@ export function useSaveSupplierBank(id: string) {
     onSettled: () => qc.invalidateQueries({ queryKey: keys.party.supplierBank(id) }),
   });
 }
+
+/** A second person decides a waiting change (PTY-20). The maker can only withdraw. */
+export function useDecideBankChange(id: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: keys.party.supplierBank(id) });
+  return {
+    approve: useMutation({ mutationFn: (changeId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/approve", { params: { supplierId: id, changeId } }), onSettled: done }),
+    reject: useMutation({ mutationFn: ({ changeId, note }: { changeId: string; note?: string }) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/reject", { params: { supplierId: id, changeId }, body: { note } }), onSettled: done }),
+    withdraw: useMutation({ mutationFn: (changeId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw", { params: { supplierId: id, changeId } }), onSettled: done }),
+  };
+}
+
+/** Several accounts (PTY-20): an extra account, removing one, and choosing which one payments use. */
+export function useBankAccounts(id: string) {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: keys.party.supplierBank(id) });
+  return {
+    add: useMutation({ mutationFn: (body: SupplierBankRequest) => api.post("/api/v1/suppliers/{supplierId}/bank-account/accounts", { params: { supplierId: id }, body }), gcTime: 0, onSettled: done }),
+    remove: useMutation({ mutationFn: (accountId: string) => api.delete("/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}", { params: { supplierId: id, accountId } }), onSettled: done }),
+    makeMain: useMutation({ mutationFn: (accountId: string) => api.post("/api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}/make-primary", { params: { supplierId: id, accountId } }), onSettled: done }),
+  };
+}

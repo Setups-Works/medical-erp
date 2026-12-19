@@ -70,3 +70,63 @@ export function useSalesInvoices(filter: SalesInvoiceFilter, page: number, enabl
 /** One sales invoice with its lines and totals (the details page). Not retried: a 404 or 403 is the answer, not a glitch. */
 export const useSalesInvoice = (id: string | null) =>
   useQuery({ queryKey: keys.sales.invoice(id ?? ""), queryFn: () => api.get("/api/v1/sales/invoices/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id), retry: false });
+
+export type SalesPrintTemplateOption = { code: "THERMAL_2" | "THERMAL_3" | "A4" | "A5"; name: string; paperSize: string };
+
+export const useSalesPrintOptions = () =>
+  useQuery<SalesPrintTemplateOption[]>({
+    queryKey: keys.sales.printOptions,
+    queryFn: async () => {
+      const rows = await api.get("/api/v1/sales/invoices/print-options");
+      return rows.map((row) => ({
+        code: (row.code ?? "A4") as SalesPrintTemplateOption["code"],
+        name: row.name ?? row.code ?? "Invoice",
+        paperSize: row.paperSize ?? "A4",
+      }));
+    },
+  });
+
+export type CreateSalesInvoiceLine = {
+  itemId: string;
+  batchId: string;
+  qty: string;
+  discountPct?: string;
+  cashDiscountPct?: string;
+  specialDiscountPct?: string;
+};
+
+export type CreateSalesInvoiceBody = {
+  partyId?: string;
+  branchId: string;
+  pharmacistId: string;
+  saleType: "RETAIL" | "WHOLESALE";
+  paymentMode?: string;
+  printTemplate: "THERMAL_2" | "THERMAL_3" | "A4" | "A5";
+  compositionScheme: boolean;
+  tcsPct?: string;
+  tcsAmount?: string;
+  tdsPct?: string;
+  tdsAmount?: string;
+  lines: CreateSalesInvoiceLine[];
+};
+
+export function useCreateSalesInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: CreateSalesInvoiceBody; idempotencyKey: string }) =>
+      api.post("/api/v1/sales/invoices", { body, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.sales.all }),
+  });
+}
+
+export function usePostSalesInvoice(_id?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: string; version: number }) =>
+      api.post("/api/v1/sales/invoices/{id}/post", { params: { id }, ifMatch: version }),
+    onSettled: (_data, _error, variables) => Promise.all([
+      qc.invalidateQueries({ queryKey: keys.sales.all }),
+      qc.invalidateQueries({ queryKey: keys.sales.invoice(variables.id) }),
+    ]),
+  });
+}

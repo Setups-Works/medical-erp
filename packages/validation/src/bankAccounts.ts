@@ -19,8 +19,26 @@ export const newBankAccountForm = z
   })
   .refine((v) => v.accountNumber === v.confirmAccountNumber, { path: ["confirmAccountNumber"], message: "The two account numbers don't match." });
 
+/** UPI ID shape (R-64): a name, an @ and a handle, lower case. Only the bank can say the ID exists. */
+const SUPPLIER_UPI = /^[a-z0-9][a-z0-9._-]{1,63}@[a-z][a-z0-9]{1,31}$/;
+
+/** A supplier's bank account (PTY-20): the business's fields and an optional UPI ID. */
+export const supplierBankForm = z
+  .object({
+    holderName: name("Enter the account holder's name."),
+    ifsc,
+    bankName: optionalName,
+    branchName: optionalName,
+    accountNumber: bankAccountNumber,
+    confirmAccountNumber: z.string().trim().min(1, "Type the account number again."),
+    upiId: z.string().trim().toLowerCase().refine((v) => v === "" || SUPPLIER_UPI.test(v), "Enter a UPI ID like name@bank."),
+  })
+  .refine((v) => v.accountNumber === v.confirmAccountNumber, { path: ["confirmAccountNumber"], message: "The two account numbers don't match." });
+
 export const editBankAccountForm = z.object({ holderName: name("Enter the account holder's name."), active: z.boolean() });
 
 export type NewBankAccountFormInput = z.input<typeof newBankAccountForm>;
 export type NewBankAccountFormValues = z.output<typeof newBankAccountForm>;
+export type SupplierBankFormInput = z.input<typeof supplierBankForm>;
+export type SupplierBankFormValues = z.output<typeof supplierBankForm>;
 export type EditBankAccountFormValues = z.output<typeof editBankAccountForm>;

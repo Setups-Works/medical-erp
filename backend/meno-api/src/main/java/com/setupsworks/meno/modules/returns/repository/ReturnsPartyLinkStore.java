@@ -31,6 +31,10 @@ public class ReturnsPartyLinkStore {
         return count("supplier_claim", tenantId, partyId);
     }
 
+    public long countCustomerClaims(UUID tenantId, UUID partyId) {
+        return count("customer_claim", tenantId, partyId);
+    }
+
     public long countSalesReturns(UUID tenantId, UUID partyId) {
         return count("sales_return", tenantId, partyId);
     }
@@ -56,6 +60,10 @@ public class ReturnsPartyLinkStore {
 
     public int repointClaims(UUID tenantId, UUID keepId, UUID mergedId) {
         return repoint("supplier_claim", tenantId, keepId, mergedId);
+    }
+
+    public int repointCustomerClaims(UUID tenantId, UUID keepId, UUID mergedId) {
+        return repoint("customer_claim", tenantId, keepId, mergedId);
     }
 
     public int repointSalesReturns(UUID tenantId, UUID keepId, UUID mergedId) {

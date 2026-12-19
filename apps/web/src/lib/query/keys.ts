@@ -156,6 +156,8 @@ export const keys = {
   warehouses: {
     all: ["warehouses"] as const,
     list: (filter: Record<string, string | boolean | undefined>) => ["warehouses", "list", filter] as const,
+    // stock per location (inventory /api/v1/stock/locations, MKT-06)
+    stock: (filter: Record<string, string | boolean | undefined>, page: number) => ["warehouses", "stock", filter, page] as const,
   },
 
   // medicine master (catalog /api/v1/items, CAT-01)
@@ -280,6 +282,9 @@ export const keys = {
     customerOutstanding: (id: string, filter: Record<string, string | undefined>, page: number) => ["party", "customer-outstanding", id, filter, page] as const,
     customerHealth: (id: string) => ["party", "customer-health", id] as const,
     interest: (id: string) => ["party", "interest", id] as const,
+    tax: (id: string) => ["party", "tax", id] as const,
+    reminders: (id: string) => ["party", "reminders", id] as const,
+    msmePayables: ["party", "msme-payables"] as const,
     interestReport: (id: string) => ["party", "interest-report", id] as const,
     roleLink: (id: string) => ["party", "role-link", id] as const,
     netPosition: (id: string) => ["party", "net-position", id] as const,
@@ -343,11 +348,20 @@ export const keys = {
   wholesaleDashboard: ["wholesale-dashboard"] as const,
 
   // retail dashboard (sales /api/v1/dashboard/retail, DSH-02) — Nitheesh
+  pos: {
+    all: ["pos"] as const,
+    options: ["pos", "options"] as const,
+    items: (branchId: string, q: string) => ["pos", "items", branchId, q] as const,
+    quote: (bill: unknown) => ["pos", "quote", bill] as const,
+    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
+  },
   sales: {
+    all: ["sales"] as const,
     dashboard: ["sales", "dashboard"] as const,
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
+    printOptions: ["sales", "print-options"] as const,
     // sales returns history (returns /api/v1/sales-returns, RET-01)
     returns: (filter: Record<string, string | undefined>, page: number) => ["sales", "returns", filter, page] as const,
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
@@ -468,9 +482,6 @@ export const keys = {
     // pending purchase order lines (PUR-19): under this prefix so a saved or cancelled note reloads them
     pendingLines: (filter: { supplierId?: string; q?: string; orderId?: string[] }, page: number, size: number) => ["goods-receipts", "pending-lines", filter, page, size] as const,
   },
-  pos: {
-    saleCheck: (customerId: string) => ["pos", "sale-check", customerId] as const,
-  },
   // suspended / held bills (sales /api/v1/sales/held-bills, POS-09)
   heldBills: {
     all: ["held-bills"] as const,
@@ -483,5 +494,12 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["supplier-claims", "list", filter, page] as const,
     one: (id: string) => ["supplier-claims", "one", id] as const,
     options: ["supplier-claims", "options"] as const,
+  },
+  // customer claims (returns /api/v1/customer-claims, WHS-13)
+  customerClaims: {
+    all: ["customer-claims"] as const,
+    list: (filter: Record<string, string | undefined>, page: number) => ["customer-claims", "list", filter, page] as const,
+    one: (id: string) => ["customer-claims", "one", id] as const,
+    options: ["customer-claims", "options"] as const,
   },
 };

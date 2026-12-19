@@ -68,6 +68,7 @@ class PrescriptionIntegrationTest {
         TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
             byte[] ciphertext = jdbc.queryForObject("select patient_ciphertext from prescription where id = ?", byte[].class, prescriptionId);
             assertThat(new String(ciphertext, StandardCharsets.UTF_8)).doesNotContain("Synthetic Patient");
+            assertThat(jdbc.queryForObject("select retention_start_date is not null from prescription where id = ?", Boolean.class, prescriptionId)).isTrue();
             assertThat(jdbc.queryForObject("select count(*) from prescription where id = ? and patient_ciphertext <> patient_nonce", Integer.class, prescriptionId)).isEqualTo(1);
             return null;
         });

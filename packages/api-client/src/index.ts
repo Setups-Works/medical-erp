@@ -113,6 +113,11 @@ export type ColdChainItem = S["ColdChainItem"];
 export type ColdChainPage = S["ColdChainPage"];
 // warehouses of a branch (MKT-06, CAT-27)
 export type Warehouse = S["Warehouse"];
+export type LocationStockPage = S["LocationStockPage"];
+export type LocationLine = S["LocationLine"];
+export type LocationTotal = S["LocationTotal"];
+export type LocationMoveRequest = S["LocationMoveRequest"];
+export type LocationMoveView = S["LocationMoveView"];
 export type WarehouseRequest = S["WarehouseRequest"];
 // drug classification (CAT-03)
 export type DrugSchedule = S["DrugSchedule"];
@@ -419,6 +424,7 @@ export type BankAccountUpdateRequest = S["BankAccountUpdateRequest"];
 export type NewBankAccountRequest = S["NewBankAccountRequest"];
 export type SupplierBank = S["SupplierBank"];
 export type SupplierBankRequest = S["SupplierBankRequest"];
+export type PartyTaxRequest = S["PartyTaxRequest"];
 export type DiscountItemRow = S["DiscountItemRow"];
 export type DiscountUserRow = S["DiscountUserRow"];
 export type BatchSalesRow = S["BatchSalesRow"];
@@ -546,6 +552,12 @@ export type SupplierClaimDetail = S["SupplierClaimDetail"];
 export type SupplierClaimLine = S["SupplierClaimLine"];
 export type SupplierClaimOptions = S["SupplierClaimOptions"];
 export type SupplierClaimRequest = S["SupplierClaimCreateRequest"];
+export type CustomerClaimSummary = S["CustomerClaimSummary"];
+export type CustomerClaimPage = S["CustomerClaimPage"];
+export type CustomerClaimDetail = S["CustomerClaimDetail"];
+export type CustomerClaimLine = S["CustomerClaimLine"];
+export type CustomerClaimOptions = S["CustomerClaimOptions"];
+export type CustomerClaimRequest = S["CustomerClaimCreateRequest"];
 
 // doctor master (PTY-05, PTY-32)
 export type Doctor = S["Doctor"];
@@ -630,3 +642,13 @@ export type SecurityReviewSummary = S["SecurityReviewSummary"];
 export type SecurityRule = S["SecurityRule"];
 export type SecuritySetting = S["SecuritySetting"];
 export type SecuritySeverity = S["SecuritySeverity"];
+// counter billing (/sales/pos, sales /api/v1/pos)
+export type PosOptions = S["PosOptions"];
+export type PosItems = S["PosItems"];
+export type PosItem = S["PosItem"];
+export type PosQuote = S["PosQuote"];
+export type PosTotals = S["PosTotals"];
+export type PosBill = S["PosBill"];
+export type PosBillRequest = S["PosBillRequest"];
+export type PosLineRequest = S["PosLineRequest"];
+export type PosPaymentRequest = S["PosPaymentRequest"];
